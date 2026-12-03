@@ -1,0 +1,55 @@
+VERDICT: PASS
+PHASE/STEP: PHASE_03 / 03.1 Discovery & Contract   COMMIT: 82d991b (report) covering 3fa930b (carried PHASE_02 items), 5e39286 (discovery & contract), 79542f8 (evidence)
+REVIEWER: aleekhan-reviewer (independent, read-only), machine work-windows, 2026-12-03
+INPUTS: `git show` of the 4 commits, reports/phase-03/step-1/REPORT.md + REPORT.json, handoff/03_PHASE_PLAN/PHASE_03.md, REVIEW_CHECKLIST R01-R14, handoff/05_SECURITY/*
+Private sources: not read. The reviewer only counted files of the relevant types in ALEEKHAN_PRIVATE_DIR (0 DXF, 0 .py, 0 tracker or cliche workbooks). This confirms the report's statement that the engineering sources are absent on this machine.
+
+## Reproduced by the reviewer
+| Command | Result |
+|---|---|
+| `ruff check .` / `ruff format --check .` (backend) | All checks passed / 257 files already formatted |
+| `mypy .` (backend) | Success: no issues found in 257 source files |
+| `openapi_spec_validator docs/api/openapi-draft.yaml` | OK |
+| `pytest test_api_contract_planned_phase03.py test_api_contract_planned.py` (no DB) | 17 passed |
+| `pytest test_api_contract.py -k "route or planned or version"` (route parity: no planned path is served) | 6 passed |
+| Full DB-backed pytest + e2e + fidelity | **Not reproduced.** The reviewer shell has no PG libpq env, and it did not look for DB credentials. A contract run without a DB gave 50 passed and 310 setup errors, all DB-connection errors. The evidence relies on the committed logs: pytest_full.xml shows `tests=3207 failures=0 errors=0 skipped=2`, consistent with pytest_full_not_perf.log (3205 passed, 2 skipped). e2e_full.log ends with `real-backend rc=0, backend-down rc=0`. fidelity_enforce.log has `fidelity rc=0`, and the frozen-harness sha check is OK for all 10 files |
+| Semantic OpenAPI diff 3fa930b -> 5e39286 (own yaml script) | 0.8.6-draft -> 0.9.0-draft. Of the 141 old paths, **none removed, none changed**. No component removed or changed. Added: 71 paths / 85 ops, all with `x-aleekhan-step: 03.4`, 0 `example` values. The 4,433 textual deletions are reformatting only |
+| Blocked ops in the contract | linkDieCandidateToTracker [DEC-007], issueDieCode [DEC-007, DEC-008], reconcileDieTrackerEntry [DEC-008], resolveClicheConflict [DEC-009], approveDxfArtifactAsCurrent [DEC-029], releaseTechnicalPackage `x-aleekhan-blocked-by-dependency: PHASE_04`. All carry Idempotency-Key. The test pins them (REQUIRED_BLOCKS / REQUIRED_DEPENDENCY, test_api_contract_planned_phase03.py:43-50) |
+| frontend `npm run lint` / `npm run typecheck` / `vitest run` | exit 0 / exit 0 / 7 files, 99 tests passed |
+| `tools/secret_scan.py --history` | findings=0 -> PASS (1 allowlisted test literal) |
+| `tools/verify_handoff.py` | OK=300, KNOWN_DEFECT=1 (DEC-044), failures=0 |
+| `git diff --stat 3fa930b~1 79542f8 -- handoff` | empty: handoff/ is untouched |
+| REPORT.json against handoff REPORT_SCHEMA.json (jsonschema) | **INVALID**, see REV-0311 |
+
+## CHECKS
+- R01 ✔ Scope. 5e39286 is docs/contract only: discovery, data/state/ERD drafts, OpenAPI planned ops and one contract test. The only code change is the `CONTRACT_VERSION` constant (backend/platform_core/api/views.py:32). There is no migration or engine code, and no planned path is routed (route parity test passes). The carried PHASE_02 items in 3fa930b are authorised: G-1 is in DECISION_LOG.md:323-326 (DEC-061 2026-12-03), and the page-33 KPI definition is DEC-059 (DECISION_LOG.csv:56, REV-0299). Their size is small and pinned by tests (test_api_phase02_flows.py `test_rev0299_open_count_excludes_draft_and_counts_it_separately`).
+- R02 ✔ No P0 rule is invented. The die-code digit observation is explicitly a "hypothesis, not a rule" (PHASE_03_DISCOVERY.md C-80; DECISION_INPUTS §2). The die code is never derived from the product formula. Every recommendation is labelled «فقط پیشنهاد». F-number is stored as text with no conversion (C-96). "At risk" (C-99) and toolroom scope (C-89) are left to the employer as N-6/N-3. Facts are cited second-hand from handoff file/line, and the private-source questions are listed separately (§7). Packaging gap: REV-0312.
+- R03 n/a No migration in this step (03.2). The DATA_TABLE INV-03-01..10 and ERD §8 drafts give unique/check intent: SHA-256 artifact identity, a CURRENT_APPROVED partial unique, and Code14 in its own namespace.
+- R04 n/a No write path. The designed idempotency is per (hash, rule version), and promise history is append-only.
+- R05 n/a Engine is 03.3. Unresolved decisions block publishing: the blocked ops answer 409 RULE_NOT_APPROVED, and the test checks that the referenced DEC ids exist and are not APPROVED.
+- R06 ✔ The OpenAPI diff was checked semantically (above). It is additive only. Every planned op has session + a proposed permission (deny by default, no role seeded), Idempotency-Key on mutations, If-Match on actions, and MFA step-up on approvals. Side-effect-free exemptions are limited to validateDieCode/checkTechnicalPackage. The cliche code is never Code14.
+- R07 ✔ (carried items only; no new PHASE_03 UI). The G-1 CSS block is pages.css end-of-file, scoped to table/KPI/counter selectors. The page-33 side-by-side (fidelity/shots/page-33-1440.jpg) shows centred KPI cards and the new «پیش‌نویس» note. Fidelity ≥95% at all widths is per fidelity_enforce.log (frozen harness sha OK). MOCK_UI_BINDING §8 binds pages 7-14, 17 with real counts only (C-84).
+- R08 ✔ Secret scan has 0 findings. No raw tracker, cliche or DXF values are copied; docs cite file/line only, and the C-97 privacy concern is escalated to DEC-060, not edited. No 10+ digit code values were added in docs/backend. Test e-mails are `syn@example.invalid`. Minor: the junit hostname is not sanitised (REV-0313).
+- R09 ✔ (design) Ownership per unit is explicit (PHASE_03_DISCOVERY.md §5). Physical location is toolroom-only (C-89/C-101). Customer artwork approval is in a Commercial-owned record (C-88). Supply is never allowed to edit technical specs.
+- R10 n/a No integration. The tracker/cliche import is designed as staging + dry run + provenance, with no write-back to Excel (K-08).
+- R11 n/a No ops change.
+- R12 ✔ (partly reproduced) Static checks, non-DB contract tests and frontend unit tests were reproduced. DB-backed pytest/e2e/fidelity are evidenced by committed logs and junit, not re-run by the reviewer (no DB env). The first-run failure log is kept (pytest_full_not_perf_run1_2failed.log), which is honest. Skips: clamd, and the PHASE_02 golden file (REV-0314).
+- R13 ✔ Updated: CHANGELOG.md, API_RUNTIME.md §15, CONFLICTS (C-77..C-103 pointer), DATA_TABLE, ERD §8, STATE_TRANSITIONS §6, MOCK_UI_BINDING §8, RISKS R-48..R-60, PERMISSION_MATRIX_DRAFT §9 (PROPOSED; only header lines were changed in the existing sections). REPORT.json is not schema-valid (REV-0311).
+- R14 n/a Left to the employer at Gate time.
+
+## ISSUES
+- REV-0311 [P2] reports/phase-03/step-1/REPORT.json:1 — **Problem:** the file does not validate against handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json. It has the extra key `open_issues` (additionalProperties=false). The required `changes`, `security_evidence`, `decisions` and `review_request` are missing. `test_evidence` items use name/result/log instead of command/outcome/log_path. **Repro:** `jsonschema.validate(REPORT.json, REPORT_SCHEMA.json)` -> "Additional properties are not allowed ('open_issues' was unexpected)". **Expected fix:** rewrite it to the schema. Move open items to `risks`, list the decisions DEC-007/008/009/029 and N-1..N-6 under `decisions`, and give test_evidence as {command, outcome, log_path}. **Regression test required:** a schema validation of every REPORT.json in tools/ci_local.sh, or at least in the orchestrator's step-close routine.
+- REV-0312 [P2] docs/discovery/PHASE_03_DECISION_INPUTS.md:1-8, docs/discovery/PHASE_03_DISCOVERY.md:119 — **Problem:** the step text says "برای P0 تصمیم بگیر", but no decision packet exists for the P0 decisions DEC-007 and DEC-008 (control/decisions/ has none). The new P0 item N-1 (PHASE_03 permission matrix) and N-2..N-6 are not registered in the decision register or status. In PHASE_02 the equivalent packets (DEC-057..060) were delivered inside 02.1. The inputs document is complete enough to draft the packets. Only the §7 private facts are missing, and they exist on no machine yet. **Repro:** `ls control/decisions/ | grep -E "DEC-00(7|8)"` -> empty; `status.py brief` lists only DEC-007/008/009/029. **Expected fix:** before 03.2 starts, the orchestrator writes DEC-007/DEC-008 packets that ask the employer for the engineering sources too, registers N-1 (P0) and N-2..N-6 with ids, and marks the 03.2 tracker/die-code DDL parts BLOCKED until they are decided. **Regression test required:** the existing test_blocked_operations_name_open_registered_decisions... must then also cover the N-1 id once it is registered.
+- REV-0313 [P3] reports/phase-03/step-1/logs/pytest_full.xml:1, pytest_full_run1.xml:1 — **Problem:** `hostname="<host>"` (internal machine name) is committed. PHASE_02 logs were sanitised to `<host>` (REV-0103 lesson). **Repro:** `grep -o 'hostname="[^"]*"' reports/phase-03/step-1/logs/*.xml`. **Expected fix:** sanitise the hostname in the committed junit files and make the log-saving step do it automatically. **Regression test required:** a secret_scan or CI rule that flags non-placeholder junit hostnames.
+- REV-0314 [P3] reports/phase-03/step-1/logs/pytest_full_not_perf.log (SKIPPED test_phase02_golden_harness.py:323) — **Problem:** the PHASE_02 Planning golden test was skipped because "ALEEKHAN_GOLDEN_FILE is not set". This run was on work-windows, the machine where ALEEKHAN_PRIVATE_DIR holds the Planning source, so the regression could have run. **Expected fix:** set ALEEKHAN_GOLDEN_FILE on work-windows for full-suite evidence runs, or state in REPORT.md why it was not set. **Regression test required:** none new; the existing golden harness must run on this machine at the next DB step.
+
+EMPLOYER ATTENTION:
+- منابع مهندسی (فایل پیگیری تیغه، جدول کلیشه، نمونه‌های DXF) روی هیچ سیستمی در دسترس نیست. تصمیم‌های P0 یعنی DEC-007 (ورود تیغه به جدول پیگیری) و DEC-008 (ستون‌ها و قاعده کد ۱۴ رقمی تیغه) بدون این فایل‌ها گرفته نمی‌شوند. لطفاً فایل‌ها را در پوشه خصوصی قرار دهید.
+- ماتریس دسترسی فاز ۰۳ (نقش‌های جدید مهندسی/تأمین/انبارک) و دامنه انبارک در فاز ۰۳ (N-1، N-3) به تأیید شما نیاز دارد.
+- قاعده G-1 (وسط‌چین): روی کارت‌های تاریخ صفحه ۱ و فهرست‌های کلید/مقدار اعمال نشده است؛ آیا این موارد هم باید وسط‌چین شوند؟
+
+## Orchestrator follow-up (2026-12-03)
+- REV-0311: REPORT.json rewritten to the handoff schema.
+- REV-0312: N-1..N-6 registered as DEC-062..DEC-067 (OPEN). DEC-007/008/009/029 packets are written once the private engineering sources are on this machine (requested from the employer); 03.2 marks the tracker / die-code parts BLOCKED until then.
+- REV-0313: hostnames redacted in the junit xml logs and in this file.
+- REV-0314: Planning golden harness run with ALEEKHAN_GOLDEN_FILE: 7 passed (`logs/pytest_golden_planning.log`).

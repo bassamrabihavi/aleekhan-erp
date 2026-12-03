@@ -9,18 +9,27 @@
     "OpenAPI 0.9.0-draft: 85 planned operations on 71 paths (step 03.4, not routed)",
     "mock/UI binding pages 7-14, 17",
     "risks R-48..R-60, permission matrix draft §9 (PROPOSED v3.0)",
-    "decision inputs DEC-007, DEC-008, DEC-009, DEC-029; proposals N-1..N-6",
+    "decision inputs DEC-007, DEC-008, DEC-009, DEC-029; proposals N-1..N-6 (registered as DEC-062..DEC-067)",
     "carried PHASE_02: G-1 centre alignment; page-33 open-requests KPI without DRAFT"
+  ],
+  "changes": [
+    "3fa930b carried PHASE_02 items: commercial_views.py, api/views.py, test_api_phase02_flows.py, openapi-draft.yaml, API_RUNTIME.md, phase02.ts, ChangesPage.tsx, phase02.test.tsx, pages.css",
+    "5e39286 docs/discovery/PHASE_03_DISCOVERY.md, PHASE_03_DECISION_INPUTS.md, DATA_TABLE.md, STATE_TRANSITIONS.md, MOCK_UI_BINDING.md, RISKS.md, CONFLICTS.md, docs/db/ERD.md, docs/security/PERMISSION_MATRIX_DRAFT.md, docs/api/openapi-draft.yaml, API_RUNTIME.md, test_api_contract_planned_phase03.py, CHANGELOG.md",
+    "79542f8 reports/phase-03/step-1 logs, fidelity baseline, screenshots"
   ],
   "migrations": [],
   "test_evidence": [
-    {"name": "backend pytest", "result": "3205 passed, 2 skipped", "log": "reports/phase-03/step-1/logs/pytest_full_not_perf.log"},
-    {"name": "frontend vitest", "result": "99 passed", "log": "reports/phase-03/step-1/logs/fe_vitest.log"},
-    {"name": "e2e", "result": "32 + 1 passed", "log": "reports/phase-03/step-1/logs/e2e_full.log"},
-    {"name": "fidelity DEC-061", "result": "all >= 0.95", "log": "reports/phase-03/step-1/logs/fidelity_enforce.log"}
+    {"command": "pytest (full, not perf)", "outcome": "PASS", "log_path": "reports/phase-03/step-1/logs/pytest_full_not_perf.log"},
+    {"command": "ruff check / ruff format --check / mypy", "outcome": "PASS", "log_path": "reports/phase-03/step-1/logs/mypy.log"},
+    {"command": "openapi validate", "outcome": "PASS", "log_path": "reports/phase-03/step-1/logs/openapi_validate.log"},
+    {"command": "npm run lint / typecheck / vitest", "outcome": "PASS", "log_path": "reports/phase-03/step-1/logs/fe_vitest.log"},
+    {"command": "e2e phase01+phase02", "outcome": "PASS", "log_path": "reports/phase-03/step-1/logs/e2e_full.log"},
+    {"command": "FIDELITY_ENFORCE=1 npm run fidelity", "outcome": "PASS", "log_path": "reports/phase-03/step-1/logs/fidelity_enforce.log"},
+    {"command": "PHASE_02 Planning golden harness (ALEEKHAN_GOLDEN_FILE)", "outcome": "PASS", "log_path": "reports/phase-03/step-1/logs/pytest_golden_planning.log"}
   ],
-  "open_issues": [
-    "private engineering sources absent on work-windows; golden facts pending",
-    "decision packets DEC-007/008/009/029 pending private facts"
-  ]
+  "security_evidence": ["secret scan: 0 findings (reports/phase-03/step-1/logs/secret_scan.log)", "junit xml hostnames redacted (REV-0313)"],
+  "decisions": ["DEC-007, DEC-008 (P0), DEC-009, DEC-029 (P1): inputs ready; packets wait for private engineering sources", "DEC-062..DEC-067 registered OPEN (N-1..N-6)"],
+  "risks": ["private engineering sources absent on work-windows; golden facts pending"],
+  "rollback": "Docs/contract only plus CSS and a read-only counts change; revert commits 3fa930b and 5e39286.",
+  "review_request": "PASS"
 }

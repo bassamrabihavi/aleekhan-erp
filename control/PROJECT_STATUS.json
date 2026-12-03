@@ -2414,6 +2414,90 @@
       "resolution": "Amendment 2026-11-18: (1) pages without a tablet mockup (1, 2) are measured at 768 against the catalogue's shared shell for shell regions; (2) required sections absent from the mockup are allowed only below the mockup content (or in a separate tab/dialog); the fidelity test penalises extra sections placed above or between mockup regions",
       "decided_by": "بسام ربیهاوی",
       "decided_at": "2026-11-18T17:50:25+00:00"
+    },
+    {
+      "id": "DEC-062",
+      "priority": "P0",
+      "gate": "Phase-3",
+      "domain": "Governance",
+      "issue": "ماتریس دسترسی فاز ۳: نقش‌های جدید مهندسی/تأمین/انبارک و ۱۱ اقدام تأیید کسب‌وکار (چه کسی کد تیغه صادر می‌کند، تأیید طرح کلیشه، امضای Planning روی Release)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_03",
+      "source": "گام 03.1 2026-12-03 (N-1)",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-063",
+      "priority": "P1",
+      "gate": "Phase-3",
+      "domain": "Engineering",
+      "issue": "آزادسازی جزئی فقط ابزار (تیغه/کلیشه/مقر/لیویس) پیش از BOM/OPC فاز ۴",
+      "status": "OPEN",
+      "owner": " C-92)",
+      "phase": "مهندسی + برنامه‌ریزی",
+      "source": "گام 03.1 2026-12-03 (N-2",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-064",
+      "priority": "P1",
+      "gate": "Phase-3",
+      "domain": "Toolroom",
+      "issue": "انبارک ابزار (محل و جابه‌جایی فیزیکی ابزار) در دامنه فاز ۳",
+      "status": "OPEN",
+      "owner": " C-89",
+      "phase": " ENG-05)",
+      "source": "گام 03.1 2026-12-03 (N-3",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-065",
+      "priority": "P1",
+      "gate": "Phase-3",
+      "domain": "Skiving",
+      "issue": "جدول تبدیل شماره F لیویس به ضخامت (میلی‌متر)",
+      "status": "OPEN",
+      "owner": " C-96)",
+      "phase": "مهندسی",
+      "source": "گام 03.1 2026-12-03 (N-4",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-066",
+      "priority": "P2",
+      "gate": "Phase-3",
+      "domain": "CAD",
+      "issue": "زیرساخت اسکن پوشه پایش‌شده DXF به‌جای بارگذاری دستی",
+      "status": "OPEN",
+      "owner": " C-85)",
+      "phase": "IT + مهندسی",
+      "source": "گام 03.1 2026-12-03 (N-5",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-067",
+      "priority": "P2",
+      "gate": "Phase-3",
+      "domain": "Supply",
+      "issue": "تعریف «در معرض ریسک تأخیر» برای درخواست ساخت تیغه",
+      "status": "OPEN",
+      "owner": " C-99)",
+      "phase": "تأمین",
+      "source": "گام 03.1 2026-12-03 (N-6",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
     }
   ],
   "ready_for_test": [
@@ -3832,7 +3916,43 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "82d991b"
+    },
+    {
+      "at": "2026-12-03T03:13:37+00:00",
+      "kind": "decision_added",
+      "id": "DEC-062",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-03T03:13:37+00:00",
+      "kind": "decision_added",
+      "id": "DEC-063",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-03T03:13:37+00:00",
+      "kind": "decision_added",
+      "id": "DEC-064",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-03T03:13:37+00:00",
+      "kind": "decision_added",
+      "id": "DEC-065",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-03T03:13:37+00:00",
+      "kind": "decision_added",
+      "id": "DEC-066",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-03T03:13:38+00:00",
+      "kind": "decision_added",
+      "id": "DEC-067",
+      "status": "OPEN"
     }
   ],
-  "updated_at": "2026-12-03T02:56:38+00:00"
+  "updated_at": "2026-12-03T03:13:38+00:00"
 }
