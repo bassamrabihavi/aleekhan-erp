@@ -319,3 +319,10 @@ Asked with AskUserQuestion, in Persian; the employer chose both recommended opti
 - **Page 4 «سفارش‌های فعال»:** CONFIRMED, RELEASED_TO_PLAN, ON_HOLD, PARTIAL_FULFILLED — confirmed as implemented.
 - **Page 33 «درخواست‌های باز»:** SUBMITTED + APPROVED-not-yet-applied only (same set as the DEC-059 one-open-request rule); DRAFT is not counted as open and is shown separately.
 - **Decided by:** بسام ربیهاوی (کارفرما).
+
+## 2026-12-03 — DEC-061: PHASE_03 mockups signed off + global rule G-1
+Reviewed one page at a time in chat, in Persian.
+- **Pages 7, 8, 9, 10, 11, 12, 13, 14, 17:** approved as the ≥95% fidelity targets for PHASE_03 (`docs/ui/MOCKUP_SIGNOFF.md`).
+- **G-1 (all pages, including built PHASE_02 pages):** table header and cell text and KPI/summary card titles and numbers are centre-aligned; page titles, explanatory text and forms stay right-aligned. Overrides the mockups' alignment.
+- **Gap:** pages 13–20 mockup HTML has no assets in the handoff; the contact-sheet images are the targets.
+- **Decided by:** بسام ربیهاوی (کارفرما).
