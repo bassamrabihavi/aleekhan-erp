@@ -412,3 +412,85 @@ Rahkaran code that differs from the Planning code).
   mask) for DEC-006 P-A; `load_code_rule_golden`: golden JSON outside the repo -> DRAFT revision (02.3 engine).
 - Conflict queue access (02.6 fix3, matrix v2.2, DEC-057 amendment 2026-11-15): `product_data_steward` and
   `owner_admin` read and resolve; `management_viewer` sees freshness and open-conflict counts only.
+
+# PHASE_03 / 03.1 additions — Engineering tools & DXF (logical model for 03.2, DRAFT)
+
+Status: DRAFT logical model (2026-12-03). Nothing here is a migration. Physical DDL is decided in 03.2.
+Sources: `PHASE_03.md` (entity list), `DOMAIN_ENTITY_CATALOG.md` (Engineering, Supply, Warehouse rows),
+`DIE_AND_ENGINEERING_PROCESS.md`, `die_legacy_audit_v1/TARGET_CONTRACT_FA.md`, catalogue `09_10…/DATA_MODEL.md` and
+`13_20…/DATA_MODEL.md` (DRAFT), conflicts C-77 … C-103 (`docs/discovery/PHASE_03_DISCOVERY.md` §3). The rows of the
+PHASE_00 table "Engineering — PHASE_03" above are superseded by this section.
+
+## 1. Conventions specific to PHASE_03 (in addition to the PHASE_00 and PHASE_02 conventions)
+- **Module ownership.** `engineering_*` = Engineering; the follow-up / promise tables of the fabrication request =
+  Supply (`supply_*`); `toolroom_*` = Warehouse (tools only, C-89); `commercial_cliche_artwork_approval` = Commercial
+  (C-88). A module never writes another module's tables; cross-module effects go through the outbox (the projection
+  `engineering_tool_location_projection` is rebuilt from toolroom events).
+- **Codes.** `die_code`: `Code14Field` (`varchar(14)` + `^[0-9]{14}$`) with `code_namespace = 'die_code'`, separate
+  from `product_code` (no shared sequence, no shared UNIQUE). `cliche_code`: `varchar(32)` alphanumeric text, never
+  Code14 (C-87). Issuing a die code is BLOCKED (DEC-007/DEC-008).
+- **Geometry and dimensions.** `numeric(12,3)` in mm (dies/jigs/skiving) or cm (cliche, as in the source; C-103),
+  never float; bounding boxes `numeric(18,6)` in the file's own unit + the raw `$INSUNITS` code; no unit conversion in
+  the parser.
+- **Revisions.** Every tool revision table: `revision_no int >= 1`, `parent_revision_id` (self FK), `change_reason`,
+  `status` (DRAFT / SUBMITTED / APPROVED / REJECTED / SUPERSEDED), `submitted_by`, `approved_by`, `approved_at`;
+  APPROVED / SUPERSEDED / REJECTED rows immutable (trigger, like the PHASE_02 style revisions); at most one APPROVED
+  per parent (partial UNIQUE); `approved_by <> created_by` (CHECK, DEC-032 pattern).
+- **Provenance.** Imported tables (tracker entries, cliches) carry the PHASE_02 provenance block (§1.1 of the PHASE_02
+  additions) with `provenance_kind` in {SYS, IMP, LEG}; DXF-derived rows carry `extraction_run_id` + `rule_version` +
+  `parser_version` + entity handles (provenance `DXF`).
+- **Files.** Every file (DXF, artwork image, photo) is a PHASE_01 document revision (quarantine, CLEAN only, SHA-256,
+  object storage). PHASE_03 tables reference `platform_document_revision(id)`; they never store paths on a share.
+- **Sensitivity.** Designs, DXF, die/cliche codes and customer brands are S2; supplier references S2. No price in
+  PHASE_03 (fabrication cost is PHASE_10).
+- **Every owned table**: `id uuid` PK, `created_at/by`, `updated_at/by`, `row_version`, audit + outbox in the same
+  transaction.
+
+## 2. Engineering module
+| Entity (table) | Key fields | Keys and constraints | Prov. | Sens. | Blocked parts |
+|---|---|---|---|---|---|
+| DXFArtifact (`engineering_dxf_artifact`) | id, `document_revision_id` FK, `sha256` char(64), `original_name`, `aliases` (text[]), `purpose` (PATTERN / DIE / JIG / SKIVING / CLICHE_PLACEMENT / OTHER), `style_revision_id` FK (nullable), `revision_label`, `filename_version_hint`, `insunits_code` (smallint, nullable), `status` (REGISTERED / CURRENT_APPROVED / SUPERSEDED / REJECTED), `approved_by/at` | UNIQUE(`sha256`) (C-98, T06); CHECK sha256 hex; partial UNIQUE(style_revision_id, purpose) WHERE status = CURRENT_APPROVED; FK document revision PROTECT; document must be CLEAN (engine) | SYS | S2 | CURRENT_APPROVED rule: **DEC-029** |
+| ExtractionRun (`engineering_dxf_extraction_run`) | id, `dxf_artifact_id` FK, `source_sha256`, `rule_version` (`LEGACY_ACI1_V1`), `parser_version`, `job_id` FK platform job, `state`, `entity_count`, `candidate_count`, `warnings` (jsonb list), `coverage_note`, `error_code`, `requested_by`, `finished_at` | UNIQUE(dxf_artifact_id, rule_version, parser_version): same input = same run (T06); CHECK counts >= 0; immutable after a final state | DXF | S2 | none |
+| DieCandidate (`engineering_die_candidate`) | id, `extraction_run_id` FK, `group_index` (order in the legacy grouping), `source_entity_handles` (text[]), `source_aci_color`, `source_layer`, `geometry_types` (text[]), `member_count`, bbox (`min_x, min_y, max_x, max_y` numeric(18,6)), `bbox_unit`, `extracted_text_raw` (text[]), `candidate_name_normalized`, `warnings` (jsonb), `status`, `triage_decision`, `linked_die_id` FK (nullable), `tracker_entry_id` FK (nullable), `reviewed_by/at`, `review_reason` | UNIQUE(extraction_run_id, group_index); CHECK member_count > 2 for rule V1 (legacy `len(i) > 2`); CHECK `triage_decision = MATCH_EXISTING => linked_die_id IS NOT NULL`; geometry columns immutable (trigger); never deleted | DXF | S2 | `tracker_entry_id` only after **DEC-007** |
+| DieTrackerEntry (`engineering_die_tracker_entry`) | id, `die_id` FK (nullable), `die_code` Code14 (nullable), `code_namespace` = die_code, `die_type_label`, `product_ref_raw` (text, never parsed to a number), `aleekhan_description`, `rahkaran_description`, `match_status` (UNVERIFIED / MATCHED / DISPUTED / ERP_MISSING), provenance block | UNIQUE(staging_row_id) for imported rows; index (code_namespace, die_code) **non-unique** (legacy duplicates are imported as DISPUTED, C-81); legacy rows immutable except the match columns | LEG / IMP / SYS | S2 | column contract **DEC-008**; system rows **DEC-007** |
+| Die (`engineering_die`) | id, `die_type` (SystemKey; list from the DEC-008 extraction), `description_fa`, `description_original`, `original_product_id` FK identity_product (nullable), `current_revision_id` FK (nullable), `status` (DRAFT / ACTIVE / RETIRED / DISPUTED) | CHECK status; ACTIVE => current_revision_id NOT NULL; FK PROTECT | SYS / IMP | S2 | none |
+| DieCode registry (`engineering_die_code`) | id, `code` Code14, `code_namespace` = die_code, `die_id` FK, `rule_revision_id` (nullable), `status` (RESERVED / ACTIVE / RETIRED / DISPUTED), `erp_status` (ERP_PENDING / ERP_MATCHED / ERP_MISSING), `erp_seen_batch_id`, `issued_by/at` | **UNIQUE(code_namespace, code)**; one RESERVED/ACTIVE code per die (partial UNIQUE die_id); ACTIVE => ERP_MATCHED (C-75 pattern); `issued_by` NULL for imported codes | IMP / SYS | S2 | SYS rows (issuing) **DEC-008** |
+| DieRevision (`engineering_die_revision`) | revision columns (§1) + `die_id`, `dxf_artifact_id` FK, `geometry_fingerprint`, `length_mm`, `width_mm`, `tolerance_mm` (nullable = not confirmed) | UNIQUE(die_id, revision_no); one APPROVED per die; immutability trigger (ENG-03) | SYS | S2 | approver role N-1 |
+| DieCompatibility (`engineering_die_compatibility`) | id, die_id, product_id, style_id (nullable), style_revision_id (nullable), status (PROPOSED / APPROVED / REJECTED / WITHDRAWN), approved_by | UNIQUE(die_id, product_id, style_id, style_revision_id) NULLS NOT DISTINCT WHERE status IN (PROPOSED, APPROVED) | SYS | S2 | none |
+| Cliche (`engineering_cliche`) | id, `cliche_code` varchar(32), `brand_id` FK identity_customer_brand (nullable), `brand_label`, `model_label`, `length_cm`, `width_cm`, `size_label`, `status` (IMPORTED_UNVERIFIED / DISPUTED / DRAFT / ACTIVE / RETIRED), `has_conflict`, `source_row_count`, `current_revision_id`, provenance block | **no plain UNIQUE on the code** (C-87); partial UNIQUE(cliche_code) WHERE status IN (DRAFT, ACTIVE) AND provenance_kind = 'SYS' (widened after DEC-009); CHECK dims > 0 | LEG / IMP / SYS | S2 | conflict resolution **DEC-009** |
+| ClicheRevision (`engineering_cliche_revision`) | revision columns + `cliche_id`, `artwork_document_revision_id`, `placement_dxf_artifact_id`, `placement_note`, `print_colour_ref` (text until the PHASE_04 colour master), `length_cm`, `width_cm`, `customer_approval` (NOT_REQUESTED / PENDING / APPROVED / REJECTED) | UNIQUE(cliche_id, revision_no); customer approval only after engineering APPROVED (CHECK + engine) | SYS | S2 | none |
+| ClicheConflict (`engineering_cliche_conflict` + `engineering_cliche_conflict_variant`) | id, `cliche_code`, `kind`, `status` (OPEN / RESOLVED / DISMISSED), variants (conflict_id, cliche_id), `resolution`, `resolved_by`, `raised_by` | UNIQUE(cliche_code, kind) WHERE status = OPEN; resolved_by <> raised_by | SYS | S2 | resolution **DEC-009** |
+| Jig (`engineering_jig`, `engineering_jig_revision`) | jig: id, `jig_type`, `name_fa`, `style_revision_id`, `current_revision_id`, status (DRAFT / ACTIVE / REVIEW_REQUIRED / RETIRED); revision: revision columns + `dxf_artifact_id`, `pattern_dxf_artifact_id` | UNIQUE(jig_id, revision_no); REVIEW_REQUIRED set when the CURRENT_APPROVED pattern of the style revision changes (engine; 13_20 QA l.14) | SYS | S2 | none |
+| SkivingPlan (`engineering_skiving_plan`, `engineering_skiving_revision`, `engineering_skiving_region`) | plan: id, `style_revision_id`, `piece_label`, `material_ref`, status; revision: revision columns + `dxf_artifact_id`; region: revision_id, `seq`, `region_label`, `edge_ref`, `skiving_kind`, `target_f_label` (text), `target_thickness_mm`, `width_mm`, `machine_ref`, `direction`, `reason` | UNIQUE(style_revision_id, piece_label) among active plans; UNIQUE(revision_id, seq); CHECK width_mm > 0; regions immutable with their revision | SYS | S2 | F <-> mm table N-4 (no conversion) |
+| EngineeringChangeRequest (`engineering_change_request`) | id, `change_no` (technical number, e.g. `ECR-<Jalali year>-<n>` like the DEC-058 numbers — proposal), `target_kind`, `target_id`, `reason`, `proposed_effectivity`, `status`, `impact` (jsonb: serials/packages referencing; other modules NOT_AVAILABLE_IN_PHASE_03), `requested_by`, `decided_by` | UNIQUE(change_no); one open ECR per target (partial UNIQUE); decided_by <> requested_by | SYS | S2 | none |
+| TechnicalPackage (`engineering_technical_package`, `engineering_package_item`) | package: id, `package_no`, `style_revision_id`, `revision_no`, `parent_package_id`, status, `approved_by`, `released_by/at`; item: package_id, `item_kind`, `ref_id`, `ref_revision_no`, `state` | UNIQUE(style_revision_id, revision_no); one RELEASED per style revision (partial UNIQUE); RELEASED immutable (trigger); items immutable after submit | SYS | S2 | RELEASED: dependency PHASE_04 / N-2 |
+| ToolFabricationRequest (`engineering_tool_fabrication_request` + `supply_fabrication_follow_up` + `supply_supplier_promise`) | request: id, `request_no`, `tool_kind` (DIE / CLICHE / JIG), `tool_id`, `tool_revision_id`, `need_type` (NEW / ADDITIONAL_COPY / REPAIR), `quantity`, `needed_by` (date), `similar_check_note`, `status`, `supplier_ref` (text, DEC-033), `received_quantity`, `quarantined_quantity`, `requested_by`, `approved_by`; follow-up and promise rows append-only | UNIQUE(request_no); one open request per (tool_kind, tool_id, need_type) (partial UNIQUE, SUP-01); CHECK received + quarantined <= quantity; approved_by <> requested_by; promises never updated (SUP-02) | SYS | S2 | none (supplier master PHASE_06) |
+| ToolLocationProjection (`engineering_tool_location_projection`) | tool_kind, tool_id, copies_total / available / missing / under_repair, locations (jsonb), `as_of`, `source_event_id` | PK(tool_kind, tool_id); rebuilt from toolroom outbox events; read only for engineering | SYS (projection) | S1 | none |
+
+## 3. Warehouse module — toolroom (tools only; PHASE_03 subject to N-3)
+| Entity (table) | Key fields | Keys and constraints | Prov. | Sens. | Blocked |
+|---|---|---|---|---|---|
+| ToolInstance (`toolroom_tool_instance`) | id, `tool_kind`, `tool_id`, `physical_tag` (nullable), `condition` (QUARANTINED / AVAILABLE / ISSUED / UNDER_REPAIR / MISSING / SCRAPPED), `location_ref` (text until the PHASE_06 locations), `issued_to_serial_id` (nullable), `fit_confirmed` (set from the engineering command), `last_counted_at` | UNIQUE(tool_kind, physical_tag) WHERE physical_tag IS NOT NULL; CHECK condition = ISSUED <=> issued_to_serial_id IS NOT NULL; one place at a time (single `location_ref` + movement ledger) | SYS | S1 | N-3 |
+| ToolMovement (`toolroom_tool_movement`) | id, instance_id, `movement` (RECEIVE / MOVE / ISSUE / RETURN / CONDITION), from/to location, serial_id, condition before/after, reason, actor, at | append-only (trigger); ordered per instance | SYS | S1 | N-3 |
+| ToolReceipt (`toolroom_tool_receipt`) | id, `fabrication_request_id` (nullable = opening count), tool_kind, tool_id, `received_quantity`, `quarantined_quantity`, `received_by`, `received_at` | CHECK quantities >= 0 and quarantined <= received; receipt + instances + request counters + audit + outbox in one transaction | SYS | S1 | N-3 |
+
+## 4. Commercial module
+| Entity (table) | Key fields | Keys and constraints | Prov. | Sens. | Blocked |
+|---|---|---|---|---|---|
+| ClicheArtworkApproval (`commercial_cliche_artwork_approval`) | id, `cliche_revision_id` (cross-module uuid reference), `decision` (APPROVED / REJECTED), `note`, `customer_evidence_document_revision_id` (nullable), `decided_by`, `decided_at` | UNIQUE(cliche_revision_id) WHERE decision = APPROVED; append-only | SYS | S2 | role N-1 |
+
+## 5. Invariants that 03.2 / 03.3 must prove with tests
+- INV-03-01 The parser writes only runs and candidates: no code, die, tracker row or stock (ENG-02; TARGET_CONTRACT l.25).
+- INV-03-02 Same DXF bytes + same rule/parser version => the same run, no new candidate (T06).
+- INV-03-03 An APPROVED / RELEASED revision or package is never updated; a change is a new revision or an ECR (ENG-03).
+- INV-03-04 A die code is unique in the `die_code` namespace and never derived from the product code (DIE-01, DEC-008).
+- INV-03-05 A cliche code with conflicting rows is DISPUTED with an OPEN conflict and cannot enter a package or a
+  fabrication request (ENG-04).
+- INV-03-06 Only the toolroom changes a tool copy's location/condition; MISSING -> AVAILABLE needs a toolroom count
+  (ENG-05, DIE-05).
+- INV-03-07 One open fabrication request per tool and need type; promises append-only; READY_ANNOUNCED is not
+  RECEIVED (SUP-01/02/03).
+- INV-03-08 received + quarantined <= quantity; quarantined copies never count as available (SUP-04/05).
+- INV-03-09 Maker <> checker on every approval (DEC-032).
+- INV-03-10 A package is RELEASED only if every required item is APPROVED and compatible (13_20 DATA_MODEL rule 5);
+  BOM/OPC items make release impossible before PHASE_04 (C-92).

@@ -78,7 +78,8 @@ def test_every_phase02_operation_is_implemented_and_nothing_is_planned() -> None
     # getChangeRequestCounts added (REV-0295)
     assert len(ops) == 66
     assert "post" not in oc.spec()["paths"]["/identity/serials"]
-    assert oc.planned_paths() == set()
+    # 0.9.0-draft (03.1): planned paths exist again, only PHASE_03 ones (test_api_contract_planned_phase03)
+    assert not {p for p, _m, _op in ops} & oc.planned_paths()
     for path, _m, _op in ops:
         assert path.startswith(("/identity/", "/commercial/")), path  # owning-module prefix (C-63)
         assert "x-aleekhan-step" not in oc.spec()["paths"][path], path

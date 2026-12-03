@@ -396,3 +396,159 @@ code with style 0000.
   actor) links an imported code to an existing style whatever the product status - it is a registry import, not
   an issue; and existing rows are not changed (a style already ACTIVE under a DRAFT product keeps its state;
   page 4 shows the hint and the order wizard still lists only ACTIVE products).
+
+## 6. PHASE_03 machines (03.1, PROPOSED — engine in 03.3)
+
+Sources: `STATE_EVENT_AND_API_CONTRACT.md` (DieCandidate, TechnicalPackage), `DIE_AND_ENGINEERING_PROCESS.md`,
+`die_legacy_audit_v1/TARGET_CONTRACT_FA.md` l.17, catalogue `09_10…` (page 10 six stages, accepted at the sign-off
+2026-12-03), `DATA_TABLE.md` PHASE_03 additions, conflicts C-77 … C-103 (`PHASE_03_DISCOVERY.md` §3).
+Rules for every machine (same as §5): one transaction with audit + outbox (UnitOfWork); actions need
+`Idempotency-Key` + `If-Match`; a transition not listed is 409 `STATE_TRANSITION_NOT_ALLOWED`; a guard whose rule is
+not approved is 409 `RULE_NOT_APPROVED` with its `decision_id` (marked **BLOCKED (DEC-xxx)** below); maker ≠ checker
+(`SELF_APPROVAL_FORBIDDEN`). Permission ids are the proposals of `openapi-draft.yaml` 0.9.0-draft; no role holds them
+before the PHASE_03 permission matrix (N-1). Event names are proposals for `docs/integration/EVENT_CATALOGUE.md`
+(03.6); the handoff catalogue names `DieCandidateExtracted`, `DieTrackerLinked`, `TechnicalPackageReleased`.
+
+### 6.1 DXFArtifact and ExtractionRun
+| From | Action (operation) | To | Guard | Event |
+|---|---|---|---|---|
+| — | `registerDxfArtifact` | REGISTERED | document revision CLEAN (SEC-03); same SHA-256 already registered ⇒ the existing artifact is returned (alias added), no new row (C-98, T06) | `DxfArtifactRegistered` (new) |
+| REGISTERED | `approveDxfArtifactAsCurrent` | CURRENT_APPROVED | **BLOCKED (DEC-029)**; style revision + purpose set; approver ≠ registrant; the previous CURRENT_APPROVED of the same (style revision, purpose) → SUPERSEDED in the same transaction; never chosen by mtime (T07) | `DxfArtifactApproved` (new) |
+| REGISTERED | reject (same permission) | REJECTED | reason | `DxfArtifactRejected` (new) |
+| CURRENT_APPROVED | newer artifact approved | SUPERSEDED | automatic, same transaction | — |
+
+ExtractionRun (PHASE_01 job): QUEUED → RUNNING → SUCCEEDED / FAILED / CANCELLED. `startDieExtraction` on an
+artifact returns the existing run when (hash, rule version, parser version) already ran (T06). Limits: file size,
+entity count, wall time, memory (T14; TECHNICAL DEFAULT values set in 03.3, not business rules). FAILED keeps the
+error code; nothing partial is published (T12: candidates are written only in the final transaction of a
+SUCCEEDED run). A DXF without ACI=1 entities is SUCCEEDED with 0 candidates and warning `NO_ACI1_ENTITY` (T03).
+Event `DieCandidateExtracted` (handoff) per run (count + run id, never geometry).
+
+### 6.2 DieCandidate
+| From | Action | To | Guard |
+|---|---|---|---|
+| — | extraction run SUCCEEDED | EXTRACTED | rule `LEGACY_ACI1_V1` (C-77); a group with too little text/geometry gets a warning and stays for human review (T04) |
+| EXTRACTED, NEEDS_INFO | `triageDieCandidate` REJECT | REJECTED | reason |
+| EXTRACTED, NEEDS_INFO | `triageDieCandidate` NEEDS_INFO | NEEDS_INFO | reason |
+| EXTRACTED, NEEDS_INFO | `triageDieCandidate` MATCH_EXISTING | TRIAGED | `die_id` of an existing die; the similar-die list was fetched for this candidate (DIE-07); suggestion only, never a merge (DIE-02) |
+| EXTRACTED, NEEDS_INFO | `triageDieCandidate` PROPOSE_NEW | TRIAGED | creates / links a DRAFT die (`createDie` with `from_candidate_id`) |
+| TRIAGED | `linkDieCandidateToTracker` | LINKED_TO_TRACKER | **BLOCKED (DEC-007)** |
+| LINKED_TO_TRACKER | die code reserved for the linked die | CODE_PENDING | **BLOCKED (DEC-008)** |
+| CODE_PENDING | Rahkaran import shows the code | ERP_MATCHED | **BLOCKED (DEC-008)**; system actor (import) |
+| ERP_MATCHED | die revision APPROVED | ENGINEERING_APPROVED | reflects the die (C-78: approval may precede the code; the order is confirmed in DEC-007) |
+| ENGINEERING_APPROVED | first copy of the die AVAILABLE with fit confirmed | TOOL_READY | reflects the toolroom (projection event) |
+
+Candidate states from LINKED_TO_TRACKER on mirror the die; they are kept because the handoff machine names them.
+Geometry, handles and raw text never change after EXTRACTED.
+
+### 6.3 Die, DieRevision, DieCode, DieCompatibility
+**Die**: DRAFT → ACTIVE (first revision APPROVED) → RETIRED (reason; no open fabrication request; copies stay in the
+toolroom history). DISPUTED = imported identity with conflicting tracker rows (C-81), leaves DISPUTED only by an
+engineering decision recorded with reason (after DEC-008).
+
+**Tool revision machine** (die, cliche, jig, skiving revisions; ENG-03):
+| From | Action | To | Guard |
+|---|---|---|---|
+| — | `create…Revision` | DRAFT | parent = the current APPROVED revision (if any); change reason ≥ 3 characters; an APPROVED parent stays untouched |
+| DRAFT | `submit…Revision` | SUBMITTED | required fields (die: DXF artifact; jig: jig + pattern DXF; skiving: ≥ 1 region, unique sequence) |
+| SUBMITTED | `approve…Revision` | APPROVED | approver ≠ maker; fresh MFA; the previous APPROVED → SUPERSEDED in the same transaction; parent becomes ACTIVE |
+| SUBMITTED | `reject…Revision` | REJECTED | reason; a correction is a new revision |
+| APPROVED | newer revision approved | SUPERSEDED | automatic |
+
+An APPROVED revision referenced by a RELEASED package (or by a serial in a later phase) changes only through an ECR
+(§6.6).
+
+**DieCode** (registry, mirrors the PHASE_02 product code, §5.6): imported codes are ACTIVE/ERP_MATCHED or DISPUTED
+(LEG/IMP); `issueDieCode` RESERVED / ERP_PENDING is **BLOCKED (DEC-007, DEC-008)**; RESERVED → ACTIVE / ERP_MATCHED
+by a Rahkaran import only (system actor, PHASE_06/12 import, DEC-030); a code differing from the Rahkaran description
+opens a conflict item, no automatic correction (DIE-08, T09).
+
+**DieCompatibility**: PROPOSED → APPROVED / REJECTED (approver ≠ proposer) → WITHDRAWN.
+
+### 6.4 Cliche, ClicheRevision, ClicheConflict
+**Cliche**: IMPORTED_UNVERIFIED (legacy row) → ACTIVE (engineering confirms with a first APPROVED revision) →
+RETIRED. Import of a code that already exists with different dimensions/brand ⇒ every variant DISPUTED + one OPEN
+`ClicheConflict` (ENG-04). DRAFT = created in the system (`createCliche`); a system-created code equal to an existing
+one is refused (`CLICHE_CODE_CONFLICT`) unless DEC-009 decides otherwise.
+
+**ClicheRevision**: the tool revision machine (§6.3) for engineering; then the customer artwork approval:
+| From (customer_approval) | Action | To | Guard |
+|---|---|---|---|
+| NOT_REQUESTED | revision APPROVED by engineering | PENDING | automatic |
+| PENDING | `recordClicheCustomerApproval` APPROVE | APPROVED | Commercial permission (C-88); fresh MFA; decider ≠ engineering approver; evidence document optional |
+| PENDING | `recordClicheCustomerApproval` REJECT | REJECTED | reason; a new revision is needed |
+
+Page 12 stages: identify need → engineering review → commercial approval → fabrication/supply → toolroom receipt →
+ready for use. A cliche is usable in a package / fabrication request only if not DISPUTED, engineering APPROVED and
+customer APPROVED.
+
+**ClicheConflict**: OPEN → RESOLVED / DISMISSED via `resolveClicheConflict` — **BLOCKED (DEC-009)**; resolver ≠
+raiser; outcomes (proposal): KEEP_AS_SEPARATE (second cliche gets a distinct code), ONE_IS_CORRECT (others →
+RETIRED with reason), DATA_ERROR (source correction recorded, re-import applies it). Never an automatic merge.
+
+### 6.5 Jig and SkivingPlan
+Jig / skiving plan: DRAFT → ACTIVE (first revision APPROVED) → REVIEW_REQUIRED (the CURRENT_APPROVED pattern DXF of
+the style revision changed after the revision was approved; set by the engine on `DxfArtifactApproved`, 13_20 QA
+l.14 and "لیویس روی الگوی جدید دوباره ارزیابی شود") → ACTIVE (new revision approved) → RETIRED. Revisions use §6.3.
+No simulator/validator result approves a revision (DIE_AND_ENGINEERING "مقر و لیویس").
+
+### 6.6 EngineeringChangeRequest (EngineeringRevision after approval / release, C-94)
+| From | Action | To | Guard |
+|---|---|---|---|
+| — | `createEngineeringChange` | DRAFT | target is an APPROVED revision or a RELEASED package; one open ECR per target |
+| DRAFT | `submitEngineeringChange` | SUBMITTED | impact computed: serials / packages referencing the target (identity data); material / WIP / order impact `NOT_AVAILABLE_IN_PHASE_03` (PHASE_05+) |
+| DRAFT, SUBMITTED | withdraw (requester) | WITHDRAWN | reason |
+| SUBMITTED | `decideEngineeringChange` APPROVE | APPROVED | decider ≠ requester; fresh MFA |
+| SUBMITTED | `decideEngineeringChange` REJECT | REJECTED | reason |
+| APPROVED | the new revision / package revision that implements it is approved | IMPLEMENTED | link to the new revision; the old one is never edited |
+
+Effectivity on running serials (which serials switch to the new revision) is PHASE_05/07; PHASE_03 only records the
+proposed effectivity text (DIE-06 needs it at approval time; the decision of effect is later).
+
+### 6.7 TechnicalPackage / Release (page 17)
+| From | Action | To | Guard |
+|---|---|---|---|
+| — | `createTechnicalPackage` | DRAFT | style revision; items reference revisions (pattern DXF, die set, cliche, jig, skiving; BOM/OPC/quality spec as `NOT_AVAILABLE_IN_PHASE_03`) |
+| DRAFT | `submitTechnicalPackage` | UNDER_REVIEW | `checkTechnicalPackage` has no blocking problem except the PHASE_04 items; items frozen |
+| UNDER_REVIEW | `approveTechnicalPackage` | APPROVED | approver ≠ maker; fresh MFA |
+| UNDER_REVIEW | `rejectTechnicalPackage` | REJECTED | reason; a new package revision is created (never edit) |
+| APPROVED | `releaseTechnicalPackage` | RELEASED | **BLOCKED (dependency PHASE_04)**: all items APPROVED and compatible incl. BOM/OPC (C-92); tooling-only release only if N-2 decides so; previous RELEASED of the style revision → SUPERSEDED, same transaction; event `TechnicalPackageReleased` |
+| RELEASED | newer package released | SUPERSEDED | automatic |
+
+### 6.8 ToolFabricationRequest (page 10, six stages)
+| From | Action | To | Owner | Guard |
+|---|---|---|---|---|
+| — | `createToolFabricationRequest` | NEED_DRAFT | Engineering | tool revision APPROVED (`DIE_REVISION_NOT_APPROVED`); similar-tool check note (DIE-07); no other open request for (tool, need type) (`OPEN_FABRICATION_REQUEST_EXISTS`, SUP-01); cliche not DISPUTED and customer APPROVED |
+| NEED_DRAFT | `approveToolFabricationRequest` APPROVE | NEED_APPROVED | Engineering approver | approver ≠ requester; fresh MFA |
+| NEED_APPROVED | `acceptToolFabricationRequest` | IN_SUPPLY | Supply | supplier reference (text) |
+| IN_SUPPLY | first follow-up / promise | IN_FABRICATION | Supply | follow-ups and promises are append-only; every new promise keeps the earlier ones (SUP-02) |
+| IN_FABRICATION | `announceFabricationReady` | READY_ANNOUNCED | Supply | not a receipt (SUP-03) |
+| IN_FABRICATION, READY_ANNOUNCED | `recordToolReceipt` (part) | PARTIALLY_RECEIVED | Toolroom | received + quarantined ≤ quantity (SUP-04) |
+| IN_FABRICATION, READY_ANNOUNCED, PARTIALLY_RECEIVED | `recordToolReceipt` (rest) | RECEIVED | Toolroom | defective copies QUARANTINED, not counted as ready (SUP-05) |
+| RECEIVED | `confirmToolFit` for the received copies | READY_FOR_USE | Engineering | at least the requested quantity AVAILABLE with fit confirmed |
+| NEED_DRAFT … READY_ANNOUNCED | `cancelToolFabricationRequest` | CANCELLED | Engineering (requester / approver) | reason; not after a receipt |
+
+Supply can never edit the technical revision (SUP-06 → 403). "At risk" (KPI) = latest promise date past and nothing
+received — PROPOSED (N-6). The Rahkaran purchase document link (`rahkaran_document_ref`) is LATER (PHASE_06/12).
+
+### 6.9 ToolInstance (toolroom, ENG-05)
+| From | Action | To | Guard |
+|---|---|---|---|
+| — | `recordToolReceipt` | AVAILABLE or QUARANTINED | toolroom role; location required |
+| QUARANTINED | `setToolCondition` | AVAILABLE / UNDER_REPAIR / SCRAPPED | inspection reason |
+| AVAILABLE | `moveToolInstance` ISSUE | ISSUED | serial id; the copy is not ISSUED elsewhere (one place at a time) |
+| ISSUED | `moveToolInstance` RETURN | AVAILABLE / UNDER_REPAIR | condition on return |
+| AVAILABLE | `moveToolInstance` MOVE | AVAILABLE | new location |
+| any but SCRAPPED | `setToolCondition` MISSING | MISSING | reason |
+| MISSING | `setToolCondition` AVAILABLE | AVAILABLE | **toolroom physical count only**; engineering is refused (`TOOL_LOCATION_TOOLROOM_ONLY`, DIE-05) |
+| UNDER_REPAIR | `setToolCondition` | AVAILABLE / SCRAPPED | reason |
+
+Engineering sees copies only through `listToolLocations` (projection with `as_of`); it requests a physical check by
+a PHASE_01 task (C-101). `confirmToolFit` sets `fit_confirmed` on a copy (engineering), never its location/condition.
+
+### 6.10 Not specified — ask the owner, do not assume
+- Whether a REJECTED DXF artifact may later be approved (assumed: no; register again is impossible for the same hash,
+  so the engine needs an explicit "reopen" if wanted).
+- Whether retiring a die retires its code in the registry (assumed: no; the code stays ACTIVE in Rahkaran).
+- Who may cancel a fabrication request after Supply accepted it (assumed: engineering approver with a note to Supply).
+- Effectivity rules of an ECR on running serials (PHASE_05/07).

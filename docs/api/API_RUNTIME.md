@@ -345,3 +345,14 @@ every write, employee 403 on every operation, management_viewer 403 on every wri
   SUBMITTED + APPROVED-not-yet-applied only (the DEC-059 one-open-request set, `OPEN_CHANGE_STATUSES`); DRAFT is
   not open and is returned separately as the new count `draft`; `cancel_open` uses the same open set. Page 33 shows
   the draft count next to «درخواست‌های باز» (note line), never inside it.
+
+## 15. PHASE_03 / 03.1 (contract 0.9.0-draft, planned only)
+- 85 PLANNED operations (71 paths) for engineering tools and DXF; none is routed (route parity covers implemented
+  paths only; `test_api_contract_planned_phase03.py` pins the rules for 03.4). Permission ids are proposals
+  (PERMISSION_MATRIX_DRAFT §9): no role holds them before the PHASE_03 matrix decision.
+- Blocked: `linkDieCandidateToTracker` (DEC-007), `issueDieCode` (DEC-007, DEC-008), `reconcileDieTrackerEntry`
+  (DEC-008), `resolveClicheConflict` (DEC-009), `approveDxfArtifactAsCurrent` (DEC-029) → 409 `RULE_NOT_APPROVED`
+  with `decision_id`; `releaseTechnicalPackage` → 409 `RULE_NOT_APPROVED` by dependency (PHASE_04).
+- Side-effect free POSTs (no Idempotency-Key): `validateDieCode`, `checkTechnicalPackage`.
+- Refusal reasons proposed for 03.3 are listed in `x-aleekhan-conventions.planned_phase03.refusal_reasons` under
+  existing top-level codes; `ErrorCode` is unchanged.

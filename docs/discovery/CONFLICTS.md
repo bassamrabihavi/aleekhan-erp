@@ -152,3 +152,8 @@ copied into this register (public repository, DEC-046; see C-72).
   - DEC-060 (new, P1): C-72.
 - Environment and evidence gaps: C-73, C-74.
 - No P0 business rule was decided in this step. No code family, sample code or serial format was invented.
+
+## PHASE_03 (03.1)
+C-77 … C-103 (engineering tools and DXF) are recorded with sources and resolutions in
+`docs/discovery/PHASE_03_DISCOVERY.md` §3, with the same status words (RESOLVED / PROPOSED / OPEN / NOTED). Open items
+are owned by DEC-007, DEC-008, DEC-009, DEC-029 and DEC-060 (inputs: `docs/discovery/PHASE_03_DECISION_INPUTS.md`).

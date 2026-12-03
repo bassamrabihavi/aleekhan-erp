@@ -473,3 +473,16 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - E2E seed import follow-up `91b921ab3d23603abb93ce9916196a00e3e85631`; CI perf stage runs the PHASE_02 perf
   tests `b3597158ecb4e5bb56759d7a082210e3cdaf1fae`.
 - Phase report, Trace Map, Gate packet, UAT how-to; full local CI on `b3597158` (13/13 stages PASS).
+
+## PHASE_03 - Engineering Tools & DXF (started by the employer 2026-12-03)
+
+### 03.1 Discovery & Contract (commit SHAs added by the orchestrator)
+- Carried PHASE_02 items (employer, PHASE_02 Gate): G-1 centre alignment of table headers/cells and KPI / summary
+  counters on all built pages; page 33 «درخواست‌های باز» = SUBMITTED + APPROVED-not-applied, DRAFT counted
+  separately (`ChangeRequestCounts.draft`, contract 0.8.6-draft).
+- Discovery: `docs/discovery/PHASE_03_DISCOVERY.md` (scope per entity, C-77 … C-103, decided vs open, ownership per
+  unit, acceptance trace), `PHASE_03_DECISION_INPUTS.md` (DEC-007/008/009/029 + new proposals N-1 … N-6, private-source
+  fact list), DATA_TABLE / STATE_TRANSITIONS §6 / ERD §8 / MOCK_UI_BINDING §8 / RISKS R-48 … R-60,
+  PERMISSION_MATRIX_DRAFT §9 (PROPOSED).
+- Contract 0.9.0-draft: 85 planned PHASE_03 operations on 71 paths (tags engineering / supply / toolroom, step 03.4);
+  new contract test `test_api_contract_planned_phase03.py`. No migration, no engine code.

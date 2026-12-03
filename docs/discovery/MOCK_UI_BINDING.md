@@ -287,3 +287,161 @@ Catalog reference: `29_36_commercial_planning_admin/index.html?page=33`.
 | `POST /change/requests/{id}/decision` | `decideChangeRequest` (+ `applyChangeRequest`) |
 | handoff `/product-codes/validate` | `validateProductCode` |
 | handoff `/revisions` | `listCustomerOrderVersions`, `listStyleRevisions`, `listSerialSnapshots`, `listCodeRuleRevisions` |
+
+## 8. PHASE_03 binding sheets (03.1, DRAFT — reviewed with the page owners before 03.5)
+
+Contract: `docs/api/openapi-draft.yaml` **0.9.0-draft**. Every PHASE_03 operation is `x-aleekhan-status: planned`,
+`x-aleekhan-step: '03.4'`; none is routed yet. Permissions are proposals (`engineering.*`, `supply.tool_fabrication.*`,
+`toolroom.*`, `commercial.cliche_artwork.approve`) waiting for the PHASE_03 permission matrix (N-1; until then every
+page is 403 for everyone). Fidelity targets: the employer's sign-off of 2026-12-03 (`docs/ui/MOCKUP_SIGNOFF.md`) —
+pages 7, 8 (`07_08_die_extract_registry/index.html`), 9, 10 (`09_10_die_detail_supply/index.html`), 11, 12
+(`11_12_cliche/index.html`) are interactive HTML; **pages 13, 14, 17: `13_20_engineering_supply/index.html` has no
+`assets/` in the handoff, so it does not render — the contact sheets `previews/contact_engineering.jpg` (13 top-left,
+14 top-right) and `previews/contact_release_warehouse_supply.jpg` (17 top-left) are the targets (hand-authored
+fidelity specs, like pages 1/2).** The sidebar overlap in the page-13 image is a capture flaw, not a target.
+
+Legend as in §6/§7: **BOUND** (real endpoint of the same commit), **BLOCKED (DEC)** (rendered in place, action
+disabled with «این قاعده هنوز تصویب نشده است (DEC-xxx)»), **LATER (PHASE_xx)** (same place, «در دست ساخت — به داده
+واقعی متصل نیست», no number), **REJECTED** (not adopted, reason given). Every page: loading / empty / error (+ retry) /
+stale (`as_of`) / forbidden (403/404) / offline states, RTL, screenshots 1440/1180/768/390, role allow/deny tests.
+**G-1 applies to every page:** table headers + cells and KPI card titles + numbers centred; titles, explanations and
+forms right-aligned. Codes (die Code14, cliche code, SHA-256, entity handles) are shown LTR (`dir="ltr"`), never
+converted to Persian digits, never re-formatted.
+
+### 8.0 Shared elements (all PHASE_03 pages)
+| Element | Binding |
+|---|---|
+| Page tabs of the catalogue (7 ↔ 8; 9 ↔ 10; 11 ↔ 12; 13–20 strip) | links between built pages; tabs of pages outside PHASE_03 (15, 16, 18–20) render as LATER (PHASE_04/06) |
+| «نمونه طراحی» / «محیط آزمایشی طراحی UI» badges of the mockup | REJECTED (they label the prototype); the environment banner of MOCK_UI_BINDING rule 6 is used instead |
+| Owner line («مالک داده: انبارک» etc.) | static text from §5 of PHASE_03_DISCOVERY (ownership), not data |
+| Source / freshness chips | `as_of` of the projection or the import batch; stale badge |
+| Physical-copy cards (pages 9, 12, 13) | `listToolLocations?tool_kind=&tool_id=` (projection) — BOUND if N-3 = toolroom in PHASE_03, else LATER (PHASE_06) |
+| «درخواست بررسی فیزیکی از انبارک» buttons | PHASE_01 `createTask` with the tool as context (C-101) — BOUND |
+
+### 8.1 Page 7 — استخراج و شناسایی تیغه از DXF (owner: مهندسی)
+| Element (mockup region) | Binding | Status |
+|---|---|---|
+| Header actions «راهنمای فرآیند», «خروجی فهرست», «+ اسکن جدید» | help = static; export = CSV of `listDieCandidates` for the run (client-side, labelled «پیش‌نویس»); new scan = `registerDxfArtifact` + `startDieExtraction` | BOUND (export only as preview, T15) |
+| KPI «فایل نمونه DXF» | count of registered artifacts in the filter (`listDxfArtifacts`) | BOUND (real count; mockup value rejected, C-84) |
+| KPI «موجودیت‌های مدل» | `getExtractionRun.entity_count` of the selected run | BOUND |
+| KPI «چندخطی‌های لایه برش» | `getExtractionRun.candidate_count` with the note «کاندیدا ≠ تیغه» | BOUND (label adapted: candidates of rule V1, C-77) |
+| KPI «کد جدید صادرشده» | number of die codes reserved from this run | BLOCKED (DEC-008) — shows «—» + banner |
+| §1 source and settings: file/path, product code, method (manual / watched folder), drop zone | manual upload via PHASE_01 documents (`createDocument` + `uploadDocumentRevision`, CLEAN after the scan) → `registerDxfArtifact` (purpose, style revision); watched folder | manual BOUND; watched folder LATER (N-5, C-85) |
+| «بررسی نمونه موجود» / «تنظیم پایش خودکار» | select a registered artifact / — | BOUND / LATER (N-5) |
+| §2 geometry preview (layer, units, sample paths) | `getDieCandidate.bounding_box`, `geometry_types`, `source_layer`, `ExtractionRun` units; a preview image rendered server-side from the real DXF in 03.3/03.5 (never the mockup schematic) | BOUND (preview image only from the real file) |
+| §3 table «موارد شناسایی‌شده برای بررسی مهندسی» (select, DXF path id, layer, geometry type, match state, Rahkaran code, engineering decision) | `listDieCandidates?extraction_run_id=` → handles, `source_layer`, `geometry_types`, `status`, `linked_die_id` → die code, `triage_decision`; «ارسال موارد انتخابی برای بررسی» = `triageDieCandidate` per row | BOUND; Rahkaran code column BLOCKED (DEC-007/008) until a tracker link exists |
+| §4 control steps 1–4 | static guidance; step 4 «تخصیص کد» shows the DEC-008 banner | BOUND (text) / BLOCKED (DEC-008) |
+| §5 implementation status (script not found) | REJECTED as content (it describes the prototype); replaced by the run's warnings and coverage note (T05) | — |
+
+### 8.2 Page 8 — بانک تیغه‌ها و کدگذاری راهکاران (owner: مهندسی; code rule DEC-008)
+| Element | Binding | Status |
+|---|---|---|
+| KPI «ردیف‌های نمونه مرجع» | tracker entries imported (`listDieTrackerEntries` count) | BOUND after the tracker import (03.6); before: empty state |
+| KPI «قالب کد راهکاران — ۱۴ رقم» | static fact of the contract (Code14 string) | BOUND (text) |
+| KPI «شرح‌های قابل تطبیق» | count of entries with both descriptions / with a difference (`match_status`) | BOUND |
+| KPI «وضعیت موجودی واقعی — نامشخص» | projection summary or «نیازمند تأیید انبارک» | BOUND (N-3) / LATER |
+| §1 list (14-digit code, product code, type, Aleekhan desc., Rahkaran desc., state, file) + search + type filter | `listDies` (+ `die_code`, `erp_status`) joined with tracker entries; search `q` | BOUND |
+| «+ درخواست کد جدید» | `issueDieCode` | BLOCKED (DEC-007, DEC-008) |
+| §2 selected die card (code, product, type, descriptions, storage place, health) | `getDie`, tracker entry, `physical_summary` | BOUND; place/health via projection (N-3) |
+| «درخواست بررسی شرح» / «استعلام انبارک» | `reconcileDieTrackerEntry` / PHASE_01 task | BLOCKED (DEC-008) / BOUND |
+| §3 steps of coding; §4 unit responsibilities | static text (ownership table, §5 of PHASE_03_DISCOVERY) | BOUND (text) |
+
+### 8.3 Page 9 — پرونده فنی و سوابق تیغه (owner: مهندسی)
+| Element | Binding | Status |
+|---|---|---|
+| Header «+ نسخه فنی جدید», «درخواست ساخت تیغه ←» | `createDieRevision`; link to page 10 with `createToolFabricationRequest` | BOUND |
+| KPI code / related product / type / file state | `getDie` (`die_code` or «کد ندارد»), `original_product_id`, `die_type`, current revision status | BOUND (code BLOCKED for new dies, DEC-008) |
+| Technical view and files (preview, photo, DXF, cut sample) | DXF artifact of the current revision (real preview only; «geometry from the real DXF, never the schematic», sign-off row 9); photo / cut sample = PHASE_01 documents linked to the die | BOUND |
+| Technical identity card (code, type, descriptions, product, style, current revision, DXF, L×W, tolerance, approver, date) | `getDie` + `listDieRevisions` (current) | BOUND; empty fields stay «در انتظار تأیید» |
+| Description standardisation (raw kept, Persian suggestion, engineer approval) | raw `description_original` + `description_fa`; Finglish→Persian suggestion is a later helper (no AI in PHASE_03) | BOUND (manual edit in DRAFT) / suggestion LATER (PHASE_11) |
+| Relations to products/styles/serials table + «+ ثبت ارتباط» | `listDieCompatibilities` / `proposeDieCompatibility` / `approveDieCompatibility`; serial usage LATER (PHASE_07) | BOUND / serial column LATER |
+| Physical copies card (count, place, health, last issue) | projection | BOUND (N-3) |
+| Revision / history / approvals tabs | `listDieRevisions`, `listAuditEvents` (`resource_type=engineering.die`), conflicts of the tracker entry | BOUND |
+
+### 8.4 Page 10 — درخواست ساخت و پیگیری تأمین تیغه (owner: تأمین; need by مهندسی)
+| Element | Binding | Status |
+|---|---|---|
+| KPI awaiting review / in fabrication / awaiting toolroom receipt / delay risk | `getToolFabricationCounts` (server counts; «ریسک تأخیر» definition as note, N-6) | BOUND |
+| Six-stage flow (need approval → request → follow-up → ready → physical receipt → ready for use) | `ToolFabricationRequest.status` of the selected request (STATE_TRANSITIONS §6.8) | BOUND (accepted at sign-off) |
+| List (request no., die code/file, product code, request type, supplier, promise date, state, action) + filters all / in progress / at risk | `listToolFabricationRequests` (`status`, `tool_kind`, `at_risk`) | BOUND |
+| Rahkaran reconciliation card (purchase doc no., last sync, ordered / received qty) | official purchase/receipt documents from the Rahkaran import | LATER (PHASE_06/12, DEC-030/DEC-033); received qty from the toolroom BOUND |
+| Selected request card (who needs, follow-up owner, reference die, product, physical shortage, new-code state) | `getToolFabricationRequest` + projection; new-code state BLOCKED (DEC-008) | BOUND / BLOCKED |
+| Follow-up form (state, supplier promise date, note) | `addFabricationFollowUp`, `addSupplierPromise`, `announceFabricationReady` | BOUND |
+| «درخواست کنترل انبارک» | PHASE_01 task | BOUND |
+| Promise and delivery history | `getToolFabricationRequest.promises[]`, `follow_ups[]`, receipts | BOUND |
+| «+ ثبت درخواست ساخت» dialog | `createToolFabricationRequest` (needs approved revision + similar-check note) then `approveToolFabricationRequest` | BOUND |
+
+### 8.5 Page 11 — بانک کلیشه‌ها و کنترل مشخصات (owner: مهندسی; artwork approval بازرگانی)
+| Element | Binding | Status |
+|---|---|---|
+| Header «دریافت اطلاعات Excel», «بررسی مغایرت‌ها», «+ ثبت کلیشه جدید» | cliche import through the PHASE_01 import framework (dry run, preview, apply) in 03.6; conflict list; `createCliche` | BOUND (import apply of DISPUTED rows follows ENG-04 rule; resolution BLOCKED DEC-009) |
+| KPI cards (4) | registry rows, duplicate codes, open conflicts, records without a confirmed physical count (C-102); the per-brand cards of the mockup are REJECTED (brand names, C-97) | BOUND (generic) |
+| Filters brand / state (duplicate / no duplicate) | `listCliches?brand_id=&conflict=&status=` | BOUND |
+| Table (code, brand/customer, mark, dims cm, size, model, registered count, data control, file) | `listCliches` (`source_row_count` labelled «تعداد ردیف منبع، نه موجودی») | BOUND |
+| Conflict centre (same code different dims) | `listClicheConflicts`; «مشاهده … کد تکراری» = filter | BOUND; resolution BLOCKED (DEC-009) |
+| Process relations (Commercial / Engineering / Supply / Toolroom) + «باز کردن پرونده نمونه» | static ownership text; link to page 12 for the selected cliche | BOUND |
+
+### 8.6 Page 12 — پرونده فنی و گردش تأیید کلیشه (owner: مهندسی + بازرگانی)
+| Element | Binding | Status |
+|---|---|---|
+| Header actions «بازگشت به بانک», «نسخه فنی جدید», «ارسال برای تأیید بازرگانی», «درخواست ساخت» | page 11 link; `createClicheRevision`; `submitClicheRevision` → `approveClicheRevisionTechnically` (customer approval becomes PENDING); `createToolFabricationRequest` (tool_kind CLICHE) | BOUND |
+| Identity strip (brand, mark, duplicate flag, 6-stage flow) | `getCliche` + revision states (STATE_TRANSITIONS §6.4) | BOUND |
+| Preview and technical file (image, design file, hot-stamp place in DXF, approved revision) | artwork document revision, placement DXF artifact + note, current revision | BOUND (real image only) |
+| Main specs card (code, brand, mark, model, L, W, size, rows in Excel, product codes using it, Rahkaran code) | `getCliche`; products using it from packages (LATER until packages exist); Rahkaran code: none for cliches unless DEC-009/030 says so | BOUND / LATER |
+| Requirements and approval checklist (code check, size vs image, commercial approval, placement on DXF, physical stock) | computed from revision state + `customer_approval` + conflict + projection | BOUND |
+| «تأیید نهایی طرح توسط بازرگانی» | `recordClicheCustomerApproval` (Commercial role, MFA) | BOUND (role N-1) |
+| History / documents / commercial approval / use in serials tabs | audit query, revisions, artwork approvals; use in serials LATER (PHASE_07) | BOUND / LATER |
+| Physical copies card | projection | BOUND (N-3) |
+
+### 8.7 Page 13 — مدیریت مقر و جیگ (owner: مهندسی) — target: contact sheet (top-left)
+| Region (contact sheet) | Binding | Status |
+|---|---|---|
+| Header + actions «ایجاد پیش‌نویس مقر», «قواعد و کنترل‌ها», «منبع و مالک داده» | `createJig` / `createJigRevision`; rules + owner = static text | BOUND |
+| KPI cards (readiness for the line, valid revision, awaiting fit/mount, …) | counts from `listJigs` (status) and projection; «آمادگی برای خط» = ACTIVE + copy AVAILABLE | BOUND (definitions shown as notes) |
+| Filters (status, search) | `listJigs?status=&style_revision_id=` | BOUND |
+| «کنترل‌های پیش از تأیید» (QA gate list) | revision validation result of `submitJigRevision` (pattern revision match, physical state, pattern change → review) | BOUND |
+| Schematic panel + facts (pattern no., source file, approval) | jig DXF preview from the real artifact; pattern DXF artifact; revision approver | BOUND (no schematic image) |
+| Table (jig, revision, technical file, technical state, location/holder, operation, action) | `listJigs` + current revision + projection (location) | BOUND |
+| Linked tasks / warnings | PHASE_01 tasks with the jig as context; REVIEW_REQUIRED flag | BOUND |
+| Process path (engineering → toolroom → supply → planning) | static ownership text | BOUND (text) |
+
+### 8.8 Page 14 — نقشه و عملیات لیویس (owner: مهندسی) — target: contact sheet (top-right)
+| Region | Binding | Status |
+|---|---|---|
+| Header + «افزودن ناحیه» | `createSkivingPlan` / `createSkivingRevision` (regions) | BOUND |
+| KPI cards (piece, defined regions, regions without approval, revision) | `getSkivingPlan`, current revision `regions.length`, revision status/no. | BOUND |
+| «کنترل‌های پیش از تأیید» (F11 = 1.1 mm, several regions per piece, override needs reason) | regions validation; F label shown as entered, the mm value as entered; no conversion (C-96, N-4) | BOUND (no conversion) |
+| Piece schematic with regions | preview from the skiving DXF artifact if linked; otherwise «نقشه از فایل DXF ثبت نشده» (never the mockup drawing) | BOUND |
+| Regions table (region, operation type, target thickness, width, order, action) | `SkivingRevision.regions[]` | BOUND |
+| Linked tasks / warnings; process path (pieces → material → engineering approval → OPC) | tasks; OPC step LATER (PHASE_04) | BOUND / LATER |
+
+### 8.9 Page 17 — بسته فنی و آزادسازی مهندسی (owner: مهندسی; Planning reads) — target: contact sheet (top-left)
+| Region | Binding | Status |
+|---|---|---|
+| Header + «بررسی سازگاری» | `checkTechnicalPackage` | BOUND |
+| KPI cards (approved items x/y, compatibility check, package no., target serial) | package items states; check result; `package_no`; serial = opened-from filter only (C-91) | BOUND |
+| Filters (serial / product, state, search) | `listTechnicalPackages?style_revision_id=&status=`; serial filter resolves the serial's style revision | BOUND |
+| «کنترل‌های پیش از تأیید» (package immutable after release; change needs scope + effectivity; only released packages go to the warehouse) | package rules (STATE_TRANSITIONS §6.7) | BOUND (text + state) |
+| Manifest card (BOM, OPC, pattern, skiving rows with ticks) | `getTechnicalPackage.items[]`; **BOM / OPC rows show «در دست ساخت — فاز ۴»** (sign-off row 17) | BOUND / LATER (PHASE_04) |
+| Items table (technical source, revision/reference, state, control result, action) | `items[]` + check problems | BOUND |
+| «درخواست تأیید» / «ایجاد Revision بسته» / release | `submitTechnicalPackage` → `approveTechnicalPackage`; new package revision = `createTechnicalPackage` with parent; `releaseTechnicalPackage` | BOUND / release BLOCKED (dependency PHASE_04, N-2) |
+| Linked tasks / warnings; process path (select revision → check → approve → release) | tasks; path static | BOUND |
+
+### 8.10 Catalogue API names → 0.9.0 operations (traceability, C-95)
+| Catalogue (DRAFT) | 0.9.0 operation |
+|---|---|
+| handoff `/engineering/dxf-imports` | `registerDxfArtifact` + `startDieExtraction` |
+| handoff `/engineering/die-candidates` | `listDieCandidates`, `getDieCandidate`, `triageDieCandidate`, `linkDieCandidateToTracker` |
+| handoff `/engineering/dies`; 09_10 `GET /engineering/dies/{dieId}` | `listDies`, `getDie`, `createDie`, `updateDie` |
+| 09_10 `GET/POST /engineering/dies/{dieId}/revisions`, `/die-revisions/{id}/submit`, `/approve` | `listDieRevisions`, `createDieRevision`, `submitDieRevision`, `approveDieRevision` (+ `rejectDieRevision`) |
+| 09_10 `GET /engineering/dies/{dieId}/compatibilities` | `listDieCompatibilities` (+ `proposeDieCompatibility`, `approveDieCompatibility`) |
+| 09_10 `POST /engineering/dies/{dieId}/fabrication-needs` | `createToolFabricationRequest` (+ `approveToolFabricationRequest`) |
+| 09_10 `GET /warehouse/dies/{dieId}/instances` | `listToolInstances?tool_kind=DIE&tool_id=` (toolroom) / `listToolLocations` (engineering projection) |
+| 09_10 `POST /workflow/tasks` | PHASE_01 `createTask` (unchanged) |
+| 09_10 `/supply/die-fabrication-orders` (+ `/{id}`, `/follow-ups`, `/supplier-promises`, `/announce-ready`) | `listToolFabricationRequests`, `getToolFabricationRequest`, `acceptToolFabricationRequest`, `addFabricationFollowUp`, `addSupplierPromise`, `announceFabricationReady` |
+| 09_10 `POST /warehouse/die-receipts` | `recordToolReceipt` (`/toolroom/tool-receipts`) |
+| 09_10 `GET /integrations/rahkaran/reconciliation?entity=die` | not in 0.9.0 (PHASE_06/12, DEC-030) |
+| handoff `/engineering/cliches` | `listCliches`, `createCliche`, `getCliche`, `updateCliche`, revisions, conflicts, `recordClicheCustomerApproval` |
+| 13_20 `/engineering/jigs`, `/jigs/draft`, `/jigs/validate` | `listJigs`, `createJig`, `getJig`, `createJigRevision` (draft), `submitJigRevision` (validation runs at submit) |
+| 13_20 `/engineering/skiving`, `/draft`, `/validate` | `listSkivingPlans`, `createSkivingPlan`, `createSkivingRevision`, `submitSkivingRevision` |
+| 13_20 `/engineering/releases`, `/draft`, `/validate` | `listTechnicalPackages`, `createTechnicalPackage`, `checkTechnicalPackage`, submit/approve/reject/`releaseTechnicalPackage` |

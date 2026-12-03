@@ -1,4 +1,4 @@
-# ERD - platform tables (PHASE_00 migrations 0001-0006, PHASE_01 migrations 0007-0018, PHASE_02 0019-0024)
+# ERD - platform tables (PHASE_00 migrations 0001-0006, PHASE_01 migrations 0007-0018, PHASE_02 0019-0029; PHASE_03 DRAFT section 8)
 
 Status: as of step 00.8 (code identical to commit `d6b6de96784d8d4d715e5978a2552c3531798faa` for the schema; no
 migration was added after 00.6). Source of every column, constraint and index below: the schema dump of the
@@ -423,3 +423,45 @@ tables is `product_identity/{master,codes,serials}.py` and `commercial/{orders,c
 | Migration | Content | Reverse |
 |---|---|---|
 | `0029_dec059_cr_open_expiry` | `commercial_order_change_request.expires_at` (nullable; written at submit = submit + `approval_request_expiry_days`, 30 days); partial UNIQUE `uq_commercial_cr_one_open_per_order` (order WHERE status IN SUBMITTED, APPROVED); CHECK `ck_commercial_cr_open_has_expiry` (open ⇒ `expires_at`), CHECK `ck_commercial_cr_expiry_after_submit`; partial index `ix_ccr_open_expires_at`; existing open rows backfilled from `submitted_at`; job type `change_request_expiry_sweep`. Stops with a count-only message if an order already has two open requests (a person decides / withdraws first) | job runs + definition removed, constraints / index / column dropped |
+
+## 8. PHASE_03 tables — DRAFT for step 03.2 (no migration yet)
+
+Status: DRAFT (03.1, 2026-12-03). Logical model in `docs/discovery/DATA_TABLE.md` "PHASE_03 / 03.1 additions";
+machines in `STATE_TRANSITIONS.md` §6; conflicts C-77 … C-103 in `PHASE_03_DISCOVERY.md`. Migration numbers are
+assigned in 03.2. Owning modules: `engineering_*` (Engineering), `supply_*` (Supply, fabrication follow-up only),
+`toolroom_*` (Warehouse, tool copies only — N-3), `commercial_cliche_artwork_approval` (Commercial).
+
+```
+platform_document_revision (CLEAN) 1-1 engineering_dxf_artifact (UNIQUE sha256) N-1 identity_style_revision (nullable)
+engineering_dxf_artifact 1-N engineering_dxf_extraction_run (UNIQUE artifact+rule+parser) N-1 platform_job
+engineering_dxf_extraction_run 1-N engineering_die_candidate (UNIQUE run+group_index)
+engineering_die_candidate N-1 engineering_die (linked_die_id, nullable)
+engineering_die_candidate N-1 engineering_die_tracker_entry (nullable; BLOCKED DEC-007)
+engineering_die_tracker_entry (LEG/IMP/SYS) N-1 engineering_die (nullable) -> platform_import_staging_row (UNIQUE)
+engineering_die 1-N engineering_die_revision (one APPROVED) N-1 engineering_dxf_artifact
+engineering_die 1-N engineering_die_code (UNIQUE namespace+code; one live per die; issuing BLOCKED DEC-008)
+engineering_die 1-N engineering_die_compatibility N-1 identity_product / identity_style / identity_style_revision
+engineering_cliche (no plain UNIQUE code) 1-N engineering_cliche_revision N-1 engineering_dxf_artifact (placement)
+engineering_cliche_conflict 1-N engineering_cliche_conflict_variant N-1 engineering_cliche          (DEC-009)
+engineering_cliche_revision 1-N commercial_cliche_artwork_approval (Commercial-owned, by uuid reference)
+engineering_jig 1-N engineering_jig_revision N-1 engineering_dxf_artifact (jig DXF, pattern DXF)
+engineering_skiving_plan 1-N engineering_skiving_revision 1-N engineering_skiving_region (UNIQUE revision+seq)
+engineering_change_request -> (target_kind, target_id) one open per target
+engineering_technical_package (per style revision) 1-N engineering_package_item -> revision rows by (kind, id)
+engineering_tool_fabrication_request 1-N supply_fabrication_follow_up / supply_supplier_promise (append-only)
+engineering_tool_fabrication_request 1-N toolroom_tool_receipt 1-N toolroom_tool_instance 1-N toolroom_tool_movement
+toolroom outbox events --> engineering_tool_location_projection (read model, as_of)
+```
+
+### 8.1 Guards planned for 03.2 (selection)
+- Append-only / immutability triggers: extraction runs after a final state, candidate geometry, APPROVED /
+  SUPERSEDED / REJECTED revisions, RELEASED packages, promises, follow-ups, tool movements, artwork approvals.
+- Partial UNIQUE indexes: one CURRENT_APPROVED DXF per (style revision, purpose); one APPROVED revision per tool; one
+  RELEASED package per style revision; one open fabrication request per (tool kind, tool id, need type); one open ECR
+  per target; one OPEN conflict per (cliche code, kind); one live die code per die.
+- CHECKs: `approved_by <> created_by` (maker-checker), `received + quarantined <= quantity`, `ISSUED <=> serial`,
+  dims > 0, Code14 pattern on `die_code`, `code_namespace = 'die_code'`, sha256 hex.
+- Not enforced in the database until decided: allocation of die codes (DEC-008), uniqueness of legacy cliche codes
+  (DEC-009), CURRENT_APPROVED rule (DEC-029), RELEASED before PHASE_04 (N-2).
+- Privileges (`ops/db/grants.sql`): the application role only; no UPDATE/DELETE grant on append-only tables beyond
+  what the triggers allow (pattern of 01.2/02.2).
