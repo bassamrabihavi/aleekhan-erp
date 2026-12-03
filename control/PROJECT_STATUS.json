@@ -325,8 +325,8 @@
         "PHASE_02"
       ],
       "est_weeks": 4,
-      "state": "NOT_STARTED",
-      "started_at": null,
+      "state": "ACTIVE",
+      "started_at": "2026-12-03T01:47:26+00:00",
       "gate_pending_at": null,
       "accepted_at": null,
       "accepted_by": null,
@@ -3808,7 +3808,13 @@
       "verdict": "ACCEPTED",
       "by": "بسام ربیهاوی",
       "note": "UAT T-004 قبول؛ چک‌لیست امنیتی با شرط؛ اصلاحیه‌های DEC-059/032/005 و تطابق ۹۵٪ (DEC-061) اعمال شد؛ مرز برگشت پذیرفته؛ کارت باز صفحه ۳۳ در ابتدای فاز ۳"
+    },
+    {
+      "at": "2026-12-03T01:47:26+00:00",
+      "kind": "phase_started",
+      "phase": "PHASE_03",
+      "by": "بسام ربیهاوی"
     }
   ],
-  "updated_at": "2026-12-03T01:24:25+00:00"
+  "updated_at": "2026-12-03T01:47:26+00:00"
 }

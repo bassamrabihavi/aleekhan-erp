@@ -4,8 +4,8 @@
 
 ## خلاصه
 
-- **فاز فعال:** ندارد — قابل شروع: PHASE_03
-- **گام جاری:** —
+- **فاز فعال:** PHASE_03 تیغه، کلیشه، مقر، لیویس و بسته فنی (فعال)
+- **گام جاری:** 03.1 Discovery & Contract (در صف)
 - **پیشرفت:** 24/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
 - **تصمیم P0 باز (کل پروژه):** 15
@@ -32,7 +32,7 @@ flowchart LR
   P00["00 · تثبیت قراردادهای مبنا و راه‌اندازی مخزن امن<br/>2w · پذیرفته‌شده"]:::ok
   P01["01 · هسته سازمانی، امنیت، اسناد و گردش کار<br/>3w · پذیرفته‌شده"]:::ok
   P02["02 · مشتری، محصول، استایل، ثبت سفارش و سریال<br/>3w · پذیرفته‌شده"]:::ok
-  P03["03 · تیغه، کلیشه، مقر، لیویس و بسته فنی<br/>4w · شروع‌نشده"]:::ns
+  P03["03 · تیغه، کلیشه، مقر، لیویس و بسته فنی<br/>4w · فعال"]:::act
   P04["04 · ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان<br/>4w · شروع‌نشده"]:::ns
   P05["05 · تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی<br/>4w · شروع‌نشده"]:::ns
   P06["06 · انبار مواد، راهکاران، تفکیک و GAP<br/>4w · شروع‌نشده"]:::ns
@@ -100,7 +100,7 @@ flowchart LR
 | PHASE_00 | تثبیت قراردادهای مبنا و راه‌اندازی مخزن امن | — | پذیرفته‌شده | 8/8 | 2 | ۱۴۰۵/۰۸/۱۲ | ۱۴۰۵/۰۸/۱۳ |
 | PHASE_01 | هسته سازمانی، امنیت، اسناد و گردش کار | 00 | پذیرفته‌شده | 8/8 | 3 | ۱۴۰۵/۰۸/۱۳ | ۱۴۰۵/۰۸/۲۰ |
 | PHASE_02 | مشتری، محصول، استایل، ثبت سفارش و سریال | 01 | پذیرفته‌شده | 8/8 | 3 | ۱۴۰۵/۰۸/۲۰ | ۱۴۰۵/۰۹/۱۲ |
-| PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۷ |
+| PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | فعال | 0/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۷ |
 | PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۰۹/۲۷ | ۱۴۰۵/۱۰/۱۲ |
 | PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۲ | ۱۴۰۵/۱۰/۲۷ |
 | PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۲ | ۱۴۰۵/۱۰/۲۷ |
@@ -115,6 +115,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-03T01:47:26+00:00` phase_started phase=PHASE_03 by=بسام ربیهاوی
 - `2026-12-03T01:24:25+00:00` gate phase=PHASE_02 verdict=ACCEPTED by=بسام ربیهاوی note=UAT T-004 قبول؛ چک‌لیست امنیتی با شرط؛ اصلاحیه‌های DEC-059/032/005 و تطابق ۹۵٪ (DEC-061) اعمال شد؛ مرز برگشت پذیرفته؛ کارت باز صفحه ۳۳ در ابتدای فاز ۳
 - `2026-11-19T04:20:40+00:00` decision id=DEC-059 status=APPROVED by=بسام ربیهاوی note=Display definitions 2026-11-19 (REV-0299): page-4 KPI active orders = CONFIRMED/RELEASED_TO_PLAN/ON_HOLD/PARTIAL_FULFILLED (confirmed); page-33 KPI open change requests = SUBMITTED + APPROVED-not-applied, DRAFT excluded (shown separately)
 - `2026-11-19T01:41:23+00:00` step phase=PHASE_02 step=02.8 state=PASS note=Gate follow-up rework PASS (advisory); REV-0296 redacted; REV-0300 -> UIP-004
@@ -129,4 +130,3 @@ flowchart LR
 - `2026-11-17T17:30:47+00:00` decision id=DEC-005 status=APPROVED by=بسام ربیهاوی note=Amendment 2026-11-17 (Gate PHASE_02 item g): a DISMISSED disputed legacy value also carries over to later Planning imports and is not raised again (overrides the 02.8 re-raise interpretation)
 - `2026-11-17T17:28:48+00:00` decision id=DEC-032 status=APPROVED by=بسام ربیهاوی note=Amendment 2026-11-17 (REV-0254): the approval inbox and page 33 show the requester's display name (internal user display name only) next to the short id
 - `2026-11-17T17:27:48+00:00` decision id=DEC-059 status=APPROVED by=بسام ربیهاوی note=Amendment 2026-11-17 (REV-0203): at most one open (SUBMITTED/APPROVED) change request per order; an unanswered SUBMITTED/APPROVED change request expires after 30 days
-- `2026-11-17T17:24:27+00:00` test_result id=T-004 result=PASS
