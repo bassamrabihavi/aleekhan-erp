@@ -1,0 +1,26 @@
+{
+  "phase": "PHASE_03",
+  "step": "03.1",
+  "commit_sha": "79542f8",
+  "status": "COMPLETE",
+  "scope": [
+    "conflicts C-77..C-103",
+    "PHASE_03 data table INV-03-01..10, ERD §8, state transitions §6",
+    "OpenAPI 0.9.0-draft: 85 planned operations on 71 paths (step 03.4, not routed)",
+    "mock/UI binding pages 7-14, 17",
+    "risks R-48..R-60, permission matrix draft §9 (PROPOSED v3.0)",
+    "decision inputs DEC-007, DEC-008, DEC-009, DEC-029; proposals N-1..N-6",
+    "carried PHASE_02: G-1 centre alignment; page-33 open-requests KPI without DRAFT"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {"name": "backend pytest", "result": "3205 passed, 2 skipped", "log": "reports/phase-03/step-1/logs/pytest_full_not_perf.log"},
+    {"name": "frontend vitest", "result": "99 passed", "log": "reports/phase-03/step-1/logs/fe_vitest.log"},
+    {"name": "e2e", "result": "32 + 1 passed", "log": "reports/phase-03/step-1/logs/e2e_full.log"},
+    {"name": "fidelity DEC-061", "result": "all >= 0.95", "log": "reports/phase-03/step-1/logs/fidelity_enforce.log"}
+  ],
+  "open_issues": [
+    "private engineering sources absent on work-windows; golden facts pending",
+    "decision packets DEC-007/008/009/029 pending private facts"
+  ]
+}
