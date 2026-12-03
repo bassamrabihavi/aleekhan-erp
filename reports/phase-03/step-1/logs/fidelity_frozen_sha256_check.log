@@ -1,0 +1,11 @@
+frontend/e2e/fidelity/specs/page-01.json: OK
+frontend/e2e/fidelity/specs/page-02.json: OK
+frontend/e2e/fidelity/specs/page-04.json: OK
+frontend/e2e/fidelity/specs/page-29.json: OK
+frontend/e2e/fidelity/specs/page-33.json: OK
+frontend/e2e/fidelity/score.ts: OK
+frontend/e2e/fidelity/measure.ts: OK
+frontend/e2e/fidelity/config.ts: OK
+frontend/e2e/fidelity/structure.ts: OK
+frontend/e2e/fidelity/fidelity.spec.ts: OK
+exit=0

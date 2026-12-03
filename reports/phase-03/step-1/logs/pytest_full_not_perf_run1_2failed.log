@@ -1,0 +1,167 @@
+........................................................................ [  2%]
+........................................................................ [  4%]
+........................................................................ [  6%]
+........................................................................ [  8%]
+........................................................................ [ 11%]
+........................................................................ [ 13%]
+........................................................................ [ 15%]
+........................................................................ [ 17%]
+........................................................................ [ 20%]
+........................................................................ [ 22%]
+........................................................................ [ 24%]
+........................................................................ [ 26%]
+........................................................................ [ 29%]
+........................................................................ [ 31%]
+........................................................................ [ 33%]
+........................................................................ [ 35%]
+........................................................................ [ 38%]
+........................................................................ [ 40%]
+........................................................................ [ 42%]
+........................................................................ [ 44%]
+........................................................................ [ 47%]
+........................................................................ [ 49%]
+........................................................................ [ 51%]
+........................................................................ [ 53%]
+........................................................................ [ 56%]
+........................................................................ [ 58%]
+........................................................................ [ 60%]
+........................................................................ [ 62%]
+........................................................................ [ 65%]
+........................................................................ [ 67%]
+........................................................................ [ 69%]
+........................................................................ [ 71%]
+........................................................................ [ 74%]
+........................................................................ [ 76%]
+........................................................................ [ 78%]
+........................................................................ [ 80%]
+........................................................................ [ 83%]
+........................................................................ [ 85%]
+......................F..............F.................................. [ 87%]
+........................................................................ [ 89%]
+........................................................................ [ 92%]
+...................................s.................................... [ 94%]
+...........................................s............................ [ 96%]
+........................................................................ [ 98%]
+......................................                                   [100%]
+================================== FAILURES ===================================
+__________ test_request_body_specs_equal_the_openapi_request_schemas __________
+
+    def test_request_body_specs_equal_the_openapi_request_schemas() -> None:
+        names = _body_schema_names()
+        assert names <= set(BODIES), sorted(names - set(BODIES))
+        for name in sorted(names):
+            schema = oc.spec()["components"]["schemas"][name]
+            assert schema.get("additionalProperties") is False, name
+            props = schema["properties"]
+            assert set(BODIES[name]) == set(props), (name, sorted(set(BODIES[name]) ^ set(props)))
+            required = set(schema.get("required", []))
+            assert {k for k, f in BODIES[name].items() if f.required} == required, name
+            for prop, spec in BODIES[name].items():
+>               _check_field(name, prop, spec, props[prop])
+
+platform_core\tests\test_api_phase01_contract.py:110: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+name = 'ReasonRequest', prop = 'reason'
+spec = F(kind='str', required=True, nullable=False, min_len=3, max_len=500, pattern=None, choices=(), minimum=None, maximum=None, max_items=None, item_pattern=None, item_max_len=None, nested=None, min_items=0)
+schema = {'type': 'string', 'minLength': 3, 'maxLength': 1000}
+
+    def _check_field(name: str, prop: str, spec: F, schema: dict[str, Any]) -> None:
+        where = f"{name}.{prop}"
+        one_of_null = False
+        if "oneOf" in schema:  # oneOf: [<ref>, {type: null}]
+            options = [_resolve(x) for x in schema["oneOf"]]
+            one_of_null = any(o.get("type") == "null" for o in options)
+            schema = next(o for o in options if o.get("type") != "null")
+        schema = _resolve(schema)
+        types = schema.get("type")
+        nullable = one_of_null or (isinstance(types, list) and "null" in types)
+        assert spec.nullable == nullable, where
+        base = next(t for t in types if t != "null") if isinstance(types, list) else types
+        if spec.kind == "obj":
+            assert base == "object" or "properties" in schema, where
+            return
+        if spec.kind == "scalar":
+            return
+        expected_kind = {
+            "string": {"str", "uuid", "ts"},
+            "boolean": {"bool"},
+            "integer": {"int"},
+            "array": {"strlist"},
+        }
+        assert spec.kind in expected_kind[str(base)], (where, spec.kind, base)
+        if spec.kind == "uuid":
+            assert schema.get("format") == "uuid", where
+        if spec.kind == "ts":
+            assert schema.get("format") == "date-time", where
+        if spec.kind == "str":
+>           assert spec.max_len == schema.get("maxLength"), where
+E           AssertionError: ReasonRequest.reason
+E           assert 500 == 1000
+E            +  where 500 = F(kind='str', required=True, nullable=False, min_len=3, max_len=500, pattern=None, choices=(), minimum=None, maximum=None, max_items=None, item_pattern=None, item_max_len=None, nested=None, min_items=0).max_len
+E            +  and   1000 = <built-in method get of dict object at 0x000001D6B474ED40>('maxLength')
+E            +    where <built-in method get of dict object at 0x000001D6B474ED40> = {'type': 'string', 'minLength': 3, 'maxLength': 1000}.get
+
+platform_core\tests\test_api_phase01_contract.py:84: AssertionError
+__________ test_request_body_specs_equal_the_openapi_request_schemas __________
+
+    def test_request_body_specs_equal_the_openapi_request_schemas() -> None:
+        names = _phase02_body_names() | {"StyleAttributes", "GoldenCase", "GoldenCaseInputs", "ChangeRequestItem"}
+        assert names <= set(BODIES), sorted(names - set(BODIES))
+        assert set(PHASE02_BODIES) <= names | {"StyleAttributes"}, sorted(set(PHASE02_BODIES) - names)
+        for name in sorted(names):
+            schema = _schema(name)
+            assert schema.get("additionalProperties") is False, name
+            props = schema["properties"]
+            assert set(BODIES[name]) == set(props), (name, sorted(set(BODIES[name]) ^ set(props)))
+            assert {k for k, f in BODIES[name].items() if f.required} == set(schema.get("required", [])), name
+            for prop, spec in BODIES[name].items():
+>               _check_field(f"{name}.{prop}", spec, props[prop])
+
+platform_core\tests\test_api_phase02_contract.py:300: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+where = 'ReasonRequest.reason'
+spec = F(kind='str', required=True, nullable=False, min_len=3, max_len=500, pattern=None, choices=(), minimum=None, maximum=None, max_items=None, item_pattern=None, item_max_len=None, nested=None, min_items=0)
+schema = {'type': 'string', 'minLength': 3, 'maxLength': 1000}
+
+    def _check_field(where: str, spec: F, schema: dict[str, Any]) -> None:
+        one_of_null = False
+        if "oneOf" in schema:
+            options = [_resolve(x) for x in schema["oneOf"]]
+            one_of_null = any(o.get("type") == "null" for o in options)
+            schema = next(o for o in options if o.get("type") != "null")
+        if "$ref" in schema and spec.kind == "obj":
+            assert schema["$ref"].rsplit("/", 1)[-1] == spec.nested, where
+            return
+        schema = _resolve(schema)
+        types = schema.get("type")
+        assert spec.nullable == (one_of_null or (isinstance(types, list) and "null" in types)), where
+        base = next(t for t in types if t != "null") if isinstance(types, list) else types
+        kinds = {
+            "string": {"str", "uuid", "date"},
+            "boolean": {"bool"},
+            "integer": {"int"},
+            "array": {"strlist", "objlist"},
+        }
+        assert spec.kind in kinds[str(base)], (where, spec.kind, base)
+        if spec.kind == "uuid":
+            assert schema.get("format") == "uuid", where
+        if spec.kind == "date":
+            assert schema.get("format") == "date", where
+        if spec.kind == "str":
+>           assert spec.max_len == schema.get("maxLength") and spec.min_len == schema.get("minLength", 0), where
+E           AssertionError: ReasonRequest.reason
+E           assert (500 == 1000)
+E            +  where 500 = F(kind='str', required=True, nullable=False, min_len=3, max_len=500, pattern=None, choices=(), minimum=None, maximum=None, max_items=None, item_pattern=None, item_max_len=None, nested=None, min_items=0).max_len
+E            +  and   1000 = <built-in method get of dict object at 0x000001D6B4519140>('maxLength')
+E            +    where <built-in method get of dict object at 0x000001D6B4519140> = {'type': 'string', 'minLength': 3, 'maxLength': 1000}.get
+
+platform_core\tests\test_api_phase02_contract.py:257: AssertionError
+=========================== short test summary info ===========================
+SKIPPED [1] platform_core\tests\test_phase01_documents_engine.py:276: clamd not configured/reachable (ALEEKHAN_CLAMD_HOST); real-scanner contract test skipped
+SKIPPED [1] platform_core\tests\test_phase02_golden_harness.py:323: ALEEKHAN_GOLDEN_FILE is not set: the real Planning golden file exists only on the work machine (R-38)
+FAILED platform_core/tests/test_api_phase01_contract.py::test_request_body_specs_equal_the_openapi_request_schemas
+FAILED platform_core/tests/test_api_phase02_contract.py::test_request_body_specs_equal_the_openapi_request_schemas
+2 failed, 3202 passed, 2 skipped, 11 deselected in 564.11s (0:09:24)
+exit=1
