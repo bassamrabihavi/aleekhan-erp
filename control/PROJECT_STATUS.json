@@ -217,11 +217,11 @@
         "PHASE_01"
       ],
       "est_weeks": 3,
-      "state": "GATE_PENDING",
+      "state": "ACCEPTED",
       "started_at": "2026-11-11T14:39:40+00:00",
       "gate_pending_at": "2026-11-19T01:41:23+00:00",
-      "accepted_at": null,
-      "accepted_by": null,
+      "accepted_at": "2026-12-03T01:24:25+00:00",
+      "accepted_by": "بسام ربیهاوی",
       "steps": {
         "02.1": {
           "name": "Discovery & Contract",
@@ -3800,7 +3800,15 @@
       "status": "APPROVED",
       "by": "بسام ربیهاوی",
       "note": "Display definitions 2026-11-19 (REV-0299): page-4 KPI active orders = CONFIRMED/RELEASED_TO_PLAN/ON_HOLD/PARTIAL_FULFILLED (confirmed); page-33 KPI open change requests = SUBMITTED + APPROVED-not-applied, DRAFT excluded (shown separately)"
+    },
+    {
+      "at": "2026-12-03T01:24:25+00:00",
+      "kind": "gate",
+      "phase": "PHASE_02",
+      "verdict": "ACCEPTED",
+      "by": "بسام ربیهاوی",
+      "note": "UAT T-004 قبول؛ چک‌لیست امنیتی با شرط؛ اصلاحیه‌های DEC-059/032/005 و تطابق ۹۵٪ (DEC-061) اعمال شد؛ مرز برگشت پذیرفته؛ کارت باز صفحه ۳۳ در ابتدای فاز ۳"
     }
   ],
-  "updated_at": "2026-11-19T04:20:40+00:00"
+  "updated_at": "2026-12-03T01:24:25+00:00"
 }
