@@ -29,6 +29,7 @@ from rest_framework.response import Response
 from platform_core.authz.policy import Caller
 from platform_core.commercial import changes, orders
 from platform_core.commercial.models import (
+    OPEN_CHANGE_STATUSES,
     ChangeKind,
     ChangeStatus,
     CustomerOrder,
@@ -326,18 +327,21 @@ class ChangeRequestsView(Phase02View):
 class ChangeRequestCountsView(Phase02View):
     """Page 33 KPI cards (REV-0295 / DEC-061): server-computed counts over the same scoped set as the list.
 
-    ``open`` = DRAFT + SUBMITTED + APPROVED (not final yet), ``awaiting_decision`` = SUBMITTED, ``applied`` =
-    APPLIED, ``cancel_open`` = open requests of kind CANCEL_ORDER / CANCEL_LINE.
-    Read only; no sample numbers."""
+    KPI display definition decided by the employer 2026-11-19 (REV-0299, carried into 03.1): ``open`` =
+    SUBMITTED + APPROVED-not-yet-applied (the DEC-059 one-open-request set; an applied request becomes
+    APPLIED); DRAFT is not open and is counted on its own as ``draft``. ``awaiting_decision`` =
+    SUBMITTED, ``applied`` = APPLIED, ``cancel_open`` = open (same set) requests of kind CANCEL_ORDER /
+    CANCEL_LINE. Read only; no sample numbers."""
 
     required_action = CHANGE_READ
 
     def get(self, request: Request) -> Response:
         qs = scoped(self, OrderChangeRequest.objects.all())
-        open_states = (ChangeStatus.DRAFT, ChangeStatus.SUBMITTED, ChangeStatus.APPROVED)
+        open_states = OPEN_CHANGE_STATUSES
         cancel_kinds = (ChangeKind.CANCEL_ORDER, ChangeKind.CANCEL_LINE)
         agg = qs.aggregate(
             open=Count("pk", filter=Q(status__in=open_states)),
+            draft=Count("pk", filter=Q(status=ChangeStatus.DRAFT)),
             awaiting_decision=Count("pk", filter=Q(status=ChangeStatus.SUBMITTED)),
             applied=Count("pk", filter=Q(status=ChangeStatus.APPLIED)),
             cancel_open=Count("pk", filter=Q(status__in=open_states, kind__in=cancel_kinds)),

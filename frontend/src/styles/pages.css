@@ -2011,3 +2011,26 @@ button.pagetabs__item {
     font-size: 10px;
   }
 }
+
+/* ------------------------------------------------------------------ G-1 (employer 2026-12-03, DEC-061 sign-off)
+   Global rule for every page: table header and cell text and KPI / summary card titles and numbers are centred.
+   Page titles, explanatory paragraphs and form fields stay right-aligned (RTL start). Overrides the mockups'
+   alignment (docs/ui/MOCKUP_SIGNOFF.md "Global amendments"). Kept last so it wins over the page rules above;
+   it applies at every width, also when a table is shown as stacked cards on phones. */
+.table th,
+.table td,
+.table--plain th,
+.table--plain td,
+.panel--table .table th,
+.panel--table .table td {
+  text-align: center;
+}
+.kpi,
+.kpi__label,
+.kpi__value,
+.kpi__note,
+.counter,
+.counter__label,
+.counter__value {
+  text-align: center;
+}

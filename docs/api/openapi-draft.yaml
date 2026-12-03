@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API
-  version: 0.8.5-draft
+  version: 0.8.6-draft
   summary: PHASE_00 + PHASE_01 platform contract + PHASE_02 identity/commercial operations (all implemented; 02.4).
   description: |
     Status: DRAFT (PHASE_00 / 00.1 Discovery & Contract, implemented in 00.4). Not approved. This hand-written
@@ -138,6 +138,11 @@ info:
     request expires 30 days after submit (`approval_request_expiry_days`); only one SUBMITTED / APPROVED request
     per order - a second submit is 409 STATE_TRANSITION_NOT_ALLOWED with `errors[].code`
     OPEN_CHANGE_REQUEST_EXISTS; deciding / applying an overdue request is 409 with CHANGE_REQUEST_EXPIRED.
+
+    0.8.6-draft (03.1, PHASE_02 item carried at the PHASE_02 Gate; employer KPI definition 2026-11-19, REV-0299):
+    `ChangeRequestCounts.open` = SUBMITTED + APPROVED-not-yet-applied only (the DEC-059 one-open-request set);
+    DRAFT is no longer counted as open and is returned as the new required count `draft`; `cancel_open` follows
+    the same open set. Response-only change for page 33; no path, operation or request schema changed.
 
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
@@ -14058,15 +14063,21 @@ components:
     ChangeRequestCounts:
       type: object
       additionalProperties: false
-      description: 'REV-0295 (page 33 KPI cards): open = DRAFT + SUBMITTED + APPROVED; awaiting_decision = SUBMITTED;
-        applied = APPLIED; cancel_open = open CANCEL_ORDER / CANCEL_LINE requests.'
+      description: 'REV-0295 (page 33 KPI cards). 0.8.6-draft (employer KPI definition 2026-11-19, REV-0299): open
+        = SUBMITTED + APPROVED-not-yet-applied (the DEC-059 one-open-request set); DRAFT is not open and is counted
+        separately as draft; awaiting_decision = SUBMITTED; applied = APPLIED; cancel_open = open (same set)
+        CANCEL_ORDER / CANCEL_LINE requests.'
       required:
       - open
+      - draft
       - awaiting_decision
       - applied
       - cancel_open
       properties:
         open:
+          type: integer
+          minimum: 0
+        draft:
           type: integer
           minimum: 0
         awaiting_decision:

@@ -69,7 +69,7 @@ function stub(routes: Record<string, Route>): Call[] {
   return calls;
 }
 
-const VERSION = { api_version: "v1", contract_version: "0.8.5-draft", build_commit: "abcdef1234567", environment: "dev" };
+const VERSION = { api_version: "v1", contract_version: "0.8.6-draft", build_commit: "abcdef1234567", environment: "dev" };
 function signedIn(actions: string[], extra: Record<string, Route> = {}): Record<string, Route> {
   return {
     "GET /version": () => ok(VERSION),
@@ -497,13 +497,15 @@ describe("page 33 change requests", () => {
   it("list (REV-0295): server counts in the KPI cards, the selected request compared, the decision action honest", async () => {
     stub(signedIn([...ALL_READ], {
       "GET /commercial/change-requests": () => ok(page([cr()])),
-      "GET /commercial/change-requests/counts": () => ok({ open: 3, awaiting_decision: 2, applied: 5, cancel_open: 1 }),
+      "GET /commercial/change-requests/counts": () => ok({ open: 3, draft: 4, awaiting_decision: 2, applied: 5, cancel_open: 1 }),
       ["GET /commercial/change-requests/" + CR + "/impact"]: () => ok({ change_request_id: CR, base_order_version: 1, lines_affected: [LINE], serials_affected: [SERIAL], new_lines: 0, snapshots_to_write: 1, unavailable_sections: UNAVAILABLE }),
       ["GET /commercial/customer-orders/" + ORDER]: () => ok(order(), 200, 5),
     }));
     renderAt("#/changes");
     await waitFor(() => { expect(screen.getByTestId("kpi-open")).toHaveTextContent("۳"); });
     expect(screen.getByTestId("kpi-open")).toHaveTextContent("در انتظار تصمیم: ۲");
+    // REV-0299 (employer 2026-11-19): DRAFT is not open; it is shown as its own count next to the open number
+    expect(screen.getByTestId("kpi-open")).toHaveTextContent("پیش‌نویس: ۴");
     expect(screen.getByTestId("kpi-applied")).toHaveTextContent("۵");
     expect(screen.getByTestId("kpi-cancel")).toHaveTextContent("۱");
     expect(screen.getByTestId("later-kpi")).toHaveTextContent(LATER_TEXT); // impact analysis: later phase, no number
@@ -519,7 +521,7 @@ describe("page 33 change requests", () => {
   it("list (REV-0295): a decider gets the decision action as a link to the selected request", async () => {
     stub(signedIn([...ALL_READ, "commercial.change.decide"], {
       "GET /commercial/change-requests": () => ok(page([cr()])),
-      "GET /commercial/change-requests/counts": () => ok({ open: 1, awaiting_decision: 1, applied: 0, cancel_open: 0 }),
+      "GET /commercial/change-requests/counts": () => ok({ open: 1, draft: 0, awaiting_decision: 1, applied: 0, cancel_open: 0 }),
       ["GET /commercial/change-requests/" + CR + "/impact"]: () => ok({ change_request_id: CR, base_order_version: 1, lines_affected: [], serials_affected: [], new_lines: 0, snapshots_to_write: 0, unavailable_sections: UNAVAILABLE }),
       ["GET /commercial/customer-orders/" + ORDER]: () => ok(order(), 200, 5),
     }));

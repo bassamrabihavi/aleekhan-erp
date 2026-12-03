@@ -339,3 +339,9 @@ every write, employee 403 on every operation, management_viewer 403 on every wri
   an order that already has a SUBMITTED / APPROVED request -> 409 `STATE_TRANSITION_NOT_ALLOWED`,
   `errors[].code` = `OPEN_CHANGE_REQUEST_EXISTS`; decide / planning decision / apply of a request past its
   `expires_at` -> 409 with `CHANGE_REQUEST_EXPIRED`. The job `change_request_expiry_sweep` moves it to EXPIRED.
+
+### 14.6 Step 03.1 carried PHASE_02 item (contract 0.8.6-draft, response-only; no migration)
+- `getChangeRequestCounts` (page 33 KPI cards), employer KPI definition 2026-11-19 (REV-0299): `open` =
+  SUBMITTED + APPROVED-not-yet-applied only (the DEC-059 one-open-request set, `OPEN_CHANGE_STATUSES`); DRAFT is
+  not open and is returned separately as the new count `draft`; `cancel_open` uses the same open set. Page 33 shows
+  the draft count next to «درخواست‌های باز» (note line), never inside it.

@@ -215,7 +215,10 @@ export interface StyleTracking {
 }
 /** REV-0295: page 33 KPI counts (server-computed over the scoped change requests). */
 export interface ChangeCounts {
+  /** SUBMITTED + APPROVED-not-yet-applied (employer KPI definition 2026-11-19, REV-0299); DRAFT excluded */
   open: number;
+  /** DRAFT requests, shown as their own count (not open) */
+  draft: number;
   awaiting_decision: number;
   applied: number;
   cancel_open: number;
@@ -428,7 +431,7 @@ export const g = {
   version: shape<OrderVersion>("order_id", "version", "reason", "image"),
   cr,
   crPage: pageOf(cr),
-  changeCounts: shape<ChangeCounts>("open", "awaiting_decision", "applied", "cancel_open"),
+  changeCounts: shape<ChangeCounts>("open", "draft", "awaiting_decision", "applied", "cancel_open"),
   impact: shape<ChangeImpact>("change_request_id", "lines_affected", "serials_affected", "unavailable_sections"),
   inbox: (v: unknown): v is DecisionInbox => isObj(v) && Array.isArray(v.items) && typeof v.truncated === "boolean",
 };

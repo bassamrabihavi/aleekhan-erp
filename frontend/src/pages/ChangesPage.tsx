@@ -81,7 +81,7 @@ function ChangeList() {
         <a href="#/work" className="pagetabs__item">کارها و تأییدها</a>
       </nav>
       <ul className="kpis" data-fid="kpis" aria-label="شمارش درخواست‌های تغییر">
-        <Kpi label="درخواست‌های باز" value={counts.isError ? "—" : n(counts.data?.open)} note={counts.data ? `در انتظار تصمیم: ${toFaDigits(counts.data.awaiting_decision)}` : "پیش‌نویس، ارسال‌شده یا تأییدشده"} testId="kpi-open" />
+        <Kpi label="درخواست‌های باز" value={counts.isError ? "—" : n(counts.data?.open)} note={counts.data ? `در انتظار تصمیم: ${toFaDigits(counts.data.awaiting_decision)} · پیش‌نویس: ${toFaDigits(counts.data.draft)}` : "ارسال‌شده یا تأییدشده و هنوز اعمال‌نشده"} testId="kpi-open" />
         <LaterKpi label="نیازمند تحلیل اثر" phase="PHASE_06 / PHASE_07" />
         <Kpi label="تغییرات اجراشده" value={counts.isError ? "—" : n(counts.data?.applied)} note="با نسخه جدید سفارش" tone="good" testId="kpi-applied" />
         <Kpi label="درخواست لغو" value={counts.isError ? "—" : n(counts.data?.cancel_open)} note="لغو سفارش یا ردیف، هنوز باز" tone="critical" testId="kpi-cancel" />

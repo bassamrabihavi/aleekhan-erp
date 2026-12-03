@@ -1585,13 +1585,38 @@ def test_rev0295_change_request_counts_follow_the_states_and_the_read_permission
     t = Team()
     path = "/commercial/change-requests/counts"
     empty = ok(get(t.c["viewer"], path), path, "get")
-    assert empty == {"open": 0, "awaiting_decision": 0, "applied": 0, "cancel_open": 0}
+    assert empty == {"open": 0, "draft": 0, "awaiting_decision": 0, "applied": 0, "cancel_open": 0}
     o1, o2 = _confirmed(t), _confirmed(t)
     _cr(t, o1, "HOLD")
     _cr(t, o2, "CANCEL_ORDER")
     got = ok(get(t.c["viewer"], path), path, "get")
-    assert got == {"open": 2, "awaiting_decision": 2, "applied": 0, "cancel_open": 1}
+    assert got == {"open": 2, "draft": 0, "awaiting_decision": 2, "applied": 0, "cancel_open": 1}
     refused(get(session_client(_role_with("identity.product.read")), path), path, "get", 403, "ACCESS_DENIED")
+
+
+def test_rev0299_open_count_excludes_draft_and_counts_it_separately() -> None:
+    """Employer KPI definition 2026-11-19 (REV-0299, carried into 03.1).
+
+    open = SUBMITTED + APPROVED-not-applied (the DEC-059 one-open-request set); DRAFT is not open and comes
+    back as its own count; APPLIED is not open; cancel_open follows the same open set."""
+    t = Team()
+    path = "/commercial/change-requests/counts"
+    o1, o2, o3 = _confirmed(t), _confirmed(t), _confirmed(t)
+    _cr(t, o1, "HOLD", submit=False)  # DRAFT
+    _cr(t, o2, "CANCEL_ORDER", submit=False)  # DRAFT cancel: not an open cancel request
+    cr = _cr(t, o3, "HOLD")  # SUBMITTED
+    got = ok(get(t.c["viewer"], path), path, "get")
+    assert got == {"open": 1, "draft": 2, "awaiting_decision": 1, "applied": 0, "cancel_open": 0}
+    # an APPROVED request that is not applied yet stays open
+    cr = _act(t, "cm", cr, "decide", {"decision": "APPROVE", "note": "synthetic"})
+    assert cr["status"] == "APPROVED"
+    got = ok(get(t.c["viewer"], path), path, "get")
+    assert got == {"open": 1, "draft": 2, "awaiting_decision": 0, "applied": 0, "cancel_open": 0}
+    # applied: no longer open
+    cr = _act(t, "po", cr, "apply")
+    assert cr["status"] == "APPLIED"
+    got = ok(get(t.c["viewer"], path), path, "get")
+    assert got == {"open": 0, "draft": 2, "awaiting_decision": 0, "applied": 1, "cancel_open": 0}
 
 
 def test_rev0295_style_tracking_active_orders_quantity_order_facts_and_attribute_filters() -> None:
