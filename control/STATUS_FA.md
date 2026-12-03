@@ -5,11 +5,11 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_03 تیغه، کلیشه، مقر، لیویس و بسته فنی (فعال)
-- **گام جاری:** 03.1 Discovery & Contract (در صف)
-- **پیشرفت:** 24/120 گام قبول‌شده
+- **گام جاری:** 03.2 Database (در صف)
+- **پیشرفت:** 25/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
-- **تصمیم P0 باز (کل پروژه):** 15
-- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۲۴ بهمن ۱۴۰۵ · مبنا **۲۵ اسفند ۱۴۰۵** · بدبینانه ۱۸ اردیبهشت ۱۴۰۶
+- **تصمیم P0 باز (کل پروژه):** 16
+- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۲۳ بهمن ۱۴۰۵ · مبنا **۲۳ اسفند ۱۴۰۵** · بدبینانه ۱۵ اردیبهشت ۱۴۰۶
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
 ## آماده تست
@@ -24,6 +24,7 @@
 | DEC-008 | P0 | ستون‌ها و شرایط تخصیص کد ۱۴رقمی تیغه و شرح راهکاران در Tracker | مهندسی + مالک راهکاران | OPEN |
 | DEC-009 | P1 | بررسی کدهای تکراری کلیشه با ابعاد/شرح متعارض | مهندسی | OPEN |
 | DEC-029 | P1 | معیار انتخاب Revision DXF به جای newest file modified | مهندسی | PROPOSED |
+| DEC-062 | P0 | ماتریس دسترسی فاز ۳: نقش‌های جدید مهندسی/تأمین/انبارک و ۱۱ اقدام تأیید کسب‌وکار (چه کسی کد تیغه صادر می‌کند، تأیید طرح کلیشه، امضای Planning روی Release) | کارفرما | OPEN |
 
 ## گراف وابستگی فازها
 
@@ -100,33 +101,33 @@ flowchart LR
 | PHASE_00 | تثبیت قراردادهای مبنا و راه‌اندازی مخزن امن | — | پذیرفته‌شده | 8/8 | 2 | ۱۴۰۵/۰۸/۱۲ | ۱۴۰۵/۰۸/۱۳ |
 | PHASE_01 | هسته سازمانی، امنیت، اسناد و گردش کار | 00 | پذیرفته‌شده | 8/8 | 3 | ۱۴۰۵/۰۸/۱۳ | ۱۴۰۵/۰۸/۲۰ |
 | PHASE_02 | مشتری، محصول، استایل، ثبت سفارش و سریال | 01 | پذیرفته‌شده | 8/8 | 3 | ۱۴۰۵/۰۸/۲۰ | ۱۴۰۵/۰۹/۱۲ |
-| PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | فعال | 0/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۷ |
-| PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۰۹/۲۷ | ۱۴۰۵/۱۰/۱۲ |
-| PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۲ | ۱۴۰۵/۱۰/۲۷ |
-| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۲ | ۱۴۰۵/۱۰/۲۷ |
-| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۲۷ | ۱۴۰۵/۱۱/۱۵ |
-| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۵ | ۱۴۰۵/۱۱/۲۶ |
-| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۱/۲۶ | ۱۴۰۵/۱۲/۰۳ |
-| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۰۳ | ۱۴۰۵/۱۲/۱۴ |
-| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۵ | ۱۴۰۵/۱۱/۲۶ |
-| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۱۴ | ۱۴۰۵/۱۲/۲۵ |
-| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۲۵ | ۱۴۰۶/۰۱/۱۱ |
-| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۶/۰۱/۱۱ | ۱۴۰۶/۰۱/۲۶ |
+| PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | فعال | 1/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۵ |
+| PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۰۹/۲۵ | ۱۴۰۵/۱۰/۱۰ |
+| PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۰ | ۱۴۰۵/۱۰/۲۵ |
+| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۰ | ۱۴۰۵/۱۰/۲۵ |
+| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۲۵ | ۱۴۰۵/۱۱/۱۳ |
+| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۳ | ۱۴۰۵/۱۱/۲۴ |
+| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۱/۲۴ | ۱۴۰۵/۱۲/۰۱ |
+| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۰۱ | ۱۴۰۵/۱۲/۱۲ |
+| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۳ | ۱۴۰۵/۱۱/۲۴ |
+| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۱۲ | ۱۴۰۵/۱۲/۲۳ |
+| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۲۳ | ۱۴۰۶/۰۱/۰۹ |
+| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۶/۰۱/۰۹ | ۱۴۰۶/۰۱/۲۴ |
 
 ## آخرین رویدادها
 
+- `2026-12-03T03:13:47+00:00` step phase=PHASE_03 step=03.1 state=PASS note=advisory PASS; REV-0311..0314 fixed
+- `2026-12-03T03:13:38+00:00` decision_added id=DEC-067 status=OPEN
+- `2026-12-03T03:13:37+00:00` decision_added id=DEC-066 status=OPEN
+- `2026-12-03T03:13:37+00:00` decision_added id=DEC-065 status=OPEN
+- `2026-12-03T03:13:37+00:00` decision_added id=DEC-064 status=OPEN
+- `2026-12-03T03:13:37+00:00` decision_added id=DEC-063 status=OPEN
+- `2026-12-03T03:13:37+00:00` decision_added id=DEC-062 status=OPEN
+- `2026-12-03T02:56:38+00:00` step phase=PHASE_03 step=03.1 state=IN_REVIEW commit=82d991b
+- `2026-12-03T01:49:32+00:00` step phase=PHASE_03 step=03.1 state=IN_PROGRESS
 - `2026-12-03T01:47:26+00:00` phase_started phase=PHASE_03 by=بسام ربیهاوی
 - `2026-12-03T01:24:25+00:00` gate phase=PHASE_02 verdict=ACCEPTED by=بسام ربیهاوی note=UAT T-004 قبول؛ چک‌لیست امنیتی با شرط؛ اصلاحیه‌های DEC-059/032/005 و تطابق ۹۵٪ (DEC-061) اعمال شد؛ مرز برگشت پذیرفته؛ کارت باز صفحه ۳۳ در ابتدای فاز ۳
 - `2026-11-19T04:20:40+00:00` decision id=DEC-059 status=APPROVED by=بسام ربیهاوی note=Display definitions 2026-11-19 (REV-0299): page-4 KPI active orders = CONFIRMED/RELEASED_TO_PLAN/ON_HOLD/PARTIAL_FULFILLED (confirmed); page-33 KPI open change requests = SUBMITTED + APPROVED-not-applied, DRAFT excluded (shown separately)
 - `2026-11-19T01:41:23+00:00` step phase=PHASE_02 step=02.8 state=PASS note=Gate follow-up rework PASS (advisory); REV-0296 redacted; REV-0300 -> UIP-004
 - `2026-11-19T01:41:23+00:00` gate_pending phase=PHASE_02
 - `2026-11-19T01:32:07+00:00` step phase=PHASE_02 step=02.8 state=IN_REVIEW note=Gate follow-up rework REV-0290..0295 commit=87e96f3
-- `2026-11-18T17:50:25+00:00` decision id=DEC-061 status=APPROVED by=بسام ربیهاوی note=Amendment 2026-11-18: (1) pages without a tablet mockup (1, 2) are measured at 768 against the catalogue's shared shell for shell regions; (2) required sections absent from the mockup are allowed only below the mockup content (or in a separate tab/dialog); the fidelity test penalises extra sections placed above or between mockup regions
-- `2026-11-18T14:19:46+00:00` decision id=DEC-005 status=APPROVED by=بسام ربیهاوی note=Amendment 2026-11-18 (REV-0293, option A): a style can be activated and a product code issued only while its product is ACTIVE
-- `2026-11-17T17:42:47+00:00` decision id=DEC-061 status=APPROVED by=بسام ربیهاوی note=UI fidelity: every built page must match its design-catalogue mockup at >=95% (orchestrator's fidelity test, 4 widths) before acceptance; each phase's mockups reviewed/approved by the employer before the phase starts; mockup layout frame built from the start, only polish at the end; PHASE_02 pages 1,2,4,29,33 brought to >=95% before the PHASE_02 Gate
-- `2026-11-17T17:42:47+00:00` decision_added id=DEC-061 status=OPEN
-- `2026-11-17T17:32:07+00:00` step phase=PHASE_02 step=02.8 state=IN_PROGRESS
-- `2026-11-17T17:32:07+00:00` step phase=PHASE_02 step=02.8 state=REWORK note=Gate follow-up: REV-0290..0294 (reports/phase-02/step-8/GATE_FOLLOWUP_REVS.md)
-- `2026-11-17T17:30:47+00:00` decision id=DEC-005 status=APPROVED by=بسام ربیهاوی note=Amendment 2026-11-17 (Gate PHASE_02 item g): a DISMISSED disputed legacy value also carries over to later Planning imports and is not raised again (overrides the 02.8 re-raise interpretation)
-- `2026-11-17T17:28:48+00:00` decision id=DEC-032 status=APPROVED by=بسام ربیهاوی note=Amendment 2026-11-17 (REV-0254): the approval inbox and page 33 show the requester's display name (internal user display name only) next to the short id
-- `2026-11-17T17:27:48+00:00` decision id=DEC-059 status=APPROVED by=بسام ربیهاوی note=Amendment 2026-11-17 (REV-0203): at most one open (SUBMITTED/APPROVED) change request per order; an unanswered SUBMITTED/APPROVED change request expires after 30 days

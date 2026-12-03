@@ -333,13 +333,13 @@
       "steps": {
         "03.1": {
           "name": "Discovery & Contract",
-          "state": "IN_REVIEW",
+          "state": "PASS",
           "commit": "82d991b",
           "report": "reports/phase-03/step-1/REPORT.md",
-          "review": null,
+          "review": "reports/phase-03/step-1/REVIEW.md",
           "rework_cycles": 0,
           "started_at": "2026-12-03T01:49:32+00:00",
-          "done_at": null
+          "done_at": "2026-12-03T03:13:47+00:00"
         },
         "03.2": {
           "name": "Database",
@@ -3952,7 +3952,16 @@
       "kind": "decision_added",
       "id": "DEC-067",
       "status": "OPEN"
+    },
+    {
+      "at": "2026-12-03T03:13:47+00:00",
+      "kind": "step",
+      "phase": "PHASE_03",
+      "step": "03.1",
+      "state": "PASS",
+      "note": "advisory PASS; REV-0311..0314 fixed",
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-03T03:13:38+00:00"
+  "updated_at": "2026-12-03T03:13:47+00:00"
 }
