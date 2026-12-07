@@ -546,3 +546,57 @@ class OrderChangeRequest(models.Model):
 
     def __str__(self) -> str:
         return self.request_no
+
+
+# ------------------------------------------------------------------- cliche artwork approval (PHASE_03, C-88)
+class ArtworkDecision(models.TextChoices):
+    APPROVED = "APPROVED", "Customer artwork approved"
+    REJECTED = "REJECTED", "Customer artwork rejected"
+
+
+class ClicheArtworkApproval(models.Model):
+    """Commercial's record of the customer artwork decision on an engineering-approved cliche revision
+    (PHASE_03 / 03.2; C-88; DEC-062: ``commercial.cliche_artwork.approve`` = commercial_manager only).
+    Append-only; the decider is not the engineering approver of the revision (trigger, migration 0031)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    cliche_revision = models.ForeignKey(
+        "platform_core.ClicheRevision", on_delete=models.PROTECT, related_name="+", db_index=False
+    )
+    decision = models.CharField(max_length=8, choices=ArtworkDecision.choices)
+    note = models.TextField(blank=True, db_default="")
+    customer_evidence_document_revision = models.ForeignKey(
+        "platform_core.DocumentRevision",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        db_index=False,
+    )
+    decided_by = _user_fk(null=False)
+    decided_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "commercial_cliche_artwork_approval"
+        constraints = [
+            UniqueConstraint(
+                fields=["cliche_revision"],
+                condition=Q(decision="APPROVED"),
+                name="uq_commercial_artwork_one_approved",
+            ),
+            CheckConstraint(
+                condition=in_values("decision", ArtworkDecision.values), name="ck_commercial_artwork_decision"
+            ),
+            CheckConstraint(
+                condition=~Q(decision="REJECTED") | Q(min_length("note", 3)),
+                name="ck_commercial_artwork_reason",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["cliche_revision", "decided_at"], name="ix_ccaa_revision"),
+            models.Index(fields=["customer_evidence_document_revision"], name="ix_ccaa_evidence"),
+            models.Index(fields=["decided_by"], name="ix_ccaa_decided_by"),
+        ]
+
+    def __str__(self) -> str:
+        return f"artwork {self.cliche_revision_id} {self.decision}"

@@ -61,6 +61,21 @@ REVOKE INSERT ON identity_serial_counter FROM :"app";
 -- the app inserts a year row (starts at 1) and updates it by +1 (guard trigger), never deletes or resets it
 REVOKE DELETE ON platform_number_counter FROM :"app";
 
+-- PHASE_03 / 03.2 (docs/db/ERD.md section 8). Defence in depth on top of the 0031 triggers.
+-- no hard delete of any Engineering / toolroom row (status ends instead; history is evidence)
+REVOKE DELETE ON engineering_dxf_artifact, engineering_dxf_extraction_run, engineering_die_candidate,
+    engineering_die, engineering_die_revision, engineering_die_compatibility, engineering_die_code_rule_revision,
+    engineering_die_code, engineering_die_tracker_entry, engineering_die_tracker_link, engineering_cliche,
+    engineering_cliche_revision, engineering_cliche_conflict, engineering_jig, engineering_jig_revision,
+    engineering_skiving_plan, engineering_skiving_revision, engineering_change_request,
+    engineering_technical_package, engineering_tool_fabrication_request, toolroom_location,
+    toolroom_tool_instance FROM :"app";
+-- append-only evidence: variants, supply follow-ups / promises (SUP-02), toolroom receipts / movements /
+-- inspections (DEC-064), Commercial artwork decisions (C-88)
+REVOKE UPDATE, DELETE ON engineering_cliche_conflict_variant, supply_fabrication_follow_up,
+    supply_supplier_promise, toolroom_tool_receipt, toolroom_tool_movement, toolroom_tool_inspection,
+    commercial_cliche_artwork_approval FROM :"app";
+
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";
 REVOKE INSERT, UPDATE, DELETE ON platform_schema_meta FROM :"app";

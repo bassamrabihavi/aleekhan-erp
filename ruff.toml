@@ -22,11 +22,15 @@ ignore = ["RUF012", "S101"]
 "backend/platform_core/migrations/0010_seed_phase01_catalogue.py" = ["RUF001"]
 "backend/platform_core/migrations/0011_phase01_engine.py" = ["RUF001"]
 "backend/platform_core/migrations/0022_dec057_matrix_v20.py" = ["RUF001"]
+"backend/platform_core/migrations/0033_dec062_matrix_v30.py" = ["RUF001"]
 # PHASE_02 / 02.2: nullable text columns are deliberate - NULL = "not given" (OpenAPI type [string, null]) and is
 # distinct from '' in the CHECKs (e.g. a hold reason, a legacy raw value); DJ001's '' convention would hide that.
 "backend/platform_core/product_identity/models.py" = ["DJ001"]
 "backend/platform_core/commercial/models.py" = ["DJ001"]
 "backend/platform_core/schema_common.py" = ["DJ001"]
+# PHASE_03 / 03.2: same convention (NULL = "not given", e.g. a raw legacy code, an unset F label / tag).
+"backend/platform_core/engineering/models.py" = ["DJ001"]
+"backend/platform_core/toolroom/models.py" = ["DJ001"]
 # Persian sensitive-key deny-list and its tests (REV-0602): Persian letters are intended.
 "backend/platform_core/engine/redaction.py" = ["RUF001", "RUF002", "RUF003"]
 "backend/platform_core/tests/test_redaction_persian.py" = ["RUF001", "RUF002", "RUF003"]
