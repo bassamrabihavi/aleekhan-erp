@@ -2,7 +2,7 @@
 seed). Source: docs/security/PERMISSION_MATRIX_DRAFT.md section 9 with the employer's three answers recorded in
 control/decisions/DECISION_LOG.md (DEC-062) and DEC-029 (no SoD on the current-DXF approval). The permission ids
 are the ``x-aleekhan-permission`` values of the planned PHASE_03 operations (docs/api/openapi-draft.yaml
-0.9.0-draft).
+0.9.1-draft).
 
 * 38 permissions ``engineering.*`` / ``supply.*`` / ``toolroom.*`` / ``commercial.cliche_artwork.approve``. Flags as
   in section 9: MFA + BA + SoD on every engineering decision; ``engineering.dxf.approve`` keeps fresh MFA but has no

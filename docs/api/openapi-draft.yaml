@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API
-  version: 0.9.0-draft
+  version: 0.9.1-draft
   summary: PHASE_00 + PHASE_01 platform contract + PHASE_02 identity/commercial operations (all implemented; 02.4).
   description: |
     Status: DRAFT (PHASE_00 / 00.1 Discovery & Contract, implemented in 00.4). Not approved. This hand-written
@@ -161,6 +161,16 @@ info:
     for 03.3 are listed in `x-aleekhan-conventions.planned_phase03.refusal_reasons` under existing top-level codes;
     `ErrorCode` and `planned_error_codes` are unchanged. Sources: docs/discovery/PHASE_03_DISCOVERY.md (C-77..),
     DATA_TABLE.md / STATE_TRANSITIONS.md PHASE_03 sections. Existing paths, operations and components unchanged.
+
+    0.9.1-draft (PHASE_03 / 03.2 Database): the employer decided on 2026-12-07: DEC-007 C, DEC-008 B, DEC-009 A,
+    DEC-029 A, DEC-062 (permission matrix v3.0, four roles) and DEC-064 APPROVED; DEC-063 REJECTED (no
+    tooling-only release). The five operations that were blocked by DEC-007 / DEC-008 / DEC-009 / DEC-029 now
+    carry `x-aleekhan-decided-by` instead of `x-aleekhan-blocked-by`; no PHASE_03 operation is blocked by an open
+    decision (DEC-065 / DEC-066 / DEC-067 stay OPEN and block no operation: F label / thickness are nullable,
+    upload only, no at-risk field). Guards that stay: `issueDieCode` answers 409 RULE_NOT_APPROVED while no die-code
+    rule revision is ACTIVE (the real prefix / type segments are loaded on the server, never in Git; DB trigger
+    of migration 0031); `releaseTechnicalPackage` stays blocked by the PHASE_04 dependency (DEC-063 REJECTED).
+    Permission ids are seeded as matrix v3.0 (migration 0033). Paths, schemas and error codes unchanged.
 
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
@@ -8055,8 +8065,8 @@ paths:
       - engineering
       operationId: listDxfArtifacts
       summary: List registered DXF files (hash, revision, purpose)
-      description: 'Requires permission `engineering.dxf.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.dxf.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.dxf.read
@@ -8103,8 +8113,8 @@ paths:
       - engineering
       operationId: registerDxfArtifact
       summary: Register a DXF file already uploaded and released (CLEAN) through the documents module
-      description: 'Requires permission `engineering.dxf.import` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.dxf.import` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
 
         The file itself goes through the PHASE_01 quarantined upload (SEC-03); only a CLEAN document revision can be registered.
@@ -8157,8 +8167,8 @@ paths:
       - engineering
       operationId: getDxfArtifact
       summary: Get a DXF artifact
-      description: 'Requires permission `engineering.dxf.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.dxf.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.dxf.read
@@ -8196,18 +8206,19 @@ paths:
       - engineering
       operationId: approveDxfArtifactAsCurrent
       summary: Mark the artifact as the approved current DXF revision for its style revision and purpose
-      description: 'Requires permission `engineering.dxf.approve` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa).
-        If-Match = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-029) until the decision
-        is APPROVED.
+      description: 'Requires permission `engineering.dxf.approve` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa).
+        If-Match = the row version (ETag) of the resource. DEC-029 A (APPROVED 2026-12-07): one CURRENT_APPROVED artifact
+        per (style revision, purpose); the previous one becomes SUPERSEDED in the same transaction.
 
 
-        Revision choice by explicit engineering approval, never by newest mtime (K-05, ACCEPTANCE T07). Approver != registrant.
+        Revision choice by explicit engineering approval, never by newest mtime or file name (K-05, ACCEPTANCE T07). No
+        maker-checker: the registrant may approve his own file (DEC-029); fresh MFA and audit stay.
 
         '
       x-aleekhan-permission: engineering.dxf.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-decided-by:
       - DEC-029
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -8259,8 +8270,8 @@ paths:
       - engineering
       operationId: startDieExtraction
       summary: Start a sandboxed, read-only die-candidate extraction job for the artifact
-      description: 'Requires permission `engineering.dxf.import` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.dxf.import` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
 
         Runs as a PHASE_01 job (parser sandbox, CPU/RAM/time limits, T14). Same artifact hash + same rule version = the existing
@@ -8314,8 +8325,8 @@ paths:
       - engineering
       operationId: getExtractionRun
       summary: Get an extraction run (state, counts, warnings)
-      description: 'Requires permission `engineering.dxf.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.dxf.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.dxf.read
@@ -8351,8 +8362,8 @@ paths:
       - engineering
       operationId: listDieCandidates
       summary: List die candidates
-      description: 'Requires permission `engineering.die_candidate.read` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.die_candidate.read` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.die_candidate.read
@@ -8405,8 +8416,8 @@ paths:
       - engineering
       operationId: getDieCandidate
       summary: Get a die candidate with its geometric evidence
-      description: 'Requires permission `engineering.die_candidate.read` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.die_candidate.read` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.die_candidate.read
@@ -8444,8 +8455,8 @@ paths:
       - engineering
       operationId: listSimilarDies
       summary: Ranked suggestions of existing dies (suggestion only, never a merge)
-      description: 'Requires permission `engineering.die_candidate.read` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.die_candidate.read` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.die_candidate.read
@@ -8483,8 +8494,8 @@ paths:
       - engineering
       operationId: triageDieCandidate
       summary: 'Engineering triage: reject, match an existing die, propose a new die or ask for information'
-      description: 'Requires permission `engineering.die_candidate.review` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
+      description: 'Requires permission `engineering.die_candidate.review` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
         of the resource.
 
         '
@@ -8540,13 +8551,14 @@ paths:
       operationId: linkDieCandidateToTracker
       summary: Record the candidate in the die tracker (the tracker is where the 14-digit code and the Rahkaran description
         are handled)
-      description: 'Requires permission `engineering.die_tracker.manage` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
-        of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-007) until the decision is APPROVED.
+      description: 'Requires permission `engineering.die_tracker.manage` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
+        of the resource. DEC-007 C (APPROVED 2026-12-07): the link is a SUGGESTED / CONFIRMED / REJECTED record between
+        a read-only legacy tracker row and a die; the Excel tracker is never written.
 
         '
       x-aleekhan-permission: engineering.die_tracker.manage
-      x-aleekhan-blocked-by:
+      x-aleekhan-decided-by:
       - DEC-007
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -8596,8 +8608,8 @@ paths:
       - engineering
       operationId: listDieTrackerEntries
       summary: List die tracker entries (imported legacy rows and system rows)
-      description: 'Requires permission `engineering.die_tracker.read` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.die_tracker.read` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.die_tracker.read
@@ -8651,8 +8663,8 @@ paths:
       - engineering
       operationId: getDieTrackerEntry
       summary: Get a tracker entry with its source provenance
-      description: 'Requires permission `engineering.die_tracker.read` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.die_tracker.read` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.die_tracker.read
@@ -8691,13 +8703,14 @@ paths:
       operationId: reconcileDieTrackerEntry
       summary: Compare the entry's code/description with the Rahkaran snapshot; a difference opens a conflict item, nothing
         is corrected
-      description: 'Requires permission `engineering.die_tracker.manage` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
-        of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-008) until the decision is APPROVED.
+      description: 'Requires permission `engineering.die_tracker.manage` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
+        of the resource. DEC-008 B (APPROVED 2026-12-07): malformed or non-conforming legacy codes are kept as raw
+        text with a validation status / legacy exception and are never corrected.
 
         '
       x-aleekhan-permission: engineering.die_tracker.manage
-      x-aleekhan-blocked-by:
+      x-aleekhan-decided-by:
       - DEC-008
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -8747,8 +8760,8 @@ paths:
       - engineering
       operationId: listDies
       summary: List dies (technical identity, not physical copies)
-      description: 'Requires permission `engineering.die.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.die.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.die.read
@@ -8803,8 +8816,8 @@ paths:
       - engineering
       operationId: createDie
       summary: Create a die identity (DRAFT, without a code)
-      description: 'Requires permission `engineering.die.manage` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.die.manage` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.die.manage
@@ -8853,8 +8866,8 @@ paths:
       - engineering
       operationId: getDie
       summary: Get a die (page 9 header and technical card)
-      description: 'Requires permission `engineering.die.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.die.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.die.read
@@ -8887,8 +8900,8 @@ paths:
       - engineering
       operationId: updateDie
       summary: Edit a DRAFT die identity
-      description: 'Requires permission `engineering.die.manage` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `engineering.die.manage` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: engineering.die.manage
@@ -8942,8 +8955,8 @@ paths:
       - engineering
       operationId: listDieRevisions
       summary: List technical revisions of a die
-      description: 'Requires permission `engineering.die.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.die.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.die.read
@@ -8976,8 +8989,8 @@ paths:
       - engineering
       operationId: createDieRevision
       summary: Create a DRAFT technical revision
-      description: 'Requires permission `engineering.die.manage` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.die.manage` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.die.manage
@@ -9028,8 +9041,8 @@ paths:
       - engineering
       operationId: submitDieRevision
       summary: Submit a die revision for approval
-      description: 'Requires permission `engineering.die.manage` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `engineering.die.manage` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: engineering.die.manage
@@ -9083,8 +9096,8 @@ paths:
       - engineering
       operationId: approveDieRevision
       summary: Approve a die revision (immutable afterwards; the previous approved revision becomes SUPERSEDED)
-      description: 'Requires permission `engineering.die.approve` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa).
+      description: 'Requires permission `engineering.die.approve` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa).
         If-Match = the row version (ETag) of the resource.
 
 
@@ -9143,8 +9156,8 @@ paths:
       - engineering
       operationId: rejectDieRevision
       summary: Reject a submitted die revision
-      description: 'Requires permission `engineering.die.approve` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa).
+      description: 'Requires permission `engineering.die.approve` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa).
         If-Match = the row version (ETag) of the resource.
 
         '
@@ -9200,8 +9213,8 @@ paths:
       - engineering
       operationId: listDieCompatibilities
       summary: Products / styles the die is approved for
-      description: 'Requires permission `engineering.die.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.die.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.die.read
@@ -9234,8 +9247,8 @@ paths:
       - engineering
       operationId: proposeDieCompatibility
       summary: Propose use of the die for a product / style revision
-      description: 'Requires permission `engineering.die.manage` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.die.manage` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.die.manage
@@ -9286,8 +9299,8 @@ paths:
       - engineering
       operationId: approveDieCompatibility
       summary: Approve a proposed compatibility
-      description: 'Requires permission `engineering.die.approve` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa).
+      description: 'Requires permission `engineering.die.approve` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa).
         If-Match = the row version (ETag) of the resource.
 
         '
@@ -9341,8 +9354,8 @@ paths:
       - engineering
       operationId: validateDieCode
       summary: Format check of a 14-digit die code (string, namespace die_code)
-      description: 'Requires permission `engineering.die.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.die.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
 
         Format and registry lookup only (exists / free / disputed). Says nothing about the issuing rule (DEC-008).
@@ -9385,20 +9398,21 @@ paths:
       - engineering
       operationId: issueDieCode
       summary: Reserve a 14-digit die code for an approved die
-      description: 'Requires permission `engineering.die_code.issue` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-007,
-        DEC-008) until the decision is APPROVED.
+      description: 'Requires permission `engineering.die_code.issue` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
+        -> stepUpMfa). If-Match = the row version (ETag) of the resource. DEC-007 C and DEC-008 B (APPROVED 2026-12-07): code
+        = P + T + product + 01 wood / 02 metal + sequence under the ACTIVE die-code rule revision; RESERVED then CONFIRMED.
 
 
-        Never by the DXF parser (ENG-02). Until DEC-008 is approved every call is 409 RULE_NOT_APPROVED; the code is never derived
-        from the product-code formula (09_10 DATA_MODEL rule 1). After approval a reserved code stays ERP_PENDING until a Rahkaran
-        import shows it.
+        Never by the DXF parser (ENG-02). While no die-code rule revision is ACTIVE every call is 409 RULE_NOT_APPROVED (the
+        real P / T values are loaded on the server and activated by another user after a complete golden run); the code is
+        never derived from the product-code formula (09_10 DATA_MODEL rule 1). The same (product, die name, material) reuses
+        its code.
 
         '
       x-aleekhan-permission: engineering.die_code.issue
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-decided-by:
       - DEC-007
       - DEC-008
       parameters:
@@ -9449,8 +9463,8 @@ paths:
       - engineering
       operationId: listCliches
       summary: List cliches
-      description: 'Requires permission `engineering.cliche.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.cliche.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.cliche.read
@@ -9504,8 +9518,8 @@ paths:
       - engineering
       operationId: createCliche
       summary: Register a cliche (code is alphanumeric text, not Code14)
-      description: 'Requires permission `engineering.cliche.manage` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.cliche.manage` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
 
         A code that already exists with different dimensions is accepted only as a DISPUTED record plus a conflict item (ENG-04);
@@ -9558,8 +9572,8 @@ paths:
       - engineering
       operationId: getCliche
       summary: Get a cliche (page 12)
-      description: 'Requires permission `engineering.cliche.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.cliche.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.cliche.read
@@ -9592,8 +9606,8 @@ paths:
       - engineering
       operationId: updateCliche
       summary: Edit a DRAFT cliche
-      description: 'Requires permission `engineering.cliche.manage` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `engineering.cliche.manage` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: engineering.cliche.manage
@@ -9647,8 +9661,8 @@ paths:
       - engineering
       operationId: listClicheRevisions
       summary: List cliche revisions
-      description: 'Requires permission `engineering.cliche.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.cliche.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.cliche.read
@@ -9681,8 +9695,8 @@ paths:
       - engineering
       operationId: createClicheRevision
       summary: Create a DRAFT cliche revision (artwork, size, placement)
-      description: 'Requires permission `engineering.cliche.manage` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.cliche.manage` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.cliche.manage
@@ -9733,8 +9747,8 @@ paths:
       - engineering
       operationId: submitClicheRevision
       summary: Submit for engineering review
-      description: 'Requires permission `engineering.cliche.manage` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `engineering.cliche.manage` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: engineering.cliche.manage
@@ -9788,8 +9802,8 @@ paths:
       - engineering
       operationId: approveClicheRevisionTechnically
       summary: Engineering approval of identity, file, size and placement
-      description: 'Requires permission `engineering.cliche.approve` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
+      description: 'Requires permission `engineering.cliche.approve` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
         -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -9845,8 +9859,8 @@ paths:
       - engineering
       operationId: recordClicheCustomerApproval
       summary: Commercial records the customer's artwork approval (or rejection) of an engineering-approved revision
-      description: 'Requires permission `commercial.cliche_artwork.approve` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
+      description: 'Requires permission `commercial.cliche_artwork.approve` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
         -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
 
@@ -9903,8 +9917,8 @@ paths:
       - engineering
       operationId: listClicheConflicts
       summary: Cliche data conflicts (same code, different dimensions / description)
-      description: 'Requires permission `engineering.cliche.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.cliche.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.cliche.read
@@ -9949,15 +9963,16 @@ paths:
       - engineering
       operationId: resolveClicheConflict
       summary: Record the engineering decision on a cliche conflict
-      description: 'Requires permission `engineering.cliche.approve` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-009)
-        until the decision is APPROVED.
+      description: 'Requires permission `engineering.cliche.approve` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
+        -> stepUpMfa). If-Match = the row version (ETag) of the resource. DEC-009 A (APPROVED 2026-12-07): every duplicate
+        row stays a DISPUTED variant of one OPEN conflict; resolution gives a distinct code or keeps one; disputed cliches
+        are unusable until then.
 
         '
       x-aleekhan-permission: engineering.cliche.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-decided-by:
       - DEC-009
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -10007,8 +10022,8 @@ paths:
       - engineering
       operationId: listJigs
       summary: List jigs (مقر)
-      description: 'Requires permission `engineering.jig.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.jig.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.jig.read
@@ -10050,8 +10065,8 @@ paths:
       - engineering
       operationId: createJig
       summary: Create a jig identity
-      description: 'Requires permission `engineering.jig.manage` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.jig.manage` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.jig.manage
@@ -10100,8 +10115,8 @@ paths:
       - engineering
       operationId: getJig
       summary: Get a jig
-      description: 'Requires permission `engineering.jig.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.jig.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.jig.read
@@ -10139,8 +10154,8 @@ paths:
       - engineering
       operationId: listJigRevisions
       summary: List jig revisions
-      description: 'Requires permission `engineering.jig.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.jig.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.jig.read
@@ -10173,8 +10188,8 @@ paths:
       - engineering
       operationId: createJigRevision
       summary: Create a DRAFT jig revision
-      description: 'Requires permission `engineering.jig.manage` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.jig.manage` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.jig.manage
@@ -10225,8 +10240,8 @@ paths:
       - engineering
       operationId: submitJigRevision
       summary: Submit a jig revision
-      description: 'Requires permission `engineering.jig.manage` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `engineering.jig.manage` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: engineering.jig.manage
@@ -10280,8 +10295,8 @@ paths:
       - engineering
       operationId: approveJigRevision
       summary: Approve a jig revision
-      description: 'Requires permission `engineering.jig.approve` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa).
+      description: 'Requires permission `engineering.jig.approve` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa).
         If-Match = the row version (ETag) of the resource.
 
         '
@@ -10337,8 +10352,8 @@ paths:
       - engineering
       operationId: rejectJigRevision
       summary: Reject a jig revision
-      description: 'Requires permission `engineering.jig.approve` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa).
+      description: 'Requires permission `engineering.jig.approve` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa).
         If-Match = the row version (ETag) of the resource.
 
         '
@@ -10392,8 +10407,8 @@ paths:
       - engineering
       operationId: listSkivingPlans
       summary: List skiving plans (لیویس)
-      description: 'Requires permission `engineering.skiving.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.skiving.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.skiving.read
@@ -10435,8 +10450,8 @@ paths:
       - engineering
       operationId: createSkivingPlan
       summary: Create a skiving plan for a piece of a style revision
-      description: 'Requires permission `engineering.skiving.manage` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.skiving.manage` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.skiving.manage
@@ -10485,8 +10500,8 @@ paths:
       - engineering
       operationId: getSkivingPlan
       summary: Get a skiving plan
-      description: 'Requires permission `engineering.skiving.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.skiving.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.skiving.read
@@ -10524,8 +10539,8 @@ paths:
       - engineering
       operationId: listSkivingRevisions
       summary: List skiving revisions
-      description: 'Requires permission `engineering.skiving.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.skiving.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.skiving.read
@@ -10558,8 +10573,8 @@ paths:
       - engineering
       operationId: createSkivingRevision
       summary: Create a DRAFT skiving revision with its regions
-      description: 'Requires permission `engineering.skiving.manage` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.skiving.manage` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
 
         Region values (target F, width, type) are entered by engineering; the F-number to thickness table is not approved (DEC
@@ -10615,8 +10630,8 @@ paths:
       - engineering
       operationId: submitSkivingRevision
       summary: Submit a skiving revision
-      description: 'Requires permission `engineering.skiving.manage` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
+      description: 'Requires permission `engineering.skiving.manage` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
         of the resource.
 
         '
@@ -10671,8 +10686,8 @@ paths:
       - engineering
       operationId: approveSkivingRevision
       summary: Approve a skiving revision
-      description: 'Requires permission `engineering.skiving.approve` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
+      description: 'Requires permission `engineering.skiving.approve` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
         -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
 
@@ -10731,8 +10746,8 @@ paths:
       - engineering
       operationId: rejectSkivingRevision
       summary: Reject a skiving revision
-      description: 'Requires permission `engineering.skiving.approve` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
+      description: 'Requires permission `engineering.skiving.approve` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
         -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -10786,8 +10801,8 @@ paths:
       - engineering
       operationId: listEngineeringChanges
       summary: List engineering change requests (ECR)
-      description: 'Requires permission `engineering.change.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.change.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.change.read
@@ -10823,8 +10838,8 @@ paths:
       - engineering
       operationId: createEngineeringChange
       summary: Create an ECR against an APPROVED / RELEASED item
-      description: 'Requires permission `engineering.change.request` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.change.request` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.change.request
@@ -10873,8 +10888,8 @@ paths:
       - engineering
       operationId: getEngineeringChange
       summary: Get an ECR with its impact
-      description: 'Requires permission `engineering.change.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.change.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.change.read
@@ -10912,8 +10927,8 @@ paths:
       - engineering
       operationId: submitEngineeringChange
       summary: Submit an ECR
-      description: 'Requires permission `engineering.change.request` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
+      description: 'Requires permission `engineering.change.request` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
         of the resource.
 
         '
@@ -10968,8 +10983,8 @@ paths:
       - engineering
       operationId: decideEngineeringChange
       summary: Approve or reject an ECR
-      description: 'Requires permission `engineering.change.decide` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa).
+      description: 'Requires permission `engineering.change.decide` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa).
         If-Match = the row version (ETag) of the resource.
 
 
@@ -11027,8 +11042,8 @@ paths:
       - engineering
       operationId: listTechnicalPackages
       summary: List technical packages
-      description: 'Requires permission `engineering.package.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.package.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.package.read
@@ -11070,8 +11085,8 @@ paths:
       - engineering
       operationId: createTechnicalPackage
       summary: Create a DRAFT technical package revision for a style revision
-      description: 'Requires permission `engineering.package.manage` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.package.manage` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.package.manage
@@ -11120,8 +11135,8 @@ paths:
       - engineering
       operationId: getTechnicalPackage
       summary: Get a package with its manifest
-      description: 'Requires permission `engineering.package.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.package.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.package.read
@@ -11159,8 +11174,8 @@ paths:
       - engineering
       operationId: checkTechnicalPackage
       summary: Compute the compatibility check of the manifest (no write)
-      description: 'Requires permission `engineering.package.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.package.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.package.read
@@ -11202,8 +11217,8 @@ paths:
       - engineering
       operationId: submitTechnicalPackage
       summary: Submit for approval
-      description: 'Requires permission `engineering.package.manage` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
+      description: 'Requires permission `engineering.package.manage` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
         of the resource.
 
         '
@@ -11258,8 +11273,8 @@ paths:
       - engineering
       operationId: approveTechnicalPackage
       summary: Approve a package
-      description: 'Requires permission `engineering.package.approve` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
+      description: 'Requires permission `engineering.package.approve` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
         -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -11315,8 +11330,8 @@ paths:
       - engineering
       operationId: rejectTechnicalPackage
       summary: Reject a package
-      description: 'Requires permission `engineering.package.approve` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
+      description: 'Requires permission `engineering.package.approve` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
         -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -11372,15 +11387,15 @@ paths:
       - engineering
       operationId: releaseTechnicalPackage
       summary: Release an approved package (immutable; supersedes the previous release)
-      description: 'Requires permission `engineering.package.release` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
+      description: 'Requires permission `engineering.package.release` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). Fresh MFA step-up (401 MFA_REQUIRED
         -> stepUpMfa). If-Match = the row version (ETag) of the resource. BLOCKED by dependency: 409 RULE_NOT_APPROVED until
         PHASE_04 delivers the missing revisions.
 
 
         Only a manifest with consistent Pattern / BOM / OPC / Skiving / Tool / Quality revisions may be released (DIE_AND_ENGINEERING_PROCESS,
         Release). BOM and OPC revisions are PHASE_04, so until then every call is 409 RULE_NOT_APPROVED (`x-aleekhan-blocked-by-dependency`);
-        whether a tooling-only partial release is allowed is an open question (PHASE_03_DECISION_INPUTS section 5).
+        a tooling-only partial release was REJECTED by the employer (DEC-063, 2026-12-07).
 
         '
       x-aleekhan-permission: engineering.package.release
@@ -11599,8 +11614,8 @@ paths:
       - supply
       operationId: listToolFabricationRequests
       summary: List tool fabrication requests (page 10)
-      description: 'Requires permission `supply.tool_fabrication.read` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `supply.tool_fabrication.read` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: supply.tool_fabrication.read
@@ -11649,8 +11664,8 @@ paths:
       - supply
       operationId: getToolFabricationCounts
       summary: Counts for the page 10 KPI cards (server computed)
-      description: 'Requires permission `supply.tool_fabrication.read` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `supply.tool_fabrication.read` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: supply.tool_fabrication.read
@@ -11686,8 +11701,8 @@ paths:
       - supply
       operationId: getToolFabricationRequest
       summary: Get a fabrication request with follow-ups and the promise history
-      description: 'Requires permission `supply.tool_fabrication.read` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `supply.tool_fabrication.read` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: supply.tool_fabrication.read
@@ -11725,8 +11740,8 @@ paths:
       - supply
       operationId: acceptToolFabricationRequest
       summary: Supply takes the request (supplier reference, ordered quantity)
-      description: 'Requires permission `supply.tool_fabrication.manage` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
+      description: 'Requires permission `supply.tool_fabrication.manage` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
         of the resource.
 
 
@@ -11784,8 +11799,8 @@ paths:
       - supply
       operationId: addFabricationFollowUp
       summary: Record a follow-up (contact result, note); append-only
-      description: 'Requires permission `supply.tool_fabrication.manage` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `supply.tool_fabrication.manage` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: supply.tool_fabrication.manage
@@ -11836,8 +11851,8 @@ paths:
       - supply
       operationId: addSupplierPromise
       summary: Record a new supplier promise date; earlier promises are kept (SUP-02)
-      description: 'Requires permission `supply.tool_fabrication.manage` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `supply.tool_fabrication.manage` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: supply.tool_fabrication.manage
@@ -11888,8 +11903,8 @@ paths:
       - supply
       operationId: announceFabricationReady
       summary: Supplier says the tool is ready for delivery - NOT a receipt (SUP-03)
-      description: 'Requires permission `supply.tool_fabrication.manage` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
+      description: 'Requires permission `supply.tool_fabrication.manage` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
         of the resource.
 
         '
@@ -11942,8 +11957,8 @@ paths:
       - toolroom
       operationId: listToolInstances
       summary: Physical tool copies with location and condition (انبارک)
-      description: 'Requires permission `toolroom.instance.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `toolroom.instance.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: toolroom.instance.read
@@ -11995,8 +12010,8 @@ paths:
       - toolroom
       operationId: getToolInstance
       summary: Get a physical tool copy with its movements
-      description: 'Requires permission `toolroom.instance.read` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `toolroom.instance.read` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: toolroom.instance.read
@@ -12032,8 +12047,8 @@ paths:
       - toolroom
       operationId: recordToolReceipt
       summary: Physical receipt / count of tool copies (from a fabrication request or an opening count)
-      description: 'Requires permission `toolroom.receipt.post` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `toolroom.receipt.post` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
 
         Receipt + instance + location + quarantine for defects + audit + outbox in one transaction. Partial receipt keeps the
@@ -12086,8 +12101,8 @@ paths:
       - toolroom
       operationId: moveToolInstance
       summary: Move / issue / return a tool copy
-      description: 'Requires permission `toolroom.instance.move` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `toolroom.instance.move` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag) of the resource.
 
 
         Only the toolroom changes a location (ENG-05); a copy cannot be in two places or two open issues at once.
@@ -12144,8 +12159,8 @@ paths:
       - toolroom
       operationId: setToolCondition
       summary: Record an inspection / condition change
-      description: 'Requires permission `toolroom.instance.inspect` (deny by default; no role holds it before the PHASE_03 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `toolroom.instance.inspect` (deny by default; granted by the PHASE_03 permission
+        matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag) of the resource.
 
 
         MISSING -> AVAILABLE needs a physical count by the toolroom; engineering cannot do it (DIE-05).
@@ -12202,8 +12217,8 @@ paths:
       - engineering
       operationId: confirmToolFit
       summary: Engineering confirms that a received copy fits the approved revision (stage 6 of page 10)
-      description: 'Requires permission `engineering.tool.confirm_fit` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
+      description: 'Requires permission `engineering.tool.confirm_fit` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9). If-Match = the row version (ETag)
         of the resource.
 
         '
@@ -12256,8 +12271,8 @@ paths:
       - engineering
       operationId: listToolLocations
       summary: Read-only projection of tool availability / location for engineering pages (with as_of; may lag)
-      description: 'Requires permission `engineering.tool_location.read` (deny by default; no role holds it before the PHASE_03
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
+      description: 'Requires permission `engineering.tool_location.read` (deny by default; granted by the PHASE_03
+        permission matrix v3.0 (DEC-062) - docs/security/PERMISSION_MATRIX_DRAFT.md section 9).
 
         '
       x-aleekhan-permission: engineering.tool_location.read
@@ -21296,13 +21311,14 @@ x-aleekhan-conventions:
     - supply.tool_fabrication.
     - toolroom.
     - commercial.cliche_artwork.
-    permissions_pending: 'PHASE_03 permission matrix (proposal: docs/security/PERMISSION_MATRIX_DRAFT.md section 9). A decision
-      packet is prepared by the orchestrator; until it is approved no role holds any PHASE_03 permission (deny by default, DEC-047).'
+    permissions_pending: 'None: PHASE_03 permission matrix v3.0 APPROVED (DEC-062, 2026-12-07; docs/security/PERMISSION_MATRIX_DRAFT.md
+      section 9), seeded by migration 0033; roles are assigned by the owner (deny by default, DEC-047).'
     side_effect_free_operations:
     - validateDieCode
     - checkTechnicalPackage
     blocked_by_dependency:
-      releaseTechnicalPackage: PHASE_04 (BOMRevision / OPCRevision do not exist before PHASE_04)
+      releaseTechnicalPackage: PHASE_04 (BOMRevision / OPCRevision do not exist before PHASE_04; DEC-063 REJECTED a tooling-only
+        release)
     code_namespaces: product_code and die_code are separate Code14 namespaces; cliche_code is alphanumeric text (never Code14).
     refusal_reasons:
       DXF_NOT_CLEAN: STATE_TRANSITION_NOT_ALLOWED

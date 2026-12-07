@@ -1,4 +1,4 @@
-"""Rules for the PHASE_03 operations PLANNED in docs/api/openapi-draft.yaml 0.9.0-draft (step 03.1).
+"""Rules for the PHASE_03 operations PLANNED in docs/api/openapi-draft.yaml 0.9.1-draft (steps 03.1, 03.2).
 
 The operations are contract drafts for step 03.4 and are NOT routed (route parity in ``test_api_contract``
 covers implemented paths only and asserts that no planned path is served). These tests pin what 03.4 may not
@@ -10,8 +10,11 @@ weaken:
 * mutations carry ``Idempotency-Key`` unless listed as side-effect free; PATCH and actions on an existing
   resource carry ``If-Match``; the documented answers (401/403/404/409/412/422/428/429) are declared;
 * blocked operations name decisions that EXIST in the decision register and are not APPROVED, and declare 409;
-  the P0 guards of 03.1 stay pinned (DEC-007 / DEC-008 die code and tracker, DEC-009 cliche conflicts,
-  DEC-029 current DXF revision); release waits for PHASE_04 (dependency marker);
+  the P0 decisions of 03.1 (DEC-007 / DEC-008 die code and tracker, DEC-009 cliche conflicts, DEC-029 current
+  DXF revision) were APPROVED on 2026-12-07: their operations carry ``x-aleekhan-decided-by`` with exactly
+  those APPROVED decisions and are no longer blocked; the die-code guard stays (409 RULE_NOT_APPROVED while no
+  die-code rule revision is ACTIVE, DB trigger of 0031); release waits for PHASE_04 (dependency marker,
+  DEC-063 REJECTED a tooling-only release);
 * 14-digit die codes are ``Code14`` strings; the cliche code is never a ``Code14``;
 * the refusal reasons proposed for 03.3 map onto existing top-level error codes.
 """
@@ -40,13 +43,16 @@ MUTATING = {"post", "put", "patch", "delete"}
 SIDE_EFFECT_FREE = {"validateDieCode", "checkTechnicalPackage"}
 # POST on these sub-collections creates a child resource (no If-Match on the parent).
 SUB_COLLECTIONS = {"revisions", "compatibilities", "extraction-runs", "follow-ups", "supplier-promises"}
-REQUIRED_BLOCKS = {
+# the P0 decisions of 03.1 -> the operations they govern (decided 2026-12-07; traceability marker)
+REQUIRED_DECIDED = {
     "linkDieCandidateToTracker": {"DEC-007"},
     "issueDieCode": {"DEC-007", "DEC-008"},
     "reconcileDieTrackerEntry": {"DEC-008"},
     "resolveClicheConflict": {"DEC-009"},
     "approveDxfArtifactAsCurrent": {"DEC-029"},
 }
+# guards that stay after the decisions: 409 RULE_NOT_APPROVED until the server-side precondition exists
+REQUIRED_GUARDS = {"issueDieCode", "releaseTechnicalPackage"}
 REQUIRED_DEPENDENCY = {"releaseTechnicalPackage": "PHASE_04"}
 # Business approvals (maker-checker): fresh MFA, flagged for the role decision (PERMISSION_MATRIX_DRAFT s.9).
 MFA_PERMISSIONS = {
@@ -163,8 +169,21 @@ def test_blocked_operations_name_open_registered_decisions_and_the_p0_guards_sta
         assert "409" in op["responses"], op["operationId"]
         assert "RULE_NOT_APPROVED" in op["description"], op["operationId"]
         blocked[op["operationId"]] = set(decisions)
-    for op_id, needed in REQUIRED_BLOCKS.items():
-        assert needed <= blocked.get(op_id, set()), op_id
+    decided: dict[str, set[str]] = {}
+    for _path, _method, op in phase03_operations():
+        for d in op.get("x-aleekhan-decided-by", []):
+            assert DEC.match(d) and status.get(d) == "APPROVED", (op["operationId"], d)
+            decided.setdefault(op["operationId"], set()).add(d)
+    for op_id, needed in REQUIRED_DECIDED.items():
+        # an APPROVED decision never blocks; if it is reopened the operation must name it in blocked-by again
+        if all(status.get(d) == "APPROVED" for d in needed):
+            assert decided.get(op_id) == needed and op_id not in blocked, op_id
+        else:
+            assert needed <= blocked.get(op_id, set()), op_id
+    ops = {op["operationId"]: op for _p, _m, op in phase03_operations()}
+    for op_id in REQUIRED_GUARDS:
+        assert "409" in ops[op_id]["responses"], op_id
+        assert "RULE_NOT_APPROVED" in ops[op_id]["description"], op_id
     deps = {
         op["operationId"]: op["x-aleekhan-blocked-by-dependency"]
         for _p, _m, op in phase03_operations()
