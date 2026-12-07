@@ -180,6 +180,10 @@ def ensure_catalogue() -> None:
     from .phase02_factories import ensure_phase02_catalogue
 
     ensure_phase02_catalogue()
+    # PHASE_03 / 03.2: sources of 0032 + permission matrix v3.0 (0033), same frozen values
+    from .phase03_factories import ensure_phase03_catalogue
+
+    ensure_phase03_catalogue()
 
 
 def unit_code() -> str:

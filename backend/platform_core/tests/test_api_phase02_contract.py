@@ -326,7 +326,10 @@ def test_seeded_phase02_permissions_equal_the_operations_and_mfa_flags() -> None
             bool(op.get("x-aleekhan-mfa-step-up", False))
         )
     seeded = {
-        p.action: p.mfa_step_up for p in Permission.objects.filter(action__regex=r"^(identity|commercial)[.]")
+        p.action: p.mfa_step_up
+        for p in Permission.objects.filter(action__regex=r"^(identity|commercial)[.]").exclude(
+            decision_id="DEC-062"  # commercial.cliche_artwork.approve: a PHASE_03 action (matrix v3.0)
+        )
     }
     # allocateSerial was removed (DEC-006 L-A, decision 2026-11-14); its matrix row stays seeded (matrix v2.1
     # unchanged, the grant reaches no operation) until the employer drops it in a later matrix version

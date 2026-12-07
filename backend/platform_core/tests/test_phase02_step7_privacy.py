@@ -112,18 +112,22 @@ def test_scope_covers_every_phase02_and_integration_operation() -> None:
 @pytest.mark.django_db
 def test_migrated_grants_equal_the_seed_constants() -> None:
     """Non-transactional: the database as the migrations left it (0001-head), not a test re-creation."""
-    rows = RolePermission.objects.filter(permission__action__regex=SCOPE_ACTION.pattern).values_list(
-        "role__code", "permission__action"
+    # matrix v3.0 (0033, DEC-062) adds commercial.cliche_artwork.approve: a PHASE_03 action, not of this scope
+    rows = (
+        RolePermission.objects.filter(permission__action__regex=SCOPE_ACTION.pattern)
+        .exclude(permission__decision_id="DEC-062")
+        .values_list("role__code", "permission__action")
     )
     db: dict[str, set[str]] = {r: set() for r in ROLES}
     for role, action in rows:
         db[role].add(action)
     assert {r: frozenset(a) for r, a in db.items()} == MATRIX
-    assert set(Role.objects.values_list("code", flat=True)) == set(ROLES)
+    v30_roles = set(import_module("platform_core.migrations.0033_dec062_matrix_v30").ROLES)
+    assert set(Role.objects.values_list("code", flat=True)) == set(ROLES) | v30_roles
     flagged = set(
-        Permission.objects.filter(action__regex=SCOPE_ACTION.pattern, mfa_step_up=True).values_list(
-            "action", flat=True
-        )
+        Permission.objects.filter(action__regex=SCOPE_ACTION.pattern, mfa_step_up=True)
+        .exclude(decision_id="DEC-062")
+        .values_list("action", flat=True)
     )
     assert flagged == MFA_ACTIONS
     # decisions DEC-057 (unchanged): employee and the technical/audit roles hold no PHASE_02 permission

@@ -95,6 +95,14 @@ def test_dec056_exception_counts_only_for_the_owner_ba_grants() -> None:
             "identity.code_rule.approve",
             "commercial.order.confirm",
             "commercial.change.decide",
+            # DEC-062 (matrix v3.0, 0033): the seven PHASE_03 engineering decisions (never his own request)
+            "engineering.die.approve",
+            "engineering.cliche.approve",
+            "engineering.jig.approve",
+            "engineering.skiving.approve",
+            "engineering.change.decide",
+            "engineering.package.approve",
+            "engineering.tool_fabrication.approve",
         }
     )
     for action in P.OWNER_BA_ACTIONS:

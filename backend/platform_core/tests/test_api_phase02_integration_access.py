@@ -160,7 +160,8 @@ def test_migration_0027_reverse_is_exact_and_forward_restores_it() -> None:
     from django.db import connection
 
     before = _matrix_state()
-    assert before[2] == dict.fromkeys(V22.CHANGED_ROLES, "2.2")
+    # 0033 (matrix v3.0, DEC-062) moved the three roles on to 3.0; 0027 alone writes 2.2 (checked below)
+    assert before[2] == dict.fromkeys(V22.CHANGED_ROLES, "3.0")
     with connection.schema_editor(atomic=True) as editor:
         V22.backward(apps, editor)
     perms, grants, versions = _matrix_state()
@@ -169,4 +170,4 @@ def test_migration_0027_reverse_is_exact_and_forward_restores_it() -> None:
     assert get(session, "/integration/conflicts").status_code == 403  # action no longer in the catalogue
     with connection.schema_editor(atomic=True) as editor:
         V22.forward(apps, editor)
-    assert _matrix_state() == before
+    assert _matrix_state() == (before[0], before[1], dict.fromkeys(V22.CHANGED_ROLES, "2.2"))

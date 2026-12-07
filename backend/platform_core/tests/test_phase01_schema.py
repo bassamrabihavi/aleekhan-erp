@@ -258,24 +258,29 @@ def test_matrix_document_is_approved_v2_0() -> None:
 
 def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() -> None:
     roles = {r.code: r for r in Role.objects.all()}
-    assert set(roles) == set(ROLE_COLUMNS.values()) | set(PHASE02_ROLE_COLUMNS.values())
+    phase03_roles = {"engineering_officer", "engineering_approver", "supply_officer", "toolroom_keeper"}
+    assert set(roles) == set(ROLE_COLUMNS.values()) | set(PHASE02_ROLE_COLUMNS.values()) | phase03_roles
     assert {r.status for r in roles.values()} == {"ACTIVE"}
     # DEC-056 (+ extensions): owner_admin moved v1.1 -> v1.2 -> v1.3; DEC-057 (matrix v2.0, 0022) moved
     # owner_admin and management_viewer to 2.0 and added five BUSINESS roles at 2.0; the rest keep v1.0;
     # matrix v2.1 (0024, amendments 2026-11-12) moved owner_admin (PHASE_02 reads) and planning_officer
     # (due-date planning approval) to 2.1; matrix v2.2 (0027, DEC-057 amendment 2026-11-15, conflict queue)
-    # moved owner_admin, product_data_steward and management_viewer to 2.2
+    # moved owner_admin, product_data_steward and management_viewer to 2.2; matrix v3.0 (0033, DEC-062) added
+    # four BUSINESS roles at 3.0 and moved owner_admin, management_viewer, commercial_manager,
+    # planning_officer and product_data_steward to 3.0
     changed = {c: r.matrix_version for c, r in roles.items() if r.matrix_version != "1.0"}
     assert changed == {
         **{code: "2.0" for code in PHASE02_ROLE_COLUMNS.values()},
-        "planning_officer": "2.1",
-        "owner_admin": "2.2",
-        "management_viewer": "2.2",
-        "product_data_steward": "2.2",
+        **{code: "3.0" for code in phase03_roles},
+        "planning_officer": "3.0",
+        "owner_admin": "3.0",
+        "management_viewer": "3.0",
+        "product_data_steward": "3.0",
+        "commercial_manager": "3.0",
     }
     technical = {c for c, r in roles.items() if r.kind == "TECHNICAL"}
     assert technical == {"owner_admin", "it_ops", "security_auditor"}
-    # the explicit exception of DEC-003 (DEC-056 matrix v1.2 + DEC-057 matrix v2.0): owner_admin + exactly six
+    # the explicit exception of DEC-003 (DEC-056 v1.2 + DEC-057 v2.0 + DEC-062 v3.0): owner_admin + exactly 13
     ba_technical = set(
         RolePermission.objects.filter(role__kind="TECHNICAL", permission__business_approval=True).values_list(
             "role__code", "permission_id"
@@ -288,6 +293,18 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         ("owner_admin", "identity.code_rule.approve"),
         ("owner_admin", "commercial.order.confirm"),
         ("owner_admin", "commercial.change.decide"),
+        *(
+            ("owner_admin", f"engineering.{a}")
+            for a in (
+                "die.approve",
+                "cliche.approve",
+                "jig.approve",
+                "skiving.approve",
+                "change.decide",
+                "package.approve",
+                "tool_fabrication.approve",
+            )
+        ),
     }
 
 

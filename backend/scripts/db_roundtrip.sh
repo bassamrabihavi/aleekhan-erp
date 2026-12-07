@@ -65,7 +65,8 @@ echo "tables after rollback:"; tables
 echo "platform functions left: $("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc WHERE proname LIKE 'platform\_%'")"
 # PHASE_02 / 02.7 (REV-0223): the PHASE_02 trigger functions (identity_*, commercial_*, phase02_*) must be gone
 # too; every application function family is counted and a leftover fails the round trip
-for fam in platform identity commercial phase02; do
+# PHASE_03 / 03.2: engineering_*, supply_*, toolroom_* and phase03_* functions too
+for fam in platform identity commercial phase02 engineering supply toolroom phase03; do
   n="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'public' AND p.proname LIKE '${fam}\_%'" | tr -d '\r')"
   echo "${fam}_% functions left: $n"
   if [ "$n" != "0" ]; then echo "FAIL: ${fam}_% functions left after rollback: $n" >&2; exit 1; fi
@@ -81,6 +82,17 @@ echo "== [3b] partial rollback to the PHASE_00 schema (0006) and forward again"
 manage migrate --noinput
 manage migrate platform_core 0006 --noinput
 echo "schema contract after partial rollback: $("$PSQL" -d "$DB" -Atc 'SELECT schema_contract FROM platform_schema_meta')"
+# PHASE_03 / 03.2: rollback to the last PHASE_02 migration (0029) leaves no PHASE_03 table / function / role
+manage migrate --noinput >/dev/null
+manage migrate platform_core 0029 --noinput
+p03_tables="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND (tablename LIKE 'engineering\_%' OR tablename LIKE 'supply\_%' OR tablename LIKE 'toolroom\_%' OR tablename = 'commercial_cliche_artwork_approval')" | tr -d '')"
+p03_funcs="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'public' AND (p.proname LIKE 'engineering\_%' OR p.proname LIKE 'supply\_%' OR p.proname LIKE 'toolroom\_%' OR p.proname LIKE 'phase03\_%' OR p.proname = 'commercial_artwork_guard')" | tr -d '')"
+p03_perms="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM platform_permission WHERE decision_id = 'DEC-062'" | tr -d '')"
+owner_v="$("$PSQL" -d "$DB" -Atc "SELECT matrix_version FROM platform_role WHERE code = 'owner_admin'" | tr -d '')"
+echo "after rollback to 0029: PHASE_03 tables $p03_tables, functions $p03_funcs, DEC-062 permissions $p03_perms, owner_admin matrix $owner_v"
+if [ "$p03_tables" != "0" ] || [ "$p03_funcs" != "0" ] || [ "$p03_perms" != "0" ] || [ "$owner_v" != "2.2" ]; then
+  echo "FAIL: rollback to 0029 left PHASE_03 objects" >&2; exit 1
+fi
 manage migrate platform_core zero --noinput >/dev/null
 
 echo "== [4] migrate up again"
