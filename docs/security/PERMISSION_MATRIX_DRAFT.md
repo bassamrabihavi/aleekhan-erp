@@ -1,8 +1,9 @@
-# Permission matrix — PHASE_01 platform actions + PHASE_02 order & product identity (APPROVED v2.0, amended v2.1, v2.2); PHASE_03 rows PROPOSED in section 9
+# Permission matrix — PHASE_01 platform actions + PHASE_02 order & product identity (APPROVED v2.0, amended v2.1, v2.2) + PHASE_03 engineering tools (APPROVED v3.0, section 9)
 
 **Status: APPROVED v2.0 — DEC-049 (v1.0, employer بسام ربیهاوی, 2026-11-04) + DEC-056 (v1.1, 2026-11-06) + DEC-056
 extensions (v1.2 and v1.3, 2026-11-10) + DEC-057 (v2.0, PHASE_02, 2026-11-12; section 7, migration
-`platform_core.0022_dec057_matrix_v20`). v1.0 in force from PHASE_01 / 01.2; v1.1 from PHASE_01 / 01.5 (migration
+`platform_core.0022_dec057_matrix_v20`) + DEC-062 (v3.0, PHASE_03, 2026-12-07; section 9, migration
+`platform_core.0033_dec062_matrix_v30`). v1.0 in force from PHASE_01 / 01.2; v1.1 from PHASE_01 / 01.5 (migration
 `platform_core.0014_dec056_owner_approval_rights`); v1.2 from PHASE_01 / 01.6 (migration
 `platform_core.0015_dec056_matrix_v12`); v1.3 from PHASE_01 / 01.7 (migration
 `platform_core.0017_dec056_matrix_v13`).**
@@ -277,15 +278,19 @@ assignments. Every other role holds none of these rows.
 | platform.integration.conflict.read | | ● | — | ● | conflict items (details: sheet, cell, reason, codes) |
 | platform.integration.conflict.resolve | SoD | ● | — | ● | RESOLVED / DISMISSED + note; never by the user who raised it; no official row changes |
 
-## 9. Matrix v3.0 DRAFT — PHASE_03 actions (PROPOSED 03.1, 2026-12-03; needs the employer's decision N-1)
-Status: **PROPOSED — not seeded, not approved.** Until the employer approves it (a decision packet is written by the
-orchestrator; working id N-1 in `docs/discovery/PHASE_03_DECISION_INPUTS.md` §5), no role holds any row below (deny by
-default, DEC-047) and every PHASE_03 operation answers 403. Conventions as in §1 and §7: flags `MFA` = fresh MFA step-up
-(DEC-051 window), `BA` = business approval (an admin role alone never decides; owner only if he assigns himself the
-role explicitly, DEC-003/DEC-056), `SoD` = maker ≠ checker enforced by the engine (DEC-032). Scope: GLOBAL (all
-products/customers) for every role, as DEC-057 answer 3, unless the employer narrows it.
+## 9. Matrix v3.0 — PHASE_03 actions (DEC-062, APPROVED 2026-12-07; seeded by migration 0033)
+Status: **APPROVED v3.0 — DEC-062 (employer, 2026-12-07; DECISION_LOG "DEC-062 APPROVED"), seeded in PHASE_03 / 03.2 by
+`platform_core.0033_dec062_matrix_v30`** (the 03.1 draft was N-1). Employer answers applied to the 03.1 draft: the four
+roles below are accepted; `engineering.die_code.issue` = engineering_approver only (the data-steward cell is removed);
+`commercial.cliche_artwork.approve` = commercial_manager only; `engineering.package.release` = engineering_approver only
+(Planning reads, no co-signature). Read as "only", the owner cells of those two rows are **not** granted (open question
+of 03.2: the employer may extend DEC-056 to them). DEC-029: `engineering.dxf.approve` has no SoD (the registrant may
+approve his own file), hence no BA (a business approval always carries SoD, `ck_permission_ba_is_sod_and_mfa`); fresh
+MFA and audit stay. Conventions as in §1 and §7: flags `MFA` = fresh MFA step-up (DEC-051 window), `BA` = business
+approval (an admin role alone never decides; the owner column follows DEC-056), `SoD` = maker ≠ checker enforced by the
+engine (DEC-032). Scope: GLOBAL (all products/customers) for every role, grant mode SCOPE (DEC-057 answer 3).
 
-Proposed new BUSINESS roles (C-100 — the handoff matrix gives one Engineering role "C/U/A technical revision", which
+New BUSINESS roles (C-100, approved DEC-062 — the handoff matrix gives one Engineering role "C/U/A technical revision", which
 conflicts with split-of-duty for a technical baseline):
 | Code | Meaning | Typical holder (employer decides) |
 |---|---|---|
@@ -300,19 +305,19 @@ Re-used roles: `commercial_manager` (CM) records the customer artwork approval o
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | engineering.dxf.read | | ● | — | ● | ● | — | — | — | ● | ● | DXF and runs are S2 designs |
 | engineering.dxf.import | | — | — | ● | ● | — | — | — | — | — | register + extraction run |
-| engineering.dxf.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | current revision (BLOCKED DEC-029) |
+| engineering.dxf.approve | MFA | ● | — | — | ● | — | — | — | — | — | current revision per (style revision, purpose); registrant may approve (DEC-029) |
 | engineering.die_candidate.read | | ● | — | ● | ● | — | — | — | — | ● | |
 | engineering.die_candidate.review | | — | — | ● | ● | — | — | — | — | — | triage |
 | engineering.die_tracker.read | | ● | — | ● | ● | ● | ● | — | ● | ● | |
-| engineering.die_tracker.manage | | — | — | ● | ● | — | — | — | — | ● | link / reconcile (BLOCKED DEC-007/008) |
+| engineering.die_tracker.manage | | — | — | ● | ● | — | — | — | — | ● | suggest / confirm tracker-row links (DEC-007 C) |
 | engineering.die.read | | ● | ● | ● | ● | ● | ● | ● | ● | ● | supply/toolroom read the technical identity only (T11) |
 | engineering.die.manage | | — | — | ● | ● | — | — | — | — | — | maker |
 | engineering.die.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | revisions + compatibility |
-| engineering.die_code.issue | MFA, BA, SoD | — | — | — | ● | — | — | — | — | ● | **role question for the employer**: engineering approver and/or the data steward (Rahkaran owner side); BLOCKED DEC-007/008 |
+| engineering.die_code.issue | MFA, BA, SoD | — | — | — | ● | — | — | — | — | — | reserve + confirm the proposed die code (DEC-008); engineering approver only (DEC-062) |
 | engineering.cliche.read | | ● | ● | ● | ● | ● | ● | ● | ● | ● | |
 | engineering.cliche.manage | | — | — | ● | ● | — | — | — | — | — | |
-| engineering.cliche.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | technical approval; conflict resolution (BLOCKED DEC-009) |
-| commercial.cliche_artwork.approve | MFA, BA, SoD | ● | — | — | — | — | — | ● | — | — | **role question**: commercial_manager only, or also commercial_officer? (C-88) |
+| engineering.cliche.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | technical approval; conflict resolution (DEC-009) |
+| commercial.cliche_artwork.approve | MFA, BA, SoD | — | — | — | — | — | — | ● | — | — | commercial_manager only (DEC-062, C-88) |
 | engineering.jig.read / engineering.skiving.read | | ● | ● | ● | ● | ● | ● | — | ● | ● | |
 | engineering.jig.manage / engineering.skiving.manage | | — | — | ● | ● | — | — | — | — | — | |
 | engineering.jig.approve / engineering.skiving.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | |
@@ -322,7 +327,7 @@ Re-used roles: `commercial_manager` (CM) records the customer artwork approval o
 | engineering.package.read | | ● | ● | ● | ● | ● | ● | ● | ● | ● | Planning reads released packages (handoff matrix "R technical package") |
 | engineering.package.manage | | — | — | ● | ● | — | — | — | — | — | |
 | engineering.package.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | |
-| engineering.package.release | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | **role question**: does Planning co-sign a release? (handoff: Planning "A plan release" only); BLOCKED dependency PHASE_04 |
+| engineering.package.release | MFA, BA, SoD | — | — | — | ● | — | — | — | — | — | engineering approver only, no Planning co-signature (DEC-062); release refused until PHASE_04 (DEC-063) |
 | engineering.tool_fabrication.request | | — | — | ● | ● | — | — | — | — | — | need ("C tool fabrication need", handoff matrix) |
 | engineering.tool_fabrication.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | hands the need to Supply |
 | engineering.tool.confirm_fit | | — | — | ● | ● | — | — | — | — | — | technical fit of a received copy (stage 6) |
@@ -334,9 +339,8 @@ Re-used roles: `commercial_manager` (CM) records the customer artwork approval o
 | toolroom.instance.move | | — | — | — | — | — | ● | — | — | — | ENG-05 |
 | toolroom.instance.inspect | | — | — | — | — | — | ● | — | — | — | MISSING → AVAILABLE only here (DIE-05) |
 
-Business-approval rows that need the employer's explicit role decision (flagged, not assumed): `engineering.dxf.approve`,
-`engineering.die.approve`, `engineering.die_code.issue`, `engineering.cliche.approve`, `commercial.cliche_artwork.approve`,
-`engineering.jig.approve`, `engineering.skiving.approve`, `engineering.change.decide`, `engineering.package.approve`,
-`engineering.package.release`, `engineering.tool_fabrication.approve`. The owner column (OA) mirrors DEC-056 (the owner
-may decide approvals directly, never his own request); whether this extension applies to PHASE_03 is part of N-1.
-`it_ops`, `security_auditor`, `employee` and the PHASE_02 roles not listed hold no PHASE_03 permission.
+Owner column (DEC-056 pattern, DEC-062 "owner column per DEC-056"): `owner_admin` decides directly on die, cliche, jig
+and skiving revisions, change requests, packages and fabrication needs (seven BA rows; DB guard exception widened to 13
+pairs in 0033, `authz.policy.OWNER_BA_ACTIONS`), never his own request, and holds `engineering.dxf.approve` (no BA).
+`it_ops`, `security_auditor`, `employee` and the PHASE_02 roles not listed hold no PHASE_03 permission. No user is
+assigned by the migration (the owner assigns holders, DEC-003).

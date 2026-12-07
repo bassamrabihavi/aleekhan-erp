@@ -65,9 +65,10 @@ from platform_core.params.values import effective_bool, effective_minutes
 SENSITIVITY_RANK: Final = {"S0": 0, "S1": 1, "S2": 2, "S3": 3}
 DECIDE_GENERIC: Final = "platform.workflow.approval.decide"
 OWNER_ROLE: Final = "owner_admin"
-# DEC-056 (matrix v1.1 + v1.2 extension 2026-11-10) + DEC-057 (matrix v2.0, 2026-11-12): business-approval
-# permissions the owner holds directly (= the six pairs of the DB guard, migration 0022). Never his own
-# request.
+# DEC-056 (matrix v1.1 + v1.2 extension 2026-11-10) + DEC-057 (matrix v2.0, 2026-11-12) + DEC-062 (matrix
+# v3.0, 2026-12-07): business-approval permissions the owner holds directly (= the thirteen pairs of the DB
+# guard, migration 0033). Never his own request. Not the owner's: ``engineering.die_code.issue``,
+# ``commercial.cliche_artwork.approve``, ``engineering.package.release`` (DEC-062 "only" answers).
 OWNER_BA_ACTIONS: Final = frozenset(
     {
         DECIDE_GENERIC,
@@ -76,6 +77,13 @@ OWNER_BA_ACTIONS: Final = frozenset(
         "identity.code_rule.approve",
         "commercial.order.confirm",
         "commercial.change.decide",
+        "engineering.die.approve",
+        "engineering.cliche.approve",
+        "engineering.jig.approve",
+        "engineering.skiving.approve",
+        "engineering.change.decide",
+        "engineering.package.approve",
+        "engineering.tool_fabrication.approve",
     }
 )
 
