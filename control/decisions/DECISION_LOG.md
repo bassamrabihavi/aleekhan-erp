@@ -326,3 +326,50 @@ Reviewed one page at a time in chat, in Persian.
 - **G-1 (all pages, including built PHASE_02 pages):** table header and cell text and KPI/summary card titles and numbers are centre-aligned; page titles, explanatory text and forms stay right-aligned. Overrides the mockups' alignment.
 - **Gap:** pages 13–20 mockup HTML has no assets in the handoff; the contact-sheet images are the targets.
 - **Decided by:** بسام ربیهاوی (کارفرما).
+
+## 2026-12-07 — DEC-007 APPROVED (option C, hybrid)
+Packet: `control/decisions/DEC-007_PACKET.md`; facts: `docs/discovery/PHASE_03_SOURCE_FACTS.md`.
+- New dies are registered only in the system from go-live: page 8 (code register), page 10 (supply follow-up).
+- The legacy tracker (Sheet1 supply log + Sheet3 code register) is imported read-only as evidence with source hash and row provenance; rows are matched one by one (system suggestion + engineering confirmation); inconsistencies go to a review queue, never auto-corrected.
+- The Excel tracker stays read-only for history; the system never writes to it.
+- **Decided by:** بسام ربیهاوی (کارفرما), in chat.
+
+## 2026-12-07 — DEC-008 APPROVED (option B, formalise the current rule)
+Packet: `control/decisions/DEC-008_PACKET.md`; facts: `docs/discovery/PHASE_03_SOURCE_FACTS.md` §A.4–A.11.
+- Rule = the live `Sheet3!M` formula: fixed prefix P + 2-digit product-type segment T + 4-digit product code + `01` wood / `02` metal + 2-digit per-product sequence (same product + die name + type reuses its code). Literal P and the T table stay in private/server data, not Git.
+- Activated only after a golden test reproduces every formula-built code of the current tracker (run on the machine with the private sources) and an engineering approver activates the rule revision (same pattern as DEC-005).
+- The system proposes and reserves the next code (atomic, unique); engineering confirms after the item exists in Rahkaran.
+- Legacy codes that do not follow the rule (`00` segment, product mismatch, other prefix, 13-digit) are imported as legacy exceptions and flagged, never auto-corrected.
+- Engineering must supply the full product-type → T table (the file has 1 row, history shows 4 values); until then no code is proposed for unmapped types.
+- **Decided by:** بسام ربیهاوی (کارفرما), in chat.
+
+## 2026-12-07 — DEC-009 APPROVED (option A, disputed until resolved)
+Packet: `control/decisions/DEC-009_PACKET.md`; facts: `docs/discovery/PHASE_03_SOURCE_FACTS.md` §B (12 codes on two rows, all with different length/width).
+- Every source row is imported; a code on several rows with different dimensions/brand becomes DISPUTED variants plus one conflict item (ENG-04).
+- A disputed code cannot be used in a technical package or a fabrication request until engineering resolves it.
+- If both physical cliches exist, engineering assigns a new distinct code to the second; ACTIVE cliche codes are unique from then on.
+- **Decided by:** بسام ربیهاوی (کارفرما), in chat.
+
+## 2026-12-07 — DEC-029 APPROVED (explicit approval; registrant may approve)
+Packet: `control/decisions/DEC-029_PACKET.md`; facts: `docs/discovery/PHASE_03_SOURCE_FACTS.md` §C–D.
+- A DXF file is registered with its SHA-256; an authorised engineering user explicitly marks it CURRENT_APPROVED per (style revision, purpose: pattern/die/jig/skiving). The previous current file becomes SUPERSEDED in the same transaction (T07).
+- **No maker-checker:** the user who registered the file may approve it (employer's choice; the recommended separate approver was not chosen). Both actions are audited with user and time.
+- File-name tokens (`V<n>`, date) are shown only as a hint; "newest modified file" is never used.
+- **Decided by:** بسام ربیهاوی (کارفرما), in chat.
+
+## 2026-12-07 — DEC-062 APPROVED (PHASE_03 permission matrix v3.0)
+Draft: `docs/security/PERMISSION_MATRIX_DRAFT.md` §9. Employer answers (chat, three questions):
+1. The four new business roles are accepted: `engineering_officer` (maker), `engineering_approver` (head of engineering), `supply_officer` (fabrication follow-up, never physical receipt), `toolroom_keeper` (receipt, moves, inspection). Who holds each role is set by the owner in user admin.
+2. `engineering.die_code.issue` (reserve + confirm the proposed die code, DEC-008): **engineering_approver only** — the product data steward column is removed.
+3. `commercial.cliche_artwork.approve`: **commercial_manager only**. `engineering.package.release`: **engineering_approver only**; Planning has read access, no co-signature.
+- Consequence of DEC-029: `engineering.dxf.approve` has no SoD flag (registrant may approve own file); MFA + audit stay.
+- All other rows as in §9 (MFA/BA/SoD flags, owner column per DEC-056). Seeded in step 03.3/03.4 with the matrix version bump.
+- **Decided by:** بسام ربیهاوی (کارفرما), in chat.
+
+## 2026-12-07 — DEC-064 APPROVED (minimal toolroom in PHASE_03)
+- PHASE_03 includes a minimal toolroom: physical receipt of die/cliche/jig/skiving copies, storage location, moves, inspection (`toolroom_keeper`, DEC-062). Stage 5 «دریافت فیزیکی» of page 10 is real; ENG-05 is tested in PHASE_03. Full warehouse remains PHASE_06.
+- **Decided by:** بسام ربیهاوی (کارفرما), in chat.
+
+## 2026-12-07 — DEC-063 REJECTED (no tooling-only release before PHASE_04)
+- No partial "tooling release". In PHASE_03 a technical package goes up to APPROVED; `releaseTechnicalPackage` stays locked with «در دست ساخت — فاز ۴» until BOM/OPC exist (PHASE_04).
+- **Decided by:** بسام ربیهاوی (کارفرما), in chat.
