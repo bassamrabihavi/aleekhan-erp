@@ -552,3 +552,18 @@ a PHASE_01 task (C-101). `confirmToolFit` sets `fit_confirmed` on a copy (engine
 - Whether retiring a die retires its code in the registry (assumed: no; the code stays ACTIVE in Rahkaran).
 - Who may cancel a fabrication request after Supply accepted it (assumed: engineering approver with a note to Supply).
 - Effectivity rules of an ECR on running serials (PHASE_05/07).
+
+### 6.11 03.2 result (DB, migrations 0030-0033)
+The allowed edges of every PHASE_03 status column are listed in migration 0031 (`LIFECYCLES`, trigger
+`phase03_state_guard`, message `ck_<table>_lifecycle`); terminal states are immutable. Differences from the 03.1
+proposal, by the decisions of 2026-12-07: DXF REGISTERED -> CURRENT_APPROVED / REJECTED, CURRENT_APPROVED ->
+SUPERSEDED (the previous current one in the same transaction, DEC-029; no maker-checker). Die code RESERVED ->
+CONFIRMED / CANCELLED for system codes (only under an ACTIVE rule revision, else `RULE_NOT_APPROVED`, DEC-008);
+legacy codes LEGACY <-> DISPUTED, never corrected. Die-code rule revision DRAFT -> ACTIVE (complete golden run,
+another user) -> RETIRED. Tracker link SUGGESTED -> CONFIRMED / REJECTED, CONFIRMED -> REVOKED (DEC-007). Cliche
+IMPORTED_UNVERIFIED / DISPUTED / DRAFT -> ACTIVE -> RETIRED; DISPUTED -> IMPORTED_UNVERIFIED when a dispute is
+resolved (DEC-009). Customer approval of a cliche revision NOT_REQUESTED -> PENDING -> APPROVED / REJECTED, only
+with the Commercial record. Package APPROVED -> RELEASED is in the graph but refused by the release guard until
+PHASE_04 (`RULE_NOT_APPROVED`, DEC-063). Tool copy: QUARANTINED / MISSING leave only by an INSPECTION movement
+(DEC-064). Who may act (matrix v3.0, DEC-062), audit, outbox and the error codes are the 03.3 engine. Open items of
+6.10 are unchanged.

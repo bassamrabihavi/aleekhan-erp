@@ -494,3 +494,44 @@ PHASE_00 table "Engineering — PHASE_03" above are superseded by this section.
 - INV-03-09 Maker <> checker on every approval (DEC-032).
 - INV-03-10 A package is RELEASED only if every required item is APPROVED and compatible (13_20 DATA_MODEL rule 5);
   BOM/OPC items make release impossible before PHASE_04 (C-92).
+
+### 03.2 result (migrations 0030-0033, docs/db/ERD.md section 8)
+- Built to the decisions APPROVED on 2026-12-07 (DEC-007 C, DEC-008 B, DEC-009 A, DEC-029 A, DEC-062, DEC-064;
+  DEC-063 REJECTED). Where they differ from the 03.1 draft above, the decision wins:
+  - DXF: `source_unit` (UNITLESS / INCH / FOOT / MM / CM / M / UNKNOWN) next to the raw `insunits_code`, tied by a
+    CHECK; no unit is assumed (the real samples are `$INSUNITS = 5`, cm). `revision_label` dropped (the filename is
+    only a hint, DEC-029). Run: `job_run_id` (FK `platform_job_run`) instead of `job_id`; `requested_by` = `created_by`.
+  - Candidate: `tracker_entry_id` dropped — a candidate links to a die; the tracker is reconciled through
+    `engineering_die_tracker_link` (DEC-007 C).
+  - Tracker (DEC-007 C): rows are LEG only, read-only (frozen except `is_duplicate_code`), one per staging row;
+    `source_kind` (SUPPLY_LOG / CODE_REGISTER / RAHKARAN_EXPORT); the code is `die_code` Code14 (nullable) +
+    `die_code_raw` (exactly as read) + `code_validation` (VALID / EMPTY / WRONG_LENGTH / NOT_DIGITS); raw text
+    columns for product, type, name, file, dates, supplier, status; `match_status` and `die_id` replaced by
+    `engineering_die_tracker_link` (die, basis CODE_EXACT / NAME_PRODUCT / FILE_NAME / MANUAL, status SUGGESTED /
+    CONFIRMED / REJECTED / REVOKED, one CONFIRMED per row).
+  - Die code (DEC-008 B): new `engineering_die_code_rule_revision` (prefix segment, rule spec, tracker hash, golden
+    total / matched, DRAFT / ACTIVE / RETIRED, activated by another user) and `engineering_die_code_type_segment`
+    (rule revision x product type -> 2-digit T). `engineering_die_code` holds the five segments, product, material
+    (WOOD 01 / METAL 02), name key (reuse), status RESERVED / CONFIRMED / CANCELLED / LEGACY / DISPUTED (the draft's
+    ACTIVE / RETIRED and `erp_status` replaced: confirmation in the ERP is a later engine step), `legacy_exception`
+    + reason for non-conforming legacy codes, `issue_idempotency_key`. No P / T value is seeded (loaded on the
+    server).
+  - Die: `die_name` + `material` + `product_id` + `product_ref_raw` (the draft's `die_type` / `original_product_id`).
+  - Cliche (DEC-009 A): dimensions in mm (`length_mm`, `width_mm`) with the source values kept
+    (`source_dim_unit` CM / MM, `source_length`, `source_width`; CHECK mm = cm x 10); `source_count` instead of
+    `source_row_count`; `has_conflict` dropped (the OPEN conflict is the flag); UNIQUE code only WHERE ACTIVE;
+    duplicates are separate DISPUTED rows + one OPEN conflict with variants.
+  - Fabrication: typed tool FKs (`die_id` / `cliche_id` / `jig_id` / `skiving_plan_id`, one set, = `tool_id`) and
+    typed revision FKs instead of one `tool_revision_id`; SKIVING is a tool kind; `accepted_by/at` (Supply);
+    `create_idempotency_key` UNIQUE.
+  - Package items: typed revision FKs + `ref_id` (= the set one); `availability` REFERENCED / NOT_AVAILABLE_IN_PHASE_03
+    (BOM / OPC / QUALITY_SPEC / SAMPLE_APPROVAL); RELEASED stays in the enum but is refused until PHASE_04 (DEC-063).
+  - Toolroom (DEC-064): new `toolroom_location` (code, name, ACTIVE / INACTIVE) replaces `location_ref` text;
+    new `toolroom_tool_inspection` (result AVAILABLE / UNDER_REPAIR / SCRAPPED / MISSING); movement kinds + INSPECTION,
+    `seq` contiguous per copy, `idempotency_key` UNIQUE; receipt `location_id` + `idempotency_key`; instance
+    `receipt_id`, `received_condition`, `last_movement_id` (the copy equals its last movement).
+  - Skiving (DEC-065 OPEN): `target_f_label` and `target_thickness_mm` separate, nullable, no FK.
+- Not created: watched-folder tables (DEC-066 OPEN), at-risk columns (DEC-067 OPEN), a die-code allocation job type
+  and the DXF extraction job type (engine, 03.3).
+- INV-03-01 … 09 are enforced in the database as far as a table can (`test_phase03_schema.py`); INV-03-10 is
+  replaced by DEC-063 (no release in PHASE_03).

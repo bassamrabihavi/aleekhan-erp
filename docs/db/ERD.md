@@ -1,4 +1,4 @@
-# ERD - platform tables (PHASE_00 migrations 0001-0006, PHASE_01 migrations 0007-0018, PHASE_02 0019-0029; PHASE_03 DRAFT section 8)
+# ERD - platform tables (PHASE_00 migrations 0001-0006, PHASE_01 migrations 0007-0018, PHASE_02 0019-0029, PHASE_03 0030-0033)
 
 Status: as of step 00.8 (code identical to commit `d6b6de96784d8d4d715e5978a2552c3531798faa` for the schema; no
 migration was added after 00.6). Source of every column, constraint and index below: the schema dump of the
@@ -424,44 +424,97 @@ tables is `product_identity/{master,codes,serials}.py` and `commercial/{orders,c
 |---|---|---|
 | `0029_dec059_cr_open_expiry` | `commercial_order_change_request.expires_at` (nullable; written at submit = submit + `approval_request_expiry_days`, 30 days); partial UNIQUE `uq_commercial_cr_one_open_per_order` (order WHERE status IN SUBMITTED, APPROVED); CHECK `ck_commercial_cr_open_has_expiry` (open ⇒ `expires_at`), CHECK `ck_commercial_cr_expiry_after_submit`; partial index `ix_ccr_open_expires_at`; existing open rows backfilled from `submitted_at`; job type `change_request_expiry_sweep`. Stops with a count-only message if an order already has two open requests (a person decides / withdraws first) | job runs + definition removed, constraints / index / column dropped |
 
-## 8. PHASE_03 tables — DRAFT for step 03.2 (no migration yet)
+## 8. PHASE_03 tables (migrations 0030-0033, step 03.2)
 
-Status: DRAFT (03.1, 2026-12-03). Logical model in `docs/discovery/DATA_TABLE.md` "PHASE_03 / 03.1 additions";
-machines in `STATE_TRANSITIONS.md` §6; conflicts C-77 … C-103 in `PHASE_03_DISCOVERY.md`. Migration numbers are
-assigned in 03.2. Owning modules: `engineering_*` (Engineering), `supply_*` (Supply, fabrication follow-up only),
-`toolroom_*` (Warehouse, tool copies only — N-3), `commercial_cliche_artwork_approval` (Commercial).
+Status: final for 03.2 (2026-12-07), built from the 03.1 draft with the decisions approved on 2026-12-07: DEC-007 C
+(tracker rows read-only LEG + link table + review), DEC-008 B (die-code rule revisions, product-type segments,
+atomic reservation; P and T values never in Git), DEC-009 A (all cliche rows, duplicates DISPUTED + one conflict),
+DEC-029 A (one CURRENT_APPROVED DXF per style revision and purpose, no maker-checker), DEC-062 (four roles, matrix
+v3.0), DEC-063 REJECTED (RELEASED in the enum, refused until PHASE_04), DEC-064 (minimal toolroom). Still OPEN and
+therefore not modelled beyond nullable values: DEC-065 (F label and thickness: two separate nullable columns, no
+FK), DEC-066 (upload only, no watched-folder table), DEC-067 (no at-risk column). Logical model:
+`docs/discovery/DATA_TABLE.md` "PHASE_03 / 03.2 result"; machines: `STATE_TRANSITIONS.md` §6. Owning modules:
+`engineering_*` (Engineering), `supply_*` (Supply, fabrication follow-up only), `toolroom_*` (Warehouse, tool copies
+only — N-3), `commercial_cliche_artwork_approval` (Commercial). 33 tables; every FK is PROTECT (NO ACTION) and leads
+an index; names follow `fk_` / `uq_` / `ck_` / `ix_` / `trg_` (test `test_phase03_schema.py`).
 
 ```
-platform_document_revision (CLEAN) 1-1 engineering_dxf_artifact (UNIQUE sha256) N-1 identity_style_revision (nullable)
-engineering_dxf_artifact 1-N engineering_dxf_extraction_run (UNIQUE artifact+rule+parser) N-1 platform_job
-engineering_dxf_extraction_run 1-N engineering_die_candidate (UNIQUE run+group_index)
+platform_document_revision (CLEAN, same sha256) 1-1 engineering_dxf_artifact (UNIQUE sha256; insunits_code + source_unit)
+engineering_dxf_artifact N-1 identity_style_revision (nullable; one CURRENT_APPROVED per (style revision, purpose))
+engineering_dxf_artifact 1-N engineering_dxf_extraction_run (UNIQUE artifact+rule+parser) N-1 platform_job_run
+engineering_dxf_extraction_run 1-N engineering_die_candidate (UNIQUE run+group_index; bbox_unit = artifact unit)
 engineering_die_candidate N-1 engineering_die (linked_die_id, nullable)
-engineering_die_candidate N-1 engineering_die_tracker_entry (nullable; BLOCKED DEC-007)
-engineering_die_tracker_entry (LEG/IMP/SYS) N-1 engineering_die (nullable) -> platform_import_staging_row (UNIQUE)
-engineering_die 1-N engineering_die_revision (one APPROVED) N-1 engineering_dxf_artifact
-engineering_die 1-N engineering_die_code (UNIQUE namespace+code; one live per die; issuing BLOCKED DEC-008)
+engineering_die_code_rule_revision (one ACTIVE) 1-N engineering_die_code_type_segment N-1 identity_product_class (type)
+engineering_die_code (SYS / IMP / LEG) N-1 rule revision, identity_product, engineering_die (set once), staging row
+engineering_die_tracker_entry (LEG only, UNIQUE staging row) 1-N engineering_die_tracker_link N-1 engineering_die
+engineering_die 1-N engineering_die_revision (one APPROVED) N-1 engineering_dxf_artifact (purpose DIE)
 engineering_die 1-N engineering_die_compatibility N-1 identity_product / identity_style / identity_style_revision
-engineering_cliche (no plain UNIQUE code) 1-N engineering_cliche_revision N-1 engineering_dxf_artifact (placement)
-engineering_cliche_conflict 1-N engineering_cliche_conflict_variant N-1 engineering_cliche          (DEC-009)
-engineering_cliche_revision 1-N commercial_cliche_artwork_approval (Commercial-owned, by uuid reference)
-engineering_jig 1-N engineering_jig_revision N-1 engineering_dxf_artifact (jig DXF, pattern DXF)
+engineering_cliche (UNIQUE code WHERE ACTIVE) 1-N engineering_cliche_revision N-1 platform_document_revision (artwork)
+engineering_cliche_revision N-1 engineering_dxf_artifact (purpose CLICHE_PLACEMENT)
+engineering_cliche_conflict (one OPEN per code+kind) 1-N engineering_cliche_conflict_variant N-1 engineering_cliche (DISPUTED)
+engineering_cliche_revision 1-N commercial_cliche_artwork_approval (Commercial record; one APPROVED per revision)
+engineering_jig N-1 identity_style_revision; engineering_jig 1-N engineering_jig_revision N-1 dxf (JIG, PATTERN)
 engineering_skiving_plan 1-N engineering_skiving_revision 1-N engineering_skiving_region (UNIQUE revision+seq)
 engineering_change_request -> (target_kind, target_id) one open per target
-engineering_technical_package (per style revision) 1-N engineering_package_item -> revision rows by (kind, id)
+engineering_technical_package (UNIQUE style revision+revision_no) 1-N engineering_package_item -> typed revision FKs
+engineering_tool_fabrication_request -> typed tool FK (die / cliche / jig / skiving plan) + typed APPROVED revision FK
 engineering_tool_fabrication_request 1-N supply_fabrication_follow_up / supply_supplier_promise (append-only)
-engineering_tool_fabrication_request 1-N toolroom_tool_receipt 1-N toolroom_tool_instance 1-N toolroom_tool_movement
-toolroom outbox events --> engineering_tool_location_projection (read model, as_of)
+engineering_tool_fabrication_request 1-N toolroom_tool_receipt (append-only) 1-N toolroom_tool_instance
+toolroom_tool_instance 1-N toolroom_tool_movement (append-only, contiguous seq) / toolroom_tool_inspection
+toolroom_tool_instance N-1 toolroom_location; N-1 identity_serial (ISSUED only)
+toolroom outbox events --> engineering_tool_location_projection (read model, UNIQUE tool, as_of)
 ```
 
-### 8.1 Guards planned for 03.2 (selection)
-- Append-only / immutability triggers: extraction runs after a final state, candidate geometry, APPROVED /
-  SUPERSEDED / REJECTED revisions, RELEASED packages, promises, follow-ups, tool movements, artwork approvals.
-- Partial UNIQUE indexes: one CURRENT_APPROVED DXF per (style revision, purpose); one APPROVED revision per tool; one
-  RELEASED package per style revision; one open fabrication request per (tool kind, tool id, need type); one open ECR
-  per target; one OPEN conflict per (cliche code, kind); one live die code per die.
-- CHECKs: `approved_by <> created_by` (maker-checker), `received + quarantined <= quantity`, `ISSUED <=> serial`,
-  dims > 0, Code14 pattern on `die_code`, `code_namespace = 'die_code'`, sha256 hex.
-- Not enforced in the database until decided: allocation of die codes (DEC-008), uniqueness of legacy cliche codes
-  (DEC-009), CURRENT_APPROVED rule (DEC-029), RELEASED before PHASE_04 (N-2).
-- Privileges (`ops/db/grants.sql`): the application role only; no UPDATE/DELETE grant on append-only tables beyond
-  what the triggers allow (pattern of 01.2/02.2).
+### 8.1 Migrations (app `platform_core`)
+| Migration | Content | Reverse |
+|---|---|---|
+| `0030_phase03_engineering_schema` | the 33 tables (32 engineering / supply / toolroom + `commercial_cliche_artwork_approval`) with every CHECK, UNIQUE / partial UNIQUE and index of the models (generated; `makemigrations --check` clean) | tables dropped (only while empty; data must be exported first) |
+| `0031_phase03_db_guards` | trigger functions (fixed `search_path`), generic triggers (touch, no-delete, append-only, terminal, immutable columns, lifecycle edges, frozen content), table guards (8.2), deferred `trg_toolroom_tool_receipt_committed`; Django FK names renamed to `fk_` (exactly reversible) | triggers and functions dropped, FK names restored |
+| `0032_phase03_seed_sources` | two read-only Excel integration sources `legacy_die_tracker_xlsx` (DEC-007) and `legacy_cliche_xlsx` (DEC-009), 30-day technical threshold. No rule, prefix P, type segment T, code, die, cliche, DXF or tracker row (DEC-008, R-38) | the two sources deleted (refused by PROTECT once a batch was imported) |
+| `0033_dec062_matrix_v30` | matrix v3.0: 38 permissions, roles `engineering_officer`, `engineering_approver`, `supply_officer`, `toolroom_keeper` (BUSINESS, ACTIVE, no user), section-9 grants; `owner_admin`, `management_viewer`, `commercial_manager`, `planning_officer`, `product_data_steward` to 3.0; owner BA exception of the three guard functions widened from 6 to 13 pairs | grants, roles, permissions removed, previous versions restored, 0022 guard bodies restored byte-identically (refused by PROTECT once a new role is assigned) |
+
+Rollback (operator): `python manage.py migrate platform_core 0029_dec059_cr_open_expiry` on an environment where no
+PHASE_03 data exists yet; with data, export first and write a compensation plan (the guards forbid deleting
+history). Proven on the test database by `backend/scripts/db_roundtrip.sh` (partial rollback to 0029: PHASE_03
+tables, functions and DEC-062 permissions counted as 0, owner back at 2.2; then forward; schema dumps equal) and by
+`platform_core/tests/test_phase03_migrations.py` (schema + matrix snapshot equal after 0029 -> leaf).
+
+### 8.2 Keys, checks and guards (selection; every name is in the models / migration 0031)
+- DXF (DEC-029): `uq_engineering_dxf_artifact_sha256`; `uq_engineering_dxf_artifact_one_current` (style revision,
+  purpose WHERE CURRENT_APPROVED); the previous one is SUPERSEDED in the same transaction; no maker-checker (the
+  registrant may approve). `ck_engineering_dxf_unit_matches_insunits`: `insunits_code` is stored as read and
+  `source_unit` follows it (0 UNITLESS, 1 INCH, 2 FOOT, 4 MM, 5 CM, 6 M, else / absent UNKNOWN) — mm is never
+  assumed. Trigger: only a CLEAN document revision with the same sha256; style revision and purpose fixed after
+  REGISTERED.
+- Extraction (T12, C-77): candidates only while the run is RUNNING; SUCCEEDED counts its candidates; FAILED /
+  CANCELLED has none; rule `LEGACY_ACI1_V1` groups have more than 2 members; candidate bbox unit = artifact unit.
+- Die code (DEC-008): Code14 `varchar(14)` + `^[0-9]{14}$`; `uq_engineering_die_code_ns_code`; reuse key
+  (product, material, name) live UNIQUE; one live code per die; `issue_idempotency_key` UNIQUE;
+  `ck_engineering_die_code_sys_issued` (segments 4+2+4+2+2 digits, seq <> 00, 01 WOOD / 02 METAL, code = concat);
+  trigger `RULE_NOT_APPROVED` unless an ACTIVE rule with the same prefix, the type segment of that rule for the
+  product's type, product segment = product number; die link set once. Rule revision: one ACTIVE, activation only
+  with a complete golden run (`golden_matched = golden_total > 0`) by another user; type segments change only while
+  DRAFT. Legacy codes (IMP / LEG): LEGACY / DISPUTED, `legacy_exception` + reason, never corrected (immutable).
+- Tracker (DEC-007): LEG only, UNIQUE staging row, frozen except `is_duplicate_code`; malformed codes stay in
+  `die_code_raw` with `code_validation`; links SUGGESTED / CONFIRMED / REJECTED / REVOKED, one CONFIRMED per row.
+- Revisions (die / cliche / jig / skiving): UNIQUE number, one APPROVED, `decided_by <> created_by`, content frozen
+  after DRAFT, the tool's `current_revision` is an APPROVED revision of that tool, DXF purpose matches.
+- Cliche (DEC-009): `uq_engineering_cliche_active_code` (only ACTIVE); conflict variants are DISPUTED cliches of the
+  conflict's code; a DISPUTED cliche cannot enter a package or a fabrication request; the code changes only while
+  DISPUTED; `ck_engineering_cliche_mm_from_source` (mm = source cm x 10, or source mm). Customer artwork: the
+  revision's `customer_approval` follows the Commercial record; the Commercial decider is not the engineering
+  approver.
+- Package (DEC-063): RELEASED refused (`RULE_NOT_APPROVED`, dependency PHASE_04); items only while DRAFT; BOM / OPC /
+  QUALITY_SPEC / SAMPLE_APPROVAL only as `NOT_AVAILABLE_IN_PHASE_03`.
+- Fabrication / Supply: an APPROVED revision of the tool; one open request per (tool kind, tool id, need type);
+  `approved_by <> created_by`; `received + quarantined <= quantity`, counts never decrease; promises contiguous.
+- Toolroom (DEC-064): receipts within the request and for its tool; deferred check at COMMIT: a receipt has exactly
+  its copies, each with its RECEIVE movement; every condition / place / serial change is backed by a new movement;
+  MISSING / QUARANTINED leave only by an INSPECTION movement; ISSUED <=> serial and no shelf; movement and receipt
+  keys UNIQUE (idempotent retries); projection counts add up.
+
+### 8.3 Privileges and audit
+`ops/db/grants.sql`: no DELETE on any PHASE_03 business table; no UPDATE / DELETE on the append-only tables (cliche
+conflict variants, follow-ups, promises, receipts, movements, inspections, artwork approvals). Audit and outbox are
+written by the 03.3 engine through the existing audit / outbox mechanism (no new DB mechanism in 03.2); the
+builders of `devtools/phase03_factories.py` write rows directly for schema tests only.
