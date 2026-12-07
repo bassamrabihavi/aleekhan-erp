@@ -1,15 +1,15 @@
-# وضعیت پروژه عالیخان — ۱۲ آذر ۱۴۰۵
+# وضعیت پروژه عالیخان — ۱۶ آذر ۱۴۰۵
 
 > تاریخ‌ها برآورد برنامه‌ریزی‌اند، نه تعهد. با هر گام قبول‌شده، ضریب سرعت واقعی جایگزین فرض می‌شود.
 
 ## خلاصه
 
 - **فاز فعال:** PHASE_03 تیغه، کلیشه، مقر، لیویس و بسته فنی (فعال)
-- **گام جاری:** 03.2 Database (در صف)
-- **پیشرفت:** 25/120 گام قبول‌شده
+- **گام جاری:** 03.3 Domain Engine (در صف)
+- **پیشرفت:** 26/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
-- **تصمیم P0 باز (کل پروژه):** 16
-- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۲۳ بهمن ۱۴۰۵ · مبنا **۲۳ اسفند ۱۴۰۵** · بدبینانه ۱۵ اردیبهشت ۱۴۰۶
+- **تصمیم P0 باز (کل پروژه):** 13
+- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۲۶ بهمن ۱۴۰۵ · مبنا **۲۵ اسفند ۱۴۰۵** · بدبینانه ۱۷ اردیبهشت ۱۴۰۶
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
 ## آماده تست
@@ -18,13 +18,7 @@
 
 ## منتظر تصمیم شما (افق فعلی)
 
-| شناسه | اولویت | موضوع | مالک | وضعیت |
-|---|---|---|---|---|
-| DEC-007 | P0 | قرارداد دقیق محل و شیوه درج کاندیدای تیغه در Tracker | مهندسی + برنامه‌ریزی | OPEN |
-| DEC-008 | P0 | ستون‌ها و شرایط تخصیص کد ۱۴رقمی تیغه و شرح راهکاران در Tracker | مهندسی + مالک راهکاران | OPEN |
-| DEC-009 | P1 | بررسی کدهای تکراری کلیشه با ابعاد/شرح متعارض | مهندسی | OPEN |
-| DEC-029 | P1 | معیار انتخاب Revision DXF به جای newest file modified | مهندسی | PROPOSED |
-| DEC-062 | P0 | ماتریس دسترسی فاز ۳: نقش‌های جدید مهندسی/تأمین/انبارک و ۱۱ اقدام تأیید کسب‌وکار (چه کسی کد تیغه صادر می‌کند، تأیید طرح کلیشه، امضای Planning روی Release) | کارفرما | OPEN |
+تصمیم بازی در افق فعلی نیست.
 
 ## گراف وابستگی فازها
 
@@ -101,33 +95,33 @@ flowchart LR
 | PHASE_00 | تثبیت قراردادهای مبنا و راه‌اندازی مخزن امن | — | پذیرفته‌شده | 8/8 | 2 | ۱۴۰۵/۰۸/۱۲ | ۱۴۰۵/۰۸/۱۳ |
 | PHASE_01 | هسته سازمانی، امنیت، اسناد و گردش کار | 00 | پذیرفته‌شده | 8/8 | 3 | ۱۴۰۵/۰۸/۱۳ | ۱۴۰۵/۰۸/۲۰ |
 | PHASE_02 | مشتری، محصول، استایل، ثبت سفارش و سریال | 01 | پذیرفته‌شده | 8/8 | 3 | ۱۴۰۵/۰۸/۲۰ | ۱۴۰۵/۰۹/۱۲ |
-| PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | فعال | 1/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۵ |
-| PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۰۹/۲۵ | ۱۴۰۵/۱۰/۱۰ |
-| PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۰ | ۱۴۰۵/۱۰/۲۵ |
-| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۰ | ۱۴۰۵/۱۰/۲۵ |
-| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۲۵ | ۱۴۰۵/۱۱/۱۳ |
-| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۳ | ۱۴۰۵/۱۱/۲۴ |
-| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۱/۲۴ | ۱۴۰۵/۱۲/۰۱ |
-| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۰۱ | ۱۴۰۵/۱۲/۱۲ |
-| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۳ | ۱۴۰۵/۱۱/۲۴ |
-| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۱۲ | ۱۴۰۵/۱۲/۲۳ |
-| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۲۳ | ۱۴۰۶/۰۱/۰۹ |
-| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۶/۰۱/۰۹ | ۱۴۰۶/۰۱/۲۴ |
+| PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | فعال | 2/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۷ |
+| PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۰۹/۲۷ | ۱۴۰۵/۱۰/۱۲ |
+| PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۲ | ۱۴۰۵/۱۰/۲۷ |
+| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۲ | ۱۴۰۵/۱۰/۲۷ |
+| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۲۷ | ۱۴۰۵/۱۱/۱۵ |
+| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۵ | ۱۴۰۵/۱۱/۲۶ |
+| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۱/۲۶ | ۱۴۰۵/۱۲/۰۳ |
+| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۰۳ | ۱۴۰۵/۱۲/۱۴ |
+| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۵ | ۱۴۰۵/۱۱/۲۶ |
+| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۱۴ | ۱۴۰۵/۱۲/۲۵ |
+| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۲۵ | ۱۴۰۶/۰۱/۱۱ |
+| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۶/۰۱/۱۱ | ۱۴۰۶/۰۱/۲۶ |
 
 ## آخرین رویدادها
 
+- `2026-12-07T19:48:26+00:00` step phase=PHASE_03 step=03.2 state=PASS
+- `2026-12-07T19:35:29+00:00` step phase=PHASE_03 step=03.2 state=IN_REVIEW commit=ab40ec3
+- `2026-12-07T16:37:26+00:00` step phase=PHASE_03 step=03.2 state=IN_PROGRESS
+- `2026-12-07T16:35:38+00:00` decision id=DEC-063 status=REJECTED by=بسام ربیهاوی note=Option A: no tooling-only partial release; PHASE_03 packages go up to APPROVED; release locked with 'در دست ساخت — فاز ۴' until BOM/OPC exist
+- `2026-12-07T16:35:37+00:00` decision id=DEC-064 status=APPROVED by=بسام ربیهاوی note=Option A: minimal toolroom in PHASE_03 (physical receipt, location, moves, inspection by toolroom_keeper; ENG-05 testable)
+- `2026-12-07T16:32:41+00:00` decision id=DEC-062 status=APPROVED by=بسام ربیهاوی note=Matrix v3.0 approved: 4 new roles (engineering_officer, engineering_approver, supply_officer, toolroom_keeper); die_code.issue = engineering_approver only (not PDS); cliche artwork approval = commercial_manager only; package release = engineering_approver only, Planning reads; DXF approve without SoD per DEC-029; other BA rows as draft §9
+- `2026-12-07T16:02:12+00:00` decision id=DEC-029 status=APPROVED by=بسام ربیهاوی note=Option A without maker-checker: file registered with hash; an authorised engineering user explicitly marks it CURRENT_APPROVED per (style revision, purpose), registrant may approve own file; previous becomes SUPERSEDED in same transaction; filename tokens only a displayed hint; never newest-mtime
+- `2026-12-07T15:55:55+00:00` decision id=DEC-009 status=APPROVED by=بسام ربیهاوی note=Option A: import all rows; same code with different dims/brand -> DISPUTED variants + one conflict item; disputed code blocked from packages and fabrication requests until engineering resolves; if both physical cliches exist engineering assigns a new distinct code to the second; ACTIVE cliche codes unique going forward
+- `2026-12-07T15:51:08+00:00` decision id=DEC-008 status=APPROVED by=بسام ربیهاوی note=Option B: formalise the live tracker formula rule (P + T(product type) + product(4) + 01 wood/02 metal + per-product seq(2)) after a golden test on the real formula-built codes; system proposes+reserves, engineering confirms after Rahkaran creation; legacy non-conforming codes imported as LEGACY_EXCEPTION, never auto-corrected; product-type->T table to be supplied by engineering, no proposal for unmapped types
+- `2026-12-07T15:47:50+00:00` decision id=DEC-007 status=APPROVED by=بسام ربیهاوی note=Option C hybrid: new dies registered only in the system (page 8 code, page 10 supply) from go-live; legacy tracker Sheet1+Sheet3 imported as evidence with provenance and matched one by one with engineering confirmation; Excel kept read-only for history
 - `2026-12-03T03:13:47+00:00` step phase=PHASE_03 step=03.1 state=PASS note=advisory PASS; REV-0311..0314 fixed
 - `2026-12-03T03:13:38+00:00` decision_added id=DEC-067 status=OPEN
 - `2026-12-03T03:13:37+00:00` decision_added id=DEC-066 status=OPEN
 - `2026-12-03T03:13:37+00:00` decision_added id=DEC-065 status=OPEN
 - `2026-12-03T03:13:37+00:00` decision_added id=DEC-064 status=OPEN
-- `2026-12-03T03:13:37+00:00` decision_added id=DEC-063 status=OPEN
-- `2026-12-03T03:13:37+00:00` decision_added id=DEC-062 status=OPEN
-- `2026-12-03T02:56:38+00:00` step phase=PHASE_03 step=03.1 state=IN_REVIEW commit=82d991b
-- `2026-12-03T01:49:32+00:00` step phase=PHASE_03 step=03.1 state=IN_PROGRESS
-- `2026-12-03T01:47:26+00:00` phase_started phase=PHASE_03 by=بسام ربیهاوی
-- `2026-12-03T01:24:25+00:00` gate phase=PHASE_02 verdict=ACCEPTED by=بسام ربیهاوی note=UAT T-004 قبول؛ چک‌لیست امنیتی با شرط؛ اصلاحیه‌های DEC-059/032/005 و تطابق ۹۵٪ (DEC-061) اعمال شد؛ مرز برگشت پذیرفته؛ کارت باز صفحه ۳۳ در ابتدای فاز ۳
-- `2026-11-19T04:20:40+00:00` decision id=DEC-059 status=APPROVED by=بسام ربیهاوی note=Display definitions 2026-11-19 (REV-0299): page-4 KPI active orders = CONFIRMED/RELEASED_TO_PLAN/ON_HOLD/PARTIAL_FULFILLED (confirmed); page-33 KPI open change requests = SUBMITTED + APPROVED-not-applied, DRAFT excluded (shown separately)
-- `2026-11-19T01:41:23+00:00` step phase=PHASE_02 step=02.8 state=PASS note=Gate follow-up rework PASS (advisory); REV-0296 redacted; REV-0300 -> UIP-004
-- `2026-11-19T01:41:23+00:00` gate_pending phase=PHASE_02
-- `2026-11-19T01:32:07+00:00` step phase=PHASE_02 step=02.8 state=IN_REVIEW note=Gate follow-up rework REV-0290..0295 commit=87e96f3

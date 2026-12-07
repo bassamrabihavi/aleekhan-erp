@@ -9,7 +9,7 @@ Machine: work-windows. Commits: 6dc6b2e (schema + guards), c1c3b1f (seed + matri
 ## Scope delivered
 | Migration | Content | Reverse |
 |---|---|---|
-| 0030_phase03_engineering_schema | 33 tables: `engineering_*` (DXF artifact/run/candidate, die, die code rule revision + type segments + allocation, tracker import/rows/links, cliche + variants + conflicts, jig, skiving plan, revisions, change requests, technical package), `supply_*` (fabrication request, promises), `toolroom_*` (instance, receipt, movement, inspection), `commercial_cliche_artwork_approval` | drop tables |
+| 0030_phase03_engineering_schema | 33 tables: `engineering_*` (DXF artifact/run/candidate, die, die code (issued codes, unique) + rule revision + type segments, tracker import/rows/links, cliche + variants + conflicts, jig, skiving plan, revisions, change requests, technical package), `supply_*` (fabrication request, promises), `toolroom_*` (instance, receipt, movement, inspection), `commercial_cliche_artwork_approval` | drop tables |
 | 0031_phase03_db_guards | trigger guards: allowed state transitions, content frozen after DRAFT, append-only/immutable columns, table checks; FK names `fk_*` | drop functions/triggers, restore names |
 | 0032_phase03_seed_sources | two read-only sources `legacy_die_tracker_xlsx`, `legacy_cliche_xlsx` (no data) | delete rows |
 | 0033_dec062_matrix_v30 | 4 roles + 38 permissions (no user assigned); owner direct-approval list 6 → 13 actions; reused roles to v3.0 | restores the 0022 guard bodies byte-identically, owner at matrix 2.2 |
@@ -60,3 +60,9 @@ The event catalogue golden file follows the new migration head 0033.
 
 ## Rollback
 `python manage.py migrate platform_core 0029` (verified by the round trip), then revert commits ab40ec3..6dc6b2e.
+
+## Review follow-up (REVIEW.md, PASS advisory)
+- REV-0321 [P3]: wording fixed above (no separate allocation table; issued codes live in `engineering_die_code`).
+- REV-0322 [P2]: the owner (DEC-056 exception) does **not** hold `commercial.cliche_artwork.approve` or `engineering.package.release` (strict reading of the employer's "only" in DEC-062). Asked to the employer as one question; access stays denied until answered.
+- REV-0323 [P2]: concurrency tests (two parallel receipts on one request; two parallel die-code issues for the same product/name/material) carried into the 03.3 brief.
+- REV-0324 [P3]: `ops/db/roles_check.sh` against a database carried to 03.7.
