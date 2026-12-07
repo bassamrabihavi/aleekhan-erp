@@ -1,0 +1,47 @@
+{
+  "phase": "PHASE_03",
+  "step": "03.2",
+  "commit_sha": "ab40ec3",
+  "status": "COMPLETE",
+  "scope": [
+    "migrations 0030-0033: PHASE_03 engineering/supply/toolroom schema (33 tables), DB guards, read-only source seed, permission matrix v3.0 (DEC-062)",
+    "decisions applied: DEC-007 C, DEC-008 B, DEC-009 A, DEC-029 A without maker-checker, DEC-063 rejected, DEC-064 A",
+    "ERD section 8 final, DATA_TABLE / STATE_TRANSITIONS 03.2 results, OpenAPI 0.9.1-draft"
+  ],
+  "changes": [
+    "6dc6b2e engineering, supply and toolroom models + migrations 0030, 0031",
+    "c1c3b1f migrations 0032 (sources), 0033 (matrix v3.0), authz/policy.py OWNER_BA_ACTIONS",
+    "45daaf5 test_phase03_schema.py, test_phase03_migrations.py, devtools/phase03_factories.py, updated PHASE_01/02 role expectations",
+    "d5a856a docs/db/ERD.md, DATA_TABLE.md, STATE_TRANSITIONS.md, PERMISSION_MATRIX_DRAFT.md, ops/db/grants.sql, logs",
+    "ab40ec3 openapi-draft.yaml 0.9.1-draft, API_RUNTIME.md section 16, test_api_contract_planned_phase03.py"
+  ],
+  "migrations": [
+    "0030_phase03_engineering_schema",
+    "0031_phase03_db_guards",
+    "0032_phase03_seed_sources",
+    "0033_dec062_matrix_v30"
+  ],
+  "test_evidence": [
+    {"command": "pytest -q --create-db platform_core/tests (orchestrator re-run)", "outcome": "PASS", "log_path": "reports/phase-03/step-2/logs/orchestrator/pytest_tail.log"},
+    {"command": "ALEEKHAN_GOLDEN_FILE=<private extract> pytest test_phase02_golden_harness.py", "outcome": "PASS", "log_path": "reports/phase-03/step-2/logs/orchestrator/pytest_golden_planning.log"},
+    {"command": "scripts/db_roundtrip.sh (up, rollback to zero/0029, up, schema diff)", "outcome": "PASS", "log_path": "reports/phase-03/step-2/logs/orchestrator/roundtrip.log"},
+    {"command": "ruff check; mypy . (strict)", "outcome": "PASS", "log_path": "reports/phase-03/step-2/logs/mypy.log"},
+    {"command": "manage.py makemigrations --check", "outcome": "PASS", "log_path": "reports/phase-03/step-2/logs/makemigrations_check.log"}
+  ],
+  "security_evidence": [
+    "no die-code prefix/type segment values, private paths or workbook content in the diff (grep checked)",
+    "ops/db/grants.sql revokes DELETE on PHASE_03 tables and UPDATE/DELETE on append-only tables",
+    "logs redacted with tools/redact_paths.py and host name removed"
+  ],
+  "decisions": [
+    "DEC-007, DEC-008, DEC-009, DEC-029, DEC-062, DEC-064 APPROVED and DEC-063 REJECTED on 2026-12-07 by the employer",
+    "DEC-065, DEC-066, DEC-067 remain OPEN (not blocking 03.2)"
+  ],
+  "risks": [
+    "die codes cannot be proposed until engineering supplies the full product-type to T segment table (DEC-008)",
+    "ops/db/roles_check.sh not run in this step"
+  ],
+  "evidence_paths": ["reports/phase-03/step-2/logs/", "docs/db/ERD.md", "docs/discovery/PHASE_03_SOURCE_FACTS.md"],
+  "rollback": "manage.py migrate platform_core 0029 (verified by the round trip), then revert commits ab40ec3..6dc6b2e.",
+  "review_request": "PASS"
+}
