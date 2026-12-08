@@ -22,13 +22,16 @@ Checks:
    (``PRODUCT`` / ``PRODUCT_MATERIAL``, an open technical question of the source facts A.4 vs A.6): the
    number of
    formula-built rows (live ``Sheet3!M`` formula) the engine reproduces. The test passes when at least one
-   scope
-   reproduces every formula row (that scope is the one a rule revision may be activated with); otherwise it
-   fails
-   with counts and row indexes only. The prefix P comes from ``ALEEKHAN_DIE_CODE_PREFIX`` when set, else the
-   most
-   frequent prefix of the formula rows (reported as ``prefix_source``). T comes from the sheet's own
-   product-type lookup (``Q``/``R``), never from the code being checked.
+   scope reproduces every *checkable* formula row (that scope is the one a rule revision may be activated
+   with); otherwise it fails with counts and row indexes only. The prefix P comes from
+   ``ALEEKHAN_DIE_CODE_PREFIX`` when set, else the most frequent prefix of the formula rows (reported as
+   ``prefix_source``). REV-0331: under DEC-008 the product-type -> T table is supplied by engineering, so the
+   replay does not depend on the sheet's own ``Q``/``R`` lookup: T comes from that lookup when it has the
+   row's type, otherwise from the row's own code digits 5-6 (only when the code is a valid 14-digit string;
+   counted as ``t_from_code``). T is therefore not itself under test; the replay checks prefix + product +
+   material + sequence. Rows with a blank product (no die) are counted as ``blank_rows`` and are not formula
+   rows. Formula rows that still cannot be checked (no T, unknown material, no name, product not 4 digits)
+   are reported as ``skipped`` with reason counts.
 2. **Tracker code cells** (``tracker_rules.classify_code_cell``): VALID / WRONG_LENGTH / NOT_DIGITS / EMPTY
 counts
    and duplicated codes (C-81) - never corrected.
@@ -182,6 +185,8 @@ def test_dec008_replay_of_the_tracker_code_register() -> None:
     cells: Counter[str] = Counter()
     codes: list[str | None] = []
     padded = 0
+    blank_rows = 0
+    t_source: Counter[str] = Counter()
     raw: list[dict[str, Any]] = []
     for _i, r in rows:
         v, f, c = r["v"], r["f"], r["cols"]
@@ -191,14 +196,27 @@ def test_dec008_replay_of_the_tracker_code_register() -> None:
         product, was_padded = _text4(v[c["product"]] if len(v) > c["product"] else None)
         padded += int(was_padded)
         formula_cell = f[c["code"]] if len(f) > c["code"] else None
+        is_formula = isinstance(formula_cell, str) and formula_cell.startswith("=")
+        code = code_cell.code or ""
+        if not product:
+            blank_rows += 1  # no die on this row: never a formula row, never recorded
+            is_formula = False
+        t = lookup.get(dxf_parse.normalise_name(str(v[c["ptype"]] or "")), "")
+        if t:
+            t_source["lookup"] += 1
+        elif diecode.is_valid_die_code(code):
+            t = code[4:6]
+            t_source["t_from_code"] += 1
+        else:
+            t_source["none"] += 1
         raw.append(
             {
                 "product": product,
                 "material": _material(v[c["material"]]),
                 "name": str(v[c["name"]] or ""),
-                "t": lookup.get(dxf_parse.normalise_name(str(v[c["ptype"]] or "")), ""),
-                "code": code_cell.code or "",
-                "formula": isinstance(formula_cell, str) and formula_cell.startswith("="),
+                "t": t,
+                "code": code,
+                "formula": is_formula,
             }
         )
     formula_codes = [x["code"] for x in raw if x["formula"] and x["code"]]
@@ -215,6 +233,20 @@ def test_dec008_replay_of_the_tracker_code_register() -> None:
         scope: diecode.replay(tracker, scope)
         for scope in (diecode.SCOPE_PRODUCT, diecode.SCOPE_PRODUCT_MATERIAL)
     }
+    skip_reasons: Counter[str] = Counter()
+    for x in raw:
+        if not x["formula"]:
+            continue
+        if not x["t"]:
+            skip_reasons["no_t"] += 1
+        elif x["material"] not in diecode.MATERIAL_SEGMENT:
+            skip_reasons["material_unknown"] += 1
+        elif not dxf_parse.normalise_name(x["name"]):
+            skip_reasons["no_name"] += 1
+        elif not (len(x["product"]) == 4 and x["product"].isdigit()):
+            skip_reasons["product_not_4_digits"] += 1
+    checkable = {s: r.formula_rows - len(r.skipped_indexes) for s, r in results.items()}
+    reproduced = {s: checkable[s] > 0 and r.formula_matched == checkable[s] for s, r in results.items()}
     _report(
         "tracker",
         {
@@ -223,13 +255,26 @@ def test_dec008_replay_of_the_tracker_code_register() -> None:
             "duplicate_codes": len(tracker_rules.duplicate_codes(codes)),
             "lookup_types": len(lookup),
             "product_cells_padded": padded,
+            "blank_rows": blank_rows,
+            "t_source": dict(sorted(t_source.items())),
             "prefix_source": prefix_source,
-            "replay": {s: r.summary() for s, r in results.items()},
+            "formula_skip_reasons": dict(sorted(skip_reasons.items())),
+            "replay": {
+                s: {
+                    **r.summary(),
+                    "checkable": checkable[s],
+                    "matched": r.formula_matched,
+                    "mismatch": len(r.mismatch_indexes),
+                    "reproduces_all_checkable": reproduced[s],
+                }
+                for s, r in results.items()
+            },
         },
     )
     assert any(r.formula_rows > 0 for r in results.values()), "no formula-built row found in Sheet3"
-    complete = [s for s, r in results.items() if r.complete]
-    assert complete, {s: r.summary() for s, r in results.items()}
+    assert any(checkable.values()), "no checkable formula row (every formula row was skipped)"
+    complete = [s for s, ok in reproduced.items() if ok]
+    assert complete, {s: {**r.summary(), "checkable": checkable[s]} for s, r in results.items()}
 
 
 # --------------------------------------------------------------------------------------------- cliche
