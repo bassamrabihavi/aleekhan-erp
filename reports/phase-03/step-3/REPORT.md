@@ -38,7 +38,7 @@ API/OpenAPI alignment (03.4); tracker/cliche Excel import and Rahkaran reconcile
 5. Migration tests disable the counter guard trigger on the throw-away test DB to remove synthetic rows (guarded by assert_throwaway_test_db).
 
 ## Rollback
-`manage.py migrate platform_core 0033`, then revert `d33fb26..b2190d3`.
+`manage.py migrate platform_core 0033`, then revert `24746aa..b2190d3`.
 
 ## Rework round 1 (REVIEW_R1.md: REWORK)
 - REV-0333 [P1] fixed in `24746aa`: one die-name key everywhere (`diecode.excel_name_key`: exact text, case-insensitive, no ي/ی/space folding, as the live COUNTIFS/MATCH formula — DEC-008 "formalise the live formula"). `rule_spec` v3. Engine, register state, `record_golden_run` and the harness use the same replay; real data 1049/1049, 0 mismatch.

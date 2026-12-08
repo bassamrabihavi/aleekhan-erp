@@ -4,7 +4,7 @@
   "commit_sha": "24746aa",
   "status": "COMPLETE",
   "scope": [
-    "domain engine for PHASE_03: DXF parse/approve, candidates, die codes (DEC-008 rule_spec v2), revisions, cliche conflicts, change requests, packages, fabrication, toolroom",
+    "domain engine for PHASE_03: DXF parse/approve, candidates, die codes (DEC-008 rule_spec v3), revisions, cliche conflicts, change requests, packages, fabrication, toolroom",
     "migration 0034 (counter kinds), error-code catalogue, 82 new event types",
     "REV-0323 concurrency tests; REV-0331/0332 golden replay aligned with the live tracker formula"
   ],
@@ -65,6 +65,6 @@
     "docs/engine/ERROR_CODES.md",
     "docs/discovery/STATE_TRANSITIONS.md"
   ],
-  "rollback": "manage.py migrate platform_core 0033, then revert d33fb26..b2190d3.",
+  "rollback": "manage.py migrate platform_core 0033, then revert 24746aa..b2190d3.",
   "review_request": "PASS"
 }
