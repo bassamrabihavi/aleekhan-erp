@@ -874,11 +874,29 @@ class DieCode(SourceProvenance, AuditColumns):
     confirmed_by = _user_fk()
     confirmed_at = models.DateTimeField(null=True, blank=True)
     cancel_reason = models.TextField(blank=True, db_default="")
+    # DEC-008 amendment 2026-12-08 (REV-0335): an explicit re-issue of a CANCELLED reservation by
+    # engineering_approver (mandatory reason) is a new RESERVED row with the same code, linked to the
+    # cancelled one
+    reissue_of = models.OneToOneField(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="reissued_as"
+    )
+    reissue_reason = models.TextField(blank=True, db_default="")
 
     class Meta:
         db_table = "engineering_die_code"
         constraints = [
-            UniqueConstraint(fields=["code_namespace", "code"], name="uq_engineering_die_code_ns_code"),
+            # never a duplicate code: one non-cancelled row per code; a cancelled code comes back only as the
+            # explicit re-issue row (``reissue_of``, DB guard 0035)
+            UniqueConstraint(
+                fields=["code_namespace", "code"],
+                condition=~Q(status="CANCELLED"),
+                name="uq_engineering_die_code_ns_code",
+            ),
+            CheckConstraint(
+                condition=Q(reissue_of__isnull=True, reissue_reason="")
+                | (Q(reissue_of__isnull=False, provenance_kind=ProvenanceKind.SYS) & ~Q(reissue_reason="")),
+                name="ck_engineering_die_code_reissue",
+            ),
             UniqueConstraint(fields=["issue_idempotency_key"], name="uq_engineering_die_code_issue_key"),
             # DEC-008: the same (product, die name, material) reuses its code -> one live SYS code per key
             UniqueConstraint(

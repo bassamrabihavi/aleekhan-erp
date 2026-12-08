@@ -763,7 +763,12 @@ class ValidateDieCodeView(Phase03View):
                 "in_tracker": None,
             }
         else:
-            row = DieCode.objects.filter(code_namespace="die_code", code=code).only("status").first()
+            rows = DieCode.objects.filter(code_namespace="die_code", code=code).only("status", "created_at")
+            # REV-0335: a re-issued code has a CANCELLED row and its live re-issue row - report the live one
+            row = (
+                rows.exclude(status=DieCodeStatus.CANCELLED).first()
+                or rows.order_by("-created_at", "-id").first()
+            )
             body = {
                 "valid": True,
                 "reasons": [],
@@ -792,23 +797,27 @@ class ReserveDieCodeView(Phase03View):
                 resource_type=die_codes.CODE,
                 resource_id=code.pk,
             )
-            near = die_codes.near_duplicate_codes(die_id)
-            warnings = (
-                [
-                    {
-                        "code": die_codes.NEAR_DUPLICATE_DIE_NAME,
-                        "message_fa": NEAR_DUPLICATE_FA,
-                        "die_code_ids": [str(c.pk) for c in near[:20]],
-                        "codes": [c.code for c in near[:20]],
-                    }
-                ]
-                if near
-                else []
-            )
             code.refresh_from_db()
-            return stored(201, {"die_code": S.die_code(code), "warnings": warnings}, code.row_version)
+            return stored(
+                201, {"die_code": S.die_code(code), "warnings": _near_warnings(die_id)}, code.row_version
+            )
 
         return write(self, run)
+
+
+def _near_warnings(die_id: uuid.UUID) -> list[dict[str, Any]]:
+    """REV-0339: the non-blocking near-duplicate die-name warning (never changes the sequence)."""
+    near = die_codes.near_duplicate_codes(die_id)
+    if not near:
+        return []
+    return [
+        {
+            "code": die_codes.NEAR_DUPLICATE_DIE_NAME,
+            "message_fa": NEAR_DUPLICATE_FA,
+            "die_code_ids": [str(c.pk) for c in near[:20]],
+            "codes": [c.code for c in near[:20]],
+        }
+    ]
 
 
 def die_code_action(verb: str) -> type[Phase03View]:
@@ -842,6 +851,40 @@ def die_code_action(verb: str) -> type[Phase03View]:
 
 ConfirmDieCodeView = die_code_action("confirm")
 CancelDieCodeView = die_code_action("cancel")
+
+
+class ReissueDieCodeView(Phase03View):
+    """DEC-008 amendment 2026-12-08 (REV-0335): the explicit re-issue of a CANCELLED reservation (same code,
+    new RESERVED row) by ``engineering.die_code.issue`` with a mandatory reason; If-Match = the cancelled
+    row's version; the HTTP Idempotency-Key is the engine's issue key. A plain reserve never does this."""
+
+    required_action = CODE_ISSUE
+
+    def post(self, request: Request, die_code_id: uuid.UUID) -> Response:
+        expected = if_match(self)
+        data = body_of(request, "ReasonRequest")
+        key = http_key(self)
+
+        def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
+            code, _replayed = die_codes.reissue_die_code(
+                caller,
+                die_code_id,
+                expected_version=expected,
+                reason=data["reason"],
+                idempotency_key=key,
+                request_id=rid,
+            )
+            audit_noop(
+                uow,
+                action="engineering.die_code.reissue_same",
+                resource_type=die_codes.CODE,
+                resource_id=code.pk,
+            )
+            code.refresh_from_db()
+            warnings = _near_warnings(code.die_id) if code.die_id is not None else []
+            return stored(201, {"die_code": S.die_code(code), "warnings": warnings}, code.row_version)
+
+        return write(self, run)
 
 
 class DieCodeRulesView(Phase03View):

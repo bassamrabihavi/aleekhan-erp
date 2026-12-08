@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.0034_phase03_engine_numbers"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.0035_dec008_die_code_reissue"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -712,7 +712,7 @@ _PHASE03: tuple[EventSpec, ...] = (
             f"die code {v} (DEC-008; only by engineering.die_code.issue)",
             {"id": U, "code": REF, "die_id": _NU, "status": CODE},
         )
-        for v in ("reserved", "confirmed", "cancelled")
+        for v in ("reserved", "confirmed", "cancelled", "reissued")
     ),
     *(
         _spec(

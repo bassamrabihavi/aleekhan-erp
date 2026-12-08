@@ -301,6 +301,25 @@ def _used(product_no: str) -> list[tuple[str, str, str, int | None, bool]]:
     return out
 
 
+def _active_rule_and_segment(product: Product) -> tuple[DieCodeRuleRevision, str]:
+    """The ACTIVE die-code rule revision and the product type's T segment in it (else RULE_NOT_APPROVED)."""
+    rule = (
+        DieCodeRuleRevision.objects.filter(code_namespace=DIE_CODE_NAMESPACE, status=DieCodeRuleStatus.ACTIVE)
+        .order_by("-revision_no")
+        .first()
+    )
+    if rule is None:
+        refuse(Reason.NO_ACTIVE_DIE_CODE_RULE, field="die_id", detail="no ACTIVE die-code rule (DEC-008)")
+    seg = (
+        DieCodeTypeSegment.objects.filter(rule_revision=rule, product_type_id=product.product_type_id)
+        .values_list("type_segment", flat=True)
+        .first()
+    )
+    if seg is None:
+        refuse(Reason.TYPE_SEGMENT_NOT_MAPPED, field="die_id")
+    return rule, seg
+
+
 def issue_die_code(
     caller: Caller,
     die_id: uuid.UUID,
@@ -342,24 +361,9 @@ def issue_die_code(
             die=die, status__in=[DieCodeStatus.RESERVED, DieCodeStatus.CONFIRMED]
         ).exists():
             refuse(Reason.DIE_CODE_ALREADY_ISSUED, field="die_id")
-        rule = (
-            DieCodeRuleRevision.objects.filter(
-                code_namespace=DIE_CODE_NAMESPACE, status=DieCodeRuleStatus.ACTIVE
-            )
-            .order_by("-revision_no")
-            .first()
-        )
-        if rule is None:
-            refuse(Reason.NO_ACTIVE_DIE_CODE_RULE, field="die_id", detail="no ACTIVE die-code rule (DEC-008)")
-        scope = diecode.spec_scope(rule.rule_spec)
         product = Product.objects.get(pk=die.product_id)
-        seg = (
-            DieCodeTypeSegment.objects.filter(rule_revision=rule, product_type_id=product.product_type_id)
-            .values_list("type_segment", flat=True)
-            .first()
-        )
-        if seg is None:
-            refuse(Reason.TYPE_SEGMENT_NOT_MAPPED, field="die_id")
+        rule, seg = _active_rule_and_segment(product)
+        scope = diecode.spec_scope(rule.rule_spec)
         name = diecode.name_key(die.die_name)
         reuse = DieCode.objects.filter(
             product=product,
@@ -418,6 +422,137 @@ def issue_die_code(
             "reserved",
             c,
             scope={**via_role(decision), "rule_revision_no": rule.revision_no, "seq_scope": scope},
+        )
+        advance_candidates(uow, die.pk, CandidateStatus.CODE_PENDING, user_id=caller.user_id)
+        out.append((c, False))
+    return out[0]
+
+
+def reissue_die_code(
+    caller: Caller,
+    cancelled_id: uuid.UUID,
+    *,
+    expected_version: int,
+    reason: str,
+    idempotency_key: uuid.UUID,
+    request_id: uuid.UUID | None = None,
+) -> tuple[DieCode, bool]:
+    """DEC-008 amendment 2026-12-08 (REV-0335): give a die whose RESERVED code was cancelled its code again.
+
+    Only this explicit action does it (never :func:`issue_die_code`, never automatic), by a holder of
+    ``engineering.die_code.issue`` (engineering_approver, MFA + BA) with a mandatory reason. The cancelled
+    row stays terminal; the re-issue is a new RESERVED row with the SAME code, which the live formula must
+    still give for the die's (product number, material, die name) key (same sequence), linked by
+    ``reissue_of``. The confirmer of the new row must differ from its issuer (SoD, :func:`confirm_die_code`).
+    Returns ``(code, replayed)`` like :func:`issue_die_code` (the idempotency key is the issue key)."""
+    decision = authorize(caller, ISSUE)
+    text = reason_text(reason)
+    key = uuid_of(idempotency_key, field="idempotency_key")
+    existing = DieCode.objects.filter(issue_idempotency_key=key).first()
+    if existing is not None:
+        if existing.reissue_of_id != cancelled_id:
+            refuse(Reason.IDEMPOTENCY_PAYLOAD_MISMATCH, field="idempotency_key")
+        return existing, True
+    out: list[tuple[DieCode, bool]] = []
+    with unit_of_work_or_nothing(caller.context(request_id)) as uow:
+        head = DieCode.objects.filter(pk=cancelled_id).only("product_id").first()
+        if head is None:
+            raise NotFound()
+        if head.product_id is not None:
+            _product_lock(Product.objects.values_list("product_no", flat=True).get(pk=head.product_id))
+        again = DieCode.objects.filter(issue_idempotency_key=key).first()
+        if again is not None:  # a parallel request with the same key committed meanwhile
+            if again.reissue_of_id != cancelled_id:
+                refuse(Reason.IDEMPOTENCY_PAYLOAD_MISMATCH, field="idempotency_key")
+            out.append((again, True))
+            raise NothingToDo()
+        old = lock(DieCode, cancelled_id)
+        check_version(old, expected_version)
+        if old.status != DieCodeStatus.CANCELLED or old.provenance_kind != "SYS" or old.die_id is None:
+            refuse(Reason.DIE_CODE_NOT_CANCELLED, field="die_code_id")
+        if DieCode.objects.filter(reissue_of=old).exists():
+            refuse(Reason.DIE_CODE_ALREADY_REISSUED, field="die_code_id")
+        die = lock(Die, old.die_id)
+        if die.status in (DieStatus.RETIRED, DieStatus.DISPUTED):
+            refuse(Reason.DIE_NOT_USABLE, field="die_id")
+        if DieCode.objects.filter(
+            die=die, status__in=[DieCodeStatus.RESERVED, DieCodeStatus.CONFIRMED]
+        ).exists():
+            refuse(Reason.DIE_CODE_ALREADY_ISSUED, field="die_id")
+        name = diecode.name_key(die.die_name)
+        if die.product_id != old.product_id or die.material != old.material or name != old.name_key:
+            refuse(
+                Reason.REISSUE_CODE_CHANGED,
+                field="die_id",
+                detail="the die's (product, material, die name) changed since the cancellation",
+            )
+        material = old.material
+        if old.product_id is None or material is None:  # a SYS code always has both (CHECK)
+            refuse(Reason.DIE_CODE_NOT_CANCELLED, field="die_code_id")
+        product = Product.objects.get(pk=old.product_id)
+        if DieCode.objects.filter(
+            product=product,
+            material=material,
+            name_key=name,
+            status__in=[DieCodeStatus.RESERVED, DieCodeStatus.CONFIRMED],
+        ).exists():
+            refuse(Reason.DIE_CODE_OF_OTHER_DIE, field="die_id")
+        rule, seg = _active_rule_and_segment(product)
+        scope = diecode.spec_scope(rule.rule_spec)
+        state = diecode.state_from(scope, _used(product.product_no))
+        seq, reused = state.propose(product.product_no, material, name)
+        if not reused or seq is None:
+            refuse(Reason.REISSUE_CODE_CHANGED, field="die_code_id")
+        parts = diecode.build_parts(rule.prefix_segment, seg, product.product_no, material, seq)
+        if parts.code != old.code:
+            refuse(
+                Reason.REISSUE_CODE_CHANGED,
+                field="die_code_id",
+                detail=f"the live formula now gives {parts.code}, not the cancelled code {old.code}",
+            )
+        if (
+            DieCode.objects.filter(code_namespace=DIE_CODE_NAMESPACE, code=parts.code)
+            .exclude(status=DieCodeStatus.CANCELLED)
+            .exists()
+        ):
+            refuse(Reason.DIE_CODE_IN_REGISTRY, field="die_code_id")
+        with db_rules():
+            c = DieCode.objects.create(
+                code=parts.code,
+                die=die,
+                rule_revision=rule,
+                product=product,
+                material=material,
+                name_key=name,
+                prefix_segment=parts.prefix,
+                type_segment=parts.type_segment,
+                product_segment=parts.product_segment,
+                material_segment=parts.material_segment,
+                seq_segment=parts.seq_segment,
+                status=DieCodeStatus.RESERVED,
+                issue_idempotency_key=key,
+                issued_by_id=caller.user_id,
+                issued_at=Now(),
+                reissue_of=old,
+                reissue_reason=text,
+                created_by_id=caller.user_id,
+                updated_by_id=caller.user_id,
+            )
+        c.refresh_from_db()
+        _code_write(
+            uow,
+            "reissue",
+            "reissued",
+            c,
+            before={"status": DieCodeStatus.CANCELLED, "die_code_id": str(old.pk), "code": old.code},
+            reason=text,
+            scope={
+                **via_role(decision),
+                "rule_revision_no": rule.revision_no,
+                "seq_scope": scope,
+                "reissue_of": str(old.pk),
+                "decided_by": "DEC-008 amendment 2026-12-08 (REV-0335)",
+            },
         )
         advance_candidates(uow, die.pk, CandidateStatus.CODE_PENDING, user_id=caller.user_id)
         out.append((c, False))

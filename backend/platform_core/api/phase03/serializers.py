@@ -326,6 +326,8 @@ def die_code(c: DieCode) -> dict[str, Any]:
         "confirmed_by": sid(c.confirmed_by_id),
         "confirmed_at": utc(c.confirmed_at),
         "cancel_reason": text_or_null(c.cancel_reason),
+        "reissue_of": sid(c.reissue_of_id),
+        "reissue_reason": text_or_null(c.reissue_reason),
         "provenance": provenance(c),
         "row_version": c.row_version,
     }

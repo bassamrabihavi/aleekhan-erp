@@ -409,8 +409,14 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
 - **Die codes (DEC-008)**: `reserveDieCode` answers 409 `RULE_NOT_APPROVED` `NO_ACTIVE_DIE_CODE_RULE` until a rule
   revision is ACTIVE. The die-code RULE is read-only over HTTP (REV-0334): no create / golden-run / activate
   operation exists and no request body carries golden rows; activation needs the server-side tracker reader bound
-  to the workbook hash and formula row count (03.6). A cancelled reservation is never re-issued automatically
-  (`DIE_CODE_IN_REGISTRY`; REV-0335 waits for the employer). REV-0339: the reservation response carries the
+  to the workbook hash and formula row count (03.6). A cancelled reservation is never re-issued automatically:
+  `reserveDieCode` answers `DIE_CODE_IN_REGISTRY`. DEC-008 amendment 2026-12-08 (REV-0335): only the explicit
+  `POST /engineering/die-codes/{die_code_id}/reissue` (`reissueDieCode`, `engineering.die_code.issue` =
+  engineering_approver, MFA, If-Match of the CANCELLED row, Idempotency-Key = issue key, mandatory `reason`) gives
+  the die its code again: a new RESERVED row with the same code (the live formula must still give the same sequence,
+  else `REISSUE_CODE_CHANGED`) and `reissue_of` = the cancelled row, which stays CANCELLED; one re-issue per cancelled
+  row (`DIE_CODE_ALREADY_REISSUED`); audit `engineering.die_code.reissue` (reason, `reissue_of`) + outbox
+  `engineering.die_code.reissued`; the confirmer differs from the re-issuer (SoD). REV-0339: the reservation response carries the
   non-blocking warning `NEAR_DUPLICATE_DIE_NAME` (codes of the same product number whose name differs from the new
   one only by ي/ی, ک/ك, ZWNJ, spaces or case, `engineering.die_codes.near_duplicate_codes`); it is read after the
   reservation and never changes the sequence. REV-0340: the sequence name key keeps `str.casefold` (documented

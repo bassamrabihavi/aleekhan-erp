@@ -581,7 +581,12 @@ die (code reserved / confirmed, revision approved, fit confirmed). Die code RESE
 Sequence (REV-0332, live `Sheet3` formula): 1 + earlier first occurrences of the same product number (any T, any
 material; a count, not max + 1); first occurrence per (product, material, name) for issued codes and per (product,
 name) for imported legacy codes; a (product number, material, name) already in the register is never re-issued
-(`DIE_CODE_IN_REGISTRY`); issues for one product number are serialised by an advisory lock. Die names are keyed as
+by a plain reserve (`DIE_CODE_IN_REGISTRY`). DEC-008 amendment 2026-12-08 (REV-0335): a CANCELLED code stays
+CANCELLED (terminal); its die gets the code again only by the explicit re-issue of `engineering.die_code.issue`
+(engineering_approver) with a mandatory reason - a NEW RESERVED row with the same code and `reissue_of` = the
+cancelled row (one re-issue per cancelled row; the live formula must still give that code; DB guard 0035: never
+two non-cancelled rows with one code, a repeated code only as the linked re-issue of the same die and key); the
+re-issued row then follows RESERVED -> CONFIRMED / CANCELLED with confirmer != re-issuer; issues for one product number are serialised by an advisory lock. Die names are keyed as
 the formula's COUNTIFS / MATCH compare them (REV-0333): exact text, case-insensitive; ي/ی, ك/ک, ZWNJ and extra spaces
 are different names for the sequence (folding is for display / search / candidate matching only).
 Revisions: SUBMITTED -> APPROVED by `<kind>.approve` (not the maker); the previous APPROVED -> SUPERSEDED in the same

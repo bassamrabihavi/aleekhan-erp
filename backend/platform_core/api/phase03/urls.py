@@ -60,6 +60,7 @@ urlpatterns: list[URLPattern] = [
     path(f"{ENG}/die-codes/{U('die_code_id')}", E.DieCodeView.as_view()),
     path(f"{ENG}/die-codes/{U('die_code_id')}/confirm", E.ConfirmDieCodeView.as_view()),
     path(f"{ENG}/die-codes/{U('die_code_id')}/cancel", E.CancelDieCodeView.as_view()),
+    path(f"{ENG}/die-codes/{U('die_code_id')}/reissue", E.ReissueDieCodeView.as_view()),
     path(f"{ENG}/die-code-rules", E.DieCodeRulesView.as_view()),
     # pages 11, 12: cliches, artwork (C-88), conflicts (DEC-009)
     path(f"{ENG}/cliches", E.ClichesView.as_view()),

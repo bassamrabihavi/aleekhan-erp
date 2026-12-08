@@ -9904,7 +9904,8 @@ paths:
         this explicit action issues a code (ENG-02); the same (product, material, die name) always gives the same code. The
         HTTP Idempotency-Key is the issue key. Guard: 409 RULE_NOT_APPROVED (`NO_ACTIVE_DIE_CODE_RULE`, decision DEC-008)
         while no die-code rule revision is ACTIVE (the activation needs the server-side golden run of 03.6). A cancelled reservation
-        is never re-issued automatically (`DIE_CODE_IN_REGISTRY`, REV-0335 pending the employer). `warnings` may carry the
+        is never re-issued by this operation (`DIE_CODE_IN_REGISTRY`); only the explicit `reissueDieCode` does it (DEC-008
+        amendment 2026-12-08, REV-0335). `warnings` may carry the
         non-blocking `NEAR_DUPLICATE_DIE_NAME` (REV-0339); the sequence is never changed by it.
 
 
@@ -10053,6 +10054,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DieCode'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /engineering/die-codes/{die_code_id}/reissue:
+    parameters:
+    - $ref: '#/components/parameters/DieCodeId'
+    post:
+      tags:
+      - engineering
+      operationId: reissueDieCode
+      summary: Explicitly re-issue a CANCELLED die-code reservation (same code, new RESERVED row; mandatory reason)
+      description: 'Requires permission `engineering.die_code.issue` (deny by default; matrix v3.0, DEC-062 APPROVED - docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 9; record scope GLOBAL, otherwise 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the
+        row version (ETag) of the CANCELLED code. Audit + outbox (`engineering.die_code.reissued`) in the same transaction
+        (engine use case).
+
+
+        DEC-008 amendment 2026-12-08 (REV-0335): a die whose reserved code was cancelled gets its code again only through
+        this explicit action of engineering_approver with a mandatory reason; never automatic (`reserveDieCode` keeps
+        answering `DIE_CODE_IN_REGISTRY`). The cancelled row stays CANCELLED; the new RESERVED row carries the same code
+        (the live formula must still give the same sequence for the die''s (product number, material, die name) key, else
+        409 `REISSUE_CODE_CHANGED`) and `reissue_of` = the cancelled row. One re-issue per cancelled row (`DIE_CODE_ALREADY_REISSUED`);
+        only a CANCELLED engine-issued code (`DIE_CODE_NOT_CANCELLED`). The HTTP Idempotency-Key is the issue key. The
+        confirmer of the new row differs from its issuer (SoD, `CONFIRMER_IS_ISSUER`).
+
+
+        Refusal reasons: errors[].code (x-aleekhan-conventions.phase03_refusal_reasons).
+
+        '
+      x-aleekhan-permission: engineering.die_code.issue
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-decided-by:
+      - DEC-008
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DieCodeReservation'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -21331,6 +21400,8 @@ components:
       - confirmed_by
       - confirmed_at
       - cancel_reason
+      - reissue_of
+      - reissue_reason
       - provenance
       - row_version
       properties:
@@ -21380,6 +21451,18 @@ components:
           - $ref: '#/components/schemas/UtcTimestamp'
           - type: 'null'
         cancel_reason:
+          type:
+          - string
+          - 'null'
+        reissue_of:
+          description: DEC-008 amendment 2026-12-08 (REV-0335) - the CANCELLED code row this row re-issues (same
+            code), else null.
+          type:
+          - string
+          - 'null'
+          format: uuid
+        reissue_reason:
+          description: The mandatory reason of the explicit re-issue, else null.
           type:
           - string
           - 'null'
@@ -24122,6 +24205,9 @@ x-aleekhan-conventions:
     DIE_CODE_OF_OTHER_DIE: STATE_TRANSITION_NOT_ALLOWED
     DIE_CODE_IN_REGISTRY: STATE_TRANSITION_NOT_ALLOWED
     DIE_CODE_SEQUENCE_EXHAUSTED: STATE_TRANSITION_NOT_ALLOWED
+    DIE_CODE_NOT_CANCELLED: STATE_TRANSITION_NOT_ALLOWED
+    DIE_CODE_ALREADY_REISSUED: STATE_TRANSITION_NOT_ALLOWED
+    REISSUE_CODE_CHANGED: STATE_TRANSITION_NOT_ALLOWED
     GOLDEN_RUN_INCOMPLETE: STATE_TRANSITION_NOT_ALLOWED
     RULE_HAS_NO_TYPE_SEGMENT: STATE_TRANSITION_NOT_ALLOWED
     CLICHE_CODE_CONFLICT: STATE_TRANSITION_NOT_ALLOWED

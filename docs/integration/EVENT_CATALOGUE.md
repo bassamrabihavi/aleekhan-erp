@@ -7,7 +7,7 @@ generated from the code and must be regenerated with it. Status: DRAFT (part of 
 Envelope (every event, `platform_outbox_event`): `event_id` (consumer dedupe key), `event_type`, `schema_version`,
 `aggregate_type`, `aggregate_id`, `aggregate_version`, `occurred_at` (UTC), `actor_type` / `actor_id`, `request_id`,
 `correlation_id`, `causation_id`, `payload`, and the provenance of the producing code (migration `0016`):
-`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0034_phase03_engine_numbers`
+`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0035_dec008_die_code_reissue`
 in this build). Source system: `aleekhan-erp`. Rows written before migration 0016 carry `''` (unknown).
 
 Rules: producers emit only catalogued types, the matching aggregate type and the **current** version, with an exact
@@ -62,6 +62,7 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `engineering.die_candidate.status_changed` | 1 | `platform_core.engineering` | `engineering.die_candidate` | `id`:uuid, `status`:code, `die_id`:uuid? | die candidate triaged / registered / mirrored from its die (STATE_TRANSITIONS 6.2) |
 | `engineering.die_code.cancelled` | 1 | `platform_core.engineering` | `engineering.die_code` | `id`:uuid, `code`:ref, `die_id`:uuid?, `status`:code | die code cancelled (DEC-008; only by engineering.die_code.issue) |
 | `engineering.die_code.confirmed` | 1 | `platform_core.engineering` | `engineering.die_code` | `id`:uuid, `code`:ref, `die_id`:uuid?, `status`:code | die code confirmed (DEC-008; only by engineering.die_code.issue) |
+| `engineering.die_code.reissued` | 1 | `platform_core.engineering` | `engineering.die_code` | `id`:uuid, `code`:ref, `die_id`:uuid?, `status`:code | die code reissued (DEC-008; only by engineering.die_code.issue) |
 | `engineering.die_code.reserved` | 1 | `platform_core.engineering` | `engineering.die_code` | `id`:uuid, `code`:ref, `die_id`:uuid?, `status`:code | die code reserved (DEC-008; only by engineering.die_code.issue) |
 | `engineering.die_code_rule.activated` | 1 | `platform_core.engineering` | `engineering.die_code_rule` | `id`:uuid, `revision_no`:count, `status`:code | die-code rule revision activated (DEC-008) |
 | `engineering.die_code_rule.created` | 1 | `platform_core.engineering` | `engineering.die_code_rule` | `id`:uuid, `revision_no`:count, `status`:code | die-code rule revision created (DEC-008) |
@@ -203,6 +204,6 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `toolroom.instance.moved` | 1 | `platform_core.toolroom` | `toolroom.instance` | `id`:uuid, `tool_kind`:code, `tool_id`:uuid, `movement_kind`:code, `seq`:count, `condition`:code | tool copy movement: move / issue / return / inspection (contiguous seq, ENG-05) |
 | `toolroom.receipt.posted` | 1 | `platform_core.toolroom` | `toolroom.receipt` | `id`:uuid, `fabrication_request_id`:uuid, `tool_kind`:code, `tool_id`:uuid, `received_quantity`:count, `quarantined_quantity`:count | physical receipt of tool copies by the toolroom (DEC-064, ENG-05) |
 
-179 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
+180 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
 table + reviewed commit; a payload change that is not additive-compatible needs a new version with an upcaster from
 the previous one (consumers keep accepting N-1 for one release).

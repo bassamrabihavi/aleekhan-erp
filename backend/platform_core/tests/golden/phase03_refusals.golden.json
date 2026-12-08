@@ -137,6 +137,18 @@
       "code": "STATE_TRANSITION_NOT_ALLOWED",
       "decision": null
     },
+    "DIE_CODE_NOT_CANCELLED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "DIE_CODE_ALREADY_REISSUED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "REISSUE_CODE_CHANGED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
     "GOLDEN_RUN_INCOMPLETE": {
       "code": "STATE_TRANSITION_NOT_ALLOWED",
       "decision": null

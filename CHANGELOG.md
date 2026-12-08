@@ -544,7 +544,18 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - REV-0334: no die-code rule write / golden-run / activation path over HTTP. REV-0339:
   `die_codes.near_duplicate_codes` + non-blocking `NEAR_DUPLICATE_DIE_NAME` warning on `reserveDieCode`. REV-0340:
   `str.casefold` kept, documented in `diecode.excel_name_key` and pinned in `test_phase03_name_key.py`. REV-0335:
-  refusal kept (pending the employer).
+  see below.
 - Tests: `test_api_phase03_contract.py` (replaces `test_api_contract_planned_phase03.py`), `test_api_phase03_flows.py`,
   `test_phase03_name_key.py`. Docs: API_RUNTIME section 17, ERROR_CODES (03.4 note).
-
+- REV-0335 / DEC-008 amendment 2026-12-08: `reissueDieCode` (`POST /engineering/die-codes/{die_code_id}/reissue`,
+  107 operations on 93 paths) and engine `die_codes.reissue_die_code`: only engineering_approver
+  (`engineering.die_code.issue`, MFA), mandatory reason, If-Match of the cancelled row, Idempotency-Key = issue key;
+  a new RESERVED row with the same code linked by `reissue_of` (the cancelled row stays CANCELLED); audit
+  `engineering.die_code.reissue` + outbox `engineering.die_code.reissued` (event catalogue +1, schema head 0035);
+  refusals `DIE_CODE_NOT_CANCELLED`, `DIE_CODE_ALREADY_REISSUED`, `REISSUE_CODE_CHANGED` (golden updated);
+  `reserveDieCode` keeps `DIE_CODE_IN_REGISTRY`. `DieCode` body + `reissue_of`, `reissue_reason`; `validateDieCode`
+  reports the live row of a re-issued code. Migration `0035_dec008_die_code_reissue` (reversible): columns
+  `reissue_of_id` (one-to-one, PROTECT) / `reissue_reason` (CHECK non-blank with the link), unique code only among
+  non-cancelled rows, die-code guard extended (a repeated code only as the linked re-issue of the same die and key),
+  immutable trigger, 0031 constraint naming. `test_unknown_record_is_404_never_500` parametrizes record writes only
+  (no collection-create skips).

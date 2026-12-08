@@ -76,6 +76,7 @@ MFA_PERMISSIONS = {
 REQUIRED_DECIDED = {
     "approveDxfArtifactAsCurrent": {"DEC-029"},
     "reserveDieCode": {"DEC-007", "DEC-008"},
+    "reissueDieCode": {"DEC-008"},
     "proposeDieTrackerLink": {"DEC-007"},
     "decideDieTrackerLink": {"DEC-007"},
     "resolveClicheConflict": {"DEC-009"},
@@ -99,6 +100,7 @@ ADDED_IN_03_4 = {
     "reserveDieCode",
     "confirmDieCode",
     "cancelDieCode",
+    "reissueDieCode",
     "listDieCodeRules",
     "inspectToolInstance",
     "listToolroomLocations",
@@ -134,7 +136,7 @@ def _ops() -> dict[str, dict[str, Any]]:
 # ---------------------------------------------------------------------------------------- static rules
 def test_every_phase03_operation_is_implemented_and_nothing_is_planned() -> None:
     ops = phase03_operations()
-    assert len(ops) == 106
+    assert len(ops) == 107
     assert oc.planned_paths() == set()
     for path, _m, _op in ops:
         item = oc.spec()["paths"][path]
@@ -371,6 +373,7 @@ WRITES = [
     if m in MUTATING and op["operationId"] not in SIDE_EFFECT_FREE
 ]
 IF_MATCH_WRITES = [w for w in WRITES if "IfMatch" in _param_refs(w[0], w[2])]
+RECORD_WRITES = [w for w in WRITES if "{" in w[0]]  # a write on an existing record (path carries an id)
 
 
 @pytest.mark.django_db
@@ -405,12 +408,13 @@ def test_every_versioned_write_requires_if_match(path: str, method: str, op: dic
 
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.usefixtures("api_db", "clear_cache")
-@pytest.mark.parametrize(("path", "method", "op"), WRITES, ids=[w[2]["operationId"] for w in WRITES])
+@pytest.mark.parametrize(
+    ("path", "method", "op"), RECORD_WRITES, ids=[w[2]["operationId"] for w in RECORD_WRITES]
+)
 def test_unknown_record_is_404_never_500(path: str, method: str, op: dict[str, Any]) -> None:
     """A write on a random id: 404, 400 (body) or a 409 guard that is independent of the record (no active
-    die-code rule, release lock) - never 500 and never a success."""
-    if "{" not in path:
-        pytest.skip("collection create")
+    die-code rule, release lock) - never 500 and never a success. Collection creates carry no id (not
+    parametrized)."""
     c = session_client(superuser())
     r = _call(c, method, _url(path), HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()), HTTP_IF_MATCH='"1"')
     assert r.status_code in (400, 404, 409), (op["operationId"], r.status_code, r.content)

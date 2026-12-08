@@ -74,6 +74,12 @@ class Reason(StrEnum):
     DIE_CODE_OF_OTHER_DIE = "DIE_CODE_OF_OTHER_DIE"  # the reuse key's code belongs to another die
     DIE_CODE_IN_REGISTRY = "DIE_CODE_IN_REGISTRY"  # the proposed code exists (legacy / gap): a person decides
     DIE_CODE_SEQUENCE_EXHAUSTED = "DIE_CODE_SEQUENCE_EXHAUSTED"  # sequence would exceed 99
+    # DEC-008 amendment 2026-12-08 (REV-0335): explicit re-issue of a cancelled reservation
+    DIE_CODE_NOT_CANCELLED = "DIE_CODE_NOT_CANCELLED"  # only a CANCELLED engine-issued code is re-issued
+    DIE_CODE_ALREADY_REISSUED = "DIE_CODE_ALREADY_REISSUED"  # one re-issue per cancelled code
+    REISSUE_CODE_CHANGED = (
+        "REISSUE_CODE_CHANGED"  # the die's key / the live formula no longer gives that code
+    )
     GOLDEN_RUN_INCOMPLETE = "GOLDEN_RUN_INCOMPLETE"  # DEC-008: activation needs every formula code reproduced
     RULE_HAS_NO_TYPE_SEGMENT = "RULE_HAS_NO_TYPE_SEGMENT"  # a rule revision without any type -> T mapping
     CLICHE_CODE_CONFLICT = "CLICHE_CODE_CONFLICT"  # DEC-009: a system code equal to an existing one
@@ -159,6 +165,9 @@ _BY_CODE: dict[ErrorCode, tuple[Reason, ...]] = {
         Reason.DIE_CODE_OF_OTHER_DIE,
         Reason.DIE_CODE_IN_REGISTRY,
         Reason.DIE_CODE_SEQUENCE_EXHAUSTED,
+        Reason.DIE_CODE_NOT_CANCELLED,
+        Reason.DIE_CODE_ALREADY_REISSUED,
+        Reason.REISSUE_CODE_CHANGED,
         Reason.GOLDEN_RUN_INCOMPLETE,
         Reason.RULE_HAS_NO_TYPE_SEGMENT,
         Reason.CLICHE_CODE_CONFLICT,

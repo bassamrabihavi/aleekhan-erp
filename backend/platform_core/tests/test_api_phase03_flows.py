@@ -537,13 +537,14 @@ def test_die_code_reserve_guard_owner_exception_confirm_sod_and_near_duplicate_w
         Cn,
     )
     assert gone["status"] == "CANCELLED"
-    # REV-0335 (pending): a cancelled key is never re-issued automatically
+    # REV-0335: a plain reserve never re-issues a cancelled key (only reissueDieCode, see the next test)
     refused(
         call(t.c["enga"], "post", R, {}, ids={"die_id": d5.pk}, **idem()),
         R,
         "post",
         409,
         "STATE_TRANSITION_NOT_ALLOWED",
+        "DIE_CODE_IN_REGISTRY",
     )
     # read models: registry list / detail, validate (pure), rule list without prefix or type table
     L = f"{E}/die-codes"
@@ -570,6 +571,133 @@ def test_die_code_reserve_guard_owner_exception_confirm_sod_and_near_duplicate_w
     die = ok(call(t.c["viewer"], "get", D, ids={"die_id": d1.pk}), D, "get")
     assert (die["die_code"], die["code_status"], die["product_no"]) == (code1, "CONFIRMED", "0012")
     wrote("engineering.die_code.issue", "engineering.die_code.reserved")
+
+
+def test_die_code_reissue_after_cancel_only_by_engineering_approver_with_reason() -> None:
+    """DEC-008 amendment 2026-12-08 (REV-0335): the cancelled code of a die comes back only through the
+    explicit re-issue (engineering_approver, MFA, mandatory reason; audit + outbox), with the same code."""
+    t = Team()
+    ptype = product_type()
+    active_rule(t, ptype)
+    p = product(ptype, "0013")
+    d = f3.die(t.engo, die_name="تیغه بازصدور", product=p)
+    d2 = f3.die(t.engo, die_name="تیغه دیگر", product=p)
+    R = f"{E}/dies/{{die_id}}/die-codes"
+    Cn = f"{E}/die-codes/{{die_code_id}}/cancel"
+    RI = f"{E}/die-codes/{{die_code_id}}/reissue"
+    Cf = f"{E}/die-codes/{{die_code_id}}/confirm"
+    first = ok(call(t.c["enga"], "post", R, {}, ids={"die_id": d.pk}, **idem()), R, status=201)["die_code"]
+    other = ok(call(t.c["enga"], "post", R, {}, ids={"die_id": d2.pk}, **idem()), R, status=201)["die_code"]
+    code = first["code"]
+    assert code == f"{f3.SYN_PREFIX}07001301" + "01"
+    old = {"die_code_id": first["die_code_id"]}
+    gone = ok(
+        call(t.c["enga"], "post", Cn, {"reason": "لغو آزمایشی"}, ids=old, **if_match(first["row_version"])),
+        Cn,
+    )
+    assert gone["status"] == "CANCELLED" and gone["reissue_of"] is None
+    v = gone["row_version"]
+    reason = {"reason": "تأیید رئیس مهندسی: بازصدور آزمایشی"}
+    # never automatic: the plain reserve keeps refusing the cancelled key
+    refused(
+        call(t.c["enga"], "post", R, {}, ids={"die_id": d.pk}, **idem()),
+        R,
+        "post",
+        409,
+        "STATE_TRANSITION_NOT_ALLOWED",
+        "DIE_CODE_IN_REGISTRY",
+    )
+    # engineering_approver only (matrix v3.0): not the officer, not the owner, not the viewer, not planning
+    for who in ("engo", "owner", "viewer", "po", "employee"):
+        refused(
+            call(t.c[who], "post", RI, reason, ids=old, **if_match(v)),
+            RI,
+            "post",
+            403,
+            "ACCESS_DENIED",
+        )
+    no_mfa = session_client(t.enga, mfa=False)
+    refused(call(no_mfa, "post", RI, reason, ids=old, **if_match(v)), RI, "post", 401, "MFA_REQUIRED")
+    # the reason is mandatory (at least 3 characters)
+    for bad in ({}, {"reason": ""}, {"reason": "x"}):
+        refused(
+            call(t.c["enga"], "post", RI, bad, ids=old, **if_match(v)),
+            RI,
+            "post",
+            400,
+            "VALIDATION_FAILED",
+        )
+    refused(
+        call(t.c["enga"], "post", RI, reason, ids=old, **if_match(v + 3)),
+        RI,
+        "post",
+        412,
+        "VERSION_CONFLICT",
+    )
+    refused(
+        call(
+            t.c["enga"],
+            "post",
+            RI,
+            reason,
+            ids={"die_code_id": other["die_code_id"]},
+            **if_match(other["row_version"]),
+        ),
+        RI,
+        "post",
+        409,
+        "STATE_TRANSITION_NOT_ALLOWED",
+        "DIE_CODE_NOT_CANCELLED",
+    )
+    assert DieCode.objects.filter(die_id=d.pk).count() == 1  # nothing written by the refusals
+    key = if_match(v)  # one Idempotency-Key for the call and its replay
+    r = call(t.c["enga"], "post", RI, reason, ids=old, **key)
+    out = ok(r, RI, status=201)
+    new = out["die_code"]
+    assert (new["code"], new["status"], new["die_id"]) == (code, "RESERVED", str(d.pk))
+    assert new["die_code_id"] != first["die_code_id"] and new["reissue_of"] == first["die_code_id"]
+    assert new["reissue_reason"] == reason["reason"] and new["issued_by"] == str(t.enga.pk)
+    replay = call(t.c["enga"], "post", RI, reason, ids=old, **key)
+    assert ok(replay, RI, status=201) == out and replay["Idempotent-Replayed"] == "true"
+    assert DieCode.objects.filter(die_id=d.pk).count() == 2
+    assert DieCode.objects.get(pk=first["die_code_id"]).status == "CANCELLED"  # the cancelled row stays
+    audit = AuditEvent.objects.get(action="engineering.die_code.reissue", resource_id=new["die_code_id"])
+    assert audit.reason == reason["reason"] and audit.actor_id == t.enga.pk
+    assert audit.scope["reissue_of"] == first["die_code_id"] and "REV-0335" in audit.scope["decided_by"]
+    assert audit.before == {"status": "CANCELLED", "die_code_id": first["die_code_id"], "code": code}
+    assert (
+        OutboxEvent.objects.filter(
+            event_type="engineering.die_code.reissued", aggregate_id=new["die_code_id"]
+        ).count()
+        == 1
+    )
+    # one re-issue per cancelled row
+    refused(
+        call(t.c["enga2"], "post", RI, reason, ids=old, **if_match(v)),
+        RI,
+        "post",
+        409,
+        "STATE_TRANSITION_NOT_ALLOWED",
+        "DIE_CODE_ALREADY_REISSUED",
+    )
+    # SoD kept: the re-issuer does not confirm the re-issued row
+    nid = {"die_code_id": new["die_code_id"]}
+    refused(
+        call(t.c["enga"], "post", Cf, {}, ids=nid, **if_match(new["row_version"])),
+        Cf,
+        "post",
+        403,
+        "SELF_APPROVAL_FORBIDDEN",
+        "CONFIRMER_IS_ISSUER",
+    )
+    conf = ok(call(t.c["enga2"], "post", Cf, {}, ids=nid, **if_match(new["row_version"])), Cf)
+    assert conf["status"] == "CONFIRMED" and conf["code"] == code
+    V = f"{E}/die-codes/validate"
+    val = ok(call(t.c["viewer"], "post", V, {"code": code}), V)
+    assert val["in_registry"] is True and val["registry_status"] == "CONFIRMED"
+    D = f"{E}/dies/{{die_id}}"
+    die = ok(call(t.c["viewer"], "get", D, ids={"die_id": d.pk}), D, "get")
+    assert (die["die_code"], die["code_status"]) == (code, "CONFIRMED")
 
 
 def test_concurrent_reservations_of_one_die_give_exactly_one_code() -> None:

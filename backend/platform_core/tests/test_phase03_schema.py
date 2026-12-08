@@ -531,6 +531,40 @@ def test_die_code_is_refused_without_an_active_rule_and_equals_its_segments() ->
         _sys_code(rule, prod, approver, seq_segment="0A")
 
 
+def test_cancelled_die_code_comes_back_only_as_the_linked_reissue_row() -> None:
+    """DEC-008 amendment 2026-12-08 (REV-0335), migration 0035: a cancelled code is never repeated by a plain
+    insert; the explicit re-issue is a RESERVED row of the same code, die and key, with a reason, once."""
+    maker, approver = _users(2)
+    ptype = f2.product_type(f2.free_type_segment())
+    prod = f2.product(ptype, "0043")
+    rule = _active_rule(maker, approver, ptype)
+    d, other = f.die(maker), f.die(maker)
+    old = _sys_code(rule, prod, approver, die=d)
+    DieCode.objects.filter(pk=old.pk).update(status="CANCELLED", cancel_reason="synthetic cancel")
+    same = {"die": d, "name_key": old.name_key}
+    with refused("uq_engineering_die_code_ns_code"):  # never automatic: no link, no re-issue
+        _sys_code(rule, prod, approver, **same)
+    with refused("ck_engineering_die_code_reissue"):  # the reason is mandatory
+        _sys_code(rule, prod, approver, reissue_of=old, **same)
+    with refused("ck_engineering_die_code_reissue_of"):  # same die only
+        _sys_code(rule, prod, approver, die=other, name_key=old.name_key, reissue_of=old, reissue_reason="r")
+    with refused("ck_engineering_die_code_reissue_of"):  # same code only
+        _sys_code(rule, prod, approver, seq_segment="02", reissue_of=old, reissue_reason="r", **same)
+    new = _sys_code(rule, prod, approver, reissue_of=old, reissue_reason="synthetic reissue", **same)
+    assert new.code == old.code and new.pk != old.pk
+    with refused("uq_engineering_die_code_ns_code"):  # one live row per code
+        _sys_code(rule, prod, approver, name_key="syn-other", die=other)
+    with refused("immutable_column"):
+        DieCode.objects.filter(pk=new.pk).update(reissue_reason="edited")
+    DieCode.objects.filter(pk=new.pk).update(status="CANCELLED", cancel_reason="synthetic cancel 2")
+    with refused("reissue_of_id"):  # one re-issue per cancelled row
+        _sys_code(rule, prod, approver, reissue_of=old, reissue_reason="again", **same)
+    again = _sys_code(rule, prod, approver, reissue_of=new, reissue_reason="from the latest", **same)
+    assert again.code == old.code
+    with refused("terminal"):
+        DieCode.objects.filter(pk=old.pk).update(status="RESERVED")
+
+
 def test_legacy_codes_keep_their_exception_and_are_never_corrected() -> None:
     (u,) = _users(1)
     batch, row = f2.staging("SyntheticTracker")

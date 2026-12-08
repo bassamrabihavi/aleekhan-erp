@@ -1,4 +1,4 @@
-"""PHASE_03 / 03.2-03.3 migrations 0030-0034: reverse to 0029 (the reviewed PHASE_02 head) and forward again
+"""PHASE_03 / 03.2-03.4 migrations 0030-0035: reverse to 0029 (the reviewed PHASE_02 head) and forward again
 on
 the test database. Reverse leaves no PHASE_03 table, function, source, permission or role and puts the matrix
 back to v2.2 with the 0022 guard bodies; forward restores a schema identical to the one before (snapshot of
@@ -125,7 +125,7 @@ def _function_source(name: str) -> str:
 
 def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix() -> None:
     leaf = _leaf()
-    assert leaf == (APP, "0034_phase03_engine_numbers")
+    assert leaf == (APP, "0035_dec008_die_code_reissue")
     _drop_synthetic_new_kind_counters()
     schema_before, matrix_before = _snapshot(), _matrix()
     try:
@@ -178,6 +178,54 @@ def test_0034_widens_the_counter_kinds_and_reverses_cleanly() -> None:
         _migrate((APP, "0033_dec062_matrix_v30"))
         kinds = _counter_kinds()
         assert "'change_request'" in kinds and "eng_change" not in kinds and "fab_request" not in kinds
+        _migrate(leaf)
+        assert _snapshot() == schema_before
+    finally:
+        _migrate(leaf)
+
+
+def _die_code_constraints() -> dict[str, str]:
+    """Constraint definitions and (partial unique) index definitions of ``engineering_die_code``."""
+    out = dict(
+        _rows(
+            "SELECT c.conname, pg_get_constraintdef(c.oid) FROM pg_constraint c "
+            "JOIN pg_class t ON t.oid = c.conrelid WHERE t.relname = 'engineering_die_code'"
+        )
+    )
+    out.update(_rows("SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'engineering_die_code'"))
+    return out
+
+
+def test_0035_reissue_columns_guard_and_reverse() -> None:
+    """03.4 / DEC-008 amendment (REV-0335): re-issue link + reason, conditional code uniqueness, the guard
+    extension and the immutable trigger; reverse restores the 0031 guard body and the unconditional unique."""
+    leaf = _leaf()
+    _drop_synthetic_new_kind_counters()
+    schema_before = _snapshot()
+    cons = _die_code_constraints()
+    assert (
+        "WHERE" in cons["uq_engineering_die_code_ns_code"]
+        and "CANCELLED" in cons["uq_engineering_die_code_ns_code"]
+    )
+    assert "ck_engineering_die_code_reissue" in cons
+    assert "reissue_of_id" in _function_source("engineering_die_code_guard")
+    try:
+        _migrate((APP, "0034_phase03_engine_numbers"))
+        cons = _die_code_constraints()
+        assert "WHERE" not in cons["uq_engineering_die_code_ns_code"]
+        assert "ck_engineering_die_code_reissue" not in cons
+        src = _function_source("engineering_die_code_guard")
+        assert "reissue_of_id" not in src and "ck_engineering_die_code_die_set_once" in src
+        cols = {
+            r[0]
+            for r in _rows(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = 'engineering_die_code'"
+            )
+        }
+        assert not cols & {"reissue_of_id", "reissue_reason"}
+        assert not _rows(
+            "SELECT 1 FROM pg_trigger WHERE tgname = 'trg_engineering_die_code_b_immutable_reissue'"
+        )
         _migrate(leaf)
         assert _snapshot() == schema_before
     finally:
