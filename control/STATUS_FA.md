@@ -1,15 +1,15 @@
-# وضعیت پروژه عالیخان — ۱۶ آذر ۱۴۰۵
+# وضعیت پروژه عالیخان — ۱۷ آذر ۱۴۰۵
 
 > تاریخ‌ها برآورد برنامه‌ریزی‌اند، نه تعهد. با هر گام قبول‌شده، ضریب سرعت واقعی جایگزین فرض می‌شود.
 
 ## خلاصه
 
 - **فاز فعال:** PHASE_03 تیغه، کلیشه، مقر، لیویس و بسته فنی (فعال)
-- **گام جاری:** 03.3 Domain Engine (در صف)
-- **پیشرفت:** 26/120 گام قبول‌شده
+- **گام جاری:** 03.4 Backend/API (در صف)
+- **پیشرفت:** 27/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
 - **تصمیم P0 باز (کل پروژه):** 13
-- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۲۶ بهمن ۱۴۰۵ · مبنا **۲۵ اسفند ۱۴۰۵** · بدبینانه ۱۷ اردیبهشت ۱۴۰۶
+- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۲۵ بهمن ۱۴۰۵ · مبنا **۲۴ اسفند ۱۴۰۵** · بدبینانه ۱۵ اردیبهشت ۱۴۰۶
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
 ## آماده تست
@@ -95,21 +95,27 @@ flowchart LR
 | PHASE_00 | تثبیت قراردادهای مبنا و راه‌اندازی مخزن امن | — | پذیرفته‌شده | 8/8 | 2 | ۱۴۰۵/۰۸/۱۲ | ۱۴۰۵/۰۸/۱۳ |
 | PHASE_01 | هسته سازمانی، امنیت، اسناد و گردش کار | 00 | پذیرفته‌شده | 8/8 | 3 | ۱۴۰۵/۰۸/۱۳ | ۱۴۰۵/۰۸/۲۰ |
 | PHASE_02 | مشتری، محصول، استایل، ثبت سفارش و سریال | 01 | پذیرفته‌شده | 8/8 | 3 | ۱۴۰۵/۰۸/۲۰ | ۱۴۰۵/۰۹/۱۲ |
-| PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | فعال | 2/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۷ |
-| PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۰۹/۲۷ | ۱۴۰۵/۱۰/۱۲ |
-| PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۲ | ۱۴۰۵/۱۰/۲۷ |
-| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۲ | ۱۴۰۵/۱۰/۲۷ |
-| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۲۷ | ۱۴۰۵/۱۱/۱۵ |
-| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۵ | ۱۴۰۵/۱۱/۲۶ |
-| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۱/۲۶ | ۱۴۰۵/۱۲/۰۳ |
-| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۰۳ | ۱۴۰۵/۱۲/۱۴ |
-| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۵ | ۱۴۰۵/۱۱/۲۶ |
-| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۱۴ | ۱۴۰۵/۱۲/۲۵ |
-| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۲۵ | ۱۴۰۶/۰۱/۱۱ |
-| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۶/۰۱/۱۱ | ۱۴۰۶/۰۱/۲۶ |
+| PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | فعال | 3/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۶ |
+| PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۰۹/۲۶ | ۱۴۰۵/۱۰/۱۱ |
+| PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۱ | ۱۴۰۵/۱۰/۲۶ |
+| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۱ | ۱۴۰۵/۱۰/۲۶ |
+| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۲۶ | ۱۴۰۵/۱۱/۱۴ |
+| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۴ | ۱۴۰۵/۱۱/۲۵ |
+| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۱/۲۵ | ۱۴۰۵/۱۲/۰۲ |
+| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۰۲ | ۱۴۰۵/۱۲/۱۳ |
+| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۴ | ۱۴۰۵/۱۱/۲۵ |
+| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۱۳ | ۱۴۰۵/۱۲/۲۴ |
+| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۲۴ | ۱۴۰۶/۰۱/۱۰ |
+| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۶/۰۱/۱۰ | ۱۴۰۶/۰۱/۲۵ |
 
 ## آخرین رویدادها
 
+- `2026-12-08T10:17:39+00:00` step phase=PHASE_03 step=03.3 state=PASS
+- `2026-12-08T08:01:50+00:00` step phase=PHASE_03 step=03.3 state=IN_REVIEW commit=24746aa
+- `2026-12-08T08:01:50+00:00` step phase=PHASE_03 step=03.3 state=IN_PROGRESS
+- `2026-12-08T07:25:19+00:00` step phase=PHASE_03 step=03.3 state=REWORK
+- `2026-12-08T07:11:15+00:00` step phase=PHASE_03 step=03.3 state=IN_REVIEW commit=d33fb26
+- `2026-12-08T03:54:47+00:00` step phase=PHASE_03 step=03.3 state=IN_PROGRESS
 - `2026-12-07T19:48:26+00:00` step phase=PHASE_03 step=03.2 state=PASS
 - `2026-12-07T19:35:29+00:00` step phase=PHASE_03 step=03.2 state=IN_REVIEW commit=ab40ec3
 - `2026-12-07T16:37:26+00:00` step phase=PHASE_03 step=03.2 state=IN_PROGRESS
@@ -119,9 +125,3 @@ flowchart LR
 - `2026-12-07T16:02:12+00:00` decision id=DEC-029 status=APPROVED by=بسام ربیهاوی note=Option A without maker-checker: file registered with hash; an authorised engineering user explicitly marks it CURRENT_APPROVED per (style revision, purpose), registrant may approve own file; previous becomes SUPERSEDED in same transaction; filename tokens only a displayed hint; never newest-mtime
 - `2026-12-07T15:55:55+00:00` decision id=DEC-009 status=APPROVED by=بسام ربیهاوی note=Option A: import all rows; same code with different dims/brand -> DISPUTED variants + one conflict item; disputed code blocked from packages and fabrication requests until engineering resolves; if both physical cliches exist engineering assigns a new distinct code to the second; ACTIVE cliche codes unique going forward
 - `2026-12-07T15:51:08+00:00` decision id=DEC-008 status=APPROVED by=بسام ربیهاوی note=Option B: formalise the live tracker formula rule (P + T(product type) + product(4) + 01 wood/02 metal + per-product seq(2)) after a golden test on the real formula-built codes; system proposes+reserves, engineering confirms after Rahkaran creation; legacy non-conforming codes imported as LEGACY_EXCEPTION, never auto-corrected; product-type->T table to be supplied by engineering, no proposal for unmapped types
-- `2026-12-07T15:47:50+00:00` decision id=DEC-007 status=APPROVED by=بسام ربیهاوی note=Option C hybrid: new dies registered only in the system (page 8 code, page 10 supply) from go-live; legacy tracker Sheet1+Sheet3 imported as evidence with provenance and matched one by one with engineering confirmation; Excel kept read-only for history
-- `2026-12-03T03:13:47+00:00` step phase=PHASE_03 step=03.1 state=PASS note=advisory PASS; REV-0311..0314 fixed
-- `2026-12-03T03:13:38+00:00` decision_added id=DEC-067 status=OPEN
-- `2026-12-03T03:13:37+00:00` decision_added id=DEC-066 status=OPEN
-- `2026-12-03T03:13:37+00:00` decision_added id=DEC-065 status=OPEN
-- `2026-12-03T03:13:37+00:00` decision_added id=DEC-064 status=OPEN
