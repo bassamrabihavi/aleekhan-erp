@@ -578,6 +578,10 @@ EXTRACTED / NEEDS_INFO -> TRIAGED / NEEDS_INFO / REJECTED (`engineering.die_cand
 LINKED_TO_TRACKER (registered, DEC-007 C); CODE_PENDING / ERP_MATCHED / ENGINEERING_APPROVED / TOOL_READY mirror the
 die (code reserved / confirmed, revision approved, fit confirmed). Die code RESERVED only by
 `engineering.die_code.issue` under an ACTIVE rule; CONFIRMED by another holder of the same permission (SoD).
+Sequence (REV-0332, live `Sheet3` formula): 1 + earlier first occurrences of the same product number (any T, any
+material; a count, not max + 1); first occurrence per (product, material, name) for issued codes and per (product,
+name) for imported legacy codes; a (product number, material, name) already in the register is never re-issued
+(`DIE_CODE_IN_REGISTRY`); issues for one product number are serialised by an advisory lock.
 Revisions: SUBMITTED -> APPROVED by `<kind>.approve` (not the maker); the previous APPROVED -> SUPERSEDED in the same
 transaction; a stale parent is refused (`STALE_PARENT`). Cliche conflict OPEN -> RESOLVED only with
 KEEP_AS_SEPARATE (DEC-009 A); other resolutions and DISMISSED are `RULE_NOT_APPROVED`. ECR APPROVED -> IMPLEMENTED

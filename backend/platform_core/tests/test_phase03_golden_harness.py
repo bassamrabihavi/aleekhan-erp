@@ -18,12 +18,13 @@ An encrypted workbook is decrypted in memory with ``ALEEKHAN_SRC_PASSWORD`` (nev
 
 Checks:
 
-1. **DEC-008 replay** (``diecode.replay``) of the code register in row order, for BOTH sequence scopes
-   (``PRODUCT`` / ``PRODUCT_MATERIAL``, an open technical question of the source facts A.4 vs A.6): the
-   number of
-   formula-built rows (live ``Sheet3!M`` formula) the engine reproduces. The test passes when at least one
-   scope reproduces every *checkable* formula row (that scope is the one a rule revision may be activated
-   with); otherwise it fails with counts and row indexes only. The prefix P comes from
+1. **DEC-008 replay** (``diecode.replay``) of the code register in row order under the live formula
+   (REV-0332: first occurrences per product number; formula rows keyed (product, material, name), static
+   legacy rows keyed (product, name); reuse takes the first row's sequence): the number of formula-built rows
+   (live ``Sheet3!M`` formula) the engine reproduces. The occurrence key compares names and materials as Excel
+   does (exact text, case-insensitive: ``excel_key``); the engine's normalised name key is replayed too and
+   reported for information only. The test passes when the ``excel_key`` replay reproduces every *checkable*
+   formula row; otherwise it fails with counts and row indexes only. The prefix P comes from
    ``ALEEKHAN_DIE_CODE_PREFIX`` when set, else the most frequent prefix of the formula rows (reported as
    ``prefix_source``). REV-0331: under DEC-008 the product-type -> T table is supplied by engineering, so the
    replay does not depend on the sheet's own ``Q``/``R`` lookup: T comes from that lookup when it has the
@@ -141,6 +142,15 @@ def _material(value: Any) -> str:
     return ""
 
 
+def _excel_text(value: Any) -> str:
+    """A cell as Excel's COUNTIFS / MATCH compare it: the text as is, case-insensitive (no other folding)."""
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return str(value).casefold()
+
+
 # ------------------------------------------------------------------------------------------- tracker
 def _tracker_rows() -> Iterator[tuple[int, dict[str, Any]]]:
     path = _file("ALEEKHAN_DIE_TRACKER_FILE", TRACKER_DEFAULT)
@@ -213,6 +223,7 @@ def test_dec008_replay_of_the_tracker_code_register() -> None:
             {
                 "product": product,
                 "material": _material(v[c["material"]]),
+                "material_key": _excel_text(v[c["material"]]),
                 "name": str(v[c["name"]] or ""),
                 "t": t,
                 "code": code,
@@ -226,12 +237,21 @@ def test_dec008_replay_of_the_tracker_code_register() -> None:
         common = Counter(code[:4] for code in formula_codes).most_common(1)
         prefix, prefix_source = (common[0][0] if common else ""), "derived"
     tracker = [
-        diecode.TrackerRow(prefix, x["t"], x["product"], x["material"], x["name"], x["code"], x["formula"])
+        diecode.TrackerRow(
+            prefix,
+            x["t"],
+            x["product"],
+            x["material"],
+            x["name"],
+            x["code"],
+            x["formula"],
+            material_key=x["material_key"],
+        )
         for x in raw
     ]
     results = {
-        scope: diecode.replay(tracker, scope)
-        for scope in (diecode.SCOPE_PRODUCT, diecode.SCOPE_PRODUCT_MATERIAL)
+        "excel_key": diecode.replay(tracker, key_fn=_excel_text),
+        "normalised_key_info": diecode.replay(tracker),
     }
     skip_reasons: Counter[str] = Counter()
     for x in raw:
@@ -241,12 +261,12 @@ def test_dec008_replay_of_the_tracker_code_register() -> None:
             skip_reasons["no_t"] += 1
         elif x["material"] not in diecode.MATERIAL_SEGMENT:
             skip_reasons["material_unknown"] += 1
-        elif not dxf_parse.normalise_name(x["name"]):
+        elif not _excel_text(x["name"]):
             skip_reasons["no_name"] += 1
         elif not (len(x["product"]) == 4 and x["product"].isdigit()):
             skip_reasons["product_not_4_digits"] += 1
-    checkable = {s: r.formula_rows - len(r.skipped_indexes) for s, r in results.items()}
-    reproduced = {s: checkable[s] > 0 and r.formula_matched == checkable[s] for s, r in results.items()}
+    checkable = {s: r.checkable for s, r in results.items()}
+    reproduced = {s: r.reproduces_all_checkable for s, r in results.items()}
     _report(
         "tracker",
         {
@@ -273,8 +293,7 @@ def test_dec008_replay_of_the_tracker_code_register() -> None:
     )
     assert any(r.formula_rows > 0 for r in results.values()), "no formula-built row found in Sheet3"
     assert any(checkable.values()), "no checkable formula row (every formula row was skipped)"
-    complete = [s for s, ok in reproduced.items() if ok]
-    assert complete, {s: {**r.summary(), "checkable": checkable[s]} for s, r in results.items()}
+    assert reproduced["excel_key"], {s: r.summary() for s, r in results.items()}
 
 
 # --------------------------------------------------------------------------------------------- cliche

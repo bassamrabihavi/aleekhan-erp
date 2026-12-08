@@ -417,12 +417,59 @@ def test_die_code_unmapped_type_is_refused(eng: dict[str, Who]) -> None:
     )
 
 
+def test_die_code_sequence_spans_product_types_and_counts_legacy_rows(eng: dict[str, Who]) -> None:
+    """REV-0332: the live formula counts first occurrences per product NUMBER (any T, any material); an
+    imported legacy code is a first occurrence; a key already in the register is never issued again."""
+    from platform_core.devtools.phase02_factories import staging
+
+    engo, enga, enga2 = eng["engo"], eng["enga"], eng["enga2"]
+    t1, t2 = product_type(), product_type()
+    rule = die_codes.create_rule_revision(
+        enga.caller,
+        prefix_segment=f3.SYN_PREFIX,
+        seq_scope="PRODUCT",
+        type_segments={t1.pk: "07", t2.pk: "08"},
+        source_workbook_sha256=f3.SHA,
+    )
+    rows = [
+        diecode.TrackerRow(f3.SYN_PREFIX, "07", "0001", "WOOD", "a", f"{f3.SYN_PREFIX}07000101" + "01", True)
+    ]
+    rule, _res = die_codes.record_golden_run(
+        enga.caller, rule.pk, rows=rows, expected_version=rule.row_version
+    )
+    die_codes.activate_rule_revision(enga2.caller, rule.pk, expected_version=rule.row_version)
+    batch, row = staging("Sheet3")
+    legacy_code = f"{f3.SYN_PREFIX}07003101" + "09"
+    DieCode.objects.create(
+        code=legacy_code,
+        provenance_kind="LEG",
+        import_batch=batch,
+        staging_row=row,
+        status="LEGACY",
+        source_raw_value=legacy_code,
+        created_by=enga.user,
+    )
+    p1, p2 = product(t1, "0031"), product(t2, "0031")
+    d1 = f3.die(engo.user, die_name="تیغه ایکس", product=p1)
+    d2 = f3.die(engo.user, die_name="تیغه ایگرگ", product=p2, material="METAL")
+    d3 = f3.die(engo.user, die_name="تیغه ایکس", product=p2)  # same (number, material, name) as d1
+    c1 = die_codes.issue_die_code(enga.caller, d1.pk, idempotency_key=uuid.uuid4())[0]
+    assert c1.code == f"{f3.SYN_PREFIX}07003101" + "02"  # 1 legacy first above -> 02 (a count, not 09 + 1)
+    c2 = die_codes.issue_die_code(enga.caller, d2.pk, idempotency_key=uuid.uuid4())[0]
+    assert c2.code == f"{f3.SYN_PREFIX}08003102" + "03"  # another T, same product number: the count goes on
+    refused(
+        lambda: die_codes.issue_die_code(enga.caller, d3.pk, idempotency_key=uuid.uuid4()),
+        "STATE_TRANSITION_NOT_ALLOWED",
+        Reason.DIE_CODE_IN_REGISTRY,
+    )
+
+
 def test_golden_incomplete_blocks_activation(eng: dict[str, Who]) -> None:
     t = product_type()
     rule = die_codes.create_rule_revision(
         eng["enga"].caller,
         prefix_segment=f3.SYN_PREFIX,
-        seq_scope="PRODUCT_MATERIAL",
+        seq_scope="PRODUCT",
         type_segments={t.pk: "05"},
         source_workbook_sha256=f3.SHA,
     )

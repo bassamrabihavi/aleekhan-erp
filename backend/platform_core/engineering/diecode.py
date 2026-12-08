@@ -7,25 +7,26 @@ Rule (DECISION_LOG 2026-12-07, live formula ``Sheet3!M``, PHASE_03_SOURCE_FACTS 
     code = P (4) + T (2, product type) + product number (4) + material (01 wood / 02 metal) + sequence (2)
 
 * Every segment is **text** with its leading zeros; integers are refused, never padded.
-* The sequence of a new (product, die name, material) = the number of distinct die names already used in the
-  sequence scope + 1, two digits, 01..99; the same (product, die name, material) reuses its code.
+* The sequence follows the live ``Sheet3`` formula (REV-0332, read from the formulas by the orchestrator):
+  the sequence of a **new** (product, material, die name) = 1 + the number of earlier *first occurrences* of
+  the same **product number** (column C only: not T, not the material); the same (product, material, die
+  name) reuses the sequence of its first row. It is a count, not ``max + 1`` (legacy gaps do not matter).
+  A first occurrence is a row whose key had not appeared above it: the key is (product, material, name) on
+  formula-built / engine-issued rows and (product, name) on static legacy rows (their ``COUNTIFS`` ignores the
+  material). Two digits, 01..99; above 99 the issue is refused (``DIE_CODE_SEQUENCE_EXHAUSTED``).
 * The literal prefix P and the product-type -> T table are server data (``DieCodeRuleRevision`` /
   ``DieCodeTypeSegment``); they are never in Git. Tests use the synthetic prefix ``9999`` and ``9x`` types.
 
-Sequence scope (open technical question for the golden run, not a business choice): the source facts
-describe the
-count both "per product" (A.4) and as "(T, product, type) groups" (A.6). The two readings are the two
-implemented
-specs below; a rule revision names one of them in ``rule_spec`` and can only be activated after the golden run
-reproduces **every** formula-built code of the tracker under that spec (DEC-008 activation, DB CHECK
-``ck_engineering_die_rule_activation``). A spec this engine does not implement is refused at issue time
-(``RULE_SPEC_NOT_IMPLEMENTED``, DEC-008).
+A rule revision stores :func:`rule_spec` and can only be activated after the golden run reproduces **every**
+formula-built code of the tracker (DEC-008 activation, DB CHECK ``ck_engineering_die_rule_activation``). A
+spec this engine does not implement (including the superseded spec_version 1 readings) is refused at issue
+time (``RULE_SPEC_NOT_IMPLEMENTED``, DEC-008).
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any, Final
@@ -36,8 +37,7 @@ from .refusals import Reason, refuse
 DECISION: Final = "DEC-008"
 MATERIAL_SEGMENT: Final[Mapping[str, str]] = MappingProxyType({"WOOD": "01", "METAL": "02"})
 SEGMENT_MATERIAL: Final[Mapping[str, str]] = MappingProxyType({v: k for k, v in MATERIAL_SEGMENT.items()})
-SCOPE_PRODUCT: Final = "PRODUCT"
-SCOPE_PRODUCT_MATERIAL: Final = "PRODUCT_MATERIAL"
+SCOPE_PRODUCT: Final = "PRODUCT"  # the only sequence scope: the product number (REV-0332)
 MAX_SEQ: Final = 99
 _D2: Final = re.compile(r"[0-9]{2}")
 _D4: Final = re.compile(r"[0-9]{4}")
@@ -46,21 +46,26 @@ _D14: Final = re.compile(r"[0-9]{14}")
 
 def rule_spec(seq_scope: str) -> dict[str, Any]:
     """The ``rule_spec`` JSON of a DEC-008 B rule revision with the given sequence scope."""
-    if seq_scope not in (SCOPE_PRODUCT, SCOPE_PRODUCT_MATERIAL):
-        refuse(Reason.INVALID, field="seq_scope")
+    if seq_scope != SCOPE_PRODUCT:
+        refuse(Reason.INVALID, field="seq_scope", detail="the live rule counts per product number only")
     return {
         "decision": DECISION,
         "option": "B",
         "layout": ["PREFIX4", "TYPE2", "PRODUCT4", "MATERIAL2", "SEQ2"],
         "material_segments": dict(MATERIAL_SEGMENT),
-        "seq": "DISTINCT_NAMES_IN_SCOPE_PLUS_1",
+        "seq": "FIRST_OCCURRENCES_IN_SCOPE_PLUS_1",
         "seq_scope": seq_scope,
-        "reuse_key": ["product", "material", "name_key"],
-        "spec_version": 1,
+        "scope_key": ["product_no"],
+        "first_occurrence_key": {
+            "issued": ["product_no", "material", "name_key"],
+            "legacy": ["product_no", "name_key"],
+        },
+        "reuse_key": ["product_no", "material", "name_key"],
+        "spec_version": 2,
     }
 
 
-IMPLEMENTED_SPECS: Final = (rule_spec(SCOPE_PRODUCT), rule_spec(SCOPE_PRODUCT_MATERIAL))
+IMPLEMENTED_SPECS: Final = (rule_spec(SCOPE_PRODUCT),)
 
 
 def spec_scope(spec: Mapping[str, Any]) -> str:
@@ -147,36 +152,46 @@ def name_key(name: str) -> str:
 
 @dataclass
 class SequenceState:
-    """What is already used: distinct names per scope and the sequence of every reuse key."""
+    """The live-formula state of one or more product numbers, fed in register order.
 
-    scope: str
-    names: dict[tuple[str, ...], list[str]] = field(default_factory=dict)  # scope key -> names in order
-    seq_of_key: dict[tuple[str, str, str], int] = field(default_factory=dict)  # (product, material, name)
+    ``firsts``   product -> number of first occurrences so far (the formula's ``SUMIFS(H, H, 1, C, Cn)``)
+    ``seen_pmk`` (product, material, name) keys seen (formula ``COUNTIFS(C, E, B)``)
+    ``seen_pk``  (product, name) keys seen (legacy ``COUNTIFS(C, E)``)
+    ``seq_of_key`` the sequence of the FIRST row of every (product, material, name) (formula ``MATCH`` on J);
+    ``None`` when that row's sequence is unknown (a legacy row without a readable code)."""
 
-    def scope_key(self, product: str, material: str) -> tuple[str, ...]:
-        return (product,) if self.scope == SCOPE_PRODUCT else (product, material)
+    scope: str = SCOPE_PRODUCT
+    firsts: dict[str, int] = field(default_factory=dict)
+    seen_pmk: set[tuple[str, str, str]] = field(default_factory=set)
+    seen_pk: set[tuple[str, str]] = field(default_factory=set)
+    seq_of_key: dict[tuple[str, str, str], int | None] = field(default_factory=dict)
 
-    def propose(self, product: str, material: str, key: str) -> tuple[int, bool]:
-        """``(seq, reused)`` for (product, material, name key) - pure, the state is not changed."""
-        reused = self.seq_of_key.get((product, material, key))
-        if reused is not None:
-            return reused, True
-        used = self.names.get(self.scope_key(product, material), [])
-        return len(set(used)) + 1, False
+    def propose(self, product: str, material: str, key: str) -> tuple[int | None, bool]:
+        """``(seq, reused)`` of a new formula-built / issued row - pure, the state is not changed."""
+        pmk = (product, material, key)
+        if pmk in self.seen_pmk:
+            return self.seq_of_key.get(pmk), True
+        return self.firsts.get(product, 0) + 1, False
 
-    def record(self, product: str, material: str, key: str, seq: int) -> None:
-        bucket = self.names.setdefault(self.scope_key(product, material), [])
-        if key not in bucket:
-            bucket.append(key)
-        self.seq_of_key.setdefault((product, material, key), seq)
+    def record(self, product: str, material: str, key: str, seq: int | None, *, legacy: bool = False) -> None:
+        """Feed one register row (after :meth:`propose` for a formula row). ``legacy`` = a static row whose
+        first occurrence is per (product, name)."""
+        pmk = (product, material, key)
+        first = (product, key) not in self.seen_pk if legacy else pmk not in self.seen_pmk
+        if first:
+            self.firsts[product] = self.firsts.get(product, 0) + 1
+        self.seen_pmk.add(pmk)
+        self.seen_pk.add((product, key))
+        self.seq_of_key.setdefault(pmk, seq)
 
 
-def state_from(scope: str, used: Iterable[tuple[str, str, str, int]]) -> SequenceState:
-    """``used`` = (product key, material, name key, seq) of the codes already in the registry, in issue
-    order."""
+def state_from(scope: str, used: Iterable[tuple[str, str, str, int | None, bool]]) -> SequenceState:
+    """``used`` = (product number, material, name key, seq, legacy) of the registry rows in register order."""
+    if scope != SCOPE_PRODUCT:
+        refuse(Reason.RULE_SPEC_NOT_IMPLEMENTED, field="rule_revision")
     state = SequenceState(scope)
-    for product, material, key, seq in used:
-        state.record(product, material, key, seq)
+    for product, material, key, seq, legacy in used:
+        state.record(product, material, key, seq, legacy=legacy)
     return state
 
 
@@ -191,7 +206,8 @@ class TrackerRow:
     material: str  # WOOD / METAL / '' (unknown)
     die_name: str
     code: str  # the cell value as text
-    formula_built: bool  # the row carries the live Sheet3!M formula
+    formula_built: bool  # the row carries the live Sheet3!M formula (else a static legacy row)
+    material_key: str = ""  # the raw material cell for the occurrence keys ('' = use ``material``)
 
 
 @dataclass(frozen=True)
@@ -201,13 +217,22 @@ class GoldenReplay:
     formula_rows: int
     formula_matched: int
     mismatch_indexes: tuple[int, ...]
-    skipped_indexes: tuple[int, ...]  # formula rows that cannot be checked (unmapped T, unknown material)
+    skipped_indexes: tuple[int, ...]  # formula rows that cannot be checked (no T, unknown material, no name)
 
     @property
     def complete(self) -> bool:
         return (
             self.formula_rows > 0 and self.formula_matched == self.formula_rows and not self.skipped_indexes
         )
+
+    @property
+    def checkable(self) -> int:
+        return self.formula_rows - len(self.skipped_indexes)
+
+    @property
+    def reproduces_all_checkable(self) -> bool:
+        """Golden evidence: every checkable formula row reproduced (activation needs :attr:`complete`)."""
+        return self.checkable > 0 and self.formula_matched == self.checkable
 
     def summary(self) -> dict[str, Any]:
         return {
@@ -218,41 +243,65 @@ class GoldenReplay:
             "not_reproduced": len(self.mismatch_indexes),
             "first_mismatch_indexes": list(self.mismatch_indexes[:20]),
             "skipped": len(self.skipped_indexes),
+            "checkable": self.checkable,
+            "reproduces_all_checkable": self.reproduces_all_checkable,
             "complete": self.complete,
         }
 
 
-def replay(rows: Iterable[TrackerRow], scope: str) -> GoldenReplay:
-    """Replay the register in row order: every formula-built row must equal the code the rule proposes from
-    the
-    rows above it. Every row (formula or pasted) then records its own name and sequence (history counts)."""
+def _legacy_seq(code: str) -> int | None:
+    """A static row's ``I`` = ``RIGHT(M, 2)``."""
+    tail = (code or "")[-2:]
+    return int(tail) if len(tail) == 2 and tail.isascii() and tail.isdigit() else None
+
+
+def replay(
+    rows: Iterable[TrackerRow],
+    scope: str = SCOPE_PRODUCT,
+    *,
+    key_fn: Callable[[str], str] = normalise_name,
+) -> GoldenReplay:
+    """Replay the register in row order under the live formula: every checkable formula-built row must equal
+    the code the rule proposes from the rows above it. Every row with a product (formula or static) feeds the
+    state; a static row's sequence is its own code's last two digits. ``key_fn`` turns a die name into the
+    occurrence key (the engine's :func:`normalise_name` by default)."""
+    if scope != SCOPE_PRODUCT:
+        refuse(Reason.RULE_SPEC_NOT_IMPLEMENTED, field="rule_revision")
     state = SequenceState(scope)
     total = formula = matched = 0
     mismatch: list[int] = []
     skipped: list[int] = []
     for i, row in enumerate(rows):
         total += 1
-        product = f"{row.type_segment}:{row.product_no}"
+        product = row.product_no or ""
+        if not product:
+            continue  # a blank row (no die): never a formula row, never in the state
         material = row.material
-        key = normalise_name(row.die_name)
+        mkey = row.material_key or material
+        key = key_fn(row.die_name)
+        if not row.formula_built:
+            state.record(product, mkey, key, _legacy_seq(row.code), legacy=True)
+            continue
+        formula += 1
+        seq, _reused = state.propose(product, mkey, key)
+        state.record(product, mkey, key, seq)
         checkable = bool(
-            row.type_segment and material in MATERIAL_SEGMENT and key and _D4.fullmatch(row.product_no or "")
+            _D2.fullmatch(row.type_segment or "")
+            and material in MATERIAL_SEGMENT
+            and key
+            and _D4.fullmatch(product)
+            and _D4.fullmatch(row.prefix or "")
         )
-        if row.formula_built:
-            formula += 1
-            if not checkable or not _D4.fullmatch(row.prefix or "") or not _D2.fullmatch(row.type_segment):
-                skipped.append(i)
-            else:
-                seq, _reused = state.propose(product, material, key)
-                expected = (
-                    row.prefix + row.type_segment + row.product_no + MATERIAL_SEGMENT[material] + f"{seq:02d}"
-                    if seq <= MAX_SEQ
-                    else ""
-                )
-                if expected and expected == row.code:
-                    matched += 1
-                else:
-                    mismatch.append(i)
-        if checkable and is_valid_die_code(row.code):
-            state.record(product, material, key, int(row.code[12:14]))
+        if not checkable:
+            skipped.append(i)
+            continue
+        expected = (
+            row.prefix + row.type_segment + product + MATERIAL_SEGMENT[material] + f"{seq:02d}"
+            if seq is not None and 1 <= seq <= MAX_SEQ
+            else ""
+        )
+        if expected and expected == row.code:
+            matched += 1
+        else:
+            mismatch.append(i)
     return GoldenReplay(scope, total, formula, matched, tuple(mismatch), tuple(skipped))

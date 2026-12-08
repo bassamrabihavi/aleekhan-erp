@@ -208,27 +208,71 @@ def test_unknown_rule_spec_is_rule_not_approved() -> None:
 _names = st.lists(st.sampled_from(["a", "b", "c", "d", "e"]), min_size=1, max_size=30)
 
 
-@given(_names, st.sampled_from(["PRODUCT", "PRODUCT_MATERIAL"]))
+def test_only_the_live_product_scope_is_a_rule_spec() -> None:
+    with pytest.raises(AleekhanError):
+        diecode.rule_spec("PRODUCT_MATERIAL")  # superseded reading (REV-0332)
+    spec = diecode.rule_spec("PRODUCT")
+    assert spec["spec_version"] == 2 and spec["seq"] == "FIRST_OCCURRENCES_IN_SCOPE_PLUS_1"
+    v1 = {**spec, "spec_version": 1, "seq": "DISTINCT_NAMES_IN_SCOPE_PLUS_1"}
+    with pytest.raises(RuleNotApproved):
+        diecode.spec_scope(v1)
+
+
+@given(_names)
 @settings(max_examples=200, deadline=None)
-def test_sequence_property_same_key_reuses_new_name_gets_next(names: list[str], scope: str) -> None:
-    """seq of a new name = distinct names in scope + 1; the same (product, material, name) reuses its seq."""
-    state = diecode.SequenceState(scope)
+def test_sequence_property_same_key_reuses_new_name_gets_next(names: list[str]) -> None:
+    """seq of a new key = first occurrences in the product + 1; the same (product, material, name) reuses."""
+    state = diecode.SequenceState()
     seen: dict[str, int] = {}
     for n in names:
-        seq, reused = state.propose("p1", "WOOD", n)
+        seq, reused = state.propose("0012", "WOOD", n)
         if n in seen:
             assert reused and seq == seen[n]
         else:
             assert not reused and seq == len(seen) + 1
             seen[n] = seq
-            state.record("p1", "WOOD", n, seq)
+        state.record("0012", "WOOD", n, seq)
     assert sorted(seen.values()) == list(range(1, len(seen) + 1))  # contiguous, no duplicate
 
 
-def test_scopes_differ_on_a_second_material() -> None:
-    used = [("p", "WOOD", "a", 1), ("p", "WOOD", "b", 2)]
-    assert diecode.state_from("PRODUCT", used).propose("p", "METAL", "c") == (3, False)
-    assert diecode.state_from("PRODUCT_MATERIAL", used).propose("p", "METAL", "c") == (1, False)
+def test_live_rule_counts_per_product_number_across_materials() -> None:
+    """The scope is the product number only: a second material continues the count (REV-0332)."""
+    used = [("0012", "WOOD", "a", 1, False), ("0012", "WOOD", "b", 2, False)]
+    state = diecode.state_from("PRODUCT", used)
+    assert state.propose("0012", "METAL", "a") == (3, False)  # same name, other material: a new key
+    assert state.propose("0012", "WOOD", "a") == (1, True)
+    assert state.propose("0099", "WOOD", "a") == (1, False)  # another product number starts at 01
+    with pytest.raises(RuleNotApproved):
+        diecode.state_from("PRODUCT_MATERIAL", used)
+
+
+def test_live_rule_is_a_count_not_max_plus_one() -> None:
+    """Legacy gaps do not matter: two legacy codes ...07 and ...31 make the next new name 03."""
+    used = [("0012", "WOOD", "a", 7, True), ("0012", "WOOD", "b", 31, True)]
+    assert diecode.state_from("PRODUCT", used).propose("0012", "WOOD", "c") == (3, False)
+
+
+def test_legacy_rows_count_a_first_occurrence_per_product_and_name() -> None:
+    """A static row's COUNTIFS ignores the material: the same name in a second material is not a new first."""
+    used = [
+        ("0012", "WOOD", "a", 1, True),
+        ("0012", "METAL", "a", 2, True),  # legacy: (product, name) already seen -> not counted
+        ("0012", "WOOD", "b", 3, True),
+    ]
+    state = diecode.state_from("PRODUCT", used)
+    assert state.propose("0012", "WOOD", "c") == (3, False)
+    assert state.propose("0012", "METAL", "a") == (2, True)  # reuse takes the I of the first row of the key
+    # the same rows as formula rows: the second material IS a first occurrence
+    formula = [(p, m, k, q, False) for p, m, k, q, _ in used]
+    assert diecode.state_from("PRODUCT", formula).propose("0012", "WOOD", "c") == (4, False)
+
+
+def test_reuse_takes_the_first_rows_sequence_and_unknown_stays_unknown() -> None:
+    state = diecode.SequenceState()
+    state.record("0012", "WOOD", "a", None, legacy=True)  # a legacy row without a readable code
+    state.record("0012", "WOOD", "a", 5, legacy=True)
+    assert state.propose("0012", "WOOD", "a") == (None, True)
+    assert state.propose("0012", "WOOD", "b") == (2, False)
 
 
 def _row(name: str, code: str, *, formula: bool = True, material: str = "WOOD") -> diecode.TrackerRow:
@@ -248,6 +292,23 @@ def test_golden_replay_counts_reproduced_formula_codes() -> None:
     assert r.mismatch_indexes == (3,) and not r.complete
     ok = diecode.replay(rows[:3], "PRODUCT")
     assert ok.complete and ok.summary()["not_reproduced"] == 0
+
+
+def test_golden_replay_follows_the_live_formula_with_legacy_rows() -> None:
+    rows = [
+        _row("a", "99990700120105", formula=False),  # legacy: I = 05, first (0012, a)
+        _row("a", "99990700120206", formula=False, material="METAL"),  # legacy: not a first (same name)
+        diecode.TrackerRow("9999", "07", "", "WOOD", "z", "", True),  # blank product row: ignored
+        _row("b", "99990700120102"),  # 1 first above -> 02
+        _row("a", "99990700120105"),  # reuse of the first (WOOD, a) row -> 05
+        _row("a", "99990700120206", material="METAL"),  # reuse of the legacy METAL row -> 06
+        _row("c", "99990700120203", material="METAL"),  # 2 firsts above -> 03
+        diecode.TrackerRow("9999", "", "0012", "WOOD", "d", "", True),  # no T: skipped, still counted
+        _row("e", "99990700120105"),  # 4 firsts above -> 05, the code says 05
+    ]
+    r = diecode.replay(rows)
+    assert (r.formula_rows, r.formula_matched, r.skipped_indexes, r.mismatch_indexes) == (6, 5, (7,), ())
+    assert r.reproduces_all_checkable and not r.complete and r.summary()["checkable"] == 5
 
 
 # ------------------------------------------------------------------------------------------ tracker rules

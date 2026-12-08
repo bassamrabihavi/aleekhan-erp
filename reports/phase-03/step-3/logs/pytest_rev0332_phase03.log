@@ -1,0 +1,5 @@
+........................................................................ [ 61%]
+..........................................sss                            [100%]
+=========================== short test summary info ===========================
+SKIPPED [3] platform_core\tests\test_phase03_golden_harness.py:73: ALEEKHAN_PRIVATE_DIR is not set: the PHASE_03 golden harness runs only where the private sources are
+114 passed, 3 skipped, 3210 deselected in 332.65s (0:05:32)

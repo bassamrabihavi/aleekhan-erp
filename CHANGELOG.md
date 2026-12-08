@@ -504,7 +504,9 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   - `diecode.py` (pure) + `die_codes.py`: DEC-008 B rule revisions (create, golden replay of the tracker register,
     activate by another user, retire) and the die-code issue (explicit `engineering.die_code.issue`, idempotent,
     reuse key -> one code, per-product advisory lock, never a duplicate), confirm (confirmer != issuer), cancel.
-    Two sequence scopes are implemented (PRODUCT / PRODUCT_MATERIAL); the golden run decides which one is activated.
+    The sequence follows the live tracker formula (REV-0332, spec_version 2): 1 + earlier first occurrences of the
+    product number (any T / material; a count, not max + 1); first occurrence per (product, material, name) for issued
+    codes and per (product, name) for imported legacy codes; reuse takes the first row's sequence.
   - `tools.py`: dies, cliches, jigs, skiving plans and their revisions (approve supersedes the previous one, which is
     never changed - ENG-03; ECR implemented on approval; skiving F label / thickness never converted - DEC-065).
   - `cliches.py`: conflict raise (DISPUTED variants + one item, ENG-04) and KEEP_AS_SEPARATE resolution (DEC-009 A);

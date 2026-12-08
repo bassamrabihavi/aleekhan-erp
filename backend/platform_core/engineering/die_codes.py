@@ -35,6 +35,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any, Final
 
 from django.db import connection
+from django.db.models import Q
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
@@ -267,30 +268,35 @@ def retire_rule_revision(
 
 
 # ---------------------------------------------------------------------------------------------- issue
-def _product_lock(product_id: uuid.UUID) -> None:
-    """Serialise every issue for one product (transaction-scoped advisory lock; released at commit)."""
+def _product_lock(product_no: str) -> None:
+    """Serialise every issue for one product NUMBER - the sequence scope of the live rule spans every product
+    type with that number (transaction-scoped advisory lock; released at commit)."""
     with connection.cursor() as cur:
-        cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [f"die_code:{product_id}"])
+        cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [f"die_code:{product_no}"])
 
 
-def _used(rule: DieCodeRuleRevision, t_seg: str, product: Product, material: str, scope: str) -> list[Any]:
-    """(product key, material, name key, seq) of every registry code of this product under the rule shape.
+def _used(product_no: str) -> list[tuple[str, str, str, int | None, bool]]:
+    """(product number, material, name key, seq, legacy) of every registry code of this product NUMBER (any
+    prefix, any T), in register order (REV-0332).
 
-    A code without a name key (legacy) counts as one distinct name per (material, seq); cancelled codes keep
-    their name (a cancelled code is never re-used)."""
-    stem = rule.prefix_segment + t_seg + product.product_no
-    out: list[tuple[str, str, str, int]] = []
+    An imported code (provenance IMP / LEG) is a static legacy row (first occurrence per (product, name)); an
+    engine-issued code (SYS) is a formula row (first occurrence per (product, material, name)). A legacy code
+    without a name key counts as its own name; cancelled codes stay in the register (never re-used)."""
+    out: list[tuple[str, str, str, int | None, bool]] = []
     rows = (
-        DieCode.objects.filter(code_namespace=DIE_CODE_NAMESPACE, code__startswith=stem)
+        DieCode.objects.filter(code_namespace=DIE_CODE_NAMESPACE)
+        .filter(
+            Q(product_segment=product_no)
+            | Q(product_segment__isnull=True, code__regex=rf"^.{{6}}{product_no}")
+        )
         .order_by("created_at", "id")
-        .values_list("code", "name_key", "material")
+        .values_list("code", "name_key", "material", "provenance_kind")
     )
-    for code, key, mat in rows:
+    for code, key, mat, provenance in rows:
         seg = code[10:12]
         row_material = mat or diecode.SEGMENT_MATERIAL.get(seg, f"SEG{seg}")
-        if scope == diecode.SCOPE_PRODUCT_MATERIAL and row_material != material:
-            continue
-        out.append((str(product.pk), row_material, key or f"#legacy:{seg}:{code[12:14]}", int(code[12:14])))
+        seq = int(code[12:14]) if diecode.is_valid_die_code(code) else None
+        out.append((product_no, row_material, key or f"#legacy:{code}", seq, provenance != "SYS"))
     return out
 
 
@@ -317,7 +323,7 @@ def issue_die_code(
         if d is None:
             raise NotFound()
         if d.product_id is not None:
-            _product_lock(d.product_id)
+            _product_lock(Product.objects.values_list("product_no", flat=True).get(pk=d.product_id))
         again = DieCode.objects.filter(issue_idempotency_key=key).first()
         if again is not None:  # a parallel request with the same key committed meanwhile
             if again.die_id != die_id:
@@ -367,8 +373,16 @@ def issue_die_code(
                 field="die_id",
                 detail=f"the reuse key already has code {reuse.code}",
             )
-        state = diecode.state_from(scope, _used(rule, seg, product, die.material, scope))
-        seq, _reused = state.propose(str(product.pk), die.material, name)
+        state = diecode.state_from(scope, _used(product.product_no))
+        seq, reused = state.propose(product.product_no, die.material, name)
+        if reused or seq is None:
+            # the (product number, material, name) key is already in the register (cancelled, or under another
+            # product type): the live formula would repeat that code - never a duplicate, never automatic
+            refuse(
+                Reason.DIE_CODE_IN_REGISTRY,
+                field="die_id",
+                detail="the (product number, material, die name) key already has a code in the register",
+            )
         parts = diecode.build_parts(rule.prefix_segment, seg, product.product_no, die.material, seq)
         if DieCode.objects.filter(code_namespace=DIE_CODE_NAMESPACE, code=parts.code).exists():
             refuse(
