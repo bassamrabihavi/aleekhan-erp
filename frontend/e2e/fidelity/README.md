@@ -132,6 +132,23 @@ with these differences (`source_note` of each spec says this):
 - **Structure image:** the region's 1440 box in the sheet, at every width (`mockupCrops` in `fidelity.spec.ts`).
 - The specs are generated from one table of measurements (sheet pixels) so that the three pages stay consistent;
   the numbers are in `source_note` terms, never mockup values.
+- **Amendment (03.5, orchestrator-authorised, `tools/p03_rescale.py`, run once).** The first version reused the
+  1440 fractions at 1180 and scaled the desktop picture to 768; that demanded controls about 14 px high at 768 (below
+  `FORM_TOL.buttonMinPx`) and text around half size. Now:
+  - 1180: content boxes keep the 1440 x / w; y / h x cw1440 / cw1180 = 1376 / 1116, so pixel heights equal those at
+    1440.
+  - 768: shell regions unchanged (the `page-29.json` copies). Content boxes follow the 390 stacked one-column layout
+    (the shared-shell rule for pages without a tablet mockup): x / w of 390, y / h x cw390 / cw768 = 390 / 704, so
+    pixel heights equal those at 390.
+  - cw is the built content width (`main#main`) by which content boxes are normalised in the shared shell:
+    1376 / 1116 / 704 / 390 at 1440 / 1180 / 768 / 390 (viewport minus the 64 px side menu at >= 601 px; no classic
+    scrollbar in the run). The structure image is unchanged (the 1440 sheet box at every width).
+
+**Page 08 overflow clamp (03.5, orchestrator-authorised, `tools/p03_rescale.py`).** At 768 and 390 the mockup's
+die-list / selected-die tables are wider than the screen, so their extracted boxes started left of the content area
+(x < 0, w > 1) and could never reach IoU 0.5. They are clamped to the content area: x' = max(0, x),
+w' = min(1, x + w) - x'. The structure crop of a rendered mockup region is its rectangle intersected with the
+viewport (`mockupCrops`); for every region inside the viewport this changes nothing.
 
 **Seed.** The fidelity seed adds synthetic PHASE_03 data through the 03.3 engine and the PHASE_03 builders: a generated
 three-shape DXF (ezdxf) registered and extracted, three dies plus one approved die with its revision, one fabrication

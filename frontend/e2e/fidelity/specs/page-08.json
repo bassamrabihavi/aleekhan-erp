@@ -5,7 +5,7 @@
   "route": "/engineering/dies",
   "ready_testid": "die-registry",
   "authored": "extracted",
-  "source_note": "Extracted by fidelity.spec.ts (FIDELITY_EXTRACT=1) from handoff/08_UI_AND_UX/DESIGN_CATALOG_52/07_08_die_extract_registry/index.html?page=registry rendered at 1440/1180/768/390 (Playwright, channel msedge). Region selectors: config.ts.",
+  "source_note": "Extracted by fidelity.spec.ts (FIDELITY_EXTRACT=1) from handoff/08_UI_AND_UX/DESIGN_CATALOG_52/07_08_die_extract_registry/index.html?page=registry rendered at 1440/1180/768/390 (Playwright, channel msedge). Region selectors: config.ts. AMENDED (03.5, orchestrator-authorised, tools/p03_rescale.py): at 768 and 390 the die-list / selected-die boxes of the mockup overflow the content area (the table is wider than the tablet / phone screen); they are clamped to it: x' = max(0, x), w' = min(1, x + w) - x'. The structure crop of a rendered mockup region is its rectangle intersected with the viewport (fidelity.spec.ts mockupCrops).",
   "mockup": {
     "html": "handoff/08_UI_AND_UX/DESIGN_CATALOG_52/07_08_die_extract_registry/index.html",
     "query": "?page=registry",
@@ -1054,9 +1054,9 @@
       "widths": {
         "390": {
           "box": {
-            "x": -1.1667,
+            "x": 0,
             "y": 1.1867,
-            "w": 2.1333,
+            "w": 0.9666,
             "h": 0.9712
           },
           "radius": 14,
@@ -1083,9 +1083,9 @@
         },
         "768": {
           "box": {
-            "x": -0.2091,
+            "x": 0,
             "y": 0.6711,
-            "w": 1.1835,
+            "w": 0.9744,
             "h": 0.5388
           },
           "radius": 14,
@@ -1189,9 +1189,9 @@
       "widths": {
         "390": {
           "box": {
-            "x": -1.1667,
+            "x": 0,
             "y": 2.1911,
-            "w": 2.1333,
+            "w": 0.9666,
             "h": 1.2887
           },
           "radius": 14,
@@ -1217,9 +1217,9 @@
         },
         "768": {
           "box": {
-            "x": -0.2091,
+            "x": 0,
             "y": 1.2284,
-            "w": 1.1835,
+            "w": 0.9744,
             "h": 0.6822
           },
           "radius": 14,

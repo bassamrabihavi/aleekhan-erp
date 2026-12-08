@@ -342,8 +342,12 @@ async function mockupCrops(browser: Browser, helper: Page, spec: PageSpec, w: Wi
     await page.close();
     png = shot.png;
     for (const r of spec.regions) {
-      const rect = shot.m.regions[r.id]?.px;
-      if (r.widths[key] && rect) reqs.push({ id: r.id, rect, grid: gridFor(rect) });
+      const px = shot.m.regions[r.id]?.px;
+      // a mockup element wider than the screen (page 08 tables at 768 / 390): crop its intersection with the
+      // viewport, like the clamped spec box (README "PHASE_03 pages"); a no-op for every region inside the viewport
+      const x0 = px ? Math.max(0, px.x) : 0;
+      const rect = px ? { ...px, x: x0, w: Math.min(w, px.x + px.w) - x0 } : undefined;
+      if (r.widths[key] && rect && rect.w > 0) reqs.push({ id: r.id, rect, grid: gridFor(rect) });
     }
   } else if (SHEET_FRAMES[spec.page]) {
     // PHASE_03 hand pages (README.md "PHASE_03 hand pages"): the region's 1440 box mapped into the contact sheet, at

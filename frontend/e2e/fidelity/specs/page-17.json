@@ -5,7 +5,7 @@
   "route": "/engineering/packages/{technical_package_id}",
   "ready_testid": "package-page",
   "authored": "hand",
-  "source_note": "HAND-AUTHORED (PHASE_03 / 03.5): 13_20_engineering_supply/index.html has no assets/ in the handoff, so it does not render; the employer approved the contact-sheet previews as the target (docs/ui/MOCKUP_SIGNOFF.md rows 13, 14, 17). Region boxes were read off contact_release_warehouse_supply.jpg by eye (page 17: top-left panel; one desktop render, 1440 CSS px wide, scaled to 918 sheet px; content area x 52..930, top y 193; boxes / content width), with the same template on 13, 14, 17. The right edge of 13 / 14 is hidden by an expanded side menu in the capture (sign-off row 13: a capture flaw, not a target); the hidden right edges follow the visible content padding of 17. 1180: the 1440 boxes (no laptop render, as pages 1 / 2). 768: shell regions copied unchanged from page-29.json at 768 (the catalogue's shared shell, DEC-061 amendment 2026-11-18, as pages 1 / 2); the body is the desktop picture scaled to the content width (no tablet render; an assumption). 390: shell regions from page-29.json at 390; the body is the 1440 sections stacked in one column in reading order (no phone render; an assumption, heights estimated). Labels are the visible headings / labels of the picture, never its numbers or demo rows; the hidden fourth KPI title of 13 / 14 and the hidden title of the visual panel are not required. FORM: counted off the same picture by eye (KPI cards with a big value, QA-gate bullets, styled buttons, the drawing slot as an image of 13 / 14 - an honest placeholder role=img when no real drawing exists); rows of records only need their form to exist (data_rows). STRUCTURE: the region's 1440 box in the sheet is its image at every width (config.ts SHEET_FRAMES). Style refs (radius 12, border 1, shadow) are estimates.",
+  "source_note": "HAND-AUTHORED (PHASE_03 / 03.5): 13_20_engineering_supply/index.html has no assets/ in the handoff, so it does not render; the employer approved the contact-sheet previews as the target (docs/ui/MOCKUP_SIGNOFF.md rows 13, 14, 17). Region boxes were read off contact_release_warehouse_supply.jpg by eye (page 17: top-left panel; one desktop render, 1440 CSS px wide, scaled to 918 sheet px; content area x 52..930, top y 193; boxes / content width), with the same template on 13, 14, 17. The right edge of 13 / 14 is hidden by an expanded side menu in the capture (sign-off row 13: a capture flaw, not a target); the hidden right edges follow the visible content padding of 17. 1180: the 1440 boxes (no laptop render, as pages 1 / 2). 768: shell regions copied unchanged from page-29.json at 768 (the catalogue's shared shell, DEC-061 amendment 2026-11-18, as pages 1 / 2); the body is the desktop picture scaled to the content width (no tablet render; an assumption). 390: shell regions from page-29.json at 390; the body is the 1440 sections stacked in one column in reading order (no phone render; an assumption, heights estimated). Labels are the visible headings / labels of the picture, never its numbers or demo rows; the hidden fourth KPI title of 13 / 14 and the hidden title of the visual panel are not required. FORM: counted off the same picture by eye (KPI cards with a big value, QA-gate bullets, styled buttons, the drawing slot as an image of 13 / 14 - an honest placeholder role=img when no real drawing exists); rows of records only need their form to exist (data_rows). STRUCTURE: the region's 1440 box in the sheet is its image at every width (config.ts SHEET_FRAMES). Style refs (radius 12, border 1, shadow) are estimates. AMENDED (03.5, orchestrator-authorised, tools/p03_rescale.py): 1180 content boxes keep the 1440 x / w with y / h x 1376/1116 (the same pixel heights as at 1440); 768 content boxes follow the 390 stacked one-column layout (x / w of 390, y / h x 390/704: the same pixel heights as at 390; shared-shell rule for pages without a tablet mockup); shell regions unchanged. cw = built content width (main#main) 1376 / 1116 / 704 / 390 at 1440 / 1180 / 768 / 390. STRUCTURE is unchanged (the 1440 sheet box at every width).",
   "mockup": {
     "files": [
       {
@@ -479,9 +479,9 @@
         "1180": {
           "box": {
             "x": 0.7153,
-            "y": 0.0194,
+            "y": 0.0239,
             "w": 0.2688,
-            "h": 0.0569
+            "h": 0.0702
           },
           "heading_px": 24,
           "form": {
@@ -491,10 +491,10 @@
         },
         "768": {
           "box": {
-            "x": 0.7153,
-            "y": 0.0194,
-            "w": 0.2688,
-            "h": 0.0569
+            "x": 0.033,
+            "y": 0.0166,
+            "w": 0.933,
+            "h": 0.1108
           },
           "heading_px": 24,
           "form": {
@@ -546,9 +546,9 @@
         "1180": {
           "box": {
             "x": 0.0148,
-            "y": 0.0399,
+            "y": 0.0492,
             "w": 0.2301,
-            "h": 0.0216
+            "h": 0.0266
           },
           "form": {
             "features": {
@@ -560,10 +560,10 @@
         },
         "768": {
           "box": {
-            "x": 0.0148,
-            "y": 0.0399,
-            "w": 0.2301,
-            "h": 0.0216
+            "x": 0.033,
+            "y": 0.1496,
+            "w": 0.933,
+            "h": 0.0609
           },
           "form": {
             "features": {
@@ -624,9 +624,9 @@
         "1180": {
           "box": {
             "x": 0.0695,
-            "y": 0.0797,
+            "y": 0.0983,
             "w": 0.9146,
-            "h": 0.0194
+            "h": 0.0239
           },
           "items": 8,
           "form": {
@@ -638,10 +638,10 @@
         },
         "768": {
           "box": {
-            "x": 0.0695,
-            "y": 0.0797,
-            "w": 0.9146,
-            "h": 0.0194
+            "x": 0.033,
+            "y": 0.2327,
+            "w": 0.933,
+            "h": 0.0609
           },
           "items": 8,
           "form": {
@@ -702,9 +702,9 @@
         "1180": {
           "box": {
             "x": 0.0148,
-            "y": 0.1162,
+            "y": 0.1433,
             "w": 0.9692,
-            "h": 0.0683
+            "h": 0.0842
           },
           "items": 4,
           "radius": 12,
@@ -720,10 +720,10 @@
         },
         "768": {
           "box": {
-            "x": 0.0148,
-            "y": 0.1162,
-            "w": 0.9692,
-            "h": 0.0683
+            "x": 0.033,
+            "y": 0.3158,
+            "w": 0.933,
+            "h": 0.3545
           },
           "items": 4,
           "radius": 12,
@@ -784,9 +784,9 @@
         "1180": {
           "box": {
             "x": 0.4875,
-            "y": 0.197,
+            "y": 0.2429,
             "w": 0.4966,
-            "h": 0.0364
+            "h": 0.0449
           },
           "form": {
             "features": {},
@@ -795,10 +795,10 @@
         },
         "768": {
           "box": {
-            "x": 0.4875,
-            "y": 0.197,
-            "w": 0.4966,
-            "h": 0.0364
+            "x": 0.033,
+            "y": 0.6925,
+            "w": 0.933,
+            "h": 0.3102
           },
           "form": {
             "features": {},
@@ -850,9 +850,9 @@
         "1180": {
           "box": {
             "x": 0.0148,
-            "y": 0.2449,
+            "y": 0.302,
             "w": 0.3052,
-            "h": 0.2665
+            "h": 0.3286
           },
           "radius": 12,
           "border": 1,
@@ -868,10 +868,10 @@
         },
         "768": {
           "box": {
-            "x": 0.0148,
-            "y": 0.2449,
-            "w": 0.3052,
-            "h": 0.2665
+            "x": 0.033,
+            "y": 1.0249,
+            "w": 0.933,
+            "h": 0.4653
           },
           "radius": 12,
           "border": 1,
@@ -941,9 +941,9 @@
         "1180": {
           "box": {
             "x": 0.3303,
-            "y": 0.2449,
+            "y": 0.302,
             "w": 0.6538,
-            "h": 0.2665
+            "h": 0.3286
           },
           "radius": 12,
           "border": 1,
@@ -957,10 +957,10 @@
         },
         "768": {
           "box": {
-            "x": 0.3303,
-            "y": 0.2449,
-            "w": 0.6538,
-            "h": 0.2665
+            "x": 0.033,
+            "y": 1.5124,
+            "w": 0.933,
+            "h": 0.5872
           },
           "radius": 12,
           "border": 1,
@@ -1027,9 +1027,9 @@
         "1180": {
           "box": {
             "x": 0.0148,
-            "y": 0.5228,
+            "y": 0.6446,
             "w": 0.9692,
-            "h": 0.3223
+            "h": 0.3974
           },
           "radius": 12,
           "border": 1,
@@ -1045,10 +1045,10 @@
         },
         "768": {
           "box": {
-            "x": 0.0148,
-            "y": 0.5228,
-            "w": 0.9692,
-            "h": 0.3223
+            "x": 0.033,
+            "y": 2.1217,
+            "w": 0.933,
+            "h": 0.6759
           },
           "radius": 12,
           "border": 1,
@@ -1113,9 +1113,9 @@
         "1180": {
           "box": {
             "x": 0.0148,
-            "y": 0.8588,
+            "y": 1.0589,
             "w": 0.4806,
-            "h": 0.0911
+            "h": 0.1123
           },
           "radius": 12,
           "border": 1,
@@ -1130,10 +1130,10 @@
         },
         "768": {
           "box": {
-            "x": 0.0148,
-            "y": 0.8588,
-            "w": 0.4806,
-            "h": 0.0911
+            "x": 0.033,
+            "y": 2.8197,
+            "w": 0.933,
+            "h": 0.2327
           },
           "radius": 12,
           "border": 1,
@@ -1199,9 +1199,9 @@
         "1180": {
           "box": {
             "x": 0.5046,
-            "y": 0.8588,
+            "y": 1.0589,
             "w": 0.4795,
-            "h": 0.0911
+            "h": 0.1123
           },
           "radius": 12,
           "border": 1,
@@ -1215,10 +1215,10 @@
         },
         "768": {
           "box": {
-            "x": 0.5046,
-            "y": 0.8588,
-            "w": 0.4795,
-            "h": 0.0911
+            "x": 0.033,
+            "y": 3.0746,
+            "w": 0.933,
+            "h": 0.2327
           },
           "radius": 12,
           "border": 1,
