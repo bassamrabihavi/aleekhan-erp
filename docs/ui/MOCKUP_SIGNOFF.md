@@ -13,6 +13,8 @@ Each page's design-catalogue mockup (`handoff/08_UI_AND_UX/DESIGN_CATALOG_52`) i
 | 13 | مدیریت مقر و جیگ | 13_20_engineering_supply/previews/contact_engineering.jpg (top-left; HTML assets missing in handoff) | PHASE_03 | APPROVED (تاییده) | G-1 applies; sidebar overlap in the image is a capture flaw, not a target | 2026-12-03 | بسام ربیهاوی |
 | 14 | نقشه و عملیات لیویس | 13_20_engineering_supply/previews/contact_engineering.jpg (top-right; HTML assets missing in handoff) | PHASE_03 | APPROVED (تاییده) | G-1 applies | 2026-12-03 | بسام ربیهاوی |
 | 17 | بسته فنی و آزادسازی مهندسی | 13_20_engineering_supply/previews/contact_release_warehouse_supply.jpg (top-left; HTML assets missing in handoff) | PHASE_03 | APPROVED (تایید) | G-1 applies; BOM/OPC rows show «در دست ساخت — فاز ۴» until PHASE_04 | 2026-12-03 | بسام ربیهاوی |
+| 5 | برگه تولید پویا PRD.Form | 05_06_prd_listgh/production_sheet.html (desktop.png) | PHASE_04 | APPROVED (تاییده) | G-1 applies; demo values are placeholders, real order/BOM data only | 2026-12-08 | بسام ربیهاوی |
+| 6 | فهرست قطعات برش listGH | 05_06_prd_listgh/production_sheet.html (listGH_desktop.png) | PHASE_04 | APPROVED (اوکیه تاییده) | G-1 applies; column order/titles from listGH; rows link to part, pattern, material and approved PHASE_03 die | 2026-12-08 | بسام ربیهاوی |
 
 ## Global amendments (apply to every page, also already-built PHASE_02 pages)
 - **G-1 (2026-12-03, employer):** table header and cell text and KPI/summary card titles and numbers are always centre-aligned. Page titles, explanatory paragraphs and form fields stay right-aligned (RTL). Overrides the mockups' alignment; the fidelity harness must check it.

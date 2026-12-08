@@ -1,0 +1,64 @@
+{
+  "phase": "PHASE_03",
+  "step": "03.4",
+  "commit_sha": "a93ae95",
+  "status": "COMPLETE",
+  "scope": [
+    "PHASE_03 REST API: 107 operations on 93 paths for pages 7-14 and 17, contract 0.10.0-draft",
+    "matrix v3.0 permissions, MFA step-up, SoD, If-Match/ETag, Idempotency-Key, pagination, request-id, rate limit, problem+json refusal codes",
+    "REV-0334/0339/0340 carried items; REV-0335 die-code re-issue (DEC-008 amendment 2026-12-08), migration 0035"
+  ],
+  "changes": [
+    "c90958d REV-0339 near-duplicate warning, REV-0340 casefold pinned",
+    "227804d api/phase03 package, openapi 0.10.0-draft, contract + flow tests",
+    "5658556 API_RUNTIME 17, ERROR_CODES, CHANGELOG",
+    "8c01dc0 implementer logs",
+    "a93ae95 REV-0335 reissue endpoint + migration 0035"
+  ],
+  "migrations": [
+    "0035_dec008_die_code_reissue"
+  ],
+  "test_evidence": [
+    {
+      "command": "pytest -q platform_core/tests --junitxml (orchestrator, private dir unset)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-4/logs/orchestrator/pytest_full.xml"
+    },
+    {
+      "command": "ALEEKHAN_PRIVATE_DIR=<private> pytest test_phase03_golden_harness.py",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-4/logs/orchestrator/pytest_golden_phase03.log"
+    },
+    {
+      "command": "ruff check; ruff format --check; mypy .; makemigrations --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-4/logs/orchestrator/lint_mypy.log"
+    },
+    {
+      "command": "scripts/db_roundtrip.sh (up, zero, up, schema diff)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-4/logs/orchestrator/roundtrip.log"
+    }
+  ],
+  "security_evidence": [
+    "every write checks matrix v3.0 permission, MFA for flagged actions and engine SoD; denied-role tests per operation",
+    "no API accepts golden rows or activates a die-code rule (REV-0334)",
+    "logs redacted with tools/redact_paths.py; junit hostname redacted"
+  ],
+  "decisions": [
+    "applies DEC-008 amendment 2026-12-08 (re-issue by engineering_approver), DEC-062 + amendment, DEC-063, DEC-067 marker"
+  ],
+  "risks": [
+    "similar-dies and die-counts read models may need SQL/indexes after the 03.6 import",
+    "near-duplicate check covers only codes with a stored name_key",
+    "rate limit tested on one PHASE_03 endpoint",
+    "no dedicated parallel re-issue race test (advisory lock + DB constraints)"
+  ],
+  "evidence_paths": [
+    "reports/phase-03/step-4/logs/",
+    "docs/api/openapi-draft.yaml",
+    "docs/api/API_RUNTIME.md"
+  ],
+  "rollback": "manage.py migrate platform_core 0034 (refused once a re-issue row exists), then revert a93ae95..c90958d.",
+  "review_request": "PASS"
+}
