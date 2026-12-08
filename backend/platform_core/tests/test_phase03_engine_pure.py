@@ -212,10 +212,52 @@ def test_only_the_live_product_scope_is_a_rule_spec() -> None:
     with pytest.raises(AleekhanError):
         diecode.rule_spec("PRODUCT_MATERIAL")  # superseded reading (REV-0332)
     spec = diecode.rule_spec("PRODUCT")
-    assert spec["spec_version"] == 2 and spec["seq"] == "FIRST_OCCURRENCES_IN_SCOPE_PLUS_1"
+    assert spec["spec_version"] == 3 and spec["seq"] == "FIRST_OCCURRENCES_IN_SCOPE_PLUS_1"
+    assert spec["name_key"] == "EXCEL_TEXT_CASEFOLD"
     v1 = {**spec, "spec_version": 1, "seq": "DISTINCT_NAMES_IN_SCOPE_PLUS_1"}
-    with pytest.raises(RuleNotApproved):
-        diecode.spec_scope(v1)
+    v2 = {k: v for k, v in spec.items() if k != "name_key"} | {"spec_version": 2}  # normalised-key reading
+    for old in (v1, v2):
+        with pytest.raises(RuleNotApproved):
+            diecode.spec_scope(old)
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("تيغه", "تیغه"),  # Arabic ي vs Persian ی
+        ("كف", "کف"),  # Arabic ك vs Persian ک
+        ("تیغه اول", "تیغه  اول"),  # an extra inner space
+        ("تیغه", "تیغه "),  # a trailing space
+        ("نیم‌فاصله", "نیم فاصله"),  # ZWNJ vs space
+    ],
+)
+def test_sequence_name_key_is_excel_text_no_folding(a: str, b: str) -> None:
+    """REV-0333: the sequence / reuse key compares names as the live COUNTIFS / MATCH do."""
+    assert diecode.name_key(a) != diecode.name_key(b)
+    assert dxf_parse.normalise_name(a) == dxf_parse.normalise_name(b)  # display / search folding only
+    state = diecode.SequenceState()
+    state.record("0012", "WOOD", diecode.name_key(a), 1)
+    assert state.propose("0012", "WOOD", diecode.name_key(b)) == (2, False)  # a new first occurrence
+
+
+def test_sequence_name_key_is_case_insensitive_and_refuses_blank_or_too_long() -> None:
+    assert diecode.name_key("Die-A") == diecode.name_key("die-a")
+    assert diecode.excel_name_key(12.0) == "12" and diecode.excel_name_key(None) == ""
+    for bad in ("", "   "):
+        with pytest.raises(AleekhanError):
+            diecode.name_key(bad)
+    with pytest.raises(AleekhanError):
+        diecode.name_key("x" * (diecode.NAME_KEY_MAX + 1))
+
+
+def test_golden_replay_keys_names_like_excel() -> None:
+    rows = [
+        diecode.TrackerRow("9999", "07", "0012", "WOOD", "تیغه", "99990700120101", True),
+        diecode.TrackerRow("9999", "07", "0012", "WOOD", "تيغه", "99990700120102", True),
+        diecode.TrackerRow("9999", "07", "0012", "WOOD", "تیغه", "99990700120101", True),  # reuse
+    ]
+    r = diecode.replay(rows)
+    assert (r.formula_matched, r.mismatch_indexes) == (3, ())
 
 
 @given(_names)

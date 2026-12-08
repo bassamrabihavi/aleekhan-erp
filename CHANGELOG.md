@@ -506,7 +506,9 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
     reuse key -> one code, per-product advisory lock, never a duplicate), confirm (confirmer != issuer), cancel.
     The sequence follows the live tracker formula (REV-0332, spec_version 2): 1 + earlier first occurrences of the
     product number (any T / material; a count, not max + 1); first occurrence per (product, material, name) for issued
-    codes and per (product, name) for imported legacy codes; reuse takes the first row's sequence.
+    codes and per (product, name) for imported legacy codes; reuse takes the first row's sequence. REV-0333 (spec_version
+    3): die names are keyed as Excel COUNTIFS / MATCH (`diecode.excel_name_key`: exact text, case-insensitive, no ي/ی,
+    ZWNJ or space folding) in the issue, the register state, the golden replay and the harness - one key everywhere.
   - `tools.py`: dies, cliches, jigs, skiving plans and their revisions (approve supersedes the previous one, which is
     never changed - ENG-03; ECR implemented on approval; skiving F label / thickness never converted - DEC-065).
   - `cliches.py`: conflict raise (DISPUTED variants + one item, ENG-04) and KEEP_AS_SEPARATE resolution (DEC-009 A);

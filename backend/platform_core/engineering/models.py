@@ -854,7 +854,9 @@ class DieCode(SourceProvenance, AuditColumns):
     rule_revision = _fk("platform_core.DieCodeRuleRevision", null=True)
     product = _fk("platform_core.Product", null=True)
     material = models.CharField(max_length=8, choices=DieMaterial.choices, null=True, blank=True)
-    name_key = models.CharField(max_length=200, null=True, blank=True)  # normalised die name (reuse key)
+    name_key = models.CharField(
+        max_length=200, null=True, blank=True
+    )  # die name as Excel COUNTIFS keys it (REV-0333)
     prefix_segment = models.CharField(max_length=4, null=True, blank=True)
     type_segment = models.CharField(max_length=2, null=True, blank=True)
     product_segment = models.CharField(max_length=4, null=True, blank=True)

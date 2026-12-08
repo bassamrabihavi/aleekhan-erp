@@ -581,7 +581,9 @@ die (code reserved / confirmed, revision approved, fit confirmed). Die code RESE
 Sequence (REV-0332, live `Sheet3` formula): 1 + earlier first occurrences of the same product number (any T, any
 material; a count, not max + 1); first occurrence per (product, material, name) for issued codes and per (product,
 name) for imported legacy codes; a (product number, material, name) already in the register is never re-issued
-(`DIE_CODE_IN_REGISTRY`); issues for one product number are serialised by an advisory lock.
+(`DIE_CODE_IN_REGISTRY`); issues for one product number are serialised by an advisory lock. Die names are keyed as
+the formula's COUNTIFS / MATCH compare them (REV-0333): exact text, case-insensitive; ي/ی, ك/ک, ZWNJ and extra spaces
+are different names for the sequence (folding is for display / search / candidate matching only).
 Revisions: SUBMITTED -> APPROVED by `<kind>.approve` (not the maker); the previous APPROVED -> SUPERSEDED in the same
 transaction; a stale parent is refused (`STALE_PARENT`). Cliche conflict OPEN -> RESOLVED only with
 KEEP_AS_SEPARATE (DEC-009 A); other resolutions and DISMISSED are `RULE_NOT_APPROVED`. ECR APPROVED -> IMPLEMENTED

@@ -366,7 +366,8 @@ def test_die_code_issue_is_idempotent_reuses_names_and_confirm_needs_another_app
     engo, enga, enga2 = eng["engo"], eng["enga"], eng["enga2"]
     d1 = f3.die(engo.user, die_name="تیغه اول", product=p)
     d2 = f3.die(engo.user, die_name="تیغه دوم", product=p, material="METAL")
-    d3 = f3.die(engo.user, die_name="تیغه  اول", product=p)  # same reuse key as d1 (normalised name)
+    d3 = f3.die(engo.user, die_name="تیغه اول", product=p)  # same reuse key as d1 (exact text)
+    d4 = f3.die(engo.user, die_name="تیغه  اول", product=p)  # extra space: ANOTHER key (Excel, REV-0333)
     refused(
         lambda: die_codes.issue_die_code(engo.caller, d1.pk, idempotency_key=uuid.uuid4()), "ACCESS_DENIED"
     )
@@ -387,6 +388,8 @@ def test_die_code_issue_is_idempotent_reuses_names_and_confirm_needs_another_app
         "STATE_TRANSITION_NOT_ALLOWED",
         Reason.DIE_CODE_OF_OTHER_DIE,
     )
+    c4 = die_codes.issue_die_code(enga.caller, d4.pk, idempotency_key=uuid.uuid4())[0]
+    assert c4.code == f"{f3.SYN_PREFIX}07001201" + "03"  # a new first occurrence of the product
     refused(
         lambda: die_codes.issue_die_code(enga.caller, d1.pk, idempotency_key=uuid.uuid4()),
         "STATE_TRANSITION_NOT_ALLOWED",

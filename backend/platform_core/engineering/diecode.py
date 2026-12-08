@@ -14,6 +14,8 @@ Rule (DECISION_LOG 2026-12-07, live formula ``Sheet3!M``, PHASE_03_SOURCE_FACTS 
   A first occurrence is a row whose key had not appeared above it: the key is (product, material, name) on
   formula-built / engine-issued rows and (product, name) on static legacy rows (their ``COUNTIFS`` ignores the
   material). Two digits, 01..99; above 99 the issue is refused (``DIE_CODE_SEQUENCE_EXHAUSTED``).
+* Names are compared as the formula's ``COUNTIFS`` / ``MATCH`` do (REV-0333, :func:`excel_name_key`): exact
+  text, case-insensitive; ي / ی, ك / ک, ZWNJ and extra spaces are different names for the sequence.
 * The literal prefix P and the product-type -> T table are server data (``DieCodeRuleRevision`` /
   ``DieCodeTypeSegment``); they are never in Git. Tests use the synthetic prefix ``9999`` and ``9x`` types.
 
@@ -26,12 +28,11 @@ time (``RULE_SPEC_NOT_IMPLEMENTED``, DEC-008).
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any, Final
 
-from .dxf_parse import normalise_name
 from .refusals import Reason, refuse
 
 DECISION: Final = "DEC-008"
@@ -61,7 +62,8 @@ def rule_spec(seq_scope: str) -> dict[str, Any]:
             "legacy": ["product_no", "name_key"],
         },
         "reuse_key": ["product_no", "material", "name_key"],
-        "spec_version": 2,
+        "name_key": "EXCEL_TEXT_CASEFOLD",  # REV-0333: exact text, case-insensitive, no other folding
+        "spec_version": 3,
     }
 
 
@@ -143,11 +145,31 @@ def parse_die_code(code: Any) -> DieCodeParts:
 
 
 # --------------------------------------------------------------------------------------------- proposals
+NAME_KEY_MAX: Final = 200  # engineering_die_code.name_key
+
+
+def excel_name_key(value: Any) -> str:
+    """The die-name occurrence key exactly as the live formula's ``COUNTIFS`` / ``MATCH`` compare it
+    (REV-0333, DEC-008 "formalise the live formula"): the text as is, case-insensitive. NO other folding -
+    Arabic ي / ك and Persian ی / ک, ZWNJ, and extra / leading / trailing spaces are DIFFERENT keys. A
+    whole-number float cell reads as its integer text. :func:`normalise_name` is for display, search and
+    candidate matching only and never drives the code sequence."""
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return str(value).casefold()
+
+
 def name_key(name: str) -> str:
-    key = normalise_name(name)
-    if not key:
+    """The reuse / sequence key of a die name for an issue (:func:`excel_name_key`); a blank name is refused
+    and a key longer than the column is refused (never truncated: truncation would merge two names)."""
+    key = excel_name_key(name)
+    if not key.strip():
         refuse(Reason.REQUIRED, field="die_name")
-    return key[:200]
+    if len(key) > NAME_KEY_MAX:
+        refuse(Reason.INVALID, field="die_name", detail=f"a die name is at most {NAME_KEY_MAX} characters")
+    return key
 
 
 @dataclass
@@ -255,16 +277,11 @@ def _legacy_seq(code: str) -> int | None:
     return int(tail) if len(tail) == 2 and tail.isascii() and tail.isdigit() else None
 
 
-def replay(
-    rows: Iterable[TrackerRow],
-    scope: str = SCOPE_PRODUCT,
-    *,
-    key_fn: Callable[[str], str] = normalise_name,
-) -> GoldenReplay:
+def replay(rows: Iterable[TrackerRow], scope: str = SCOPE_PRODUCT) -> GoldenReplay:
     """Replay the register in row order under the live formula: every checkable formula-built row must equal
     the code the rule proposes from the rows above it. Every row with a product (formula or static) feeds the
-    state; a static row's sequence is its own code's last two digits. ``key_fn`` turns a die name into the
-    occurrence key (the engine's :func:`normalise_name` by default)."""
+    state; a static row's sequence is its own code's last two digits. Names are keyed with
+    :func:`excel_name_key` - the same key :func:`name_key` gives an issue (one key for engine and golden)."""
     if scope != SCOPE_PRODUCT:
         refuse(Reason.RULE_SPEC_NOT_IMPLEMENTED, field="rule_revision")
     state = SequenceState(scope)
@@ -278,7 +295,7 @@ def replay(
             continue  # a blank row (no die): never a formula row, never in the state
         material = row.material
         mkey = row.material_key or material
-        key = key_fn(row.die_name)
+        key = excel_name_key(row.die_name)
         if not row.formula_built:
             state.record(product, mkey, key, _legacy_seq(row.code), legacy=True)
             continue
@@ -288,7 +305,7 @@ def replay(
         checkable = bool(
             _D2.fullmatch(row.type_segment or "")
             and material in MATERIAL_SEGMENT
-            and key
+            and key.strip()  # the engine refuses a blank name (name_key)
             and _D4.fullmatch(product)
             and _D4.fullmatch(row.prefix or "")
         )
