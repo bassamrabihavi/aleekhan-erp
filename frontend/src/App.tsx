@@ -21,6 +21,7 @@ import { SerialCenterPage } from "./pages/SerialCenterPage";
 import { SystemStatusPage } from "./pages/SystemStatusPage";
 import { useSystemStatus } from "./pages/useSystemStatus";
 import { WorkPage } from "./pages/WorkPage";
+import { EngineeringRoute } from "./pages/EngineeringRoute";
 import { useRoute } from "./lib/router";
 
 /** PHASE_00 public smoke page (public probes only; no login needed). */
@@ -45,6 +46,8 @@ const TITLES: Record<string, string> = {
   "/products": "ردیابی محصولات و استایل‌ها",
   "/customers": "مشتریان و برندها",
   "/code-rules": "قاعده کد ۱۴رقمی",
+  "/engineering": "مهندسی ابزار",
+  "/supply": "ساخت و تأمین ابزار",
 };
 
 function Page({ route }: { route: string }) {
@@ -75,6 +78,9 @@ function Page({ route }: { route: string }) {
       return <CustomersPage />;
     case "/code-rules":
       return <CodeRulesPage />;
+    case "/engineering":
+    case "/supply":
+      return <EngineeringRoute route={route} />;
     case "/":
       return <HomePage />;
     default:

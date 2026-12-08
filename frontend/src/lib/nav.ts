@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { DECIDE_PERMS, PERM } from "../api/phase02";
+import { PERM3 } from "../api/phase03";
 import type { IconName } from "../components/Icon";
 import { fetchVersion } from "../api/platform";
 
@@ -35,6 +36,14 @@ export const NAV: readonly NavItem[] = [
   { path: "/products", label: "محصولات و استایل‌ها", icon: "product", page: 4, anyOf: [PERM.productRead] },
   { path: "/customers", label: "مشتریان و برندها", icon: "customers", anyOf: [PERM.customerRead] },
   { path: "/code-rules", label: "قاعده کد ۱۴رقمی", icon: "code", anyOf: [PERM.ruleRead] },
+  // PHASE_03 (03.5)
+  { path: "/engineering/dxf", label: "استخراج تیغه از DXF", icon: "layers", page: 7, anyOf: [PERM3.dxfRead] },
+  { path: "/engineering/dies", label: "بانک تیغه‌ها", icon: "scissors", page: 8, anyOf: [PERM3.dieRead] },
+  { path: "/supply/fabrication", label: "ساخت و تأمین ابزار", icon: "truck", page: 10, anyOf: [PERM3.supplyRead] },
+  { path: "/engineering/cliches", label: "بانک کلیشه‌ها", icon: "image", page: 11, anyOf: [PERM3.clicheRead] },
+  { path: "/engineering/jigs", label: "مقر و جیگ", icon: "cube", page: 13, anyOf: [PERM3.jigRead] },
+  { path: "/engineering/skiving", label: "لیویس", icon: "needle", page: 14, anyOf: [PERM3.skivingRead] },
+  { path: "/engineering/packages", label: "بسته فنی", icon: "clipboard", page: 17, anyOf: [PERM3.packageRead] },
   { path: "/documents", label: "اسناد", icon: "documents", page: 40, anyOf: ["platform.document.read"] },
   { path: "/org", label: "درخت سازمانی", icon: "org", anyOf: ["platform.org.read"] },
   {

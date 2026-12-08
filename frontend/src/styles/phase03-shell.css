@@ -1,0 +1,499 @@
+/* PHASE_03 top bar (03.5, DEC-061): every catalogue sheet of PHASE_03 places the search, the date and the user
+   block differently (07_08: user at the right edge, a wide search; 09_10 and 11_12: user and date at the left; 13_20:
+   a compact bar). The shell gets shell--p3{a,b,c,t} from the route (AppShell p3ShellGroup); the elements keep their
+   function, only their position follows the approved sheet. Positions: left edge / width in vw of the page, top /
+   height in px. */
+.shell--p3 .topbar__end {
+  display: contents;
+}
+.shell--p3 .topsearch .topsearch__input {
+  min-width: 0;
+}
+.shell--p3 .topbar__date {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shell--p3 .usermenu .avatar {
+  width: 100%;
+  height: 100%;
+}
+@media (min-width: 1201px) {
+  .shell--p3a .topsearch-wrap {
+    position: absolute;
+    left: 12.7vw;
+    top: 11px;
+    width: 66.9vw;
+    height: 40px;
+    margin: 0;
+  }
+  .shell--p3a .usermenu {
+    position: absolute;
+    left: 90.3vw;
+    top: 14px;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+  }
+  .shell--p3a .topbar__date {
+    position: absolute;
+    left: 80.4vw;
+    top: 18px;
+    width: 88px;
+    height: 26px;
+    margin: 0;
+  }
+  .shell--p3a .topbar__inbox {
+    position: absolute;
+    left: 87.0vw;
+    top: 13px;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+  }
+  .shell--p3b .topsearch-wrap {
+    position: absolute;
+    left: 43.3vw;
+    top: 10px;
+    width: 31.2vw;
+    height: 46px;
+    margin: 0;
+  }
+  .shell--p3b .usermenu {
+    position: absolute;
+    left: 13.7vw;
+    top: 16px;
+    width: 35px;
+    height: 35px;
+    margin: 0;
+  }
+  .shell--p3b .topbar__date {
+    position: absolute;
+    left: 24.8vw;
+    top: 13px;
+    width: 10.3vw;
+    height: 39px;
+    margin: 0;
+  }
+  .shell--p3b .topbar__inbox {
+    position: absolute;
+    left: 17.0vw;
+    top: 16px;
+    width: 35px;
+    height: 35px;
+    margin: 0;
+  }
+  .shell--p3c .topsearch-wrap {
+    position: absolute;
+    left: 34.1vw;
+    top: 10px;
+    width: 33.3vw;
+    height: 46px;
+    margin: 0;
+  }
+  .shell--p3c .usermenu {
+    position: absolute;
+    left: 16.9vw;
+    top: 16px;
+    width: 35px;
+    height: 35px;
+    margin: 0;
+  }
+  .shell--p3c .topbar__date {
+    position: absolute;
+    left: 23.0vw;
+    top: 18px;
+    width: 88px;
+    height: 26px;
+    margin: 0;
+  }
+  .shell--p3c .topbar__inbox {
+    position: absolute;
+    left: 20.0vw;
+    top: 16px;
+    width: 35px;
+    height: 35px;
+    margin: 0;
+  }
+  .shell--p3t .topsearch-wrap {
+    position: absolute;
+    left: 34.3vw;
+    top: 14px;
+    width: 31.9vw;
+    height: 27px;
+    margin: 0;
+  }
+  .shell--p3t .usermenu {
+    position: absolute;
+    left: 1.9vw;
+    top: 19px;
+    width: 30px;
+    height: 30px;
+    margin: 0;
+  }
+  .shell--p3t .topbar__date {
+    position: absolute;
+    left: 7.9vw;
+    top: 24px;
+    width: 4.6vw;
+    height: 17px;
+    margin: 0;
+  }
+  .shell--p3t .topbar__inbox {
+    position: absolute;
+    left: 4.4vw;
+    top: 19px;
+    width: 30px;
+    height: 30px;
+    margin: 0;
+  }
+  .shell--p3 .topsearch {
+    height: 100%;
+  }
+}
+@media (min-width: 901px) and (max-width: 1200px) {
+  .shell--p3a .topsearch-wrap {
+    position: absolute;
+    left: 14.6vw;
+    top: 10px;
+    width: 60.6vw;
+    height: 40px;
+    margin: 0;
+  }
+  .shell--p3a .usermenu {
+    position: absolute;
+    left: 88.2vw;
+    top: 12px;
+    width: 35px;
+    height: 35px;
+    margin: 0;
+  }
+  .shell--p3a .topbar__date {
+    position: absolute;
+    left: 76.3vw;
+    top: 16px;
+    width: 88px;
+    height: 26px;
+    margin: 0;
+  }
+  .shell--p3a .topbar__inbox {
+    position: absolute;
+    left: 84.5vw;
+    top: 12px;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+  }
+  .shell--p3b .topsearch-wrap {
+    position: absolute;
+    left: 37.6vw;
+    top: 11px;
+    width: 38.1vw;
+    height: 45px;
+    margin: 0;
+  }
+  .shell--p3b .usermenu {
+    position: absolute;
+    left: 9.7vw;
+    top: 16px;
+    width: 34px;
+    height: 34px;
+    margin: 0;
+  }
+  .shell--p3b .topbar__date {
+    position: absolute;
+    left: 21.8vw;
+    top: 13px;
+    width: 12.6vw;
+    height: 39px;
+    margin: 0;
+  }
+  .shell--p3b .topbar__inbox {
+    position: absolute;
+    left: 13.5vw;
+    top: 16px;
+    width: 34px;
+    height: 34px;
+    margin: 0;
+  }
+  .shell--p3c .topsearch-wrap {
+    position: absolute;
+    left: 22.0vw;
+    top: 11px;
+    width: 40.7vw;
+    height: 45px;
+    margin: 0;
+  }
+  .shell--p3c .usermenu {
+    position: absolute;
+    left: 2.0vw;
+    top: 14px;
+    width: 34px;
+    height: 34px;
+    margin: 0;
+  }
+  .shell--p3c .topbar__date {
+    position: absolute;
+    left: 8.5vw;
+    top: 18px;
+    width: 88px;
+    height: 26px;
+    margin: 0;
+  }
+  .shell--p3c .topbar__inbox {
+    position: absolute;
+    left: 5.5vw;
+    top: 14px;
+    width: 34px;
+    height: 34px;
+    margin: 0;
+  }
+  .shell--p3t .topsearch-wrap {
+    position: absolute;
+    left: 34.3vw;
+    top: 12px;
+    width: 31.9vw;
+    height: 26px;
+    margin: 0;
+  }
+  .shell--p3t .usermenu {
+    position: absolute;
+    left: 1.9vw;
+    top: 15px;
+    width: 26px;
+    height: 26px;
+    margin: 0;
+  }
+  .shell--p3t .topbar__date {
+    position: absolute;
+    left: 7.9vw;
+    top: 19px;
+    width: 4.6vw;
+    height: 14px;
+    margin: 0;
+  }
+  .shell--p3t .topbar__inbox {
+    position: absolute;
+    left: 4.6vw;
+    top: 15px;
+    width: 26px;
+    height: 26px;
+    margin: 0;
+  }
+  .shell--p3 .topsearch {
+    height: 100%;
+  }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .shell--p3a .topsearch-wrap {
+    position: absolute;
+    left: 27.5vw;
+    top: 12px;
+    width: 37.4vw;
+    height: 40px;
+    margin: 0;
+  }
+  .shell--p3a .usermenu {
+    position: absolute;
+    left: 84.9vw;
+    top: 14px;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+  }
+  .shell--p3a .topbar__date {
+    position: absolute;
+    left: 67.0vw;
+    top: 19px;
+    width: 88px;
+    height: 26px;
+    margin: 0;
+  }
+  .shell--p3a .topbar__inbox {
+    position: absolute;
+    left: 79.4vw;
+    top: 14px;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+  }
+  .shell--p3b .topsearch-wrap {
+    position: absolute;
+    left: 22.7vw;
+    top: 8px;
+    width: 32.6vw;
+    height: 45px;
+    margin: 0;
+  }
+  .shell--p3b .usermenu {
+    position: absolute;
+    left: 2.9vw;
+    top: 14px;
+    width: 34px;
+    height: 34px;
+    margin: 0;
+  }
+  .shell--p3b .topbar__date {
+    display: none;
+  }
+  .shell--p3b .topbar__inbox {
+    position: absolute;
+    left: 8.5vw;
+    top: 14px;
+    width: 34px;
+    height: 34px;
+    margin: 0;
+  }
+  .shell--p3c .topsearch-wrap {
+    position: absolute;
+    left: 9.1vw;
+    top: 12px;
+    width: 58.2vw;
+    height: 45px;
+    margin: 0;
+  }
+  .shell--p3c .usermenu {
+    position: absolute;
+    left: 2.0vw;
+    top: 18px;
+    width: 34px;
+    height: 34px;
+    margin: 0;
+  }
+  .shell--p3c .topbar__date {
+    display: none;
+  }
+  .shell--p3c .topbar__inbox {
+    display: none;
+  }
+  .shell--p3t .topsearch-wrap {
+    position: absolute;
+    left: 26.2vw;
+    top: 11px;
+    width: 43.0vw;
+    height: 36px;
+    margin: 0;
+  }
+  .shell--p3t .usermenu {
+    position: absolute;
+    left: 1.4vw;
+    top: 14px;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+  }
+  .shell--p3t .topbar__date {
+    display: none;
+  }
+  .shell--p3t .topbar__inbox {
+    position: absolute;
+    left: 6.5vw;
+    top: 14px;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+  }
+  .shell--p3 .topsearch {
+    height: 100%;
+  }
+}
+@media (min-width: 601px) {
+  .shell--p3a .topbar__brand {
+    position: absolute;
+    left: 14px;
+    top: 11px;
+    max-width: calc(12.7vw - 22px);
+  }
+  .shell--p3a .brand__name {
+    display: none;
+  }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .shell--p3a .topbar__brand {
+    max-width: calc(27.5vw - 20px);
+  }
+}
+@media (max-width: 600px) {
+  .shell--p3a .topbar,
+  .shell--p3c .topbar {
+    height: 62px;
+  }
+  .shell--p3b .topbar {
+    height: 58px;
+  }
+  .shell--p3t .topbar {
+    height: 53px;
+  }
+  /* 07_08: user block next to the menu button, search as a field at the left */
+  .shell--p3a .usermenu {
+    position: absolute;
+    left: 77vw;
+    top: 13px;
+    width: 36px;
+    height: 36px;
+  }
+  .shell--p3a .topbar__inbox {
+    position: absolute;
+    left: calc(77vw - 44px);
+    top: 13px;
+  }
+  .shell--nav.shell--p3a .topsearch-wrap {
+    position: absolute;
+    left: 12px;
+    top: 14px;
+    width: calc(77vw - 70px);
+  }
+  .shell--nav.shell--p3a .nav-toggle {
+    top: 13px;
+    width: 30px;
+    height: 35px;
+  }
+  /* 11_12: the menu button at the left edge */
+  .shell--nav.shell--p3c .nav-toggle {
+    right: auto;
+    left: 12px;
+    top: 7px;
+    width: 41px;
+    height: 46px;
+  }
+  .shell--nav.shell--p3c .topbar {
+    padding-inline: 12px 62px;
+  }
+  .shell--nav.shell--p3b .nav-toggle {
+    top: 10px;
+    width: 37px;
+    height: 36px;
+  }
+  /* 13_20: search across the bar, user at the left edge */
+  .shell--p3t .usermenu {
+    position: absolute;
+    left: 11px;
+    top: 11px;
+    width: 29px;
+    height: 29px;
+  }
+  .shell--p3t .topbar__inbox {
+    position: absolute;
+    left: 46px;
+    top: 11px;
+    width: 29px;
+    height: 29px;
+  }
+  .shell--nav.shell--p3t .topsearch-wrap {
+    position: absolute;
+    left: 22.1vw;
+    top: 9px;
+    width: 64.9vw;
+  }
+  .shell--nav.shell--p3t .nav-toggle {
+    top: 9px;
+    right: 11px;
+  }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .shell--nav.shell--p3t .nav-toggle {
+    top: 13px;
+    right: 11px;
+    width: 33px;
+    height: 33px;
+  }
+}
