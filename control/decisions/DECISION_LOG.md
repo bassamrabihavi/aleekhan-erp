@@ -373,3 +373,8 @@ Draft: `docs/security/PERMISSION_MATRIX_DRAFT.md` §9. Employer answers (chat, t
 ## 2026-12-07 — DEC-063 REJECTED (no tooling-only release before PHASE_04)
 - No partial "tooling release". In PHASE_03 a technical package goes up to APPROVED; `releaseTechnicalPackage` stays locked with «در دست ساخت — فاز ۴» until BOM/OPC exist (PHASE_04).
 - **Decided by:** بسام ربیهاوی (کارفرما), in chat.
+
+## 2026-12-08 — DEC-062 amendment (owner holds no cliche-approval / package-release cell; REV-0322)
+- The owner/admin (DEC-056 exception) does **not** hold `commercial.cliche_artwork.approve` or `engineering.package.release`. Strict reading of "only" in DEC-062 confirmed. Per DEC-003, admin rights are not business approval; if needed the owner assigns himself the role explicitly (audited).
+- No matrix change: migration 0033 already denies these cells.
+- **Decided by:** بسام ربیهاوی (کارفرما), in chat (accepted the orchestrator's recommendation).

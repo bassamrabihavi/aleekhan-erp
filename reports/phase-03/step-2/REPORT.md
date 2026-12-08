@@ -63,6 +63,6 @@ The event catalogue golden file follows the new migration head 0033.
 
 ## Review follow-up (REVIEW.md, PASS advisory)
 - REV-0321 [P3]: wording fixed above (no separate allocation table; issued codes live in `engineering_die_code`).
-- REV-0322 [P2]: the owner (DEC-056 exception) does **not** hold `commercial.cliche_artwork.approve` or `engineering.package.release` (strict reading of the employer's "only" in DEC-062). Asked to the employer as one question; access stays denied until answered.
+- REV-0322 [P2]: the owner (DEC-056 exception) does **not** hold `commercial.cliche_artwork.approve` or `engineering.package.release` (strict reading of the employer's "only" in DEC-062). Employer confirmed 2026-12-08: stays denied (DECISION_LOG DEC-062 amendment).
 - REV-0323 [P2]: concurrency tests (two parallel receipts on one request; two parallel die-code issues for the same product/name/material) carried into the 03.3 brief.
 - REV-0324 [P3]: `ops/db/roles_check.sh` against a database carried to 03.7.
