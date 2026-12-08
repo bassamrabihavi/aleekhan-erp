@@ -46,6 +46,7 @@ from platform_core.product_identity.models import Product, ProductClass
 
 from . import diecode, machines
 from .common import authorize, check_version, edge, lock, not_maker, reason_text, record, uuid_of, via_role
+from .dxf_parse import normalise_name
 from .mirror import advance_candidates
 from .models import (
     DIE_CODE_NAMESPACE,
@@ -471,3 +472,31 @@ def cancel_die_code(
         c.refresh_from_db()
         _code_write(uow, "cancel", "cancelled", c, before={"status": "RESERVED"}, reason=text)
     return c
+
+
+# ------------------------------------------------------------------------------- REV-0339 near duplicates
+NEAR_DUPLICATE_DIE_NAME: Final = "NEAR_DUPLICATE_DIE_NAME"
+
+
+def near_duplicate_codes(die_id: uuid.UUID) -> list[DieCode]:
+    """REV-0339: register codes of the same product NUMBER (sequence scope of the live rule) whose name key
+    differs from this die's Excel key (:func:`diecode.excel_name_key`) but is equal after the display folding
+    of :func:`normalise_name` (Arabic / Persian ي ی and ك ک, ZWNJ, repeated / outer spaces, case).
+
+    A non-blocking hint for the person reserving a code: a typing slip in a die name gives a second code for
+    the same physical die (the live formula treats it as a new name). It is read AFTER the reservation and
+    never changes the proposed sequence or refuses anything (DEC-008: the formula decides). Codes of the die
+    itself are not listed."""
+    d = Die.objects.filter(pk=die_id).only("die_name", "product_id").first()
+    if d is None or d.product_id is None:
+        return []
+    product_no = Product.objects.values_list("product_no", flat=True).get(pk=d.product_id)
+    key = diecode.excel_name_key(d.die_name)
+    folded = normalise_name(d.die_name)
+    rows = (
+        DieCode.objects.filter(code_namespace=DIE_CODE_NAMESPACE, name_key__isnull=False)
+        .filter(Q(product_segment=product_no) | Q(product__product_no=product_no))
+        .exclude(die_id=die_id)
+        .order_by("created_at", "id")
+    )
+    return [c for c in rows if c.name_key and c.name_key != key and normalise_name(c.name_key) == folded]

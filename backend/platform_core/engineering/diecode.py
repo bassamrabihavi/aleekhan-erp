@@ -153,7 +153,12 @@ def excel_name_key(value: Any) -> str:
     (REV-0333, DEC-008 "formalise the live formula"): the text as is, case-insensitive. NO other folding -
     Arabic ي / ك and Persian ی / ک, ZWNJ, and extra / leading / trailing spaces are DIFFERENT keys. A
     whole-number float cell reads as its integer text. :func:`normalise_name` is for display, search and
-    candidate matching only and never drives the code sequence."""
+    candidate matching only and never drives the code sequence.
+
+    REV-0340 (pinned in ``test_phase03_name_key``): case-insensitivity uses ``str.casefold``, a documented
+    deviation from Excel for a few non-Persian letters - ``casefold`` folds German sharp s (``ß``) to ``ss``
+    and the final sigma like the other sigma, Excel's compare does not. Persian / Arabic letters, digits and
+    ASCII behave exactly like ``lower()`` (no case), so the tracker's die names are unaffected."""
     if value is None:
         return ""
     if isinstance(value, float) and value.is_integer():
