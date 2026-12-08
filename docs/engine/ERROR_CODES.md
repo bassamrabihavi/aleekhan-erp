@@ -163,3 +163,11 @@ DXF extraction failures are not API errors: a FAILED run stores a stable `error_
 `PARSER_VERSION_CHANGED`, `SOURCE_UNIT_MISMATCH`, `SOURCE_BYTES_UNAVAILABLE`, `DXF_PARSE_FAILED`) and publishes no
 candidate (T12). Order of checks: permission (403) -> fresh MFA (401) -> row lock (404) -> version (412) ->
 maker-checker (403) -> state machine (409) -> business rules.
+
+03.4 (HTTP, contract 0.10.0-draft): every reason above reaches the client unchanged as `errors[0].code` under its
+top-level code (`x-aleekhan-conventions.phase03_refusal_reasons` == `REASON_CODE`, pinned by
+`test_api_phase03_contract`). No new top-level code. Two non-error markers: `NEAR_DUPLICATE_DIE_NAME` is a
+WARNING in the 201 body of `reserveDieCode` (REV-0339; never a refusal, never changes the sequence) and
+`DIE_CODE_FORMAT` appears in the `reasons` of the side-effect free `validateDieCode` result. REV-0340: the die-name
+sequence key uses `str.casefold` - the documented deviation from Excel (German `ß` folds to `ss`, final sigma folds)
+is pinned in `test_phase03_name_key.py`; Persian / Arabic letters, digits and ASCII compare as with `lower()`.

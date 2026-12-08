@@ -365,3 +365,59 @@ every write, employee 403 on every operation, management_viewer 403 on every wri
 - Guards that stay: `issueDieCode` → 409 `RULE_NOT_APPROVED` while no die-code rule revision is ACTIVE (DB trigger,
   migration 0031); `releaseTechnicalPackage` → 409 `RULE_NOT_APPROVED` by the PHASE_04 dependency (DEC-063).
 - Permission ids are matrix v3.0 (DEC-062, migration 0033). `CONTRACT_VERSION` = `0.9.1-draft`.
+
+## 17. PHASE_03 implemented (contract 0.10.0-draft, step 03.4)
+
+All 106 PHASE_03 operations on 92 paths are served (`backend/platform_core/api/phase03/`: `eng_views.py`,
+`flow_views.py`, `serializers.py`, `bodies.py`, `common.py`; routes in `phase03/urls.py`) over the 03.3 engine. No
+path of the contract is planned any more. `CONTRACT_VERSION` = `0.10.0-draft`. Contract tests:
+`test_api_phase03_contract.py` (body specs == request schemas, routed permission == `x-aleekhan-permission`,
+seeded matrix v3.0 == operations + MFA flags, refusal reasons == engine catalogue, real-session 428 / 412 / 400
+on every write, a random id is 404 / 400 / a record-independent 409 guard - never 500, employee 403 on every
+operation, management_viewer 403 on every write, no die-code rule write path) and `test_api_phase03_flows.py`
+(pages 7-14, 17 through HTTP with response-schema validation).
+
+- **Permission / MFA / SoD**: matrix v3.0 (DEC-062). `ScopedPermission` checks the action (403), then the fresh
+  MFA step-up of the eleven approval permissions (401 `MFA_REQUIRED`). Maker != checker is the engine's
+  (`SELF_APPROVAL_FORBIDDEN` with `APPROVER_IS_MAKER`, `CONFIRMER_IS_ISSUER`, `DECIDER_IS_REQUESTER`, ...). Owner
+  exceptions (DEC-062 answers): `owner_admin` decides DXF CURRENT, die / cliche / jig / skiving revisions,
+  compatibilities, cliche conflicts, change requests, packages and fabrication needs; it does NOT hold
+  `engineering.die_code.issue`, `commercial.cliche_artwork.approve` or `engineering.package.release` (403).
+- **Record scope**: every PHASE_03 grant is GLOBAL; without a GLOBAL assignment of the action an object is 404 and a
+  list is empty.
+- **Writes**: Idempotency-Key on every mutation except the side-effect free `validateDieCode` and
+  `checkTechnicalPackage`; If-Match (row version) on every action on an existing record (the PACKAGE version for
+  package items, the fabrication REQUEST version for `confirmToolFit`, the COPY version for move / inspect - the
+  view locks the copy and compares inside the write transaction). The engine runs inside the idempotent
+  transaction: audit + outbox + the stored response commit together. Engine use cases with their own key get the
+  HTTP key (die-code reservation, fabrication request, receipt, movement, inspection), so a replay never counts
+  twice. A use case with nothing to change (same DXF bytes and name, the existing extraction run, no new tracker
+  suggestion, an engine replay) still leaves one audit row (`*_same` / `*_none`).
+- **Errors**: engine refusals keep their top-level code (`VALIDATION_FAILED` 400, `STATE_TRANSITION_NOT_ALLOWED`
+  409, `SELF_APPROVAL_FORBIDDEN` 403, `RULE_NOT_APPROVED` 409 + `decision_id`, `IDEMPOTENCY_KEY_REUSED` 422); the
+  precise reason is `errors[0].code` (`x-aleekhan-conventions.phase03_refusal_reasons`, docs/engine/ERROR_CODES.md).
+- **Lists**: cursor pagination (page_size 1..100, opaque cursor), deterministic order per list (newest first; die
+  codes by code; candidates by run + group; revisions by number; change requests / packages / fabrication requests
+  by their technical number). Filters are the page filters (status, purpose, material, product, style revision,
+  tool kind, condition, location, `q` search normalised for ی/ي, ک/ك and half-space); an unknown value is 400.
+- **Read models without fabricated numbers**: KPI endpoints (`getDxfCounts`, `getDieCounts`, `getClicheCounts`,
+  `getJigCounts`, `getToolFabricationCounts`) count stored rows only. Later-phase data is an explicit
+  `unavailable` list (`serial_usage` PHASE_07, `rahkaran_reconciliation` PHASE_06, `supplier_master` PHASE_06);
+  "at risk" is `{"status": "RULE_NOT_APPROVED", "decision_id": "DEC-067"}` (the `at_risk` list filter answers 409
+  `AT_RISK_NOT_DECIDED`); reserved die codes on page 7 are `count: null` + DEC-008 while no rule is ACTIVE; a
+  package carries `release_lock` (DEC-063). Physical copies come from the toolroom projection with its `as_of`.
+- **Die codes (DEC-008)**: `reserveDieCode` answers 409 `RULE_NOT_APPROVED` `NO_ACTIVE_DIE_CODE_RULE` until a rule
+  revision is ACTIVE. The die-code RULE is read-only over HTTP (REV-0334): no create / golden-run / activate
+  operation exists and no request body carries golden rows; activation needs the server-side tracker reader bound
+  to the workbook hash and formula row count (03.6). A cancelled reservation is never re-issued automatically
+  (`DIE_CODE_IN_REGISTRY`; REV-0335 waits for the employer). REV-0339: the reservation response carries the
+  non-blocking warning `NEAR_DUPLICATE_DIE_NAME` (codes of the same product number whose name differs from the new
+  one only by ي/ی, ک/ك, ZWNJ, spaces or case, `engineering.die_codes.near_duplicate_codes`); it is read after the
+  reservation and never changes the sequence. REV-0340: the sequence name key keeps `str.casefold` (documented
+  deviation from Excel for `ß` / final sigma; Persian, digits and ASCII are identical to `lower()`), pinned in
+  `test_phase03_name_key.py`.
+- **Extraction**: `startDieExtraction` answers 202 with the QUEUED (or existing) run; the sandboxed parser runs in
+  the job runner wired in 03.6. Candidates are suggestions only (ENG-02).
+- **Not in 03.4**: die-code rule activation / golden run (03.6), the extraction job runner (03.6), toolroom
+  location master data maintenance, `updateDie` / `updateCliche` (removed: a change is a new revision), the
+  watched DXF folder (DEC-066).

@@ -527,3 +527,24 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   (REV-0323: parallel receipts, parallel die-code issue for one reuse key, contiguous promise / movement seq -
   through the engine and as raw DB inserts), `test_phase03_golden_harness.py` (private sources at test time; skipped
   without `ALEEKHAN_PRIVATE_DIR`; counts / hashes only).
+
+### 03.4 Backend/API (commit SHAs added by the orchestrator)
+- Contract 0.10.0-draft: all 106 PHASE_03 operations on 92 paths implemented and routed
+  (`backend/platform_core/api/phase03/`); the planned 0.9.x drafts aligned with the 03.3 engine (schemas = served
+  bodies; tracker links replace link / reconcile; `reserveDieCode` + confirm / cancel replace `issueDieCode`;
+  `updateDie` / `updateCliche` removed; reject DXF, run list, candidate register, die-code list / detail,
+  compatibility reject / withdraw, cliche reject / conflict detail, change withdraw, package items, fabrication
+  start, toolroom locations and inspection, KPI counts of pages 7, 8, 10, 11, 13 added). `x-aleekhan-conventions`:
+  `implemented_phase03` + `phase03_refusal_reasons`. `CONTRACT_VERSION` = `0.10.0-draft`.
+- Every write: matrix v3.0 permission + fresh MFA where flagged, engine SoD, If-Match / ETag, Idempotency-Key (the
+  HTTP key is the engine key for die codes, fabrication requests, receipts, movements, inspections), audit + outbox
+  via the engine in the idempotent transaction; refusals as problem+json with stable `errors[0].code`.
+- Read models never fabricate: KPI counts of stored rows, `unavailable` later-phase sections, DEC-067 at-risk
+  marker, DEC-008 die-code marker, DEC-063 `release_lock`.
+- REV-0334: no die-code rule write / golden-run / activation path over HTTP. REV-0339:
+  `die_codes.near_duplicate_codes` + non-blocking `NEAR_DUPLICATE_DIE_NAME` warning on `reserveDieCode`. REV-0340:
+  `str.casefold` kept, documented in `diecode.excel_name_key` and pinned in `test_phase03_name_key.py`. REV-0335:
+  refusal kept (pending the employer).
+- Tests: `test_api_phase03_contract.py` (replaces `test_api_contract_planned_phase03.py`), `test_api_phase03_flows.py`,
+  `test_phase03_name_key.py`. Docs: API_RUNTIME section 17, ERROR_CODES (03.4 note).
+
