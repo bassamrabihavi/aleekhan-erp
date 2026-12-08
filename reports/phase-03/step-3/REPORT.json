@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_03",
   "step": "03.3",
-  "commit_sha": "d33fb26",
+  "commit_sha": "24746aa",
   "status": "COMPLETE",
   "scope": [
     "domain engine for PHASE_03: DXF parse/approve, candidates, die codes (DEC-008 rule_spec v2), revisions, cliche conflicts, change requests, packages, fabrication, toolroom",
@@ -16,14 +16,33 @@
     "709b6ed ERROR_CODES.md, EVENT_CATALOGUE, STATE_TRANSITIONS 6.12, ERD, DATA_TABLE, CHANGELOG",
     "e9592b5 implementer logs",
     "72eadb3 REV-0331 golden T from code",
-    "d33fb26 REV-0332 die-code sequence follows the live tracker formula"
+    "d33fb26 REV-0332 die-code sequence follows the live tracker formula",
+    "24746aa REV-0333 one Excel-semantics die-name key everywhere (rule_spec v3)"
   ],
-  "migrations": ["0034_phase03_engine_numbers"],
+  "migrations": [
+    "0034_phase03_engine_numbers"
+  ],
   "test_evidence": [
-    {"command": "pytest -q platform_core/tests (orchestrator re-run, private dir unset)", "outcome": "PASS", "log_path": "reports/phase-03/step-3/logs/orchestrator/pytest_full.log"},
-    {"command": "ALEEKHAN_PRIVATE_DIR=<private> pytest test_phase03_golden_harness.py", "outcome": "PASS", "log_path": "reports/phase-03/step-3/logs/orchestrator/pytest_golden_phase03.log"},
-    {"command": "ruff check; ruff format --check; mypy .; makemigrations --check", "outcome": "PASS", "log_path": "reports/phase-03/step-3/logs/orchestrator/lint_mypy.log"},
-    {"command": "scripts/db_roundtrip.sh (up, zero, up, schema diff)", "outcome": "PASS", "log_path": "reports/phase-03/step-3/logs/orchestrator/roundtrip.log"}
+    {
+      "command": "pytest -q platform_core/tests (orchestrator re-run, private dir unset)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-3/logs/orchestrator/pytest_full.xml"
+    },
+    {
+      "command": "ALEEKHAN_PRIVATE_DIR=<private> pytest test_phase03_golden_harness.py",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-3/logs/orchestrator/pytest_golden_phase03.log"
+    },
+    {
+      "command": "ruff check; ruff format --check; mypy .; makemigrations --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-3/logs/orchestrator/lint_mypy.log"
+    },
+    {
+      "command": "scripts/db_roundtrip.sh (up, zero, up, schema diff)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-3/logs/orchestrator/roundtrip.log"
+    }
   ],
   "security_evidence": [
     "golden harness prints counts, indexes and hashes only; no private values in logs or diff",
@@ -38,9 +57,14 @@
     "die-code reserve/confirm SoD needs two engineering_approver users",
     "product-type to T table must come from engineering before proposals",
     "03.6 importer must mark formula-built tracker rows",
-    "roles_check.sh for PHASE_03 tables deferred to 03.7 (REV-0324)"
+    "roles_check.sh for PHASE_03 tables deferred to 03.7 (REV-0324)",
+    "REV-0335 re-issue after cancelled reservation awaits employer decision"
   ],
-  "evidence_paths": ["reports/phase-03/step-3/logs/", "docs/engine/ERROR_CODES.md", "docs/discovery/STATE_TRANSITIONS.md"],
+  "evidence_paths": [
+    "reports/phase-03/step-3/logs/",
+    "docs/engine/ERROR_CODES.md",
+    "docs/discovery/STATE_TRANSITIONS.md"
+  ],
   "rollback": "manage.py migrate platform_core 0033, then revert d33fb26..b2190d3.",
   "review_request": "PASS"
 }

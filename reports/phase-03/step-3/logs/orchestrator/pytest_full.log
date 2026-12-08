@@ -38,15 +38,15 @@
 ........................................................................ [ 82%]
 ........................................................................ [ 84%]
 ........................................................................ [ 86%]
-........................................................................ [ 89%]
+........................................................................ [ 88%]
 ........................................................................ [ 91%]
 ..........................s............................................. [ 93%]
 ..................................s..................................... [ 95%]
-..............................sss....................................... [ 97%]
+.....................................sss................................ [ 97%]
 ........................................................................ [ 99%]
-....                                                                     [100%]
+...........                                                              [100%]
 =========================== short test summary info ===========================
 SKIPPED [1] platform_core\tests\test_phase01_documents_engine.py:276: clamd not configured/reachable (ALEEKHAN_CLAMD_HOST); real-scanner contract test skipped
 SKIPPED [1] platform_core\tests\test_phase02_golden_harness.py:323: ALEEKHAN_GOLDEN_FILE is not set: the real Planning golden file exists only on the work machine (R-38)
 SKIPPED [3] platform_core\tests\test_phase03_golden_harness.py:73: ALEEKHAN_PRIVATE_DIR is not set: the PHASE_03 golden harness runs only where the private sources are
-3311 passed, 5 skipped, 11 deselected in 1178.92s (0:19:38)
+3318 passed, 5 skipped, 11 deselected in 1169.75s (0:19:29)

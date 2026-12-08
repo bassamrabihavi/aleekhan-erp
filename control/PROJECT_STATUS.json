@@ -353,11 +353,11 @@
         },
         "03.3": {
           "name": "Domain Engine",
-          "state": "IN_REVIEW",
+          "state": "REWORK",
           "commit": "d33fb26",
           "report": "reports/phase-03/step-3/REPORT.md",
-          "review": null,
-          "rework_cycles": 0,
+          "review": "reports/phase-03/step-3/REVIEW.md",
+          "rework_cycles": 1,
           "started_at": "2026-12-08T03:54:47+00:00",
           "done_at": null
         },
@@ -4062,7 +4062,16 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "d33fb26"
+    },
+    {
+      "at": "2026-12-08T07:25:19+00:00",
+      "kind": "step",
+      "phase": "PHASE_03",
+      "step": "03.3",
+      "state": "REWORK",
+      "note": null,
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-08T07:11:15+00:00"
+  "updated_at": "2026-12-08T07:25:19+00:00"
 }
