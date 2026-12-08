@@ -1,0 +1,17 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.7.0 -- F:\aleekhan\aleekhan-erp\.venv\Scripts\python.exe
+hypothesis profile 'aleekhan' -> database=None, deadline=None, max_examples=200, derandomize=True
+django: version: 5.2.18, settings: aleekhan.settings_test (from ini)
+rootdir: F:\aleekhan\aleekhan-erp\backend
+configfile: pyproject.toml
+plugins: hypothesis-6.170.4, platformdirs-4.14.3, django-4.14.0
+collecting ... collected 3 items
+
+platform_core/tests/test_phase03_golden_harness.py::test_dec008_replay_of_the_tracker_code_register PHASE03_GOLDEN tracker {"blank_rows": 193, "code_cells": {"EMPTY": 193, "NOT_DIGITS": 8, "VALID": 2471, "WRONG_LENGTH": 4}, "duplicate_codes": 69, "formula_skip_reasons": {"no_t": 12}, "lookup_types": 1, "prefix_source": "derived", "product_cells_padded": 0, "replay": {"excel_key": {"checkable": 1049, "complete": false, "first_mismatch_indexes": [], "formula_matched": 1049, "formula_rows": 1061, "matched": 1049, "mismatch": 0, "not_reproduced": 0, "reproduces_all_checkable": true, "rows": 2676, "scope": "PRODUCT", "skipped": 12}, "normalised_key_info": {"checkable": 1049, "complete": false, "first_mismatch_indexes": [1653, 1685, 1686, 2433, 2434, 2435, 2436, 2437, 2438, 2439, 2441, 2442, 2444], "formula_matched": 1036, "formula_rows": 1061, "matched": 1036, "mismatch": 13, "not_reproduced": 13, "reproduces_all_checkable": false, "rows": 2676, "scope": "PRODUCT", "skipped": 12}}, "rows": 2676, "t_source": {"none": 205, "t_from_code": 2471}}
+PASSED
+platform_core/tests/test_phase03_golden_harness.py::test_cliche_codes_on_several_rows_become_conflicts PHASE03_GOLDEN cliche {"codes": 290, "codes_on_several_rows": 12, "conflicts_raised": 12, "differences": {"brand_label": 2, "length": 12, "size_label": 1}, "identical_duplicates": 0, "rows": 1048574}
+PASSED
+platform_core/tests/test_phase03_golden_harness.py::test_dxf_samples_parse_deterministically_with_units_from_the_header PHASE03_GOLDEN dxf {"files": 3, "per_file": [{"candidates": 4, "dxf_version": "AC1027", "entities": 611, "insunits_code": 5, "red_seeds": 13, "sha256": "f83eb4d4463ad93d0f19cc7fddf0dee3ea14c1417fbd07dbeff55c5e525f5fe9", "warnings": {"INSERT_NOT_EXPLODED": 79, "SMALL_GROUP_DROPPED": 9}}, {"candidates": 92, "dxf_version": "AC1027", "entities": 1115, "insunits_code": 5, "red_seeds": 346, "sha256": "93ffd7c1d6c6c152ca890342113e1c86462b8753fdc698382c625bfce72526a7", "warnings": {"BYLAYER_RED_NOT_RESOLVED": 4, "SMALL_GROUP_DROPPED": 254}}, {"candidates": 24, "dxf_version": "AC1027", "entities": 5008, "insunits_code": 5, "red_seeds": 30, "sha256": "e9f3bd6ef07c49ff25da308890f2e719a7cce4f3304d7149af164755c63f78ec", "warnings": {"BYBLOCK_COLOUR_NOT_RESOLVED": 2, "INSERT_NOT_EXPLODED": 8, "SMALL_GROUP_DROPPED": 6}}]}
+PASSED
+
+============================== 3 passed in 9.05s ==============================
