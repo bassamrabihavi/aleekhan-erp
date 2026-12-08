@@ -1,4 +1,5 @@
-// DEC-061 fidelity harness (PHASE_02 / 02.8 rework, REV-0295 measurement): constants and the mockup region map.
+// DEC-061 fidelity harness (PHASE_02 / 02.8 rework, REV-0295 measurement; PHASE_03 / 03.5 region maps of pages
+// 7-14, 17): constants and the mockup region map.
 //
 // The ONE place for the acceptance threshold, the score weights and the widths. The region map below names, per
 // page, which mockup element is which region (CSS selector inside the rendered mockup) and which labels are its
@@ -60,10 +61,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const REPO = path.resolve(here, "../../..");
 export const SPEC_DIR = path.join(here, "specs");
 export const CATALOG = "handoff/08_UI_AND_UX/DESIGN_CATALOG_52";
-/** Output (baseline.json, BASELINE.md, shots/). Override with FIDELITY_OUT. */
+/** Output (baseline.json, BASELINE.md, shots/) of the current UI step (03.5: all pages, PHASE_02 + PHASE_03). Override
+ * with FIDELITY_OUT. */
 export const OUT_DIR = process.env.FIDELITY_OUT
   ? path.resolve(process.env.FIDELITY_OUT)
-  : path.join(REPO, "reports/phase-02/step-8/fidelity");
+  : path.join(REPO, "reports/phase-03/step-5/fidelity");
 
 export type RegionKind =
   | "header"
@@ -240,8 +242,218 @@ export const MOCKUPS: MockupDef[] = [
   },
 ];
 
-/** Hand-authored pages (concept PNGs only). Their spec files are never overwritten by the extractor. */
+// ------------------------------------------------------------------------------------------------ PHASE_03 (03.5)
+// Mockups approved 2026-12-03 (docs/ui/MOCKUP_SIGNOFF.md rows 7-12; MOCK_UI_BINDING §8). Three catalogue families,
+// three shells. Not regions: the catalogue's own labels («نمونه طراحی», «محیط آزمایشی طراحی UI», demo tags), the
+// prototype captions (p.foot) and the phone page-switch bars between two mockup pages (09_10 .mobileActions, 11_12
+// .mobileFooter: catalogue navigation like 29_36's nav.pagechips; the built pages link to each other in place).
+const SHELL_07_08: RegionDef[] = [
+  { id: "side-menu", label_fa: "منوی کناری (آیکون‌دار)", kind: "side-menu", frame: "viewport", selector: "aside#sidebar", items: ".navitem" },
+  { id: "topbar", label_fa: "نوار بالا", kind: "topbar", frame: "viewport", selector: "header.topbar" },
+  { id: "topbar-search", label_fa: "جستجوی سراسری", kind: "topbar-search", frame: "viewport", selector: "header.topbar .topsearch" },
+  { id: "topbar-user", label_fa: "کاربر", kind: "topbar-user", frame: "viewport", selector: "header.topbar .avatar" },
+  { id: "menu-toggle", label_fa: "دکمه باز کردن منو (موبایل)", kind: "menu-toggle", frame: "viewport", selector: "header.topbar .mobile-menu" },
+];
+const SHELL_09_10: RegionDef[] = [
+  { id: "side-menu", label_fa: "منوی کناری (آیکون‌دار)", kind: "side-menu", frame: "viewport", selector: "aside#sidebar", items: "a.navItem" },
+  { id: "topbar", label_fa: "نوار بالا", kind: "topbar", frame: "viewport", selector: "header.top" },
+  { id: "topbar-search", label_fa: "جستجوی سراسری", kind: "topbar-search", frame: "viewport", selector: "header.top .headerSearch" },
+  { id: "topbar-date", label_fa: "تاریخ امروز", kind: "topbar-date", frame: "viewport", selector: "header.top .topPill" },
+  { id: "topbar-user", label_fa: "کاربر", kind: "topbar-user", frame: "viewport", selector: "header.top .user .avatar" },
+  { id: "menu-toggle", label_fa: "دکمه باز کردن منو (موبایل)", kind: "menu-toggle", frame: "viewport", selector: "#mobileMenu" },
+];
+const SHELL_11_12: RegionDef[] = [
+  { id: "side-menu", label_fa: "منوی کناری (آیکون‌دار)", kind: "side-menu", frame: "viewport", selector: "aside#sidebar", items: ":scope > a" },
+  { id: "topbar", label_fa: "نوار بالا", kind: "topbar", frame: "viewport", selector: "header.top" },
+  { id: "topbar-search", label_fa: "جستجوی سراسری", kind: "topbar-search", frame: "viewport", selector: "header.top .searchTop" },
+  { id: "topbar-user", label_fa: "کاربر", kind: "topbar-user", frame: "viewport", selector: "header.top .headUser i" },
+  { id: "menu-toggle", label_fa: "دکمه باز کردن منو (موبایل)", kind: "menu-toggle", frame: "viewport", selector: "#mobileMenu" },
+];
+const P07_08 = `${CATALOG}/07_08_die_extract_registry`;
+const P07_08_FILES = ["index.html", "extract_desktop.png", "extract_mobile.png", "registry_desktop.png", "registry_mobile.png"].map((f) => `${P07_08}/${f}`);
+const P07_08_EXCLUDED = [
+  ".head .badge (breadcrumb chip of the catalogue) and p.foot (prototype caption)",
+  ".badge.orange «محیط آزمایشی طراحی UI» / .badge.gray «نمونه مرجع» (prototype labels; MOCK_UI_BINDING §8 REJECTED)",
+  "#toast (demo notice)",
+];
+const HEAD_07_08: RegionDef[] = [
+  { id: "page-header", label_fa: "سربرگ و عنوان صفحه", kind: "header", frame: "content", selector: "main.content > .head > div:first-child", children: ["h1"] },
+  { id: "header-actions", label_fa: "دکمه‌های اقدام صفحه", kind: "actions", frame: "content", selector: "main.content > .head .actions", children: ["button"] },
+  { id: "page-tabs", label_fa: "زبانه‌های مدیریت تیغه", kind: "tabs", frame: "content", selector: "main.content > .top-tabs", items: "button.tab", children: ["button.tab"] },
+];
+const P09_10 = `${CATALOG}/09_10_die_detail_supply`;
+const P09_10_FILES = ["index.html", ...["die", "supply"].flatMap((p) => ["desktop", "laptop", "tablet", "mobile", "sidebar_open"].map((w) => `${p}_${w}.png`))].map((f) => `${P09_10}/${f}`);
+const P09_10_EXCLUDED = [
+  ".crumb (catalogue breadcrumb line; the built pages carry the breadcrumb in the top bar)",
+  ".titlebar .tag (prototype labels «کد نمونه از فایل پیگیری تیغه», «نمونه طراحی — فاقد تراکنش واقعی»)",
+  ".mobileActions (phone page switch between mockup pages 9 and 10: catalogue navigation)",
+  "#toast (demo notice)",
+];
+const P11_12 = `${CATALOG}/11_12_cliche`;
+const P11_12_FILES = ["index.html", ...["registry", "detail"].flatMap((p) => ["desktop", "laptop", "tablet", "mobile", "sidebar_open"].map((w) => `${p}_${w}.png`))].map((f) => `${P11_12}/${f}`);
+const P11_12_EXCLUDED = [
+  ".crumb (catalogue breadcrumb line; the built pages carry the breadcrumb in the top bar)",
+  ".mobileFooter (phone page switch between mockup pages 11 and 12: catalogue navigation)",
+  "#toast / #modal (demo dialogs)",
+];
+
+export const MOCKUPS_P03: MockupDef[] = [
+  {
+    page: "07",
+    title_fa: "استخراج و شناسایی تیغه از DXF",
+    route: "/engineering/dxf/{dxf_artifact_id}",
+    ready_testid: "dxf-extract",
+    html: `${P07_08}/index.html`,
+    files: P07_08_FILES,
+    content_selector: "main.content",
+    excluded: [...P07_08_EXCLUDED, "§5 «وضعیت پیاده‌سازی این قابلیت» text (describes the prototype script; MOCK_UI_BINDING 8.1 REJECTED as content): its box is the run warnings / coverage region, no mockup label required"],
+    regions: [
+      ...SHELL_07_08,
+      ...HEAD_07_08,
+      { id: "kpis", label_fa: "کارت‌های شاخص (KPI)", kind: "kpis", frame: "content", selector: "#extractPage > .kpis", items: ".kpi", children: [".kpi .label"] },
+      { id: "source-settings", label_fa: "۱. منبع فایل و تنظیمات استخراج", kind: "panel", frame: "content", selector: "#extractPage > .grid-main > .box.pad", children: [".section-title h2", ".field label", ".toolrow button"] },
+      { id: "geometry-preview", label_fa: "۲. پیش‌نمایش هندسه DXF", kind: "panel", frame: "content", selector: "#extractPage > .grid-main > .box.preview", children: [".section-title h2"] },
+      { id: "candidates", label_fa: "۳. موارد شناسایی‌شده برای بررسی مهندسی", kind: "table", frame: "content", selector: "#extractPage > .box", children: [".tblhead h2", "th", ".btnrow button"] },
+      { id: "control-steps", label_fa: "۴. مراحل کنترل قبل از ثبت تیغه", kind: "panel", frame: "content", selector: "#extractPage > .bottom-grid > .box:nth-of-type(1)", children: [".section-title h2", ".step b"] },
+      { id: "run-warnings", label_fa: "هشدارها و پوشش اجرای استخراج (جای §5)", kind: "panel", frame: "content", selector: "#extractPage > .bottom-grid > .box:nth-of-type(2)" },
+    ],
+  },
+  {
+    page: "08",
+    title_fa: "بانک تیغه‌ها و کدگذاری راهکاران",
+    route: "/engineering/dies",
+    ready_testid: "die-registry",
+    html: `${P07_08}/index.html`,
+    query: "?page=registry",
+    files: P07_08_FILES,
+    content_selector: "main.content",
+    excluded: [...P07_08_EXCLUDED, "rows of the die list (demo records 05020121450110 ...) - only the headings are required"],
+    regions: [
+      ...SHELL_07_08,
+      ...HEAD_07_08,
+      { id: "kpis", label_fa: "کارت‌های شاخص (KPI)", kind: "kpis", frame: "content", selector: "#registryPage > .kpis", items: ".kpi", children: [".kpi .label"] },
+      { id: "die-list", label_fa: "۱. فهرست و کدگذاری تیغه‌ها", kind: "table", frame: "content", selector: "#registryPage > .registry-layout > .box:not(.detail)", children: [".tblhead h2", "th", ".tblhead button"] },
+      { id: "selected-die", label_fa: "۲. پرونده تیغه انتخاب‌شده", kind: "side-panel", frame: "content", selector: "#registryPage > .registry-layout > .box.detail", children: [".section-title h2", ".kv > span", ".btnrow button"] },
+      { id: "coding-steps", label_fa: "۳. مراحل ایجاد و اختصاص کد", kind: "panel", frame: "content", selector: "#registryPage > .info-grid > .box:nth-of-type(1)", children: [".section-title h2"] },
+      { id: "responsibilities", label_fa: "۴. مسئولیت واحدها", kind: "panel", frame: "content", selector: "#registryPage > .info-grid > .box:nth-of-type(2)", children: [".section-title h2"] },
+    ],
+  },
+  {
+    page: "09",
+    title_fa: "پرونده فنی و سوابق تیغه",
+    route: "/engineering/dies/{die_id}",
+    ready_testid: "die-detail",
+    html: `${P09_10}/index.html`,
+    query: "?page=die",
+    files: P09_10_FILES,
+    content_selector: "main.layout",
+    excluded: [...P09_10_EXCLUDED, "the schematic die drawing of .dieHero (sign-off row 9: geometry from the real DXF, never the schematic)"],
+    regions: [
+      ...SHELL_09_10,
+      { id: "page-header", label_fa: "سربرگ و عنوان صفحه", kind: "header", frame: "content", selector: "#page-die > .titlebar > div:first-child", children: ["h1"] },
+      { id: "header-actions", label_fa: "دکمه‌های اقدام صفحه", kind: "actions", frame: "content", selector: "#page-die > .titlebar .buttonRow", children: ["button"] },
+      { id: "kpis", label_fa: "کارت‌های شاخص (KPI)", kind: "kpis", frame: "content", selector: "#page-die > .kpis", items: ".kpi", children: [".kpi .cap"] },
+      { id: "technical-view", label_fa: "نمای فنی و فایل‌های تیغه", kind: "panel", frame: "content", selector: "#page-die > .main2 > .card:nth-of-type(1)", children: [".cardHead h2", ".thumbs button, .thumbs .thumb"] },
+      { id: "identity-card", label_fa: "شناسنامه فنی و تطبیق کد راهکاران", kind: "panel", frame: "content", selector: "#page-die > .main2 > .card:nth-of-type(2)", children: [".cardHead h2", ".gridInfo .field > label", ".highlightBlock .sectionTitle"] },
+      { id: "relations", label_fa: "ارتباط تیغه با محصولات، استایل‌ها و سریال‌ها", kind: "table", frame: "content", selector: "#page-die > .sectionGrid > .card:nth-of-type(1)", children: [".cardHead h2", "th"] },
+      { id: "physical-copies", label_fa: "نسخه‌های فیزیکی و نگهداری در انبارک", kind: "panel", frame: "content", selector: "#page-die > .sectionGrid > .card:nth-of-type(2)", children: [".cardHead h2", ".gridInfo .field > label"] },
+      { id: "history", label_fa: "Revision، سوابق تصمیم و رخدادها", kind: "events", frame: "content", selector: "#page-die > .card", children: [".cardHead h2", ".tabbar button"] },
+    ],
+  },
+  {
+    page: "10",
+    title_fa: "درخواست ساخت و پیگیری تأمین تیغه",
+    route: "/supply/fabrication/{fabrication_request_id}",
+    ready_testid: "fabrication-page",
+    html: `${P09_10}/index.html`,
+    query: "?page=supply",
+    files: P09_10_FILES,
+    content_selector: "main.layout",
+    excluded: [...P09_10_EXCLUDED, "request rows (REQ-DEMO-01 ...) and the demo promise date - only the headings are required"],
+    regions: [
+      ...SHELL_09_10,
+      { id: "page-header", label_fa: "سربرگ و عنوان صفحه", kind: "header", frame: "content", selector: "#page-supply > .titlebar > div:first-child", children: ["h1"] },
+      { id: "header-actions", label_fa: "دکمه‌های اقدام صفحه", kind: "actions", frame: "content", selector: "#page-supply > .titlebar .buttonRow", children: ["button"] },
+      { id: "kpis", label_fa: "کارت‌های شاخص (KPI)", kind: "kpis", frame: "content", selector: "#page-supply > .kpis", items: ".kpi", children: [".kpi .cap"] },
+      { id: "stage-flow", label_fa: "جریان شش‌مرحله‌ای ساخت تیغه", kind: "chart", frame: "content", selector: "#page-supply > .card", items: ".step", children: [".cardHead h2", ".step strong"] },
+      { id: "requests", label_fa: "لیست درخواست‌های ساخت و تعمیر", kind: "table", frame: "content", selector: "#page-supply > .splitSupply > div:first-child > .card:nth-of-type(1)", children: [".cardHead h2", "th", ".supplyFilters button"] },
+      { id: "rahkaran-docs", label_fa: "تطبیق با اسناد رسمی راهکاران", kind: "panel", frame: "content", selector: "#page-supply > .splitSupply > div:first-child > .card:nth-of-type(2)", children: [".cardHead h2"], later_phase: "PHASE_06" },
+      { id: "request-detail", label_fa: "جزئیات درخواست انتخاب‌شده و ثبت پیگیری", kind: "side-panel", frame: "content", selector: "#page-supply > .splitSupply > .rightPanel > .card:nth-of-type(1)", children: [".cardHead h2", ".sectionTitle", ".gridInfo .field > label", ".formGroup > label"] },
+      { id: "promise-history", label_fa: "تاریخچه وعده و تحویل", kind: "events", frame: "content", selector: "#page-supply > .splitSupply > .rightPanel > .card:nth-of-type(2)", children: [".cardHead h2"] },
+    ],
+  },
+  {
+    page: "11",
+    title_fa: "بانک کلیشه‌ها و کنترل مشخصات",
+    route: "/engineering/cliches",
+    ready_testid: "cliche-registry",
+    html: `${P11_12}/index.html`,
+    query: "?page=registry",
+    files: P11_12_FILES,
+    content_selector: "main.layout",
+    excluded: [...P11_12_EXCLUDED, "KPI cards 3 and 4 «رکوردهای برند درسا / بازلی» (per-brand cards REJECTED, C-97: their places hold generic counts; the card count and form are still required)", "cliche rows (demo records from the reference sheet) and the brand options of the filter"],
+    regions: [
+      ...SHELL_11_12,
+      { id: "page-header", label_fa: "سربرگ و عنوان صفحه", kind: "header", frame: "content", selector: "#page-registry > .heading > div:first-child", children: ["h1"] },
+      { id: "header-actions", label_fa: "دکمه‌های اقدام صفحه", kind: "actions", frame: "content", selector: "#page-registry > .heading .actions", children: ["button"] },
+      { id: "kpis", label_fa: "کارت‌های شاخص (KPI)", kind: "kpis", frame: "content", selector: "#page-registry > .kpis", items: ".kpi", children: [".kpi:nth-child(-n+2) .label"] },
+      { id: "cliche-list", label_fa: "فهرست کلیشه‌ها", kind: "table", frame: "content", selector: "#page-registry > .split > .card", children: [".cardHead h2", "th"] },
+      { id: "conflict-centre", label_fa: "مرکز مغایرت داده", kind: "side-panel", frame: "content", selector: "#page-registry > .split > .smallStack > .card:nth-of-type(1)", children: [".cardHead h2"], data_rows: true },
+      { id: "process-relations", label_fa: "ارتباط با فرآیندها", kind: "side-panel", frame: "content", selector: "#page-registry > .split > .smallStack > .card:nth-of-type(2)", children: [".cardHead h2", ".listLine > span:first-child"] },
+    ],
+  },
+  {
+    page: "12",
+    title_fa: "پرونده فنی و گردش تأیید کلیشه",
+    route: "/engineering/cliches/{cliche_id}",
+    ready_testid: "cliche-detail",
+    html: `${P11_12}/index.html`,
+    query: "?page=detail",
+    files: P11_12_FILES,
+    content_selector: "main.layout",
+    excluded: [...P11_12_EXCLUDED, "the schematic «NOT TO SCALE» drawing (real artwork image only)"],
+    regions: [
+      ...SHELL_11_12,
+      { id: "page-header", label_fa: "سربرگ و عنوان صفحه", kind: "header", frame: "content", selector: "#page-detail > .heading > div:first-child", children: ["h1::own"] },
+      { id: "header-actions", label_fa: "دکمه‌های اقدام صفحه", kind: "actions", frame: "content", selector: "#page-detail > .heading .actions", children: ["button"] },
+      { id: "approval-flow", label_fa: "نوار هویت و گردش شش‌مرحله‌ای", kind: "chart", frame: "content", selector: "#page-detail > .card", items: ".process .step", children: [".process .step::own"] },
+      { id: "preview", label_fa: "نمای کلیشه و فایل فنی", kind: "panel", frame: "content", selector: "#page-detail > .detailGrid > .card:nth-of-type(1)", children: [".cardHead h2", ".formRow .field > label", ".cardBody > div > button"] },
+      { id: "specs", label_fa: "مشخصات اصلی و کد کلیشه", kind: "panel", frame: "content", selector: "#page-detail > .detailGrid > .card:nth-of-type(2)", children: [".cardHead h2", ".formRow .field > label"] },
+      { id: "checklist", label_fa: "الزامات فنی و کنترل تأیید", kind: "side-panel", frame: "content", selector: "#page-detail > .detailGrid > .card:nth-of-type(3)", children: [".cardHead h2", ".listLine b"] },
+      { id: "history", label_fa: "سوابق و تأییدهای کلیشه", kind: "events", frame: "content", selector: "#page-detail > .detailBottom > .card:nth-of-type(1)", children: [".cardHead h2", ".horizontalTabs button"] },
+      { id: "physical-copies", label_fa: "نسخه‌های فیزیکی در انبارک", kind: "panel", frame: "content", selector: "#page-detail > .detailBottom > .card:nth-of-type(2)", children: [".cardHead h2", ".inventoryRow b", ".cardBody > button"] },
+    ],
+  },
+];
+MOCKUPS.push(...MOCKUPS_P03);
+
+/** Hand-authored pages (concept PNGs / contact sheets only). Their spec files are never overwritten by the extractor. */
 export const HAND_PAGES = [
   { page: "01", title_fa: "مرکز کنترل سریال — نمای خلاصه", route: "/serials/{serial_id}", ready_testid: "serial-summary" },
   { page: "02", title_fa: "مرکز کنترل سریال — تب سفارش", route: "/serials/{serial_id}", ready_testid: "serial-order", after_load: "open-order-tab" as const },
+  // PHASE_03 (03.5): 13_20_engineering_supply/index.html has no assets/ in the handoff (it does not render); the
+  // contact-sheet previews are the approved targets (docs/ui/MOCKUP_SIGNOFF.md rows 13, 14, 17)
+  { page: "13", title_fa: "مدیریت مقر و جیگ", route: "/engineering/jigs", ready_testid: "jig-page" },
+  { page: "14", title_fa: "نقشه و عملیات لیویس", route: "/engineering/skiving/{skiving_plan_id}", ready_testid: "skiving-page" },
+  { page: "17", title_fa: "بسته فنی و آزادسازی مهندسی", route: "/engineering/packages/{technical_package_id}", ready_testid: "package-page" },
 ] as const;
+
+/**
+ * PHASE_03 hand pages 13 / 14 / 17 (README.md "PHASE_03 hand pages"): where the page sits in its contact sheet, in
+ * sheet pixels. The sheet shows one desktop render per page (rendered at 1440 CSS px, scaled down). Content boxes map
+ * as x = content.x + box.x * content.w, y = content.y + box.y * content.w; viewport boxes as origin + box * page_w.
+ * The same desktop picture is the structure image at every width (no tablet / phone render exists): a region is
+ * cropped from its 1440 box.
+ */
+export interface SheetFrame {
+  file: string;
+  content: { x: number; y: number; w: number };
+  origin: { x: number; y: number };
+  page_w: number;
+}
+const SHEETS = `${CATALOG}/13_20_engineering_supply/previews`;
+export const SHEET_FRAMES: Record<string, SheetFrame> = {
+  "13": { file: `${SHEETS}/contact_engineering.jpg`, content: { x: 50, y: 200, w: 990 }, origin: { x: 50, y: 152 }, page_w: 1035 },
+  "14": { file: `${SHEETS}/contact_engineering.jpg`, content: { x: 1300, y: 200, w: 990 }, origin: { x: 1300, y: 152 }, page_w: 1035 },
+  "17": { file: `${SHEETS}/contact_release_warehouse_supply.jpg`, content: { x: 52, y: 193, w: 878 }, origin: { x: 52, y: 152 }, page_w: 918 },
+};

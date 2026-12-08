@@ -1,11 +1,13 @@
-// DEC-061 fidelity harness (PHASE_02 / 02.8 rework, REV-0295 measurement only): scores how closely each built
-// PHASE_02 page matches its design-catalogue mockup at 1440/1180/768/390. Runs only with E2E_FIDELITY=1 (tag
+// DEC-061 fidelity harness (PHASE_02 / 02.8 rework, REV-0295 measurement only; PHASE_03 / 03.5 pages 7-14, 17): scores
+// how closely each built page matches its design-catalogue mockup at 1440/1180/768/390. Runs only with E2E_FIDELITY=1 (tag
 // @fidelity; `npm run fidelity`, README.md) against the real seeded stack, like the phase02 suite. Synthetic data
 // only («محیط آزمایشی — داده ساختگی»); no API mocking; mockups are opened read-only from handoff/.
 //
-//   FIDELITY_EXTRACT=1  re-extract specs/page-04|29|33.json from the rendered HTML mockups (otherwise the stored
-//                       specs are used and their mockup sha256 must still match).
-//   FIDELITY_ENFORCE=1  fail unless every page reaches THRESHOLD at every width (the later restyle gate).
+//   FIDELITY_EXTRACT=1  re-extract specs/page-XX.json of the HTML mockups (otherwise the stored specs are used and
+//                       their mockup sha256 must still match). FIDELITY_EXTRACT_PAGES=07,08 limits it to those pages
+//                       (the frozen PHASE_02 specs are not rewritten by a PHASE_03 extraction).
+//   FIDELITY_ENFORCE=1  fail unless every page reaches THRESHOLD at every width (the restyle gate).
+//   FIDELITY_PAGES=07,13 score only those pages (a development aid; the gate run scores every page).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -14,7 +16,7 @@ import { pathToFileURL } from "node:url";
 
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
-import { CATALOG, DATA_ROW_KINDS, HAND_FRAMES, HAND_PAGES, HEIGHTS, MOCKUPS, OUT_DIR, REPO, SHOT_WIDTHS, SPEC_DIR, STRUCTURE, THRESHOLD, WIDTHS, type MockupDef, type Width } from "./config";
+import { CATALOG, DATA_ROW_KINDS, HAND_FRAMES, HAND_PAGES, HEIGHTS, MOCKUPS, OUT_DIR, REPO, SHEET_FRAMES, SHOT_WIDTHS, SPEC_DIR, STRUCTURE, THRESHOLD, WIDTHS, type MockupDef, type Width } from "./config";
 import { asBuiltPage, grayCrops, measure, type CropReq, type PageMeasure, type Probe } from "./measure";
 import { pageResult, renderMarkdown, scoreWidth, type PageResult, type PageSpec, type SpecRegion, type WidthResult } from "./score";
 import { gridFor, originScrollLeft, structureSimilarity } from "./structure";
@@ -68,8 +70,76 @@ for _ in range(6):
     CustomerOrder.objects.filter(pk=oi.pk).update(status="VALIDATED")
     f.confirm_order(oi.pk, confirmer)
 serial_id = CustomerOrderLine.objects.get(order=o).serial_id
+# ---- PHASE_03 (03.5): pages 7-14, 17. Synthetic only: a generated DXF (ezdxf), SYN codes, synthetic people.
+import hashlib, io as _io
+from decimal import Decimal
+from django.db.models.functions import Now
+from ezdxf.filemanagement import new as new_dxf
+from platform_core.devtools import phase03_factories as f3
+from platform_core.devtools.engine_fixtures import caller as ecaller
+from platform_core.devtools.phase01_factories import document, revision, stored_object
+from platform_core.documents import storage
+from platform_core.documents.models import DocumentRevision
+from platform_core.engine.context import Actor, RequestContext
+from platform_core.engineering import cliches, dxf, fabrication, packages, tools
+from platform_core.engineering.models import Cliche, Die, DieRevision, JigRevision, Jig, DieCandidate
+for role in ("engineering_officer", "supply_officer"):
+    give_role(u, role)
+eng = person(username="syn.fid.eng.${RUN}")
+give_role(eng, "engineering_officer")
+enga = person(username="syn.fid.enga.${RUN}")
+give_role(enga, "engineering_approver")
+supo = person(username="syn.fid.supo.${RUN}")
+give_role(supo, "supply_officer")
+ce, ca, cs = ecaller(eng), ecaller(enga), ecaller(supo)
+doc = new_dxf("R2013")
+doc.header["$INSUNITS"] = 5
+msp = doc.modelspace()
+for g in range(3):
+    x = g * 80.0
+    msp.add_lwpolyline([(x, 0), (x + 60, 0), (x + 60, 25 + 5 * g), (x, 25 + 5 * g)], close=True, dxfattribs={"color": 1})
+    msp.add_text(f"تیغه ساختگی {g}", dxfattribs={"height": 2}).set_placement((x + 5, 5))
+buf = _io.StringIO()
+doc.write(buf)
+data = buf.getvalue().encode("utf-8")
+skey = storage.new_storage_key()
+obj = stored_object(sha256=hashlib.sha256(data).hexdigest(), size=len(data), storage_key=skey, key_ref=storage.write(skey, data))
+drv = revision(document(eng), eng, obj=obj, upload_type_id="dxf", original_name="syn_fid_V1_01.01.01.dxf")
+DocumentRevision.objects.filter(pk=drv.pk).update(scan_status="CLEAN", scanned_at=Now(), scanner_version="syn")
+art, _ = dxf.register_dxf_artifact(ce, document_revision_id=drv.pk, purpose="DIE")
+run, _ = dxf.start_extraction(ce, art.pk)
+dxf.execute_extraction(RequestContext(Actor.system()), run.pk)
+# page 8 / 9: dies (one approved with its revision), page 10: a fabrication request at stage 3
+dies = [f3.die(eng, die_name=f"تیغه ساختگی {i} {SYN}", product=prod, material=("WOOD", "METAL")[i % 2]) for i in range(3)]
+d9 = f3.die(eng, die_name=f"تیغه پرونده ساختگی {SYN}", product=prod)
+drev = f3.approve_revision(DieRevision, f3.die_revision(d9, eng, f3.dxf_artifact(eng, purpose="DIE"), length_mm=Decimal("120.5"), width_mm=Decimal("45")), eng, enga)
+Die.objects.filter(pk=d9.pk).update(current_revision=drev, status="ACTIVE")
+fr, _ = fabrication.create_fabrication_request(ce, tool_kind="die", revision_id=drev.pk, need_type="NEW", quantity=2, idempotency_key=uuid.uuid4(), similar_check_note=f"مشابه ندارد {SYN}")
+fr = fabrication.approve_fabrication_request(ca, fr.pk, expected_version=fr.row_version)
+fr = fabrication.accept_fabrication_request(cs, fr.pk, expected_version=fr.row_version, supplier_ref=f"تأمین‌کننده ساختگی {SYN}")
+# page 11 / 12: cliches (one disputed code pair with an OPEN conflict) + one cliche with a revision
+CLICHE_N = 70
+cl = [None] * CLICHE_N
+for i in range(CLICHE_N):
+    cl[i] = f3.cliche(eng, cliche_code=f"SYF{i:03d}", brand_label=f"برند ساختگی {i % 5} {SYN}", abbreviation=f"SY{i % 5}", model_label=str(i % 9 + 1), size_label=str(i % 4 + 1), length_mm=Decimal(20 + i % 30), width_mm=Decimal(10 + i % 7))
+c12 = cl[0]
+f3.cliche_revision(c12, eng, length_mm=Decimal("21"), width_mm=Decimal("5.3"))
+for ln in ("10", "12"):
+    batch, srow = f.staging("cliche")
+    Cliche.objects.create(import_batch=batch, staging_row=srow, cliche_code="SYFDUP", brand_label=f"برند ساختگی {SYN}", length_mm=Decimal(ln) * 10, width_mm=Decimal("50"), source_dim_unit="CM", source_length=Decimal(ln), source_width=Decimal("5"), status="IMPORTED_UNVERIFIED", provenance_kind="IMP", created_by=eng)
+cliches.raise_cliche_conflict(ce, "SYFDUP")
+# page 13: jigs (one approved), page 14: a skiving plan with three regions, page 17: a technical package
+jigs = [tools.create_jig(ce, style_revision_id=rev.pk, jig_type="syn_jig", name_fa=f"مقر ساختگی {i} {SYN}") for i in range(3)]
+jr = f3.approve_revision(JigRevision, f3.jig_revision(jigs[0], eng, dxf_artifact=f3.dxf_artifact(eng, purpose="JIG"), pattern_dxf_artifact=f3.dxf_artifact(eng, purpose="PATTERN")), eng, enga)
+Jig.objects.filter(pk=jigs[0].pk).update(current_revision=jr, status="ACTIVE")
+plan = tools.create_skiving_plan(ce, style_revision_id=rev.pk, piece_label=f"قطعه ساختگی {SYN}", material_ref="چرم ساختگی")
+regions = [{"region_label": f"ناحیه {k}", "edge_ref": f"لبه {k}", "skiving_kind": "ساده", "target_f_label": f"F{k + 6}", "width_mm": str(6 + 2 * k)} for k in range(3)]
+tools.create_revision("skiving", ce, plan.pk, change_reason="نسخه ساختگی", content={"regions": regions})
+pkg = packages.create_package(ce, style_revision_id=rev.pk)
 print("FIDSEED:" + json.dumps({"person": {"username": u.username, "secret": b32, "user_id": str(u.pk)},
-      "product_id": str(prod.pk), "style_id": str(sty.pk), "serial_id": str(serial_id), "order_id": str(o.pk)}))
+      "product_id": str(prod.pk), "style_id": str(sty.pk), "serial_id": str(serial_id), "order_id": str(o.pk),
+      "dxf_artifact_id": str(art.pk), "die_id": str(d9.pk), "fabrication_request_id": str(fr.pk),
+      "cliche_id": str(c12.pk), "skiving_plan_id": str(plan.pk), "technical_package_id": str(pkg.pk)}))
 `;
 
 interface FidSeed {
@@ -78,6 +148,12 @@ interface FidSeed {
   style_id: string;
   serial_id: string;
   order_id: string;
+  dxf_artifact_id: string;
+  die_id: string;
+  fabrication_request_id: string;
+  cliche_id: string;
+  skiving_plan_id: string;
+  technical_package_id: string;
 }
 
 function seed(): FidSeed {
@@ -222,6 +298,9 @@ async function mockupShot(browser: Browser, spec: PageSpec, w: Width): Promise<B
     await page.close();
     return b;
   }
+  // PHASE_03 hand pages: the contact sheet (one desktop render per page)
+  const sheet = SHEET_FRAMES[spec.page];
+  if (sheet) return fs.readFileSync(path.join(REPO, sheet.file));
   // hand pages: the concept PNG for that width class (README.md)
   const png = spec.mockup.files.find((f) => (w >= 1000 ? f.path.includes("مدیریت") : f.path.includes("کنترل")));
   if (!png) throw new Error(`no concept PNG for page ${spec.page}`);
@@ -266,6 +345,21 @@ async function mockupCrops(browser: Browser, helper: Page, spec: PageSpec, w: Wi
       const rect = shot.m.regions[r.id]?.px;
       if (r.widths[key] && rect) reqs.push({ id: r.id, rect, grid: gridFor(rect) });
     }
+  } else if (SHEET_FRAMES[spec.page]) {
+    // PHASE_03 hand pages (README.md "PHASE_03 hand pages"): the region's 1440 box mapped into the contact sheet, at
+    // every width (the sheet holds one desktop render; there is no tablet / phone picture)
+    const sheet = SHEET_FRAMES[spec.page];
+    if (!sheet) throw new Error(`no sheet frame for page ${spec.page}`);
+    png = fs.readFileSync(path.join(REPO, sheet.file));
+    for (const r of spec.regions) {
+      const at = r.widths["1440"];
+      if (!at || !r.widths[key]) continue;
+      const rect =
+        r.frame === "content"
+          ? { x: sheet.content.x + at.box.x * sheet.content.w, y: sheet.content.y + at.box.y * sheet.content.w, w: at.box.w * sheet.content.w, h: at.box.h * sheet.content.w }
+          : { x: sheet.origin.x + at.box.x * sheet.page_w, y: sheet.origin.y + at.box.y * sheet.page_w, w: at.box.w * sheet.page_w, h: at.box.h * sheet.page_w };
+      reqs.push({ id: r.id, rect, grid: gridFor(rect) });
+    }
   } else {
     // hand pages (README.md "Structure"): spec boxes mapped into the concept PNG of the width class
     const frame = w >= 1000 ? HAND_FRAMES.desktop : HAND_FRAMES.mobile;
@@ -307,7 +401,8 @@ async function structureOf(browser: Browser, helper: Page, s: Session, spec: Pag
 test("@fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against the mockup sha256", async ({ browser }) => {
   fs.mkdirSync(SPEC_DIR, { recursive: true });
   if (process.env.FIDELITY_EXTRACT === "1") {
-    for (const def of MOCKUPS) {
+    const only = (process.env.FIDELITY_EXTRACT_PAGES ?? "").split(",").filter(Boolean);
+    for (const def of MOCKUPS.filter((m) => only.length === 0 || only.includes(m.page))) {
       const spec = await extract(browser, def);
       fs.writeFileSync(specPath(def.page), JSON.stringify(spec, null, 2) + "\n", "utf8");
     }
@@ -323,13 +418,26 @@ test("@fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against
 test("@fidelity built pages: score per page per width, baseline + side-by-side screenshots", async ({ browser }) => {
   const sd = seed();
   const s = await login(browser, sd.person);
-  const vars: Record<string, string> = { product_id: sd.product_id, style_id: sd.style_id, serial_id: sd.serial_id, order_id: sd.order_id };
+  const vars: Record<string, string> = {
+    product_id: sd.product_id,
+    style_id: sd.style_id,
+    serial_id: sd.serial_id,
+    order_id: sd.order_id,
+    dxf_artifact_id: sd.dxf_artifact_id,
+    die_id: sd.die_id,
+    fabrication_request_id: sd.fabrication_request_id,
+    cliche_id: sd.cliche_id,
+    skiving_plan_id: sd.skiving_plan_id,
+    technical_package_id: sd.technical_package_id,
+  };
   const shots = path.join(OUT_DIR, "shots");
   fs.mkdirSync(shots, { recursive: true });
   const results: PageResult[] = [];
   const helper = await browser.newPage();
   await helper.setContent("<!doctype html><html><body></body></html>");
-  for (const page of ["01", "02", "04", "29", "33"]) {
+  const only = (process.env.FIDELITY_PAGES ?? "").split(",").filter(Boolean);
+  const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17"].filter((p) => only.length === 0 || only.includes(p));
+  for (const page of pages) {
     const spec = readSpec(page);
     const route = spec.route.replace(/\{(\w+)\}/g, (_m, k: string) => vars[k] ?? `{${k}}`);
     const per: WidthResult[] = [];
@@ -357,5 +465,6 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   );
   fs.writeFileSync(path.join(OUT_DIR, "BASELINE.md"), renderMarkdown(results, meta), "utf8");
   for (const r of results) expect(r.widths).toHaveLength(WIDTHS.length);
+  if (only.length === 0) expect(results).toHaveLength(14); // the gate run scores every page
   if (process.env.FIDELITY_ENFORCE === "1") for (const r of results) expect(r.min, `page ${r.page}`).toBeGreaterThanOrEqual(THRESHOLD);
 });

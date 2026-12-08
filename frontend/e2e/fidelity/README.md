@@ -1,4 +1,4 @@
-# DEC-061 UI fidelity harness (PHASE_02 pages 1, 2, 4, 29, 33)
+# DEC-061 UI fidelity harness (PHASE_02 pages 1, 2, 4, 29, 33; PHASE_03 pages 7–14, 17)
 
 DEC-061 is the employer's rule of 2026-11-17. A page is accepted only when this test shows **at least 95 %**
 match with its design-catalogue mockup at **every** width: 1440, 1180, 768 and 390. The threshold is
@@ -25,15 +25,19 @@ This command needs the same environment as `npm run e2e`:
 3. runs only the `@fidelity` tests (`playwright.config.ts` skips them in a normal e2e run);
 4. drops the database.
 
-The run writes these files to `reports/phase-02/step-8/fidelity/` (`FIDELITY_OUT` overrides the folder):
+The run writes these files to the current UI step's folder, `reports/phase-03/step-5/fidelity/` since 03.5
+(`reports/phase-02/step-8/fidelity/` before; `FIDELITY_OUT` overrides the folder). One run scores every page (PHASE_02 and
+PHASE_03):
 - `baseline.json`
 - `BASELINE.md`
 - `shots/page-XX-<width>.jpg`: side-by-side mockup | built screenshots, at 1440 and 390.
 
 Options:
-- `FIDELITY_EXTRACT=1` re-extracts `specs/page-04|29|33.json` from the HTML mockups. Without it, the stored specs
-  are used, and the sha256 of every mockup file must still match. If a mockup changed, the test fails until the
-  spec is re-extracted.
+- `FIDELITY_EXTRACT=1` re-extracts the specs of the HTML mockups (`specs/page-04|07|08|09|10|11|12|29|33.json`).
+  `FIDELITY_EXTRACT_PAGES=07,08,...` limits the extraction to those pages (03.5 extracted only 07–12; the frozen PHASE_02
+  specs were not rewritten). Without it, the stored specs are used, and the sha256 of every mockup file must still
+  match. If a mockup changed, the test fails until the spec is re-extracted.
+- `FIDELITY_PAGES=07,13` scores only those pages (a development aid; the gate run scores all 14 pages and checks that).
 - `FIDELITY_ENFORCE=1` makes the run fail unless every page reaches the threshold at every width. Use it as the
   gate after the restyle (REV-0295).
 - Mockup-only run (no backend, no database), to extract or verify the specs:
@@ -81,6 +85,59 @@ PNGs by eye:
 
 Each of these specs says this in `source_note`. Its style references are estimates. The extractor never
 overwrites a hand spec.
+
+## PHASE_03 pages (03.5)
+
+Mockups approved by the employer on 2026-12-03 (`docs/ui/MOCKUP_SIGNOFF.md` rows 7–14, 17; binding sheets in
+`docs/discovery/MOCK_UI_BINDING.md` §8). The region map is `MOCKUPS_P03` in `config.ts`.
+
+| Page | Mockup | Spec |
+|---|---|---|
+| 7 | `07_08_die_extract_registry/index.html` (+ extract_*.png) | extracted |
+| 8 | `07_08_die_extract_registry/index.html?page=registry` (+ registry_*.png) | extracted |
+| 9 | `09_10_die_detail_supply/index.html?page=die` (+ die_*.png) | extracted |
+| 10 | `09_10_die_detail_supply/index.html?page=supply` (+ supply_*.png) | extracted |
+| 11 | `11_12_cliche/index.html?page=registry` (+ registry_*.png) | extracted |
+| 12 | `11_12_cliche/index.html?page=detail` (+ detail_*.png) | extracted |
+| 13, 14 | `13_20_engineering_supply/previews/contact_engineering.jpg` (top-left, top-right) | **hand-authored** |
+| 17 | `13_20_engineering_supply/previews/contact_release_warehouse_supply.jpg` (top-left) | **hand-authored** |
+
+**Three catalogue shells.** Each family has its own top bar and side menu (`SHELL_07_08`, `SHELL_09_10`, `SHELL_11_12`).
+07_08 and 11_12 have no date in the top bar, so no `topbar-date` region there. At 768 these mockups keep the icon rail
+(side menu visible, no menu toggle); the extracted spec records that.
+
+**Not regions** (each spec's `excluded`): the catalogue's prototype labels («نمونه طراحی», «محیط آزمایشی طراحی UI», demo
+tags), the prototype captions, demo rows, the phone page-switch bars between two mockup pages (09_10 `.mobileActions`,
+11_12 `.mobileFooter`, the same kind of catalogue navigation as 29_36's `nav.pagechips`), the schematic drawings
+(sign-off rows 9 and 12: geometry and artwork only from the real file), page 7's §5 text (it describes the
+prototype script; its box is the run warnings region without a mockup label) and page 11's per-brand KPI titles (C-97).
+Later-phase regions: page 10 «تطبیق با اسناد رسمی راهکاران» (PHASE_06).
+
+**Mockup overflow.** At 768 and 390 the page-8 mockup overflows its content area (the die list and the selected-die
+panel are wider than the content: negative `x`, `w` > 1 in `page-08.json`), as page 4 does at 768. The spec records
+what the mockup renders.
+
+**PHASE_03 hand pages 13, 14, 17.** `13_20_engineering_supply/index.html` has no `assets/` in the handoff, so it does
+not render. The contact sheets hold one desktop render per page (1440 CSS px, scaled down). The method of pages 1 / 2,
+with these differences (`source_note` of each spec says this):
+- Boxes are read off the sheet by eye. `SHEET_FRAMES` in `config.ts` gives, per page, the content area (x, top y,
+  width) and the page origin and width in sheet pixels. 13, 14 and 17 share one template (header, page chips,
+  four KPI cards, filters, QA gate | drawing / manifest, table, tasks | process path). On 13 / 14 an expanded side
+  menu hides the right edge in the capture (sign-off row 13: a capture flaw); the hidden right edges follow the
+  visible padding of 17.
+- 1180: the 1440 boxes (no laptop render). 768: the shell regions are copied from `page-29.json` at 768 (the shared
+  shell, as pages 1 / 2); the body is the desktop picture scaled to the content width (no tablet render). 390: the
+  shell regions from `page-29.json` at 390; the body is the 1440 sections stacked in one column in reading order,
+  heights estimated (no phone render). Both are assumptions.
+- **Structure image:** the region's 1440 box in the sheet, at every width (`mockupCrops` in `fidelity.spec.ts`).
+- The specs are generated from one table of measurements (sheet pixels) so that the three pages stay consistent;
+  the numbers are in `source_note` terms, never mockup values.
+
+**Seed.** The fidelity seed adds synthetic PHASE_03 data through the 03.3 engine and the PHASE_03 builders: a generated
+three-shape DXF (ezdxf) registered and extracted, three dies plus one approved die with its revision, one fabrication
+request at stage 3, 70 synthetic cliches (the mockup lists 70 rows of its reference sheet) plus one disputed code pair
+with an OPEN conflict, three jigs (one approved), one skiving plan with three regions and one technical package. The
+viewer also holds `engineering_officer` and `supply_officer` (read + the role-sensitive actions of these pages).
 
 ## Score
 
@@ -236,7 +293,8 @@ region that has no marker is reported as MISSING. That missing region is on the 
   `score.vitest.ts` (vitest), together with those of `structure.ts`.
 - `structure.ts`: the blurred-grayscale SSIM (pure functions).
 - `fidelity.spec.ts`: the seed (synthetic data: one viewer, one product with one style, seven confirmed orders of that
-  style - seven serials, the sample size of the page-4 mockup - and one HOLD change request; REV-0295), extraction or
+  style - seven serials, the sample size of the page-4 mockup - and one HOLD change request; REV-0295; PHASE_03 data,
+  see "PHASE_03 pages"), extraction or
   verification, the scoring run, and the
   screenshots.
 - `extract.config.ts`: the mockup-only Playwright config.
