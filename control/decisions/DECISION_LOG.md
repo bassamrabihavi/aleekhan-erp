@@ -378,3 +378,12 @@ Draft: `docs/security/PERMISSION_MATRIX_DRAFT.md` §9. Employer answers (chat, t
 - The owner/admin (DEC-056 exception) does **not** hold `commercial.cliche_artwork.approve` or `engineering.package.release`. Strict reading of "only" in DEC-062 confirmed. Per DEC-003, admin rights are not business approval; if needed the owner assigns himself the role explicitly (audited).
 - No matrix change: migration 0033 already denies these cells.
 - **Decided by:** بسام ربیهاوی (کارفرما), in chat (accepted the orchestrator's recommendation).
+
+## 2026-12-08 — DEC-008 amendment (REV-0335: re-issue after a cancelled die-code reservation)
+- A die whose reserved code was cancelled may get a code again, but only through an explicit action by `engineering_approver` (head of engineering), audited with reason. No automatic re-issue.
+- **Decided by:** بسام ربیهاوی (کارفرما), in chat («بله فقط با تایید رئیس مهندسی»).
+
+## 2026-12-08 — Pilot scope and schedule (employer)
+- Option B: all phases PHASE_04..PHASE_12 (including PHASE_10 Cost/HR/BI and PHASE_11 AI) are built before the pilot (PHASE_13). Target: pilot by end of Dey 1405.
+- Work on the project runs 24 hours a day without stopping; the orchestrator chains steps and only stops at Gates, P0 blockers or employer tests.
+- **Decided by:** بسام ربیهاوی (کارفرما), in chat.

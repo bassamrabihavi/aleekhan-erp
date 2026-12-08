@@ -62,3 +62,4 @@ DEC-062,APPROVED,بسام ربیهاوی,2026-12-07,"Matrix v3.0 approved: 4 new
 DEC-064,APPROVED,بسام ربیهاوی,2026-12-07,"Option A: minimal toolroom in PHASE_03 (physical receipt, location, moves, inspection by toolroom_keeper; ENG-05 testable)"
 DEC-063,REJECTED,بسام ربیهاوی,2026-12-07,Option A: no tooling-only partial release; PHASE_03 packages go up to APPROVED; release locked with 'در دست ساخت — فاز ۴' until BOM/OPC exist
 DEC-062,APPROVED,بسام ربیهاوی,2026-12-08,"Amendment (REV-0322): owner/admin holds no cell for commercial.cliche_artwork.approve or engineering.package.release; role must be assigned explicitly (DEC-003); matrix 0033 unchanged"
+DEC-008,APPROVED,بسام ربیهاوی,2026-12-08,"Amendment (REV-0335): re-issue for a die whose reserved code was cancelled is allowed only by explicit engineering_approver action with reason, audited; never automatic"
