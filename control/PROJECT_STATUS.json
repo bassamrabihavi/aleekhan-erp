@@ -373,12 +373,12 @@
         },
         "03.5": {
           "name": "UI",
-          "state": "TODO",
+          "state": "IN_PROGRESS",
           "commit": null,
           "report": null,
           "review": null,
           "rework_cycles": 0,
-          "started_at": null,
+          "started_at": "2026-12-08T14:29:14+00:00",
           "done_at": null
         },
         "03.6": {
@@ -4125,7 +4125,16 @@
       "state": "PASS",
       "note": null,
       "commit": null
+    },
+    {
+      "at": "2026-12-08T14:29:14+00:00",
+      "kind": "step",
+      "phase": "PHASE_03",
+      "step": "03.5",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-08T14:29:06+00:00"
+  "updated_at": "2026-12-08T14:29:14+00:00"
 }
