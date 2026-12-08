@@ -535,3 +535,9 @@ PHASE_00 table "Engineering — PHASE_03" above are superseded by this section.
   and the DXF extraction job type (engine, 03.3).
 - INV-03-01 … 09 are enforced in the database as far as a table can (`test_phase03_schema.py`); INV-03-10 is
   replaced by DEC-063 (no release in PHASE_03).
+
+### 03.3 result (domain engine, migration 0034)
+- No new table or column. `platform_number_counter.kind` also allows `eng_change`, `tech_package`, `fab_request`:
+  `change_no` = `EC-<Jalali year>-<n>`, `package_no` = `TP-...`, `request_no` = `TF-...` (technical numbers, gaps
+  allowed, never reused). Die codes stay 14-digit text built from five text segments (DEC-008); cliche codes stay
+  alphanumeric text (C-87).

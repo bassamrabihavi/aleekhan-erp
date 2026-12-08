@@ -143,3 +143,23 @@ accept (harness-only `legacy_disputed` / `belt_width_source`, or any unknown key
 
 Employer decision 2026-11-14: `SERIAL_ALLOCATED_AT_CONFIRM` is **removed** together with `allocateSerial`
 (never part of an accepted contract).
+
+## PHASE_03 refusal reasons (03.3 domain engine)
+
+No new top-level code. Source of truth: `backend/platform_core/engineering/refusals.py` (`Reason`, `REASON_CODE`,
+`REASON_DECISION`); golden: `backend/platform_core/tests/golden/phase03_refusals.golden.json` (reason -> top-level
+code + DEC-### of a `RULE_NOT_APPROVED` reason). The toolroom and supply use cases use the same catalogue.
+
+| Top-level code | `errors[].code` reasons |
+|---|---|
+| `VALIDATION_FAILED` (400) | `REQUIRED`, `INVALID`, `QUANTITY_NOT_POSITIVE`, `QUARANTINED_EXCEEDS_RECEIVED`, `PHYSICAL_TAGS_MISMATCH`, `DIMENSION_FORMAT` (a positive decimal as text, max 3 decimals; never a float), `CLICHE_CODE_FORMAT` (C-87: alphanumeric + dash, max 32), `DIE_CODE_FORMAT` (14 ASCII digits as text), `SEGMENT_FORMAT`, `RULE_VERSION_UNKNOWN` (extraction rule), `PURPOSE_NOT_APPROVABLE` (DEC-029: PATTERN / DIE / JIG / SKIVING only), `DXF_PURPOSE_MISMATCH`, `DOCUMENT_NOT_DXF`, `SERIAL_REQUIRED`, `MOVEMENT_KIND_INVALID`, `CONDITION_INVALID`, `LOCATION_REQUIRED`, `LOCATION_NOT_ALLOWED`, `DUPLICATE_ITEM`, `ITEM_KIND_INVALID` |
+| `STATE_TRANSITION_NOT_ALLOWED` (409) | `STATE_NOT_ALLOWED`, `DOCUMENT_NOT_CLEAN` (SEC-03), `STYLE_REVISION_REQUIRED`, `ARTIFACT_NOT_CURRENT`, `DIE_NOT_LINKED`, `DIE_NOT_USABLE`, `DIE_PRODUCT_REQUIRED`, `DIE_MATERIAL_REQUIRED`, `TRACKER_ENTRY_ALREADY_LINKED`, `LINK_EXISTS`, `DIE_CODE_ALREADY_ISSUED`, `DIE_CODE_OF_OTHER_DIE` (the reuse key already has its one code), `DIE_CODE_IN_REGISTRY` (the proposed code exists: an engineer decides, never a duplicate), `DIE_CODE_SEQUENCE_EXHAUSTED` (> 99), `GOLDEN_RUN_INCOMPLETE`, `RULE_HAS_NO_TYPE_SEGMENT`, `CLICHE_CODE_CONFLICT`, `CLICHE_DISPUTED` (DEC-009), `CLICHE_CUSTOMER_NOT_APPROVED` (C-88), `CLICHE_CONFLICT_CODES_REQUIRED`, `TOOL_REVISION_NOT_APPROVED`, `TOOL_NOT_ACTIVE`, `OPEN_FABRICATION_REQUEST_EXISTS`, `RECEIPT_EXCEEDS_REQUEST` (no double count), `TOOL_OF_OTHER_REQUEST`, `LOCATION_INACTIVE`, `FIT_NOT_POSSIBLE`, `OPEN_CHANGE_EXISTS`, `CHANGE_TARGET_NOT_APPROVED`, `CHANGE_REQUIRED` (the current revision is in a RELEASED package), `PACKAGE_HAS_PROBLEMS` (one `errors[]` entry per problem code), `STALE_PARENT`; plus the 0031 DB-guard rule names of `db_rules()` |
+| `SELF_APPROVAL_FORBIDDEN` (403) | `APPROVER_IS_MAKER`, `DECIDER_IS_REQUESTER`, `ACTIVATOR_IS_MAKER` (DEC-008 rule activation), `CONFIRMER_IS_ISSUER` (SoD of `engineering.die_code.issue`), `RESOLVER_IS_RAISER`, `ARTWORK_DECIDER_IS_ENGINEERING_APPROVER` (C-88). DXF approval has none (DEC-029: the registrant may approve). |
+| `RULE_NOT_APPROVED` (409) | `NO_ACTIVE_DIE_CODE_RULE`, `TYPE_SEGMENT_NOT_MAPPED`, `RULE_SPEC_NOT_IMPLEMENTED` (DEC-008); `PACKAGE_RELEASE_BLOCKED` (DEC-063 REJECTED, `message_fa` «در دست ساخت — فاز ۴»); `CLICHE_RESOLUTION_NOT_DECIDED` (DEC-009: only KEEP_AS_SEPARATE is decided); `SKIVING_F_CONVERSION_NOT_DECIDED` (DEC-065 OPEN); `WATCHED_FOLDER_NOT_DECIDED` (DEC-066 OPEN); `AT_RISK_NOT_DECIDED` (DEC-067 OPEN) |
+| `IDEMPOTENCY_KEY_REUSED` (422) | `IDEMPOTENCY_PAYLOAD_MISMATCH` (die-code issue, fabrication request, receipt, movement, inspection) |
+
+DXF extraction failures are not API errors: a FAILED run stores a stable `error_code` (`DXF_NOT_READABLE`,
+`DXF_TOO_LARGE`, `DXF_TOO_MANY_ENTITIES`, `DXF_TIME_LIMIT`, `DXF_RULE_UNKNOWN`, `SOURCE_HASH_MISMATCH`,
+`PARSER_VERSION_CHANGED`, `SOURCE_UNIT_MISMATCH`, `SOURCE_BYTES_UNAVAILABLE`, `DXF_PARSE_FAILED`) and publishes no
+candidate (T12). Order of checks: permission (403) -> fresh MFA (401) -> row lock (404) -> version (412) ->
+maker-checker (403) -> state machine (409) -> business rules.

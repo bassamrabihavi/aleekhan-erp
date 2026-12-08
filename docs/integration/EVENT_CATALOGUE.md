@@ -1,4 +1,4 @@
-# Event catalogue — PHASE_00 + PHASE_01 platform events (PHASE_01 / 01.6) + PHASE_02 (02.2 serial allocation, 02.3 domain engine, 02.6 Planning import)
+# Event catalogue — PHASE_00 + PHASE_01 platform events (PHASE_01 / 01.6) + PHASE_02 (02.2 serial allocation, 02.3 domain engine, 02.6 Planning import) + PHASE_03 (03.3 domain engine: engineering, supply, toolroom, Commercial artwork)
 
 Source of truth: `backend/platform_core/engine/events.py` (`CATALOGUE`); reviewed golden copy:
 `backend/platform_core/tests/golden/event_catalogue.golden.json` (JSON Schema per version). This table is
@@ -7,7 +7,7 @@ generated from the code and must be regenerated with it. Status: DRAFT (part of 
 Envelope (every event, `platform_outbox_event`): `event_id` (consumer dedupe key), `event_type`, `schema_version`,
 `aggregate_type`, `aggregate_id`, `aggregate_version`, `occurred_at` (UTC), `actor_type` / `actor_id`, `request_id`,
 `correlation_id`, `causation_id`, `payload`, and the provenance of the producing code (migration `0016`):
-`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0033_dec062_matrix_v30`
+`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0034_phase03_engine_numbers`
 in this build). Source system: `aleekhan-erp`. Rows written before migration 0016 carry `''` (unknown).
 
 Rules: producers emit only catalogued types, the matching aggregate type and the **current** version, with an exact
@@ -29,10 +29,10 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `commercial.change_request.expired` | 1 | `platform_core.commercial` | `commercial.change_request` | `id`:uuid, `order_id`:uuid, `kind`:code, `status`:code | order change request expired (DEC-059) |
 | `commercial.change_request.planning_approved` | 1 | `platform_core.commercial` | `commercial.change_request` | `id`:uuid, `order_id`:uuid, `kind`:code, `status`:code | order change request planning approved (DEC-059) |
 | `commercial.change_request.planning_rejected` | 1 | `platform_core.commercial` | `commercial.change_request` | `id`:uuid, `order_id`:uuid, `kind`:code, `status`:code | order change request planning rejected (DEC-059) |
-| `identity.external_ref.created` | 1 | `platform_core.product_identity` | `identity.external_ref` | `id`:uuid, `target_type`:key, `system`:code | external reference created (DEC-058; the value is not in the payload) |
-| `identity.external_ref.ended` | 1 | `platform_core.product_identity` | `identity.external_ref` | `id`:uuid, `target_type`:key, `system`:code | external reference ended (DEC-058; the value is not in the payload) |
 | `commercial.change_request.submitted` | 1 | `platform_core.commercial` | `commercial.change_request` | `id`:uuid, `order_id`:uuid, `kind`:code, `status`:code | order change request submitted (DEC-059) |
 | `commercial.change_request.withdrawn` | 1 | `platform_core.commercial` | `commercial.change_request` | `id`:uuid, `order_id`:uuid, `kind`:code, `status`:code | order change request withdrawn (DEC-059) |
+| `commercial.cliche_artwork.approved` | 1 | `platform_core.commercial` | `commercial.cliche_artwork` | `id`:uuid, `cliche_revision_id`:uuid, `decision`:code | customer artwork approved by Commercial (C-88) |
+| `commercial.cliche_artwork.rejected` | 1 | `platform_core.commercial` | `commercial.cliche_artwork` | `id`:uuid, `cliche_revision_id`:uuid, `decision`:code | customer artwork rejected by Commercial (C-88) |
 | `commercial.order.cancelled` | 1 | `platform_core.commercial` | `commercial.customer_order` | `id`:uuid, `status`:code, `version`:count | customer order cancelled |
 | `commercial.order.changed` | 1 | `platform_core.commercial` | `commercial.customer_order` | `id`:uuid, `status`:code, `version`:count, `change_request_id`:uuid, `kind`:code | approved change request applied: new order version (DEC-059) |
 | `commercial.order.confirmed` | 1 | `platform_core.commercial` | `commercial.customer_order` | `id`:uuid, `status`:code, `version`:count, `line_count`:count | order confirmed; every line got its serial in the same transaction (DEC-006 L-A, DEC-057) |
@@ -41,6 +41,82 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `commercial.order.released` | 1 | `platform_core.commercial` | `commercial.customer_order` | `id`:uuid, `status`:code, `version`:count | customer order released |
 | `commercial.order.reopened` | 1 | `platform_core.commercial` | `commercial.customer_order` | `id`:uuid, `status`:code, `version`:count | customer order reopened |
 | `commercial.order.validated` | 1 | `platform_core.commercial` | `commercial.customer_order` | `id`:uuid, `status`:code, `version`:count | customer order validated |
+| `engineering.change.approved` | 1 | `platform_core.engineering` | `engineering.change` | `id`:uuid, `change_no`:ref, `target_kind`:code, `status`:code | engineering change request approved (STATE_TRANSITIONS 6.6) |
+| `engineering.change.created` | 1 | `platform_core.engineering` | `engineering.change` | `id`:uuid, `change_no`:ref, `target_kind`:code, `status`:code | engineering change request created (STATE_TRANSITIONS 6.6) |
+| `engineering.change.implemented` | 1 | `platform_core.engineering` | `engineering.change` | `id`:uuid, `change_no`:ref, `target_kind`:code, `status`:code | engineering change request implemented (STATE_TRANSITIONS 6.6) |
+| `engineering.change.rejected` | 1 | `platform_core.engineering` | `engineering.change` | `id`:uuid, `change_no`:ref, `target_kind`:code, `status`:code | engineering change request rejected (STATE_TRANSITIONS 6.6) |
+| `engineering.change.submitted` | 1 | `platform_core.engineering` | `engineering.change` | `id`:uuid, `change_no`:ref, `target_kind`:code, `status`:code | engineering change request submitted (STATE_TRANSITIONS 6.6) |
+| `engineering.change.withdrawn` | 1 | `platform_core.engineering` | `engineering.change` | `id`:uuid, `change_no`:ref, `target_kind`:code, `status`:code | engineering change request withdrawn (STATE_TRANSITIONS 6.6) |
+| `engineering.cliche.created` | 1 | `platform_core.engineering` | `engineering.cliche` | `id`:uuid, `status`:code | cliche created |
+| `engineering.cliche.status_changed` | 1 | `platform_core.engineering` | `engineering.cliche` | `id`:uuid, `status`:code | cliche status changed |
+| `engineering.cliche_conflict.raised` | 1 | `platform_core.engineering` | `engineering.cliche_conflict` | `id`:uuid, `cliche_code`:ref, `status`:code | cliche code conflict raised (ENG-04, DEC-009) |
+| `engineering.cliche_conflict.resolved` | 1 | `platform_core.engineering` | `engineering.cliche_conflict` | `id`:uuid, `cliche_code`:ref, `status`:code | cliche code conflict resolved (ENG-04, DEC-009) |
+| `engineering.cliche_revision.approved` | 1 | `platform_core.engineering` | `engineering.cliche_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | cliche revision approved (ENG-03: an approved revision is never changed) |
+| `engineering.cliche_revision.created` | 1 | `platform_core.engineering` | `engineering.cliche_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | cliche revision created (ENG-03: an approved revision is never changed) |
+| `engineering.cliche_revision.rejected` | 1 | `platform_core.engineering` | `engineering.cliche_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | cliche revision rejected (ENG-03: an approved revision is never changed) |
+| `engineering.cliche_revision.submitted` | 1 | `platform_core.engineering` | `engineering.cliche_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | cliche revision submitted (ENG-03: an approved revision is never changed) |
+| `engineering.cliche_revision.superseded` | 1 | `platform_core.engineering` | `engineering.cliche_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | cliche revision superseded (ENG-03: an approved revision is never changed) |
+| `engineering.die.created` | 1 | `platform_core.engineering` | `engineering.die` | `id`:uuid, `status`:code | die created |
+| `engineering.die.status_changed` | 1 | `platform_core.engineering` | `engineering.die` | `id`:uuid, `status`:code | die status changed |
+| `engineering.die_candidate.extracted` | 1 | `platform_core.engineering` | `engineering.extraction_run` | `id`:uuid, `dxf_artifact_id`:uuid, `state`:code, `entity_count`:count, `candidate_count`:count, `warning_count`:count | extraction run SUCCEEDED: candidates published in one transaction (ENG-01, T12); never a code |
+| `engineering.die_candidate.status_changed` | 1 | `platform_core.engineering` | `engineering.die_candidate` | `id`:uuid, `status`:code, `die_id`:uuid? | die candidate triaged / registered / mirrored from its die (STATE_TRANSITIONS 6.2) |
+| `engineering.die_code.cancelled` | 1 | `platform_core.engineering` | `engineering.die_code` | `id`:uuid, `code`:ref, `die_id`:uuid?, `status`:code | die code cancelled (DEC-008; only by engineering.die_code.issue) |
+| `engineering.die_code.confirmed` | 1 | `platform_core.engineering` | `engineering.die_code` | `id`:uuid, `code`:ref, `die_id`:uuid?, `status`:code | die code confirmed (DEC-008; only by engineering.die_code.issue) |
+| `engineering.die_code.reserved` | 1 | `platform_core.engineering` | `engineering.die_code` | `id`:uuid, `code`:ref, `die_id`:uuid?, `status`:code | die code reserved (DEC-008; only by engineering.die_code.issue) |
+| `engineering.die_code_rule.activated` | 1 | `platform_core.engineering` | `engineering.die_code_rule` | `id`:uuid, `revision_no`:count, `status`:code | die-code rule revision activated (DEC-008) |
+| `engineering.die_code_rule.created` | 1 | `platform_core.engineering` | `engineering.die_code_rule` | `id`:uuid, `revision_no`:count, `status`:code | die-code rule revision created (DEC-008) |
+| `engineering.die_code_rule.golden_recorded` | 1 | `platform_core.engineering` | `engineering.die_code_rule` | `id`:uuid, `revision_no`:count, `status`:code | die-code rule revision golden recorded (DEC-008) |
+| `engineering.die_code_rule.retired` | 1 | `platform_core.engineering` | `engineering.die_code_rule` | `id`:uuid, `revision_no`:count, `status`:code | die-code rule revision retired (DEC-008) |
+| `engineering.die_compatibility.approved` | 1 | `platform_core.engineering` | `engineering.die_compatibility` | `id`:uuid, `die_id`:uuid, `product_id`:uuid, `status`:code | die-product compatibility approved |
+| `engineering.die_compatibility.proposed` | 1 | `platform_core.engineering` | `engineering.die_compatibility` | `id`:uuid, `die_id`:uuid, `product_id`:uuid, `status`:code | die-product compatibility proposed |
+| `engineering.die_compatibility.rejected` | 1 | `platform_core.engineering` | `engineering.die_compatibility` | `id`:uuid, `die_id`:uuid, `product_id`:uuid, `status`:code | die-product compatibility rejected |
+| `engineering.die_compatibility.withdrawn` | 1 | `platform_core.engineering` | `engineering.die_compatibility` | `id`:uuid, `die_id`:uuid, `product_id`:uuid, `status`:code | die-product compatibility withdrawn |
+| `engineering.die_revision.approved` | 1 | `platform_core.engineering` | `engineering.die_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | die revision approved (ENG-03: an approved revision is never changed) |
+| `engineering.die_revision.created` | 1 | `platform_core.engineering` | `engineering.die_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | die revision created (ENG-03: an approved revision is never changed) |
+| `engineering.die_revision.rejected` | 1 | `platform_core.engineering` | `engineering.die_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | die revision rejected (ENG-03: an approved revision is never changed) |
+| `engineering.die_revision.submitted` | 1 | `platform_core.engineering` | `engineering.die_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | die revision submitted (ENG-03: an approved revision is never changed) |
+| `engineering.die_revision.superseded` | 1 | `platform_core.engineering` | `engineering.die_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | die revision superseded (ENG-03: an approved revision is never changed) |
+| `engineering.die_tracker_link.confirmed` | 1 | `platform_core.engineering` | `engineering.die_tracker_link` | `id`:uuid, `tracker_entry_id`:uuid, `die_id`:uuid, `status`:code | legacy tracker row -> die link confirmed (DEC-007 C) |
+| `engineering.die_tracker_link.rejected` | 1 | `platform_core.engineering` | `engineering.die_tracker_link` | `id`:uuid, `tracker_entry_id`:uuid, `die_id`:uuid, `status`:code | legacy tracker row -> die link rejected (DEC-007 C) |
+| `engineering.die_tracker_link.revoked` | 1 | `platform_core.engineering` | `engineering.die_tracker_link` | `id`:uuid, `tracker_entry_id`:uuid, `die_id`:uuid, `status`:code | legacy tracker row -> die link revoked (DEC-007 C) |
+| `engineering.die_tracker_link.suggested` | 1 | `platform_core.engineering` | `engineering.die_tracker_link` | `id`:uuid, `tracker_entry_id`:uuid, `die_id`:uuid, `status`:code | legacy tracker row -> die link suggested (DEC-007 C) |
+| `engineering.dxf_artifact.alias_added` | 1 | `platform_core.engineering` | `engineering.dxf_artifact` | `id`:uuid, `status`:code, `purpose`:code | DXF artifact alias added (DEC-029; identity = SHA-256) |
+| `engineering.dxf_artifact.approved` | 1 | `platform_core.engineering` | `engineering.dxf_artifact` | `id`:uuid, `status`:code, `purpose`:code | DXF artifact approved (DEC-029; identity = SHA-256) |
+| `engineering.dxf_artifact.registered` | 1 | `platform_core.engineering` | `engineering.dxf_artifact` | `id`:uuid, `status`:code, `purpose`:code | DXF artifact registered (DEC-029; identity = SHA-256) |
+| `engineering.dxf_artifact.rejected` | 1 | `platform_core.engineering` | `engineering.dxf_artifact` | `id`:uuid, `status`:code, `purpose`:code | DXF artifact rejected (DEC-029; identity = SHA-256) |
+| `engineering.dxf_artifact.superseded` | 1 | `platform_core.engineering` | `engineering.dxf_artifact` | `id`:uuid, `status`:code, `purpose`:code | DXF artifact superseded (DEC-029; identity = SHA-256) |
+| `engineering.extraction_run.failed` | 1 | `platform_core.engineering` | `engineering.extraction_run` | `id`:uuid, `dxf_artifact_id`:uuid, `state`:code | read-only DXF extraction run failed (ENG-01) |
+| `engineering.extraction_run.queued` | 1 | `platform_core.engineering` | `engineering.extraction_run` | `id`:uuid, `dxf_artifact_id`:uuid, `state`:code | read-only DXF extraction run queued (ENG-01) |
+| `engineering.extraction_run.started` | 1 | `platform_core.engineering` | `engineering.extraction_run` | `id`:uuid, `dxf_artifact_id`:uuid, `state`:code | read-only DXF extraction run started (ENG-01) |
+| `engineering.jig.created` | 1 | `platform_core.engineering` | `engineering.jig` | `id`:uuid, `status`:code | jig created |
+| `engineering.jig.status_changed` | 1 | `platform_core.engineering` | `engineering.jig` | `id`:uuid, `status`:code | jig status changed |
+| `engineering.jig_revision.approved` | 1 | `platform_core.engineering` | `engineering.jig_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | jig revision approved (ENG-03: an approved revision is never changed) |
+| `engineering.jig_revision.created` | 1 | `platform_core.engineering` | `engineering.jig_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | jig revision created (ENG-03: an approved revision is never changed) |
+| `engineering.jig_revision.rejected` | 1 | `platform_core.engineering` | `engineering.jig_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | jig revision rejected (ENG-03: an approved revision is never changed) |
+| `engineering.jig_revision.submitted` | 1 | `platform_core.engineering` | `engineering.jig_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | jig revision submitted (ENG-03: an approved revision is never changed) |
+| `engineering.jig_revision.superseded` | 1 | `platform_core.engineering` | `engineering.jig_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | jig revision superseded (ENG-03: an approved revision is never changed) |
+| `engineering.package.approved` | 1 | `platform_core.engineering` | `engineering.package` | `id`:uuid, `package_no`:ref, `status`:code | technical package approved (release locked until PHASE_04, DEC-063) |
+| `engineering.package.created` | 1 | `platform_core.engineering` | `engineering.package` | `id`:uuid, `package_no`:ref, `status`:code | technical package created (release locked until PHASE_04, DEC-063) |
+| `engineering.package.item_added` | 1 | `platform_core.engineering` | `engineering.package` | `id`:uuid, `package_no`:ref, `status`:code | technical package item added (release locked until PHASE_04, DEC-063) |
+| `engineering.package.item_removed` | 1 | `platform_core.engineering` | `engineering.package` | `id`:uuid, `package_no`:ref, `status`:code | technical package item removed (release locked until PHASE_04, DEC-063) |
+| `engineering.package.rejected` | 1 | `platform_core.engineering` | `engineering.package` | `id`:uuid, `package_no`:ref, `status`:code | technical package rejected (release locked until PHASE_04, DEC-063) |
+| `engineering.package.submitted` | 1 | `platform_core.engineering` | `engineering.package` | `id`:uuid, `package_no`:ref, `status`:code | technical package submitted (release locked until PHASE_04, DEC-063) |
+| `engineering.skiving_plan.created` | 1 | `platform_core.engineering` | `engineering.skiving_plan` | `id`:uuid, `status`:code | skiving plan created |
+| `engineering.skiving_plan.status_changed` | 1 | `platform_core.engineering` | `engineering.skiving_plan` | `id`:uuid, `status`:code | skiving plan status changed |
+| `engineering.skiving_revision.approved` | 1 | `platform_core.engineering` | `engineering.skiving_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | skiving revision approved (ENG-03: an approved revision is never changed) |
+| `engineering.skiving_revision.created` | 1 | `platform_core.engineering` | `engineering.skiving_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | skiving revision created (ENG-03: an approved revision is never changed) |
+| `engineering.skiving_revision.rejected` | 1 | `platform_core.engineering` | `engineering.skiving_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | skiving revision rejected (ENG-03: an approved revision is never changed) |
+| `engineering.skiving_revision.submitted` | 1 | `platform_core.engineering` | `engineering.skiving_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | skiving revision submitted (ENG-03: an approved revision is never changed) |
+| `engineering.skiving_revision.superseded` | 1 | `platform_core.engineering` | `engineering.skiving_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | skiving revision superseded (ENG-03: an approved revision is never changed) |
+| `engineering.tool.fit_confirmed` | 1 | `platform_core.engineering` | `toolroom.instance` | `id`:uuid, `tool_kind`:code, `tool_id`:uuid | engineering confirmed the fit of a received copy (stage 6) |
+| `engineering.tool_fabrication.accepted` | 1 | `platform_core.supply` | `engineering.tool_fabrication` | `id`:uuid, `request_no`:ref, `tool_kind`:code, `tool_id`:uuid, `status`:code | tool fabrication request accepted (C-90, six stages) |
+| `engineering.tool_fabrication.approved` | 1 | `platform_core.engineering` | `engineering.tool_fabrication` | `id`:uuid, `request_no`:ref, `tool_kind`:code, `tool_id`:uuid, `status`:code | tool fabrication request approved (C-90, six stages) |
+| `engineering.tool_fabrication.cancelled` | 1 | `platform_core.engineering` | `engineering.tool_fabrication` | `id`:uuid, `request_no`:ref, `tool_kind`:code, `tool_id`:uuid, `status`:code | tool fabrication request cancelled (C-90, six stages) |
+| `engineering.tool_fabrication.created` | 1 | `platform_core.engineering` | `engineering.tool_fabrication` | `id`:uuid, `request_no`:ref, `tool_kind`:code, `tool_id`:uuid, `status`:code | tool fabrication request created (C-90, six stages) |
+| `engineering.tool_fabrication.in_fabrication` | 1 | `platform_core.supply` | `engineering.tool_fabrication` | `id`:uuid, `request_no`:ref, `tool_kind`:code, `tool_id`:uuid, `status`:code | tool fabrication request in fabrication (C-90, six stages) |
+| `engineering.tool_fabrication.ready_announced` | 1 | `platform_core.supply` | `engineering.tool_fabrication` | `id`:uuid, `request_no`:ref, `tool_kind`:code, `tool_id`:uuid, `status`:code | tool fabrication request ready announced (C-90, six stages) |
+| `engineering.tool_fabrication.ready_for_use` | 1 | `platform_core.engineering` | `engineering.tool_fabrication` | `id`:uuid, `request_no`:ref, `tool_kind`:code, `tool_id`:uuid, `status`:code | tool fabrication request ready for use (C-90, six stages) |
+| `engineering.tool_fabrication.received` | 1 | `platform_core.toolroom` | `engineering.tool_fabrication` | `id`:uuid, `request_no`:ref, `tool_kind`:code, `tool_id`:uuid, `status`:code | tool fabrication request received (C-90, six stages) |
 | `identity.code_rule.activated` | 1 | `platform_core.product_identity` | `identity.code_rule_revision` | `id`:uuid, `revision_no`:count, `status`:code | code rule revision activated (DEC-005) |
 | `identity.code_rule.approved` | 1 | `platform_core.product_identity` | `identity.code_rule_revision` | `id`:uuid, `revision_no`:count, `status`:code | code rule revision approved (DEC-005) |
 | `identity.code_rule.created` | 1 | `platform_core.product_identity` | `identity.code_rule_revision` | `id`:uuid, `revision_no`:count, `status`:code | code rule revision created (DEC-005) |
@@ -52,6 +128,8 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `identity.customer.updated` | 1 | `platform_core.product_identity` | `identity.customer` | `id`:uuid, `status`:code | customer updated (in-app master data) |
 | `identity.customer_brand.created` | 1 | `platform_core.product_identity` | `identity.customer_brand` | `id`:uuid, `customer_id`:uuid, `status`:code | brand of a customer created (DEC-058 B-A) |
 | `identity.customer_brand.updated` | 1 | `platform_core.product_identity` | `identity.customer_brand` | `id`:uuid, `customer_id`:uuid, `status`:code | brand of a customer updated (DEC-058 B-A) |
+| `identity.external_ref.created` | 1 | `platform_core.product_identity` | `identity.external_ref` | `id`:uuid, `target_type`:key, `system`:code | external reference created (DEC-058; the value is not in the payload) |
+| `identity.external_ref.ended` | 1 | `platform_core.product_identity` | `identity.external_ref` | `id`:uuid, `target_type`:key, `system`:code | external reference ended (DEC-058; the value is not in the payload) |
 | `identity.product.created` | 1 | `platform_core.product_identity` | `identity.product` | `id`:uuid, `product_type_id`:uuid, `status`:code | product created; number = max of type + 1, or buckle + width for belts (DEC-005) |
 | `identity.product.status_changed` | 1 | `platform_core.product_identity` | `identity.product` | `id`:uuid, `status`:code | product DRAFT/ACTIVE/RETIRED |
 | `identity.product_class.imported` | 1 | `platform_core.product_identity` | `identity.product_class` | `id`:uuid, `level_key`:key, `status`:code, `batch_id`:uuid | product type or category imported from the Planning Sorce sheet (IMP provenance) |
@@ -94,8 +172,8 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `platform.identity.user.password_reset` | 1 | `platform_core.identity` | `platform.user` | `id`:uuid, `status`:code | admin password reset |
 | `platform.identity.user.status_changed` | 1 | `platform_core.identity` | `platform.user` | `id`:uuid, `status`:code | lock/unlock/disable/enable |
 | `platform.identity.user.updated` | 1 | `platform_core.identity` | `platform.user` | `id`:uuid, `status`:code | user profile fields changed |
-| `platform.integration.batch_apply_failed` | 1 | `platform_core.integration` | `platform.import_batch` | `batch_id`:uuid, `source_code`:key, `attempts`:count, `error_code`:code | apply gave up (rolled back, batch stays VALIDATED with its staging rows); error code only |
 | `platform.integration.batch_applied` | 1 | `platform_core.integration` | `platform.import_batch` | `batch_id`:uuid, `source_code`:key, `applied_count`:count, `conflict_count`:count | batch applied by its owning module's use case in one transaction (counts only) |
+| `platform.integration.batch_apply_failed` | 1 | `platform_core.integration` | `platform.import_batch` | `batch_id`:uuid, `source_code`:key, `attempts`:count, `error_code`:code | apply gave up (rolled back, batch stays VALIDATED with its staging rows); error code only |
 | `platform.integration.batch_received` | 1 | `platform_core.integration` | `platform.import_batch` | `batch_id`:uuid, `source_code`:key, `sha256`:sha256, `byte_size`:count | file received (hash only, no content) |
 | `platform.integration.batch_rejected` | 1 | `platform_core.integration` | `platform.import_batch` | `batch_id`:uuid, `source_code`:key | batch rejected |
 | `platform.integration.batch_staged` | 1 | `platform_core.integration` | `platform.import_batch` | `batch_id`:uuid, `source_code`:key, `row_count`:count | rows staged |
@@ -120,7 +198,11 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `platform.workflow.approval.withdrawn` | 1 | `platform_core.workflow` | `platform.approval_request` | `id`:uuid, `status`:code, `resource_type`:name, `resource_id`:ref | approval request withdrawn (DEC-032) |
 | `platform.workflow.instance.changed` | 1 | `platform_core.workflow` | `platform.workflow_instance` | `id`:uuid, `status`:code | workflow instance started/advanced/finished |
 | `platform.workflow.task.changed` | 1 | `platform_core.workflow` | `platform.work_task` | `id`:uuid, `status`:code, `verb`:key | work task state changed (verb = transition) |
+| `supply.tool_fabrication.follow_up_added` | 1 | `platform_core.supply` | `supply.follow_up` | `id`:uuid, `fabrication_request_id`:uuid, `kind`:code | supply follow-up note on a fabrication request (text not in the payload) |
+| `supply.tool_fabrication.promise_recorded` | 1 | `platform_core.supply` | `supply.promise` | `id`:uuid, `fabrication_request_id`:uuid, `seq`:count | dated supplier promise (contiguous seq, SUP-02) |
+| `toolroom.instance.moved` | 1 | `platform_core.toolroom` | `toolroom.instance` | `id`:uuid, `tool_kind`:code, `tool_id`:uuid, `movement_kind`:code, `seq`:count, `condition`:code | tool copy movement: move / issue / return / inspection (contiguous seq, ENG-05) |
+| `toolroom.receipt.posted` | 1 | `platform_core.toolroom` | `toolroom.receipt` | `id`:uuid, `fabrication_request_id`:uuid, `tool_kind`:code, `tool_id`:uuid, `received_quantity`:count, `quarantined_quantity`:count | physical receipt of tool copies by the toolroom (DEC-064, ENG-05) |
 
-89 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
+179 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
 table + reviewed commit; a payload change that is not additive-compatible needs a new version with an upcaster from
 the previous one (consumers keep accepting N-1 for one release).

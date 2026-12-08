@@ -486,3 +486,40 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   PERMISSION_MATRIX_DRAFT §9 (PROPOSED).
 - Contract 0.9.0-draft: 85 planned PHASE_03 operations on 71 paths (tags engineering / supply / toolroom, step 03.4);
   new contract test `test_api_contract_planned_phase03.py`. No migration, no engine code.
+
+### 03.3 Domain Engine (commit SHAs added by the orchestrator)
+- Engine use cases in `backend/platform_core/engineering/` (+ `toolroom/services.py`), PHASE_02 service style
+  (permission -> MFA -> row lock -> version -> maker-checker -> state -> rules; one audit row + one outbox event per
+  state change; transactional; idempotency keys for die-code issue, fabrication request, receipt, movement,
+  inspection):
+  - `dxf_parse.py`: pure, read-only, deterministic DXF parser (ezdxf 1.4.5, pinned; font cache off) - red ACI 1
+    seeds with the historical LEGACY_ACI1_V1 grouping (texts by insertion point, contained contours, groups > 2),
+    geometry warnings, SHA-256 of the source, units from `$INSUNITS` (never assumed mm), T14 limits as technical
+    defaults. Never proposes a code (ENG-02). `dxf.py`: register (same bytes -> alias), approve (DEC-029, previous
+    current SUPERSEDED, new PATTERN puts ACTIVE jigs / skiving plans under review), reject, extraction run (one per
+    artifact/rule/parser; candidates only in the final SUCCEEDED transaction, stable error codes otherwise).
+  - `candidates.py`: triage (PROPOSE_NEW creates a DRAFT die, no code), register in the system register (DEC-007 C),
+    tracker links (deterministic suggestions + confirm / reject / revoke). `mirror.py`: later candidate states follow
+    the die.
+  - `diecode.py` (pure) + `die_codes.py`: DEC-008 B rule revisions (create, golden replay of the tracker register,
+    activate by another user, retire) and the die-code issue (explicit `engineering.die_code.issue`, idempotent,
+    reuse key -> one code, per-product advisory lock, never a duplicate), confirm (confirmer != issuer), cancel.
+    Two sequence scopes are implemented (PRODUCT / PRODUCT_MATERIAL); the golden run decides which one is activated.
+  - `tools.py`: dies, cliches, jigs, skiving plans and their revisions (approve supersedes the previous one, which is
+    never changed - ENG-03; ECR implemented on approval; skiving F label / thickness never converted - DEC-065).
+  - `cliches.py`: conflict raise (DISPUTED variants + one item, ENG-04) and KEEP_AS_SEPARATE resolution (DEC-009 A);
+    Commercial artwork decision (C-88).
+  - `changes.py` (ECR with frozen impact counts; at-risk = DEC-067 blocked), `packages.py` (up to APPROVED; release
+    always `RULE_NOT_APPROVED` «در دست ساخت — فاز ۴», DEC-063), `fabrication.py` (six stages; Supply never receives),
+    `toolroom/services.py` (receipt, move / issue / return, inspection; projection refresh).
+  - Blocked stubs for OPEN decisions: DEC-065 (`tools.f_label_to_thickness`), DEC-066 (`dxf.scan_watched_folder`),
+    DEC-067 (`changes.at_risk_count`); ONE_IS_CORRECT / DATA_ERROR / dismissal of a cliche conflict (DEC-009).
+- Migration `0034_phase03_engine_numbers` (reversible): counter kinds `eng_change` (EC-), `tech_package` (TP-),
+  `fab_request` (TF-).
+- Error catalogue `engineering/refusals.py` + golden `phase03_refusals.golden.json`; docs/engine/ERROR_CODES.md.
+- Event catalogue +82 PHASE_03 event types (golden + docs/integration/EVENT_CATALOGUE.md); schema head 0034.
+- Tests: `test_phase03_engine_pure.py` (parser on synthetic drawings, die-code unit + property, tracker rules,
+  machines = 0031 edges, refusal golden), `test_phase03_engine_services.py`, `test_phase03_engine_races.py`
+  (REV-0323: parallel receipts, parallel die-code issue for one reuse key, contiguous promise / movement seq -
+  through the engine and as raw DB inserts), `test_phase03_golden_harness.py` (private sources at test time; skipped
+  without `ALEEKHAN_PRIVATE_DIR`; counts / hashes only).

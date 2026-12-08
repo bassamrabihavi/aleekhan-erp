@@ -567,3 +567,21 @@ with the Commercial record. Package APPROVED -> RELEASED is in the graph but ref
 PHASE_04 (`RULE_NOT_APPROVED`, DEC-063). Tool copy: QUARANTINED / MISSING leave only by an INSPECTION movement
 (DEC-064). Who may act (matrix v3.0, DEC-062), audit, outbox and the error codes are the 03.3 engine. Open items of
 6.10 are unchanged.
+
+### 6.12 03.3 result (domain engine)
+The engine machines (`backend/platform_core/engineering/machines.py`) list exactly the 0031 edges (test
+`test_engine_machines_equal_the_0031_db_guard_edges`), so a refused transition is a stable 409
+`STATE_TRANSITION_NOT_ALLOWED` / `STATE_NOT_ALLOWED` before the database would refuse it. Who triggers each edge:
+DXF register / extraction (`engineering.dxf.import`), approve / reject (`engineering.dxf.approve`, no maker-checker,
+DEC-029); extraction QUEUED -> RUNNING -> SUCCEEDED / FAILED by the job runner (system actor) only. Candidate
+EXTRACTED / NEEDS_INFO -> TRIAGED / NEEDS_INFO / REJECTED (`engineering.die_candidate.review`), TRIAGED ->
+LINKED_TO_TRACKER (registered, DEC-007 C); CODE_PENDING / ERP_MATCHED / ENGINEERING_APPROVED / TOOL_READY mirror the
+die (code reserved / confirmed, revision approved, fit confirmed). Die code RESERVED only by
+`engineering.die_code.issue` under an ACTIVE rule; CONFIRMED by another holder of the same permission (SoD).
+Revisions: SUBMITTED -> APPROVED by `<kind>.approve` (not the maker); the previous APPROVED -> SUPERSEDED in the same
+transaction; a stale parent is refused (`STALE_PARENT`). Cliche conflict OPEN -> RESOLVED only with
+KEEP_AS_SEPARATE (DEC-009 A); other resolutions and DISMISSED are `RULE_NOT_APPROVED`. ECR APPROVED -> IMPLEMENTED
+only by the approval of the next revision of its target. Package APPROVED -> RELEASED always refused
+(`PACKAGE_RELEASE_BLOCKED`, DEC-063). Fabrication: stages 1-2 Engineering, 3-4 Supply, 5 toolroom receipt
+(PARTIALLY_RECEIVED / RECEIVED from the receipt totals), 6 Engineering fit -> READY_FOR_USE. Tool copy condition
+changes only by a toolroom inspection; MOVE / ISSUE / RETURN by the toolroom keeper (DEC-064).

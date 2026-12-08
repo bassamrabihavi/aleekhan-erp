@@ -1,4 +1,4 @@
-# ERD - platform tables (PHASE_00 migrations 0001-0006, PHASE_01 migrations 0007-0018, PHASE_02 0019-0029, PHASE_03 0030-0033)
+# ERD - platform tables (PHASE_00 migrations 0001-0006, PHASE_01 migrations 0007-0018, PHASE_02 0019-0029, PHASE_03 0030-0034)
 
 Status: as of step 00.8 (code identical to commit `d6b6de96784d8d4d715e5978a2552c3531798faa` for the schema; no
 migration was added after 00.6). Source of every column, constraint and index below: the schema dump of the
@@ -472,6 +472,7 @@ toolroom outbox events --> engineering_tool_location_projection (read model, UNI
 | `0031_phase03_db_guards` | trigger functions (fixed `search_path`), generic triggers (touch, no-delete, append-only, terminal, immutable columns, lifecycle edges, frozen content), table guards (8.2), deferred `trg_toolroom_tool_receipt_committed`; Django FK names renamed to `fk_` (exactly reversible) | triggers and functions dropped, FK names restored |
 | `0032_phase03_seed_sources` | two read-only Excel integration sources `legacy_die_tracker_xlsx` (DEC-007) and `legacy_cliche_xlsx` (DEC-009), 30-day technical threshold. No rule, prefix P, type segment T, code, die, cliche, DXF or tracker row (DEC-008, R-38) | the two sources deleted (refused by PROTECT once a batch was imported) |
 | `0033_dec062_matrix_v30` | matrix v3.0: 38 permissions, roles `engineering_officer`, `engineering_approver`, `supply_officer`, `toolroom_keeper` (BUSINESS, ACTIVE, no user), section-9 grants; `owner_admin`, `management_viewer`, `commercial_manager`, `planning_officer`, `product_data_steward` to 3.0; owner BA exception of the three guard functions widened from 6 to 13 pairs | grants, roles, permissions removed, previous versions restored, 0022 guard bodies restored byte-identically (refused by PROTECT once a new role is assigned) |
+| `0034_phase03_engine_numbers` | 03.3 engine: `platform_number_counter.kind` CHECK widened by `eng_change` (EC-), `tech_package` (TP-), `fab_request` (TF-) - technical numbers of ECR, technical package and fabrication request (`<prefix>-<Jalali year>-<n>`, >= 6 digits, forward only) | the 0025 CHECK restored (refused while a counter row of a new kind exists - counter rows are never deleted) |
 
 Rollback (operator): `python manage.py migrate platform_core 0029_dec059_cr_open_expiry` on an environment where no
 PHASE_03 data exists yet; with data, export first and write a compensation plan (the guards forbid deleting
