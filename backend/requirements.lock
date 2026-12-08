@@ -7,12 +7,16 @@ dj-database-url==3.1.2
 Django==5.2.18
 djangorestframework==3.18.3
 et_xmlfile==2.0.0
+ezdxf==1.4.5
+fonttools==4.68.0
 msoffcrypto-tool==6.0.0
+numpy==2.5.5
 olefile==0.47
 openpyxl==3.1.5
 psycopg==3.3.6
 psycopg-binary==3.3.6
 pycparser==2.23 ; implementation_name != "PyPy"
+pyparsing==3.3.3
 sqlparse==0.6.1
-typing_extensions==4.16.0 ; python_version < "3.13"
+typing_extensions==4.16.0
 tzdata==2026.6 ; sys_platform == "win32"

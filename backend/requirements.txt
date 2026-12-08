@@ -15,3 +15,8 @@ cryptography==50.0.2
 # broke the >= 14-day rule (02.7). Exact versions in requirements.lock.
 openpyxl==3.1.5
 msoffcrypto-tool==6.0.0
+# 03.3: DXF read-only parsing (ENG-01; data only - legacy AutoJ-BoM.py / Pc.py are never imported or executed).
+# ezdxf 1.4.5 (released >= 14 days before the 2026-12-08 pin date); transitive numpy, pyparsing, fonttools,
+# typing_extensions - exact versions in requirements.lock. The parser disables the font cache (monospace
+# fallback only) so text boxes are deterministic across machines.
+ezdxf==1.4.5
