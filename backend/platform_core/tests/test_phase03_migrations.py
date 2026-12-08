@@ -1,4 +1,5 @@
-"""PHASE_03 / 03.2 migrations 0030-0033: reverse to 0029 (the reviewed PHASE_02 head) and forward again on
+"""PHASE_03 / 03.2-03.3 migrations 0030-0034: reverse to 0029 (the reviewed PHASE_02 head) and forward again
+on
 the test database. Reverse leaves no PHASE_03 table, function, source, permission or role and puts the matrix
 back to v2.2 with the 0022 guard bodies; forward restores a schema identical to the one before (snapshot of
 columns, constraint and index definitions, triggers and function bodies). The database is always migrated back
@@ -10,10 +11,12 @@ from importlib import import_module
 from typing import Any
 
 import pytest
+from django.conf import settings
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
 from platform_core.devtools.engine_fixtures import ensure_catalogue
+from platform_core.tests.conftest import assert_throwaway_test_db
 
 APP = "platform_core"
 BEFORE = (APP, "0029_dec059_cr_open_expiry")
@@ -96,6 +99,25 @@ def _matrix() -> dict[str, Any]:
     }
 
 
+NEW_COUNTER_KINDS = ["eng_change", "tech_package", "fab_request"]
+COUNTER_GUARD = "platform_number_counter DISABLE TRIGGER trg_platform_number_counter_guard"
+
+
+def _drop_synthetic_new_kind_counters() -> None:
+    """TEST-ONLY: earlier engine tests of this run committed EC- / TP- / TF- counter rows (the counter
+    refuses DELETE and TRUNCATE, so the transactional flush keeps them). Reversing 0034 is refused while
+    such a row exists (by design), so the throw-away test database owner removes those rows first."""
+    assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+    with connection.cursor() as cur:
+        cur.execute(f"ALTER TABLE {COUNTER_GUARD}")
+        try:
+            cur.execute("DELETE FROM platform_number_counter WHERE kind = ANY(%s)", [NEW_COUNTER_KINDS])
+        finally:
+            cur.execute(
+                "ALTER TABLE platform_number_counter ENABLE TRIGGER trg_platform_number_counter_guard"
+            )
+
+
 def _function_source(name: str) -> str:
     ((src,),) = _rows("SELECT prosrc FROM pg_proc WHERE proname = %s", [name])
     return str(src)
@@ -103,7 +125,8 @@ def _function_source(name: str) -> str:
 
 def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix() -> None:
     leaf = _leaf()
-    assert leaf == (APP, "0033_dec062_matrix_v30")
+    assert leaf == (APP, "0034_phase03_engine_numbers")
+    _drop_synthetic_new_kind_counters()
     schema_before, matrix_before = _snapshot(), _matrix()
     try:
         _migrate(BEFORE)
@@ -131,5 +154,31 @@ def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matri
         assert _matrix() == matrix_before
         for fn in OWNER_GUARDS:
             assert "engineering.tool_fabrication.approve" in _function_source(fn), fn
+    finally:
+        _migrate(leaf)
+
+
+def _counter_kinds() -> str:
+    ((definition,),) = _rows(
+        "SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conname = 'ck_number_counter_kind'"
+    )
+    return str(definition)
+
+
+def test_0034_widens_the_counter_kinds_and_reverses_cleanly() -> None:
+    """03.3: EC- / TP- / TF- numbering kinds; reverse restores the 0025 CHECK (no counter row of a new
+    kind)."""
+    leaf = _leaf()
+    _drop_synthetic_new_kind_counters()
+    schema_before = _snapshot()
+    for kind in ("eng_change", "tech_package", "fab_request"):
+        assert f"'{kind}'" in _counter_kinds()
+    try:
+        assert not _rows("SELECT 1 FROM platform_number_counter WHERE kind = ANY(%s)", [NEW_COUNTER_KINDS])
+        _migrate((APP, "0033_dec062_matrix_v30"))
+        kinds = _counter_kinds()
+        assert "'change_request'" in kinds and "eng_change" not in kinds and "fab_request" not in kinds
+        _migrate(leaf)
+        assert _snapshot() == schema_before
     finally:
         _migrate(leaf)
