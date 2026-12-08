@@ -700,6 +700,72 @@ def test_die_code_reissue_after_cancel_only_by_engineering_approver_with_reason(
     assert (die["die_code"], die["code_status"]) == (code, "CONFIRMED")
 
 
+def test_die_code_list_pages_a_cancelled_and_reissued_pair_once_each() -> None:
+    """REV-0341: a CANCELLED row and its re-issue share the code; the cursor order ("code", "id") is
+    unique, so page_size=1 lists every row exactly once (no duplicate, no gap at the page boundary)."""
+    t = Team()
+    ptype = product_type()
+    active_rule(t, ptype)
+    p = product(ptype, "0014")
+    d = f3.die(t.engo, die_name="تیغه صفحه‌بندی", product=p)
+    d2 = f3.die(t.engo, die_name="تیغه صفحه‌بندی دوم", product=p)
+    R = f"{E}/dies/{{die_id}}/die-codes"
+    Cn = f"{E}/die-codes/{{die_code_id}}/cancel"
+    RI = f"{E}/die-codes/{{die_code_id}}/reissue"
+    first = ok(call(t.c["enga"], "post", R, {}, ids={"die_id": d.pk}, **idem()), R, status=201)["die_code"]
+    ok(call(t.c["enga"], "post", R, {}, ids={"die_id": d2.pk}, **idem()), R, status=201)
+    old = {"die_code_id": first["die_code_id"]}
+    gone = ok(
+        call(t.c["enga"], "post", Cn, {"reason": "لغو آزمایشی"}, ids=old, **if_match(first["row_version"])),
+        Cn,
+    )
+    again = ok(
+        call(
+            t.c["enga"], "post", RI, {"reason": "بازصدور آزمایشی"}, ids=old, **if_match(gone["row_version"])
+        ),
+        RI,
+        status=201,
+    )["die_code"]
+    assert again["code"] == first["code"] and again["die_code_id"] != first["die_code_id"]
+    expected = set(DieCode.objects.values_list("id", flat=True))
+    assert len(expected) == 3
+    L = f"{E}/die-codes"
+    for _attempt in range(3):  # the order must not depend on the plan PostgreSQL picks
+        seen: list[str] = []
+        params: dict[str, str] = {"page_size": "1"}
+        while True:
+            page = ok(call(t.c["viewer"], "get", L, params=params), L, "get")
+            seen += [x["die_code_id"] for x in page["items"]]
+            if not page["page"]["next_cursor"]:
+                break
+            params = {"page_size": "1", "cursor": page["page"]["next_cursor"]}
+        assert len(seen) == len(set(seen)) == 3 and set(seen) == {str(x) for x in expected}
+        codes = [DieCode.objects.get(pk=x).code for x in seen]
+        assert codes == sorted(codes)  # still ordered by code first
+
+
+def test_near_duplicate_warning_ignores_cancelled_codes() -> None:
+    """REV-0343: the NEAR_DUPLICATE_DIE_NAME hint lists only live codes; a cancelled near-duplicate is not a
+    code the person must cancel."""
+    t = Team()
+    ptype = product_type()
+    active_rule(t, ptype)
+    p = product(ptype, "0015")
+    d1 = f3.die(t.engo, die_name="تیغه نزدیک", product=p)
+    d2 = f3.die(t.engo, die_name="تیغه  نزدیک", product=p)  # extra space: another Excel key
+    d3 = f3.die(t.engo, die_name="تيغه نزدیک", product=p)  # Arabic yeh: a third key, same display name
+    R = f"{E}/dies/{{die_id}}/die-codes"
+    Cn = f"{E}/die-codes/{{die_code_id}}/cancel"
+    c1 = ok(call(t.c["enga"], "post", R, {}, ids={"die_id": d1.pk}, **idem()), R, status=201)["die_code"]
+    c1_id = {"die_code_id": c1["die_code_id"]}
+    ok(call(t.c["enga"], "post", Cn, {"reason": "لغو آزمایشی"}, ids=c1_id, **if_match(c1["row_version"])), Cn)
+    c2 = ok(call(t.c["enga"], "post", R, {}, ids={"die_id": d2.pk}, **idem()), R, status=201)
+    assert c2["warnings"] == []  # the only near-duplicate is cancelled
+    c3 = ok(call(t.c["enga"], "post", R, {}, ids={"die_id": d3.pk}, **idem()), R, status=201)
+    assert [w["code"] for w in c3["warnings"]] == ["NEAR_DUPLICATE_DIE_NAME"]
+    assert c3["warnings"][0]["die_code_ids"] == [c2["die_code"]["die_code_id"]]  # live one only
+
+
 def test_concurrent_reservations_of_one_die_give_exactly_one_code() -> None:
     t = Team()
     ptype = product_type()

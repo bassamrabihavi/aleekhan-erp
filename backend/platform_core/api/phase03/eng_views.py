@@ -7,8 +7,10 @@ revisions and compatibility, die codes (DEC-008), cliches and conflicts (DEC-009
   problem+json with a stable ``errors[0].code`` (``engineering.refusals``).
 * Die codes: reserve (``engineering.die_code.issue``) uses the HTTP ``Idempotency-Key`` as the engine's issue
   key; confirm needs another holder (``CONFIRMER_IS_ISSUER``); a cancelled reservation is never re-issued
-  automatically (REV-0335 pending the employer: ``DIE_CODE_IN_REGISTRY``). The reserve response carries the
-  non-blocking ``NEAR_DUPLICATE_DIE_NAME`` warning (REV-0339).
+  automatically (``reserveDieCode`` answers ``DIE_CODE_IN_REGISTRY``): only the explicit ``reissueDieCode``
+  of an engineering_approver (DEC-008 amendment 2026-12-08, REV-0335; MFA, If-Match of the CANCELLED row,
+  mandatory reason, one re-issue per cancelled row) gives the die its code again. The reserve response carries
+  the non-blocking ``NEAR_DUPLICATE_DIE_NAME`` warning (REV-0339; live codes only, REV-0343).
 * The die-code RULE revision is read-only over HTTP (REV-0334): no create / golden-run / activate operation
   exists - activation needs the server-side tracker reader of 03.6 bound to the workbook hash and its formula
   row count; a caller-supplied golden row list is never accepted.
@@ -732,7 +734,8 @@ class DieCodesView(Phase03View):
         status = query_choice(request, "status", DieCodeStatus.values)
         if status:
             qs = qs.filter(status=status)
-        return paginate_batch(request, self, qs, _rows(S.die_code), ordering=("code",))
+        # REV-0341: a CANCELLED row and its re-issue share the code; "id" makes the cursor order unique
+        return paginate_batch(request, self, qs, _rows(S.die_code), ordering=("code", "id"))
 
 
 class DieCodeView(Phase03View):

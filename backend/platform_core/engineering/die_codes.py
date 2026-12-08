@@ -621,7 +621,7 @@ def near_duplicate_codes(die_id: uuid.UUID) -> list[DieCode]:
     A non-blocking hint for the person reserving a code: a typing slip in a die name gives a second code for
     the same physical die (the live formula treats it as a new name). It is read AFTER the reservation and
     never changes the proposed sequence or refuses anything (DEC-008: the formula decides). Codes of the die
-    itself are not listed."""
+    itself are not listed, nor CANCELLED codes (REV-0343: the warning asks to cancel a live duplicate)."""
     d = Die.objects.filter(pk=die_id).only("die_name", "product_id").first()
     if d is None or d.product_id is None:
         return []
@@ -630,6 +630,7 @@ def near_duplicate_codes(die_id: uuid.UUID) -> list[DieCode]:
     folded = normalise_name(d.die_name)
     rows = (
         DieCode.objects.filter(code_namespace=DIE_CODE_NAMESPACE, name_key__isnull=False)
+        .exclude(status=DieCodeStatus.CANCELLED)  # REV-0343: a cancelled code is no near-duplicate to cancel
         .filter(Q(product_segment=product_no) | Q(product__product_no=product_no))
         .exclude(die_id=die_id)
         .order_by("created_at", "id")
