@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.0033_dec062_matrix_v30"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.0034_phase03_engine_numbers"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -190,6 +190,10 @@ OPS: Final = "platform_core.jobs"
 INT: Final = "platform_core.integration"
 PID: Final = "platform_core.product_identity"
 COM: Final = "platform_core.commercial"
+ENG: Final = "platform_core.engineering"
+SUP: Final = "platform_core.supply"
+TRM: Final = "platform_core.toolroom"
+_NU = F("uuid", nullable=True)
 
 
 def _spec(
@@ -612,6 +616,218 @@ _SPECS: tuple[EventSpec, ...] = (
 )
 
 
+# PHASE_03 / 03.3 domain engine (engineering, supply, toolroom; ids / codes / counts only - never geometry,
+# names or free text). Die codes, cliche codes and technical numbers are ``ref`` (digits / letters / dashes).
+_TOOL_KINDS = (("die", "die"), ("cliche", "cliche"), ("jig", "jig"), ("skiving_plan", "skiving"))
+_FAB = {"id": U, "request_no": REF, "tool_kind": CODE, "tool_id": U, "status": CODE}
+_PHASE03: tuple[EventSpec, ...] = (
+    *(
+        _spec(
+            f"engineering.dxf_artifact.{v}",
+            ENG,
+            "engineering.dxf_artifact",
+            f"DXF artifact {v.replace('_', ' ')} (DEC-029; identity = SHA-256)",
+            {"id": U, "status": CODE, "purpose": CODE},
+        )
+        for v in ("registered", "alias_added", "approved", "superseded", "rejected")
+    ),
+    *(
+        _spec(
+            f"engineering.extraction_run.{v}",
+            ENG,
+            "engineering.extraction_run",
+            f"read-only DXF extraction run {v} (ENG-01)",
+            {"id": U, "dxf_artifact_id": U, "state": CODE},
+        )
+        for v in ("queued", "started", "failed")
+    ),
+    _spec(
+        "engineering.die_candidate.extracted",
+        ENG,
+        "engineering.extraction_run",
+        "extraction run SUCCEEDED: candidates published in one transaction (ENG-01, T12); never a code",
+        {
+            "id": U,
+            "dxf_artifact_id": U,
+            "state": CODE,
+            "entity_count": N,
+            "candidate_count": N,
+            "warning_count": N,
+        },
+    ),
+    _spec(
+        "engineering.die_candidate.status_changed",
+        ENG,
+        "engineering.die_candidate",
+        "die candidate triaged / registered / mirrored from its die (STATE_TRANSITIONS 6.2)",
+        {"id": U, "status": CODE, "die_id": _NU},
+    ),
+    *(
+        _spec(
+            f"engineering.{res}.{v}",
+            ENG,
+            f"engineering.{res}",
+            f"{res.replace('_', ' ')} {v.replace('_', ' ')}",
+            _ID_STATUS,
+        )
+        for res, _k in _TOOL_KINDS
+        for v in ("created", "status_changed")
+    ),
+    *(
+        _spec(
+            f"engineering.{k}_revision.{v}",
+            ENG,
+            f"engineering.{k}_revision",
+            f"{k} revision {v} (ENG-03: an approved revision is never changed)",
+            {"id": U, "tool_id": U, "revision_no": N, "status": CODE},
+        )
+        for _r, k in _TOOL_KINDS
+        for v in ("created", "submitted", "approved", "rejected", "superseded")
+    ),
+    *(
+        _spec(
+            f"engineering.die_compatibility.{v}",
+            ENG,
+            "engineering.die_compatibility",
+            f"die-product compatibility {v}",
+            {"id": U, "die_id": U, "product_id": U, "status": CODE},
+        )
+        for v in ("proposed", "approved", "rejected", "withdrawn")
+    ),
+    *(
+        _spec(
+            f"engineering.die_code_rule.{v}",
+            ENG,
+            "engineering.die_code_rule",
+            f"die-code rule revision {v.replace('_', ' ')} (DEC-008)",
+            {"id": U, "revision_no": N, "status": CODE},
+        )
+        for v in ("created", "golden_recorded", "activated", "retired")
+    ),
+    *(
+        _spec(
+            f"engineering.die_code.{v}",
+            ENG,
+            "engineering.die_code",
+            f"die code {v} (DEC-008; only by engineering.die_code.issue)",
+            {"id": U, "code": REF, "die_id": _NU, "status": CODE},
+        )
+        for v in ("reserved", "confirmed", "cancelled")
+    ),
+    *(
+        _spec(
+            f"engineering.die_tracker_link.{v}",
+            ENG,
+            "engineering.die_tracker_link",
+            f"legacy tracker row -> die link {v} (DEC-007 C)",
+            {"id": U, "tracker_entry_id": U, "die_id": U, "status": CODE},
+        )
+        for v in ("suggested", "confirmed", "rejected", "revoked")
+    ),
+    *(
+        _spec(
+            f"engineering.cliche_conflict.{v}",
+            ENG,
+            "engineering.cliche_conflict",
+            f"cliche code conflict {v} (ENG-04, DEC-009)",
+            {"id": U, "cliche_code": REF, "status": CODE},
+        )
+        for v in ("raised", "resolved")
+    ),
+    *(
+        _spec(
+            f"commercial.cliche_artwork.{v}",
+            COM,
+            "commercial.cliche_artwork",
+            f"customer artwork {v} by Commercial (C-88)",
+            {"id": U, "cliche_revision_id": U, "decision": CODE},
+        )
+        for v in ("approved", "rejected")
+    ),
+    *(
+        _spec(
+            f"engineering.change.{v}",
+            ENG,
+            "engineering.change",
+            f"engineering change request {v} (STATE_TRANSITIONS 6.6)",
+            {"id": U, "change_no": REF, "target_kind": CODE, "status": CODE},
+        )
+        for v in ("created", "submitted", "withdrawn", "approved", "rejected", "implemented")
+    ),
+    *(
+        _spec(
+            f"engineering.package.{v}",
+            ENG,
+            "engineering.package",
+            f"technical package {v.replace('_', ' ')} (release locked until PHASE_04, DEC-063)",
+            {"id": U, "package_no": REF, "status": CODE},
+        )
+        for v in ("created", "item_added", "item_removed", "submitted", "approved", "rejected")
+    ),
+    *(
+        _spec(
+            f"engineering.tool_fabrication.{v}",
+            prod,
+            "engineering.tool_fabrication",
+            f"tool fabrication request {v.replace('_', ' ')} (C-90, six stages)",
+            _FAB,
+        )
+        for v, prod in (
+            ("created", ENG),
+            ("approved", ENG),
+            ("cancelled", ENG),
+            ("accepted", SUP),
+            ("in_fabrication", SUP),
+            ("ready_announced", SUP),
+            ("received", TRM),
+            ("ready_for_use", ENG),
+        )
+    ),
+    _spec(
+        "engineering.tool.fit_confirmed",
+        ENG,
+        "toolroom.instance",
+        "engineering confirmed the fit of a received copy (stage 6)",
+        {"id": U, "tool_kind": CODE, "tool_id": U},
+    ),
+    _spec(
+        "supply.tool_fabrication.follow_up_added",
+        SUP,
+        "supply.follow_up",
+        "supply follow-up note on a fabrication request (text not in the payload)",
+        {"id": U, "fabrication_request_id": U, "kind": CODE},
+    ),
+    _spec(
+        "supply.tool_fabrication.promise_recorded",
+        SUP,
+        "supply.promise",
+        "dated supplier promise (contiguous seq, SUP-02)",
+        {"id": U, "fabrication_request_id": U, "seq": N},
+    ),
+    _spec(
+        "toolroom.receipt.posted",
+        TRM,
+        "toolroom.receipt",
+        "physical receipt of tool copies by the toolroom (DEC-064, ENG-05)",
+        {
+            "id": U,
+            "fabrication_request_id": U,
+            "tool_kind": CODE,
+            "tool_id": U,
+            "received_quantity": N,
+            "quarantined_quantity": N,
+        },
+    ),
+    _spec(
+        "toolroom.instance.moved",
+        TRM,
+        "toolroom.instance",
+        "tool copy movement: move / issue / return / inspection (contiguous seq, ENG-05)",
+        {"id": U, "tool_kind": CODE, "tool_id": U, "movement_kind": CODE, "seq": N, "condition": CODE},
+    ),
+)
+
+
 class Catalogue:
     """Immutable event catalogue (tests build their own with synthetic specs; production uses
     :data:`CATALOGUE`)."""
@@ -638,7 +854,7 @@ class Catalogue:
         return {t: self._specs[t].as_dict() for t in self.event_types}
 
 
-CATALOGUE: Final = Catalogue(_SPECS)
+CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03))
 
 
 def _synthetic_allowed(event_type: str) -> bool:

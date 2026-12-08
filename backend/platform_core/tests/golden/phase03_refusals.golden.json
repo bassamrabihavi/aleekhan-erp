@@ -1,0 +1,273 @@
+{
+  "_note": "Golden snapshot of the PHASE_03 refusal reasons (03.3 domain engine): errors[].code -> the stable top-level error code (+ the DEC-### of a RULE_NOT_APPROVED reason). Adding a reason is additive; changing or removing one is a breaking change: update engineering/refusals.py, docs/engine/ERROR_CODES.md and this file in one reviewed commit.",
+  "refusals": {
+    "REQUIRED": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "INVALID": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "QUANTITY_NOT_POSITIVE": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "QUARANTINED_EXCEEDS_RECEIVED": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "PHYSICAL_TAGS_MISMATCH": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "DIMENSION_FORMAT": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "CLICHE_CODE_FORMAT": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "DIE_CODE_FORMAT": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "SEGMENT_FORMAT": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "RULE_VERSION_UNKNOWN": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "PURPOSE_NOT_APPROVABLE": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "DXF_PURPOSE_MISMATCH": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "DOCUMENT_NOT_DXF": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "SERIAL_REQUIRED": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "MOVEMENT_KIND_INVALID": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "CONDITION_INVALID": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "LOCATION_REQUIRED": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "LOCATION_NOT_ALLOWED": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "DUPLICATE_ITEM": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "ITEM_KIND_INVALID": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "STATE_NOT_ALLOWED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "DOCUMENT_NOT_CLEAN": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "STYLE_REVISION_REQUIRED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "ARTIFACT_NOT_CURRENT": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "DIE_NOT_LINKED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "DIE_NOT_USABLE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "DIE_PRODUCT_REQUIRED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "DIE_MATERIAL_REQUIRED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "TRACKER_ENTRY_ALREADY_LINKED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "LINK_EXISTS": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "DIE_CODE_ALREADY_ISSUED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "DIE_CODE_OF_OTHER_DIE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "DIE_CODE_IN_REGISTRY": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "DIE_CODE_SEQUENCE_EXHAUSTED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "GOLDEN_RUN_INCOMPLETE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "RULE_HAS_NO_TYPE_SEGMENT": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "CLICHE_CODE_CONFLICT": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "CLICHE_DISPUTED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "CLICHE_CUSTOMER_NOT_APPROVED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "CLICHE_CONFLICT_CODES_REQUIRED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "TOOL_REVISION_NOT_APPROVED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "TOOL_NOT_ACTIVE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "OPEN_FABRICATION_REQUEST_EXISTS": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "RECEIPT_EXCEEDS_REQUEST": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "TOOL_OF_OTHER_REQUEST": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "LOCATION_INACTIVE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "FIT_NOT_POSSIBLE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "OPEN_CHANGE_EXISTS": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "CHANGE_TARGET_NOT_APPROVED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "CHANGE_REQUIRED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "PACKAGE_HAS_PROBLEMS": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "STALE_PARENT": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "APPROVER_IS_MAKER": {
+      "code": "SELF_APPROVAL_FORBIDDEN",
+      "decision": null
+    },
+    "DECIDER_IS_REQUESTER": {
+      "code": "SELF_APPROVAL_FORBIDDEN",
+      "decision": null
+    },
+    "ACTIVATOR_IS_MAKER": {
+      "code": "SELF_APPROVAL_FORBIDDEN",
+      "decision": null
+    },
+    "CONFIRMER_IS_ISSUER": {
+      "code": "SELF_APPROVAL_FORBIDDEN",
+      "decision": null
+    },
+    "RESOLVER_IS_RAISER": {
+      "code": "SELF_APPROVAL_FORBIDDEN",
+      "decision": null
+    },
+    "ARTWORK_DECIDER_IS_ENGINEERING_APPROVER": {
+      "code": "SELF_APPROVAL_FORBIDDEN",
+      "decision": null
+    },
+    "NO_ACTIVE_DIE_CODE_RULE": {
+      "code": "RULE_NOT_APPROVED",
+      "decision": "DEC-008"
+    },
+    "TYPE_SEGMENT_NOT_MAPPED": {
+      "code": "RULE_NOT_APPROVED",
+      "decision": "DEC-008"
+    },
+    "RULE_SPEC_NOT_IMPLEMENTED": {
+      "code": "RULE_NOT_APPROVED",
+      "decision": "DEC-008"
+    },
+    "PACKAGE_RELEASE_BLOCKED": {
+      "code": "RULE_NOT_APPROVED",
+      "decision": "DEC-063"
+    },
+    "CLICHE_RESOLUTION_NOT_DECIDED": {
+      "code": "RULE_NOT_APPROVED",
+      "decision": "DEC-009"
+    },
+    "SKIVING_F_CONVERSION_NOT_DECIDED": {
+      "code": "RULE_NOT_APPROVED",
+      "decision": "DEC-065"
+    },
+    "WATCHED_FOLDER_NOT_DECIDED": {
+      "code": "RULE_NOT_APPROVED",
+      "decision": "DEC-066"
+    },
+    "AT_RISK_NOT_DECIDED": {
+      "code": "RULE_NOT_APPROVED",
+      "decision": "DEC-067"
+    },
+    "IDEMPOTENCY_PAYLOAD_MISMATCH": {
+      "code": "IDEMPOTENCY_KEY_REUSED",
+      "decision": null
+    }
+  }
+}
