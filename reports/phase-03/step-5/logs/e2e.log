@@ -1,0 +1,112 @@
+
+> aleekhan-frontend@0.0.0 e2e
+> bash scripts/e2e.sh
+
+== e2e environment
+PGHOST=127.0.0.1 PGPORT=5433 PGPASSWORD set: yes (value never printed)
+PG_BIN set: yes | E2E_DB=aleekhan_e2e | E2E_PYTHON: python.exe
+E2E_BROWSER_CHANNEL=msedge
+E2E_SCREENSHOT_DIR set: yes | E2E_HTML_REPORT set: no | E2E_OUTPUT_DIR set: no
+playwright: 1.64.1
+node: v24.20.0 (win32/x64)
+browser channel: msedge
+PLAYWRIGHT_BROWSERS_PATH set: no
+browser version: 158.0.4370.61
+== server: 17.9
+== create throw-away database aleekhan_e2e
+NOTICE:  database "aleekhan_e2e" does not exist, skipping
+== migrate (ALEEKHAN_ENV=dev, db=aleekhan_e2e)
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+  Applying platform_core.0001_initial... OK
+  Applying platform_core.0002_db_triggers... OK
+  Applying platform_core.0003_seed_schema_meta... OK
+  Applying platform_core.0004_integration... OK
+  Applying platform_core.0005_integration_triggers... OK
+  Applying platform_core.0006_seed_integration_sources... OK
+  Applying platform_core.0007_phase01_platform_schema... OK
+  Applying platform_core.0008_phase01_db_guards... OK
+  Applying platform_core.0009_phase01_constraint_names... OK
+  Applying platform_core.0010_seed_phase01_catalogue... OK
+  Applying platform_core.0011_phase01_engine... OK
+  Applying platform_core.0012_phase01_engine_rework... OK
+  Applying platform_core.0013_dec055_bootstrap_self_approval... OK
+  Applying platform_core.0014_dec056_owner_approval_rights... OK
+  Applying platform_core.0015_dec056_matrix_v12... OK
+  Applying platform_core.0016_outbox_provenance_and_order... OK
+  Applying platform_core.0017_dec056_matrix_v13... OK
+  Applying platform_core.0018_outbox_discard_and_orphan_job... OK
+  Applying platform_core.0019_phase02_identity_commercial_schema... OK
+  Applying platform_core.0020_phase02_db_guards... OK
+  Applying platform_core.0021_phase02_seed_catalogue... OK
+  Applying platform_core.0022_dec057_matrix_v20... OK
+  Applying platform_core.0023_phase02_engine... OK
+  Applying platform_core.0024_dec057_dec059_matrix_v21... OK
+  Applying platform_core.0025_phase02_api_numbers... OK
+  Applying platform_core.0026_phase02_planning_catalogue_source... OK
+  Applying platform_core.0027_dec057_matrix_v22... OK
+  Applying platform_core.0028_phase02_golden_summary... OK
+  Applying platform_core.0029_dec059_cr_open_expiry... OK
+  Applying platform_core.0030_phase03_engineering_schema... OK
+  Applying platform_core.0031_phase03_db_guards... OK
+  Applying platform_core.0032_phase03_seed_sources... OK
+  Applying platform_core.0033_dec062_matrix_v30... OK
+  Applying platform_core.0034_phase03_engine_numbers... OK
+  Applying platform_core.0035_dec008_die_code_reissue... OK
+== playwright: real backend (build commit ddb149428ca9)
+
+Running 40 tests using 1 worker
+
+  ok  1 [chromium] › e2e\phase01.spec.ts:47:1 › login page: Farsi RTL, synthetic-data banner, generic error, four sizes (7.3s)
+  ok  2 [chromium] › e2e\phase01.spec.ts:64:1 › owner first login: one-time password -> forced change -> TOTP enrolment -> 10 recovery codes (9.3s)
+  ok  3 [chromium] › e2e\phase01.spec.ts:90:1 › org tree: create units / unit-head position / holder (step-up MFA), keyboard tree (13.4s)
+  ok  4 [chromium] › e2e\phase01.spec.ts:162:1 › page 46: create users (one-time password shown once), grant roles, pending second approval (17.5s)
+  ok  5 [chromium] › e2e\phase01.spec.ts:239:1 › page 39: own request is not decided normally; DEC-055 bootstrap approval with reason (8.0s)
+  ok  6 [chromium] › e2e\phase01.spec.ts:263:1 › page 42: OWNER_POLICY value published by the owner in one step (8.7s)
+  ok  7 [chromium] › e2e\phase01.spec.ts:285:1 › page 36: health counters, audit integrity, protected job not cancellable, safe cancel with reason (8.4s)
+  ok  8 [chromium] › e2e\phase01.spec.ts:310:1 › document controller: first login, role-sensitive nav, server-side 403, upload into quarantine (17.3s)
+  ok  9 [chromium] › e2e\phase01.spec.ts:382:1 › page 39 + 40: the owner opens, downloads and decides a document revision submitted by another person (DEC-056 v1.2/v1.3, REV-0128) (18.8s)
+  ok 10 [chromium] › e2e\phase01.spec.ts:438:1 › logout ends the owner's session (636ms)
+  ok 11 [chromium] › e2e\phase02.spec.ts:46:1 › code rule: approver sees it in the inbox, opens it, approves (fresh MFA) and activates; maker cannot (22.8s)
+  ok 12 [chromium] › e2e\phase02.spec.ts:81:1 › page 4: product (belt fields only for belts), style with colour, activate, code preview + issue (MFA) (13.1s)
+  ok 13 [chromium] › e2e\phase02.spec.ts:138:1 › customers: create (CU- number), duplicate name needs acknowledgement, brand (10.8s)
+  ok 14 [chromium] › e2e\phase02.spec.ts:167:1 › page 29: order wizard (Jalali dates), line with the issued code, validate; the creator cannot confirm (11.2s)
+  ok 15 [chromium] › e2e\phase02.spec.ts:205:1 › duplicate PO: a second order with the same PO must acknowledge the warning (4.3s)
+  ok 16 [chromium] › e2e\phase02.spec.ts:228:1 › planning confirms from the inbox (fresh MFA): the serial is shown; pages 1 and 2 (21.1s)
+  ok 17 [chromium] › e2e\phase02.spec.ts:280:1 › page 33: due-date change -> commercial decision -> planning decision -> apply (version 2) (24.0s)
+  ok 18 [chromium] › e2e\phase02.spec.ts:332:1 › 412: a stale edit shows the data-changed state (7.5s)
+  ok 19 [chromium] › e2e\phase02.spec.ts:357:1 › roles: management viewer read-only with masked representative; employee has no PHASE_02 access (15.0s)
+  ok 20 [chromium] › e2e\phase02.spec.ts:393:1 › empty / error states and the synthetic-data banner on PHASE_02 pages [simulated failure] (3.7s)
+  ok 21 [chromium] › e2e\phase03.spec.ts:56:1 › ENG-01: DXF registered by engineering, approved by the engineering approver, scanned and extracted (32.3s)
+  ok 22 [chromium] › e2e\phase03.spec.ts:98:1 › ENG-02: a candidate is triaged as a new die and registered in the die bank (5.6s)
+  ok 23 [chromium] › e2e\phase03.spec.ts:120:1 › ENG-03: die code reserved by one approver, near-duplicate warning, confirmed by a second, cancel and re-issue (42.0s)
+  ok 24 [chromium] › e2e\phase03.spec.ts:204:1 › ENG-04: a cliche code conflict is visible (centre, record) and blocking (UI disabled, server refuses) (12.8s)
+  ok 25 [chromium] › e2e\phase03.spec.ts:236:1 › ENG-05: die revision -> fabrication request through six stages, toolroom receipt and move, fit confirmed (49.9s)
+  ok 26 [chromium] › e2e\phase03.spec.ts:329:1 › pages 13, 14, 17: jigs, skiving plan, technical package (release locked, DEC-063) with honest later states (16.4s)
+  ok 27 [chromium] › e2e\phase03.spec.ts:356:1 › denied roles: viewer reads without actions, employee is forbidden, the server refuses both (39.4s)
+  ok 28 [chromium] › e2e\phase03.spec.ts:388:1 › keyboard: search, scrollable table, record link and dialog (Escape) without the mouse (5.3s)
+  ok 29 [chromium] › e2e\system-status.spec.ts:27:3 › system status page - real backend › shows the official logo with Persian alt text, unscaled ratio, served from the app origin (3.4s)
+  ok 30 [chromium] › e2e\system-status.spec.ts:45:3 › system status page - real backend › brand primary is the logo green (design token wired) (2.3s)
+  ok 31 [chromium] › e2e\system-status.spec.ts:51:3 › system status page - real backend › loads as Farsi RTL with the Persian font bundled locally (1.5s)
+  ok 32 [chromium] › e2e\system-status.spec.ts:67:3 › system status page - real backend › shows the real version and build commit returned by /api/v1/version (2.8s)
+  ok 33 [chromium] › e2e\system-status.spec.ts:83:3 › system status page - real backend › shows real readiness: ready, with database / migrations / cache up (3.3s)
+  ok 34 [chromium] › e2e\system-status.spec.ts:103:3 › system status page - real backend › real no-access state: access gate answers 401 problem with message_fa and request id (2.2s)
+  ok 35 [chromium] › e2e\system-status.spec.ts:120:3 › system status page - real backend › keyboard: skip link, focus to main, refresh with Enter triggers a real re-check (2.4s)
+  ok 36 [chromium] › e2e\system-status.spec.ts:141:3 › system status page - real backend › axe: no WCAG 2.1 A/AA violations (ready state) (4.5s)
+  ok 37 [chromium] › e2e\system-status.spec.ts:147:3 › system status page - real backend › screenshots at 1440 / 1180 / 768 / 390 (real data) (3.2s)
+  ok 38 [chromium] › e2e\system-status.spec.ts:175:3 › system status page - [simulated failure] states (network interception) › [simulated failure] readiness routed to a real backend 404 problem shows message_fa + request_id (3.4s)
+  ok 39 [chromium] › e2e\system-status.spec.ts:207:3 › system status page - [simulated failure] states (network interception) › [simulated failure] refresh fails after real data: last data kept and flagged stale (3.7s)
+  ok 40 [chromium] › e2e\system-status.spec.ts:227:3 › system status page - [simulated failure] states (network interception) › [simulated failure] no answer for longer than the freshness window: stale by age (2.3s)
+
+  40 passed (8.7m)
+== playwright: backend stopped (E2E_MODE=backend-down)
+
+Running 1 test using 1 worker
+
+  ok 1 [chromium] › e2e\system-status.spec.ts:243:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (4.3s)
+
+  1 passed (8.5s)
+== results: real-backend rc=0, backend-down rc=0
+== drop throw-away database aleekhan_e2e
+rc=0

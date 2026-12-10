@@ -1,0 +1,99 @@
+
+> aleekhan-frontend@0.0.0 fidelity
+> bash scripts/fidelity.sh
+
+== e2e environment
+PGHOST=127.0.0.1 PGPORT=5433 PGPASSWORD set: yes (value never printed)
+PG_BIN set: yes | E2E_DB=aleekhan_fidofficial | E2E_PYTHON: python.exe
+E2E_BROWSER_CHANNEL=msedge
+E2E_SCREENSHOT_DIR set: no | E2E_HTML_REPORT set: no | E2E_OUTPUT_DIR set: no
+playwright: 1.64.1
+node: v24.20.0 (win32/x64)
+browser channel: msedge
+PLAYWRIGHT_BROWSERS_PATH set: no
+browser version: 158.0.4370.61
+== server: 17.9
+== create throw-away database aleekhan_fidofficial
+NOTICE:  database "aleekhan_fidofficial" does not exist, skipping
+== migrate (ALEEKHAN_ENV=dev, db=aleekhan_fidofficial)
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+  Applying platform_core.0001_initial... OK
+  Applying platform_core.0002_db_triggers... OK
+  Applying platform_core.0003_seed_schema_meta... OK
+  Applying platform_core.0004_integration... OK
+  Applying platform_core.0005_integration_triggers... OK
+  Applying platform_core.0006_seed_integration_sources... OK
+  Applying platform_core.0007_phase01_platform_schema... OK
+  Applying platform_core.0008_phase01_db_guards... OK
+  Applying platform_core.0009_phase01_constraint_names... OK
+  Applying platform_core.0010_seed_phase01_catalogue... OK
+  Applying platform_core.0011_phase01_engine... OK
+  Applying platform_core.0012_phase01_engine_rework... OK
+  Applying platform_core.0013_dec055_bootstrap_self_approval... OK
+  Applying platform_core.0014_dec056_owner_approval_rights... OK
+  Applying platform_core.0015_dec056_matrix_v12... OK
+  Applying platform_core.0016_outbox_provenance_and_order... OK
+  Applying platform_core.0017_dec056_matrix_v13... OK
+  Applying platform_core.0018_outbox_discard_and_orphan_job... OK
+  Applying platform_core.0019_phase02_identity_commercial_schema... OK
+  Applying platform_core.0020_phase02_db_guards... OK
+  Applying platform_core.0021_phase02_seed_catalogue... OK
+  Applying platform_core.0022_dec057_matrix_v20... OK
+  Applying platform_core.0023_phase02_engine... OK
+  Applying platform_core.0024_dec057_dec059_matrix_v21... OK
+  Applying platform_core.0025_phase02_api_numbers... OK
+  Applying platform_core.0026_phase02_planning_catalogue_source... OK
+  Applying platform_core.0027_dec057_matrix_v22... OK
+  Applying platform_core.0028_phase02_golden_summary... OK
+  Applying platform_core.0029_dec059_cr_open_expiry... OK
+  Applying platform_core.0030_phase03_engineering_schema... OK
+  Applying platform_core.0031_phase03_db_guards... OK
+  Applying platform_core.0032_phase03_seed_sources... OK
+  Applying platform_core.0033_dec062_matrix_v30... OK
+  Applying platform_core.0034_phase03_engine_numbers... OK
+  Applying platform_core.0035_dec008_die_code_reissue... OK
+== playwright: fidelity harness (build commit ddb149428ca9)
+
+Running 2 tests using 1 worker
+
+  ok 1 [chromium] › e2e\fidelity\fidelity.spec.ts:405:1 › @fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against the mockup sha256 (660ms)
+  x  2 [chromium] › e2e\fidelity\fidelity.spec.ts:422:1 › @fidelity built pages: score per page per width, baseline + side-by-side screenshots (10.0m)
+
+
+  1) [chromium] › e2e\fidelity\fidelity.spec.ts:422:1 › @fidelity built pages: score per page per width, baseline + side-by-side screenshots 
+
+    Error: page 08
+
+    expect(received).toBeGreaterThanOrEqual(expected)
+
+    Expected: >= 0.95
+    Received:    0.9
+
+      471 |   for (const r of results) expect(r.widths).toHaveLength(WIDTHS.length);
+      472 |   if (only.length === 0) expect(results).toHaveLength(14); // the gate run scores every page
+    > 473 |   if (process.env.FIDELITY_ENFORCE === "1") for (const r of results) expect(r.min, `page ${r.page}`).toBeGreaterThanOrEqual(THRESHOLD);
+          |                                                                                                      ^
+      474 | });
+      475 |
+        at F:\aleekhan\aleekhan-erp\frontend\e2e\fidelity\fidelity.spec.ts:473:102
+
+    Error Context: test-results\fidelity-fidelity--fidelit-ff685-ne-side-by-side-screenshots-chromium\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\fidelity-fidelity--fidelit-ff685-ne-side-by-side-screenshots-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\fidelity-fidelity--fidelit-ff685-ne-side-by-side-screenshots-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  Slow test file: [chromium] › e2e\fidelity\fidelity.spec.ts (10.0m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  1 failed
+    [chromium] › e2e\fidelity\fidelity.spec.ts:422:1 › @fidelity built pages: score per page per width, baseline + side-by-side screenshots 
+  1 passed (10.6m)
+== results: fidelity rc=1
+== drop throw-away database aleekhan_fidofficial
+rc=1

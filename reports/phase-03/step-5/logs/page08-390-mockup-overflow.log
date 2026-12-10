@@ -1,0 +1,4 @@
+page 08 mockup (handoff/08_UI_AND_UX/DESIGN_CATALOG_52/07_08_die_extract_registry/index.html?page=registry) measured in msedge after the harness' RTL scroll-to-origin:
+width {dir, scrollWidth, clientWidth} overflow [die-list box, selected-die box] scrollX
+390 { dir: 'rtl', sw: 845, cw: 390 } 455 undefined [ 'dl x=0 w=832 y=525 h=379', 'sd x=0 w=832 y=917 h=503' ] -455
+768 { dir: 'rtl', sw: 915, cw: 768 } 147 undefined [ 'dl x=0 w=832 y=537 h=379', 'sd x=0 w=832 y=929 h=480' ] -147
