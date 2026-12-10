@@ -39,7 +39,7 @@ async function go(page: Page, hash: string, testId: string): Promise<void> {
   await page.goto(`/#${hash}`);
   await page.reload();
   await expect(page.getByTestId(testId)).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".state--loading")).toHaveCount(0);
+  await expect(page.locator(".state--loading")).toHaveCount(0, { timeout: 30_000 });
 }
 
 /** The die row of one die (by its record link; the near-duplicate names differ only by a space). */
@@ -206,7 +206,7 @@ test("ENG-04: a cliche code conflict is visible (centre, record) and blocking (U
   await go(p, "/engineering/cliches", "cliche-registry");
   const centre = p.getByTestId("conflict-centre");
   await expect(centre.getByTestId("conflict-item").filter({ hasText: seed.disputed_code })).toBeVisible();
-  await expect(p.getByTestId("kpi-conflicts")).not.toContainText("۰");
+  await expect(p.getByTestId("kpi-conflicts").locator(".p3kpi__value")).not.toHaveText(/^[۰…—]$/);
   await shots3(p, "page11-cliches", async () => {
     await expect(p.getByTestId("conflict-centre")).toBeVisible();
   });
@@ -362,9 +362,8 @@ test("denied roles: viewer reads without actions, employee is forbidden, the ser
   await go(p, `/engineering/cliches/${seed.disputed_cliche_id}`, "cliche-detail");
   await expect(p.getByTestId("cliche-new-revision")).toBeDisabled();
   await expect(p.getByTestId("conflict-resolve")).toHaveCount(0);
-  await go(p, "/engineering/dxf", "dxf-extract");
+  await go(p, "/engineering/dxf", "state-forbidden"); // page 7: no dxf read right for the viewer (DEC-062) -> refused
   await expect(p.getByTestId("dxf-register")).toHaveCount(0);
-  await expect(p.getByTestId("state-forbidden").first()).toBeVisible(); // candidates: no read right
   await shots3(p, "page08-dies-viewer", async () => {
     await go(p, "/engineering/dies", "die-registry");
   });

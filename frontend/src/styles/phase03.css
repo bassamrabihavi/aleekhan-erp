@@ -1606,3 +1606,7 @@
     margin-block: 0;
   }
 }
+/* WCAG AA: the neutral chip text on its tint is 4.42:1 at the 11 px chip size of these pages; one step darker */
+.p3page .chip--neutral {
+  color: #536376;
+}
