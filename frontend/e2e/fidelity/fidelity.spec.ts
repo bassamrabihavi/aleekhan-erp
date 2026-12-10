@@ -341,40 +341,13 @@ async function mockupCrops(browser: Browser, helper: Page, spec: PageSpec, w: Wi
     const shot = await tallShot(page, w, mockupProbes(def), def.content_selector, ".btn.primary", false);
     await page.close();
     png = shot.png;
-    const from1440: string[] = [];
     for (const r of spec.regions) {
       const px = shot.m.regions[r.id]?.px;
-      const box = r.widths[key]?.box;
-      // README "Page 08 overflow: structure from 1440" (03.5, orchestrator-authorised): a mockup element that overflows
-      // the screen at this width while its stored spec box was clamped to the content area (page 08 die-list /
-      // selected-die at 768 and 390) is not a layout of that width; its structure image is the region's 1440 crop.
-      // Unclamped overflowing boxes (page 04 at 768) and every region inside the viewport are unchanged.
-      const clamped = !!box && box.x >= 0 && box.x + box.w <= 1.0001;
-      if (w !== 1440 && px && clamped && (px.x < 0 || px.x + px.w > w)) {
-        from1440.push(r.id);
-        continue;
-      }
       // a mockup element wider than the screen (page 08 tables at 768 / 390): crop its intersection with the
       // viewport, like the clamped spec box (README "PHASE_03 pages"); a no-op for every region inside the viewport
       const x0 = px ? Math.max(0, px.x) : 0;
       const rect = px ? { ...px, x: x0, w: Math.min(w, px.x + px.w) - x0 } : undefined;
       if (r.widths[key] && rect && rect.w > 0) reqs.push({ id: r.id, rect, grid: gridFor(rect) });
-    }
-    if (from1440.length > 0) {
-      const desk = await openMockup(browser, def, 1440);
-      const shot1440 = await tallShot(desk, 1440, mockupProbes(def), def.content_selector, ".btn.primary", false);
-      await desk.close();
-      const reqs1440: CropReq[] = [];
-      for (const id of from1440) {
-        const rect = shot1440.m.regions[id]?.px;
-        if (rect && rect.w > 0) reqs1440.push({ id, rect, grid: gridFor(rect) });
-      }
-      const crops1440 = await grayCrops(helper, shot1440.png, reqs1440, STRUCTURE.oversample);
-      const rest = await grayCrops(helper, png, reqs, STRUCTURE.oversample);
-      return {
-        crops: { ...rest, ...crops1440 },
-        grids: Object.fromEntries([...reqs, ...reqs1440].map((q) => [q.id, q.grid])),
-      };
     }
   } else if (SHEET_FRAMES[spec.page]) {
     // PHASE_03 hand pages (README.md "PHASE_03 hand pages"): the region's 1440 box mapped into the contact sheet, at

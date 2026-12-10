@@ -150,15 +150,6 @@ die-list / selected-die tables are wider than the screen, so their extracted box
 w' = min(1, x + w) - x'. The structure crop of a rendered mockup region is its rectangle intersected with the
 viewport (`mockupCrops`); for every region inside the viewport this changes nothing.
 
-**Page 08 overflow: structure from 1440 (03.5, orchestrator-authorised).** The page-8 mockup at 768 / 390 is not a
-tablet / phone layout: the document is wider than the screen (845 px on a 390 viewport) and the die-list /
-selected-die panels keep their desktop width (832 px), so their viewport-intersected crop shows a slice of a desktop
-panel. Rule (`mockupCrops`): when a rendered mockup region overflows the screen at a width (x < 0 or x + w > width)
-and its stored spec box at that width lies inside the content area (it was clamped, see above), the structure (SSIM)
-image of that region at that width is the same region's 1440 mockup crop, as for the hand pages 13 / 14 / 17. This
-applies to page 08 die-list and selected-die at 768 and 390 only. Page 04 at 768 (overflowing boxes kept unclamped)
-and every region inside the screen are unchanged; presence, layout, form, style, weights and threshold are unchanged.
-
 **Seed.** The fidelity seed adds synthetic PHASE_03 data through the 03.3 engine and the PHASE_03 builders: a generated
 three-shape DXF (ezdxf) registered and extracted, three dies plus one approved die with its revision, one fabrication
 request at stage 3, 70 synthetic cliches (the mockup lists 70 rows of its reference sheet) plus one disputed code pair
