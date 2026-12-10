@@ -18,7 +18,8 @@ export function IconKpi({ icon, label, value, note, tone, testId }: { icon: Icon
         <Icon name={icon} size={20} />
       </span>
       <span className="p3kpi__label">{label}</span>
-      <strong className="p3kpi__value">{value}</strong>
+      {/* "…" = the count is still loading: marked busy (assistive tech; tests wait for it) */}
+      <strong className={value === "…" ? "p3kpi__value state--loading" : "p3kpi__value"} aria-busy={value === "…" ? true : undefined}>{value}</strong>
       {note ? <small className="p3kpi__note">{note}</small> : null}
     </li>
   );

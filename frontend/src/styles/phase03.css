@@ -1567,3 +1567,42 @@
     min-height: 6cqw;
   }
 }
+@media (max-width: 600px) {
+  .p3page--t .p3filterbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+.p3kpi__value.state--loading {
+  display: block;
+  background: none;
+  color: var(--color-muted);
+  padding: 0;
+  border: 0;
+}
+@media (max-width: 600px) {
+  .p3page--t .p3filterbar {
+    justify-content: center;
+  }
+  .p3page--t [data-fid="process"] {
+    display: flex;
+    flex-direction: column;
+  }
+  .p3page--t [data-fid="process"] > .p3steps {
+    flex: 1 1 auto;
+    align-items: center;
+  }
+}
+/* pages 13 / 14 / 17: every stage circle outlined (the sheet draws the four stages alike; the current one stays filled) */
+.p3page--t .p3steps__item--todo .p3steps__dot {
+  border-color: var(--color-muted);
+}
+@media (max-width: 600px) {
+  .p3page--p8 [data-fid="coding-steps"] {
+    font-size: 10.5px;
+    line-height: 1.45;
+  }
+  .p3page--p8 [data-fid="coding-steps"] li {
+    margin-block: 0;
+  }
+}

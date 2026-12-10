@@ -239,6 +239,7 @@ function JigsView() {
   const { can } = useAuth();
   const [term, setTerm] = useState("");
   const [status, setStatus] = useState("");
+  const [jigType, setJigType] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"new" | "revision" | null>(null);
   const list = useQuery({
@@ -250,7 +251,8 @@ function JigsView() {
     queryFn: async ({ signal }) => (await get3("/engineering/jigs/counts", g3.jigCounts, undefined, signal)).data,
   });
   const all = list.data?.items ?? [];
-  const items = all.filter((j) => !term.trim() || `${j.name_fa} ${j.jig_type}`.includes(term.trim()));
+  const types = [...new Set(all.map((j) => j.jig_type))].sort();
+  const items = all.filter((j) => (!jigType || j.jig_type === jigType) && (!term.trim() || `${j.name_fa} ${j.jig_type}`.includes(term.trim())));
   const sel = all.find((j) => j.jig_id === picked) ?? items[0] ?? null;
   const revs = useQuery({
     queryKey: [...K3.jigs, "revisions", sel?.jig_id],
@@ -297,6 +299,14 @@ function JigsView() {
       }
       filters={
         <>
+          <Field label="نوع مقر">
+            {(id) => (
+              <select id={id} className="input" value={jigType} onChange={(e) => { setJigType(e.target.value); }} data-testid="jig-type-filter">
+                <option value="">همه انواع</option>
+                {types.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            )}
+          </Field>
           <StatusFilter value={status} onChange={setStatus} options={TOOL_STATUS} />
           <SearchField value={term} onChange={setTerm} />
         </>

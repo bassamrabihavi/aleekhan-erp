@@ -199,7 +199,8 @@ function PlainKpi({ label, value, note, tone, testId }: { label: string; value: 
   return (
     <li className={tone ? `p3kpi p3kpi--plain p3kpi--${tone}` : "p3kpi p3kpi--plain"} data-fid-item data-testid={testId}>
       <span className="p3kpi__label">{label}</span>
-      <strong className="p3kpi__value">{value}</strong>
+      {/* "…" = the count is still loading: marked busy (assistive tech; tests wait for it) */}
+      <strong className={value === "…" ? "p3kpi__value state--loading" : "p3kpi__value"} aria-busy={value === "…" ? true : undefined}>{value}</strong>
       <small className="p3kpi__note">{note}</small>
     </li>
   );
