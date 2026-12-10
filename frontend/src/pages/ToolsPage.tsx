@@ -11,6 +11,7 @@ import { g3, get3, K3, PERM3, send3, type Jig, type JigRevision, type PackageChe
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView, ForbiddenState } from "../components/DataView";
+import { EmptyState } from "../components/States";
 import { Dialog } from "../components/Dialog";
 import { Field, ReasonDialog } from "../components/Form";
 import { Icon, type IconName } from "../components/Icon";
@@ -534,36 +535,41 @@ function SkivingView({ planId }: { planId: string | null }) {
       }
       table={
         <TablePanel title="جدول نواحی لیویس" id="p14-table" actions={shown ? <><StatusChip {...toneLabel(REV_STATUS, shown.status)} testId="skiving-rev-status" /><RevisionActions kind="skiving" id={shown.skiving_revision_id} r={shown} maker /></> : null}>
-          <DataView query={revs} loading="در حال دریافت نسخه‌ها…" errorTitle="نسخه‌های لیویس دریافت نشد" isEmpty={() => regions.length === 0} empty={{ title: plan ? "این طرح هنوز ناحیه‌ای ندارد." : "طرح لیویسی ثبت نشده است." }}>
-            {() => (
-              <TableWrap>
-                <table className="p3table" data-testid="skiving-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">ناحیه</th>
-                      <th scope="col">نوع عملیات</th>
-                      <th scope="col">ضخامت هدف</th>
-                      <th scope="col">عرض لیویس</th>
-                      <th scope="col">ترتیب</th>
-                      <th scope="col">عملیات</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {regions.map((x) => (
-                      <tr key={x.seq} data-testid="skiving-row">
-                        <td>{x.region_label || "—"} {x.edge_ref ? <span className="muted">· {x.edge_ref}</span> : null}</td>
-                        <td>{x.skiving_kind || "—"}</td>
-                        <td>{x.target_f_label ? <bdi dir="ltr">{x.target_f_label}</bdi> : "—"} {x.target_thickness_mm ? <span>({x.target_thickness_mm} mm)</span> : null}</td>
-                        <td>{x.width_mm ? <><bdi dir="ltr">{x.width_mm}</bdi> mm</> : "—"}</td>
-                        <td>{toFaDigits(x.seq)}</td>
-                        <td>{x.machine_ref || x.direction || "—"}</td>
+          {!plan ? (
+            // no plan: the revisions query is disabled (it would stay "pending" forever)
+            <EmptyState title="طرح لیویسی ثبت نشده است." />
+          ) : (
+            <DataView query={revs} loading="در حال دریافت نسخه‌ها…" errorTitle="نسخه‌های لیویس دریافت نشد" isEmpty={() => regions.length === 0} empty={{ title: "این طرح هنوز ناحیه‌ای ندارد." }}>
+              {() => (
+                <TableWrap>
+                  <table className="p3table" data-testid="skiving-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">ناحیه</th>
+                        <th scope="col">نوع عملیات</th>
+                        <th scope="col">ضخامت هدف</th>
+                        <th scope="col">عرض لیویس</th>
+                        <th scope="col">ترتیب</th>
+                        <th scope="col">عملیات</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </TableWrap>
-            )}
-          </DataView>
+                    </thead>
+                    <tbody>
+                      {regions.map((x) => (
+                        <tr key={x.seq} data-testid="skiving-row">
+                          <td>{x.region_label || "—"} {x.edge_ref ? <span className="muted">· {x.edge_ref}</span> : null}</td>
+                          <td>{x.skiving_kind || "—"}</td>
+                          <td>{x.target_f_label ? <bdi dir="ltr">{x.target_f_label}</bdi> : "—"} {x.target_thickness_mm ? <span>({x.target_thickness_mm} mm)</span> : null}</td>
+                          <td>{x.width_mm ? <><bdi dir="ltr">{x.width_mm}</bdi> mm</> : "—"}</td>
+                          <td>{toFaDigits(x.seq)}</td>
+                          <td>{x.machine_ref || x.direction || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableWrap>
+              )}
+            </DataView>
+          )}
         </TablePanel>
       }
       tasks={<Tasks items={[...(unapproved > 0 ? [`${toFaDigits(unapproved)} نسخه لیویس هنوز تأیید نشده است.`] : []), "ضخامت هدف تا تصویب جدول F محاسبه نمی‌شود (DEC-065)."]} />}

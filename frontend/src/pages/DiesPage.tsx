@@ -13,6 +13,7 @@ import { g3, get3, K3, PERM3, send3, type Die, type DieCandidate, type DieCode, 
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView, ForbiddenState } from "../components/DataView";
+import { EmptyState } from "../components/States";
 import { Dialog } from "../components/Dialog";
 import { Field, ReasonDialog } from "../components/Form";
 import { Icon } from "../components/Icon";
@@ -189,6 +190,9 @@ function DxfView({ artifactId }: { artifactId: string | null }) {
       >
         {!can(PERM3.candRead) ? (
           <ForbiddenState />
+        ) : !sel ? (
+          // a disabled query stays "pending": without a file there is nothing to load (no endless loading state)
+          <EmptyState title="فایل DXF انتخاب نشده است." hint="پس از ثبت فایل، موارد استخراج‌شده این‌جا می‌آیند." />
         ) : (
           <DataView query={cands} loading="در حال دریافت موارد…" errorTitle="موارد استخراج‌شده دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "برای این فایل هنوز موردی استخراج نشده است.", hint: lastRun ? `وضعیت آخرین اجرا: ${RUN_STATE[lastRun.state]?.label ?? lastRun.state}` : "با «اسکن جدید» استخراج را در صف بگذارید." }}>
             {(d) => <CandidateTable items={d.items} picked={picked} setPicked={setPicked} onTriage={(x) => { setTriage([x]); }} />}
@@ -205,32 +209,36 @@ function DxfView({ artifactId }: { artifactId: string | null }) {
           </ol>
         </Panel>
         <Panel fid="run-warnings" title="هشدارهای اجرای استخراج" titleId="p7-warn" testId="dxf-run">
-          <DataView query={runs} loading="در حال دریافت اجراها…" errorTitle="اجراهای استخراج دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "هنوز استخراجی اجرا نشده است." }}>
-            {() =>
-              lastRun ? (
-                <>
-                  <Facts
-                    rows={[
-                      { label: "وضعیت اجرا", value: <StatusChip {...toneLabel(RUN_STATE, lastRun.state)} testId="run-state" /> },
-                      { label: "زمان درخواست", value: formatJalaliDateTime(lastRun.requested_at) },
-                      { label: "نسخه قاعده", value: <bdi dir="ltr">{lastRun.rule_version}</bdi> },
-                      { label: "نسخه خواننده", value: <bdi dir="ltr">{lastRun.parser_version}</bdi> },
-                    ]}
-                  />
-                  {lastRun.state === "QUEUED" ? <p className="p3note" role="status">در صف اجرا؛ اجرای خودکار صف استخراج در گام ۰۳.۶ وصل می‌شود.</p> : null}
-                  <ul className="p3warnlist" data-testid="run-warnings">
-                    {lastRun.warnings.length === 0 ? <li className="p3warnlist__none">هشداری ثبت نشده است.</li> : null}
-                    {lastRun.warnings.map((w) => (
-                      <li key={w.code} className="p3warnlist__item">
-                        <bdi dir="ltr">{w.code}</bdi> · {toFaDigits(w.count)} مورد
-                      </li>
-                    ))}
-                  </ul>
-                  {lastRun.coverage_note ? <p className="field__hint">{lastRun.coverage_note}</p> : null}
-                </>
-              ) : null
-            }
-          </DataView>
+          {!sel ? (
+            <EmptyState title="هنوز استخراجی اجرا نشده است." hint="فایل DXF انتخاب نشده است." />
+          ) : (
+            <DataView query={runs} loading="در حال دریافت اجراها…" errorTitle="اجراهای استخراج دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "هنوز استخراجی اجرا نشده است." }}>
+              {() =>
+                lastRun ? (
+                  <>
+                    <Facts
+                      rows={[
+                        { label: "وضعیت اجرا", value: <StatusChip {...toneLabel(RUN_STATE, lastRun.state)} testId="run-state" /> },
+                        { label: "زمان درخواست", value: formatJalaliDateTime(lastRun.requested_at) },
+                        { label: "نسخه قاعده", value: <bdi dir="ltr">{lastRun.rule_version}</bdi> },
+                        { label: "نسخه خواننده", value: <bdi dir="ltr">{lastRun.parser_version}</bdi> },
+                      ]}
+                    />
+                    {lastRun.state === "QUEUED" ? <p className="p3note" role="status">در صف اجرا؛ اجرای خودکار صف استخراج در گام ۰۳.۶ وصل می‌شود.</p> : null}
+                    <ul className="p3warnlist" data-testid="run-warnings">
+                      {lastRun.warnings.length === 0 ? <li className="p3warnlist__none">هشداری ثبت نشده است.</li> : null}
+                      {lastRun.warnings.map((w) => (
+                        <li key={w.code} className="p3warnlist__item">
+                          <bdi dir="ltr">{w.code}</bdi> · {toFaDigits(w.count)} مورد
+                        </li>
+                      ))}
+                    </ul>
+                    {lastRun.coverage_note ? <p className="field__hint">{lastRun.coverage_note}</p> : null}
+                  </>
+                ) : null
+              }
+            </DataView>
+          )}
         </Panel>
       </div>
       {triage && triage.length > 0 ? (
