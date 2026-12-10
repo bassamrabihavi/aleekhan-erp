@@ -804,7 +804,15 @@ export function ReserveButton({ die, rule }: { die: Die; rule: boolean | null })
   const { can } = useAuth();
   const action = useAction();
   const [warnings, setWarnings] = useState<DieCodeWarning[]>([]);
-  if (die.code_status !== "NONE") return <span className="muted">{CODE_STATUS3[die.code_status]?.label ?? die.code_status}</span>;
+  // the REV-0339 near-duplicate hint arrives with the reservation response: it stays visible after the list refetch
+  if (die.code_status !== "NONE") {
+    return (
+      <>
+        <span className="muted">{CODE_STATUS3[die.code_status]?.label ?? die.code_status}</span>
+        <CodeWarnings warnings={warnings} />
+      </>
+    );
+  }
   if (!can(PERM3.codeIssue)) return <DisabledAction label="درخواست کد" reason="رزرو کد تیغه فقط با نقش engineering_approver است." testId="die-reserve" />;
   if (rule === false) return <DisabledAction label="درخواست کد" reason="قاعده کد تیغه هنوز فعال نیست (DEC-008)." testId="die-reserve" />;
   return (

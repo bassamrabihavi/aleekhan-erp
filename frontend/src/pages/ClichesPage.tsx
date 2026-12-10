@@ -391,7 +391,8 @@ function ClicheBody({ c }: { c: Cliche }) {
         title={<>پرونده کلیشه <bdi dir="ltr" className="p3head__code">{c.cliche_code}</bdi></>}
         lead={
           <>
-            کد <bdi dir="ltr" className="code14" data-testid="cliche-code">{c.cliche_code}</bdi> · {c.brand_label} · <StatusChip {...toneLabel(CLICHE_STATUS, c.status)} testId="cliche-detail-status" />
+            <bdi dir="ltr" className="sr-only" data-testid="cliche-code">{c.cliche_code}</bdi>
+            {c.brand_label} · <StatusChip {...toneLabel(CLICHE_STATUS, c.status)} testId="cliche-detail-status" />
           </>
         }
         actions={
@@ -427,6 +428,13 @@ function ClicheBody({ c }: { c: Cliche }) {
         </p>
       ) : null}
       <section className="panel p3panel p3flowpanel" aria-label="مراحل کلیشه" data-fid="approval-flow" data-testid="cliche-flow">
+        <div className="p3flowpanel__meta">
+          <span>وضعیت داده: {CLICHE_STATUS[c.status]?.label ?? c.status}</span>
+          <span className="p3flowpanel__tags">
+            {c.abbreviation ? <span className="p3tag">{c.abbreviation}</span> : null}
+            <span className="p3tag">{c.brand_label}</span>
+          </span>
+        </div>
         <StepRail steps={["شناسایی نیاز", "بررسی مهندسی", "تأیید بازرگانی", "ساخت / تأمین", "دریافت انبارک", "آماده استفاده"]} current={clicheStep(c, current ?? latest)} label="مراحل کلیشه" />
       </section>
       <div className="p3grid p3grid--p12a">

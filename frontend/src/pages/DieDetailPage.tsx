@@ -14,7 +14,7 @@ import { Dialog } from "../components/Dialog";
 import { Field, ReasonDialog } from "../components/Form";
 import { Icon } from "../components/Icon";
 import { DisabledAction, JalaliDateField, Num } from "../components/Phase02";
-import { DieCode14, DieTabs, Facts, IconKpi, Mm, Panel, TableWrap } from "../components/Phase03";
+import { DieCode14, Facts, IconKpi, Mm, Panel, TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { countText } from "../lib/p3format";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
@@ -96,7 +96,6 @@ function DieBody({ d }: { d: Die }) {
           </>
         }
       />
-      <DieTabs active="die" dieId={d.die_id} />
       <ul className="p3kpis" data-fid="kpis" aria-label="خلاصه پرونده تیغه">
         <IconKpi icon="code" label="کد ۱۴رقمی تیغه" value={d.die_code ? <bdi dir="ltr" className="code14">{d.die_code}</bdi> : "بدون کد"} note={CODE_STATUS3[d.code_status]?.label ?? d.code_status} tone={d.code_status === "CONFIRMED" ? "good" : d.code_status === "RESERVED" ? "warn" : undefined} testId="kpi-die-code" />
         <IconKpi icon="product" label="کد محصول مرتبط" value={d.product_no ? <bdi dir="ltr">{d.product_no}</bdi> : "—"} note={d.product_no ? "محصول اصلی تیغه" : d.product_ref_raw || "به محصول وصل نشده"} testId="kpi-die-product" />
@@ -148,7 +147,18 @@ function DieBody({ d }: { d: Die }) {
         </Panel>
       </div>
       <div className="p3grid p3grid--p9b">
-        <Panel fid="relations" title="ارتباط تیغه با محصولات، استایل‌ها و سریال‌ها" titleId="p9-rel" testId="die-relations">
+        <Panel
+          fid="relations"
+          title="ارتباط تیغه با محصولات، استایل‌ها و سریال‌ها"
+          titleId="p9-rel"
+          testId="die-relations"
+          actions={
+            <a className="btn btn--outline btn--small" href="#/engineering/packages">
+              <Icon name="clipboard" size={14} />
+              بسته فنی
+            </a>
+          }
+        >
           <DataView query={compat} loading="در حال دریافت ارتباط‌ها…" errorTitle="ارتباط‌ها دریافت نشد">
             {(c) => (
               <TableWrap>

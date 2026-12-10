@@ -162,7 +162,7 @@ export function StepRail({ steps, current, label, testId }: { steps: string[]; c
         return (
           <li key={s} className={`p3steps__item p3steps__item--${state}`} aria-current={state === "now" ? "step" : undefined} data-fid-item>
             <span className="p3steps__dot" aria-hidden="true">
-              {state === "done" ? <Icon name="check" size={16} /> : <span className="p3steps__n">{toFaDigits(n)}</span>}
+              {state === "done" ? <Icon name="check" size={16} /> : state === "now" ? <Icon name="clock" size={16} /> : <span className="p3steps__n">{toFaDigits(n)}</span>}
             </span>
             <span className="p3steps__label">{s}</span>
             <span className="sr-only">{state === "done" ? " (انجام شد)" : state === "now" ? " (مرحله جاری)" : " (در انتظار)"}</span>
