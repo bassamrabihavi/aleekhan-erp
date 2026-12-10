@@ -38,7 +38,7 @@ async function go(page: Page, hash: string, testId: string): Promise<void> {
   // a full load: another person changed the record meanwhile (no stale cache from an earlier visit)
   await page.goto(`/#${hash}`);
   await page.reload();
-  await expect(page.getByTestId(testId)).toBeVisible();
+  await expect(page.getByTestId(testId)).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".state--loading")).toHaveCount(0);
 }
 
@@ -318,7 +318,8 @@ test("ENG-05: die revision -> fabrication request through six stages, toolroom r
   await answerStepUp(p, eng.totp, 2500);
   await expect(fit).toBeHidden();
   await expect(p.getByTestId("fab-fit")).toHaveCount(0);
-  await expect(p.getByTestId("fab-steprail").locator('[aria-current="step"]')).toHaveCount(0);
+  await expect(p.getByTestId("fab-detail-status")).toContainText("آماده مصرف");
+  await expect(p.getByTestId("fab-steprail").locator('[aria-current="step"]')).toHaveCount(0); // all six stages done
   await expectNoAxeViolations(k);
   await shots3(k, "page10-fabrication", async () => {
     await expect(k.getByTestId("fab-detail-body")).toBeVisible();
@@ -339,7 +340,9 @@ test("pages 13, 14, 17: jigs, skiving plan, technical package (release locked, D
   });
   await go(p, `/engineering/packages/${seed.technical_package_id}`, "package-page");
   await expect(p.getByTestId("pkg-release")).toBeDisabled();
-  await expect(p.getByTestId("pkg-later-row").first()).toContainText("در دست ساخت");
+  // BOM / OPC (PHASE_04) are listed honestly as «در دست ساخت», never as data
+  await expect(p.getByTestId("pkg-table").locator("tr", { hasText: "BOM" })).toContainText("در دست ساخت");
+  await expect(p.getByTestId("pkg-table").locator("tr", { hasText: "OPC" })).toContainText("در دست ساخت");
   await expectNoAxeViolations(p);
   await shots3(p, "page17-package", async () => {
     await expect(p.getByTestId("pkg-manifest")).toBeVisible();

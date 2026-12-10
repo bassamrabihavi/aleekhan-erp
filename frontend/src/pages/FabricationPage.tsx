@@ -89,7 +89,7 @@ function FabricationView({ requestId }: { requestId: string | null }) {
           <h2 id="p10-flow">جریان درخواست ساخت تیغه تا آماده‌بودن برای تولید</h2>
           {r ? <StatusChip {...toneLabel(FAB_STATUS, r.status)} testId="fab-status" /> : null}
         </div>
-        <StepRail steps={FAB_STAGES} current={r?.stage ?? null} label="مراحل درخواست ساخت" testId="fab-steprail" />
+        <StepRail steps={FAB_STAGES} current={r ? (r.status === "READY_FOR_USE" ? FAB_STAGES.length + 1 : r.stage) : null} label="مراحل درخواست ساخت" testId="fab-steprail" />
       </section>
       <div className="p3grid p3grid--p10">
         <div className="p3stack p3stack--main">
