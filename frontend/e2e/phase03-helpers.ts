@@ -32,6 +32,8 @@ export interface Seed3 {
   people: Record<Who3, Person>;
   run: string;
   document_id: string;
+  style_revision_id: string;
+  product_id: string;
   document_revision_id: string;
   die_a: string;
   die_b: string;
@@ -81,6 +83,12 @@ people, users = {}, {}
 for key, role in ROLES.items():
     u = person(username=f"syn.e2e3.{key}.{RUN}", display_name=f"{key} ساختگی {SYN}", password="${SYN_PW_P2}")
     give_role(u, role)
+    if key == "eng":
+        # DEC-062 (matrix v3.0) gives engineering_officer neither platform.document.read nor identity.product.read:
+        # the register dialog lists the documents and styles the person can read, so the synthetic engineer also
+        # holds the read-only "employee" (S1 documents) and "management_viewer" (styles) roles (reported gap)
+        give_role(u, "employee")
+        give_role(u, "management_viewer")
     c = caller(u)
     start = mfa.start_enrolment(c)
     b32 = parse_qs(urlparse(start.provisioning_uri).query)["secret"][0]
@@ -144,7 +152,7 @@ plan = tools.create_skiving_plan(eng, style_revision_id=srev.pk, piece_label=f"�
 regions = [{"region_label": f"ناحیه {k}", "edge_ref": f"لبه {k}", "skiving_kind": "ساده", "target_f_label": f"F{k + 6}", "width_mm": str(6 + 2 * k)} for k in range(3)]
 tools.create_revision("skiving", eng, plan.pk, change_reason="نسخه ساختگی", content={"regions": regions})
 pkg = packages.create_package(eng, style_revision_id=srev.pk)
-print("P3SEED:" + json.dumps({"people": people, "run": RUN, "document_id": str(ddoc.pk), "document_revision_id": str(drv.pk),
+print("P3SEED:" + json.dumps({"people": people, "run": RUN, "document_id": str(ddoc.pk), "style_revision_id": str(srev.pk), "product_id": str(prod.pk), "document_revision_id": str(drv.pk),
       "die_a": str(da.pk), "die_b": str(db.pk), "die_a_name": da.die_name, "die_b_name": db.die_name,
       "disputed_code": dup, "disputed_cliche_id": str(disputed.pk), "cliche_id": str(c12.pk),
       "location_a": str(la.pk), "location_b": str(lb.pk), "skiving_plan_id": str(plan.pk), "technical_package_id": str(pkg.pk)}))

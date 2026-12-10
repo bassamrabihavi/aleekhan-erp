@@ -785,6 +785,21 @@ def test_concurrent_reservations_of_one_die_give_exactly_one_code() -> None:
     assert DieCode.objects.filter(die_id=d.pk).count() == 1
 
 
+def test_die_list_search_over_name_and_text_description() -> None:
+    """03.5 E2E finding: ``q`` on the die list searched a CharField (die_name) and a TextField (description_fa)
+    together and failed with a mixed-type FieldError (HTTP 500). Normalised contains over both, ي/ی folded."""
+    t = Team()
+    p = product(product_type(), "0031")
+    d1 = f3.die(t.engo, die_name="تیغه جستجوی دسته", product=p)
+    d2 = f3.die(t.engo, die_name="تیغه دیگر", product=p, description_fa="شرح با دسته")
+    f3.die(t.engo, die_name="تیغه نامرتبط", product=p)
+    L = f"{E}/dies"
+    found = ok(call(t.c["viewer"], "get", L, params={"q": "دسته"}), L, "get")
+    assert {x["die_id"] for x in found["items"]} == {str(d1.pk), str(d2.pk)}
+    folded = ok(call(t.c["viewer"], "get", L, params={"q": "جستجوي"}), L, "get")
+    assert [x["die_id"] for x in folded["items"]] == [str(d1.pk)]
+
+
 # ================================================================================= revisions (ENG-03)
 def test_die_revision_maker_checker_owner_exception_and_412() -> None:
     t = Team()

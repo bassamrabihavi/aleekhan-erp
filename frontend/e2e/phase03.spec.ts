@@ -35,7 +35,9 @@ async function who(k: Who3, browser: Parameters<typeof login>[0]): Promise<Sessi
 }
 
 async function go(page: Page, hash: string, testId: string): Promise<void> {
+  // a full load: another person changed the record meanwhile (no stale cache from an earlier visit)
   await page.goto(`/#${hash}`);
+  await page.reload();
   await expect(page.getByTestId(testId)).toBeVisible();
   await expect(page.locator(".state--loading")).toHaveCount(0);
 }
@@ -62,6 +64,8 @@ test("ENG-01: DXF registered by engineering, approved by the engineering approve
   await dlg.getByTestId("dxf-doc").selectOption(seed.document_id);
   await dlg.getByTestId("dxf-doc-rev").selectOption(seed.document_revision_id);
   await dlg.getByTestId("dxf-purpose").selectOption("DIE");
+  await dlg.getByTestId("style-product").selectOption(seed.product_id);
+  await dlg.getByTestId("style-revision").selectOption(seed.style_revision_id);
   await dlg.getByTestId("dxf-register-submit").click();
   await expect(dlg).toBeHidden();
   await expect(p).toHaveURL(/#\/engineering\/dxf\/[0-9a-f-]{36}$/);

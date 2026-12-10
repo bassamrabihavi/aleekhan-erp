@@ -69,7 +69,10 @@ def search_q(request: Request, *fields: str) -> tuple[dict[str, Any], Q] | None:
     cond = Q(pk__in=[])
     for i, field in enumerate(fields):
         name = f"_q{i}"
-        annotations[name] = Func(Lower(F(field)), Value(_FROM), Value(_TO), function="translate")
+        # explicit output type: a text column (TextField) next to Value(str) (CharField) is "mixed types" otherwise
+        annotations[name] = Func(
+            Lower(F(field)), Value(_FROM), Value(_TO), function="translate", output_field=models.TextField()
+        )
         cond |= Q(**{f"{name}__contains": needle})
     return annotations, cond
 
