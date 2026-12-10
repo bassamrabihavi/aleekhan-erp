@@ -786,7 +786,7 @@ def test_concurrent_reservations_of_one_die_give_exactly_one_code() -> None:
 
 
 def test_die_list_search_over_name_and_text_description() -> None:
-    """03.5 E2E finding: ``q`` on the die list searched a CharField (die_name) and a TextField (description_fa)
+    """03.5 E2E finding: ``q`` on the die list searched a CharField (die_name) and TextField (description_fa)
     together and failed with a mixed-type FieldError (HTTP 500). Normalised contains over both, ي/ی folded."""
     t = Team()
     p = product(product_type(), "0031")
