@@ -221,11 +221,14 @@ function ConflictCentre() {
     <Panel fid="conflict-centre" as="aside" title="مرکز مغایرت داده" titleId="p11-conf" testId="conflict-centre" className="p3side" actions={<HelpButton label="قاعده" text="کدی که در منبع با مشخصات متفاوت آمده «مغایرت» است: همه ردیف‌های آن کد تا تصمیم مسئول تأیید کلیشه (engineering_approver یا مالک) مسدودند و در بسته فنی و ساخت قابل استفاده نیستند. تصمیم با دلیل ثبت و ممیزی می‌شود." />}>
       <DataView query={conflicts} loading="در حال دریافت مغایرت‌ها…" errorTitle="مغایرت‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "مغایرت باز ندارد." }}>
         {(d) => (
-          <ul className="p3conflicts">
-            {d.items.map((x) => (
-              <ConflictItem key={x.cliche_conflict_id} x={x} />
-            ))}
-          </ul>
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be reachable by keyboard
+          <div className="p3conflicts__scroll" tabIndex={0} role="region" aria-label="فهرست مغایرت‌های باز">
+            <ul className="p3conflicts">
+              {d.items.map((x) => (
+                <ConflictItem key={x.cliche_conflict_id} x={x} />
+              ))}
+            </ul>
+          </div>
         )}
       </DataView>
     </Panel>

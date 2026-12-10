@@ -1610,3 +1610,10 @@
 .p3page .chip--neutral {
   color: #536376;
 }
+/* page 11: many open conflicts scroll inside the side panel instead of pushing the panels below it down */
+@media (min-width: 601px) {
+  .p3page--p11 .p3conflicts__scroll {
+    max-height: max(150px, calc(29.4cqw - 92px));
+    overflow: auto;
+  }
+}
