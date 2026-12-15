@@ -1,0 +1,76 @@
+{
+  "phase": "PHASE_03",
+  "step": "03.5",
+  "commit_sha": "0b438ba",
+  "status": "COMPLETE",
+  "scope": [
+    "pages 7-14 and 17 over the 03.4 API: Farsi RTL, responsive 1440/1180/768/390, honest unavailable/locked states (DEC-063)",
+    "PHASE_03 fidelity specs (harness-only, orchestrator-reviewed, frozen); aab27fe reverted",
+    "DEC-062 amendment 2026-12-15: migration 0036 engineering read rights (read-only, document cap S2); E2E seed uses approved roles only",
+    "DEC-061 exception 2026-12-15: page 08 at 390 px (UIP-005)"
+  ],
+  "changes": [
+    "deeeb5d..ddb1494 pages 7-14, 17 and E2E-found fixes",
+    "4e2e5ef REV-0341/0342/0343",
+    "b467785, e03be5d fidelity harness; 2e730b5, c2d9afc re-freeze; fa01219 revert aab27fe",
+    "9c0f802 employer decisions 2026-12-15",
+    "e21f670 migration 0036 + tests + matrix doc + E2E seed",
+    "0b438ba privacy grants test allows exactly the 0036 in-scope grant"
+  ],
+  "migrations": [
+    "0036_dec062_engineering_read_rights"
+  ],
+  "test_evidence": [
+    {
+      "command": "pytest -q (full backend, orchestrator, private dir unset)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-5/logs/orchestrator/pytest_full.log"
+    },
+    {
+      "command": "ruff check; ruff format --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-5/logs/orchestrator/ruff.log"
+    },
+    {
+      "command": "scripts/db_roundtrip.sh (up, zero, up, schema diff) incl. 0036",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-5/logs/orchestrator/roundtrip.log"
+    },
+    {
+      "command": "npm run lint; tsc --noEmit (app, e2e); vitest run",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-5/logs/orchestrator/frontend_checks.log"
+    },
+    {
+      "command": "npm run e2e (fresh test_ DB, msedge): 40 passed + backend-down 1 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-5/logs/orchestrator/e2e.log"
+    },
+    {
+      "command": "FIDELITY_ENFORCE=1 npm run fidelity: 55/56 page-widths >=95%, page 08@390 = 90.0% (employer exception)",
+      "outcome": "PASS_WITH_EXCEPTION",
+      "log_path": "reports/phase-03/step-5/logs/orchestrator/fidelity.log"
+    }
+  ],
+  "security_evidence": [
+    "E2E users hold only their approved roles; denied-role E2E (viewer read-only, employee forbidden, server refuses)",
+    "0036 adds exactly 4 read grants, no write/approve/release/issue cell; tests compare grant sets before/after",
+    "logs redacted with tools/redact_paths.py; junit hostname redacted"
+  ],
+  "decisions": [
+    "DEC-062 amendment 2026-12-15 (engineering read rights)",
+    "DEC-061 exception 2026-12-15 (page 08 at 390 px)",
+    "applies DEC-061, DEC-062, DEC-063, DEC-064, DEC-067"
+  ],
+  "risks": [
+    "page 08 at 390 px below 95% until UIP-005 is fixed before the PHASE_03 Gate",
+    "document read cap S2 is the orchestrator's least-privilege reading of the decision",
+    "UI polish items deferred to the polish phase"
+  ],
+  "evidence_paths": [
+    "reports/phase-03/step-5/logs/",
+    "reports/phase-03/step-5/fidelity/"
+  ],
+  "rollback": "manage.py migrate platform_core 0035, then revert 0b438ba..b467785.",
+  "review_request": "PASS"
+}

@@ -1,0 +1,21 @@
+
+> aleekhan-frontend@0.0.0 lint
+> eslint --max-warnings=0 .
+
+LINT_EXIT=0
+TSC_EXIT=0
+TSC_NODE_EXIT=0
+
+ RUN  v5.0.5 F:/aleekhan/aleekhan-erp/frontend
+
+
+ Test Files  8 passed (8)
+      Tests  112 passed (112)
+   Start at  12:16:45
+   Duration  73.17s (environment 58%, tests 15%, setup 12%, import 10%, transform 4%)
+
+Environment  jsdom was created 8 times · 124.29s total, 58% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+VITEST_EXIT=0

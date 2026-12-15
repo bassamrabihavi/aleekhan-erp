@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "threshold": 0.95,
-  "commit": "ddb149428ca9",
-  "date": "2026-12-10",
+  "commit": "e21f67097e63",
+  "date": "2026-12-15",
   "channel": "msedge",
   "results": [
     {
@@ -12,7 +12,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9595666666666667,
+          "score": 0.9592717948717949,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -21,8 +21,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5956666666666667,
-          "form": 0.8652222222222221,
+          "structure": 0.5927179487179488,
+          "form": 0.8642393162393163,
           "regions": [
             {
               "id": "side-menu",
@@ -36,11 +36,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 10; need 8+)"
+                  "detail": "icons 20 (mockup 10; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.5292
+              "ssim": 0.52
             },
             {
               "id": "topbar",
@@ -58,7 +58,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4982
+              "ssim": 0.4988
             },
             {
               "id": "topbar-search",
@@ -94,7 +94,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0918
+              "ssim": 0.0692
             },
             {
               "id": "topbar-user",
@@ -134,7 +134,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5228
+              "ssim": 0.5251
             },
             {
               "id": "header-actions",
@@ -334,14 +334,14 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2527
+              "ssim": 0.2586
             }
           ],
           "style_checks": [
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -377,7 +377,7 @@
         },
         {
           "width": 1180,
-          "score": 0.959498717948718,
+          "score": 0.9592897435897436,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -386,8 +386,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5949871794871796,
-          "form": 0.8649957264957265,
+          "structure": 0.5928974358974359,
+          "form": 0.8642991452991452,
           "regions": [
             {
               "id": "side-menu",
@@ -401,7 +401,7 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 10; need 8+)"
+                  "detail": "icons 20 (mockup 10; need 8+)"
                 }
               ],
               "form": 1,
@@ -423,7 +423,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.544
+              "ssim": 0.5446
             },
             {
               "id": "topbar-search",
@@ -459,7 +459,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1742
+              "ssim": 0.1527
             },
             {
               "id": "topbar-user",
@@ -499,7 +499,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5337
+              "ssim": 0.5374
             },
             {
               "id": "header-actions",
@@ -699,14 +699,14 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2665
+              "ssim": 0.2674
             }
           ],
           "style_checks": [
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -742,7 +742,7 @@
         },
         {
           "width": 768,
-          "score": 0.9596466666666666,
+          "score": 0.9595833333333333,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -751,8 +751,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5964666666666666,
-          "form": 0.8654888888888889,
+          "structure": 0.5958333333333334,
+          "form": 0.8652777777777778,
           "regions": [
             {
               "id": "topbar",
@@ -866,7 +866,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4175
+              "ssim": 0.4156
             },
             {
               "id": "stage-flow",
@@ -1029,7 +1029,7 @@
         },
         {
           "width": 390,
-          "score": 0.9579466666666667,
+          "score": 0.9578833333333333,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1038,8 +1038,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5794666666666666,
-          "form": 0.859822222222222,
+          "structure": 0.5788333333333334,
+          "form": 0.8596111111111111,
           "regions": [
             {
               "id": "topbar",
@@ -1161,7 +1161,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.326
+              "ssim": 0.3241
             },
             {
               "id": "stage-flow",
@@ -1323,7 +1323,7 @@
           ]
         }
       ],
-      "min": 0.9579466666666667,
+      "min": 0.9578833333333333,
       "passed": true
     },
     {
@@ -1333,7 +1333,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9631208333333333,
+          "score": 0.9626513888888889,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1342,8 +1342,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6312083333333334,
-          "form": 0.8770694444444443,
+          "structure": 0.6265138888888889,
+          "form": 0.8755046296296295,
           "regions": [
             {
               "id": "side-menu",
@@ -1357,11 +1357,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 10; need 8+)"
+                  "detail": "icons 20 (mockup 10; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.5578
+              "ssim": 0.5456
             },
             {
               "id": "topbar",
@@ -1379,7 +1379,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5002
+              "ssim": 0.5008
             },
             {
               "id": "topbar-search",
@@ -1415,7 +1415,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0918
+              "ssim": 0.0692
             },
             {
               "id": "topbar-user",
@@ -1455,7 +1455,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5182
+              "ssim": 0.5199
             },
             {
               "id": "header-actions",
@@ -1611,14 +1611,14 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1981
+              "ssim": 0.1968
             }
           ],
           "style_checks": [
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -1654,7 +1654,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9609958333333334,
+          "score": 0.9607847222222222,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1663,8 +1663,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6099583333333333,
-          "form": 0.8699861111111109,
+          "structure": 0.6078472222222221,
+          "form": 0.8692824074074073,
           "regions": [
             {
               "id": "side-menu",
@@ -1678,11 +1678,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 10; need 8+)"
+                  "detail": "icons 20 (mockup 10; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.5221
+              "ssim": 0.5242
             },
             {
               "id": "topbar",
@@ -1700,7 +1700,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5434
+              "ssim": 0.5441
             },
             {
               "id": "topbar-search",
@@ -1736,7 +1736,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1742
+              "ssim": 0.1527
             },
             {
               "id": "topbar-user",
@@ -1776,7 +1776,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5005
+              "ssim": 0.5044
             },
             {
               "id": "header-actions",
@@ -1932,14 +1932,14 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2215
+              "ssim": 0.2211
             }
           ],
           "style_checks": [
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -1975,7 +1975,7 @@
         },
         {
           "width": 768,
-          "score": 0.9571791666666667,
+          "score": 0.9570958333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1984,8 +1984,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5717916666666667,
-          "form": 0.8572638888888888,
+          "structure": 0.5709583333333333,
+          "form": 0.8569861111111111,
           "regions": [
             {
               "id": "topbar",
@@ -2099,7 +2099,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4175
+              "ssim": 0.4156
             },
             {
               "id": "stage-flow",
@@ -2179,7 +2179,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1907
+              "ssim": 0.1906
             }
           ],
           "style_checks": [
@@ -2222,7 +2222,7 @@
         },
         {
           "width": 390,
-          "score": 0.9597916666666667,
+          "score": 0.9597333333333333,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -2231,8 +2231,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5979166666666667,
-          "form": 0.8659722222222223,
+          "structure": 0.5973333333333334,
+          "form": 0.8657777777777778,
           "regions": [
             {
               "id": "topbar",
@@ -2354,7 +2354,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.326
+              "ssim": 0.3241
             },
             {
               "id": "stage-flow",
@@ -2434,7 +2434,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0928
+              "ssim": 0.0933
             }
           ],
           "style_checks": [
@@ -2476,7 +2476,7 @@
           ]
         }
       ],
-      "min": 0.9571791666666667,
+      "min": 0.9570958333333334,
       "passed": true
     },
     {
@@ -2486,7 +2486,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9642095238095238,
+          "score": 0.9634916666666666,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -2498,8 +2498,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.642095238095238,
-          "form": 0.8806984126984126,
+          "structure": 0.6349166666666666,
+          "form": 0.8783055555555555,
           "regions": [
             {
               "id": "side-menu",
@@ -2518,11 +2518,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 11; need 8+)"
+                  "detail": "icons 20 (mockup 11; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.85
+              "ssim": 0.8311
             },
             {
               "id": "topbar",
@@ -2540,7 +2540,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.6609
+              "ssim": 0.6611
             },
             {
               "id": "topbar-search",
@@ -2564,7 +2564,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.0847
+              "ssim": 0.0304
             },
             {
               "id": "topbar-user",
@@ -2731,7 +2731,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1237
+              "ssim": 0.1177
             },
             {
               "id": "stage-distribution",
@@ -2786,7 +2786,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -2822,7 +2822,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9653821428571429,
+          "score": 0.9647654761904763,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -2834,8 +2834,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6538214285714287,
-          "form": 0.8846071428571428,
+          "structure": 0.6476547619047619,
+          "form": 0.8825515873015871,
           "regions": [
             {
               "id": "side-menu",
@@ -2854,11 +2854,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 11; need 8+)"
+                  "detail": "icons 20 (mockup 11; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.8674
+              "ssim": 0.8671
             },
             {
               "id": "topbar",
@@ -2900,7 +2900,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.0847
+              "ssim": 0.0304
             },
             {
               "id": "topbar-user",
@@ -3067,7 +3067,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1051
+              "ssim": 0.1076
             },
             {
               "id": "stage-distribution",
@@ -3122,7 +3122,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -3158,7 +3158,7 @@
         },
         {
           "width": 768,
-          "score": 0.9526910256410257,
+          "score": 0.951923076923077,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -3170,8 +3170,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5269102564102565,
-          "form": 0.8423034188034186,
+          "structure": 0.5192307692307693,
+          "form": 0.8397435897435896,
           "regions": [
             {
               "id": "side-menu",
@@ -3190,11 +3190,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 18 (mockup 11; need 8+)"
+                  "detail": "icons 19 (mockup 11; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.8647
+              "ssim": 0.8587
             },
             {
               "id": "topbar",
@@ -3212,7 +3212,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2216
+              "ssim": 0.22
             },
             {
               "id": "topbar-date",
@@ -3224,7 +3224,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.0847
+              "ssim": 0.0304
             },
             {
               "id": "topbar-user",
@@ -3391,7 +3391,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1754
+              "ssim": 0.1714
             },
             {
               "id": "stage-distribution",
@@ -3446,7 +3446,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 18 icons"
+              "detail": "menu visible, 19 icons"
             },
             {
               "id": "panel-radius",
@@ -3482,7 +3482,7 @@
         },
         {
           "width": 390,
-          "score": 0.9611651515151516,
+          "score": 0.9611787878787879,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -3494,8 +3494,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6116515151515152,
-          "form": 0.8705505050505049,
+          "structure": 0.6117878787878788,
+          "form": 0.8705959595959596,
           "regions": [
             {
               "id": "topbar",
@@ -3681,7 +3681,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2223
+              "ssim": 0.2232
             },
             {
               "id": "stage-distribution",
@@ -3771,7 +3771,7 @@
           ]
         }
       ],
-      "min": 0.9526910256410257,
+      "min": 0.951923076923077,
       "passed": true
     },
     {
@@ -3781,7 +3781,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9796820512820513,
+          "score": 0.9791064102564103,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -3790,8 +3790,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7968205128205128,
-          "form": 0.9322735042735042,
+          "structure": 0.7910641025641026,
+          "form": 0.9303547008547007,
           "regions": [
             {
               "id": "side-menu",
@@ -3810,11 +3810,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 8; need 6+)"
+                  "detail": "icons 20 (mockup 8; need 6+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.7141
+              "ssim": 0.7029
             },
             {
               "id": "topbar",
@@ -3837,7 +3837,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4026
+              "ssim": 0.403
             },
             {
               "id": "topbar-search",
@@ -3867,7 +3867,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.1548
+              "ssim": 0.1098
             },
             {
               "id": "topbar-user",
@@ -3955,7 +3955,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5499
+              "ssim": 0.5496
             },
             {
               "id": "wizard-steps",
@@ -4054,7 +4054,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -4090,7 +4090,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9827027777777778,
+          "score": 0.9826833333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -4099,8 +4099,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8270277777777779,
-          "form": 0.9423425925925926,
+          "structure": 0.8268333333333334,
+          "form": 0.9422777777777777,
           "regions": [
             {
               "id": "side-menu",
@@ -4119,11 +4119,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 8; need 6+)"
+                  "detail": "icons 20 (mockup 8; need 6+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.7135
+              "ssim": 0.7015
             },
             {
               "id": "topbar",
@@ -4146,7 +4146,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4814
+              "ssim": 0.4804
             },
             {
               "id": "topbar-search",
@@ -4252,7 +4252,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5741
+              "ssim": 0.5737
             },
             {
               "id": "wizard-steps",
@@ -4351,7 +4351,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -4387,7 +4387,7 @@
         },
         {
           "width": 768,
-          "score": 0.9789722222222222,
+          "score": 0.9789527777777778,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -4396,8 +4396,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7897222222222222,
-          "form": 0.9299074074074073,
+          "structure": 0.7895277777777778,
+          "form": 0.9298425925925926,
           "regions": [
             {
               "id": "topbar",
@@ -4420,7 +4420,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.6263
+              "ssim": 0.6308
             },
             {
               "id": "topbar-search",
@@ -4549,7 +4549,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4933
+              "ssim": 0.4919
             },
             {
               "id": "wizard-steps",
@@ -4684,7 +4684,7 @@
         },
         {
           "width": 390,
-          "score": 0.9775083333333333,
+          "score": 0.9775041666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -4693,8 +4693,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7750833333333333,
-          "form": 0.9250277777777777,
+          "structure": 0.7750416666666667,
+          "form": 0.9250138888888887,
           "regions": [
             {
               "id": "topbar",
@@ -4846,7 +4846,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5189
+              "ssim": 0.5186
             },
             {
               "id": "wizard-steps",
@@ -4980,7 +4980,7 @@
           ]
         }
       ],
-      "min": 0.9775083333333333,
+      "min": 0.9775041666666667,
       "passed": true
     },
     {
@@ -4990,7 +4990,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9757742424242425,
+          "score": 0.9750787878787879,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -4999,8 +4999,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7577424242424242,
-          "form": 0.9192474747474746,
+          "structure": 0.7507878787878788,
+          "form": 0.9169292929292929,
           "regions": [
             {
               "id": "side-menu",
@@ -5019,11 +5019,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 8; need 6+)"
+                  "detail": "icons 20 (mockup 8; need 6+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.7071
+              "ssim": 0.6932
             },
             {
               "id": "topbar",
@@ -5046,7 +5046,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4435
+              "ssim": 0.4439
             },
             {
               "id": "topbar-search",
@@ -5076,7 +5076,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.1548
+              "ssim": 0.1098
             },
             {
               "id": "topbar-user",
@@ -5164,7 +5164,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5762
+              "ssim": 0.5759
             },
             {
               "id": "change-compare",
@@ -5192,7 +5192,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4699
+              "ssim": 0.4689
             },
             {
               "id": "revision-effectivity",
@@ -5223,7 +5223,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -5259,7 +5259,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9550000000000002,
+          "score": 0.9549816666666667,
           "presence": 1,
           "layout": 0.9,
           "layout_in_place": 0.9,
@@ -5268,8 +5268,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8,
-          "form": 0.9333333333333332,
+          "structure": 0.7998166666666666,
+          "form": 0.9332722222222222,
           "regions": [
             {
               "id": "side-menu",
@@ -5288,11 +5288,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 8; need 6+)"
+                  "detail": "icons 20 (mockup 8; need 6+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.7035
+              "ssim": 0.6905
             },
             {
               "id": "topbar",
@@ -5315,7 +5315,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5028
+              "ssim": 0.502
             },
             {
               "id": "topbar-search",
@@ -5421,7 +5421,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5826
+              "ssim": 0.5828
             },
             {
               "id": "change-compare",
@@ -5449,7 +5449,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4016
+              "ssim": 0.4011
             },
             {
               "id": "revision-effectivity",
@@ -5480,7 +5480,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -5516,7 +5516,7 @@
         },
         {
           "width": 768,
-          "score": 0.9841233333333333,
+          "score": 0.9841016666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -5525,8 +5525,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8412333333333333,
-          "form": 0.9470777777777777,
+          "structure": 0.8410166666666665,
+          "form": 0.9470055555555555,
           "regions": [
             {
               "id": "topbar",
@@ -5549,7 +5549,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.6117
+              "ssim": 0.6164
             },
             {
               "id": "topbar-search",
@@ -5678,7 +5678,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4481
+              "ssim": 0.4472
             },
             {
               "id": "change-compare",
@@ -5706,7 +5706,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5424
+              "ssim": 0.542
             },
             {
               "id": "revision-effectivity",
@@ -5773,7 +5773,7 @@
         },
         {
           "width": 390,
-          "score": 0.9790583333333334,
+          "score": 0.9790300000000001,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -5782,8 +5782,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7905833333333334,
-          "form": 0.9301944444444443,
+          "structure": 0.7903,
+          "form": 0.9300999999999998,
           "regions": [
             {
               "id": "topbar",
@@ -5935,7 +5935,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2272
+              "ssim": 0.2262
             },
             {
               "id": "change-compare",
@@ -5963,7 +5963,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4441
+              "ssim": 0.4434
             },
             {
               "id": "revision-effectivity",
@@ -6029,7 +6029,7 @@
           ]
         }
       ],
-      "min": 0.9550000000000002,
+      "min": 0.9549816666666667,
       "passed": true
     },
     {
@@ -6039,7 +6039,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9753064102564103,
+          "score": 0.9752884615384616,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6048,8 +6048,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7530641025641026,
-          "form": 0.9176880341880341,
+          "structure": 0.7528846153846155,
+          "form": 0.917628205128205,
           "regions": [
             {
               "id": "side-menu",
@@ -6068,11 +6068,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 11; need 8+)"
+                  "detail": "icons 20 (mockup 11; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.7014
+              "ssim": 0.6914
             },
             {
               "id": "topbar",
@@ -6084,7 +6084,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.8001
+              "ssim": 0.803
             },
             {
               "id": "topbar-search",
@@ -6212,7 +6212,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2606
+              "ssim": 0.2597
             },
             {
               "id": "geometry-preview",
@@ -6294,14 +6294,14 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4588
+              "ssim": 0.4583
             }
           ],
           "style_checks": [
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -6337,7 +6337,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9718961538461539,
+          "score": 0.9718897435897437,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6346,8 +6346,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7189615384615385,
-          "form": 0.9063205128205126,
+          "structure": 0.718897435897436,
+          "form": 0.9062991452991452,
           "regions": [
             {
               "id": "side-menu",
@@ -6366,11 +6366,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 11; need 8+)"
+                  "detail": "icons 20 (mockup 11; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.7336
+              "ssim": 0.7234
             },
             {
               "id": "topbar",
@@ -6382,7 +6382,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.6475
+              "ssim": 0.6535
             },
             {
               "id": "topbar-search",
@@ -6510,7 +6510,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3227
+              "ssim": 0.3225
             },
             {
               "id": "geometry-preview",
@@ -6592,14 +6592,14 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3516
+              "ssim": 0.3513
             }
           ],
           "style_checks": [
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -6635,7 +6635,7 @@
         },
         {
           "width": 768,
-          "score": 0.9669961538461539,
+          "score": 0.9671346153846154,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6644,8 +6644,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6699615384615385,
-          "form": 0.8899871794871794,
+          "structure": 0.6713461538461539,
+          "form": 0.8904487179487179,
           "regions": [
             {
               "id": "side-menu",
@@ -6664,11 +6664,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 18 (mockup 11; need 8+)"
+                  "detail": "icons 19 (mockup 11; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.7614
+              "ssim": 0.7539
             },
             {
               "id": "topbar",
@@ -6680,7 +6680,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.5472
+              "ssim": 0.5555
             },
             {
               "id": "topbar-search",
@@ -6890,14 +6890,14 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1338
+              "ssim": 0.1363
             }
           ],
           "style_checks": [
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 18 icons"
+              "detail": "menu visible, 19 icons"
             },
             {
               "id": "panel-radius",
@@ -6933,7 +6933,7 @@
         },
         {
           "width": 390,
-          "score": 0.9607347222222222,
+          "score": 0.9607083333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6942,8 +6942,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6073472222222221,
-          "form": 0.8691157407407406,
+          "structure": 0.6070833333333333,
+          "form": 0.8690277777777776,
           "regions": [
             {
               "id": "topbar",
@@ -7187,7 +7187,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1229
+              "ssim": 0.121
             }
           ],
           "style_checks": [
@@ -7229,7 +7229,7 @@
           ]
         }
       ],
-      "min": 0.9607347222222222,
+      "min": 0.9607083333333334,
       "passed": true
     },
     {
@@ -7268,11 +7268,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 11; need 8+)"
+                  "detail": "icons 20 (mockup 11; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.649
+              "ssim": 0.6362
             },
             {
               "id": "topbar",
@@ -7284,7 +7284,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.7261
+              "ssim": 0.729
             },
             {
               "id": "topbar-search",
@@ -7493,7 +7493,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -7558,11 +7558,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 11; need 8+)"
+                  "detail": "icons 20 (mockup 11; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.7307
+              "ssim": 0.7214
             },
             {
               "id": "topbar",
@@ -7574,7 +7574,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.6213
+              "ssim": 0.6272
             },
             {
               "id": "topbar-search",
@@ -7783,7 +7783,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -7819,7 +7819,7 @@
         },
         {
           "width": 768,
-          "score": 0.9590515151515152,
+          "score": 0.9590590909090909,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -7828,8 +7828,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5905151515151515,
-          "form": 0.8635050505050503,
+          "structure": 0.590590909090909,
+          "form": 0.8635303030303029,
           "regions": [
             {
               "id": "side-menu",
@@ -7848,11 +7848,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 18 (mockup 11; need 8+)"
+                  "detail": "icons 19 (mockup 11; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.7462
+              "ssim": 0.7379
             },
             {
               "id": "topbar",
@@ -7997,7 +7997,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.041
+              "ssim": 0.0415
             },
             {
               "id": "selected-die",
@@ -8073,7 +8073,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 18 icons"
+              "detail": "menu visible, 19 icons"
             },
             {
               "id": "panel-radius",
@@ -8402,7 +8402,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9589282051282052,
+          "score": 0.9589397435897437,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -8411,8 +8411,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5892820512820512,
-          "form": 0.863094017094017,
+          "structure": 0.5893974358974359,
+          "form": 0.8631324786324786,
           "regions": [
             {
               "id": "side-menu",
@@ -8431,11 +8431,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 14; need 11+)"
+                  "detail": "icons 20 (mockup 14; need 11+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.7786
+              "ssim": 0.7684
             },
             {
               "id": "topbar",
@@ -8453,7 +8453,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5479
+              "ssim": 0.5507
             },
             {
               "id": "topbar-search",
@@ -8477,7 +8477,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": -0.0937
+              "ssim": -0.098
             },
             {
               "id": "topbar-user",
@@ -8603,7 +8603,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2449
+              "ssim": 0.243
             },
             {
               "id": "relations",
@@ -8684,7 +8684,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -8720,7 +8720,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9552461538461539,
+          "score": 0.955298717948718,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -8729,8 +8729,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5524615384615384,
-          "form": 0.8508205128205127,
+          "structure": 0.5529871794871795,
+          "form": 0.8509957264957264,
           "regions": [
             {
               "id": "side-menu",
@@ -8749,11 +8749,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 14; need 11+)"
+                  "detail": "icons 20 (mockup 14; need 11+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.8052
+              "ssim": 0.7958
             },
             {
               "id": "topbar",
@@ -8771,7 +8771,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.478
+              "ssim": 0.4821
             },
             {
               "id": "topbar-search",
@@ -8795,7 +8795,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": -0.0936
+              "ssim": -0.097
             },
             {
               "id": "topbar-user",
@@ -9002,7 +9002,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -9038,7 +9038,7 @@
         },
         {
           "width": 768,
-          "score": 0.9625208333333334,
+          "score": 0.9624930555555556,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9047,8 +9047,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6252083333333334,
-          "form": 0.8750694444444445,
+          "structure": 0.6249305555555557,
+          "form": 0.8749768518518518,
           "regions": [
             {
               "id": "side-menu",
@@ -9067,11 +9067,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 18 (mockup 14; need 11+)"
+                  "detail": "icons 19 (mockup 14; need 11+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.8547
+              "ssim": 0.8474
             },
             {
               "id": "topbar",
@@ -9227,7 +9227,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.235
+              "ssim": 0.233
             },
             {
               "id": "relations",
@@ -9308,7 +9308,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 18 icons"
+              "detail": "menu visible, 19 icons"
             },
             {
               "id": "panel-radius",
@@ -9344,7 +9344,7 @@
         },
         {
           "width": 390,
-          "score": 0.9549316666666667,
+          "score": 0.9549366666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9353,8 +9353,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5493166666666667,
-          "form": 0.8497722222222222,
+          "structure": 0.5493666666666666,
+          "form": 0.8497888888888889,
           "regions": [
             {
               "id": "topbar",
@@ -9514,7 +9514,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1824
+              "ssim": 0.1827
             },
             {
               "id": "relations",
@@ -9635,7 +9635,7 @@
           ]
         }
       ],
-      "min": 0.9549316666666667,
+      "min": 0.9549366666666667,
       "passed": true
     },
     {
@@ -9645,7 +9645,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9607948717948718,
+          "score": 0.9608166666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9654,8 +9654,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.607948717948718,
-          "form": 0.8693162393162392,
+          "structure": 0.6081666666666666,
+          "form": 0.8693888888888889,
           "regions": [
             {
               "id": "side-menu",
@@ -9674,11 +9674,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 14; need 11+)"
+                  "detail": "icons 20 (mockup 14; need 11+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.7789
+              "ssim": 0.7692
             },
             {
               "id": "topbar",
@@ -9696,7 +9696,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5578
+              "ssim": 0.5607
             },
             {
               "id": "topbar-search",
@@ -9720,7 +9720,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": -0.0937
+              "ssim": -0.098
             },
             {
               "id": "topbar-user",
@@ -9921,14 +9921,14 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0486
+              "ssim": 0.0474
             }
           ],
           "style_checks": [
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -9964,7 +9964,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9562961538461539,
+          "score": 0.9563705128205129,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9973,8 +9973,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5629615384615385,
-          "form": 0.8543205128205129,
+          "structure": 0.5637051282051282,
+          "form": 0.854568376068376,
           "regions": [
             {
               "id": "side-menu",
@@ -9993,11 +9993,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 14; need 11+)"
+                  "detail": "icons 20 (mockup 14; need 11+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.787
+              "ssim": 0.7784
             },
             {
               "id": "topbar",
@@ -10015,7 +10015,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4868
+              "ssim": 0.4906
             },
             {
               "id": "topbar-search",
@@ -10039,7 +10039,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": -0.0936
+              "ssim": -0.097
             },
             {
               "id": "topbar-user",
@@ -10240,14 +10240,14 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2265
+              "ssim": 0.2285
             }
           ],
           "style_checks": [
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -10283,7 +10283,7 @@
         },
         {
           "width": 768,
-          "score": 0.9595916666666667,
+          "score": 0.9595305555555556,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -10292,8 +10292,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5959166666666668,
-          "form": 0.8653055555555554,
+          "structure": 0.5953055555555556,
+          "form": 0.8651018518518518,
           "regions": [
             {
               "id": "side-menu",
@@ -10312,11 +10312,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 18 (mockup 14; need 11+)"
+                  "detail": "icons 19 (mockup 14; need 11+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.8308
+              "ssim": 0.8231
             },
             {
               "id": "topbar",
@@ -10547,14 +10547,14 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1867
+              "ssim": 0.1823
             }
           ],
           "style_checks": [
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 18 icons"
+              "detail": "menu visible, 19 icons"
             },
             {
               "id": "panel-radius",
@@ -10590,7 +10590,7 @@
         },
         {
           "width": 390,
-          "score": 0.9590866666666666,
+          "score": 0.9590683333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -10599,8 +10599,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5908666666666667,
-          "form": 0.8636222222222222,
+          "structure": 0.5906833333333334,
+          "form": 0.863561111111111,
           "regions": [
             {
               "id": "topbar",
@@ -10835,7 +10835,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.047
+              "ssim": 0.0459
             }
           ],
           "style_checks": [
@@ -10877,7 +10877,7 @@
           ]
         }
       ],
-      "min": 0.9562961538461539,
+      "min": 0.9563705128205129,
       "passed": true
     },
     {
@@ -10887,7 +10887,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.97106,
+          "score": 0.971005,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -10896,8 +10896,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7106000000000001,
-          "form": 0.9035333333333333,
+          "structure": 0.7100500000000001,
+          "form": 0.90335,
           "regions": [
             {
               "id": "side-menu",
@@ -10916,11 +10916,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 12; need 9+)"
+                  "detail": "icons 20 (mockup 12; need 9+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.8764
+              "ssim": 0.8728
             },
             {
               "id": "topbar",
@@ -10938,7 +10938,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4878
+              "ssim": 0.4845
             },
             {
               "id": "topbar-search",
@@ -11096,7 +11096,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -11132,7 +11132,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9676851851851852,
+          "score": 0.9676722222222223,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -11141,8 +11141,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.676851851851852,
-          "form": 0.892283950617284,
+          "structure": 0.6767222222222222,
+          "form": 0.8922407407407407,
           "regions": [
             {
               "id": "side-menu",
@@ -11161,11 +11161,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 12; need 9+)"
+                  "detail": "icons 20 (mockup 12; need 9+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.8769
+              "ssim": 0.8737
             },
             {
               "id": "topbar",
@@ -11183,7 +11183,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.532
+              "ssim": 0.5313
             },
             {
               "id": "topbar-search",
@@ -11329,7 +11329,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -11394,11 +11394,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 18 (mockup 12; need 9+)"
+                  "detail": "icons 19 (mockup 12; need 9+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.875
+              "ssim": 0.8708
             },
             {
               "id": "topbar",
@@ -11562,7 +11562,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 18 icons"
+              "detail": "menu visible, 19 icons"
             },
             {
               "id": "panel-radius",
@@ -11828,7 +11828,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9639027777777778,
+          "score": 0.9638583333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -11837,8 +11837,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6390277777777778,
-          "form": 0.8796759259259259,
+          "structure": 0.6385833333333334,
+          "form": 0.8795277777777777,
           "regions": [
             {
               "id": "side-menu",
@@ -11857,11 +11857,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 12; need 9+)"
+                  "detail": "icons 20 (mockup 12; need 9+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.7502
+              "ssim": 0.7398
             },
             {
               "id": "topbar",
@@ -11879,7 +11879,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4864
+              "ssim": 0.4832
             },
             {
               "id": "topbar-search",
@@ -11953,7 +11953,7 @@
                 {
                   "feature": "circles",
                   "ok": true,
-                  "detail": "circles 2 (mockup 1; need 1+)"
+                  "detail": "circles 1 (mockup 1; need 1+)"
                 },
                 {
                   "feature": "cards",
@@ -11963,7 +11963,7 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 2 (mockup 1; need 1+)"
+                  "detail": "icons 1 (mockup 1; need 1+)"
                 }
               ],
               "form": 1,
@@ -12084,7 +12084,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -12120,7 +12120,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9610454545454545,
+          "score": 0.9610348484848485,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -12129,8 +12129,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6104545454545456,
-          "form": 0.8701515151515151,
+          "structure": 0.6103484848484849,
+          "form": 0.8701161616161615,
           "regions": [
             {
               "id": "side-menu",
@@ -12149,11 +12149,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 12; need 9+)"
+                  "detail": "icons 20 (mockup 12; need 9+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.821
+              "ssim": 0.8137
             },
             {
               "id": "topbar",
@@ -12171,7 +12171,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5371
+              "ssim": 0.5364
             },
             {
               "id": "topbar-search",
@@ -12364,7 +12364,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -12429,11 +12429,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 18 (mockup 12; need 9+)"
+                  "detail": "icons 19 (mockup 12; need 9+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.7877
+              "ssim": 0.7801
             },
             {
               "id": "topbar",
@@ -12644,7 +12644,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 18 icons"
+              "detail": "menu visible, 19 icons"
             },
             {
               "id": "panel-radius",
@@ -12962,7 +12962,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9596111111111111,
+          "score": 0.9592333333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -12971,8 +12971,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5961111111111111,
-          "form": 0.8653703703703703,
+          "structure": 0.5923333333333333,
+          "form": 0.8641111111111109,
           "regions": [
             {
               "id": "side-menu",
@@ -12986,11 +12986,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 10; need 8+)"
+                  "detail": "icons 20 (mockup 10; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.6287
+              "ssim": 0.6162
             },
             {
               "id": "topbar",
@@ -13008,7 +13008,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2021
+              "ssim": 0.2011
             },
             {
               "id": "topbar-search",
@@ -13038,7 +13038,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.3063
+              "ssim": 0.2733
             },
             {
               "id": "topbar-user",
@@ -13255,7 +13255,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -13291,7 +13291,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9538033333333333,
+          "score": 0.9547033333333333,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -13300,8 +13300,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5380333333333333,
-          "form": 0.8460111111111109,
+          "structure": 0.5470333333333333,
+          "form": 0.849011111111111,
           "regions": [
             {
               "id": "side-menu",
@@ -13315,11 +13315,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 10; need 8+)"
+                  "detail": "icons 20 (mockup 10; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.6265
+              "ssim": 0.6149
             },
             {
               "id": "topbar",
@@ -13337,7 +13337,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1961
+              "ssim": 0.197
             },
             {
               "id": "topbar-search",
@@ -13367,7 +13367,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.4348
+              "ssim": 0.5149
             },
             {
               "id": "topbar-user",
@@ -13584,7 +13584,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -14283,7 +14283,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9691722222222222,
+          "score": 0.9690155555555556,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -14292,8 +14292,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6917222222222221,
-          "form": 0.8972407407407407,
+          "structure": 0.6901555555555556,
+          "form": 0.8967185185185184,
           "regions": [
             {
               "id": "side-menu",
@@ -14307,11 +14307,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 10; need 8+)"
+                  "detail": "icons 20 (mockup 10; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.5177
+              "ssim": 0.506
             },
             {
               "id": "topbar",
@@ -14329,7 +14329,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.296
+              "ssim": 0.2948
             },
             {
               "id": "topbar-search",
@@ -14359,7 +14359,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.2092
+              "ssim": 0.208
             },
             {
               "id": "topbar-user",
@@ -14576,7 +14576,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -14612,7 +14612,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9635622222222222,
+          "score": 0.9633266666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -14621,8 +14621,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6356222222222222,
-          "form": 0.8785407407407407,
+          "structure": 0.6332666666666668,
+          "form": 0.8777555555555555,
           "regions": [
             {
               "id": "side-menu",
@@ -14636,11 +14636,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 10; need 8+)"
+                  "detail": "icons 20 (mockup 10; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.5219
+              "ssim": 0.5108
             },
             {
               "id": "topbar",
@@ -14658,7 +14658,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.305
+              "ssim": 0.3073
             },
             {
               "id": "topbar-search",
@@ -14688,7 +14688,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.3323
+              "ssim": 0.3199
             },
             {
               "id": "topbar-user",
@@ -14905,7 +14905,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -15604,7 +15604,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9670233333333333,
+          "score": 0.9690077777777778,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -15613,8 +15613,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6702333333333333,
-          "form": 0.8900777777777776,
+          "structure": 0.6900777777777777,
+          "form": 0.8966925925925925,
           "regions": [
             {
               "id": "side-menu",
@@ -15628,11 +15628,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 10; need 8+)"
+                  "detail": "icons 20 (mockup 10; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.7014
+              "ssim": 0.6874
             },
             {
               "id": "topbar",
@@ -15650,7 +15650,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4512
+              "ssim": 0.4502
             },
             {
               "id": "topbar-search",
@@ -15680,7 +15680,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.2472
+              "ssim": 0.4268
             },
             {
               "id": "topbar-user",
@@ -15892,7 +15892,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -15928,7 +15928,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9647266666666667,
+          "score": 0.9673711111111111,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -15937,8 +15937,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6472666666666667,
-          "form": 0.8824222222222221,
+          "structure": 0.673711111111111,
+          "form": 0.8912370370370369,
           "regions": [
             {
               "id": "side-menu",
@@ -15952,11 +15952,11 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 19 (mockup 10; need 8+)"
+                  "detail": "icons 20 (mockup 10; need 8+)"
                 }
               ],
               "form": 1,
-              "ssim": 0.6996
+              "ssim": 0.6808
             },
             {
               "id": "topbar",
@@ -15974,7 +15974,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4824
+              "ssim": 0.4852
             },
             {
               "id": "topbar-search",
@@ -16004,7 +16004,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.2131
+              "ssim": 0.4483
             },
             {
               "id": "topbar-user",
@@ -16216,7 +16216,7 @@
             {
               "id": "side-menu-icons",
               "ok": 1,
-              "detail": "menu visible, 19 icons"
+              "detail": "menu visible, 20 icons"
             },
             {
               "id": "panel-radius",
@@ -16252,7 +16252,7 @@
         },
         {
           "width": 768,
-          "score": 0.9582591575091575,
+          "score": 0.9582245421245421,
           "presence": 0.9982142857142857,
           "layout": 1,
           "layout_in_place": 1,
@@ -16261,8 +16261,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.587948717948718,
-          "form": 0.8626495726495726,
+          "structure": 0.5876025641025641,
+          "form": 0.8625341880341879,
           "regions": [
             {
               "id": "topbar",
@@ -16285,7 +16285,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4608
+              "ssim": 0.4597
             },
             {
               "id": "topbar-search",
@@ -16391,7 +16391,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3779
+              "ssim": 0.3766
             },
             {
               "id": "kpis",
@@ -16414,7 +16414,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.442
+              "ssim": 0.4412
             },
             {
               "id": "filters",
@@ -16426,7 +16426,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.3118
+              "ssim": 0.3127
             },
             {
               "id": "qa-gate",
@@ -16472,7 +16472,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0901
+              "ssim": 0.0909
             },
             {
               "id": "table",
@@ -16495,7 +16495,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1918
+              "ssim": 0.1903
             },
             {
               "id": "tasks",
@@ -16513,7 +16513,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.6928
+              "ssim": 0.6926
             },
             {
               "id": "process",
@@ -16531,7 +16531,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3623
+              "ssim": 0.3626
             }
           ],
           "style_checks": [
@@ -16895,7 +16895,7 @@
           ]
         }
       ],
-      "min": 0.9582591575091575,
+      "min": 0.9582245421245421,
       "passed": true
     }
   ]
