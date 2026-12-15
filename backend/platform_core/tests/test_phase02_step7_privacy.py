@@ -118,10 +118,17 @@ def test_migrated_grants_equal_the_seed_constants() -> None:
         .exclude(permission__decision_id="DEC-062")
         .values_list("role__code", "permission__action")
     )
+    # matrix v3.1 (0036, DEC-062 amendment 2026-12-15): the two engineering roles read products - exactly the
+    # 0036 grants inside this scope, nothing else (document.read is outside the scope regex)
+    v31 = import_module("platform_core.migrations.0036_dec062_engineering_read_rights")
+    v31_in_scope = frozenset(a for a in v31.ADDED_GRANTS if SCOPE_ACTION.match(a))
+    assert v31_in_scope == {"identity.product.read"}
     db: dict[str, set[str]] = {r: set() for r in ROLES}
+    v31_db: dict[str, set[str]] = {r: set() for r in v31.ROLES}
     for role, action in rows:
-        db[role].add(action)
+        (v31_db if role in v31_db else db)[role].add(action)
     assert {r: frozenset(a) for r, a in db.items()} == MATRIX
+    assert {r: frozenset(a) for r, a in v31_db.items()} == dict.fromkeys(v31.ROLES, v31_in_scope)
     v30_roles = set(import_module("platform_core.migrations.0033_dec062_matrix_v30").ROLES)
     assert set(Role.objects.values_list("code", flat=True)) == set(ROLES) | v30_roles
     flagged = set(
