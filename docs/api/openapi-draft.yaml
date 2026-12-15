@@ -190,6 +190,11 @@ info:
     unchanged. `releaseTechnicalPackage` always answers 409 RULE_NOT_APPROVED `PACKAGE_RELEASE_BLOCKED`
     (DEC-063, «در دست ساخت — فاز ۴»).
 
+    0.10.0-draft additive amendment (PHASE_03 / 03.5 REV-0344, no breaking change): `listJigs` accepts the exact
+    `jig_type` filter and `JigCounts.jigs.by_type` lists the count per stored type label, so the page-13 type
+    filter runs on the server over every jig (no client-side filtering of one page); `listToolInstances` accepts
+    `fabrication_request_id` (the copies of one request on page 10).
+
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
     within v1. Security is declared top-level (`sessionCookie`, deny by default); only the platform probes
@@ -10836,6 +10841,15 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: jig_type
+        in: query
+        required: false
+        description: Exact jig type label (the keys of JigCounts.jigs.by_type); 400 OUT_OF_RANGE outside 1..64
+          characters.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
       responses:
         '200':
           description: Success
@@ -13186,6 +13200,13 @@ paths:
       - name: location_id
         in: query
         required: false
+        schema:
+          type: string
+          format: uuid
+      - name: fabrication_request_id
+        in: query
+        required: false
+        description: Only the copies received for this fabrication request (REV-0344).
         schema:
           type: string
           format: uuid
@@ -23653,6 +23674,7 @@ components:
           required:
           - total
           - by_status
+          - by_type
           properties:
             total:
               type: integer
@@ -23678,6 +23700,13 @@ components:
                 RETIRED:
                   type: integer
                   minimum: 0
+            by_type:
+              type: object
+              description: Count per stored jig type label (free text, no approved list); the options of the
+                page-13 type filter.
+              additionalProperties:
+                type: integer
+                minimum: 0
         ready_for_line:
           type: integer
           minimum: 0

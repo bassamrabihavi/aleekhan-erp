@@ -1,13 +1,13 @@
 // Small helpers of the PHASE_03 pages: the page head (fidelity regions page-header / header-actions), a help
 // dialog button and a CSV export of the rows already on screen (real data only; UTF-8 with BOM for Excel).
-import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
 import { g, get } from "../api/phase02";
-import { Field } from "../components/Form";
-
+import { g3, get3 } from "../api/phase03";
 import { Dialog } from "../components/Dialog";
 import { Icon } from "../components/Icon";
+import { SearchPicker } from "../components/SearchPicker";
+import { PICK_PAGE } from "../lib/p3pickers";
 
 export function P3Head({ page, title, lead, actions }: { page: string; title: ReactNode; lead?: ReactNode; actions?: ReactNode }) {
   return (
@@ -49,44 +49,62 @@ export function HelpButton({ label, text }: { label: string; text: ReactNode }) 
 }
 
 /** A style revision (the current revision of a style), read through PHASE_02 (identity.product.read): product, then
- * its styles (GET /identity/products, /identity/products/{id}/styles). */
+ * its styles (GET /identity/products, /identity/products/{id}/styles). REV-0344: the product picker searches on the
+ * server (`q`) and pages with `next_cursor`; the styles of a product page too - any row is reachable. */
 export function StyleRevisionField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [product, setProduct] = useState("");
-  const products = useQuery({
-    queryKey: ["p2", "products", "for-p3"],
-    queryFn: async ({ signal }) => (await get("/identity/products", g.productPage, { page_size: 100 }, signal)).data,
-  });
-  const styles = useQuery({
-    queryKey: ["p2", "styles", "for-p3", product],
-    enabled: !!product,
-    queryFn: async ({ signal }) => (await get(`/identity/products/${product}/styles`, g.stylePage, { page_size: 100 }, signal)).data,
-  });
   return (
     <>
-      <Field label="محصول">
-        {(id) => (
-          <select id={id} className="input" value={product} onChange={(e) => { setProduct(e.target.value); onChange(""); }} data-testid="style-product">
-            <option value="">{products.isError ? "— محصولات قابل خواندن نیست —" : "— انتخاب محصول —"}</option>
-            {(products.data?.items ?? []).map((p) => (
-              <option key={p.product_id} value={p.product_id}>
-                {p.product_no} · {p.name_fa}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      <Field label="استایل (نسخه جاری)">
-        {(id) => (
-          <select id={id} className="input" value={value} disabled={!product} onChange={(e) => { onChange(e.target.value); }} data-testid="style-revision">
-            <option value="">— انتخاب استایل —</option>
-            {(styles.data?.items ?? []).filter((s) => s.current_revision_id).map((s) => (
-              <option key={s.style_id} value={s.current_revision_id ?? ""}>
-                {s.style_no} · {s.name_fa}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
+      <SearchPicker
+        label="محصول"
+        testId="style-product"
+        value={product}
+        onChange={(v) => { setProduct(v); onChange(""); }}
+        queryKey={["p2", "products", "for-p3"]}
+        emptyLabel="— انتخاب محصول —"
+        placeholder="شماره یا نام محصول…"
+        fetchPage={async (q, cursor, signal) => {
+          const d = (await get("/identity/products", g.productPage, { q: q || undefined, cursor, page_size: PICK_PAGE }, signal)).data;
+          return { options: d.items.map((p) => ({ id: p.product_id, label: `${p.product_no} · ${p.name_fa}` })), next: d.page.next_cursor };
+        }}
+      />
+      <SearchPicker
+        key={product}
+        label="استایل (نسخه جاری)"
+        testId="style-revision"
+        value={value}
+        onChange={onChange}
+        disabled={!product}
+        searchable={false}
+        queryKey={["p2", "styles", "for-p3", product]}
+        emptyLabel="— انتخاب استایل —"
+        fetchPage={async (_q, cursor, signal) => {
+          const d = (await get(`/identity/products/${product}/styles`, g.stylePage, { cursor, page_size: PICK_PAGE }, signal)).data;
+          return {
+            options: d.items.map((s) => ({ id: s.current_revision_id ?? `none:${s.style_id}`, label: s.current_revision_id ? `${s.style_no} · ${s.name_fa}` : `${s.style_no} · ${s.name_fa} (بدون نسخه جاری)`, disabled: !s.current_revision_id })),
+            next: d.page.next_cursor,
+          };
+        }}
+      />
     </>
+  );
+}
+
+/** A CURRENT_APPROVED DXF file of one purpose, searched (`q` = file name) and paged on the server (REV-0344). */
+export function ArtifactPicker({ label, purpose, value, onChange, testId, emptyLabel }: { label: string; purpose: string; value: string; onChange: (v: string) => void; testId: string; emptyLabel: string }) {
+  return (
+    <SearchPicker
+      label={label}
+      testId={testId}
+      value={value}
+      onChange={onChange}
+      queryKey={["p3", "dxf", "artifacts", purpose, "CURRENT_APPROVED"]}
+      emptyLabel={emptyLabel}
+      placeholder="نام فایل…"
+      fetchPage={async (q, cursor, signal) => {
+        const page = (await get3("/engineering/dxf-artifacts", g3.artifactPage, { purpose, status: "CURRENT_APPROVED", q: q || undefined, cursor, page_size: PICK_PAGE }, signal)).data;
+        return { options: page.items.map((a) => ({ id: a.dxf_artifact_id, label: a.original_name })), next: page.page.next_cursor };
+      }}
+    />
   );
 }

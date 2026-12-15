@@ -23,7 +23,7 @@ import { CODE_STATUS3, DIE_STATUS, MATERIAL, NEED_TYPE, REV_STATUS } from "../li
 import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { DieCodeBox } from "./DiesPage";
-import { P3Head } from "./phase03Shared";
+import { ArtifactPicker, P3Head } from "./phase03Shared";
 
 export function DieDetailPage({ dieId }: { dieId: string }) {
   const { can } = useAuth();
@@ -390,10 +390,6 @@ function NewDieRevision({ die, onClose }: { die: Die; onClose: () => void }) {
   const [tol, setTol] = useState("");
   const [artifact, setArtifact] = useState("");
   const [reason, setReason] = useState("");
-  const arts = useQuery({
-    queryKey: [...K3.dxf, "artifacts", "DIE"],
-    queryFn: async ({ signal }) => (await get3("/engineering/dxf-artifacts", g3.artifactPage, { purpose: "DIE", status: "CURRENT_APPROVED", page_size: 50 }, signal)).data,
-  });
   const bad = [length, width, tol].some((v) => v !== "" && !DIM.test(v));
   return (
     <Dialog title="نسخه فنی جدید تیغه" onClose={onClose} testId="die-revision-dialog">
@@ -413,16 +409,7 @@ function NewDieRevision({ die, onClose }: { die: Die; onClose: () => void }) {
           });
         }}
       >
-        <Field label="فایل DXF تأییدشده (تیغه)">
-          {(id) => (
-            <select id={id} className="input" value={artifact} onChange={(e) => { setArtifact(e.target.value); }} data-testid="rev-artifact">
-              <option value="">— بدون فایل (پیش‌نویس) —</option>
-              {(arts.data?.items ?? []).map((a) => (
-                <option key={a.dxf_artifact_id} value={a.dxf_artifact_id}>{a.original_name}</option>
-              ))}
-            </select>
-          )}
-        </Field>
+        <ArtifactPicker label="فایل DXF تأییدشده (تیغه)" purpose="DIE" value={artifact} onChange={setArtifact} testId="rev-artifact" emptyLabel="— بدون فایل (پیش‌نویس) —" />
         <div className="formgrid">
           <Field label="طول (mm)">{(id) => <input id={id} className="input" dir="ltr" inputMode="decimal" value={length} onChange={(e) => { setLength(e.target.value.trim()); }} data-testid="rev-length" />}</Field>
           <Field label="عرض (mm)">{(id) => <input id={id} className="input" dir="ltr" inputMode="decimal" value={width} onChange={(e) => { setWidth(e.target.value.trim()); }} data-testid="rev-width" />}</Field>

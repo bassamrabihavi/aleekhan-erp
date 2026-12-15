@@ -25,8 +25,10 @@ import { CLICHE_STATUS, CUSTOMER_APPROVAL, REV_STATUS } from "../lib/labels03";
 import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { mmToCm } from "../lib/p3format";
+import { useCursor } from "../lib/queries";
 import { NewFabrication } from "./DieDetailPage";
 import { HelpButton, P3Head } from "./phase03Shared";
+import { Pager } from "./SecurityPage";
 
 // ================================================================================================ page 11
 export function ClicheRegistryPage() {
@@ -48,9 +50,10 @@ function ClicheRegistry() {
   const [q, setQ] = useState("");
   const [disputed, setDisputed] = useState(false);
   const [creating, setCreating] = useState(false);
+  const cursor = useCursor();
   const list = useQuery({
-    queryKey: [...K3.cliches, "list", term, disputed],
-    queryFn: async ({ signal }) => (await get3("/engineering/cliches", g3.clichePage, { q: term || undefined, disputed: disputed ? true : undefined, page_size: 100 }, signal)).data,
+    queryKey: [...K3.cliches, "list", term, disputed, cursor.cursor],
+    queryFn: async ({ signal }) => (await get3("/engineering/cliches", g3.clichePage, { q: term || undefined, disputed: disputed ? true : undefined, cursor: cursor.cursor, page_size: 100 }, signal)).data,
   });
   const counts = useQuery({
     queryKey: [...K3.cliches, "counts"],
@@ -66,7 +69,7 @@ function ClicheRegistry() {
         actions={
           <>
             <DisabledAction label="دریافت اطلاعات Excel" reason="ورود فایل کلیشه‌ها در گام ۰۳.۶ وصل می‌شود." icon="download" testId="cliche-import" />
-            <button type="button" className="btn btn--outline btn--compact" aria-pressed={disputed} onClick={() => { setDisputed((d) => !d); }} data-testid="cliche-disputed">
+            <button type="button" className="btn btn--outline btn--compact" aria-pressed={disputed} onClick={() => { cursor.reset(); setDisputed((d) => !d); }} data-testid="cliche-disputed">
               بررسی مغایرت‌ها
             </button>
             {can(PERM3.clicheManage) ? (
@@ -93,7 +96,7 @@ function ClicheRegistry() {
           titleId="p11-list"
           testId="cliche-list"
           actions={
-            <form className="p3filters" role="search" onSubmit={(e) => { e.preventDefault(); setTerm(q.trim()); }}>
+            <form className="p3filters" role="search" onSubmit={(e) => { e.preventDefault(); cursor.reset(); setTerm(q.trim()); }}>
               <label className="sr-only" htmlFor="cliche-q">جستجوی کد، برند یا مدل</label>
               <input id="cliche-q" className="input" value={q} placeholder="کد، برند یا مدل…" onChange={(e) => { setQ(e.target.value); }} data-testid="cliche-search" />
               <button type="submit" className="btn btn--outline btn--compact">جستجو</button>
@@ -138,6 +141,7 @@ function ClicheRegistry() {
                   </tbody>
                 </table>
               </TableWrap>
+              <Pager depth={cursor.depth} next={d.page.next_cursor} onNext={cursor.next} onPrev={cursor.prev} />
               </>
             )}
           </DataView>
@@ -213,9 +217,10 @@ const RESOLUTION: Record<string, string> = {
 };
 
 function ConflictCentre() {
+  const cursor = useCursor();
   const conflicts = useQuery({
-    queryKey: [...K3.cliches, "conflicts"],
-    queryFn: async ({ signal }) => (await get3("/engineering/cliche-conflicts", g3.conflictPage, { status: "OPEN", page_size: 20 }, signal)).data,
+    queryKey: [...K3.cliches, "conflicts", cursor.cursor],
+    queryFn: async ({ signal }) => (await get3("/engineering/cliche-conflicts", g3.conflictPage, { status: "OPEN", cursor: cursor.cursor, page_size: 20 }, signal)).data,
   });
   return (
     <Panel fid="conflict-centre" as="aside" title="مرکز مغایرت داده" titleId="p11-conf" testId="conflict-centre" className="p3side" actions={<HelpButton label="قاعده" text="کدی که در منبع با مشخصات متفاوت آمده «مغایرت» است: همه ردیف‌های آن کد تا تصمیم مسئول تأیید کلیشه (engineering_approver یا مالک) مسدودند و در بسته فنی و ساخت قابل استفاده نیستند. تصمیم با دلیل ثبت و ممیزی می‌شود." />}>
@@ -228,6 +233,7 @@ function ConflictCentre() {
                 <ConflictItem key={x.cliche_conflict_id} x={x} />
               ))}
             </ul>
+            <Pager depth={cursor.depth} next={d.page.next_cursor} onNext={cursor.next} onPrev={cursor.prev} />
           </div>
         )}
       </DataView>

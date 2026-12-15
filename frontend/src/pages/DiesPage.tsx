@@ -16,6 +16,7 @@ import { DataView, ForbiddenState } from "../components/DataView";
 import { EmptyState } from "../components/States";
 import { Dialog } from "../components/Dialog";
 import { Field, ReasonDialog } from "../components/Form";
+import { SearchPicker, type PickOption } from "../components/SearchPicker";
 import { Icon } from "../components/Icon";
 import { DisabledAction, Num } from "../components/Phase02";
 import { DieCode14, DieTabs, Facts, IconKpi, NotDecided, Panel, TableWrap } from "../components/Phase03";
@@ -27,7 +28,11 @@ import { CANDIDATE_STATUS, CODE_STATUS3, DIE_STATUS, DXF_PURPOSE, DXF_STATUS, MA
 import { navigate, segments, useRoute } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { downloadCsv } from "../lib/p3format";
+import { fetchAllPages } from "../lib/paging";
+import { useCursor } from "../lib/queries";
+import { PICK_PAGE } from "../lib/p3pickers";
 import { HelpButton, P3Head, StyleRevisionField } from "./phase03Shared";
+import { Pager } from "./SecurityPage";
 
 // ================================================================================================ page 7
 export function DxfPage() {
@@ -48,11 +53,18 @@ export function DxfPage() {
 function DxfView({ artifactId }: { artifactId: string | null }) {
   const { can } = useAuth();
   const action = useAction();
+  // the newest file (default selection, empty state); the file opened by URL is read by id (it may be on any page)
   const artifacts = useQuery({
-    queryKey: [...K3.dxf, "artifacts"],
-    queryFn: async ({ signal }) => (await get3("/engineering/dxf-artifacts", g3.artifactPage, { page_size: 50 }, signal)).data,
+    queryKey: [...K3.dxf, "artifacts", "newest"],
+    queryFn: async ({ signal }) => (await get3("/engineering/dxf-artifacts", g3.artifactPage, { page_size: 1 }, signal)).data,
   });
-  const selected = artifacts.data?.items.find((a) => a.dxf_artifact_id === artifactId) ?? (artifactId ? null : (artifacts.data?.items[0] ?? null));
+  const opened = useQuery({
+    queryKey: [...K3.dxf, "artifact", artifactId],
+    enabled: !!artifactId,
+    retry: false,
+    queryFn: async ({ signal }) => (await get3(`/engineering/dxf-artifacts/${artifactId ?? ""}`, g3.artifact, undefined, signal)).data,
+  });
+  const selected = artifactId ? (opened.data ?? null) : (artifacts.data?.items[0] ?? null);
   const sel = selected?.dxf_artifact_id ?? artifactId;
   const counts = useQuery({
     queryKey: [...K3.dxf, "counts", sel],
@@ -63,10 +75,11 @@ function DxfView({ artifactId }: { artifactId: string | null }) {
     enabled: !!sel,
     queryFn: async ({ signal }) => (await get3(`/engineering/dxf-artifacts/${sel ?? ""}/extraction-runs`, g3.runPage, { page_size: 10 }, signal)).data,
   });
+  const candCursor = useCursor();
   const cands = useQuery({
-    queryKey: [...K3.dxf, "candidates", sel],
+    queryKey: [...K3.dxf, "candidates", sel, candCursor.cursor],
     enabled: !!sel && can(PERM3.candRead),
-    queryFn: async ({ signal }) => (await get3("/engineering/die-candidates", g3.candidatePage, { dxf_artifact_id: sel, page_size: 100 }, signal)).data,
+    queryFn: async ({ signal }) => (await get3("/engineering/die-candidates", g3.candidatePage, { dxf_artifact_id: sel, cursor: candCursor.cursor, page_size: 100 }, signal)).data,
   });
   const lastRun = runs.data?.items[0] ?? null;
   const c = counts.data;
@@ -124,19 +137,22 @@ function DxfView({ artifactId }: { artifactId: string | null }) {
       <div className="p3grid p3grid--p7a">
         <Panel fid="source-settings" title="۱. منبع فایل و تنظیمات استخراج" titleId="p7-source" testId="dxf-source">
           <DataView query={artifacts} loading="در حال دریافت فایل‌ها…" errorTitle="فهرست فایل‌های DXF دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "هنوز فایل DXF ثبت نشده است.", hint: "فایل را در صفحه اسناد بارگذاری و با «ثبت DXF» این‌جا ثبت کنید." }}>
-            {(d) => (
+            {() => (
               <>
-                <Field label="مسیر / فایل منبع">
-                  {(id) => (
-                    <select id={id} className="input" value={sel ?? ""} onChange={(e) => { navigate(`/engineering/dxf/${e.target.value}`); }} data-testid="dxf-select">
-                      {d.items.map((a) => (
-                        <option key={a.dxf_artifact_id} value={a.dxf_artifact_id}>
-                          {a.original_name} · {DXF_PURPOSE[a.purpose] ?? a.purpose}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </Field>
+                <SearchPicker
+                  label="مسیر / فایل منبع"
+                  testId="dxf-select"
+                  value={sel ?? ""}
+                  onChange={(v) => { if (v) navigate(`/engineering/dxf/${v}`); }}
+                  queryKey={[...K3.dxf, "artifacts"]}
+                  emptyLabel={null}
+                  current={selected ? artifactOption(selected) : null}
+                  placeholder="نام فایل…"
+                  fetchPage={async (q, cursor, signal) => {
+                    const page = (await get3("/engineering/dxf-artifacts", g3.artifactPage, { q: q || undefined, cursor, page_size: PICK_PAGE }, signal)).data;
+                    return { options: page.items.map(artifactOption), next: page.page.next_cursor };
+                  }}
+                />
                 {selected ? (
                   <Facts
                     rows={[
@@ -148,7 +164,7 @@ function DxfView({ artifactId }: { artifactId: string | null }) {
                       { label: "نسخه DXF", value: selected.dxf_version ? <bdi dir="ltr">{selected.dxf_version}</bdi> : "—" },
                     ]}
                   />
-                ) : artifactId ? (
+                ) : artifactId && !opened.isPending ? (
                   <p className="field__hint" role="status">این فایل در فهرست نیست یا به آن دسترسی ندارید.</p>
                 ) : null}
               </>
@@ -195,7 +211,12 @@ function DxfView({ artifactId }: { artifactId: string | null }) {
           <EmptyState title="فایل DXF انتخاب نشده است." hint="پس از ثبت فایل، موارد استخراج‌شده این‌جا می‌آیند." />
         ) : (
           <DataView query={cands} loading="در حال دریافت موارد…" errorTitle="موارد استخراج‌شده دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "برای این فایل هنوز موردی استخراج نشده است.", hint: lastRun ? `وضعیت آخرین اجرا: ${RUN_STATE[lastRun.state]?.label ?? lastRun.state}` : "با «اسکن جدید» استخراج را در صف بگذارید." }}>
-            {(d) => <CandidateTable items={d.items} picked={picked} setPicked={setPicked} onTriage={(x) => { setTriage([x]); }} />}
+            {(d) => (
+              <>
+                <CandidateTable items={d.items} picked={picked} setPicked={setPicked} onTriage={(x) => { setTriage([x]); }} />
+                <Pager depth={candCursor.depth} next={d.page.next_cursor} onNext={candCursor.next} onPrev={candCursor.prev} />
+              </>
+            )}
           </DataView>
         )}
       </Panel>
@@ -204,7 +225,7 @@ function DxfView({ artifactId }: { artifactId: string | null }) {
           <ol className="p3checks">
             <CheckStep label="شناسایی منبع و Revision" ok={selected ? selected.status === "CURRENT_APPROVED" : null} note={selected ? (DXF_STATUS[selected.status]?.label ?? selected.status) : "فایلی انتخاب نشده"} />
             <CheckStep label="تشخیص مسیرهای بالقوه تیغه" ok={lastRun ? lastRun.state === "SUCCEEDED" : null} note={lastRun ? `${RUN_STATE[lastRun.state]?.label ?? lastRun.state} · ${countText(lastRun.candidate_count)} مورد` : "اجرا نشده"} />
-            <CheckStep label="تطبیق با بانک تیغه‌ها" ok={items.length ? items.every((x) => x.status !== "EXTRACTED") : null} note={`${toFaDigits(items.filter((x) => x.status !== "EXTRACTED").length)} از ${toFaDigits(items.length)} بررسی‌شده`} />
+            <CheckStep label="تطبیق با بانک تیغه‌ها" ok={c && sel && c.candidates.total ? (c.candidates.by_status.EXTRACTED ?? 0) === 0 : null} note={c && sel ? `${toFaDigits(c.candidates.total - (c.candidates.by_status.EXTRACTED ?? 0))} از ${toFaDigits(c.candidates.total)} بررسی‌شده` : "…"} />
             <CheckStep label="تأیید مهندسی و تخصیص کد" ok={c ? (c.die_codes_reserved.available ? (c.die_codes_reserved.count ?? 0) > 0 : false) : null} note={c && !c.die_codes_reserved.available ? "قاعده کد تیغه فعال نیست (DEC-008)" : `کدهای رزرو/تأییدشده: ${countText(c?.die_codes_reserved.count)}`} />
           </ol>
         </Panel>
@@ -548,15 +569,6 @@ function RegisterDxfDialog({ onClose }: { onClose: () => void }) {
   const [revId, setRevId] = useState("");
   const [purpose, setPurpose] = useState("DIE");
   const [style, setStyle] = useState("");
-  const docs = useQuery({
-    queryKey: [...K3.dxf, "docs"],
-    queryFn: async ({ signal }) => (await read("/documents", docGuards.docPage, { page_size: 50 }, signal)).data,
-  });
-  const revs = useQuery({
-    queryKey: [...K3.dxf, "doc-revs", docId],
-    enabled: !!docId,
-    queryFn: async ({ signal }) => (await read(`/documents/${docId}/revisions`, docGuards.revPage, { page_size: 50 }, signal)).data,
-  });
   return (
     <Dialog title="ثبت فایل DXF از اسناد" onClose={onClose} testId="dxf-register-dialog">
       <form
@@ -572,30 +584,38 @@ function RegisterDxfDialog({ onClose }: { onClose: () => void }) {
         }}
       >
         <p className="lead">فایل ابتدا در صفحه اسناد بارگذاری و پویش می‌شود؛ فقط نسخه پاک (CLEAN) ثبت می‌شود. ثبت دوباره همان فایل رکورد قبلی را برمی‌گرداند.</p>
-        <Field label="سند">
-          {(id) => (
-            <select id={id} className="input" value={docId} onChange={(e) => { setDocId(e.target.value); setRevId(""); }} data-testid="dxf-doc">
-              <option value="">— انتخاب سند —</option>
-              {(docs.data?.items ?? []).map((d: DocumentItem) => (
-                <option key={d.document_id} value={d.document_id}>
-                  {d.title_fa}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="نسخه سند">
-          {(id) => (
-            <select id={id} className="input" value={revId} disabled={!docId} onChange={(e) => { setRevId(e.target.value); }} data-testid="dxf-doc-rev">
-              <option value="">— انتخاب نسخه —</option>
-              {(revs.data?.items ?? []).map((r) => (
-                <option key={r.revision_id} value={r.revision_id} disabled={r.scan_status !== "CLEAN"}>
-                  {toFaDigits(r.revision_no)} · {r.original_name} {r.scan_status !== "CLEAN" ? "(پویش نشده)" : ""}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+        {/* the documents API has no text search: paged with «موارد بیشتر» (every document reachable, REV-0344) */}
+        <SearchPicker
+          label="سند"
+          testId="dxf-doc"
+          value={docId}
+          onChange={(v) => { setDocId(v); setRevId(""); }}
+          queryKey={[...K3.dxf, "docs"]}
+          emptyLabel="— انتخاب سند —"
+          searchable={false}
+          fetchPage={async (_q, cursor, signal) => {
+            const page = (await read("/documents", docGuards.docPage, { cursor, page_size: PICK_PAGE }, signal)).data;
+            return { options: page.items.map((d: DocumentItem) => ({ id: d.document_id, label: d.title_fa })), next: page.page.next_cursor };
+          }}
+        />
+        <SearchPicker
+          key={docId}
+          label="نسخه سند"
+          testId="dxf-doc-rev"
+          value={revId}
+          onChange={setRevId}
+          disabled={!docId}
+          queryKey={[...K3.dxf, "doc-revs", docId]}
+          emptyLabel="— انتخاب نسخه —"
+          searchable={false}
+          fetchPage={async (_q, cursor, signal) => {
+            const page = (await read(`/documents/${docId}/revisions`, docGuards.revPage, { cursor, page_size: PICK_PAGE }, signal)).data;
+            return {
+              options: page.items.map((r) => ({ id: r.revision_id, label: `${toFaDigits(r.revision_no)} · ${r.original_name} ${r.scan_status !== "CLEAN" ? "(پویش نشده)" : ""}`, disabled: r.scan_status !== "CLEAN" })),
+              next: page.page.next_cursor,
+            };
+          }}
+        />
         <Field label="کاربرد فایل">
           {(id) => (
             <select id={id} className="input" value={purpose} onChange={(e) => { setPurpose(e.target.value); }} data-testid="dxf-purpose">
@@ -647,10 +667,20 @@ function DieRegistry({ similar }: { similar: boolean }) {
   useEffect(() => {
     if (similar) search.current?.focus();
   }, [similar]);
+  const cursor = useCursor();
+  const filters = { q: term || undefined, has_code: hasCode || undefined };
   const dies = useQuery({
-    queryKey: [...K3.dies, "list", term, hasCode],
-    queryFn: async ({ signal }) => (await get3("/engineering/dies", g3.diePage, { q: term || undefined, has_code: hasCode || undefined, page_size: 50 }, signal)).data,
+    queryKey: [...K3.dies, "list", term, hasCode, cursor.cursor],
+    queryFn: async ({ signal }) => (await get3("/engineering/dies", g3.diePage, { ...filters, cursor: cursor.cursor, page_size: 50 }, signal)).data,
   });
+  const [exporting, setExporting] = useState<"idle" | "busy" | "failed">("idle");
+  const exportAll = () => {
+    setExporting("busy");
+    // every page of the current filter, not only the rows on screen (REV-0344)
+    fetchAllPages(async (c) => (await get3("/engineering/dies", g3.diePage, { ...filters, cursor: c, page_size: 100 })).data)
+      .then((all) => { exportDies(all); setExporting("idle"); })
+      .catch(() => { setExporting("failed"); });
+  };
   const counts = useQuery({
     queryKey: [...K3.dies, "counts"],
     queryFn: async ({ signal }) => (await get3("/engineering/dies/counts", g3.dieCounts, undefined, signal)).data,
@@ -670,9 +700,9 @@ function DieRegistry({ similar }: { similar: boolean }) {
               label="راهنمای فرآیند"
               text="کد ۱۴رقمی تیغه (DEC-008): رزرو فقط با engineering_approver و پس از فعال‌شدن قاعده کد؛ تأیید با engineering_approver دیگری؛ لغو و صدور دوباره فقط با دلیل. اگر نام تیغه با تیغه دیگری از همان محصول فقط در «ي/ی»، «ك/ک»، نیم‌فاصله یا فاصله فرق کند، هشدار تکرار نمایش داده می‌شود."
             />
-            <button type="button" className="btn btn--outline btn--compact" disabled={items.length === 0} onClick={() => { exportDies(items); }} data-testid="dies-export">
+            <button type="button" className="btn btn--outline btn--compact" disabled={items.length === 0 || exporting === "busy"} aria-busy={exporting === "busy"} title={exporting === "failed" ? "خروجی کامل فهرست دریافت نشد؛ دوباره تلاش کنید." : "همه ردیف‌های فهرست (با جستجو و فیلتر فعلی)"} onClick={exportAll} data-testid="dies-export">
               <Icon name="download" size={16} />
-              خروجی فهرست
+              {exporting === "busy" ? "در حال آماده‌سازی…" : exporting === "failed" ? "خروجی ناموفق؛ دوباره" : "خروجی فهرست"}
             </button>
             <a className="btn btn--primary btn--compact" href="#/engineering/dxf" data-testid="dies-scan">
               <Icon name="search" size={16} />
@@ -700,6 +730,7 @@ function DieRegistry({ similar }: { similar: boolean }) {
               role="search"
               onSubmit={(e) => {
                 e.preventDefault();
+                cursor.reset();
                 setTerm(q.trim());
               }}
             >
@@ -710,7 +741,7 @@ function DieRegistry({ similar }: { similar: boolean }) {
               <label className="sr-only" htmlFor="die-has-code">
                 کد
               </label>
-              <select id="die-has-code" className="input" value={hasCode} onChange={(e) => { setHasCode(e.target.value); }} data-testid="die-code-filter">
+              <select id="die-has-code" className="input" value={hasCode} onChange={(e) => { cursor.reset(); setHasCode(e.target.value); }} data-testid="die-code-filter">
                 <option value="">همه</option>
                 <option value="true">دارای کد</option>
                 <option value="false">بدون کد</option>
@@ -769,6 +800,7 @@ function DieRegistry({ similar }: { similar: boolean }) {
               </TableWrap>
             )}
           </DataView>
+          {dies.data ? <Pager depth={cursor.depth} next={dies.data.page.next_cursor} onNext={cursor.next} onPrev={cursor.prev} /> : null}
         </Panel>
         <SelectedDie die={selected} />
       </div>
@@ -804,6 +836,10 @@ function DieRegistry({ similar }: { similar: boolean }) {
       </div>
     </div>
   );
+}
+
+function artifactOption(a: DxfArtifact): PickOption {
+  return { id: a.dxf_artifact_id, label: `${a.original_name} · ${DXF_PURPOSE[a.purpose] ?? a.purpose}` };
 }
 
 function exportDies(items: Die[]) {

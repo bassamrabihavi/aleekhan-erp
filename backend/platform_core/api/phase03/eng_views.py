@@ -30,6 +30,7 @@ from rest_framework.response import Response
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.context import db_now
+from platform_core.engine.errors import FieldError, ValidationFailed
 from platform_core.engine.idempotency import StoredResponse
 from platform_core.engine.uow import UnitOfWork
 from platform_core.engineering import candidates, cliches, die_codes, diecode, dxf, tools
@@ -1082,6 +1083,11 @@ class JigsView(Phase03View):
         style_rev = query_uuid(request, "style_revision_id")
         if style_rev is not None:
             qs = qs.filter(style_revision_id=style_rev)
+        jig_type = request.query_params.get("jig_type")
+        if jig_type is not None:  # exact text label (REV-0344: the type filter of page 13 runs on the server)
+            if not 1 <= len(jig_type) <= 64:
+                raise ValidationFailed(errors=[FieldError("jig_type", "OUT_OF_RANGE")])
+            qs = qs.filter(jig_type=jig_type)
         qs = apply_search(request, qs, "name_fa", "jig_type")
         return paginate_batch(request, self, qs, S.jigs_many, ordering=NEWEST)
 
@@ -1114,7 +1120,18 @@ class JigCountsView(Phase03View):
             "tool_id"
         )
         body = {
-            "jigs": {"total": rows.count(), "by_status": _counts(rows, "status", ToolStatus.values)},
+            "jigs": {
+                "total": rows.count(),
+                "by_status": _counts(rows, "status", ToolStatus.values),
+                # every stored type label with its count: the options of the page-13 type filter (REV-0344)
+                "by_type": {
+                    t: int(n)
+                    for t, n in rows.values_list("jig_type")
+                    .annotate(n=Count("pk"))
+                    .order_by("jig_type")
+                    .values_list("jig_type", "n")
+                },
+            },
             "ready_for_line": rows.filter(status=ToolStatus.ACTIVE, pk__in=available).count(),
             "awaiting_approval": JigRevision.objects.filter(status="SUBMITTED").count(),
             "as_of": utc_req(db_now()),
