@@ -13,23 +13,20 @@ Every physical fact is recorded by the toolroom keeper only (``toolroom.*``, too
 * :func:`inspect_instance` - the only way to change the condition (and the only way out of MISSING /
   QUARANTINED): an inspection row + an INSPECTION movement.
 
-Engineering reads the per-tool projection (``engineering_tool_location_projection``), refreshed here in the
-same
-transaction (:func:`refresh_tool_projection`); the outbox consumer that rebuilds it is wired in 03.6.
+Engineering reads the per-tool projection (``engineering_tool_location_projection``), rebuilt by its own
+outbox consumer from ``toolroom.receipt.posted`` / ``toolroom.instance.moved`` (03.6, REV-0337:
+``engineering.projection``); the toolroom writes no Engineering table.
 """
 
 from __future__ import annotations
 
 import uuid
-from collections import Counter
 from collections.abc import Sequence
 from typing import Any, Final
 
 from django.db.models import Max, Sum
-from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
-from platform_core.engine.context import db_now
 from platform_core.engine.dbrules import db_rules
 from platform_core.engine.errors import NotFound
 from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work_or_nothing
@@ -46,7 +43,6 @@ from platform_core.engineering.common import (
 from platform_core.engineering.models import (
     FabricationStatus,
     ToolFabricationRequest,
-    ToolLocationProjection,
 )
 from platform_core.engineering.refusals import Reason, refuse
 from platform_core.product_identity.models import Serial
@@ -92,38 +88,6 @@ def _count(value: Any, *, field: str, minimum: int) -> int:
     if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
         refuse(Reason.QUANTITY_NOT_POSITIVE if minimum > 0 else Reason.INVALID, field=field)
     return value
-
-
-def refresh_tool_projection(tool_kind: str, tool_id: uuid.UUID) -> ToolLocationProjection:
-    """Recompute the per-tool copy counts / places from the copies (read model; no audit of its own)."""
-    rows = list(
-        ToolInstance.objects.filter(tool_kind=tool_kind, tool_id=tool_id).values("condition", "location_id")
-    )
-    by = Counter(r["condition"] for r in rows)
-    places = Counter(str(r["location_id"]) for r in rows if r["location_id"] is not None)
-    codes = dict(ToolroomLocation.objects.filter(pk__in=list(places)).values_list("pk", "code"))
-    locations = [
-        {"location_id": loc, "code": codes.get(uuid.UUID(loc), ""), "copies": n}
-        for loc, n in sorted(places.items())
-    ]
-    counts = {
-        "copies_total": len(rows),
-        "copies_available": by[ToolCondition.AVAILABLE],
-        "copies_quarantined": by[ToolCondition.QUARANTINED],
-        "copies_issued": by[ToolCondition.ISSUED],
-        "copies_under_repair": by[ToolCondition.UNDER_REPAIR],
-        "copies_missing": by[ToolCondition.MISSING],
-        "copies_scrapped": by[ToolCondition.SCRAPPED],
-        "locations": locations,
-        "as_of": db_now(),
-    }
-    proj, created = ToolLocationProjection.objects.select_for_update().get_or_create(
-        tool_kind=tool_kind, tool_id=tool_id, defaults=counts
-    )
-    if not created:
-        ToolLocationProjection.objects.filter(pk=proj.pk).update(updated_at=Now(), **counts)
-        proj.refresh_from_db()
-    return proj
 
 
 # ------------------------------------------------------------------------------------------------ receipt
@@ -279,7 +243,6 @@ def record_receipt(
                 "quarantined_quantity": req.quarantined_quantity,
             },
         )
-        refresh_tool_projection(req.tool_kind, req.tool_id)
         out.append((receipt, False))
     return out[0]
 
@@ -353,7 +316,6 @@ def _apply(
         },
         reason=reason,
     )
-    refresh_tool_projection(inst.tool_kind, inst.tool_id)
     return mv
 
 
