@@ -373,13 +373,13 @@
         },
         "03.5": {
           "name": "UI",
-          "state": "IN_REVIEW",
+          "state": "PASS",
           "commit": "40db586",
           "report": "reports/phase-03/step-5/REPORT.md",
-          "review": "reports/phase-03/step-5/REVIEW_R1.md",
+          "review": "reports/phase-03/step-5/REVIEW_R2.md",
           "rework_cycles": 1,
           "started_at": "2026-12-08T14:29:14+00:00",
-          "done_at": null
+          "done_at": "2026-12-15T12:53:47+00:00"
         },
         "03.6": {
           "name": "Integration",
@@ -4170,7 +4170,16 @@
       "state": "IN_REVIEW",
       "note": "rework R1: REV-0344/0345/0346; evidence 9da5eb5",
       "commit": "40db586"
+    },
+    {
+      "at": "2026-12-15T12:53:47+00:00",
+      "kind": "step",
+      "phase": "PHASE_03",
+      "step": "03.5",
+      "state": "PASS",
+      "note": "advisory until DEC-036; R2 PASS, REV-0347/0348 P3 -> UIP-006/007",
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-15T12:40:06+00:00"
+  "updated_at": "2026-12-15T12:53:47+00:00"
 }
