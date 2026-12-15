@@ -239,6 +239,9 @@ def test_seeded_grants_equal_the_approved_matrix_document() -> None:
     seeded: dict[str, dict[str, tuple[str, str]]] = defaultdict(dict)
     for rp in RolePermission.objects.select_related("role"):
         seeded[rp.permission_id][rp.role.code] = (rp.grant_mode, rp.max_sensitivity)
+    # matrix v3.1 (0036, DEC-062 amendment 2026-12-15; section 10): the engineering roles also read documents
+    v31 = {code: ("SCOPE", "S2") for code in ("engineering_officer", "engineering_approver")}
+    assert {c: seeded["platform.document.read"].pop(c) for c in v31} == v31
     for action, (flags, grants) in doc.items():
         assert seeded[action] == grants, action
         p = Permission.objects.get(action=action)
@@ -267,11 +270,14 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
     # (due-date planning approval) to 2.1; matrix v2.2 (0027, DEC-057 amendment 2026-11-15, conflict queue)
     # moved owner_admin, product_data_steward and management_viewer to 2.2; matrix v3.0 (0033, DEC-062) added
     # four BUSINESS roles at 3.0 and moved owner_admin, management_viewer, commercial_manager,
-    # planning_officer and product_data_steward to 3.0
+    # planning_officer and product_data_steward to 3.0; matrix v3.1 (0036, DEC-062 amendment 2026-12-15) moved
+    # engineering_officer and engineering_approver to 3.1 (document and product reads)
     changed = {c: r.matrix_version for c, r in roles.items() if r.matrix_version != "1.0"}
     assert changed == {
         **{code: "2.0" for code in PHASE02_ROLE_COLUMNS.values()},
         **{code: "3.0" for code in phase03_roles},
+        "engineering_officer": "3.1",
+        "engineering_approver": "3.1",
         "planning_officer": "3.0",
         "owner_admin": "3.0",
         "management_viewer": "3.0",

@@ -1,4 +1,4 @@
-"""PHASE_03 / 03.2-03.4 migrations 0030-0035: reverse to 0029 (the reviewed PHASE_02 head) and forward again
+"""PHASE_03 / 03.2-03.5 migrations 0030-0036: reverse to 0029 (the reviewed PHASE_02 head) and forward again
 on
 the test database. Reverse leaves no PHASE_03 table, function, source, permission or role and puts the matrix
 back to v2.2 with the 0022 guard bodies; forward restores a schema identical to the one before (snapshot of
@@ -24,6 +24,7 @@ GUARDS = import_module("platform_core.migrations.0031_phase03_db_guards")
 SEED32 = import_module("platform_core.migrations.0032_phase03_seed_sources")
 V30 = import_module("platform_core.migrations.0033_dec062_matrix_v30")
 V20 = import_module("platform_core.migrations.0022_dec057_matrix_v20")
+V31 = import_module("platform_core.migrations.0036_dec062_engineering_read_rights")
 PHASE03_FUNCTIONS = ("engineering_%", "phase03_%", "toolroom_%", "supply_%", "commercial_artwork_%")
 OWNER_GUARDS = ("platform_role_permission_guard", "platform_role_kind_guard", "platform_permission_ba_guard")
 
@@ -125,7 +126,7 @@ def _function_source(name: str) -> str:
 
 def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix() -> None:
     leaf = _leaf()
-    assert leaf == (APP, "0035_dec008_die_code_reissue")
+    assert leaf == (APP, "0036_dec062_engineering_read_rights")
     _drop_synthetic_new_kind_counters()
     schema_before, matrix_before = _snapshot(), _matrix()
     try:
@@ -227,6 +228,54 @@ def test_0035_reissue_columns_guard_and_reverse() -> None:
             "SELECT 1 FROM pg_trigger WHERE tgname = 'trg_engineering_die_code_b_immutable_reissue'"
         )
         _migrate(leaf)
+        assert _snapshot() == schema_before
+    finally:
+        _migrate(leaf)
+
+
+def _grants_with_cap() -> set[tuple[str, str, str, str]]:
+    return set(
+        _rows(
+            "SELECT r.code, rp.permission_action, rp.grant_mode, rp.max_sensitivity "
+            "FROM platform_role_permission rp JOIN platform_role r ON r.id = rp.role_id"
+        )
+    )
+
+
+def _versions(roles: list[str]) -> dict[str, str]:
+    return dict(_rows("SELECT code, matrix_version FROM platform_role WHERE code = ANY(%s)", [roles]))
+
+
+def test_0036_adds_exactly_four_read_grants_and_reverses_cleanly() -> None:
+    """03.5 / DEC-062 amendment 2026-12-15: engineering_officer and engineering_approver read documents
+    (S2 cap) and products; reverse removes exactly those four grants and puts both roles back to 3.0.
+    No write, approve, release or issue cell comes with it (before / after sets)."""
+    leaf = _leaf()
+    _drop_synthetic_new_kind_counters()
+    schema_before, grants_after = _snapshot(), _grants_with_cap()
+    roles = list(V31.ROLES)
+    try:
+        _migrate((APP, "0035_dec008_die_code_reissue"))
+        grants_before = _grants_with_cap()
+        assert _versions(roles) == dict.fromkeys(roles, "3.0")
+        _migrate(leaf)
+        assert grants_after == _grants_with_cap()
+        added = grants_after - grants_before
+        assert grants_before - grants_after == set()
+        assert added == {
+            ("engineering_officer", "platform.document.read", "SCOPE", "S2"),
+            ("engineering_approver", "platform.document.read", "SCOPE", "S2"),
+            ("engineering_officer", "identity.product.read", "SCOPE", ""),
+            ("engineering_approver", "identity.product.read", "SCOPE", ""),
+        }
+        flags = _rows(
+            "SELECT action, mfa_step_up, business_approval, maker_checker FROM platform_permission "
+            "WHERE action = ANY(%s)",
+            [sorted({a for _r, a, _m, _c in added})],
+        )
+        assert len(flags) == 2
+        assert all(a.endswith(".read") and not (mfa or ba or sod) for a, mfa, ba, sod in flags)
+        assert _versions(roles) == dict.fromkeys(roles, "3.1")
         assert _snapshot() == schema_before
     finally:
         _migrate(leaf)

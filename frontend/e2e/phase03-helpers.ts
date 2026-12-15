@@ -82,13 +82,7 @@ ROLES = ${JSON.stringify(ROLES3)}
 people, users = {}, {}
 for key, role in ROLES.items():
     u = person(username=f"syn.e2e3.{key}.{RUN}", display_name=f"{key} ساختگی {SYN}", password="${SYN_PW_P2}")
-    give_role(u, role)
-    if key == "eng":
-        # DEC-062 (matrix v3.0) gives engineering_officer neither platform.document.read nor identity.product.read:
-        # the register dialog lists the documents and styles the person can read, so the synthetic engineer also
-        # holds the read-only "employee" (S1 documents) and "management_viewer" (styles) roles (reported gap)
-        give_role(u, "employee")
-        give_role(u, "management_viewer")
+    give_role(u, role)  # approved roles only: matrix v3.1 (0036) gives the engineering roles document/product reads
     c = caller(u)
     start = mfa.start_enrolment(c)
     b32 = parse_qs(urlparse(start.provisioning_uri).query)["secret"][0]

@@ -1,4 +1,4 @@
-# Permission matrix — PHASE_01 platform actions + PHASE_02 order & product identity (APPROVED v2.0, amended v2.1, v2.2) + PHASE_03 engineering tools (APPROVED v3.0, section 9)
+# Permission matrix — PHASE_01 platform actions + PHASE_02 order & product identity (APPROVED v2.0, amended v2.1, v2.2) + PHASE_03 engineering tools (APPROVED v3.0, section 9; v3.1, section 10)
 
 **Status: APPROVED v2.0 — DEC-049 (v1.0, employer بسام ربیهاوی, 2026-11-04) + DEC-056 (v1.1, 2026-11-06) + DEC-056
 extensions (v1.2 and v1.3, 2026-11-10) + DEC-057 (v2.0, PHASE_02, 2026-11-12; section 7, migration
@@ -216,6 +216,10 @@ audit events for anyone (append-only, DB triggers since 00.2).
   `platform_core.0024_dec057_dec059_matrix_v21`).
 - v2.2 (DEC-057 amendment, 2026-11-15): integration freshness / conflict queue (section 8; migration
   `platform_core.0027_dec057_matrix_v22`).
+- v3.0 (DEC-062, 2026-12-07): PHASE_03 permissions and four BUSINESS roles (section 9; migration
+  `platform_core.0033_dec062_matrix_v30`).
+- v3.1 (DEC-062 amendment, 2026-12-15): engineering_officer / engineering_approver read-only `document.read` (≤ S2)
+  and `product.read` (section 10; migration `platform_core.0036_dec062_engineering_read_rights`).
 
 A change to this matrix = new matrix version + reviewed commit + DEC entry; roles keep `matrix_version`. Seeds
 for dev/test use synthetic users only (`محیط آزمایشی — داده ساختگی`).
@@ -344,3 +348,17 @@ and skiving revisions, change requests, packages and fabrication needs (seven BA
 pairs in 0033, `authz.policy.OWNER_BA_ACTIONS`), never his own request, and holds `engineering.dxf.approve` (no BA).
 `it_ops`, `security_auditor`, `employee` and the PHASE_02 roles not listed hold no PHASE_03 permission. No user is
 assigned by the migration (the owner assigns holders, DEC-003).
+
+## 10. Matrix v3.1 — engineering roles read documents and products (DEC-062 amendment, APPROVED 2026-12-15)
+Source: DECISION_LOG 2026-12-15 "DEC-062 amendment (engineering roles read documents and products)" (employer, «بله، فقط
+خواندن»); seeded in PHASE_03 / 03.5 by `platform_core.0036_dec062_engineering_read_rights`. Found by the 03.5 E2E run:
+the DXF register dialog and the die / cliche / package pages list the documents and styles the person can read.
+Read-only; no write, approve, release or issue cell is added; every other cell of sections 3, 7, 8 and 9 is unchanged.
+`engineering_officer` and `engineering_approver` move to `matrix_version` 3.1. Grant mode SCOPE (GLOBAL).
+
+| Permission | Flags | ENG | ENGA | Note |
+|---|---|---|---|---|
+| platform.document.read | | ● (≤ S2) | ● (≤ S2) | sensitivity cap S2 = level of the engineering designs (§9) and of the other non-document read roles (§3); a wider cap needs an employer answer |
+| identity.product.read | | ● | ● | products, styles, style revisions (as §7) |
+
+`platform.document.download` is **not** granted (not part of the decision).

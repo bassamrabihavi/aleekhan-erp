@@ -60,8 +60,43 @@ def ensure_phase03_catalogue() -> None:
             code=row["code"], defaults={k: v for k, v in row.items() if k != "code"}
         )
     v30 = import_module("platform_core.migrations.0033_dec062_matrix_v30")
-    if Permission.objects.filter(action__in=list(v30.PERMISSIONS)).exists():
+    if not Permission.objects.filter(action__in=list(v30.PERMISSIONS)).exists():
+        _ensure_matrix_v30(v30)
+    _ensure_matrix_v31()
+
+
+def _ensure_matrix_v31() -> None:
+    """The 0036 matrix v3.1 rows (DEC-062 amendment 2026-12-15, same frozen values): engineering roles read
+    documents (S2 cap) and products."""
+    v31 = import_module("platform_core.migrations.0036_dec062_engineering_read_rights")
+    roles = {r.code: r for r in Role.objects.filter(code__in=list(v31.ROLES))}
+    present = Permission.objects.filter(action__in=list(v31.ADDED_GRANTS)).count() == len(v31.ADDED_GRANTS)
+    if len(roles) != len(v31.ROLES) or not present:
         return
+    if RolePermission.objects.filter(
+        role__code__in=list(v31.ROLES), permission_id__in=list(v31.ADDED_GRANTS)
+    ).exists():
+        return
+    with connection.cursor() as cur:  # test DB owner: same bypass as the migration for ACTIVE roles
+        cur.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER trg_role_permission_guard")
+        try:
+            for action, cap in v31.ADDED_GRANTS.items():
+                for code in v31.ROLES:
+                    RolePermission.objects.create(
+                        role=roles[code], permission_id=action, grant_mode="SCOPE", max_sensitivity=cap
+                    )
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        finally:
+            cur.execute("ALTER TABLE platform_role_permission ENABLE TRIGGER trg_role_permission_guard")
+        cur.execute("ALTER TABLE platform_role DISABLE TRIGGER trg_role_kind_guard")
+        try:
+            Role.objects.filter(code__in=list(v31.ROLES)).update(matrix_version=v31.MATRIX_VERSION)
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        finally:
+            cur.execute("ALTER TABLE platform_role ENABLE TRIGGER trg_role_kind_guard")
+
+
+def _ensure_matrix_v30(v30: Any) -> None:
     for action, (desc, mfa, ba, sod) in v30.PERMISSIONS.items():
         Permission.objects.create(
             action=action,

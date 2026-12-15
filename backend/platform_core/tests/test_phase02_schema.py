@@ -910,6 +910,10 @@ def test_matrix_v20_seed_equals_section_7_of_the_matrix_document_cell_by_cell() 
         )
         assert (p.matrix_version, p.decision_id) == v21.get(action, ("2.0", "DEC-057"))
         grants = set(RolePermission.objects.filter(permission=p).values_list("role__code", "grant_mode"))
+        if action == "identity.product.read":  # matrix v3.1 (0036, DEC-062 amendment 2026-12-15; section 10)
+            v31 = {("engineering_officer", "SCOPE"), ("engineering_approver", "SCOPE")}
+            assert v31 <= grants
+            grants -= v31
         assert grants == {(code, "SCOPE") for code in holders}, action  # all customers (DEC-057 answer 3)
     new = {r.code: r for r in Role.objects.filter(code__in=list(V20_COLUMNS.values())[2:])}
     assert {(r.kind, r.status, r.decision_id) for r in new.values()} == {("BUSINESS", "ACTIVE", "DEC-057")}
@@ -922,11 +926,15 @@ def test_matrix_v20_seed_equals_section_7_of_the_matrix_document_cell_by_cell() 
         "product_data_steward": "3.0",
         "commercial_manager": "3.0",
     }
-    # nobody else holds a PHASE_02 permission (employee, technical roles, other business roles)
+    # nobody else holds a PHASE_02 permission (employee, technical roles, other business roles); the only
+    # extension is matrix v3.1 (0036): the two engineering roles read products, nothing else of PHASE_02
     others = RolePermission.objects.filter(permission__action__regex=r"^(identity|commercial)[.]").exclude(
         role__code__in=list(V20_COLUMNS.values())
     )
-    assert not others.exists()
+    assert set(others.values_list("role__code", "permission_id")) == {
+        ("engineering_officer", "identity.product.read"),
+        ("engineering_approver", "identity.product.read"),
+    }
 
 
 def test_owner_decides_directly_but_technical_roles_hold_no_other_business_approval() -> None:

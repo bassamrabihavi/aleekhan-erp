@@ -273,8 +273,9 @@ def test_matrix_v30_seed_equals_section_9_of_the_matrix_document_cell_by_cell() 
         grants = set(RolePermission.objects.filter(permission=p).values_list("role__code", "grant_mode"))
         assert grants == {(code, "SCOPE") for code in holders}, action
     roles = {r.code: r for r in Role.objects.filter(code__in=list(V30_COLUMNS.values()))}
+    v31 = {"engineering_officer", "engineering_approver"}  # 0036, DEC-062 amendment 2026-12-15 (section 10)
     assert {c: (r.status, r.matrix_version) for c, r in roles.items()} == {
-        c: ("ACTIVE", "3.0") for c in V30_COLUMNS.values()
+        c: ("ACTIVE", "3.1" if c in v31 else "3.0") for c in V30_COLUMNS.values()
     }
     new = [roles[c] for c in V30.ROLES]
     assert {(r.kind, r.decision_id) for r in new} == {("BUSINESS", "DEC-062")}
@@ -297,6 +298,32 @@ def test_dec062_answers_and_dec029_flags() -> None:
     # SUP-03: Supply never posts a physical receipt; the keeper does
     assert holders("toolroom.receipt.post") == {"toolroom_keeper"}
     assert "supply_officer" not in holders("engineering.die.manage")
+
+
+def test_dec062_amendment_engineering_roles_read_documents_and_products_only() -> None:
+    """Matrix v3.1 (0036, DEC-062 amendment 2026-12-15): engineering_officer and engineering_approver
+    hold ``platform.document.read`` (S2 cap) and ``identity.product.read``; outside section 9 nothing else."""
+    doc = _matrix_v30_doc()
+    extra = {("platform.document.read", "SCOPE", "S2"), ("identity.product.read", "SCOPE", "")}
+    for code in ("engineering_officer", "engineering_approver"):
+        held = set(
+            RolePermission.objects.filter(role__code=code).values_list(
+                "permission_id", "grant_mode", "max_sensitivity"
+            )
+        )
+        section9 = {(a, "SCOPE", "") for a, (_flags, holders) in doc.items() if code in holders}
+        assert held == section9 | extra, code
+        outside = {a for a, _m, _c in held if a not in V30.PERMISSIONS}
+        assert outside == {"platform.document.read", "identity.product.read"}, code
+        assert (
+            not Permission.objects.filter(action__in=outside)
+            .exclude(mfa_step_up=False, business_approval=False, maker_checker=False)
+            .exists()
+        )
+    others = RolePermission.objects.filter(
+        role__code__in=list(V30.ROLES), permission_id__in=["platform.document.read", "identity.product.read"]
+    ).exclude(role__code__in=["engineering_officer", "engineering_approver"])
+    assert not others.exists()  # supply_officer / toolroom_keeper unchanged
 
 
 def test_owner_decides_engineering_directly_but_no_other_technical_role_can() -> None:
