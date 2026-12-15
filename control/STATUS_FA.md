@@ -8,7 +8,7 @@
 - **گام جاری:** 03.6 Integration (در حال انجام)
 - **پیشرفت:** 29/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
-- **تصمیم P0 باز (کل پروژه):** 13
+- **تصمیم P0 باز (کل پروژه):** 15
 - **شروع پایلوت (PHASE_13):** خوش‌بینانه ۳۰ بهمن ۱۴۰۵ · مبنا **۲۸ اسفند ۱۴۰۵** · بدبینانه ۱۶ اردیبهشت ۱۴۰۶
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
@@ -18,7 +18,13 @@
 
 ## منتظر تصمیم شما (افق فعلی)
 
-تصمیم بازی در افق فعلی نیست.
+| شناسه | اولویت | موضوع | مالک | وضعیت |
+|---|---|---|---|---|
+| DEC-069 | P0 | معنای «همه کدهای فرمولی» در اجرای طلایی قاعده کد تیغه (۱۰۴۹ معتبر، ۱۲ نامعتبر) | مهندسی | OPEN |
+| DEC-070 | P1 | نگاشت نوع محصول ردیاب به رقم T (برچسب نرمال‌شده یا جدول صریح) | مهندسی | OPEN |
+| DEC-071 | P0 | مسیر اجرای ایجاد/اجرای طلایی/فعال‌سازی قاعده کد در محیط واقعی | مهندسی | OPEN |
+| DEC-072 | P1 | بارگذاری مرورگری فایل ردیاب و کلیشه یا فقط کنسول | مهندسی | OPEN |
+| DEC-073 | P1 | امکان صف‌گذاری دوباره اجرای ناموفق استخراج DXF | مهندسی | OPEN |
 
 ## گراف وابستگی فازها
 
@@ -110,6 +116,11 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-15T16:47:13+00:00` decision_added id=DEC-073 status=OPEN
+- `2026-12-15T16:47:13+00:00` decision_added id=DEC-072 status=OPEN
+- `2026-12-15T16:47:12+00:00` decision_added id=DEC-071 status=OPEN
+- `2026-12-15T16:47:12+00:00` decision_added id=DEC-070 status=OPEN
+- `2026-12-15T16:47:12+00:00` decision_added id=DEC-069 status=OPEN
 - `2026-12-15T14:51:15+00:00` decision id=DEC-068 status=APPROVED by=بسام ربیهاوی note=2h no-answer default: orchestrator applies its own recommendation as PROVISIONAL; work continues 24h
 - `2026-12-15T14:51:15+00:00` decision_added id=DEC-068 status=PROPOSED
 - `2026-12-15T14:50:14+00:00` step phase=PHASE_03 step=03.6 state=IN_PROGRESS note=work-windows
@@ -120,8 +131,3 @@ flowchart LR
 - `2026-12-15T09:22:45+00:00` step phase=PHASE_03 step=03.5 state=IN_REVIEW commit=ee80e99
 - `2026-12-08T14:29:14+00:00` step phase=PHASE_03 step=03.5 state=IN_PROGRESS
 - `2026-12-08T14:29:06+00:00` step phase=PHASE_03 step=03.4 state=PASS
-- `2026-12-08T14:16:15+00:00` step phase=PHASE_03 step=03.4 state=IN_REVIEW commit=a93ae95
-- `2026-12-08T10:17:57+00:00` step phase=PHASE_03 step=03.4 state=IN_PROGRESS
-- `2026-12-08T10:17:39+00:00` step phase=PHASE_03 step=03.3 state=PASS
-- `2026-12-08T08:01:50+00:00` step phase=PHASE_03 step=03.3 state=IN_REVIEW commit=24746aa
-- `2026-12-08T08:01:50+00:00` step phase=PHASE_03 step=03.3 state=IN_PROGRESS

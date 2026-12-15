@@ -2512,6 +2512,76 @@
       "resolution": "2h no-answer default: orchestrator applies its own recommendation as PROVISIONAL; work continues 24h",
       "decided_by": "بسام ربیهاوی",
       "decided_at": "2026-12-15T14:51:15+00:00"
+    },
+    {
+      "id": "DEC-069",
+      "priority": "P0",
+      "gate": "Phase-3",
+      "domain": "Engineering",
+      "issue": "معنای «همه کدهای فرمولی» در اجرای طلایی قاعده کد تیغه (۱۰۴۹ معتبر، ۱۲ نامعتبر)",
+      "status": "OPEN",
+      "owner": "مهندسی",
+      "phase": "PHASE_03",
+      "source": "گام 03.6 2026-12-15",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-070",
+      "priority": "P1",
+      "gate": "Phase-3",
+      "domain": "Engineering",
+      "issue": "نگاشت نوع محصول ردیاب به رقم T (برچسب نرمال‌شده یا جدول صریح)",
+      "status": "OPEN",
+      "owner": "مهندسی",
+      "phase": "PHASE_03",
+      "source": "گام 03.6 2026-12-15",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-071",
+      "priority": "P0",
+      "gate": "Phase-3",
+      "domain": "Engineering",
+      "issue": "مسیر اجرای ایجاد/اجرای طلایی/فعال‌سازی قاعده کد در محیط واقعی",
+      "status": "OPEN",
+      "owner": "مهندسی",
+      "phase": "PHASE_03",
+      "source": "گام 03.6 2026-12-15",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-072",
+      "priority": "P1",
+      "gate": "Phase-3",
+      "domain": "Engineering",
+      "issue": "بارگذاری مرورگری فایل ردیاب و کلیشه یا فقط کنسول",
+      "status": "OPEN",
+      "owner": "مهندسی",
+      "phase": "PHASE_03",
+      "source": "گام 03.6 2026-12-15",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-073",
+      "priority": "P1",
+      "gate": "Phase-3",
+      "domain": "Engineering",
+      "issue": "امکان صف‌گذاری دوباره اجرای ناموفق استخراج DXF",
+      "status": "OPEN",
+      "owner": "مهندسی",
+      "phase": "PHASE_03",
+      "source": "گام 03.6 2026-12-15",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
     }
   ],
   "ready_for_test": [
@@ -4216,7 +4286,37 @@
       "status": "APPROVED",
       "by": "بسام ربیهاوی",
       "note": "2h no-answer default: orchestrator applies its own recommendation as PROVISIONAL; work continues 24h"
+    },
+    {
+      "at": "2026-12-15T16:47:12+00:00",
+      "kind": "decision_added",
+      "id": "DEC-069",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-15T16:47:12+00:00",
+      "kind": "decision_added",
+      "id": "DEC-070",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-15T16:47:12+00:00",
+      "kind": "decision_added",
+      "id": "DEC-071",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-15T16:47:13+00:00",
+      "kind": "decision_added",
+      "id": "DEC-072",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-15T16:47:13+00:00",
+      "kind": "decision_added",
+      "id": "DEC-073",
+      "status": "OPEN"
     }
   ],
-  "updated_at": "2026-12-15T14:51:15+00:00"
+  "updated_at": "2026-12-15T16:47:13+00:00"
 }
