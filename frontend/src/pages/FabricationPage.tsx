@@ -24,7 +24,11 @@ import { toneLabel } from "../lib/labels";
 import { CONDITION, FAB_STAGES, FAB_STATUS, NEED_TYPE, TOOL_KIND } from "../lib/labels03";
 import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
+import { useCursor } from "../lib/queries";
+import { SearchPicker } from "../components/SearchPicker";
+import { PICK_PAGE } from "../lib/p3pickers";
 import { P3Head } from "./phase03Shared";
+import { Pager } from "./SecurityPage";
 
 const OPEN = ["NEED_DRAFT", "NEED_APPROVED", "IN_SUPPLY", "IN_FABRICATION", "READY_ANNOUNCED", "PARTIALLY_RECEIVED", "RECEIVED"];
 
@@ -43,9 +47,10 @@ export function FabricationPage({ requestId }: { requestId: string | null }) {
 
 function FabricationView({ requestId }: { requestId: string | null }) {
   const [filter, setFilter] = useState<"all" | "open">("all");
+  const cursor = useCursor();
   const list = useQuery({
-    queryKey: [...K3.fab, "list", filter],
-    queryFn: async ({ signal }) => (await get3("/supply/tool-fabrication-requests", g3.fabPage, { open: filter === "open" ? true : undefined, page_size: 50 }, signal)).data,
+    queryKey: [...K3.fab, "list", filter, cursor.cursor],
+    queryFn: async ({ signal }) => (await get3("/supply/tool-fabrication-requests", g3.fabPage, { open: filter === "open" ? true : undefined, cursor: cursor.cursor, page_size: 50 }, signal)).data,
   });
   const counts = useQuery({
     queryKey: [...K3.fab, "counts"],
@@ -100,8 +105,8 @@ function FabricationView({ requestId }: { requestId: string | null }) {
             testId="fab-list"
             actions={
               <div className="p3seg" role="group" aria-label="فیلتر درخواست‌ها">
-                <button type="button" className="p3seg__item" aria-pressed={filter === "all"} onClick={() => { setFilter("all"); }} data-testid="fab-filter-all">همه</button>
-                <button type="button" className="p3seg__item" aria-pressed={filter === "open"} onClick={() => { setFilter("open"); }} data-testid="fab-filter-open">در جریان</button>
+                <button type="button" className="p3seg__item" aria-pressed={filter === "all"} onClick={() => { cursor.reset(); setFilter("all"); }} data-testid="fab-filter-all">همه</button>
+                <button type="button" className="p3seg__item" aria-pressed={filter === "open"} onClick={() => { cursor.reset(); setFilter("open"); }} data-testid="fab-filter-open">در جریان</button>
                 <button type="button" className="p3seg__item" disabled title="قاعده ریسک تأخیر تصویب نشده است (DEC-067)" data-testid="fab-filter-risk">دارای ریسک</button>
               </div>
             }
@@ -147,6 +152,7 @@ function FabricationView({ requestId }: { requestId: string | null }) {
                 </TableWrap>
               )}
             </DataView>
+            {list.data ? <Pager depth={cursor.depth} next={list.data.page.next_cursor} onNext={cursor.next} onPrev={cursor.prev} /> : null}
           </Panel>
           <section className="later p3later-panel" data-testid="later-section" aria-label="تطبیق با اسناد رسمی راهکاران" data-fid="rahkaran-docs">
             <h3 className="later__title">
@@ -304,10 +310,6 @@ function ReceiveDialog({ r, onClose }: { r: Fabrication; onClose: () => void }) 
   const [quar, setQuar] = useState("0");
   const [loc, setLoc] = useState("");
   const [tags, setTags] = useState("");
-  const locs = useQuery({
-    queryKey: [...K3.toolroom, "locations"],
-    queryFn: async ({ signal }) => (await get3("/toolroom/locations", g3.locationPage, { status: "ACTIVE", page_size: 100 }, signal)).data,
-  });
   const n = Number(qty);
   const qn = Number(quar);
   const tagList = tags.split(/[\n,،]/).map((t) => t.trim()).filter(Boolean);
@@ -329,15 +331,7 @@ function ReceiveDialog({ r, onClose }: { r: Fabrication; onClose: () => void }) 
           <Field label="تعداد دریافتی">{(id) => <input id={id} className="input" dir="ltr" inputMode="numeric" value={qty} onChange={(e) => { setQty(e.target.value.trim()); }} data-testid="rcv-qty" />}</Field>
           <Field label="از آن، قرنطینه">{(id) => <input id={id} className="input" dir="ltr" inputMode="numeric" value={quar} onChange={(e) => { setQuar(e.target.value.trim()); }} data-testid="rcv-quar" />}</Field>
         </div>
-        <Field label="محل انبارک">
-          {(id) => (
-            <select id={id} className="input" value={loc} onChange={(e) => { setLoc(e.target.value); }} data-testid="rcv-location">
-              <option value="">— انتخاب محل —</option>
-              {(locs.data?.items ?? []).map((l) => <option key={l.location_id} value={l.location_id}>{l.code} · {l.name_fa}</option>)}
-            </select>
-          )}
-        </Field>
-        {locs.data && locs.data.items.length === 0 ? <p className="field__hint">محلی برای انبارک تعریف نشده است.</p> : null}
+        <LocationPicker label="محل انبارک" testId="rcv-location" value={loc} onChange={setLoc} />
         <Field label="برچسب فیزیکی هر نسخه (اختیاری، یکی در هر خط)">{(id) => <textarea id={id} className="input" dir="ltr" rows={2} value={tags} onChange={(e) => { setTags(e.target.value); }} data-testid="rcv-tags" />}</Field>
         <ActionError error={action.error} />
         <div className="form__actions">
@@ -371,13 +365,15 @@ function FitDialog({ onClose, action, onSubmit }: { onClose: () => void; action:
 /** Physical copies of this request (toolroom readers): condition, place; the keeper moves / inspects them. */
 function Instances({ r }: { r: FabricationSummary }) {
   const { can } = useAuth();
+  const cursor = useCursor();
+  // the copies of this request, filtered on the server (REV-0344: no client filter over one page)
   const list = useQuery({
-    queryKey: [...K3.toolroom, "instances", r.tool_kind, r.tool_id, r.row_version],
+    queryKey: [...K3.toolroom, "instances", r.fabrication_request_id, r.row_version, cursor.cursor],
     enabled: can(PERM3.instanceRead) && r.received_quantity + r.quarantined_quantity > 0,
-    queryFn: async ({ signal }) => (await get3("/toolroom/tool-instances", g3.instancePage, { tool_kind: r.tool_kind, tool_id: r.tool_id, page_size: 50 }, signal)).data,
+    queryFn: async ({ signal }) => (await get3("/toolroom/tool-instances", g3.instancePage, { fabrication_request_id: r.fabrication_request_id, cursor: cursor.cursor, page_size: 50 }, signal)).data,
   });
   if (!can(PERM3.instanceRead) || r.received_quantity + r.quarantined_quantity === 0) return null;
-  const items = (list.data?.items ?? []).filter((i) => i.fabrication_request_id === r.fabrication_request_id);
+  const items = list.data?.items ?? [];
   return (
     <div className="p3instances" data-testid="fab-instances">
       <h3 className="p3sub">نسخه‌های انبارک</h3>
@@ -386,6 +382,7 @@ function Instances({ r }: { r: FabricationSummary }) {
           <InstanceRow key={i.tool_instance_id} i={i} />
         ))}
       </ul>
+      {list.data ? <Pager depth={cursor.depth} next={list.data.page.next_cursor} onNext={cursor.next} onPrev={cursor.prev} /> : null}
     </div>
   );
 }
@@ -409,10 +406,6 @@ function InstanceRow({ i }: { i: { tool_instance_id: string; physical_tag: strin
 function MoveDialog({ id, version, action, onClose }: { id: string; version: number; action: ReturnType<typeof useAction>; onClose: () => void }) {
   const [loc, setLoc] = useState("");
   const [reason, setReason] = useState("");
-  const locs = useQuery({
-    queryKey: [...K3.toolroom, "locations"],
-    queryFn: async ({ signal }) => (await get3("/toolroom/locations", g3.locationPage, { status: "ACTIVE", page_size: 100 }, signal)).data,
-  });
   return (
     <Dialog title="جابه‌جایی نسخه فیزیکی" onClose={onClose} testId="move-dialog">
       <form
@@ -424,14 +417,7 @@ function MoveDialog({ id, version, action, onClose }: { id: string; version: num
           });
         }}
       >
-        <Field label="محل جدید">
-          {(fid) => (
-            <select id={fid} className="input" value={loc} onChange={(e) => { setLoc(e.target.value); }} data-testid="move-location">
-              <option value="">— انتخاب محل —</option>
-              {(locs.data?.items ?? []).map((l) => <option key={l.location_id} value={l.location_id}>{l.code} · {l.name_fa}</option>)}
-            </select>
-          )}
-        </Field>
+        <LocationPicker label="محل جدید" testId="move-location" value={loc} onChange={setLoc} />
         <Field label="دلیل (اختیاری)">{(fid) => <input id={fid} className="input" maxLength={500} value={reason} onChange={(e) => { setReason(e.target.value); }} />}</Field>
         <ActionError error={action.error} />
         <div className="form__actions">
@@ -440,5 +426,25 @@ function MoveDialog({ id, version, action, onClose }: { id: string; version: num
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/** An ACTIVE toolroom location, paged from the server (every location reachable, REV-0344). */
+function LocationPicker({ label, testId, value, onChange }: { label: string; testId: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <SearchPicker
+      label={label}
+      testId={testId}
+      value={value}
+      onChange={onChange}
+      queryKey={[...K3.toolroom, "locations"]}
+      emptyLabel="— انتخاب محل —"
+      searchable={false}
+      noneHint="محلی برای انبارک تعریف نشده است."
+      fetchPage={async (_q, c, signal) => {
+        const page = (await get3("/toolroom/locations", g3.locationPage, { status: "ACTIVE", cursor: c, page_size: PICK_PAGE }, signal)).data;
+        return { options: page.items.map((l) => ({ id: l.location_id, label: `${l.code} · ${l.name_fa}` })), next: page.page.next_cursor };
+      }}
+    />
   );
 }

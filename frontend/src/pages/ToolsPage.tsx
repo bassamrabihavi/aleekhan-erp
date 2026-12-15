@@ -5,7 +5,7 @@
 // revisions; BOM / OPC are PHASE_04 (honest «در دست ساخت — فاز ۴» rows); release is locked until PHASE_04
 // (DEC-063): the button shows the lock, never a fake release. No numbers of the mockup are shown.
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { g3, get3, K3, PERM3, send3, type Jig, type JigRevision, type PackageCheck, type SkivingPlan, type SkivingRevision, type TechnicalPackage } from "../api/phase03";
 import { useAuth } from "../auth/context";
@@ -14,6 +14,7 @@ import { DataView, ForbiddenState } from "../components/DataView";
 import { EmptyState } from "../components/States";
 import { Dialog } from "../components/Dialog";
 import { Field, ReasonDialog } from "../components/Form";
+import { SEARCH_DEBOUNCE_MS, SearchPicker, type PickOption } from "../components/SearchPicker";
 import { Icon, type IconName } from "../components/Icon";
 import { DisabledAction, LATER_TEXT } from "../components/Phase02";
 import { EngineeringChips, GateList, IconKpi, NotDecided, StepRail, TableWrap } from "../components/Phase03";
@@ -24,7 +25,10 @@ import { toneLabel } from "../lib/labels";
 import { ITEM_KIND, PACKAGE_PROBLEM, PACKAGE_STATUS, REV_STATUS, TOOL_STATUS } from "../lib/labels03";
 import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
-import { HelpButton, P3Head, StyleRevisionField } from "./phase03Shared";
+import { useCursor } from "../lib/queries";
+import { packageItemOptions, PICK_PAGE } from "../lib/p3pickers";
+import { ArtifactPicker, HelpButton, P3Head, StyleRevisionField } from "./phase03Shared";
+import { Pager } from "./SecurityPage";
 
 // ------------------------------------------------------------------------------------- shared template
 function InfoButtons({ owner, rules }: { owner: ReactNode; rules: ReactNode }) {
@@ -223,18 +227,20 @@ function JigsView() {
   const [jigType, setJigType] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"new" | "revision" | null>(null);
+  // REV-0344: status, type and text search all run on the server; the table pages with next_cursor
+  const cursor = useCursor();
+  const search = useDebounced(term.trim());
   const list = useQuery({
-    queryKey: [...K3.jigs, "list", status],
-    queryFn: async ({ signal }) => (await get3("/engineering/jigs", g3.jigPage, { status: status || undefined, page_size: 100 }, signal)).data,
+    queryKey: [...K3.jigs, "list", status, jigType, search, cursor.cursor],
+    queryFn: async ({ signal }) => (await get3("/engineering/jigs", g3.jigPage, { status: status || undefined, jig_type: jigType || undefined, q: search || undefined, cursor: cursor.cursor, page_size: 100 }, signal)).data,
   });
   const counts = useQuery({
     queryKey: [...K3.jigs, "counts"],
     queryFn: async ({ signal }) => (await get3("/engineering/jigs/counts", g3.jigCounts, undefined, signal)).data,
   });
-  const all = list.data?.items ?? [];
-  const types = [...new Set(all.map((j) => j.jig_type))].sort();
-  const items = all.filter((j) => (!jigType || j.jig_type === jigType) && (!term.trim() || `${j.name_fa} ${j.jig_type}`.includes(term.trim())));
-  const sel = all.find((j) => j.jig_id === picked) ?? items[0] ?? null;
+  const items = list.data?.items ?? [];
+  const types = Object.keys(counts.data?.jigs.by_type ?? {});
+  const sel = items.find((j) => j.jig_id === picked) ?? items[0] ?? null;
   const revs = useQuery({
     queryKey: [...K3.jigs, "revisions", sel?.jig_id],
     enabled: !!sel,
@@ -245,7 +251,7 @@ function JigsView() {
   const latest = revisions[0] ?? null;
   const c = counts.data;
   const tasks = [
-    ...all.filter((j) => j.status === "REVIEW_REQUIRED").map((j) => `«${j.name_fa}»: الگو تغییر کرده است؛ مقر باید بازبینی شود.`),
+    ...(c && (c.jigs.by_status.REVIEW_REQUIRED ?? 0) > 0 ? [`${toFaDigits(c.jigs.by_status.REVIEW_REQUIRED ?? 0)} مقر به دلیل تغییر الگو نیازمند بازبینی است (فیلتر «نیازمند بازبینی»).`] : []),
     ...(c && c.awaiting_approval > 0 ? [`${toFaDigits(c.awaiting_approval)} نسخه مقر منتظر تأیید مهندسی است.`] : []),
   ];
   return (
@@ -282,14 +288,14 @@ function JigsView() {
         <>
           <Field label="نوع مقر">
             {(id) => (
-              <select id={id} className="input" value={jigType} onChange={(e) => { setJigType(e.target.value); }} data-testid="jig-type-filter">
+              <select id={id} className="input" value={jigType} onChange={(e) => { cursor.reset(); setJigType(e.target.value); }} data-testid="jig-type-filter">
                 <option value="">همه انواع</option>
                 {types.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             )}
           </Field>
-          <StatusFilter value={status} onChange={setStatus} options={TOOL_STATUS} />
-          <SearchField value={term} onChange={setTerm} />
+          <StatusFilter value={status} onChange={(v) => { cursor.reset(); setStatus(v); }} options={TOOL_STATUS} />
+          <SearchField value={term} onChange={(v) => { cursor.reset(); setTerm(v); }} />
         </>
       }
       gate={
@@ -357,6 +363,7 @@ function JigsView() {
               </TableWrap>
             )}
           </DataView>
+          {list.data ? <Pager depth={cursor.depth} next={list.data.page.next_cursor} onNext={cursor.next} onPrev={cursor.prev} /> : null}
           {sel && revisions.length ? (
             <ul className="p3timeline" data-testid="jig-revisions">
               {revisions.map((r) => (
@@ -402,20 +409,7 @@ function NewJig({ onClose }: { onClose: () => void }) {
 }
 
 function ArtifactSelect({ label, purpose, value, onChange, testId }: { label: string; purpose: string; value: string; onChange: (v: string) => void; testId: string }) {
-  const arts = useQuery({
-    queryKey: [...K3.dxf, "artifacts", purpose],
-    queryFn: async ({ signal }) => (await get3("/engineering/dxf-artifacts", g3.artifactPage, { purpose, status: "CURRENT_APPROVED", page_size: 50 }, signal)).data,
-  });
-  return (
-    <Field label={label}>
-      {(id) => (
-        <select id={id} className="input" value={value} onChange={(e) => { onChange(e.target.value); }} data-testid={testId}>
-          <option value="">— بدون فایل —</option>
-          {(arts.data?.items ?? []).map((a) => <option key={a.dxf_artifact_id} value={a.dxf_artifact_id}>{a.original_name}</option>)}
-        </select>
-      )}
-    </Field>
-  );
+  return <ArtifactPicker label={label} purpose={purpose} value={value} onChange={onChange} testId={testId} emptyLabel="— بدون فایل —" />;
 }
 
 function NewJigRevision({ jig, onClose }: { jig: Jig; onClose: () => void }) {
@@ -451,11 +445,19 @@ function SkivingView({ planId }: { planId: string | null }) {
   const [term, setTerm] = useState("");
   const [status, setStatus] = useState("");
   const [adding, setAdding] = useState(false);
+  // the newest plan (default) or the plan opened by URL, read by id (it may be on any page, REV-0344)
   const plans = useQuery({
-    queryKey: [...K3.skiving, "plans", status],
-    queryFn: async ({ signal }) => (await get3("/engineering/skiving-plans", g3.planPage, { status: status || undefined, page_size: 100 }, signal)).data,
+    queryKey: [...K3.skiving, "plans", "newest", status],
+    enabled: !planId,
+    queryFn: async ({ signal }) => (await get3("/engineering/skiving-plans", g3.planPage, { status: status || undefined, page_size: 1 }, signal)).data,
   });
-  const plan: SkivingPlan | null = plans.data?.items.find((p) => p.skiving_plan_id === planId) ?? (planId ? null : (plans.data?.items[0] ?? null));
+  const opened = useQuery({
+    queryKey: [...K3.skiving, "plan", planId],
+    enabled: !!planId,
+    retry: false,
+    queryFn: async ({ signal }) => (await get3(`/engineering/skiving-plans/${planId ?? ""}`, g3.plan, undefined, signal)).data,
+  });
+  const plan: SkivingPlan | null = planId ? (opened.data ?? null) : (plans.data?.items[0] ?? null);
   const revs = useQuery({
     queryKey: [...K3.skiving, "revisions", plan?.skiving_plan_id],
     enabled: !!plan,
@@ -489,7 +491,7 @@ function SkivingView({ planId }: { planId: string | null }) {
       }
       kpis={
         <Kpis label="خلاصه طرح لیویس">
-          <IconKpi icon="layers" label="نواحی تعریف‌شده" value={shown ? toFaDigits(shown.regions.length) : countText(undefined, plans.isError)} note="در نسخه نمایش‌داده‌شده" testId="kpi-sk-regions" />
+          <IconKpi icon="layers" label="نواحی تعریف‌شده" value={shown ? toFaDigits(shown.regions.length) : countText(undefined, plans.isError || opened.isError)} note="در نسخه نمایش‌داده‌شده" testId="kpi-sk-regions" />
           <IconKpi icon="clock" label="موارد بدون تأیید" value={revs.isSuccess ? toFaDigits(unapproved) : countText(undefined, revs.isError)} note="نسخه‌های پیش‌نویس یا ارسال‌شده" tone="warn" testId="kpi-sk-unapproved" />
           <IconKpi icon="history" label="Revision" value={shown ? toFaDigits(shown.revision_no) : "—"} note={shown ? (REV_STATUS[shown.status]?.label ?? shown.status) : "بدون نسخه"} testId="kpi-sk-rev" />
           <IconKpi icon="alertCircle" label="تبدیل F به ضخامت" value={<NotDecided decision="DEC-065" />} note="فقط برچسب F نمایش داده می‌شود" tone="warn" testId="kpi-sk-f" />
@@ -497,13 +499,20 @@ function SkivingView({ planId }: { planId: string | null }) {
       }
       filters={
         <>
-          <Field label="طرح لیویس (قطعه)">
-            {(id) => (
-              <select id={id} className="input" value={plan?.skiving_plan_id ?? ""} onChange={(e) => { navigate(`/engineering/skiving/${e.target.value}`); }} data-testid="skiving-plan">
-                {(plans.data?.items ?? []).map((p) => <option key={p.skiving_plan_id} value={p.skiving_plan_id}>{p.piece_label}</option>)}
-              </select>
-            )}
-          </Field>
+          <SearchPicker
+            label="طرح لیویس (قطعه)"
+            testId="skiving-plan"
+            value={plan?.skiving_plan_id ?? ""}
+            onChange={(v) => { if (v) navigate(`/engineering/skiving/${v}`); }}
+            queryKey={[...K3.skiving, "plans", status]}
+            emptyLabel={null}
+            current={plan ? { id: plan.skiving_plan_id, label: plan.piece_label } : null}
+            placeholder="نام قطعه…"
+            fetchPage={async (q, c, signal) => {
+              const page = (await get3("/engineering/skiving-plans", g3.planPage, { status: status || undefined, q: q || undefined, cursor: c, page_size: PICK_PAGE }, signal)).data;
+              return { options: page.items.map((p) => ({ id: p.skiving_plan_id, label: p.piece_label })), next: page.page.next_cursor };
+            }}
+          />
           <StatusFilter value={status} onChange={setStatus} options={TOOL_STATUS} />
           <SearchField value={term} onChange={setTerm} />
         </>
@@ -666,9 +675,10 @@ function PackagesView({ packageId }: { packageId: string | null }) {
   const [term, setTerm] = useState("");
   const [check, setCheck] = useState<PackageCheck | null>(null);
   const [dialog, setDialog] = useState<"item" | "reject" | "new" | null>(null);
+  // the newest package (default, empty state); the selector searches and pages on the server (REV-0344)
   const list = useQuery({
-    queryKey: [...K3.packages, "list", status],
-    queryFn: async ({ signal }) => (await get3("/engineering/technical-packages", g3.pkgPage, { status: status || undefined, page_size: 100 }, signal)).data,
+    queryKey: [...K3.packages, "list", "newest", status],
+    queryFn: async ({ signal }) => (await get3("/engineering/technical-packages", g3.pkgPage, { status: status || undefined, page_size: 1 }, signal)).data,
   });
   const selId = packageId ?? list.data?.items[0]?.technical_package_id ?? null;
   const one = useQuery({
@@ -717,13 +727,20 @@ function PackagesView({ packageId }: { packageId: string | null }) {
       }
       filters={
         <>
-          <Field label="شناسه محصول / سریال (بسته)">
-            {(id) => (
-              <select id={id} className="input" value={selId ?? ""} onChange={(e) => { setCheck(null); navigate(`/engineering/packages/${e.target.value}`); }} data-testid="pkg-select">
-                {(list.data?.items ?? []).map((x) => <option key={x.technical_package_id} value={x.technical_package_id}>{x.package_no} · نسخه {toFaDigits(x.revision_no)}</option>)}
-              </select>
-            )}
-          </Field>
+          <SearchPicker
+            label="شناسه محصول / سریال (بسته)"
+            testId="pkg-select"
+            value={selId ?? ""}
+            onChange={(v) => { if (v) { setCheck(null); navigate(`/engineering/packages/${v}`); } }}
+            queryKey={[...K3.packages, "pick", status]}
+            emptyLabel={null}
+            current={p ? packageOption(p) : null}
+            placeholder="شماره بسته…"
+            fetchPage={async (q, c, signal) => {
+              const page = (await get3("/engineering/technical-packages", g3.pkgPage, { status: status || undefined, q: q || undefined, cursor: c, page_size: PICK_PAGE }, signal)).data;
+              return { options: page.items.map(packageOption), next: page.page.next_cursor };
+            }}
+          />
           <StatusFilter value={status} onChange={setStatus} options={PACKAGE_STATUS} />
           <SearchField value={term} onChange={setTerm} />
         </>
@@ -882,16 +899,6 @@ function AddItem({ base, version, onClose }: { base: string; version: number; on
   const action = useAction();
   const [kind, setKind] = useState("PATTERN_DXF");
   const [ref, setRef] = useState("");
-  const options = useQuery({
-    queryKey: [...K3.packages, "options", kind],
-    queryFn: async ({ signal }): Promise<{ id: string; label: string }[]> => {
-      if (kind === "PATTERN_DXF") return (await get3("/engineering/dxf-artifacts", g3.artifactPage, { purpose: "PATTERN", status: "CURRENT_APPROVED", page_size: 50 }, signal)).data.items.map((a) => ({ id: a.dxf_artifact_id, label: a.original_name }));
-      if (kind === "DIE_REVISION") return (await get3("/engineering/dies", g3.diePage, { status: "ACTIVE", page_size: 100 }, signal)).data.items.filter((d) => d.current_revision_id).map((d) => ({ id: d.current_revision_id ?? "", label: d.die_name }));
-      if (kind === "CLICHE_REVISION") return (await get3("/engineering/cliches", g3.clichePage, { page_size: 100 }, signal)).data.items.filter((c) => c.current_revision_id).map((c) => ({ id: c.current_revision_id ?? "", label: `${c.cliche_code} · ${c.brand_label}` }));
-      if (kind === "JIG_REVISION") return (await get3("/engineering/jigs", g3.jigPage, { status: "ACTIVE", page_size: 100 }, signal)).data.items.filter((j) => j.current_revision_id).map((j) => ({ id: j.current_revision_id ?? "", label: j.name_fa }));
-      return (await get3("/engineering/skiving-plans", g3.planPage, { page_size: 100 }, signal)).data.items.filter((s) => s.current_revision_id).map((s) => ({ id: s.current_revision_id ?? "", label: s.piece_label }));
-    },
-  });
   return (
     <Dialog title="افزودن نسخه به بسته" onClose={onClose} testId="pkg-item-dialog">
       <form className="form" onSubmit={(e) => { e.preventDefault(); void action.run((key) => send3(`${base}/items`, g3.pkg, { item_kind: kind, ref_id: ref }, key, version), [K3.packages]).then((r) => { if (r) onClose(); }); }}>
@@ -902,14 +909,17 @@ function AddItem({ base, version, onClose }: { base: string; version: number; on
             </select>
           )}
         </Field>
-        <Field label="نسخه تأییدشده">
-          {(id) => (
-            <select id={id} className="input" value={ref} onChange={(e) => { setRef(e.target.value); }} data-testid="pkg-item-ref">
-              <option value="">— انتخاب —</option>
-              {(options.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-            </select>
-          )}
-        </Field>
+        <SearchPicker
+          key={kind}
+          label="نسخه تأییدشده"
+          testId="pkg-item-ref"
+          value={ref}
+          onChange={setRef}
+          queryKey={[...K3.packages, "options", kind]}
+          emptyLabel="— انتخاب —"
+          placeholder="نام یا کد…"
+          fetchPage={(q, c, signal) => packageItemOptions(kind, q, c, signal)}
+        />
         <ActionError error={action.error} />
         <div className="form__actions">
           <button type="submit" className="btn btn--primary" disabled={!ref || action.pending} data-testid="pkg-item-submit">افزودن</button>
@@ -918,4 +928,18 @@ function AddItem({ base, version, onClose }: { base: string; version: number; on
       </form>
     </Dialog>
   );
+}
+
+function packageOption(x: TechnicalPackage): PickOption {
+  return { id: x.technical_package_id, label: `${x.package_no} · نسخه ${toFaDigits(x.revision_no)}` };
+}
+
+/** The value after `ms` without change (server search while typing, one request per pause). */
+function useDebounced(value: string, ms = SEARCH_DEBOUNCE_MS): string {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => { setV(value); }, ms);
+    return () => { clearTimeout(t); };
+  }, [value, ms]);
+  return v;
 }

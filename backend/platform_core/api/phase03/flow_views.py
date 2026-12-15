@@ -537,6 +537,9 @@ class ToolInstancesView(Phase03View):
         loc = query_uuid(request, "location_id")
         if loc is not None:
             qs = qs.filter(location_id=loc)
+        fab = query_uuid(request, "fabrication_request_id")  # REV-0344: copies of one request, server-side
+        if fab is not None:
+            qs = qs.filter(receipt__fabrication_request_id=fab)
         return paginate_batch(request, self, qs, S.instances_many, ordering=NEWEST)
 
 

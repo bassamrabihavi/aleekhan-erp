@@ -296,7 +296,7 @@ export interface JigRevision extends RevisionBase {
   pattern_dxf_artifact_id: string | null;
 }
 export interface JigCounts {
-  jigs: { total: number; by_status: Record<string, number> };
+  jigs: { total: number; by_status: Record<string, number>; by_type: Record<string, number> };
   ready_for_line: number;
   awaiting_approval: number;
   as_of: string;

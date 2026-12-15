@@ -1445,6 +1445,10 @@ def test_six_fabrication_stages_one_role_each_receipt_without_double_count() -> 
         call(t.c["engo"], "get", TI), TI, "get", 403, "ACCESS_DENIED"
     )  # engineering reads the projection only
     assert len(ok(call(t.c["trk"], "get", TI, params={"tool_id": str(d.pk)}), TI, "get")["items"]) == 2
+    by_request = ok(call(t.c["trk"], "get", TI, params={"fabrication_request_id": ids["fabrication_request_id"]}), TI, "get")
+    assert {x["tool_instance_id"] for x in by_request["items"]} == {str(a_inst.pk), str(q_inst.pk)}
+    other = ok(call(t.c["trk"], "get", TI, params={"fabrication_request_id": str(uuid.uuid4())}), TI, "get")
+    assert other["items"] == []
     TLoc = "/toolroom/locations"
     assert {x["code"] for x in ok(call(t.c["trk"], "get", TLoc), TLoc, "get")["items"]} >= {
         loc.code,
@@ -1488,6 +1492,37 @@ def test_pagination_request_id_and_validation_errors() -> None:
     assert body(r)["request_id"] == rid
     assert {e["code"] for e in body(r)["errors"]} >= {"UNKNOWN_FIELD"}
     assert all(set(e) <= {"field", "code", "message_fa"} for e in body(r)["errors"])
+
+
+def test_rev0344_row_after_one_full_page_is_reachable_by_cursor_and_by_server_search() -> None:
+    """REV-0344: more rows than one page (max page_size 100). The UI pager follows ``next_cursor`` and the
+    pickers / filters send ``q`` / ``jig_type`` to the server, so row 101 is never cut off."""
+    t = Team()
+    for i in range(101):
+        f3.die(t.engo, die_name=f"تیغه انبوه {i:03d}")
+    L = f"{E}/dies"
+    p1 = ok(call(t.c["viewer"], "get", L, params={"page_size": 100}), L, "get")
+    assert len(p1["items"]) == 100 and p1["page"]["next_cursor"]
+    p2 = ok(
+        call(t.c["viewer"], "get", L, params={"page_size": 100, "cursor": p1["page"]["next_cursor"]}), L, "get"
+    )
+    assert len(p2["items"]) == 1 and p2["page"]["next_cursor"] is None
+    first = p2["items"][0]["die_name"]
+    assert first not in {x["die_name"] for x in p1["items"]}
+    found = ok(call(t.c["viewer"], "get", L, params={"page_size": 100, "q": first}), L, "get")
+    assert [x["die_name"] for x in found["items"]] == [first]
+    # jigs: the type filter runs on the server; the counts list every stored type (the filter options)
+    _s, sr = chain()
+    for name, kind in (("مقر الف", "پرس"), ("مقر ب", "پرس"), ("مقر ج", "دوخت")):
+        f3.jig(sr, t.engo, name_fa=name, jig_type=kind)
+    J = f"{E}/jigs"
+    only = ok(call(t.c["viewer"], "get", J, params={"jig_type": "دوخت"}), J, "get")
+    assert [x["name_fa"] for x in only["items"]] == ["مقر ج"]
+    K = f"{E}/jigs/counts"
+    counts = ok(call(t.c["viewer"], "get", K), K, "get")
+    assert counts["jigs"]["by_type"] == {"دوخت": 1, "پرس": 2}
+    for bad in ("", "x" * 65):
+        refused(call(t.c["viewer"], "get", J, params={"jig_type": bad}), J, "get", 400, "VALIDATION_FAILED")
 
 
 @override_settings(
