@@ -47,8 +47,8 @@
       "log_path": "reports/phase-03/step-5/logs/orchestrator/e2e.log"
     },
     {
-      "command": "FIDELITY_ENFORCE=1 npm run fidelity: 55/56 page-widths >=95%, page 08@390 = 90.0% (employer exception)",
-      "outcome": "PASS_WITH_EXCEPTION",
+      "command": "FIDELITY_ENFORCE=1 npm run fidelity: 55/56 page-widths >=95%; page 08@390 = 90.0% accepted by employer exception DEC-061 2026-12-15 (UIP-005), so PASS under the amended rule",
+      "outcome": "PASS",
       "log_path": "reports/phase-03/step-5/logs/orchestrator/fidelity.log"
     }
   ],

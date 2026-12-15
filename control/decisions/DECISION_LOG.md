@@ -397,3 +397,7 @@ Draft: `docs/security/PERMISSION_MATRIX_DRAFT.md` §9. Employer answers (chat, t
 - Page 08 (dies list) at 390 px is accepted at 90.0% instead of >=95%. Reason: the approved phone mockup of page 08 is the desktop layout overflowing the phone screen, so the structure crops cannot match a real phone layout. Presence, layout and style sub-scores are 100%.
 - All other PHASE_03 page-widths stay >=95%. The item goes to `control/UI_POLISH_BACKLOG.md` and is re-measured and fixed before the PHASE_03 Gate packet.
 - **Decided by:** بسام ربیهاوی (کارفرما), in chat («استثنا قبول»).
+
+## 2026-12-15 — DEC-062 amendment, cap confirmed (engineering document read up to S2)
+- The read-only `platform.document.read` grant for `engineering_officer` and `engineering_approver` (migration 0036) is capped at sensitivity S2. S3 documents stay hidden from these roles.
+- **Decided by:** بسام ربیهاوی (کارفرما), in chat («بله، تا S2»), on the reviewer's request (REVIEW_R1 03.5).
