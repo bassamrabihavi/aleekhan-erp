@@ -373,11 +373,11 @@
         },
         "03.5": {
           "name": "UI",
-          "state": "IN_REVIEW",
+          "state": "IN_PROGRESS",
           "commit": "ee80e99",
           "report": "reports/phase-03/step-5/REPORT.md",
-          "review": null,
-          "rework_cycles": 0,
+          "review": "reports/phase-03/step-5/REVIEW_R1.md",
+          "rework_cycles": 1,
           "started_at": "2026-12-08T14:29:14+00:00",
           "done_at": null
         },
@@ -4143,7 +4143,25 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "ee80e99"
+    },
+    {
+      "at": "2026-12-15T10:40:43+00:00",
+      "kind": "step",
+      "phase": "PHASE_03",
+      "step": "03.5",
+      "state": "REWORK",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-15T10:40:50+00:00",
+      "kind": "step",
+      "phase": "PHASE_03",
+      "step": "03.5",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-15T09:22:45+00:00"
+  "updated_at": "2026-12-15T10:40:50+00:00"
 }
