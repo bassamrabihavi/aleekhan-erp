@@ -401,3 +401,11 @@ Draft: `docs/security/PERMISSION_MATRIX_DRAFT.md` §9. Employer answers (chat, t
 ## 2026-12-15 — DEC-062 amendment, cap confirmed (engineering document read up to S2)
 - The read-only `platform.document.read` grant for `engineering_officer` and `engineering_approver` (migration 0036) is capped at sensitivity S2. S3 documents stay hidden from these roles.
 - **Decided by:** بسام ربیهاوی (کارفرما), in chat («بله، تا S2»), on the reviewer's request (REVIEW_R1 03.5).
+
+## 2026-12-15 — DEC-068 (2-hour default, continuous work)
+- Work continues 24 hours a day without stopping for the employer.
+- When the orchestrator asks the employer for an approval or decision (step confirmation while DEC-036 is open, P0/P1 business decision, mockup choice, scope question) and there is **no answer within 2 hours**, the orchestrator applies **its own recommended option** from the decision packet and continues.
+  - Such a choice is recorded as `PROVISIONAL (DEC-068 default)` in the decision log with the time the question was asked, is built so it can be reversed (no data destruction, migration reversible), and is listed in every report and in the next Gate packet for the employer to confirm or change.
+  - An employer answer that arrives later wins; the orchestrator then reworks to the employer's choice.
+- Not covered by the default (still need the employer's own word, because the handoff requires them or they cannot be undone): formal **Gate acceptance** (employer + auditor), any change to production, permanent deletion of data, messages or uploads outside the project, force-push / history rewrite. While such an item waits, the orchestrator keeps working on everything that does not depend on it.
+- **Decided by:** بسام ربیهاوی (کارفرما), in chat («هر چی از من تاییدیه میخواستی و بعد از 2 ساعت جوابتو ندادم پیشنهاد خودت رو انجام بده ولی پروژه متوقف نشه»).

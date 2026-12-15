@@ -2498,6 +2498,20 @@
       "resolution": null,
       "decided_by": null,
       "decided_at": null
+    },
+    {
+      "id": "DEC-068",
+      "priority": "P1",
+      "gate": "Governance",
+      "domain": "Governance",
+      "issue": "سیاست مهلت ۲ ساعته: اگر کارفرما ظرف ۲ ساعت به درخواست تأیید پاسخ ندهد، هماهنگ‌کننده پیشنهاد خود را به‌صورت موقت (PROVISIONAL) اجرا می‌کند و کار ۲۴ ساعته ادامه می‌یابد",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "ALL",
+      "source": "درخواست کارفرما در گفت‌وگو 2026-12-15",
+      "resolution": "2h no-answer default: orchestrator applies its own recommendation as PROVISIONAL; work continues 24h",
+      "decided_by": "بسام ربیهاوی",
+      "decided_at": "2026-12-15T14:51:15+00:00"
     }
   ],
   "ready_for_test": [
@@ -4188,7 +4202,21 @@
       "state": "IN_PROGRESS",
       "note": "work-windows",
       "commit": null
+    },
+    {
+      "at": "2026-12-15T14:51:15+00:00",
+      "kind": "decision_added",
+      "id": "DEC-068",
+      "status": "PROPOSED"
+    },
+    {
+      "at": "2026-12-15T14:51:15+00:00",
+      "kind": "decision",
+      "id": "DEC-068",
+      "status": "APPROVED",
+      "by": "بسام ربیهاوی",
+      "note": "2h no-answer default: orchestrator applies its own recommendation as PROVISIONAL; work continues 24h"
     }
   ],
-  "updated_at": "2026-12-15T14:50:14+00:00"
+  "updated_at": "2026-12-15T14:51:15+00:00"
 }

@@ -25,6 +25,12 @@ Until DEC-036 is APPROVED, the reviewer subagent's verdict is advisory and the e
 - `ALEEKHAN_MACHINE` names the machine in reports. Private sources exist only where `ALEEKHAN_PRIVATE_DIR` is set; on a machine without it, skip golden tests that need raw files and say so (never fake them).
 - Windows: use forward slashes in commands, LF line endings (.gitattributes), UTF-8 output.
 
+## DEC-068: 2-hour default, work never stops (employer 2026-12-15)
+- Work continuously (24h). After every PASS go straight to the next step (no waiting for `/next`).
+- Every approval/decision asked of the employer carries a recommended option and the time asked. If no answer in **2 hours**, apply the recommendation as `PROVISIONAL (DEC-068 default)`: record it in `control/decisions/DECISION_LOG.md/.csv`, keep it reversible, list it in every report and in the next Gate packet. A later employer answer wins (rework to it).
+- While DEC-036 is open, an advisory reviewer PASS counts as confirmed after 2 hours without employer objection.
+- Never defaulted: formal Gate acceptance, production changes, permanent data deletion, anything sent outside the project, force-push. While these wait, continue all work that does not depend on them.
+
 ## The loop (`/next`)
 1. `python3 control/tools/status.py brief`. Determine the current step. If no phase is ACTIVE → stop and ask the employer for a formal start (`/start PHASE_XX`).
 2. Check open decisions for that step. If a P0 decision blocks it: write `control/decisions/DEC-XXX_PACKET.md` (question, options, consequences, recommendation, what is blocked), mark step BLOCKED, stop and report.

@@ -66,3 +66,5 @@ DEC-008,APPROVED,بسام ربیهاوی,2026-12-08,"Amendment (REV-0335): re-is
 DEC-062,APPROVED,بسام ربیهاوی,2026-12-15,"Amendment: engineering_officer and engineering_approver get read-only platform.document.read and identity.product.read (new migration); no write/approve cell added"
 DEC-061,APPROVED,بسام ربیهاوی,2026-12-15,"Exception: page 08 at 390 px accepted at 90.0% (mockup is desktop layout overflowing phone); listed in UI polish backlog, re-measured before PHASE_03 Gate"
 DEC-062,APPROVED,بسام ربیهاوی,2026-12-15,"Amendment: engineering document read cap S2 confirmed (S3 hidden)"
+DEC-068,APPROVED,بسام ربیهاوی,2026-12-15,2h no-answer default: orchestrator applies its own recommendation as PROVISIONAL; work continues 24h
+DEC-068,APPROVED,بسام ربیهاوی,2026-12-15,"Work runs 24h without stopping; any approval request unanswered for 2 hours is executed with the orchestrator recommendation, labelled PROVISIONAL and listed for later review. Excluded: formal Gate acceptance and irreversible actions"

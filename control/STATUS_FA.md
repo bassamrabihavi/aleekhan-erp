@@ -110,6 +110,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-15T14:51:15+00:00` decision id=DEC-068 status=APPROVED by=بسام ربیهاوی note=2h no-answer default: orchestrator applies its own recommendation as PROVISIONAL; work continues 24h
+- `2026-12-15T14:51:15+00:00` decision_added id=DEC-068 status=PROPOSED
 - `2026-12-15T14:50:14+00:00` step phase=PHASE_03 step=03.6 state=IN_PROGRESS note=work-windows
 - `2026-12-15T12:53:47+00:00` step phase=PHASE_03 step=03.5 state=PASS note=advisory until DEC-036; R2 PASS, REV-0347/0348 P3 -> UIP-006/007
 - `2026-12-15T12:40:06+00:00` step phase=PHASE_03 step=03.5 state=IN_REVIEW note=rework R1: REV-0344/0345/0346; evidence 9da5eb5 commit=40db586
@@ -123,5 +125,3 @@ flowchart LR
 - `2026-12-08T10:17:39+00:00` step phase=PHASE_03 step=03.3 state=PASS
 - `2026-12-08T08:01:50+00:00` step phase=PHASE_03 step=03.3 state=IN_REVIEW commit=24746aa
 - `2026-12-08T08:01:50+00:00` step phase=PHASE_03 step=03.3 state=IN_PROGRESS
-- `2026-12-08T07:25:19+00:00` step phase=PHASE_03 step=03.3 state=REWORK
-- `2026-12-08T07:11:15+00:00` step phase=PHASE_03 step=03.3 state=IN_REVIEW commit=d33fb26
