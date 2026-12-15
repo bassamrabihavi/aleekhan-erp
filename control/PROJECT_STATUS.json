@@ -383,12 +383,12 @@
         },
         "03.6": {
           "name": "Integration",
-          "state": "TODO",
+          "state": "IN_PROGRESS",
           "commit": null,
           "report": null,
           "review": null,
           "rework_cycles": 0,
-          "started_at": null,
+          "started_at": "2026-12-15T14:50:14+00:00",
           "done_at": null
         },
         "03.7": {
@@ -4179,7 +4179,16 @@
       "state": "PASS",
       "note": "advisory until DEC-036; R2 PASS, REV-0347/0348 P3 -> UIP-006/007",
       "commit": null
+    },
+    {
+      "at": "2026-12-15T14:50:14+00:00",
+      "kind": "step",
+      "phase": "PHASE_03",
+      "step": "03.6",
+      "state": "IN_PROGRESS",
+      "note": "work-windows",
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-15T12:53:47+00:00"
+  "updated_at": "2026-12-15T14:50:14+00:00"
 }
