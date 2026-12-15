@@ -1,5 +1,5 @@
 // Small helpers of the PHASE_03 pages: the page head (fidelity regions page-header / header-actions), a help
-// dialog button and a CSV export of the rows already on screen (real data only; UTF-8 with BOM for Excel).
+// dialog button and the server-searched, paged pickers of PHASE_03 (product / style revision, approved DXF file).
 import { useState, type ReactNode } from "react";
 
 import { g, get } from "../api/phase02";
@@ -46,6 +46,11 @@ export function HelpButton({ label, text }: { label: string; text: ReactNode }) 
       ) : null}
     </>
   );
+}
+
+/** Honest-state note under a short history read as one page (REV-0344): shown only when the server has more rows. */
+export function PartialNote({ next, text }: { next: string | null | undefined; text: string }) {
+  return next ? <p className="field__hint" role="note" data-testid="partial-note">{text}</p> : null;
 }
 
 /** A style revision (the current revision of a style), read through PHASE_02 (identity.product.read): product, then

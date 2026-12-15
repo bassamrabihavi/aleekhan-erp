@@ -23,7 +23,7 @@ import { CODE_STATUS3, DIE_STATUS, MATERIAL, NEED_TYPE, REV_STATUS } from "../li
 import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { DieCodeBox } from "./DiesPage";
-import { ArtifactPicker, P3Head } from "./phase03Shared";
+import { ArtifactPicker, P3Head, PartialNote } from "./phase03Shared";
 
 export function DieDetailPage({ dieId }: { dieId: string }) {
   const { can } = useAuth();
@@ -197,6 +197,7 @@ function DieBody({ d }: { d: Die }) {
               </TableWrap>
             )}
           </DataView>
+          <PartialNote next={compat.data?.page.next_cursor} text={`فقط ۵۰ ارتباط اول نمایش داده شده است؛ ارتباط‌های بعدی در این جدول نیامده‌اند.`} />
           <p className="field__hint">مصرف تیغه در سریال‌ها با فاز ۷ (اجرای تولید) می‌آید.</p>
         </Panel>
         <Panel fid="physical-copies" title="نسخه‌های فیزیکی و نگهداری در انبارک" titleId="p9-copies" testId="die-copies">
@@ -223,6 +224,7 @@ function DieBody({ d }: { d: Die }) {
         </Panel>
       </div>
       <DieHistory d={d} revisions={revisions} loading={revs.isPending} />
+      <PartialNote next={revs.data?.page.next_cursor} text="فقط ۵۰ نسخه جدیدتر تیغه در سابقه بالا آمده است؛ نسخه‌های قدیمی‌تر در این فهرست نیامده‌اند." />
       {dialog === "revision" ? <NewDieRevision die={d} onClose={() => { setDialog(null); }} /> : null}
       {dialog === "fabrication" && current ? <NewFabrication kind="DIE" revisionId={current.die_revision_id} onClose={() => { setDialog(null); }} /> : null}
     </>

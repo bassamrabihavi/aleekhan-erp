@@ -27,7 +27,7 @@ import { useAction } from "../lib/useAction";
 import { mmToCm } from "../lib/p3format";
 import { useCursor } from "../lib/queries";
 import { NewFabrication } from "./DieDetailPage";
-import { HelpButton, P3Head } from "./phase03Shared";
+import { HelpButton, P3Head, PartialNote } from "./phase03Shared";
 import { Pager } from "./SecurityPage";
 
 // ================================================================================================ page 11
@@ -492,6 +492,7 @@ function ClicheBody({ c }: { c: Cliche }) {
       </div>
       <div className="p3grid p3grid--p12b">
         <ClicheHistory revisions={revisions} />
+        <PartialNote next={revs.data?.page.next_cursor} text="فقط ۵۰ نسخه جدیدتر کلیشه آمده است؛ نسخه‌های قدیمی‌تر در این فهرست نیامده‌اند." />
         <Panel fid="physical-copies" title="نسخه‌های فیزیکی در انبارک" titleId="p12-copies" testId="cliche-copies">
           <div className="p3hero">
             <span className="p3hero__icon" aria-hidden="true"><Icon name="location" size={20} /></span>

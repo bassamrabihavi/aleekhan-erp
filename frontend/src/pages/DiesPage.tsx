@@ -28,10 +28,10 @@ import { CANDIDATE_STATUS, CODE_STATUS3, DIE_STATUS, DXF_PURPOSE, DXF_STATUS, MA
 import { navigate, segments, useRoute } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { downloadCsv } from "../lib/p3format";
-import { fetchAllPages } from "../lib/paging";
+import { exportLabel, fetchAllPages, useExportAll } from "../lib/paging";
 import { useCursor } from "../lib/queries";
 import { PICK_PAGE } from "../lib/p3pickers";
-import { HelpButton, P3Head, StyleRevisionField } from "./phase03Shared";
+import { HelpButton, P3Head, PartialNote, StyleRevisionField } from "./phase03Shared";
 import { Pager } from "./SecurityPage";
 
 // ================================================================================================ page 7
@@ -87,6 +87,14 @@ function DxfView({ artifactId }: { artifactId: string | null }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [triage, setTriage] = useState<DieCandidate[] | null>(null);
   const [registering, setRegistering] = useState(false);
+  // a selection belongs to the page it was made on (triage reads the rows on screen)
+  const candNext = (c: string | null) => { setPicked(new Set()); candCursor.next(c); };
+  const candPrev = () => { setPicked(new Set()); candCursor.prev(); };
+  // every candidate of the file, all pages (REV-0344: never only the page on screen)
+  const exporting = useExportAll(async () => {
+    if (!sel) return;
+    exportCandidates(await fetchAllPages(async (c) => (await get3("/engineering/die-candidates", g3.candidatePage, { dxf_artifact_id: sel, cursor: c, page_size: 100 })).data), selected);
+  });
 
   const scan = () => {
     if (!sel) return;
@@ -104,9 +112,9 @@ function DxfView({ artifactId }: { artifactId: string | null }) {
               label="راهنمای فرآیند"
               text="۱. فایل DXF از صفحه اسناد بارگذاری و این‌جا ثبت می‌شود. ۲. مهندسی ارشد نسخه جاری فایل را تأیید می‌کند. ۳. «اسکن جدید» استخراج را در صف می‌گذارد؛ اجرای خودکار صف در گام ۰۳.۶ وصل می‌شود. ۴. هر مورد استخراج‌شده بررسی می‌شود: تطبیق با تیغه موجود، پیشنهاد تیغه جدید، نیاز به اطلاعات یا رد. ۵. مورد بررسی‌شده در بانک تیغه ثبت می‌شود و کد ۱۴رقمی در صفحه ۸ رزرو و تأیید می‌شود."
             />
-            <button type="button" className="btn btn--outline btn--compact" disabled={items.length === 0} onClick={() => { exportCandidates(items, selected); }} data-testid="dxf-export">
+            <button type="button" className="btn btn--outline btn--compact" disabled={items.length === 0 || exporting.state === "busy"} aria-busy={exporting.state === "busy"} title={exporting.state === "failed" ? "خروجی کامل موارد دریافت نشد؛ دوباره تلاش کنید." : "همه موارد استخراج‌شده این فایل، همه صفحه‌ها"} onClick={exporting.start} data-testid="dxf-export">
               <Icon name="download" size={16} />
-              خروجی فهرست
+              {exportLabel(exporting.state)}
             </button>
             {can(PERM3.dxfImport) ? (
               <button type="button" className="btn btn--primary btn--compact" disabled={!sel || action.pending} onClick={scan} data-testid="dxf-scan">
@@ -182,6 +190,7 @@ function DxfView({ artifactId }: { artifactId: string | null }) {
         </Panel>
         <Panel fid="geometry-preview" title="۲. پیش‌نمایش هندسه DXF" titleId="p7-preview" testId="dxf-preview">
           <GeometryPreview items={items} unit={selected?.source_unit ?? ""} loading={cands.isPending && !!sel} />
+          {cands.data && (candCursor.depth > 0 || cands.data.page.next_cursor) ? <p className="field__hint" data-testid="dxf-preview-partial">پیش‌نمایش فقط موارد صفحه نمایش‌داده‌شده در جدول پایین است.</p> : null}
         </Panel>
       </div>
       <Panel
@@ -214,7 +223,7 @@ function DxfView({ artifactId }: { artifactId: string | null }) {
             {(d) => (
               <>
                 <CandidateTable items={d.items} picked={picked} setPicked={setPicked} onTriage={(x) => { setTriage([x]); }} />
-                <Pager depth={candCursor.depth} next={d.page.next_cursor} onNext={candCursor.next} onPrev={candCursor.prev} />
+                <Pager depth={candCursor.depth} next={d.page.next_cursor} onNext={candNext} onPrev={candPrev} />
               </>
             )}
           </DataView>
@@ -673,14 +682,10 @@ function DieRegistry({ similar }: { similar: boolean }) {
     queryKey: [...K3.dies, "list", term, hasCode, cursor.cursor],
     queryFn: async ({ signal }) => (await get3("/engineering/dies", g3.diePage, { ...filters, cursor: cursor.cursor, page_size: 50 }, signal)).data,
   });
-  const [exporting, setExporting] = useState<"idle" | "busy" | "failed">("idle");
-  const exportAll = () => {
-    setExporting("busy");
-    // every page of the current filter, not only the rows on screen (REV-0344)
-    fetchAllPages(async (c) => (await get3("/engineering/dies", g3.diePage, { ...filters, cursor: c, page_size: 100 })).data)
-      .then((all) => { exportDies(all); setExporting("idle"); })
-      .catch(() => { setExporting("failed"); });
-  };
+  // every page of the current search / filter, not only the rows on screen (REV-0344)
+  const exporting = useExportAll(async () => {
+    exportDies(await fetchAllPages(async (c) => (await get3("/engineering/dies", g3.diePage, { ...filters, cursor: c, page_size: 100 })).data));
+  });
   const counts = useQuery({
     queryKey: [...K3.dies, "counts"],
     queryFn: async ({ signal }) => (await get3("/engineering/dies/counts", g3.dieCounts, undefined, signal)).data,
@@ -700,9 +705,9 @@ function DieRegistry({ similar }: { similar: boolean }) {
               label="راهنمای فرآیند"
               text="کد ۱۴رقمی تیغه (DEC-008): رزرو فقط با engineering_approver و پس از فعال‌شدن قاعده کد؛ تأیید با engineering_approver دیگری؛ لغو و صدور دوباره فقط با دلیل. اگر نام تیغه با تیغه دیگری از همان محصول فقط در «ي/ی»، «ك/ک»، نیم‌فاصله یا فاصله فرق کند، هشدار تکرار نمایش داده می‌شود."
             />
-            <button type="button" className="btn btn--outline btn--compact" disabled={items.length === 0 || exporting === "busy"} aria-busy={exporting === "busy"} title={exporting === "failed" ? "خروجی کامل فهرست دریافت نشد؛ دوباره تلاش کنید." : "همه ردیف‌های فهرست (با جستجو و فیلتر فعلی)"} onClick={exportAll} data-testid="dies-export">
+            <button type="button" className="btn btn--outline btn--compact" disabled={items.length === 0 || exporting.state === "busy"} aria-busy={exporting.state === "busy"} title={exporting.state === "failed" ? "خروجی کامل فهرست دریافت نشد؛ دوباره تلاش کنید." : "همه ردیف‌های فهرست، همه صفحه‌ها (با جستجو و فیلتر فعلی)"} onClick={exporting.start} data-testid="dies-export">
               <Icon name="download" size={16} />
-              {exporting === "busy" ? "در حال آماده‌سازی…" : exporting === "failed" ? "خروجی ناموفق؛ دوباره" : "خروجی فهرست"}
+              {exportLabel(exporting.state)}
             </button>
             <a className="btn btn--primary btn--compact" href="#/engineering/dxf" data-testid="dies-scan">
               <Icon name="search" size={16} />
@@ -997,6 +1002,7 @@ export function DieCodeBox({ die }: { die: Die }) {
           </li>
         ))}
       </ul>
+      <PartialNote next={codes.data?.page.next_cursor} text="فقط ۲۰ کد جدیدتر این تیغه آمده است؛ کدهای قدیمی‌تر در این فهرست نیامده‌اند." />
       {!op ? <ActionError error={action.error} /> : null}
       <CodeWarnings warnings={warnings} />
       {op ? (

@@ -1,4 +1,6 @@
 // Cursor paging helpers (REV-0344): read every page of a list (e.g. a full CSV export), never only the visible one.
+import { useState } from "react";
+
 import type { Page } from "../api/phase01";
 
 /** Upper bound on pages read by one export (100 rows each); a longer list is refused, never cut silently. */
@@ -22,4 +24,25 @@ export async function fetchAllPages<T>(fetchPage: (cursor: string | undefined) =
     cursor = page.page.next_cursor;
   }
   throw new TooManyPages();
+}
+
+export type ExportState = "idle" | "busy" | "failed";
+
+/** A CSV export over every page (busy / failed shown on the button; a failed or over-long read exports nothing). */
+export function useExportAll(run: () => Promise<void>): { state: ExportState; start: () => void } {
+  const [state, setState] = useState<ExportState>("idle");
+  return {
+    state,
+    start: () => {
+      setState("busy");
+      run()
+        .then(() => { setState("idle"); })
+        .catch(() => { setState("failed"); });
+    },
+  };
+}
+
+/** Text of an «export every page» button. */
+export function exportLabel(state: ExportState): string {
+  return state === "busy" ? "در حال آماده‌سازی…" : state === "failed" ? "خروجی ناموفق؛ دوباره" : "خروجی فهرست";
 }

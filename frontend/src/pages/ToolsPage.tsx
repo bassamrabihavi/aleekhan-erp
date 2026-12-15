@@ -27,7 +27,7 @@ import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { useCursor } from "../lib/queries";
 import { packageItemOptions, PICK_PAGE } from "../lib/p3pickers";
-import { ArtifactPicker, HelpButton, P3Head, StyleRevisionField } from "./phase03Shared";
+import { ArtifactPicker, HelpButton, P3Head, PartialNote, StyleRevisionField } from "./phase03Shared";
 import { Pager } from "./SecurityPage";
 
 // ------------------------------------------------------------------------------------- shared template
@@ -376,6 +376,7 @@ function JigsView() {
               ))}
             </ul>
           ) : null}
+          {sel ? <PartialNote next={revs.data?.page.next_cursor} text="فقط ۲۰ نسخه جدیدتر این مقر آمده است؛ نسخه‌های قدیمی‌تر در این فهرست نیامده‌اند." /> : null}
         </TablePanel>
       }
       tasks={<Tasks items={tasks} />}
@@ -492,7 +493,7 @@ function SkivingView({ planId }: { planId: string | null }) {
       kpis={
         <Kpis label="خلاصه طرح لیویس">
           <IconKpi icon="layers" label="نواحی تعریف‌شده" value={shown ? toFaDigits(shown.regions.length) : countText(undefined, plans.isError || opened.isError)} note="در نسخه نمایش‌داده‌شده" testId="kpi-sk-regions" />
-          <IconKpi icon="clock" label="موارد بدون تأیید" value={revs.isSuccess ? toFaDigits(unapproved) : countText(undefined, revs.isError)} note="نسخه‌های پیش‌نویس یا ارسال‌شده" tone="warn" testId="kpi-sk-unapproved" />
+          <IconKpi icon="clock" label="موارد بدون تأیید" value={revs.isSuccess ? toFaDigits(unapproved) : countText(undefined, revs.isError)} note={revs.data?.page.next_cursor ? "در ۲۰ نسخه جدیدتر (نسخه‌های قدیمی‌تر شمرده نشده‌اند)" : "نسخه‌های پیش‌نویس یا ارسال‌شده"} tone="warn" testId="kpi-sk-unapproved" />
           <IconKpi icon="history" label="Revision" value={shown ? toFaDigits(shown.revision_no) : "—"} note={shown ? (REV_STATUS[shown.status]?.label ?? shown.status) : "بدون نسخه"} testId="kpi-sk-rev" />
           <IconKpi icon="alertCircle" label="تبدیل F به ضخامت" value={<NotDecided decision="DEC-065" />} note="فقط برچسب F نمایش داده می‌شود" tone="warn" testId="kpi-sk-f" />
         </Kpis>

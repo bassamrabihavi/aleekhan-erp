@@ -45,6 +45,9 @@ export interface SearchPickerProps {
 export function SearchPicker({ label, testId, value, onChange, queryKey, fetchPage, emptyLabel, current, searchable = true, disabled, placeholder, noneHint }: SearchPickerProps) {
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
+  // the option last chosen here: it stays visible (and selected) when a later search no longer returns it, so the
+  // select never shows «— انتخاب —» while a hidden value would still be submitted
+  const [chosen, setChosen] = useState<PickOption | null>(null);
   useEffect(() => {
     const t = setTimeout(() => { setTerm(q.trim()); }, SEARCH_DEBOUNCE_MS);
     return () => { clearTimeout(t); };
@@ -60,9 +63,17 @@ export function SearchPicker({ label, testId, value, onChange, queryKey, fetchPa
   const options = pages.flatMap((p) => p.options);
   const more = query.hasNextPage;
   const showSearch = searchable && (more || q !== "" || term !== "" || pages.length > 1);
-  const extra = current && current.id === value && value !== "" && !options.some((o) => o.id === value) ? current : null;
+  const known = current?.id === value ? current : chosen?.id === value ? chosen : null;
+  const extra = known && value !== "" && !options.some((o) => o.id === value) ? known : null;
   const none = query.isSuccess && options.length === 0 && term === "";
-  const hint = more ? "فقط بخشی از فهرست بارگذاری شده است؛ نام را جستجو کنید یا «موارد بیشتر» را بزنید." : none && noneHint ? noneHint : undefined;
+  const partial = searchable
+    ? "فقط بخشی از فهرست بارگذاری شده است؛ نام را جستجو کنید یا «موارد بیشتر» را بزنید."
+    : "فقط بخشی از فهرست بارگذاری شده است؛ برای دیدن بقیه «موارد بیشتر» را بزنید.";
+  const hint = more ? partial : none && noneHint ? noneHint : undefined;
+  const pick = (id: string) => {
+    setChosen(options.find((o) => o.id === id) ?? (extra?.id === id ? extra : null));
+    onChange(id);
+  };
   return (
     <Field label={label} {...(hint ? { hint } : {})}>
       {(id, hintId) => (
@@ -79,7 +90,7 @@ export function SearchPicker({ label, testId, value, onChange, queryKey, fetchPa
               data-testid={`${testId}-q`}
             />
           ) : null}
-          <select id={id} className="input" value={value} disabled={disabled} aria-describedby={hintId} aria-busy={query.isFetching} onChange={(e) => { onChange(e.target.value); }} data-testid={testId}>
+          <select id={id} className="input" value={value} disabled={disabled} aria-describedby={hintId} aria-busy={query.isFetching} onChange={(e) => { pick(e.target.value); }} data-testid={testId}>
             {emptyLabel !== null ? <option value="">{query.isError ? "— فهرست قابل خواندن نیست —" : emptyLabel}</option> : null}
             {extra ? <option value={extra.id}>{extra.label}</option> : null}
             {options.map((o) => (

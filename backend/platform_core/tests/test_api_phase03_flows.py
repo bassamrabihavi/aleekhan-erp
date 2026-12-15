@@ -1445,10 +1445,21 @@ def test_six_fabrication_stages_one_role_each_receipt_without_double_count() -> 
         call(t.c["engo"], "get", TI), TI, "get", 403, "ACCESS_DENIED"
     )  # engineering reads the projection only
     assert len(ok(call(t.c["trk"], "get", TI, params={"tool_id": str(d.pk)}), TI, "get")["items"]) == 2
-    by_request = ok(call(t.c["trk"], "get", TI, params={"fabrication_request_id": ids["fabrication_request_id"]}), TI, "get")
+    by_request = ok(
+        call(t.c["trk"], "get", TI, params={"fabrication_request_id": ids["fabrication_request_id"]}),
+        TI,
+        "get",
+    )
     assert {x["tool_instance_id"] for x in by_request["items"]} == {str(a_inst.pk), str(q_inst.pk)}
     other = ok(call(t.c["trk"], "get", TI, params={"fabrication_request_id": str(uuid.uuid4())}), TI, "get")
     assert other["items"] == []
+    refused(  # the new filter does not widen access: engineering still reads the projection only
+        call(t.c["engo"], "get", TI, params={"fabrication_request_id": ids["fabrication_request_id"]}),
+        TI,
+        "get",
+        403,
+        "ACCESS_DENIED",
+    )
     TLoc = "/toolroom/locations"
     assert {x["code"] for x in ok(call(t.c["trk"], "get", TLoc), TLoc, "get")["items"]} >= {
         loc.code,
@@ -1504,7 +1515,9 @@ def test_rev0344_row_after_one_full_page_is_reachable_by_cursor_and_by_server_se
     p1 = ok(call(t.c["viewer"], "get", L, params={"page_size": 100}), L, "get")
     assert len(p1["items"]) == 100 and p1["page"]["next_cursor"]
     p2 = ok(
-        call(t.c["viewer"], "get", L, params={"page_size": 100, "cursor": p1["page"]["next_cursor"]}), L, "get"
+        call(t.c["viewer"], "get", L, params={"page_size": 100, "cursor": p1["page"]["next_cursor"]}),
+        L,
+        "get",
     )
     assert len(p2["items"]) == 1 and p2["page"]["next_cursor"] is None
     first = p2["items"][0]["die_name"]
@@ -1523,6 +1536,10 @@ def test_rev0344_row_after_one_full_page_is_reachable_by_cursor_and_by_server_se
     assert counts["jigs"]["by_type"] == {"دوخت": 1, "پرس": 2}
     for bad in ("", "x" * 65):
         refused(call(t.c["viewer"], "get", J, params={"jig_type": bad}), J, "get", 400, "VALIDATION_FAILED")
+    # permission behaviour unchanged: the new filter / the new counts key never open the list to a non-reader
+    refused(call(t.c["employee"], "get", J, params={"jig_type": "دوخت"}), J, "get", 403, "ACCESS_DENIED")
+    refused(call(t.c["employee"], "get", K), K, "get", 403, "ACCESS_DENIED")
+    refused(call(t.c["employee"], "get", L, params={"q": first}), L, "get", 403, "ACCESS_DENIED")
 
 
 @override_settings(
