@@ -408,8 +408,10 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   package carries `release_lock` (DEC-063). Physical copies come from the toolroom projection with its `as_of`.
 - **Die codes (DEC-008)**: `reserveDieCode` answers 409 `RULE_NOT_APPROVED` `NO_ACTIVE_DIE_CODE_RULE` until a rule
   revision is ACTIVE. The die-code RULE is read-only over HTTP (REV-0334): no create / golden-run / activate
-  operation exists and no request body carries golden rows; activation needs the server-side tracker reader bound
-  to the workbook hash and formula row count (03.6). A cancelled reservation is never re-issued automatically:
+  operation exists and no request body carries golden rows. 03.6: the engine records the golden run only from an
+  APPLIED `legacy_die_tracker_xlsx` batch (server console `import_die_tracker`) whose SHA-256 is the revision's
+  `source_workbook_sha256` (batch, hash and formula-row counts stored; activation refused otherwise:
+  `GOLDEN_SOURCE_MISMATCH`, DB CHECK). A cancelled reservation is never re-issued automatically:
   `reserveDieCode` answers `DIE_CODE_IN_REGISTRY`. DEC-008 amendment 2026-12-08 (REV-0335): only the explicit
   `POST /engineering/die-codes/{die_code_id}/reissue` (`reissueDieCode`, `engineering.die_code.issue` =
   engineering_approver, MFA, If-Match of the CANCELLED row, Idempotency-Key = issue key, mandatory `reason`) gives
@@ -423,7 +425,11 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   deviation from Excel for `ß` / final sigma; Persian, digits and ASCII are identical to `lower()`), pinned in
   `test_phase03_name_key.py`.
 - **Extraction**: `startDieExtraction` answers 202 with the QUEUED (or existing) run; the sandboxed parser runs in
-  the job runner wired in 03.6. Candidates are suggestions only (ENG-02).
+  the 03.6 job runner (`run_dxf_extractions`, job type `dxf_extraction`). Candidates are suggestions only (ENG-02).
+- **03.6 read models**: `getDieCounts.tracker` and `getClicheCounts` carry an optional `last_import`
+  (`LegacyImportStamp`: batch id, applied at, source file time); the tracker figures count the newest APPLIED tracker
+  batch. The tool projection (`listToolLocations`, physical KPIs) is rebuilt by the outbox consumer
+  `engineering.tool_location_projection` after each dispatcher pass (eventual consistency; `as_of` shows its age).
 - **Not in 03.4**: die-code rule activation / golden run (03.6), the extraction job runner (03.6), toolroom
   location master data maintenance, `updateDie` / `updateCliche` (removed: a change is a new revision), the
   watched DXF folder (DEC-066).

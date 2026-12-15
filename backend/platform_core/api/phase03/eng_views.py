@@ -34,6 +34,7 @@ from platform_core.engine.errors import FieldError, ValidationFailed
 from platform_core.engine.idempotency import StoredResponse
 from platform_core.engine.uow import UnitOfWork
 from platform_core.engineering import candidates, cliches, die_codes, diecode, dxf, tools
+from platform_core.engineering.cliche_import import SOURCE_CODE as CLICHE_SOURCE
 from platform_core.engineering.dxf_parse import normalise_name
 from platform_core.engineering.models import (
     CandidateStatus,
@@ -68,6 +69,8 @@ from platform_core.engineering.models import (
     ToolStatus,
     TrackerSourceKind,
 )
+from platform_core.engineering.tracker_import import SOURCE_CODE as TRACKER_SOURCE
+from platform_core.integration.models import BatchStatus, ImportBatch
 from platform_core.toolroom.models import ToolCondition, ToolInstance
 
 from ..phase01.common import body_of, etag_response, if_match, query_choice, query_uuid, sid, utc, utc_req
@@ -515,8 +518,22 @@ class DiesView(Phase03View):
         return write(self, run)
 
 
+def _last_import(source_code: str) -> dict[str, Any] | None:
+    """03.6: the newest APPLIED import batch of a legacy source (server-side console import) - when the
+    figures were read and how old the file was; ``None`` before the first import."""
+    b = (
+        ImportBatch.objects.filter(source__code=source_code, status=BatchStatus.APPLIED)
+        .order_by("-closed_at", "-id")
+        .first()
+    )
+    if b is None:
+        return None
+    return {"batch_id": str(b.pk), "applied_at": utc(b.closed_at), "source_as_of": utc(b.source_as_of)}
+
+
 class DieCountsView(Phase03View):
-    """Page 8 KPI cards (stored rows only; the tracker figures stay empty until the 03.6 import)."""
+    """Page 8 KPI cards (stored rows only). 03.6: the tracker figures count the rows of the newest APPLIED
+    tracker import (``last_import``); empty before the first import."""
 
     required_action = DIE_READ
 
@@ -524,7 +541,16 @@ class DieCountsView(Phase03View):
         self.in_scope()
         dies = Die.objects.all()
         live = DieCode.objects.filter(status__in=S.LIVE_CODE).values("die_id")
-        entries = list(DieTrackerEntry.objects.only("aleekhan_description", "rahkaran_description"))
+        last = _last_import(TRACKER_SOURCE)
+        entries = (
+            list(
+                DieTrackerEntry.objects.filter(import_batch_id=last["batch_id"]).only(
+                    "aleekhan_description", "rahkaran_description"
+                )
+            )
+            if last is not None
+            else []
+        )
         statuses = Counter(S.match_status(e) for e in entries)
         with_copies = ToolLocationProjection.objects.filter(tool_kind="DIE", copies_total__gt=0)
         latest = with_copies.order_by("-as_of").values_list("as_of", flat=True).first()
@@ -536,6 +562,7 @@ class DieCountsView(Phase03View):
                 "entries": len(entries),
                 "with_both_descriptions": statuses["SAME"] + statuses["DIFFERENT"],
                 "descriptions_differ": statuses["DIFFERENT"],
+                "last_import": last,
             },
             "physical": {"dies_with_copies": with_copies.count(), "as_of": utc(latest)},
             "die_code_rule": {
@@ -966,6 +993,7 @@ class ClicheCountsView(Phase03View):
             "duplicate_codes": dup_codes,
             "open_conflicts": ClicheConflict.objects.filter(status=ClicheConflictStatus.OPEN).count(),
             "without_physical_count": live.exclude(pk__in=counted).count(),
+            "last_import": _last_import(CLICHE_SOURCE),
             "as_of": utc_req(db_now()),
         }
         return Response(body, headers={"Cache-Control": "no-store"})

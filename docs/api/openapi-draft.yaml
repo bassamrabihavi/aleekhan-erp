@@ -10156,7 +10156,9 @@ paths:
 
 
         REV-0334: no create / golden-run / activate operation exists over HTTP; a caller-supplied golden row list is never
-        accepted (the server-side tracker reader is 03.6).
+        accepted. 03.6: the golden run is recorded only by the engine from an APPLIED `legacy_die_tracker_xlsx` import
+        batch whose SHA-256 equals the revision''s `source_workbook_sha256` (server-side reader, `import_die_tracker`);
+        activation refuses any other golden source (`GOLDEN_SOURCE_MISMATCH`, DB CHECK).
 
         '
       x-aleekhan-permission: engineering.die.read
@@ -23573,6 +23575,12 @@ components:
             descriptions_differ:
               type: integer
               minimum: 0
+            last_import:
+              description: 03.6 - the newest APPLIED tracker import (server console, `import_die_tracker`); the
+                counts above are of its rows. null before the first import. Additive (optional) field.
+              oneOf:
+              - $ref: '#/components/schemas/LegacyImportStamp'
+              - type: 'null'
         physical:
           type: object
           additionalProperties: false
@@ -23656,8 +23664,36 @@ components:
         without_physical_count:
           type: integer
           minimum: 0
+        last_import:
+          description: 03.6 - the newest APPLIED cliche book import (server console, `import_cliche_book`); null
+            before the first import. Additive (optional) field.
+          oneOf:
+          - $ref: '#/components/schemas/LegacyImportStamp'
+          - type: 'null'
         as_of:
           $ref: '#/components/schemas/UtcTimestamp'
+    LegacyImportStamp:
+      type: object
+      additionalProperties: false
+      description: 03.6 - when a read-only legacy workbook import was applied (batch id and times only; never a
+        file name or value).
+      required:
+      - batch_id
+      - applied_at
+      - source_as_of
+      properties:
+        batch_id:
+          type: string
+          format: uuid
+        applied_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        source_as_of:
+          description: modification time of the imported file (freshness of the source), null when unknown
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
     JigCounts:
       type: object
       additionalProperties: false
@@ -24239,6 +24275,8 @@ x-aleekhan-conventions:
     REISSUE_CODE_CHANGED: STATE_TRANSITION_NOT_ALLOWED
     GOLDEN_RUN_INCOMPLETE: STATE_TRANSITION_NOT_ALLOWED
     RULE_HAS_NO_TYPE_SEGMENT: STATE_TRANSITION_NOT_ALLOWED
+    GOLDEN_SOURCE_MISMATCH: STATE_TRANSITION_NOT_ALLOWED
+    GOLDEN_BATCH_NOT_APPLIED: STATE_TRANSITION_NOT_ALLOWED
     CLICHE_CODE_CONFLICT: STATE_TRANSITION_NOT_ALLOWED
     CLICHE_DISPUTED: STATE_TRANSITION_NOT_ALLOWED
     CLICHE_CUSTOMER_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED

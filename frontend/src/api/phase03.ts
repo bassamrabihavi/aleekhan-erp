@@ -199,11 +199,17 @@ export interface DieCodeIssue {
   die_code: DieCode;
   warnings: DieCodeWarning[];
 }
+/** 03.6: when a read-only legacy workbook import was applied (server console import). */
+export interface LegacyImportStamp {
+  batch_id: string;
+  applied_at: string | null;
+  source_as_of: string | null;
+}
 export interface DieCounts {
   dies: { total: number; by_status: Record<string, number> };
   with_live_code: number;
   without_code: number;
-  tracker: { entries: number; with_both_descriptions: number; descriptions_differ: number };
+  tracker: { entries: number; with_both_descriptions: number; descriptions_differ: number; last_import?: LegacyImportStamp | null };
   physical: { dies_with_copies: number; as_of: string | null };
   die_code_rule: { active: boolean; decision_id: string };
   as_of: string;
@@ -273,6 +279,7 @@ export interface ClicheCounts {
   duplicate_codes: number;
   open_conflicts: number;
   without_physical_count: number;
+  last_import?: LegacyImportStamp | null;
   as_of: string;
 }
 

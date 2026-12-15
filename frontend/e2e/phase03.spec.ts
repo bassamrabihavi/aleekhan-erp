@@ -15,7 +15,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { answerStepUp, expectNoAxeViolations, SYN_LABEL } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
-import { runQueuedExtraction, seedPhase03, shots3, type Seed3, type Who3 } from "./phase03-helpers";
+import { drainOutbox, runQueuedExtraction, seedPhase03, shots3, type Seed3, type Who3 } from "./phase03-helpers";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(300_000);
@@ -308,6 +308,7 @@ test("ENG-05: die revision -> fabrication request through six stages, toolroom r
   await expect(k.getByTestId("instance-row").filter({ hasText: `SYN-B-${RUN.toUpperCase()}` })).toHaveCount(1);
   const instanceId = ((await first.getByTestId("instance-id").textContent()) ?? "").trim();
   expect(instanceId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(drainOutbox()).toBe(0); // 03.6: the projection consumer applies the receipt / move, no dead letter
 
   // stage 6: engineering confirms the fit of the received copy (the keeper reads out the copy id: 03.5 gap)
   await go(p, fabPath, "fabrication-page");

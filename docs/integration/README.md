@@ -281,3 +281,49 @@ Contract items (not invented here; need a contract change in a later step / phas
   transaction; validation alone never advances it (audit `freshness_deferred_to_apply`). A failed apply leaves
   it `never` / `stale` and is reported by `outbox_status` / `job_status` (`IMPORT_APPLY_FAILED`,
   docs/ops/JOB_MONITORING.md). Sources without an apply policy keep the PHASE_00 rule (fresh at validation).
+
+## 11. PHASE_03 / 03.6 — engineering legacy imports, projection consumer, DXF job runner
+
+### Legacy workbooks (DEC-007 C, DEC-008 B, DEC-009 A)
+- Console only, by an identified operator: `manage.py import_die_tracker <file outside the repo> --expected-sha256
+  <intake hash> [--dry-run]` and `manage.py import_cliche_book ...`. Same file guards as the Planning import
+  (outside the repo, hash checked while streaming, password only from `ALEEKHAN_SRC_PASSWORD`, no macro / formula
+  ever run; the tracker's formula view is used only for the *presence* of a formula in `Sheet3!M`).
+- Pipeline = PHASE_01 framework: receive (one batch per file hash) -> stage -> validate -> `--dry-run` (the owning
+  applier runs in a transaction that is always rolled back: preview counts, batch stays VALIDATED) or apply
+  (`apply_batch_with_retry`: transient SQLSTATEs retried with backoff; a failure rolls back and is recorded as
+  `batch_apply_failed`, the batch stays VALIDATED and can be applied again). The same file again = "already
+  applied". Freshness advances only at apply (apply policies registered for both sources).
+- Never destructive: existing registry codes / cliches are never changed by an import; differences become conflict
+  items (`legacy_die_code_already_registered`, `legacy_die_code_conflicting_rows`, `tracker_code_invalid`,
+  `cliche_code_format`, `cliche_row_without_code`, `cliche_dimension_invalid`, `value_too_long`) or DISPUTED
+  cliche variants + one cliche conflict (ENG-04). Conflict details carry cell references only, never values.
+- The tracker batch is the only golden source of a die-code rule revision (REV-0334): an engineering approver runs
+  the golden run with the batch id; the batch hash must equal the revision's `source_workbook_sha256`.
+
+### Tool location projection (REV-0337)
+- Owner: Engineering (`engineering/projection.py`, consumer `engineering.tool_location_projection`), events
+  `toolroom.receipt.posted`, `toolroom.instance.moved`. The handler rebuilds the tool's row from the toolroom copies
+  (idempotent, order-independent); the inbox dedupes per (consumer, event). Compensation: none needed (read model);
+  a dead letter is recorded (MANUAL_REQUIRED) and `run_outbox_dispatcher --rebuild-projection` repairs every row.
+- Delivery: `manage.py run_outbox_dispatcher` (one pass; `--drain`; `--loop --interval N` as a service) with
+  `INTEGRATION_POLICY` (lease recovery first, exponential backoff + jitter, DEAD_LETTER + compensation records).
+  Events nobody subscribes to are acknowledged. Until a pass runs, engineering pages show the previous projection
+  with its `as_of` (eventual consistency); toolroom pages read the copies directly.
+
+### DXF extraction job runner (ENG-01)
+- `manage.py run_dxf_extractions` (systemd timer): each QUEUED run under its own job run (`dxf_extraction:<run id>`,
+  page 36 / `job_status`); stored-bytes reads retried on transient I/O errors (3 attempts, 1 s x 2^n, cap 10 s,
+  TECHNICAL DEFAULT); permanent errors fail at once with the stable run code; candidates are published in one
+  transaction or not at all (T12); RUNNING longer than 30 min -> `RUN_STALE`. `--status` prints queue counts / ages.
+- Known limit: a FAILED run is final (no FAILED -> QUEUED edge); the same (artifact, rule, parser) cannot be queued
+  again until the parser version changes - re-queueing needs a decision (reported in 03.6).
+
+### Handoff event names (catalogue mapping)
+| Handoff name | Catalogue event type |
+|---|---|
+| DieCandidateExtracted | `engineering.die_candidate.extracted` |
+| DieTrackerLinked | `engineering.die_tracker_link.confirmed` |
+| TechnicalPackageReleased | not emitted: release is locked (DEC-063) |
+| ImportBatchValidated | `platform.integration.batch_validated` |
+| DataConflictRaised | `platform.integration.conflict_raised` |

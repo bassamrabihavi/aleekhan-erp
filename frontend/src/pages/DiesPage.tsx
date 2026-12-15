@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { docGuards, read, type DocumentItem } from "../api/phase01";
-import { g3, get3, K3, PERM3, send3, type Die, type DieCandidate, type DieCode, type DieCodeWarning, type DxfArtifact } from "../api/phase03";
+import { g3, get3, K3, PERM3, send3, type Die, type DieCandidate, type DieCode, type DieCodeWarning, type DxfArtifact, type LegacyImportStamp } from "../api/phase03";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView, ForbiddenState } from "../components/DataView";
@@ -110,7 +110,7 @@ function DxfView({ artifactId }: { artifactId: string | null }) {
           <>
             <HelpButton
               label="راهنمای فرآیند"
-              text="۱. فایل DXF از صفحه اسناد بارگذاری و این‌جا ثبت می‌شود. ۲. مهندسی ارشد نسخه جاری فایل را تأیید می‌کند. ۳. «اسکن جدید» استخراج را در صف می‌گذارد؛ اجرای خودکار صف در گام ۰۳.۶ وصل می‌شود. ۴. هر مورد استخراج‌شده بررسی می‌شود: تطبیق با تیغه موجود، پیشنهاد تیغه جدید، نیاز به اطلاعات یا رد. ۵. مورد بررسی‌شده در بانک تیغه ثبت می‌شود و کد ۱۴رقمی در صفحه ۸ رزرو و تأیید می‌شود."
+              text="۱. فایل DXF از صفحه اسناد بارگذاری و این‌جا ثبت می‌شود. ۲. مهندسی ارشد نسخه جاری فایل را تأیید می‌کند. ۳. «اسکن جدید» استخراج را در صف می‌گذارد و اجراکننده صف روی سرور آن را انجام می‌دهد. ۴. هر مورد استخراج‌شده بررسی می‌شود: تطبیق با تیغه موجود، پیشنهاد تیغه جدید، نیاز به اطلاعات یا رد. ۵. مورد بررسی‌شده در بانک تیغه ثبت می‌شود و کد ۱۴رقمی در صفحه ۸ رزرو و تأیید می‌شود."
             />
             <button type="button" className="btn btn--outline btn--compact" disabled={items.length === 0 || exporting.state === "busy"} aria-busy={exporting.state === "busy"} title={exporting.state === "failed" ? "خروجی کامل موارد دریافت نشد؛ دوباره تلاش کنید." : "همه موارد استخراج‌شده این فایل، همه صفحه‌ها"} onClick={exporting.start} data-testid="dxf-export">
               <Icon name="download" size={16} />
@@ -254,7 +254,7 @@ function DxfView({ artifactId }: { artifactId: string | null }) {
                         { label: "نسخه خواننده", value: <bdi dir="ltr">{lastRun.parser_version}</bdi> },
                       ]}
                     />
-                    {lastRun.state === "QUEUED" ? <p className="p3note" role="status">در صف اجرا؛ اجرای خودکار صف استخراج در گام ۰۳.۶ وصل می‌شود.</p> : null}
+                    {lastRun.state === "QUEUED" ? <p className="p3note" role="status">در صف اجرا؛ اجراکننده صف روی سرور آن را انجام می‌دهد. برای دیدن نتیجه صفحه را تازه کنید.</p> : null}
                     <ul className="p3warnlist" data-testid="run-warnings">
                       {lastRun.warnings.length === 0 ? <li className="p3warnlist__none">هشداری ثبت نشده است.</li> : null}
                       {lastRun.warnings.map((w) => (
@@ -283,6 +283,11 @@ function DxfView({ artifactId }: { artifactId: string | null }) {
       {registering ? <RegisterDxfDialog onClose={() => { setRegistering(false); }} /> : null}
     </div>
   );
+}
+
+/** Page 8 KPI note: when the tracker file was last imported on the server (03.6), or that it was not yet. */
+function trackerNote(last: LegacyImportStamp | null | undefined): string {
+  return last?.applied_at ? `فایل پیگیری تیغه · آخرین ورود ${formatJalaliDateTime(last.applied_at)}` : "فایل پیگیری تیغه هنوز وارد نشده";
 }
 
 const reviewable = (x: DieCandidate) => x.status === "EXTRACTED" || x.status === "NEEDS_INFO";
@@ -718,7 +723,7 @@ function DieRegistry({ similar }: { similar: boolean }) {
       />
       <DieTabs active={similar ? "similar" : "registry"} dieId={selected?.die_id ?? null} />
       <ul className="p3kpis" data-fid="kpis" aria-label="شمارش بانک تیغه">
-        <IconKpi icon="documents" label="ردیف‌های نمونه مرجع" value={countText(c?.tracker.entries, counts.isError)} note="ردیف‌های فایل پیگیری تیغه (ورود در گام ۰۳.۶)" testId="kpi-tracker" />
+        <IconKpi icon="documents" label="ردیف‌های نمونه مرجع" value={countText(c?.tracker.entries, counts.isError)} note={trackerNote(c?.tracker.last_import)} testId="kpi-tracker" />
         <IconKpi icon="code" label="قالب کد راهکاران" value={c ? (c.die_code_rule.active ? "فعال" : <NotDecided decision={c.die_code_rule.decision_id} />) : countText(undefined, counts.isError)} note="قاعده کد ۱۴رقمی تیغه" tone={c && !c.die_code_rule.active ? "warn" : "good"} testId="kpi-rule" />
         <IconKpi icon="change" label="شرح‌های قابل تطبیق" value={countText(c?.tracker.with_both_descriptions, counts.isError)} note={c ? `ناهمسان: ${toFaDigits(c.tracker.descriptions_differ)}` : "شرح عالیخان و راهکاران"} testId="kpi-desc" />
         <IconKpi icon="location" label="وضعیت موجودی واقعی" value={countText(c?.physical.dies_with_copies, counts.isError)} note={c?.physical.as_of ? `تیغه دارای نسخه فیزیکی · ${formatJalaliDateTime(c.physical.as_of)}` : "تیغه دارای نسخه فیزیکی در انبارک"} testId="kpi-physical" />

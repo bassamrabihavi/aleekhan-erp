@@ -559,3 +559,38 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   non-cancelled rows, die-code guard extended (a repeated code only as the linked re-issue of the same die and key),
   immutable trigger, 0031 constraint naming. `test_unknown_record_is_404_never_500` parametrizes record writes only
   (no collection-create skips).
+
+### 03.6 Integration (commit SHAs added by the orchestrator)
+- Server-side legacy readers on the PHASE_01 import framework (receive with hash + provenance, stage, validate,
+  rolled-back dry run, apply with retries + backoff, compensation by rollback, idempotent re-import, freshness at
+  apply): `engineering/tracker_import.py` (`legacy_die_tracker_xlsx`, DEC-007) and `engineering/cliche_import.py`
+  (`legacy_cliche_xlsx`, DEC-009); shared guards in `engineering/legacy_import.py`; apply policies registered in
+  `integration/imports.py`; console commands `import_die_tracker` / `import_cliche_book` (`--expected-sha256`,
+  `--dry-run`, password only from `ALEEKHAN_SRC_PASSWORD`, counts only).
+- Tracker: every row -> LEG `DieTrackerEntry` (Sheet3 with row order, formula flag and register keys, REV-0336;
+  Sheet1 supply log; Rahkaran export as evidence); distinct valid codes -> LEGACY / DISPUTED registry rows, never
+  overwritten (`legacy_die_code_conflicting_rows`, `legacy_die_code_already_registered`, `tracker_code_invalid`,
+  `value_too_long` conflict items). Cliche book: IMPORTED_UNVERIFIED rows, same code with different data ->
+  DISPUTED variants + one system-raised cliche conflict (ENG-04); invalid / missing codes and bad dimensions ->
+  conflict items; an earlier imported row is never touched again (`unchanged`).
+- REV-0334: `die_codes.record_golden_run(caller, rule_id, *, batch_id, expected_version)` replays ONLY the code
+  register of an APPLIED tracker batch whose SHA-256 equals the revision's `source_workbook_sha256`; stores
+  `golden_batch`, `golden_source_sha256`, `golden_formula_rows`, `golden_invalid_code_rows`, `golden_skipped`;
+  activation needs it (engine `GOLDEN_SOURCE_MISMATCH` / `GOLDEN_BATCH_NOT_APPLIED` + DB CHECK). Formula rows whose
+  cell is not a 14-digit code feed the sequence but are not formula-built codes (counted, never checked).
+  REV-0336: `_used` replays the golden batch's register in source row order. Still no HTTP write path.
+- REV-0337: the toolroom no longer writes `engineering_tool_location_projection`; the consumer
+  `engineering.tool_location_projection` (`engineering/projection.py`) rebuilds it from `toolroom.receipt.posted` /
+  `toolroom.instance.moved` (inbox dedupe, state rebuild, `source_event_id` / `as_of`); production wiring
+  `integration/dispatcher.py` + `run_outbox_dispatcher [--drain|--loop] [--rebuild-projection]`.
+- DXF job runner `engineering/dxf_jobs.py` + `run_dxf_extractions [--status]`: one job run (`dxf_extraction`, seeded
+  by 0037) per queued run, loader retries with backoff on transient I/O, all-or-nothing publication, stale RUNNING
+  runs -> `RUN_STALE`, queue health counts.
+- Migration `0037_phase03_integration` (reversible): rule golden source columns + CHECKs, tracker register columns +
+  CHECKs + index, job definition seed. Event catalogue unchanged except the schema head (0037).
+- UI: page 8 tracker KPI shows the last import time (counts of the newest applied tracker batch); page 11 import
+  button explains the server-side import, KPI shows the last import time. API: optional `last_import`
+  (`LegacyImportStamp`) on `getDieCounts.tracker` and `getClicheCounts`.
+- Tests: `test_phase03_integration_imports.py`, `test_phase03_integration_jobs.py`, private
+  `test_phase03_golden_import.py` (skips without `ALEEKHAN_PRIVATE_DIR`); synthetic workbooks
+  `devtools/phase03_workbooks.py`.

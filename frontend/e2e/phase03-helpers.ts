@@ -2,12 +2,13 @@
 // Everything here is SYNTHETIC and labelled «محیط آزمایشی — داده ساختگی»: a free product type segment, a generated
 // DXF drawing (ezdxf, three closed polylines), SYN die / cliche codes, synthetic people syn.e2e3.*. The seed stands
 // in for the server-side steps that have no UI in PHASE_03:
-//   * the DEC-008 die-code rule revision is created, golden-replayed and activated through the ENGINE by two
-//     engineering approvers (03.6 owns the server-side golden reader; no HTTP path exists for it, REV-0334);
+//   * the DEC-008 die-code rule revision is created, golden-replayed from a SYNTHETIC tracker workbook imported
+//     by the server-side reader (03.6, REV-0334) and activated through the ENGINE by two engineering approvers;
 //   * the uploaded DXF is a CLEAN document revision (the documents page upload + ClamAV is PHASE_01 scope);
-//   * the queued extraction run is executed on the console (`run_queued_extraction`): the queue worker is wired
-//     in 03.6, the page states so honestly;
-//   * the imported cliche rows of one disputed code (the Excel import is 03.6) and a toolroom location.
+//   * the queued extraction run is executed by the 03.6 job runner (`dxf_jobs.run_one`, what the
+//     `run_dxf_extractions` timer does on the server);
+//   * the outbox dispatcher pass that rebuilds the engineering tool projection (`run_outbox_dispatcher`, 03.6);
+//   * the imported cliche rows of one disputed code and a toolroom location.
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -100,10 +101,9 @@ sty = f.style(prod, cat, "0001", name_fa=f"استایل ساختگی {RUN} {SYN}
 srev = f.style_revision(sty)
 
 # DEC-008 die-code rule: created + golden replay by one engineering approver, activated by a second (engine)
-rule = die_codes.create_rule_revision(enga, prefix_segment=f3.SYN_PREFIX, seq_scope="PRODUCT", type_segments={t.pk: "07"}, source_workbook_sha256=f3.SHA)
-rows = [diecode.TrackerRow(f3.SYN_PREFIX, "07", "0001", "WOOD", "a", f"{f3.SYN_PREFIX}0700010101", True)]
-rule, _res = die_codes.record_golden_run(enga, rule.pk, rows=rows, expected_version=rule.row_version)
-die_codes.activate_rule_revision(enga2, rule.pk, expected_version=rule.row_version)
+import tempfile
+with tempfile.TemporaryDirectory() as tmp:  # synthetic tracker outside the repo -> server-side reader -> golden
+    f3.activate_golden_rule(enga, enga2, t, "07", tmp)
 
 # a CLEAN synthetic DXF document revision (three closed polylines on one layer); the UI registers it (ENG-01)
 doc = new_dxf("R2013")
@@ -158,19 +158,27 @@ export function seedPhase03(run: string): Seed3 {
   return JSON.parse(py(SEED(run, productNo), "P3SEED")) as Seed3;
 }
 
-/** The extraction queue worker is wired in 03.6: execute the QUEUED runs of one DXF artifact on the console. */
+/** The 03.6 job runner: execute the QUEUED runs of one DXF artifact (one job run each), as the server timer does. */
 export function runQueuedExtraction(artifactId: string): number {
   const code = `
-from platform_core.engine.context import Actor, RequestContext
-from platform_core.engineering import dxf
+from platform_core.engineering import dxf_jobs
 from platform_core.engineering.models import DxfExtractionRun
 n = 0
 for run in DxfExtractionRun.objects.filter(dxf_artifact_id="${artifactId}", state="QUEUED"):
-    dxf.execute_extraction(RequestContext(Actor.system()), run.pk)
+    dxf_jobs.run_one(run.pk)
     n += 1
 print("P3RUN:" + str(n))
 `;
   return Number(py(code, "P3RUN"));
+}
+
+/** One outbox dispatcher drain (03.6): the engineering tool projection follows the toolroom events. */
+export function drainOutbox(): number {
+  const code = `
+from platform_core.integration import dispatcher
+print("P3OUTBOX:" + str(dispatcher.drain().dead_lettered))
+`;
+  return Number(py(code, "P3OUTBOX"));
 }
 
 /** Full-page screenshots at 1440/1180/768/390 (phase03-<name>-<size>.png), then back to 1440. */

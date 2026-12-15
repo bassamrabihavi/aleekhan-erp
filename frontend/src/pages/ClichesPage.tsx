@@ -68,7 +68,7 @@ function ClicheRegistry() {
         lead="کد کلیشه یکتا است؛ کدی که در منبع با مشخصات متفاوت آمده «مغایرت» است و تا تصمیم مسئول قابل استفاده نیست."
         actions={
           <>
-            <DisabledAction label="دریافت اطلاعات Excel" reason="ورود فایل کلیشه‌ها در گام ۰۳.۶ وصل می‌شود." icon="download" testId="cliche-import" />
+            <DisabledAction label="دریافت اطلاعات Excel" reason="ورود فایل اکسل کلیشه‌ها فقط روی سرور و توسط مسئول سیستم انجام می‌شود (فقط‌خواندنی، با پیش‌نمایش؛ کد تکراری با مشخصات متفاوت به «مغایرت» می‌رود)." icon="download" testId="cliche-import" />
             <button type="button" className="btn btn--outline btn--compact" aria-pressed={disputed} onClick={() => { cursor.reset(); setDisputed((d) => !d); }} data-testid="cliche-disputed">
               بررسی مغایرت‌ها
             </button>
@@ -84,7 +84,7 @@ function ClicheRegistry() {
         }
       />
       <ul className="p3kpis p3kpis--plain" data-fid="kpis" aria-label="شمارش بانک کلیشه">
-        <PlainKpi label="ردیف‌های فایل مرجع" value={countText(c?.cliches.total, counts.isError)} note="کلیشه‌های ثبت‌شده" testId="kpi-cliches" />
+        <PlainKpi label="ردیف‌های فایل مرجع" value={countText(c?.cliches.total, counts.isError)} note={c?.last_import?.applied_at ? `آخرین ورود فایل: ${formatJalaliDateTime(c.last_import.applied_at)}` : "کلیشه‌های ثبت‌شده"} testId="kpi-cliches" />
         <PlainKpi label="کدهای تکراری در منبع" value={countText(c?.duplicate_codes, counts.isError)} note="یک کد با بیش از یک ردیف" tone={c && c.duplicate_codes > 0 ? "critical" : undefined} testId="kpi-dup" />
         <PlainKpi label="مغایرت باز" value={countText(c?.open_conflicts, counts.isError)} note="منتظر تصمیم مسئول" tone={c && c.open_conflicts > 0 ? "critical" : undefined} testId="kpi-conflicts" />
         <PlainKpi label="بدون شمارش فیزیکی" value={countText(c?.without_physical_count, counts.isError)} note="نسخه فیزیکی ثبت نشده" testId="kpi-no-physical" />
