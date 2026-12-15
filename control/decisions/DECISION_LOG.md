@@ -387,3 +387,13 @@ Draft: `docs/security/PERMISSION_MATRIX_DRAFT.md` §9. Employer answers (chat, t
 - Option B: all phases PHASE_04..PHASE_12 (including PHASE_10 Cost/HR/BI and PHASE_11 AI) are built before the pilot (PHASE_13). Target: pilot by end of Dey 1405.
 - Work on the project runs 24 hours a day without stopping; the orchestrator chains steps and only stops at Gates, P0 blockers or employer tests.
 - **Decided by:** بسام ربیهاوی (کارفرما), in chat.
+
+## 2026-12-15 — DEC-062 amendment (engineering roles read documents and products)
+- `engineering_officer` and `engineering_approver` get **read-only** `platform.document.read` and `identity.product.read`. No write, approve or release cell is added. Found by the 03.5 E2E run: the die/cliche/package pages need these reads for the approved roles alone.
+- Applied by a new migration (reviewed migrations are not edited).
+- **Decided by:** بسام ربیهاوی (کارفرما), in chat («بله، فقط خواندن»).
+
+## 2026-12-15 — DEC-061 exception (page 08 at 390 px)
+- Page 08 (dies list) at 390 px is accepted at 90.0% instead of >=95%. Reason: the approved phone mockup of page 08 is the desktop layout overflowing the phone screen, so the structure crops cannot match a real phone layout. Presence, layout and style sub-scores are 100%.
+- All other PHASE_03 page-widths stay >=95%. The item goes to `control/UI_POLISH_BACKLOG.md` and is re-measured and fixed before the PHASE_03 Gate packet.
+- **Decided by:** بسام ربیهاوی (کارفرما), in chat («استثنا قبول»).

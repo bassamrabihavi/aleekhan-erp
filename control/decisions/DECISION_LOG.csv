@@ -63,3 +63,5 @@ DEC-064,APPROVED,بسام ربیهاوی,2026-12-07,"Option A: minimal toolroom 
 DEC-063,REJECTED,بسام ربیهاوی,2026-12-07,Option A: no tooling-only partial release; PHASE_03 packages go up to APPROVED; release locked with 'در دست ساخت — فاز ۴' until BOM/OPC exist
 DEC-062,APPROVED,بسام ربیهاوی,2026-12-08,"Amendment (REV-0322): owner/admin holds no cell for commercial.cliche_artwork.approve or engineering.package.release; role must be assigned explicitly (DEC-003); matrix 0033 unchanged"
 DEC-008,APPROVED,بسام ربیهاوی,2026-12-08,"Amendment (REV-0335): re-issue for a die whose reserved code was cancelled is allowed only by explicit engineering_approver action with reason, audited; never automatic"
+DEC-062,APPROVED,بسام ربیهاوی,2026-12-15,"Amendment: engineering_officer and engineering_approver get read-only platform.document.read and identity.product.read (new migration); no write/approve cell added"
+DEC-061,APPROVED,بسام ربیهاوی,2026-12-15,"Exception: page 08 at 390 px accepted at 90.0% (mockup is desktop layout overflowing phone); listed in UI polish backlog, re-measured before PHASE_03 Gate"
