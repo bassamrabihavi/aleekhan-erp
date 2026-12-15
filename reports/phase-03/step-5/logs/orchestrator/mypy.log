@@ -1,0 +1,3 @@
+# commit 40db586, machine work-windows, mypy strict (pyproject)
+Success: no issues found in 302 source files
+MYPY_EXIT=0

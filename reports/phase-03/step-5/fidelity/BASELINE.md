@@ -1,7 +1,7 @@
 # PHASE_02 UI fidelity baseline (DEC-061)
 
 Measured by `frontend/e2e/fidelity/fidelity.spec.ts` (method: `frontend/e2e/fidelity/README.md`).
-Commit `e21f67097e63` · 2026-12-15 · browser channel msedge · threshold 95.0% at every width.
+Commit `40db586cc947` · 2026-12-15 · browser channel msedge · threshold 95.0% at every width.
 
 Score per width = 0.3 × presence + 0.25 × layout (IoU ≥ 0.5) + 0.2 × form checks + 0.1 × structure (blurred SSIM) + 0.15 × style. Colours are checked against the approved brand tokens, not the mockup colours.
 Each extra (non-mockup) section above or between the mockup regions (`extra_above`) removes 5.0% of the total from the layout part (DEC-061 amendment).
@@ -10,13 +10,13 @@ Each extra (non-mockup) section above or between the mockup regions (`extra_abov
 |---|---|---|---|---|---|---|
 | 01 مرکز کنترل سریال — نمای خلاصه (hand spec) | 95.9% | 95.9% | 96.0% | 95.8% | 95.8% | yes |
 | 02 مرکز کنترل سریال — تب سفارش (hand spec) | 96.3% | 96.1% | 95.7% | 96.0% | 95.7% | yes |
-| 04 ردیابی محصولات و استایل‌ها | 96.3% | 96.5% | 95.2% | 96.1% | 95.2% | yes |
+| 04 ردیابی محصولات و استایل‌ها | 96.4% | 96.5% | 95.2% | 96.1% | 95.2% | yes |
 | 29 ثبت سفارش و کدگذاری | 97.9% | 98.3% | 97.9% | 97.8% | 97.8% | yes |
 | 33 تغییرات سفارش | 97.5% | 95.5% | 98.4% | 97.9% | 95.5% | yes |
 | 07 استخراج و شناسایی تیغه از DXF | 97.5% | 97.2% | 96.7% | 96.1% | 96.1% | yes |
 | 08 بانک تیغه‌ها و کدگذاری راهکاران | 97.0% | 96.8% | 95.9% | 90.0% | 90.0% | no |
 | 09 پرونده فنی و سوابق تیغه | 95.9% | 95.5% | 96.2% | 95.5% | 95.5% | yes |
-| 10 درخواست ساخت و پیگیری تأمین تیغه | 96.1% | 95.6% | 96.0% | 95.9% | 95.6% | yes |
+| 10 درخواست ساخت و پیگیری تأمین تیغه | 96.1% | 95.6% | 95.9% | 95.9% | 95.6% | yes |
 | 11 بانک کلیشه‌ها و کنترل مشخصات | 97.1% | 96.8% | 96.0% | 97.0% | 96.0% | yes |
 | 12 پرونده فنی و گردش تأیید کلیشه | 96.4% | 96.1% | 96.1% | 95.4% | 95.4% | yes |
 | 13 مدیریت مقر و جیگ (hand spec) | 95.9% | 95.5% | 95.6% | 95.3% | 95.3% | yes |
@@ -27,9 +27,9 @@ Each extra (non-mockup) section above or between the mockup regions (`extra_abov
 
 | Width | score | presence | layout | in place | extra_above | form checks | structure | style |
 |---|---|---|---|---|---|---|---|---|
-| 1440 | 95.9% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 59.3% | 100.0% |
-| 1180 | 95.9% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 59.3% | 100.0% |
-| 768 | 96.0% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 59.6% | 100.0% |
+| 1440 | 95.9% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 59.1% | 100.0% |
+| 1180 | 95.9% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 59.2% | 100.0% |
+| 768 | 96.0% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 59.5% | 100.0% |
 | 390 | 95.8% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 57.9% | 100.0% |
 
 To-do for the restyle (regions at 1440; widths where a region differs are listed after it):
@@ -52,9 +52,9 @@ To-do for the restyle (regions at 1440; widths where a region differs are listed
 
 Form failures per width (region: failed checks; ssim when below full):
 
-- 1440: side-menu: form ok; ssim 0.52 · topbar: form ok; ssim 0.50 · topbar-search: form ok; ssim 0.57 · topbar-date: form ok; ssim 0.07 · topbar-user: form ok; ssim 0.48 · serial-header: form ok; ssim 0.53 · header-actions: form ok; ssim 0.43 · date-cards: form ok; ssim 0.24 · stage-flow: form ok; ssim 0.24 · tabs: form ok; ssim 0.44 · side-panel: form ok; ssim 0.25 · summary-cards: form ok; ssim 0.11 · events: form ok; ssim 0.26
-- 1180: side-menu: form ok; ssim 0.53 · topbar: form ok; ssim 0.54 · topbar-search: form ok; ssim 0.36 · topbar-date: form ok; ssim 0.15 · topbar-user: form ok; ssim 0.51 · serial-header: form ok; ssim 0.54 · header-actions: form ok; ssim 0.43 · date-cards: form ok; ssim 0.22 · stage-flow: form ok; ssim 0.26 · tabs: form ok; ssim 0.45 · side-panel: form ok; ssim 0.25 · summary-cards: form ok; ssim 0.10 · events: form ok; ssim 0.27
-- 768: serial-header: form ok; ssim 0.42 · stage-flow: form ok; ssim 0.48 · side-panel: form ok; ssim 0.28 · summary-cards: form ok; ssim 0.14 · active-problems: form ok; ssim 0.47
+- 1440: side-menu: form ok; ssim 0.52 · topbar: form ok; ssim 0.50 · topbar-search: form ok; ssim 0.57 · topbar-date: form ok; ssim 0.07 · topbar-user: form ok; ssim 0.48 · serial-header: form ok; ssim 0.52 · header-actions: form ok; ssim 0.43 · date-cards: form ok; ssim 0.24 · stage-flow: form ok; ssim 0.24 · tabs: form ok; ssim 0.44 · side-panel: form ok; ssim 0.25 · summary-cards: form ok; ssim 0.11 · events: form ok; ssim 0.25
+- 1180: side-menu: form ok; ssim 0.53 · topbar: form ok; ssim 0.54 · topbar-search: form ok; ssim 0.36 · topbar-date: form ok; ssim 0.15 · topbar-user: form ok; ssim 0.51 · serial-header: form ok; ssim 0.54 · header-actions: form ok; ssim 0.43 · date-cards: form ok; ssim 0.22 · stage-flow: form ok; ssim 0.26 · tabs: form ok; ssim 0.45 · side-panel: form ok; ssim 0.25 · summary-cards: form ok; ssim 0.10 · events: form ok; ssim 0.26
+- 768: serial-header: form ok; ssim 0.41 · stage-flow: form ok; ssim 0.48 · side-panel: form ok; ssim 0.28 · summary-cards: form ok; ssim 0.14 · active-problems: form ok; ssim 0.47
 - 390: serial-header: form ok; ssim 0.32 · stage-flow: form ok; ssim 0.52 · side-panel: form ok; ssim 0.49 · summary-cards: form ok; ssim -0.02 · active-problems: form ok; ssim 0.40
 
 Style checks at 1440: side-menu-icons ok (menu visible, 20 icons); panel-radius ok (built 10px vs mockup 10px (±4)); panel-border ok (5/5 built panels with border or shadow); font-family ok (Vazirmatn (approved token)); heading-size ok (built 26px vs mockup 26px (±25%)); content-padding ok (built 20px vs mockup 16px (±8)); brand-colours ok (page bg = --color-bg, primary button = --color-primary)
@@ -65,7 +65,7 @@ Style checks at 1440: side-menu-icons ok (menu visible, 20 icons); panel-radius 
 |---|---|---|---|---|---|---|---|---|
 | 1440 | 96.3% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 62.7% | 100.0% |
 | 1180 | 96.1% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 60.8% | 100.0% |
-| 768 | 95.7% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 57.1% | 100.0% |
+| 768 | 95.7% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 57.0% | 100.0% |
 | 390 | 96.0% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 59.7% | 100.0% |
 
 To-do for the restyle (regions at 1440; widths where a region differs are listed after it):
@@ -89,7 +89,7 @@ Form failures per width (region: failed checks; ssim when below full):
 
 - 1440: side-menu: form ok; ssim 0.55 · topbar: form ok; ssim 0.50 · topbar-search: form ok; ssim 0.57 · topbar-date: form ok; ssim 0.07 · topbar-user: form ok; ssim 0.48 · serial-header: form ok; ssim 0.52 · header-actions: form ok; ssim 0.43 · date-cards: form ok; ssim 0.24 · stage-flow: form ok; ssim 0.26 · tabs: form ok; ssim 0.44 · side-panel: form ok; ssim 0.27 · order-tab: form ok; ssim 0.20
 - 1180: side-menu: form ok; ssim 0.52 · topbar: form ok; ssim 0.54 · topbar-search: form ok; ssim 0.36 · topbar-date: form ok; ssim 0.15 · topbar-user: form ok; ssim 0.51 · serial-header: form ok; ssim 0.50 · header-actions: form ok; ssim 0.43 · date-cards: form ok; ssim 0.22 · stage-flow: form ok; ssim 0.22 · tabs: form ok; ssim 0.42 · side-panel: form ok; ssim 0.27 · order-tab: form ok; ssim 0.22
-- 768: serial-header: form ok; ssim 0.42 · stage-flow: form ok; ssim 0.48 · side-panel: form ok; ssim 0.29 · order-tab: form ok; ssim 0.19
+- 768: serial-header: form ok; ssim 0.41 · stage-flow: form ok; ssim 0.48 · side-panel: form ok; ssim 0.29 · order-tab: form ok; ssim 0.19
 - 390: serial-header: form ok; ssim 0.32 · stage-flow: form ok; ssim 0.52 · side-panel: form ok; ssim 0.49 · order-tab: form ok; ssim 0.09
 
 Style checks at 1440: side-menu-icons ok (menu visible, 20 icons); panel-radius ok (built 10px vs mockup 10px (±4)); panel-border ok (4/4 built panels with border or shadow); font-family ok (Vazirmatn (approved token)); heading-size ok (built 26px vs mockup 26px (±25%)); content-padding ok (built 20px vs mockup 16px (±8)); brand-colours ok (page bg = --color-bg, primary button = --color-primary)
@@ -98,10 +98,10 @@ Style checks at 1440: side-menu-icons ok (menu visible, 20 icons); panel-radius 
 
 | Width | score | presence | layout | in place | extra_above | form checks | structure | style |
 |---|---|---|---|---|---|---|---|---|
-| 1440 | 96.3% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 63.5% | 100.0% |
+| 1440 | 96.4% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 63.5% | 100.0% |
 | 1180 | 96.5% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 64.8% | 100.0% |
-| 768 | 95.2% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 51.9% | 100.0% |
-| 390 | 96.1% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 61.2% | 100.0% |
+| 768 | 95.2% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 52.0% | 100.0% |
+| 390 | 96.1% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 61.1% | 100.0% |
 
 Extra sections below all mockup regions at 1440 (free): `section.panel[style-detail] «استایل 0001 · استایل ساختگی (محیط آزمایشی — داده ساختگی)»`, `div.split «محصولات»`
 Extra sections below all mockup regions at 1180 (free): `section.panel[style-detail] «استایل 0001 · استایل ساختگی (محیط آزمایشی — داده ساختگی)»`, `div.split «محصولات»`
@@ -202,7 +202,7 @@ Form failures per width (region: failed checks; ssim when below full):
 - 1440: topbar: form ok; ssim 0.44 · topbar-date: form ok; ssim 0.11 · page-header: form ok; ssim 0.27 · kpis: form ok; ssim 0.09 · change-list: form ok; ssim 0.58 · change-compare: form ok; ssim 0.47
 - 1180: topbar: form ok; ssim 0.50 · page-header: form ok; ssim 0.18 · kpis: form ok; ssim 0.14 · change-list: form ok; ssim 0.58 · change-compare: form ok; ssim 0.40
 - 768: topbar-search: form ok; ssim 0.56 · page-header: form ok; ssim 0.25 · kpis: form ok; ssim 0.28 · change-list: form ok; ssim 0.45 · change-compare: form ok; ssim 0.54 · revision-effectivity: form ok; ssim 0.56
-- 390: topbar: form ok; ssim 0.58 · page-header: form ok; ssim 0.28 · kpis: form ok; ssim 0.33 · change-list: form ok; ssim 0.23 · change-compare: form ok; ssim 0.44 · revision-effectivity: form ok; ssim 0.47
+- 390: topbar: form ok; ssim 0.58 · page-header: form ok; ssim 0.28 · kpis: form ok; ssim 0.33 · change-list: form ok; ssim 0.22 · change-compare: form ok; ssim 0.44 · revision-effectivity: form ok; ssim 0.47
 
 Style checks at 1440: side-menu-icons ok (menu visible, 20 icons); panel-radius ok (built 13px vs mockup 13px (±4)); panel-border ok (4/4 built panels with border or shadow); font-family ok (Vazirmatn (approved token)); heading-size ok (built 23px vs mockup 23px (±25%)); content-padding ok (built 20px vs mockup 20px (±8)); brand-colours ok (page bg = --color-bg, primary button = --color-primary)
 
@@ -212,8 +212,8 @@ Style checks at 1440: side-menu-icons ok (menu visible, 20 icons); panel-radius 
 |---|---|---|---|---|---|---|---|---|
 | 1440 | 97.5% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 75.3% | 100.0% |
 | 1180 | 97.2% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 71.9% | 100.0% |
-| 768 | 96.7% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 67.1% | 100.0% |
-| 390 | 96.1% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 60.7% | 100.0% |
+| 768 | 96.7% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 67.2% | 100.0% |
+| 390 | 96.1% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 60.6% | 100.0% |
 
 To-do for the restyle (regions at 1440; widths where a region differs are listed after it):
 
@@ -236,7 +236,7 @@ To-do for the restyle (regions at 1440; widths where a region differs are listed
 Form failures per width (region: failed checks; ssim when below full):
 
 - 1440: page-header: form ok; ssim 0.57 · header-actions: form ok; ssim 0.58 · page-tabs: form ok; ssim 0.30 · kpis: form ok; ssim -0.00 · source-settings: form ok; ssim 0.26 · geometry-preview: form ok; ssim 0.10 · run-warnings: form ok; ssim 0.46
-- 1180: page-header: form ok; ssim 0.57 · header-actions: form ok; ssim 0.57 · page-tabs: form ok; ssim 0.20 · kpis: form ok; ssim 0.07 · source-settings: form ok; ssim 0.32 · geometry-preview: form ok; ssim 0.03 · candidates: form ok; ssim 0.57 · control-steps: form ok; ssim 0.52 · run-warnings: form ok; ssim 0.35
+- 1180: page-header: form ok; ssim 0.57 · header-actions: form ok; ssim 0.57 · page-tabs: form ok; ssim 0.20 · kpis: form ok; ssim 0.07 · source-settings: form ok; ssim 0.32 · geometry-preview: form ok; ssim 0.03 · candidates: form ok; ssim 0.57 · control-steps: form ok; ssim 0.52 · run-warnings: form ok; ssim 0.36
 - 768: topbar: form ok; ssim 0.56 · page-header: form ok; ssim 0.51 · header-actions: form ok; ssim 0.57 · page-tabs: form ok; ssim 0.50 · kpis: form ok; ssim -0.03 · source-settings: form ok; ssim 0.24 · geometry-preview: form ok; ssim 0.24 · candidates: form ok; ssim 0.09 · control-steps: form ok; ssim 0.58 · run-warnings: form ok; ssim 0.14
 - 390: topbar: form ok; ssim 0.51 · page-header: form ok; ssim 0.55 · header-actions: form ok; ssim 0.56 · page-tabs: form ok; ssim 0.39 · kpis: form ok; ssim 0.08 · source-settings: form ok; ssim 0.30 · geometry-preview: form ok; ssim 0.19 · candidates: form ok; ssim 0.00 · control-steps: form ok; ssim 0.45 · run-warnings: form ok; ssim 0.12
 
@@ -318,9 +318,9 @@ Style checks at 1440: side-menu-icons ok (menu visible, 20 icons); panel-radius 
 | Width | score | presence | layout | in place | extra_above | form checks | structure | style |
 |---|---|---|---|---|---|---|---|---|
 | 1440 | 96.1% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 60.8% | 100.0% |
-| 1180 | 95.6% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 56.4% | 100.0% |
-| 768 | 96.0% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 59.5% | 100.0% |
-| 390 | 95.9% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 59.1% | 100.0% |
+| 1180 | 95.6% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 56.3% | 100.0% |
+| 768 | 95.9% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 59.5% | 100.0% |
+| 390 | 95.9% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 59.0% | 100.0% |
 
 To-do for the restyle (regions at 1440; widths where a region differs are listed after it):
 
@@ -342,10 +342,10 @@ To-do for the restyle (regions at 1440; widths where a region differs are listed
 
 Form failures per width (region: failed checks; ssim when below full):
 
-- 1440: topbar: form ok; ssim 0.56 · topbar-date: form ok; ssim -0.10 · page-header: form ok; ssim 0.46 · header-actions: form ok; ssim 0.46 · kpis: form ok; ssim 0.03 · requests: form ok; ssim 0.25 · rahkaran-docs: form ok; ssim 0.12 · request-detail: form ok; ssim 0.42 · promise-history: form ok; ssim 0.05
+- 1440: topbar: form ok; ssim 0.56 · topbar-date: form ok; ssim -0.10 · page-header: form ok; ssim 0.46 · header-actions: form ok; ssim 0.46 · kpis: form ok; ssim 0.03 · requests: form ok; ssim 0.25 · rahkaran-docs: form ok; ssim 0.12 · request-detail: form ok; ssim 0.42 · promise-history: form ok; ssim 0.04
 - 1180: topbar: form ok; ssim 0.49 · topbar-date: form ok; ssim -0.10 · page-header: form ok; ssim 0.19 · header-actions: form ok; ssim 0.10 · kpis: form ok; ssim 0.10 · requests: form ok; ssim 0.30 · rahkaran-docs: form ok; ssim 0.13 · request-detail: form ok; ssim 0.46 · promise-history: form ok; ssim 0.23
 - 768: page-header: form ok; ssim 0.10 · header-actions: form ok; ssim 0.06 · kpis: form ok; ssim 0.04 · requests: form ok; ssim 0.23 · rahkaran-docs: form ok; ssim 0.13 · request-detail: form ok; ssim 0.55 · promise-history: form ok; ssim 0.18
-- 390: topbar: form ok; ssim 0.39 · kpis: form ok; ssim 0.06 · stage-flow: form ok; ssim 0.27 · requests: form ok; ssim 0.18 · rahkaran-docs: form ok; ssim 0.25 · request-detail: form ok; ssim 0.53 · promise-history: form ok; ssim 0.05
+- 390: topbar: form ok; ssim 0.39 · kpis: form ok; ssim 0.06 · stage-flow: form ok; ssim 0.27 · requests: form ok; ssim 0.18 · rahkaran-docs: form ok; ssim 0.25 · request-detail: form ok; ssim 0.53 · promise-history: form ok; ssim 0.04
 
 Style checks at 1440: side-menu-icons ok (menu visible, 20 icons); panel-radius ok (built 13px vs mockup 13px (±4)); panel-border ok (6/6 built panels with border or shadow); font-family ok (Vazirmatn (approved token)); heading-size ok (built 22px vs mockup 22px (±25%)); content-padding ok (built 26px vs mockup 26px (±8)); brand-colours ok (page bg = --color-bg, primary button = --color-primary)
 
@@ -424,7 +424,7 @@ Style checks at 1440: side-menu-icons ok (menu visible, 20 icons); panel-radius 
 | 1440 | 95.9% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 59.2% | 100.0% |
 | 1180 | 95.5% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 54.7% | 100.0% |
 | 768 | 95.6% | 99.8% | 100.0% | 100.0% | 0 | 100.0% | 56.6% | 100.0% |
-| 390 | 95.3% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 53.2% | 100.0% |
+| 390 | 95.3% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 53.1% | 100.0% |
 
 To-do for the restyle (regions at 1440; widths where a region differs are listed after it):
 
@@ -461,7 +461,7 @@ Style checks at 1440: side-menu-icons ok (menu visible, 20 icons); panel-radius 
 |---|---|---|---|---|---|---|---|---|
 | 1440 | 96.9% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 69.0% | 100.0% |
 | 1180 | 96.3% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 63.3% | 100.0% |
-| 768 | 95.7% | 99.8% | 100.0% | 100.0% | 0 | 100.0% | 57.7% | 100.0% |
+| 768 | 95.7% | 99.8% | 100.0% | 100.0% | 0 | 100.0% | 57.6% | 100.0% |
 | 390 | 95.5% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 54.9% | 100.0% |
 
 To-do for the restyle (regions at 1440; widths where a region differs are listed after it):
@@ -488,7 +488,7 @@ Form failures per width (region: failed checks; ssim when below full):
 
 - 1440: side-menu: form ok; ssim 0.51 · topbar: form ok; ssim 0.29 · topbar-search: form ok; ssim 0.07 · topbar-date: form ok; ssim 0.21 · topbar-user: form ok; ssim 0.51 · page-header: form ok; ssim 0.54 · kpis: form ok; ssim 0.15 · filters: form ok; ssim 0.56 · qa-gate: form ok; ssim 0.39 · visual: form ok; ssim 0.39 · table: form ok; ssim 0.30 · process: form ok; ssim 0.51
 - 1180: side-menu: form ok; ssim 0.51 · topbar: form ok; ssim 0.31 · topbar-search: form ok; ssim -0.01 · topbar-date: form ok; ssim 0.32 · topbar-user: form ok; ssim 0.46 · page-header: form ok; ssim 0.46 · header-actions: form ok; ssim 0.46 · kpis: form ok; ssim 0.17 · filters: form ok; ssim 0.45 · qa-gate: form ok; ssim 0.27 · visual: form ok; ssim 0.38 · table: form ok; ssim 0.33 · tasks: form ok; ssim 0.50 · process: form ok; ssim 0.47
-- 768: topbar: form ok; ssim 0.32 · topbar-search: form ok; ssim -0.00 · topbar-user: form ok; ssim 0.53 · page-header: form ok; ssim 0.42 · header-actions: form ok; ssim 0.02 · page-chips: form ok; ssim 0.42 · kpis: form ok; ssim 0.47 · filters: form ok; ssim 0.29 · qa-gate: form ok; ssim 0.47 · visual: form ok; ssim 0.23 · table: form ok; ssim 0.39 · tasks: form ok; ssim 0.57 · process: form ok; ssim 0.36
+- 768: topbar: form ok; ssim 0.31 · topbar-search: form ok; ssim -0.00 · topbar-user: form ok; ssim 0.53 · page-header: form ok; ssim 0.42 · header-actions: form ok; ssim 0.02 · page-chips: form ok; ssim 0.42 · kpis: form ok; ssim 0.47 · filters: form ok; ssim 0.29 · qa-gate: form ok; ssim 0.47 · visual: form ok; ssim 0.23 · table: form ok; ssim 0.39 · tasks: form ok; ssim 0.57 · process: form ok; ssim 0.36
 - 390: topbar: form ok; ssim 0.36 · topbar-search: form ok; ssim 0.03 · topbar-user: form ok; ssim 0.51 · page-header: form ok; ssim 0.46 · header-actions: form ok; ssim 0.22 · page-chips: form ok; ssim 0.32 · kpis: form ok; ssim 0.37 · filters: form ok; ssim 0.42 · qa-gate: form ok; ssim 0.39 · visual: form ok; ssim 0.31 · table: form ok; ssim 0.30 · tasks: form ok; ssim 0.12 · process: form ok; ssim 0.47
 
 Style checks at 1440: side-menu-icons ok (menu visible, 20 icons); panel-radius ok (built 12px vs mockup 12px (±4)); panel-border ok (7/7 built panels with border or shadow); font-family ok (Vazirmatn (approved token)); heading-size ok (built 20px vs mockup 24px (±25%)); content-padding ok (built 24px vs mockup 24px (±8)); brand-colours ok (page bg = --color-bg, primary button = --color-primary)

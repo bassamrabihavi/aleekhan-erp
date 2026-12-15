@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_03",
   "step": "03.5",
-  "commit_sha": "0b438ba",
+  "commit_sha": "40db586",
   "status": "COMPLETE",
   "scope": [
     "pages 7-14 and 17 over the 03.4 API: Farsi RTL, responsive 1440/1180/768/390, honest unavailable/locked states (DEC-063)",
@@ -15,39 +15,55 @@
     "b467785, e03be5d fidelity harness; 2e730b5, c2d9afc re-freeze; fa01219 revert aab27fe",
     "9c0f802 employer decisions 2026-12-15",
     "e21f670 migration 0036 + tests + matrix doc + E2E seed",
-    "0b438ba privacy grants test allows exactly the 0036 in-scope grant"
+    "0b438ba privacy grants test allows exactly the 0036 in-scope grant",
+    "c10988f, edd579e, 40db586 REV-0344 list and picker paging + regression test (rework R1); 8690b80 REV-0345; REV-0346 orchestrator mypy/makemigrations logs"
   ],
   "migrations": [
     "0036_dec062_engineering_read_rights"
   ],
   "test_evidence": [
     {
-      "command": "pytest -q (full backend, orchestrator, private dir unset)",
+      "command": "pytest -q (full backend on 40db586, private dir unset): 4607 passed, 5 skipped, 0 failed",
       "outcome": "PASS",
       "log_path": "reports/phase-03/step-5/logs/orchestrator/pytest_full.log"
     },
     {
-      "command": "ruff check; ruff format --check",
+      "command": "pytest platform_core/tests/test_phase03_golden_harness.py (private sources set, path not logged): 3 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-5/logs/orchestrator/pytest_golden_p03.log"
+    },
+    {
+      "command": "ruff check; ruff format --check (40db586)",
       "outcome": "PASS",
       "log_path": "reports/phase-03/step-5/logs/orchestrator/ruff.log"
     },
     {
-      "command": "scripts/db_roundtrip.sh (up, zero, up, schema diff) incl. 0036",
+      "command": "mypy . (strict, 40db586) - REV-0346",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-5/logs/orchestrator/mypy.log"
+    },
+    {
+      "command": "manage.py makemigrations --check --dry-run (40db586) - REV-0346",
+      "outcome": "PASS",
+      "log_path": "reports/phase-03/step-5/logs/orchestrator/makemigrations.log"
+    },
+    {
+      "command": "scripts/db_roundtrip.sh (up, zero, up, schema diff) incl. 0036 (R0; rework adds no migration)",
       "outcome": "PASS",
       "log_path": "reports/phase-03/step-5/logs/orchestrator/roundtrip.log"
     },
     {
-      "command": "npm run lint; tsc --noEmit (app, e2e); vitest run",
+      "command": "npm run lint; typecheck; vitest run (40db586): 116/116 incl. phase03.paging.test.tsx (REV-0344 regression)",
       "outcome": "PASS",
       "log_path": "reports/phase-03/step-5/logs/orchestrator/frontend_checks.log"
     },
     {
-      "command": "npm run e2e (fresh test_ DB, msedge): 40 passed + backend-down 1 passed",
+      "command": "npm run e2e (40db586, fresh test_ DB, msedge): 40 passed + backend-down 1 passed",
       "outcome": "PASS",
       "log_path": "reports/phase-03/step-5/logs/orchestrator/e2e.log"
     },
     {
-      "command": "FIDELITY_ENFORCE=1 npm run fidelity: 55/56 page-widths >=95%; page 08@390 = 90.0% accepted by employer exception DEC-061 2026-12-15 (UIP-005), so PASS under the amended rule",
+      "command": "FIDELITY_ENFORCE=1 npm run fidelity (40db586): 55/56 page-widths >=95%; page 08@390 = 90.0% accepted by employer exception DEC-061 2026-12-15 (UIP-005), so PASS under the amended rule",
       "outcome": "PASS",
       "log_path": "reports/phase-03/step-5/logs/orchestrator/fidelity.log"
     }

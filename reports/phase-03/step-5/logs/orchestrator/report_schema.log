@@ -1,0 +1,1 @@
+jsonschema.validate(REPORT.json, handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json): VALID
