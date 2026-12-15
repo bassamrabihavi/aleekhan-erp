@@ -5,7 +5,7 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_03 تیغه، کلیشه، مقر، لیویس و بسته فنی (فعال)
-- **گام جاری:** 03.5 UI (در حال انجام)
+- **گام جاری:** 03.5 UI (در ممیزی)
 - **پیشرفت:** 28/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
 - **تصمیم P0 باز (کل پروژه):** 13
@@ -110,6 +110,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-15T12:40:06+00:00` step phase=PHASE_03 step=03.5 state=IN_REVIEW note=rework R1: REV-0344/0345/0346; evidence 9da5eb5 commit=40db586
 - `2026-12-15T10:40:50+00:00` step phase=PHASE_03 step=03.5 state=IN_PROGRESS
 - `2026-12-15T10:40:43+00:00` step phase=PHASE_03 step=03.5 state=REWORK
 - `2026-12-15T09:22:45+00:00` step phase=PHASE_03 step=03.5 state=IN_REVIEW commit=ee80e99
@@ -124,4 +125,3 @@ flowchart LR
 - `2026-12-08T07:11:15+00:00` step phase=PHASE_03 step=03.3 state=IN_REVIEW commit=d33fb26
 - `2026-12-08T03:54:47+00:00` step phase=PHASE_03 step=03.3 state=IN_PROGRESS
 - `2026-12-07T19:48:26+00:00` step phase=PHASE_03 step=03.2 state=PASS
-- `2026-12-07T19:35:29+00:00` step phase=PHASE_03 step=03.2 state=IN_REVIEW commit=ab40ec3
