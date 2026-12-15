@@ -723,6 +723,17 @@ class DieCodeRuleRevision(AuditColumns):
     golden_total = models.IntegerField(db_default=0)  # formula-built tracker codes checked (server only)
     golden_matched = models.IntegerField(db_default=0)
     golden_checked_at = models.DateTimeField(null=True, blank=True)
+    # 03.6 (REV-0334): the golden run is recorded ONLY by the server-side tracker reader from an APPLIED
+    # import batch of ``legacy_die_tracker_xlsx``; the batch hash must equal ``source_workbook_sha256``
+    # (activation CHECK). ``golden_formula_rows`` = every formula row with a product;
+    # ``golden_invalid_code_rows`` = formula rows whose cell is not a 14-digit code (not a code, counted,
+    # never checked); ``golden_skipped`` = formula-built codes that could not be checked (no T in this
+    # revision, unknown material, no name).
+    golden_batch = _fk("platform_core.ImportBatch", null=True)
+    golden_source_sha256 = models.CharField(max_length=64, null=True, blank=True)
+    golden_formula_rows = models.IntegerField(db_default=0)
+    golden_invalid_code_rows = models.IntegerField(db_default=0)
+    golden_skipped = models.IntegerField(db_default=0)
     status = models.CharField(
         max_length=8, choices=DieCodeRuleStatus.choices, db_default=DieCodeRuleStatus.DRAFT
     )
@@ -778,10 +789,34 @@ class DieCodeRuleRevision(AuditColumns):
                         golden_checked_at__isnull=False,
                         golden_total__gt=0,
                         golden_matched=F("golden_total"),
+                        golden_skipped=0,
+                        golden_batch__isnull=False,
+                        golden_source_sha256__isnull=False,
+                        golden_source_sha256=F("source_workbook_sha256"),
                     )
                     & ~Q(activated_by=F("created_by"))
                 ),
                 name="ck_engineering_die_rule_activation",
+            ),
+            # 03.6 (REV-0334): a golden run names its tracker batch and that batch's hash together
+            CheckConstraint(
+                condition=Q(golden_batch__isnull=True, golden_source_sha256__isnull=True)
+                | Q(
+                    golden_batch__isnull=False,
+                    golden_source_sha256__isnull=False,
+                    golden_source_sha256__regex=SHA256_PATTERN,
+                    golden_checked_at__isnull=False,
+                ),
+                name="ck_engineering_die_rule_golden_source",
+            ),
+            CheckConstraint(
+                condition=Q(
+                    golden_formula_rows__gte=0,
+                    golden_invalid_code_rows__gte=0,
+                    golden_skipped__gte=0,
+                    golden_invalid_code_rows__lte=F("golden_formula_rows"),
+                ),
+                name="ck_engineering_die_rule_golden_counts",
             ),
             CheckConstraint(
                 condition=~Q(status="RETIRED") | Q(retired_at__isnull=False),
@@ -791,6 +826,7 @@ class DieCodeRuleRevision(AuditColumns):
         ]
         indexes = [
             models.Index(fields=["activated_by"], name="ix_edcr_activated_by"),
+            models.Index(fields=["golden_batch"], name="ix_edcr_golden_batch"),
             *_audit_indexes("edcr"),
         ]
 
@@ -1047,6 +1083,17 @@ class DieTrackerEntry(SourceProvenance, AuditColumns):
     aleekhan_description = models.TextField(blank=True, db_default="")
     rahkaran_description = models.TextField(blank=True, db_default="")
     is_duplicate_code = models.BooleanField(db_default=False)
+    # 03.6 (REV-0336): the code register (Sheet3) as the live formula reads it, stored by the server-side
+    # tracker reader: source row order, formula-built flag (the row carries the live ``M`` formula, else a
+    # static legacy row) and the occurrence keys (4-digit product number text, WOOD / METAL, the die name
+    # keyed
+    # like Excel COUNTIFS, ``diecode.excel_name_key``). NULL on rows of the other sheets and on rows without
+    # the value. The die-code sequence replays these rows in ``source_row_no`` order.
+    source_row_no = models.IntegerField(null=True, blank=True)
+    formula_built = models.BooleanField(null=True, blank=True)
+    register_product_no = models.CharField(max_length=4, null=True, blank=True)
+    register_material = models.CharField(max_length=8, choices=DieMaterial.choices, null=True, blank=True)
+    register_name_key = models.CharField(max_length=255, null=True, blank=True)
 
     class Meta:
         db_table = "engineering_die_tracker_entry"
@@ -1089,6 +1136,29 @@ class DieTrackerEntry(SourceProvenance, AuditColumns):
                 | in_values("legacy_exception_reason", LegacyExceptionReason.values),
                 name="ck_engineering_tracker_exception_reason",
             ),
+            CheckConstraint(
+                condition=Q(source_row_no__isnull=True) | Q(source_row_no__gte=1),
+                name="ck_engineering_tracker_row_no_pos",
+            ),
+            CheckConstraint(
+                condition=Q(
+                    formula_built__isnull=True,
+                    register_product_no__isnull=True,
+                    register_material__isnull=True,
+                    register_name_key__isnull=True,
+                )
+                | Q(source_kind="CODE_REGISTER", source_row_no__isnull=False, formula_built__isnull=False),
+                name="ck_engineering_tracker_register_keys",
+            ),
+            CheckConstraint(
+                condition=Q(register_product_no__isnull=True) | Q(register_product_no__regex=FOUR_DIGITS),
+                name="ck_engineering_tracker_register_product",
+            ),
+            CheckConstraint(
+                condition=Q(register_material__isnull=True)
+                | in_values("register_material", DieMaterial.values),
+                name="ck_engineering_tracker_register_material",
+            ),
             *provenance_constraints("engineering_tracker"),
             _row_version("engineering_tracker"),
         ]
@@ -1096,6 +1166,9 @@ class DieTrackerEntry(SourceProvenance, AuditColumns):
             models.Index(fields=["code_namespace", "die_code"], name="ix_edte_code"),  # non-unique (C-81)
             models.Index(fields=["source_kind", "code_validation"], name="ix_edte_kind"),
             models.Index(fields=["import_batch"], name="ix_edte_prov_batch"),
+            models.Index(
+                fields=["import_batch", "register_product_no", "source_row_no"], name="ix_edte_register"
+            ),
             *_audit_indexes("edte"),
         ]
 

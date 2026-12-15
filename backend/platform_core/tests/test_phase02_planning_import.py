@@ -510,7 +510,12 @@ def test_other_sources_stay_rule_not_approved() -> None:
         assert exc.value.decision_id == decision
         b.refresh_from_db()
         assert b.status == BatchStatus.VALIDATED
-    assert set(im.SOURCE_APPLY_POLICIES) == {"planning_catalogue_xlsm"}
+    # 03.6 registered the two engineering legacy sources (DEC-007 / DEC-009); the others stay blocked
+    assert set(im.SOURCE_APPLY_POLICIES) == {
+        "planning_catalogue_xlsm",
+        "legacy_die_tracker_xlsx",
+        "legacy_cliche_xlsx",
+    }
 
 
 # ------------------------------------------------------------------------------------------ serial guard

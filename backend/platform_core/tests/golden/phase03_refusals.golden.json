@@ -157,6 +157,14 @@
       "code": "STATE_TRANSITION_NOT_ALLOWED",
       "decision": null
     },
+    "GOLDEN_SOURCE_MISMATCH": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "GOLDEN_BATCH_NOT_APPLIED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
     "CLICHE_CODE_CONFLICT": {
       "code": "STATE_TRANSITION_NOT_ALLOWED",
       "decision": null

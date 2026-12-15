@@ -345,12 +345,25 @@ def test_golden_replay_follows_the_live_formula_with_legacy_rows() -> None:
         _row("a", "99990700120105"),  # reuse of the first (WOOD, a) row -> 05
         _row("a", "99990700120206", material="METAL"),  # reuse of the legacy METAL row -> 06
         _row("c", "99990700120203", material="METAL"),  # 2 firsts above -> 03
-        diecode.TrackerRow("9999", "", "0012", "WOOD", "d", "", True),  # no T: skipped, still counted
+        diecode.TrackerRow("9999", "", "0012", "WOOD", "d", "99990700120104", True),  # no T: skipped, counted
         _row("e", "99990700120105"),  # 4 firsts above -> 05, the code says 05
     ]
     r = diecode.replay(rows)
     assert (r.formula_rows, r.formula_matched, r.skipped_indexes, r.mismatch_indexes) == (6, 5, (7,), ())
     assert r.reproduces_all_checkable and not r.complete and r.summary()["checkable"] == 5
+
+
+def test_golden_formula_row_without_a_code_feeds_the_sequence_but_is_not_a_code() -> None:
+    """03.6: a formula row whose cell is not a 14-digit code (the formula built no code) is counted as
+    ``formula_invalid_code_rows``, never checked, and still takes its place in the sequence."""
+    rows = [
+        diecode.TrackerRow("9999", "07", "0012", "WOOD", "a", "99990700120101", True),
+        diecode.TrackerRow("9999", "07", "0012", "WOOD", "b", "9999", True),  # no code built: seq 02 used
+        diecode.TrackerRow("9999", "07", "0012", "WOOD", "c", "99990700120103", True),
+    ]
+    r = diecode.replay(rows)
+    assert (r.formula_rows, r.formula_codes, r.formula_matched, r.invalid_code_indexes) == (3, 2, 2, (1,))
+    assert r.complete and r.summary()["formula_invalid_code_rows"] == 1
 
 
 # ------------------------------------------------------------------------------------------ tracker rules

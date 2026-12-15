@@ -5,10 +5,14 @@ Rule revision (``engineering_die_code_rule_revision``)::
     create         -> DRAFT     engineering.die_code.issue; prefix + seq scope + product type -> T table
     (server
                                 data, never in Git)
-    golden         DRAFT        the engine replays the tracker code register (formula rows) under the revision
-                                and stores formula_total / reproduced (counts only)
-    activate       DRAFT -> ACTIVE   activator != creator; golden complete (every formula code reproduced,
-                                no row skipped); the previous ACTIVE revision is RETIRED in the same
+    golden         DRAFT        03.6 (REV-0334): the engine replays the code register of an APPLIED
+                                ``legacy_die_tracker_xlsx`` import batch (server-side reader, source row
+                                order, formula flag) under the revision and stores the batch, its hash and the
+                                counts (formula rows / formula-built codes / reproduced / skipped); the batch
+                                hash must equal ``source_workbook_sha256``. No caller ever passes rows.
+    activate       DRAFT -> ACTIVE   activator != creator; golden from the server reader of the rule's
+                                workbook hash and complete (every formula-built code reproduced, none
+                                skipped; DB CHECK too); the previous ACTIVE revision is RETIRED in the same
                                 transaction
     retire         DRAFT|ACTIVE -> RETIRED
 
@@ -31,11 +35,11 @@ Without an ACTIVE revision every issue is ``RULE_NOT_APPROVED`` (DEC-008 activat
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from typing import Any, Final
 
 from django.db import connection
-from django.db.models import Q
+from django.db.models import Case, Q, When
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
@@ -177,15 +181,21 @@ def record_golden_run(
     caller: Caller,
     rule_id: uuid.UUID,
     *,
-    rows: Iterable[diecode.TrackerRow],
+    batch_id: uuid.UUID,
     expected_version: int,
     request_id: uuid.UUID | None = None,
 ) -> tuple[DieCodeRuleRevision, diecode.GoldenReplay]:
-    """Replay the code register under the DRAFT revision's scope; store total / reproduced (counts only).
+    """Replay the code register of an APPLIED tracker import batch under the DRAFT revision (counts only).
 
-    The rows come from the server-side tracker reader (never from the client); the replay is pure."""
+    03.6 (REV-0334): the rows come ONLY from the server-side tracker reader (``tracker_import``): the
+    entries of the given ``legacy_die_tracker_xlsx`` batch in source row order with their formula flag. No
+    caller passes rows. The batch hash must equal the revision's ``source_workbook_sha256``
+    (``GOLDEN_SOURCE_MISMATCH``); the batch and its hash are stored with the formula-row counts. T comes
+    from this revision's type table."""
+    from . import tracker_import
+
     authorize(caller, ISSUE)
-    materialised = list(rows)
+    bid = uuid_of(batch_id, field="import_batch_id")
     with unit_of_work(caller.context(request_id)) as uow:
         r = lock(DieCodeRuleRevision, rule_id)
         check_version(r, expected_version)
@@ -193,17 +203,37 @@ def record_golden_run(
             refuse(
                 Reason.STATE_NOT_ALLOWED, field="status", detail="the golden run is recorded on a DRAFT rule"
             )
+        batch = tracker_import.applied_tracker_batch(bid)
+        if batch is None:
+            refuse(Reason.GOLDEN_BATCH_NOT_APPLIED, field="import_batch_id")
+        if batch.file_sha256 != r.source_workbook_sha256:
+            refuse(
+                Reason.GOLDEN_SOURCE_MISMATCH,
+                field="import_batch_id",
+                detail="the tracker batch is not the workbook this rule revision names",
+            )
         scope = diecode.spec_scope(r.rule_spec)
-        result = diecode.replay(materialised, scope)
-        matched = result.formula_matched  # a skipped (uncheckable) formula row is never counted as matched
+        rows, mapping = tracker_import.register_rows(batch, r)
+        result = diecode.replay(rows, scope)
         DieCodeRuleRevision.objects.filter(pk=r.pk).update(
-            golden_total=result.formula_rows,
-            golden_matched=matched,
+            golden_total=result.formula_codes,
+            golden_matched=result.formula_matched,  # a skipped (uncheckable) code is never counted as matched
+            golden_skipped=len(result.skipped_indexes),
+            golden_formula_rows=result.formula_rows,
+            golden_invalid_code_rows=len(result.invalid_code_indexes),
+            golden_batch=batch,
+            golden_source_sha256=batch.file_sha256,
             golden_checked_at=Now(),
             updated_by_id=caller.user_id,
         )
         r.refresh_from_db()
-        _rule_write(uow, "golden", "golden_recorded", r, scope=result.summary())
+        _rule_write(
+            uow,
+            "golden",
+            "golden_recorded",
+            r,
+            scope={**result.summary(), **dict(mapping), "batch_id": str(batch.id), "reader": "server"},
+        )
     return r, result
 
 
@@ -221,7 +251,18 @@ def activate_rule_revision(
         not_maker(caller, r.created_by_id, Reason.ACTIVATOR_IS_MAKER, field="rule_revision")
         edge(machines.DIE_RULE, r.status, DieCodeRuleStatus.ACTIVE)
         diecode.spec_scope(r.rule_spec)
-        if r.golden_checked_at is None or r.golden_total <= 0 or r.golden_matched != r.golden_total:
+        if r.golden_batch_id is None or r.golden_source_sha256 != r.source_workbook_sha256:
+            refuse(
+                Reason.GOLDEN_SOURCE_MISMATCH,
+                field="rule_revision",
+                detail="no server-side golden run of this rule's tracker workbook",
+            )
+        if (
+            r.golden_checked_at is None
+            or r.golden_total <= 0
+            or r.golden_matched != r.golden_total
+            or r.golden_skipped != 0
+        ):
             refuse(Reason.GOLDEN_RUN_INCOMPLETE, field="rule_revision")
         if not DieCodeTypeSegment.objects.filter(rule_revision=r).exists():
             refuse(Reason.RULE_HAS_NO_TYPE_SEGMENT, field="rule_revision")
@@ -276,21 +317,32 @@ def _product_lock(product_no: str) -> None:
         cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [f"die_code:{product_no}"])
 
 
-def _used(product_no: str) -> list[tuple[str, str, str, int | None, bool]]:
-    """(product number, material, name key, seq, legacy) of every registry code of this product NUMBER (any
-    prefix, any T), in register order (REV-0332).
+def _used(product_no: str, rule: DieCodeRuleRevision) -> list[tuple[str, str, str, int | None, bool]]:
+    """(product number, material, name key, seq, legacy) of the register rows of this product NUMBER (any
+    prefix, any T), in register order (REV-0332, REV-0336):
 
-    An imported code (provenance IMP / LEG) is a static legacy row (first occurrence per (product, name)); an
-    engine-issued code (SYS) is a formula row (first occurrence per (product, material, name)). A legacy code
-    without a name key counts as its own name; cancelled codes stay in the register (never re-used)."""
+    1. the code register of the tracker batch the ACTIVE rule was golden-tested on, in SOURCE ROW ORDER, each
+       row formula-built (first occurrence per (product, material, name)) or static (per (product, name)) as
+       the importer stored it - exactly the rows the golden run replayed;
+    2. other legacy / imported registry codes (not from the tracker source) as static rows, in insert order;
+    3. engine-issued codes (SYS, formula rows), in issue order. Cancelled codes stay in the register.
+
+    A legacy code without a name key counts as its own name."""
+    from .tracker_import import SOURCE_CODE as TRACKER_SOURCE
+    from .tracker_import import register_used
+
     out: list[tuple[str, str, str, int | None, bool]] = []
+    if rule.golden_batch_id is not None:
+        out.extend(register_used(rule.golden_batch_id, product_no))
     rows = (
         DieCode.objects.filter(code_namespace=DIE_CODE_NAMESPACE)
         .filter(
             Q(product_segment=product_no)
             | Q(product_segment__isnull=True, code__regex=rf"^.{{6}}{product_no}")
         )
-        .order_by("created_at", "id")
+        .exclude(import_batch__source__code=TRACKER_SOURCE)
+        .annotate(sys_last=Case(When(provenance_kind="SYS", then=1), default=0))
+        .order_by("sys_last", "created_at", "id")
         .values_list("code", "name_key", "material", "provenance_kind")
     )
     for code, key, mat, provenance in rows:
@@ -378,7 +430,7 @@ def issue_die_code(
                 field="die_id",
                 detail=f"the reuse key already has code {reuse.code}",
             )
-        state = diecode.state_from(scope, _used(product.product_no))
+        state = diecode.state_from(scope, _used(product.product_no, rule))
         seq, reused = state.propose(product.product_no, die.material, name)
         if reused or seq is None:
             # the (product number, material, name) key is already in the register (cancelled, or under another
@@ -499,7 +551,7 @@ def reissue_die_code(
             refuse(Reason.DIE_CODE_OF_OTHER_DIE, field="die_id")
         rule, seg = _active_rule_and_segment(product)
         scope = diecode.spec_scope(rule.rule_spec)
-        state = diecode.state_from(scope, _used(product.product_no))
+        state = diecode.state_from(scope, _used(product.product_no, rule))
         seq, reused = state.propose(product.product_no, material, name)
         if not reused or seq is None:
             refuse(Reason.REISSUE_CODE_CHANGED, field="die_code_id")

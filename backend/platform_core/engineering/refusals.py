@@ -82,6 +82,9 @@ class Reason(StrEnum):
     )
     GOLDEN_RUN_INCOMPLETE = "GOLDEN_RUN_INCOMPLETE"  # DEC-008: activation needs every formula code reproduced
     RULE_HAS_NO_TYPE_SEGMENT = "RULE_HAS_NO_TYPE_SEGMENT"  # a rule revision without any type -> T mapping
+    # 03.6 (REV-0334): the golden run comes only from an APPLIED tracker batch of the rule's workbook hash
+    GOLDEN_SOURCE_MISMATCH = "GOLDEN_SOURCE_MISMATCH"  # batch hash != rule source hash / no server golden run
+    GOLDEN_BATCH_NOT_APPLIED = "GOLDEN_BATCH_NOT_APPLIED"  # not an APPLIED legacy_die_tracker_xlsx batch
     CLICHE_CODE_CONFLICT = "CLICHE_CODE_CONFLICT"  # DEC-009: a system code equal to an existing one
     CLICHE_DISPUTED = "CLICHE_DISPUTED"  # DEC-009: not usable until engineering resolves it
     CLICHE_CUSTOMER_NOT_APPROVED = (
@@ -170,6 +173,8 @@ _BY_CODE: dict[ErrorCode, tuple[Reason, ...]] = {
         Reason.REISSUE_CODE_CHANGED,
         Reason.GOLDEN_RUN_INCOMPLETE,
         Reason.RULE_HAS_NO_TYPE_SEGMENT,
+        Reason.GOLDEN_SOURCE_MISMATCH,
+        Reason.GOLDEN_BATCH_NOT_APPLIED,
         Reason.CLICHE_CODE_CONFLICT,
         Reason.CLICHE_DISPUTED,
         Reason.CLICHE_CUSTOMER_NOT_APPROVED,

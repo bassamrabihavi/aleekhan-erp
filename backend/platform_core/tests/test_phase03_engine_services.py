@@ -9,6 +9,7 @@ import datetime as dt
 import hashlib
 import io
 import logging
+import tempfile
 import uuid
 from collections.abc import Callable
 from decimal import Decimal
@@ -22,6 +23,7 @@ from platform_core.devtools import phase03_factories as f3
 from platform_core.devtools.phase01_factories import document, revision, stored_object
 from platform_core.devtools.phase02_engine import Who, chain, holder
 from platform_core.devtools.phase02_factories import product, product_type
+from platform_core.devtools.phase03_workbooks import RegisterRow
 from platform_core.documents.models import DocumentRevision
 from platform_core.engine.context import Actor, RequestContext
 from platform_core.engine.errors import AleekhanError, EngineContractError, ErrorCode
@@ -30,7 +32,6 @@ from platform_core.engineering import (
     changes,
     cliches,
     die_codes,
-    diecode,
     dxf,
     fabrication,
     packages,
@@ -322,22 +323,24 @@ def test_tracker_links_suggest_confirm_one_per_row_and_revoke(eng: dict[str, Who
 
 # ------------------------------------------------------------------------------------------- die codes
 def _active_rule(eng: dict[str, Who], t: Any, scope: str = "PRODUCT", seg: str = "07") -> Any:
+    import tempfile
+
     engA, engB = eng["enga"], eng["enga2"]
+    with tempfile.TemporaryDirectory() as tmp:
+        batch = f3.golden_tracker_batch(tmp, t.label_fa, seg)
     rule = die_codes.create_rule_revision(
         engA.caller,
         prefix_segment=f3.SYN_PREFIX,
         seq_scope=scope,
         type_segments={t.pk: seg},
-        source_workbook_sha256=f3.SHA,
+        source_workbook_sha256=batch.file_sha256,
     )
-    rows = [
-        diecode.TrackerRow(f3.SYN_PREFIX, seg, "0001", "WOOD", "a", f"{f3.SYN_PREFIX}{seg}00010101", True),
-        diecode.TrackerRow(f3.SYN_PREFIX, seg, "0001", "WOOD", "b", f"{f3.SYN_PREFIX}{seg}00010102", True),
-    ]
     rule, result = die_codes.record_golden_run(
-        engA.caller, rule.pk, rows=rows, expected_version=rule.row_version
+        engA.caller, rule.pk, batch_id=batch.pk, expected_version=rule.row_version
     )
     assert result.complete and (rule.golden_total, rule.golden_matched) == (2, 2)
+    assert (rule.golden_formula_rows, rule.golden_invalid_code_rows, rule.golden_skipped) == (2, 0, 0)
+    assert rule.golden_batch_id == batch.pk and rule.golden_source_sha256 == batch.file_sha256
     refused(
         lambda: die_codes.activate_rule_revision(engA.caller, rule.pk, expected_version=rule.row_version),
         "SELF_APPROVAL_FORBIDDEN",
@@ -427,18 +430,17 @@ def test_die_code_sequence_spans_product_types_and_counts_legacy_rows(eng: dict[
 
     engo, enga, enga2 = eng["engo"], eng["enga"], eng["enga2"]
     t1, t2 = product_type(), product_type()
+    with tempfile.TemporaryDirectory() as tmp:
+        gb = f3.golden_tracker_batch(tmp, t1.label_fa, "07", [_reg(t1.label_fa, "07", "a", "01")])
     rule = die_codes.create_rule_revision(
         enga.caller,
         prefix_segment=f3.SYN_PREFIX,
         seq_scope="PRODUCT",
         type_segments={t1.pk: "07", t2.pk: "08"},
-        source_workbook_sha256=f3.SHA,
+        source_workbook_sha256=gb.file_sha256,
     )
-    rows = [
-        diecode.TrackerRow(f3.SYN_PREFIX, "07", "0001", "WOOD", "a", f"{f3.SYN_PREFIX}07000101" + "01", True)
-    ]
     rule, _res = die_codes.record_golden_run(
-        enga.caller, rule.pk, rows=rows, expected_version=rule.row_version
+        enga.caller, rule.pk, batch_id=gb.pk, expected_version=rule.row_version
     )
     die_codes.activate_rule_revision(enga2.caller, rule.pk, expected_version=rule.row_version)
     batch, row = staging("Sheet3")
@@ -467,18 +469,25 @@ def test_die_code_sequence_spans_product_types_and_counts_legacy_rows(eng: dict[
     )
 
 
+def _reg(label: str, seg: str, name: str, seq: str, *, product: str = "0001", formula: bool = True) -> Any:
+    return RegisterRow(
+        product, name, ptype=label, code=f"{f3.SYN_PREFIX}{seg}{product}01{seq}", formula=formula
+    )
+
+
 def test_golden_incomplete_blocks_activation(eng: dict[str, Who]) -> None:
     t = product_type()
+    with tempfile.TemporaryDirectory() as tmp:
+        batch = f3.golden_tracker_batch(tmp, t.label_fa, "05", [_reg(t.label_fa, "05", "a", "09")])
     rule = die_codes.create_rule_revision(
         eng["enga"].caller,
         prefix_segment=f3.SYN_PREFIX,
         seq_scope="PRODUCT",
         type_segments={t.pk: "05"},
-        source_workbook_sha256=f3.SHA,
+        source_workbook_sha256=batch.file_sha256,
     )
-    rows = [diecode.TrackerRow(f3.SYN_PREFIX, "05", "0001", "WOOD", "a", "99990500010109", True)]
     rule, res = die_codes.record_golden_run(
-        eng["enga"].caller, rule.pk, rows=rows, expected_version=rule.row_version
+        eng["enga"].caller, rule.pk, batch_id=batch.pk, expected_version=rule.row_version
     )
     assert not res.complete and rule.golden_matched == 0
     refused(
@@ -487,6 +496,45 @@ def test_golden_incomplete_blocks_activation(eng: dict[str, Who]) -> None:
         ),
         "STATE_TRANSITION_NOT_ALLOWED",
         Reason.GOLDEN_RUN_INCOMPLETE,
+    )
+
+
+def test_golden_run_only_from_the_rules_own_applied_tracker_batch(eng: dict[str, Who]) -> None:
+    """REV-0334: the golden rows come from the server-side reader of the workbook the rule names; another
+    file's batch, an unapplied or non-tracker batch is refused, and activation needs the server run."""
+    from platform_core.devtools.phase02_factories import staging
+
+    t = product_type()
+    with tempfile.TemporaryDirectory() as tmp:
+        batch = f3.golden_tracker_batch(tmp, t.label_fa, "05")
+    rule = die_codes.create_rule_revision(
+        eng["enga"].caller,
+        prefix_segment=f3.SYN_PREFIX,
+        seq_scope="PRODUCT",
+        type_segments={t.pk: "05"},
+        source_workbook_sha256=f3.SHA,  # names another workbook
+    )
+    refused(
+        lambda: die_codes.record_golden_run(
+            eng["enga"].caller, rule.pk, batch_id=batch.pk, expected_version=rule.row_version
+        ),
+        "STATE_TRANSITION_NOT_ALLOWED",
+        Reason.GOLDEN_SOURCE_MISMATCH,
+    )
+    other, _row = staging("Sheet3")
+    refused(
+        lambda: die_codes.record_golden_run(
+            eng["enga"].caller, rule.pk, batch_id=other.pk, expected_version=rule.row_version
+        ),
+        "STATE_TRANSITION_NOT_ALLOWED",
+        Reason.GOLDEN_BATCH_NOT_APPLIED,
+    )
+    refused(
+        lambda: die_codes.activate_rule_revision(
+            eng["enga2"].caller, rule.pk, expected_version=rule.row_version
+        ),
+        "STATE_TRANSITION_NOT_ALLOWED",
+        Reason.GOLDEN_SOURCE_MISMATCH,
     )
 
 
@@ -878,9 +926,30 @@ def test_toolroom_moves_and_inspection_are_the_only_way_out_of_quarantine(eng: d
         3,
     ]
     from platform_core.engineering.models import ToolLocationProjection
+    from platform_core.engineering.projection import CONSUMER
+    from platform_core.integration import dispatcher
+    from platform_core.models import InboxEvent
 
+    assert not ToolLocationProjection.objects.filter(
+        tool_id=req.tool_id
+    ).exists()  # REV-0337: no direct write
+    stats = dispatcher.drain()
+    assert stats.dead_lettered == 0 and stats.delivered >= 3
     proj = ToolLocationProjection.objects.get(tool_kind="DIE", tool_id=req.tool_id)
     assert (proj.copies_total, proj.copies_available, proj.copies_quarantined) == (1, 1, 0)
+    last = OutboxEvent.objects.filter(event_type="toolroom.instance.moved").order_by("-created_at", "-id")[0]
+    assert proj.source_event_id is not None and proj.as_of is not None
+    processed = InboxEvent.objects.filter(consumer=CONSUMER).count()
+    assert processed == 3 and InboxEvent.objects.filter(consumer=CONSUMER, event_id=last.event_id).exists()
+    # at-least-once delivery: the same event again changes nothing (inbox dedupe + state rebuild)
+    from platform_core.engine.consumers import process_once
+    from platform_core.engine.outbox import _envelope
+    from platform_core.engineering.projection import HANDLER
+
+    assert process_once(HANDLER, _envelope(last, 2)) is False
+    assert InboxEvent.objects.filter(consumer=CONSUMER).count() == processed
+    proj2 = ToolLocationProjection.objects.get(pk=proj.pk)
+    assert (proj2.copies_total, proj2.copies_available) == (1, 1)
 
 
 def test_fabrication_of_a_cliche_needs_customer_artwork(eng: dict[str, Who]) -> None:

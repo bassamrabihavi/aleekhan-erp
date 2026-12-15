@@ -26,7 +26,7 @@ from platform_core.devtools.phase02_engine import Who, holder
 from platform_core.devtools.phase02_factories import ensure_phase02_catalogue, product, product_type
 from platform_core.documents.models import UploadType
 from platform_core.engine.errors import AleekhanError
-from platform_core.engineering import die_codes, diecode, fabrication, tools
+from platform_core.engineering import die_codes, fabrication, tools
 from platform_core.engineering.models import DieCode, DieCodeRuleRevision, ToolFabricationRequest
 from platform_core.engineering.refusals import Reason
 from platform_core.supply.models import SupplierPromise
@@ -158,20 +158,10 @@ def test_parallel_raw_receipts_are_refused_by_the_db_guard() -> None:
 
 # -------------------------------------------------------------------------------------------- die codes
 def _active_rule(p: dict[str, Who], t: Any) -> None:
-    rule = die_codes.create_rule_revision(
-        p["enga"].caller,
-        prefix_segment=f3.SYN_PREFIX,
-        seq_scope="PRODUCT",
-        type_segments={t.pk: "07"},
-        source_workbook_sha256=f3.SHA,
-    )
-    row = diecode.TrackerRow(
-        f3.SYN_PREFIX, "07", "0001", "WOOD", "a", f"{f3.SYN_PREFIX}07000101" + "01", True
-    )
-    rule, _ = die_codes.record_golden_run(
-        p["enga"].caller, rule.pk, rows=[row], expected_version=rule.row_version
-    )
-    die_codes.activate_rule_revision(p["enga2"].caller, rule.pk, expected_version=rule.row_version)
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        f3.activate_golden_rule(p["enga"].caller, p["enga2"].caller, t, "07", tmp)
 
 
 def test_parallel_issues_for_one_reuse_key_give_exactly_one_code() -> None:

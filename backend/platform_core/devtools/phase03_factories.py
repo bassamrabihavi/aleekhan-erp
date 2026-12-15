@@ -310,3 +310,52 @@ def location(**over: Any) -> ToolroomLocation:
 
 def key() -> uuid.UUID:
     return uuid.uuid4()
+
+
+def golden_tracker_batch(
+    workdir: Any, ptype_label: str, seg: str, register: Any = None, *, prefix: str = SYN_PREFIX
+) -> Any:
+    """03.6: a synthetic tracker workbook written to ``workdir`` (outside the repository) and imported through
+    the server-side reader (``tracker_import``) - the only source of a golden run (REV-0334). The default
+    register is two formula-built codes of product ``0001`` (``…0101``, ``…0102``) of the given type label."""
+    from pathlib import Path
+
+    from platform_core.engineering import tracker_import
+    from platform_core.integration.models import ImportBatch
+
+    from .phase03_workbooks import RegisterRow, sha, write_tracker
+
+    rows = register or [
+        RegisterRow("0001", "a", ptype=ptype_label, code=f"{prefix}{seg}00010101", formula=True),
+        RegisterRow("0001", "b", ptype=ptype_label, code=f"{prefix}{seg}00010102", formula=True),
+    ]
+    path = write_tracker(Path(workdir) / f"tracker-{uuid.uuid4().hex[:8]}.xlsx", rows)
+    report = tracker_import.import_tracker_workbook(path, expected_sha256=sha(path))
+    return ImportBatch.objects.get(pk=report.batch_id)
+
+
+def activate_golden_rule(
+    maker: Any,
+    checker: Any,
+    ptype: Any,
+    seg: str,
+    workdir: Any,
+    *,
+    scope: str = "PRODUCT",
+    register: Any = None,
+) -> DieCodeRuleRevision:
+    """Create (maker) -> golden run from a synthetic imported tracker -> activate (checker), engine only."""
+    from platform_core.engineering import die_codes
+
+    batch = golden_tracker_batch(workdir, ptype.label_fa, seg, register)
+    rule = die_codes.create_rule_revision(
+        maker,
+        prefix_segment=SYN_PREFIX,
+        seq_scope=scope,
+        type_segments={ptype.pk: seg},
+        source_workbook_sha256=batch.file_sha256,
+    )
+    rule, _res = die_codes.record_golden_run(
+        maker, rule.pk, batch_id=batch.pk, expected_version=rule.row_version
+    )
+    return die_codes.activate_rule_revision(checker, rule.pk, expected_version=rule.row_version)

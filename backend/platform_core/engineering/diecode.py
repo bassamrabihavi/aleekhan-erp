@@ -239,22 +239,37 @@ class TrackerRow:
 
 @dataclass(frozen=True)
 class GoldenReplay:
+    """Result of :func:`replay` (counts and row indexes only).
+
+    ``formula_rows``  every formula row with a product (the live ``Sheet3!M`` formula is in the cell);
+    ``invalid_code_indexes`` formula rows whose cell is NOT a 14-digit code (the formula built no code, e.g. a
+    4-character or 13-character result - PHASE_03_SOURCE_FACTS A.5): they feed the sequence state like any row
+    but are not formula-built codes, so they are counted and never checked (03.6);
+    ``formula_codes`` = ``formula_rows`` - invalid = the formula-built codes DEC-008 asks to reproduce;
+    ``skipped_indexes`` formula-built codes that cannot be checked (no T, unknown material, no name,
+    product not 4 digits, prefix not 4 digits) - any skipped code blocks activation."""
+
     scope: str
     rows: int
     formula_rows: int
     formula_matched: int
     mismatch_indexes: tuple[int, ...]
-    skipped_indexes: tuple[int, ...]  # formula rows that cannot be checked (no T, unknown material, no name)
+    skipped_indexes: tuple[int, ...]
+    invalid_code_indexes: tuple[int, ...] = ()
+
+    @property
+    def formula_codes(self) -> int:
+        return self.formula_rows - len(self.invalid_code_indexes)
 
     @property
     def complete(self) -> bool:
         return (
-            self.formula_rows > 0 and self.formula_matched == self.formula_rows and not self.skipped_indexes
+            self.formula_codes > 0 and self.formula_matched == self.formula_codes and not self.skipped_indexes
         )
 
     @property
     def checkable(self) -> int:
-        return self.formula_rows - len(self.skipped_indexes)
+        return self.formula_codes - len(self.skipped_indexes)
 
     @property
     def reproduces_all_checkable(self) -> bool:
@@ -266,6 +281,8 @@ class GoldenReplay:
             "scope": self.scope,
             "rows": self.rows,
             "formula_rows": self.formula_rows,
+            "formula_invalid_code_rows": len(self.invalid_code_indexes),
+            "formula_codes": self.formula_codes,
             "formula_matched": self.formula_matched,
             "not_reproduced": len(self.mismatch_indexes),
             "first_mismatch_indexes": list(self.mismatch_indexes[:20]),
@@ -283,16 +300,18 @@ def _legacy_seq(code: str) -> int | None:
 
 
 def replay(rows: Iterable[TrackerRow], scope: str = SCOPE_PRODUCT) -> GoldenReplay:
-    """Replay the register in row order under the live formula: every checkable formula-built row must equal
+    """Replay the register in row order under the live formula: every checkable formula-built code must equal
     the code the rule proposes from the rows above it. Every row with a product (formula or static) feeds the
     state; a static row's sequence is its own code's last two digits. Names are keyed with
-    :func:`excel_name_key` - the same key :func:`name_key` gives an issue (one key for engine and golden)."""
+    :func:`excel_name_key` - the same key :func:`name_key` gives an issue (one key for engine and golden). A
+    formula row whose cell is not a 14-digit code is not a formula-built code (counted, never checked)."""
     if scope != SCOPE_PRODUCT:
         refuse(Reason.RULE_SPEC_NOT_IMPLEMENTED, field="rule_revision")
     state = SequenceState(scope)
     total = formula = matched = 0
     mismatch: list[int] = []
     skipped: list[int] = []
+    invalid: list[int] = []
     for i, row in enumerate(rows):
         total += 1
         product = row.product_no or ""
@@ -307,6 +326,9 @@ def replay(rows: Iterable[TrackerRow], scope: str = SCOPE_PRODUCT) -> GoldenRepl
         formula += 1
         seq, _reused = state.propose(product, mkey, key)
         state.record(product, mkey, key, seq)
+        if not is_valid_die_code(row.code):
+            invalid.append(i)
+            continue
         checkable = bool(
             _D2.fullmatch(row.type_segment or "")
             and material in MATERIAL_SEGMENT
@@ -326,4 +348,4 @@ def replay(rows: Iterable[TrackerRow], scope: str = SCOPE_PRODUCT) -> GoldenRepl
             matched += 1
         else:
             mismatch.append(i)
-    return GoldenReplay(scope, total, formula, matched, tuple(mismatch), tuple(skipped))
+    return GoldenReplay(scope, total, formula, matched, tuple(mismatch), tuple(skipped), tuple(invalid))

@@ -32,7 +32,7 @@ from platform_core.devtools.phase02_factories import product, product_type, stag
 from platform_core.documents import storage
 from platform_core.documents.models import DocumentRevision
 from platform_core.engine.context import Actor, RequestContext
-from platform_core.engineering import cliches, die_codes, diecode, dxf
+from platform_core.engineering import cliches, dxf
 from platform_core.engineering.models import (
     Cliche,
     Die,
@@ -169,21 +169,12 @@ def _caller(u: User) -> Any:
 
 
 def active_rule(t: Team, ptype: Any, seg: str = "07") -> None:
-    """A synthetic die-code rule activated through the ENGINE (03.6 owns the server-side golden reader; no
-    HTTP path exists for it, REV-0334)."""
-    a, b = _caller(t.enga), _caller(t.enga2)
-    rule = die_codes.create_rule_revision(
-        a,
-        prefix_segment=f3.SYN_PREFIX,
-        seq_scope="PRODUCT",
-        type_segments={ptype.pk: seg},
-        source_workbook_sha256=f3.SHA,
-    )
-    rows = [
-        diecode.TrackerRow(f3.SYN_PREFIX, seg, "0001", "WOOD", "a", f"{f3.SYN_PREFIX}{seg}00010101", True)
-    ]
-    rule, _res = die_codes.record_golden_run(a, rule.pk, rows=rows, expected_version=rule.row_version)
-    die_codes.activate_rule_revision(b, rule.pk, expected_version=rule.row_version)
+    """A synthetic die-code rule activated through the ENGINE from a synthetic tracker imported by the
+    server-side reader (03.6, REV-0334)."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        f3.activate_golden_rule(_caller(t.enga), _caller(t.enga2), ptype, seg, tmp)
 
 
 # ======================================================================================= page 7 (ENG-01)
@@ -728,7 +719,7 @@ def test_die_code_list_pages_a_cancelled_and_reissued_pair_once_each() -> None:
     )["die_code"]
     assert again["code"] == first["code"] and again["die_code_id"] != first["die_code_id"]
     expected = set(DieCode.objects.values_list("id", flat=True))
-    assert len(expected) == 3
+    assert len(expected) == 5  # 3 engine rows + the 2 LEGACY codes of the synthetic golden tracker (03.6)
     L = f"{E}/die-codes"
     for _attempt in range(3):  # the order must not depend on the plan PostgreSQL picks
         seen: list[str] = []
@@ -739,7 +730,7 @@ def test_die_code_list_pages_a_cancelled_and_reissued_pair_once_each() -> None:
             if not page["page"]["next_cursor"]:
                 break
             params = {"page_size": "1", "cursor": page["page"]["next_cursor"]}
-        assert len(seen) == len(set(seen)) == 3 and set(seen) == {str(x) for x in expected}
+        assert len(seen) == len(set(seen)) == 5 and set(seen) == {str(x) for x in expected}
         codes = [DieCode.objects.get(pk=x).code for x in seen]
         assert codes == sorted(codes)  # still ordered by code first
 
@@ -1435,7 +1426,11 @@ def test_six_fabrication_stages_one_role_each_receipt_without_double_count() -> 
         Fit,
     )
     assert fit["status"] == "READY_FOR_USE" and fit["stage"] == 6
-    # engineering projection + toolroom read models
+    # engineering projection (rebuilt by its outbox consumer, 03.6 REV-0337) + toolroom read models
+    from platform_core.integration import dispatcher
+
+    assert not ToolLocationProjection.objects.filter(tool_id=d.pk).exists()  # no same-transaction write
+    assert dispatcher.drain().dead_lettered == 0
     TL = f"{E}/tool-locations"
     proj = ok(call(t.c["viewer"], "get", TL, params={"tool_id": str(d.pk)}), TL, "get")
     assert proj["items"][0]["copies_total"] == 2 and proj["items"][0]["copies_available"] == 2

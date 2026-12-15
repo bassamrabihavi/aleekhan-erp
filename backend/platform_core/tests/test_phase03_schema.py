@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 from django.db import IntegrityError, connection, transaction
+from django.db.models import F
 from django.db.models.functions import Now
 
 from platform_core.commercial.models import ClicheArtworkApproval
@@ -440,13 +441,19 @@ def test_extraction_run_publishes_candidates_only_while_running_and_counts_them(
 
 
 # ---------------------------------------------------------------------------------- die code (DEC-008)
+def _golden_source() -> dict[str, Any]:
+    """03.6: a golden run names its tracker batch and that batch's hash (= the rule's workbook hash)."""
+    batch, _row = f2.staging("Sheet3")
+    return {"golden_batch": batch, "golden_source_sha256": F("source_workbook_sha256")}
+
+
 def _active_rule(maker: User, approver: User, ptype: Any, segment: str = "97") -> DieCodeRuleRevision:
     rule = f.die_code_rule(maker)
     DieCodeTypeSegment.objects.create(
         rule_revision=rule, product_type=ptype, type_segment=segment, created_by=maker
     )
     DieCodeRuleRevision.objects.filter(pk=rule.pk).update(
-        golden_total=3, golden_matched=3, golden_checked_at=Now(), decision_id="DEC-008"
+        golden_total=3, golden_matched=3, golden_checked_at=Now(), decision_id="DEC-008", **_golden_source()
     )
     DieCodeRuleRevision.objects.filter(pk=rule.pk).update(
         status="ACTIVE", activated_by=approver, activated_at=Now()
@@ -495,6 +502,26 @@ def test_die_code_rule_activation_needs_full_golden_run_by_another_user() -> Non
             status="ACTIVE", activated_by=approver, activated_at=Now()
         )
     DieCodeRuleRevision.objects.filter(pk=rule.pk).update(golden_matched=4)
+    with refused("ck_engineering_die_rule_activation"):  # 03.6: no server-side golden source recorded
+        DieCodeRuleRevision.objects.filter(pk=rule.pk).update(
+            status="ACTIVE", activated_by=approver, activated_at=Now()
+        )
+    batch, _row = f2.staging("Sheet3")
+    with refused("ck_engineering_die_rule_golden_source"):  # a batch without its hash
+        DieCodeRuleRevision.objects.filter(pk=rule.pk).update(golden_batch=batch)
+    DieCodeRuleRevision.objects.filter(pk=rule.pk).update(golden_batch=batch, golden_source_sha256="e" * 64)
+    with refused("ck_engineering_die_rule_activation"):  # the golden file is not the rule's workbook
+        DieCodeRuleRevision.objects.filter(pk=rule.pk).update(
+            status="ACTIVE", activated_by=approver, activated_at=Now()
+        )
+    DieCodeRuleRevision.objects.filter(pk=rule.pk).update(
+        golden_source_sha256=F("source_workbook_sha256"), golden_skipped=1
+    )
+    with refused("ck_engineering_die_rule_activation"):  # a skipped formula code blocks activation
+        DieCodeRuleRevision.objects.filter(pk=rule.pk).update(
+            status="ACTIVE", activated_by=approver, activated_at=Now()
+        )
+    DieCodeRuleRevision.objects.filter(pk=rule.pk).update(golden_skipped=0)
     with refused("ck_engineering_die_rule_activation"):
         DieCodeRuleRevision.objects.filter(pk=rule.pk).update(
             status="ACTIVE", activated_by=maker, activated_at=Now()
@@ -506,6 +533,7 @@ def test_die_code_rule_activation_needs_full_golden_run_by_another_user() -> Non
         DieCodeRuleRevision.objects.filter(pk=rule.pk).update(prefix_segment="9998")
     with refused("uq_engineering_die_rule_one_active"):
         r2 = f.die_code_rule(maker, golden_total=1, golden_matched=1, golden_checked_at=Now())
+        DieCodeRuleRevision.objects.filter(pk=r2.pk).update(**_golden_source())
         DieCodeRuleRevision.objects.filter(pk=r2.pk).update(
             status="ACTIVE", activated_by=approver, activated_at=Now()
         )

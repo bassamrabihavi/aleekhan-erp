@@ -549,6 +549,28 @@ _SOURCE_APPLY_POLICIES: Final[dict[str, SourceApplyPolicy]] = {
             "person value is applied."
         ),
     ),
+    # PHASE_03 / 03.6 (DEC-007 C APPROVED 2026-12-07): the legacy die tracker as read-only evidence
+    "legacy_die_tracker_xlsx": SourceApplyPolicy(
+        decisions=frozenset({"DEC-007"}),
+        owner="platform_core.engineering",
+        note=(
+            "Sheet3 code register, Sheet1 supply log and the pasted Rahkaran export as LEG tracker "
+            "entries (raw values, row order, formula flag) + LEGACY / DISPUTED die-code registry rows "
+            "(DEC-008: never corrected). No person column is read; nothing is written back to the workbook."
+        ),
+    ),
+    # PHASE_03 / 03.6 (DEC-009 A APPROVED 2026-12-07): every cliche row; same code with different data ->
+    # DISPUTED variants + one conflict (ENG-04)
+    "legacy_cliche_xlsx": SourceApplyPolicy(
+        decisions=frozenset({"DEC-009"}),
+        owner="platform_core.engineering",
+        note=(
+            "Cliche workbook rows as IMPORTED_UNVERIFIED cliches (LEG; cm kept next to mm); a code on "
+            "several rows with different dimensions / labels -> DISPUTED variants + one "
+            "engineering_cliche_conflict. A re-import never overwrites: an identical source row is "
+            "unchanged, a changed row is a new variant."
+        ),
+    ),
 }
 SOURCE_APPLY_POLICIES: Final[Mapping[str, SourceApplyPolicy]] = MappingProxyType(_SOURCE_APPLY_POLICIES)
 
