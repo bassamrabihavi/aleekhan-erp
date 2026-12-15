@@ -94,7 +94,7 @@ for key, role in ROLES.items():
 eng, enga, enga2 = (caller(users[k]) for k in ("eng", "enga", "enga2"))
 
 # catalogue: one synthetic product type / product / style revision (Planning import = PHASE_02 server side)
-t = f.product_type(f.free_type_segment(), label_fa=f"کیف {SYN}", uom_id="PIECE")
+t = f.product_type(f.free_type_segment(), label_fa=f"کیف {RUN} {SYN}", uom_id="PIECE")
 cat = f.category(t, "07", label_fa=f"دسته اداری {SYN}")
 prod = f.product(t, "${productNo}", name_fa=f"کیف اداری ساختگی {RUN} {SYN}")
 sty = f.style(prod, cat, "0001", name_fa=f"استایل ساختگی {RUN} {SYN}")
