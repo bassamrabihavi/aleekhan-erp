@@ -487,6 +487,14 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - Contract 0.9.0-draft: 85 planned PHASE_03 operations on 71 paths (tags engineering / supply / toolroom, step 03.4);
   new contract test `test_api_contract_planned_phase03.py`. No migration, no engine code.
 
+### 03.2 Database (added in 03.8 from `reports/phase-03/step-2/REPORT.md`; commits `6dc6b2e`..`ab40ec3`)
+- Migrations `0030_phase03_engineering_schema` (33 `engineering_*` / `supply_*` / `toolroom_*` tables +
+  `commercial_cliche_artwork_approval`), `0031_phase03_db_guards` (state edges, frozen content, append-only,
+  die-code / cliche / toolroom guards), `0032_phase03_seed_sources` (two read-only legacy sources, no data),
+  `0033_dec062_matrix_v30` (4 roles, 38 permissions, matrix v3.0); all reversible (round trip to 0029, empty diff).
+- Docs: ERD section 8, DATA_TABLE, STATE_TRANSITIONS 6.11, PERMISSION_MATRIX_DRAFT section 9 (APPROVED v3.0),
+  `ops/db/grants.sql`, OpenAPI 0.9.1-draft, API_RUNTIME section 16.
+
 ### 03.3 Domain Engine (commit SHAs added by the orchestrator)
 - Engine use cases in `backend/platform_core/engineering/` (+ `toolroom/services.py`), PHASE_02 service style
   (permission -> MFA -> row lock -> version -> maker-checker -> state -> rules; one audit row + one outbox event per
@@ -559,6 +567,15 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   non-cancelled rows, die-code guard extended (a repeated code only as the linked re-issue of the same die and key),
   immutable trigger, 0031 constraint naming. `test_unknown_record_is_404_never_500` parametrizes record writes only
   (no collection-create skips).
+
+### 03.5 UI (added in 03.8 from `reports/phase-03/step-5/REPORT.md`; commits `b467785`..`40db586`)
+- Pages 7, 8, 9, 10, 11, 12, 13, 14 and 17 over the 03.4 API (`frontend/src/api/phase03.ts`,
+  `pages/DiesPage.tsx`, `DieDetailPage.tsx`, `FabricationPage.tsx`, `ClichesPage.tsx`, `ToolsPage.tsx`), RTL,
+  1440 / 1180 / 768 / 390, keyboard, axe AA; later-phase data shown as unavailable; package release locked (DEC-063).
+- REV-0344 cursor paging and server-searched pickers; PHASE_03 E2E suite `frontend/e2e/phase03.spec.ts`; fidelity
+  harness specs for PHASE_03 pages (DEC-061; page 08 at 390 px exception, UIP-005).
+- Migration `0036_dec062_engineering_read_rights` (matrix v3.1: engineering roles read documents up to S2 and
+  products; reversible).
 
 ### 03.6 Integration (commit SHAs added by the orchestrator)
 - Server-side legacy readers on the PHASE_01 import framework (receive with hash + provenance, stage, validate,
@@ -642,3 +659,15 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   `DB_ROLES.md`, `CI.md`.
 - Dev tools: `devtools/phase03_drawings.py` (synthetic DXF drawings for the drill / perf, no test-package import).
 - No migration.
+
+### 03.8 Report & Review
+- Pre-gate review fixes `519913dade91d223465fa0425df6dcb2ff02d565`: REV-0371 `workflow.instances._lock` locks the
+  instance row only (`select_for_update(of=("self",))`; the app role has no UPDATE on `platform_workflow_definition`)
+  + `ops/db/roles_check.sh` probe "workflow step completion + cancel as the app role" (failed before the fix, passes
+  after); REV-0372 evidence paths of `docs/security/PHASE_03_SECURITY_CHECKLIST.md` point to existing logs;
+  REV-0373 `tools/ci_local.sh` redacts files written into stage sub-folders, committed 03.6 / 03.7 rollback logs
+  re-redacted.
+- ERD section 8.1: rows for migrations 0035-0038 (from the migration docstrings).
+- Phase report, Trace Map, Gate packet, UAT how-to (`reports/phase-03/`).
+- Step commits: 03.1 `82d991b`, 03.2 `ab40ec3`, 03.3 `24746aa`, 03.4 `a93ae95`, 03.5 `40db586`, 03.6 `86bce2e`,
+  03.7 `e0db294`, 03.8 `519913d`.
