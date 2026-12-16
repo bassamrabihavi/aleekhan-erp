@@ -5,7 +5,7 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_03 تیغه، کلیشه، مقر، لیویس و بسته فنی (فعال)
-- **گام جاری:** 03.6 Integration (در حال انجام)
+- **گام جاری:** 03.6 Integration (در ممیزی)
 - **پیشرفت:** 29/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
 - **تصمیم P0 باز (کل پروژه):** 15
@@ -116,6 +116,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-16T19:37:06+00:00` step phase=PHASE_03 step=03.6 state=IN_REVIEW commit=86bce2e
 - `2026-12-16T15:04:11+00:00` decision id=DEC-073 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-15 16:46 UTC): option (a) engineering_approver may re-queue a FAILED DXF extraction run (audited, new attempt number, max 3 attempts)
 - `2026-12-16T15:04:11+00:00` decision id=DEC-072 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-15 16:46 UTC): option (a) tracker/cliche import stays console-only by system operator; page 11 button disabled with reason shown
 - `2026-12-16T15:04:11+00:00` decision id=DEC-071 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-15 16:46 UTC): option (b) MFA-protected API endpoints for engineering_approver (creator != activator), no new page for pilot; rule-admin page later in polish phase
@@ -130,4 +131,3 @@ flowchart LR
 - `2026-12-15T14:51:15+00:00` decision_added id=DEC-068 status=PROPOSED
 - `2026-12-15T14:50:14+00:00` step phase=PHASE_03 step=03.6 state=IN_PROGRESS note=work-windows
 - `2026-12-15T12:53:47+00:00` step phase=PHASE_03 step=03.5 state=PASS note=advisory until DEC-036; R2 PASS, REV-0347/0348 P3 -> UIP-006/007
-- `2026-12-15T12:40:06+00:00` step phase=PHASE_03 step=03.5 state=IN_REVIEW note=rework R1: REV-0344/0345/0346; evidence 9da5eb5 commit=40db586

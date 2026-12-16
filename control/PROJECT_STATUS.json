@@ -383,9 +383,9 @@
         },
         "03.6": {
           "name": "Integration",
-          "state": "IN_PROGRESS",
-          "commit": null,
-          "report": null,
+          "state": "IN_REVIEW",
+          "commit": "86bce2e",
+          "report": "reports/phase-03/step-6/REPORT.md",
           "review": null,
           "rework_cycles": 0,
           "started_at": "2026-12-15T14:50:14+00:00",
@@ -4356,7 +4356,16 @@
       "status": "PROVISIONAL",
       "by": "orchestrator — PROVISIONAL (DEC-068 default)",
       "note": "PROVISIONAL (DEC-068 default; asked 2026-12-15 16:46 UTC): option (a) engineering_approver may re-queue a FAILED DXF extraction run (audited, new attempt number, max 3 attempts)"
+    },
+    {
+      "at": "2026-12-16T19:37:06+00:00",
+      "kind": "step",
+      "phase": "PHASE_03",
+      "step": "03.6",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "86bce2e"
     }
   ],
-  "updated_at": "2026-12-16T15:04:11+00:00"
+  "updated_at": "2026-12-16T19:37:06+00:00"
 }
