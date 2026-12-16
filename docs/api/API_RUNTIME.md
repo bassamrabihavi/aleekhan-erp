@@ -407,8 +407,7 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   `AT_RISK_NOT_DECIDED`); reserved die codes on page 7 are `count: null` + DEC-008 while no rule is ACTIVE; a
   package carries `release_lock` (DEC-063). Physical copies come from the toolroom projection with its `as_of`.
 - **Die codes (DEC-008)**: `reserveDieCode` answers 409 `RULE_NOT_APPROVED` `NO_ACTIVE_DIE_CODE_RULE` until a rule
-  revision is ACTIVE. The die-code RULE is read-only over HTTP (REV-0334): no create / golden-run / activate
-  operation exists and no request body carries golden rows. 03.6: the engine records the golden run only from an
+  revision is ACTIVE. No request body carries golden rows (REV-0334). 03.6: the engine records the golden run only from an
   APPLIED `legacy_die_tracker_xlsx` batch (server console `import_die_tracker`) whose SHA-256 is the revision's
   `source_workbook_sha256` (batch, hash and formula-row counts stored; activation refused otherwise:
   `GOLDEN_SOURCE_MISMATCH`, DB CHECK). A cancelled reservation is never re-issued automatically:
@@ -424,12 +423,35 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   reservation and never changes the sequence. REV-0340: the sequence name key keeps `str.casefold` (documented
   deviation from Excel for `ß` / final sigma; Persian, digits and ASCII are identical to `lower()`), pinned in
   `test_phase03_name_key.py`.
-- **Extraction**: `startDieExtraction` answers 202 with the QUEUED (or existing) run; the sandboxed parser runs in
-  the 03.6 job runner (`run_dxf_extractions`, job type `dxf_extraction`). Candidates are suggestions only (ENG-02).
+- **Die-code rule administration (03.6, DEC-071 (b) PROVISIONAL, DEC-068 default)**: no page; the production path is
+  four operations, the writes on `engineering.die_code.issue` (engineering_approver only, fresh MFA step-up -> 401
+  `MFA_REQUIRED` / `stepUpMfa`, Idempotency-Key, default per-principal rate limit):
+  `POST /engineering/die-code-rules` (`createDieCodeRule`: prefix, `seq_scope` `PRODUCT`, product type -> T list,
+  tracker workbook SHA-256; 201 + ETag; unknown type 404, a type listed twice 400 `DUPLICATE_ITEM`; the prefix and
+  the type table are never returned), `GET /engineering/die-code-rules/{die_code_rule_id}` (`getDieCodeRule`, ETag),
+  `POST .../golden-run` (`recordDieCodeRuleGoldenRun`, If-Match, body `{import_batch_id}` only: the server-side
+  reader replays that APPLIED tracker batch; `GOLDEN_BATCH_NOT_APPLIED` / `GOLDEN_SOURCE_MISMATCH`) and
+  `POST .../activate` (`activateDieCodeRule`, If-Match; two-person rule: the creator gets 403
+  `SELF_APPROVAL_FORBIDDEN` `ACTIVATOR_IS_MAKER`, DB CHECK too; incomplete golden run `GOLDEN_RUN_INCOMPLETE`; the
+  previous ACTIVE revision is RETIRED in the same transaction). Each write = one audit row + one outbox event
+  (`engineering.die_code_rule.created` / `.golden_recorded` / `.activated`). `DieCodeRule` now also carries
+  `golden_skipped`, `golden_formula_rows`, `golden_invalid_code_rows`, `golden_batch_id`, `created_by`,
+  `activated_by`. The admin operates them from the API docs page; a rule-admin page is for the polish phase.
+- **Extraction**: `startDieExtraction` answers 202 with the QUEUED (or existing; the newest attempt) run; the
+  sandboxed parser runs in the 03.6 job runner (`run_dxf_extractions`, job type `dxf_extraction`). Candidates are
+  suggestions only (ENG-02). DEC-073 (a) PROVISIONAL (DEC-068 default): `POST
+  /engineering/extraction-runs/{extraction_run_id}/retry` (`retryExtractionRun`, permission
+  `engineering.extraction_run.retry` = engineering_approver only, matrix v3.2; If-Match = the FAILED run's version;
+  Idempotency-Key; empty body) answers 202 with a NEW QUEUED run (`attempt_no` + 1, `retry_of_id` = the failed run,
+  same bytes / rule / parser version); the failed run stays FAILED. At most 3 attempts (409
+  `EXTRACTION_ATTEMPTS_EXHAUSTED`); `RUN_NOT_FAILED`, `RUN_ALREADY_RETRIED` (one re-queue per failed run),
+  `RETRY_PARSER_CHANGED` (use `startDieExtraction`). Audit `engineering.extraction_run.retry` (via role, failed run,
+  its error code) + outbox `engineering.extraction_run.requeued`. `ExtractionRun` carries `attempt_no` and
+  `retry_of_id`.
 - **03.6 read models**: `getDieCounts.tracker` and `getClicheCounts` carry an optional `last_import`
   (`LegacyImportStamp`: batch id, applied at, source file time); the tracker figures count the newest APPLIED tracker
   batch. The tool projection (`listToolLocations`, physical KPIs) is rebuilt by the outbox consumer
   `engineering.tool_location_projection` after each dispatcher pass (eventual consistency; `as_of` shows its age).
-- **Not in 03.4**: die-code rule activation / golden run (03.6), the extraction job runner (03.6), toolroom
+- **Not in 03.4**: die-code rule activation / golden run (03.6, above), the extraction job runner (03.6), toolroom
   location master data maintenance, `updateDie` / `updateCliche` (removed: a change is a new revision), the
   watched DXF folder (DEC-066).

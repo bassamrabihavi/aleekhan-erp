@@ -11,10 +11,12 @@ revisions and compatibility, die codes (DEC-008), cliches and conflicts (DEC-009
   of an engineering_approver (DEC-008 amendment 2026-12-08, REV-0335; MFA, If-Match of the CANCELLED row,
   mandatory reason, one re-issue per cancelled row) gives the die its code again. The reserve response carries
   the non-blocking ``NEAR_DUPLICATE_DIE_NAME`` warning (REV-0339; live codes only, REV-0343).
-* The die-code RULE revision is read-only over HTTP (REV-0334): no create / golden-run / activate operation
-  exists - activation needs the server-side tracker reader of 03.6 bound to the workbook hash and its formula
-  row count; a caller-supplied golden row list is never accepted.
-* Extraction runs are queued here (202); the job runner that executes them is wired in 03.6.
+* Die-code RULE revisions (DEC-071 (b) PROVISIONAL, 03.6): create / golden-run / activate are MFA-protected
+  ``engineering.die_code.issue`` operations of engineering_approver (two-person: the creator never activates).
+  The golden run names an APPLIED tracker import batch only (server-side reader bound to the workbook hash,
+  REV-0334); a caller-supplied golden row list is never accepted. No page (rule-admin page later).
+* Extraction runs are queued here (202); the job runner that executes them is wired in 03.6. A FAILED run
+  may be re-queued as a new attempt by engineering_approver (DEC-073 (a) PROVISIONAL, max 3 attempts).
 """
 
 from __future__ import annotations
@@ -81,6 +83,7 @@ from .common import Phase03View, audit_noop, http_key, paginate_batch, query_boo
 DXF_READ: Final = "engineering.dxf.read"
 DXF_IMPORT: Final = "engineering.dxf.import"
 DXF_APPROVE: Final = "engineering.dxf.approve"
+RUN_RETRY: Final = "engineering.extraction_run.retry"  # DEC-073 (a) PROVISIONAL, matrix v3.2
 CAND_READ: Final = "engineering.die_candidate.read"
 CAND_REVIEW: Final = "engineering.die_candidate.review"
 TRACKER_READ: Final = "engineering.die_tracker.read"
@@ -274,6 +277,24 @@ class ExtractionRunView(Phase03View):
     def get(self, request: Request, extraction_run_id: uuid.UUID) -> Response:
         r = object_or_404(self, DxfExtractionRun.objects.all(), extraction_run_id)
         return etag_response(S.extraction_run(r), r.row_version)
+
+
+class RetryExtractionRunView(Phase03View):
+    """DEC-073 (a) PROVISIONAL: re-queue a FAILED run as a new attempt (max 3). If-Match = the FAILED run's
+    version; answers 202 with the new QUEUED run (its own ETag). A replayed Idempotency-Key returns the same
+    run; a second re-queue of the same failed run is ``RUN_ALREADY_RETRIED``."""
+
+    required_action = RUN_RETRY
+
+    def post(self, request: Request, extraction_run_id: uuid.UUID) -> Response:
+        expected = if_match(self)
+        body_of(request, "EmptyRequest")
+
+        def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
+            r = dxf.retry_extraction(caller, extraction_run_id, expected_version=expected, request_id=rid)
+            return stored(202, S.extraction_run(r), r.row_version)
+
+        return write(self, run)
 
 
 # ========================================================================================= candidates
@@ -919,13 +940,91 @@ class ReissueDieCodeView(Phase03View):
 
 
 class DieCodeRulesView(Phase03View):
-    """Read-only (REV-0334): status + golden counts; no write operation exists over HTTP."""
+    """List: status + golden counts (``engineering.die.read``). Create (DEC-071 (b) PROVISIONAL): a DRAFT rule
+    revision by ``engineering.die_code.issue`` (engineering_approver, fresh MFA step-up); the prefix and the
+    type table are server data and are never returned. No golden rows are ever accepted (REV-0334)."""
 
     required_action = DIE_READ
+    write_action = CODE_ISSUE
 
     def get(self, request: Request) -> Response:
         qs = scoped(self, DieCodeRuleRevision.objects.filter(code_namespace="die_code"))
         return paginate_batch(request, self, qs, _rows(S.die_code_rule), ordering=("-revision_no",))
+
+    def post(self, request: Request) -> Response:
+        data = body_of(request, "DieCodeRuleCreateRequest")
+        segments: dict[str, str] = {}
+        for item in data["type_segments"]:
+            key = str(item["product_type_id"])
+            if key in segments:
+                raise ValidationFailed(errors=[FieldError("type_segments", "DUPLICATE_ITEM")])
+            segments[key] = item["type_segment"]
+
+        def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
+            r = die_codes.create_rule_revision(
+                caller,
+                prefix_segment=data["prefix_segment"],
+                seq_scope=data["seq_scope"],
+                type_segments=segments,
+                source_workbook_sha256=data["source_workbook_sha256"],
+                request_id=rid,
+            )
+            return stored(201, S.die_code_rule(r), r.row_version)
+
+        return write(self, run)
+
+
+class DieCodeRuleView(Phase03View):
+    required_action = DIE_READ
+
+    def get(self, request: Request, die_code_rule_id: uuid.UUID) -> Response:
+        qs = DieCodeRuleRevision.objects.filter(code_namespace="die_code")
+        r = object_or_404(self, qs, die_code_rule_id)
+        return etag_response(S.die_code_rule(r), r.row_version)
+
+
+class RecordDieCodeRuleGoldenRunView(Phase03View):
+    """DEC-071 (b) PROVISIONAL: the golden run of a DRAFT revision from an APPLIED ``legacy_die_tracker_xlsx``
+    import batch (server-side reader, REV-0334; the batch hash must be the rule's workbook hash). The caller
+    names the batch only - never rows. If-Match = the rule's version."""
+
+    required_action = CODE_ISSUE
+
+    def post(self, request: Request, die_code_rule_id: uuid.UUID) -> Response:
+        expected = if_match(self)
+        data = body_of(request, "DieCodeRuleGoldenRunRequest")
+
+        def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
+            r, _result = die_codes.record_golden_run(
+                caller,
+                die_code_rule_id,
+                batch_id=data["import_batch_id"],
+                expected_version=expected,
+                request_id=rid,
+            )
+            return stored(200, S.die_code_rule(r), r.row_version)
+
+        return write(self, run)
+
+
+class ActivateDieCodeRuleView(Phase03View):
+    """DEC-071 (b) PROVISIONAL: DRAFT -> ACTIVE by a second engineering_approver (the creator of the revision
+    never activates it: ``ACTIVATOR_IS_MAKER``, DB CHECK too); complete server-side golden run required; the
+    previous ACTIVE revision is RETIRED in the same transaction. If-Match = the rule's version."""
+
+    required_action = CODE_ISSUE
+
+    def post(self, request: Request, die_code_rule_id: uuid.UUID) -> Response:
+        expected = if_match(self)
+        body_of(request, "EmptyRequest")
+
+        def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
+            r = die_codes.activate_rule_revision(
+                caller, die_code_rule_id, expected_version=expected, request_id=rid
+            )
+            return stored(200, S.die_code_rule(r), r.row_version)
+
+        return write(self, run)
 
 
 # ============================================================================================ cliches

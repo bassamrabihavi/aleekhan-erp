@@ -1,4 +1,4 @@
-# Permission matrix — PHASE_01 platform actions + PHASE_02 order & product identity (APPROVED v2.0, amended v2.1, v2.2) + PHASE_03 engineering tools (APPROVED v3.0, section 9; v3.1, section 10)
+# Permission matrix — PHASE_01 platform actions + PHASE_02 order & product identity (APPROVED v2.0, amended v2.1, v2.2) + PHASE_03 engineering tools (APPROVED v3.0, section 9; v3.1, section 10; v3.2 PROVISIONAL, section 11)
 
 **Status: APPROVED v2.0 — DEC-049 (v1.0, employer بسام ربیهاوی, 2026-11-04) + DEC-056 (v1.1, 2026-11-06) + DEC-056
 extensions (v1.2 and v1.3, 2026-11-10) + DEC-057 (v2.0, PHASE_02, 2026-11-12; section 7, migration
@@ -362,3 +362,18 @@ Read-only; no write, approve, release or issue cell is added; every other cell o
 | identity.product.read | | ● | ● | products, styles, style revisions (as §7) |
 
 `platform.document.download` is **not** granted (not part of the decision).
+
+## 11. Matrix v3.2 — re-queue of a FAILED DXF extraction run (DEC-073 (a), PROVISIONAL, 2026-12-16)
+Source: DECISION_LOG 2026-12-16 "DEC-069..DEC-073 applied as PROVISIONAL (DEC-068 default)" (packet
+`control/decisions/DEC-069_PACKET.md`, asked 2026-12-15 16:46 UTC, no answer by 18:46 UTC). **PROVISIONAL**: a later
+employer answer wins; the change is reversible (migration `platform_core.0038_dec073_dxf_run_retry`, exact inverse).
+Seeded in PHASE_03 / 03.6. `engineering_approver` moves to `matrix_version` 3.2; every other cell of sections 3, 7, 8, 9
+and 10 is unchanged. Grant mode SCOPE (GLOBAL).
+
+| Permission | Flags | ENG | ENGA | Note |
+|---|---|---|---|---|
+| engineering.extraction_run.retry | | — | ● | `retryExtractionRun`: a FAILED run is re-queued as a new attempt (max 3 per artifact / rule / parser version), audited + outbox `engineering.extraction_run.requeued`. No MFA / BA / SoD flag: an operational re-queue, not a business approval (open question to the employer: MFA wanted?) |
+
+DEC-071 (b) PROVISIONAL needs **no** matrix change: rule create / golden run / activate use the existing
+`engineering.die_code.issue` cell (engineering_approver only, MFA + BA + SoD, section 9); the two-person rule is the
+engine's maker != checker (`ACTIVATOR_IS_MAKER`) and the DB CHECK `ck_engineering_die_rule_activation`.

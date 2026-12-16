@@ -195,6 +195,14 @@ info:
     filter runs on the server over every jig (no client-side filtering of one page); `listToolInstances` accepts
     `fabrication_request_id` (the copies of one request on page 10).
 
+    0.10.0-draft additive amendment (PHASE_03 / 03.6, no breaking change; decisions PROVISIONAL under DEC-068):
+    DEC-071 (b) adds `createDieCodeRule`, `getDieCodeRule`, `recordDieCodeRuleGoldenRun`, `activateDieCodeRule`
+    (MFA step-up, `engineering.die_code.issue`, creator != activator; the golden run names an APPLIED tracker batch,
+    never rows); DEC-073 (a) adds `retryExtractionRun` (`engineering.extraction_run.retry`, matrix v3.2, max 3
+    attempts). New response fields (always present): `ExtractionRun.attempt_no` / `retry_of_id`, `DieCodeRule` golden counts,
+    batch and the two people. `x-aleekhan-provisional-by` names a decision applied PROVISIONAL (DEC-068 default; a
+    later employer answer wins) - it is never listed under `x-aleekhan-decided-by`.
+
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
     within v1. Security is declared top-level (`sessionCookie`, deny by default); only the platform probes
@@ -8532,6 +8540,75 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /engineering/extraction-runs/{extraction_run_id}/retry:
+    parameters:
+    - $ref: '#/components/parameters/ExtractionRunId'
+    post:
+      tags:
+      - engineering
+      operationId: retryExtractionRun
+      summary: Re-queue a FAILED extraction run as a new attempt (max 3 attempts)
+      description: 'Requires permission `engineering.extraction_run.retry` (deny by default; matrix v3.2 - docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 11: engineering_approver only; record scope GLOBAL, otherwise 404). If-Match = the row version (ETag) of
+        the FAILED run. Audit + outbox (`engineering.extraction_run.requeued`) in the same transaction (engine use case).
+
+
+        DEC-073 (a), PROVISIONAL (DEC-068 default, 2026-12-16): the FAILED run stays FAILED with its error code; a NEW
+        QUEUED run of the same artifact bytes, rule version and parser version is created with `attempt_no` = failed
+        attempt + 1 and `retry_of_id` = the failed run, and the job runner executes it like any queued run. At most 3
+        attempts per (artifact, rule version, parser version): the third FAILED attempt is refused with 409 `EXTRACTION_ATTEMPTS_EXHAUSTED`.
+        Other refusals (409): `RUN_NOT_FAILED` (only a FAILED run), `RUN_ALREADY_RETRIED` (one re-queue per failed run;
+        re-queue the newest attempt), `RETRY_PARSER_CHANGED` (the parser changed since the run: `startDieExtraction`
+        queues a new run), `STATE_NOT_ALLOWED` (rejected artifact). A replayed Idempotency-Key returns the same new run
+        (`Idempotent-Replayed: true`). Answers 202 with the new run and its own ETag.
+
+
+        Refusal reasons: errors[].code (x-aleekhan-conventions.phase03_refusal_reasons).
+
+        '
+      x-aleekhan-permission: engineering.extraction_run.retry
+      x-aleekhan-provisional-by:
+      - DEC-073
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+      responses:
+        '202':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtractionRun'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /engineering/die-candidates:
     get:
       tags:
@@ -10150,15 +10227,16 @@ paths:
       tags:
       - engineering
       operationId: listDieCodeRules
-      summary: List die-code rule revisions (status and golden counts only; read-only)
+      summary: List die-code rule revisions (status and golden counts only)
       description: 'Requires permission `engineering.die.read` (deny by default; matrix v3.0, DEC-062 APPROVED - docs/security/PERMISSION_MATRIX_DRAFT.md
         section 9; record scope GLOBAL, otherwise 404).
 
 
-        REV-0334: no create / golden-run / activate operation exists over HTTP; a caller-supplied golden row list is never
-        accepted. 03.6: the golden run is recorded only by the engine from an APPLIED `legacy_die_tracker_xlsx` import
-        batch whose SHA-256 equals the revision''s `source_workbook_sha256` (server-side reader, `import_die_tracker`);
-        activation refuses any other golden source (`GOLDEN_SOURCE_MISMATCH`, DB CHECK).
+        REV-0334: a caller-supplied golden row list is never accepted. 03.6: the golden run is recorded only by the engine
+        from an APPLIED `legacy_die_tracker_xlsx` import batch whose SHA-256 equals the revision''s `source_workbook_sha256`
+        (server-side reader, `import_die_tracker`); activation refuses any other golden source (`GOLDEN_SOURCE_MISMATCH`,
+        DB CHECK). DEC-071 (b) PROVISIONAL: create / golden run / activate are the MFA-protected operations `createDieCodeRule`,
+        `recordDieCodeRuleGoldenRun`, `activateDieCodeRule` (engineering_approver; creator != activator).
 
         '
       x-aleekhan-permission: engineering.die.read
@@ -10182,6 +10260,249 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - engineering
+      operationId: createDieCodeRule
+      summary: Create a DRAFT die-code rule revision (prefix, sequence scope, product type -> T table, tracker workbook hash)
+      description: 'Requires permission `engineering.die_code.issue` (deny by default; matrix v3.0, DEC-062 APPROVED - docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 9: engineering_approver only; record scope GLOBAL, otherwise 404). Fresh MFA step-up (401 MFA_REQUIRED
+        -> stepUpMfa). Audit + outbox (`engineering.die_code_rule.created`) in the same transaction
+        (engine use case).
+
+
+        DEC-071 (b), PROVISIONAL (DEC-068 default, 2026-12-16): the production path of rule create / golden run / activate
+        is these MFA-protected API operations (no page in the pilot). The prefix and the type table are server data: they
+        are stored, never returned (`DieCodeRule` carries status, counts and the two people only). `source_workbook_sha256`
+        names the tracker workbook whose APPLIED import batch the golden run must read. Unknown product type -> 404;
+        a product type listed twice -> 400 `DUPLICATE_ITEM`; segments are digit TEXT (`SEGMENT_FORMAT`). No golden row
+        is ever accepted from a caller (REV-0334).
+
+
+        Refusal reasons: errors[].code (x-aleekhan-conventions.phase03_refusal_reasons).
+
+        '
+      x-aleekhan-permission: engineering.die_code.issue
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-decided-by:
+      - DEC-008
+      x-aleekhan-provisional-by:
+      - DEC-071
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DieCodeRuleCreateRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DieCodeRule'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /engineering/die-code-rules/{die_code_rule_id}:
+    parameters:
+    - $ref: '#/components/parameters/DieCodeRuleId'
+    get:
+      tags:
+      - engineering
+      operationId: getDieCodeRule
+      summary: Get a die-code rule revision (status, golden counts, creator / activator; ETag for If-Match)
+      description: 'Requires permission `engineering.die.read` (deny by default; matrix v3.0, DEC-062 APPROVED - docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 9; record scope GLOBAL, otherwise 404).
+
+        '
+      x-aleekhan-permission: engineering.die.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DieCodeRule'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /engineering/die-code-rules/{die_code_rule_id}/golden-run:
+    parameters:
+    - $ref: '#/components/parameters/DieCodeRuleId'
+    post:
+      tags:
+      - engineering
+      operationId: recordDieCodeRuleGoldenRun
+      summary: Record the golden run of a DRAFT rule revision from an APPLIED tracker import batch (server-side reader)
+      description: 'Requires permission `engineering.die_code.issue` (deny by default; matrix v3.0, DEC-062 APPROVED - docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 9: engineering_approver only; record scope GLOBAL, otherwise 404). Fresh MFA step-up (401 MFA_REQUIRED
+        -> stepUpMfa). If-Match = the rule''s row version. Audit + outbox (`engineering.die_code_rule.golden_recorded`)
+        in the same transaction (engine use case).
+
+
+        DEC-071 (b), PROVISIONAL (DEC-068 default). REV-0334: the caller names the import batch only; the engine replays
+        the code register of that APPLIED `legacy_die_tracker_xlsx` batch (source row order, formula flag) under the
+        revision and stores the counts (DEC-069 (a) PROVISIONAL: formula rows without a valid 14-digit code are counted,
+        not checked, and stay open conflicts). 409 `GOLDEN_BATCH_NOT_APPLIED` (not an APPLIED tracker batch), `GOLDEN_SOURCE_MISMATCH`
+        (the batch hash is not the rule''s `source_workbook_sha256`), `STATE_NOT_ALLOWED` (not DRAFT). The run may be
+        recorded again on a DRAFT revision (newest wins).
+
+
+        Refusal reasons: errors[].code (x-aleekhan-conventions.phase03_refusal_reasons).
+
+        '
+      x-aleekhan-permission: engineering.die_code.issue
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-decided-by:
+      - DEC-008
+      x-aleekhan-provisional-by:
+      - DEC-069
+      - DEC-071
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DieCodeRuleGoldenRunRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DieCodeRule'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /engineering/die-code-rules/{die_code_rule_id}/activate:
+    parameters:
+    - $ref: '#/components/parameters/DieCodeRuleId'
+    post:
+      tags:
+      - engineering
+      operationId: activateDieCodeRule
+      summary: Activate a DRAFT die-code rule revision (second engineering approver; complete golden run)
+      description: 'Requires permission `engineering.die_code.issue` (deny by default; matrix v3.0, DEC-062 APPROVED - docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 9: engineering_approver only; record scope GLOBAL, otherwise 404). Fresh MFA step-up (401 MFA_REQUIRED
+        -> stepUpMfa). If-Match = the rule''s row version. Audit + outbox (`engineering.die_code_rule.activated`,
+        and `engineering.die_code_rule.retired` for the previous ACTIVE revision) in the same transaction (engine use case).
+
+
+        DEC-071 (b), PROVISIONAL (DEC-068 default): two-person rule - the creator of the revision never activates it
+        (403 SELF_APPROVAL_FORBIDDEN `ACTIVATOR_IS_MAKER`; DB CHECK too). Needs a complete server-side golden run of the
+        rule''s workbook (409 `GOLDEN_SOURCE_MISMATCH`, `GOLDEN_RUN_INCOMPLETE`) and a type table (`RULE_HAS_NO_TYPE_SEGMENT`);
+        only DRAFT -> ACTIVE (`STATE_NOT_ALLOWED`). The previous ACTIVE revision is RETIRED in the same transaction.
+
+
+        Refusal reasons: errors[].code (x-aleekhan-conventions.phase03_refusal_reasons).
+
+        '
+      x-aleekhan-permission: engineering.die_code.issue
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-decided-by:
+      - DEC-008
+      x-aleekhan-provisional-by:
+      - DEC-071
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DieCodeRule'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/cliches:
@@ -13511,6 +13832,13 @@ components:
         format: uuid
     ExtractionRunId:
       name: extraction_run_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DieCodeRuleId:
+      name: die_code_rule_id
       in: path
       required: true
       schema:
@@ -20108,6 +20436,55 @@ components:
         style_revision_id:
           type: string
           format: uuid
+    DieCodeTypeSegmentInput:
+      type: object
+      additionalProperties: false
+      description: one product type -> T (2 digits as text) row of a die-code rule revision (server data, DEC-008)
+      required:
+      - product_type_id
+      - type_segment
+      properties:
+        product_type_id:
+          type: string
+          format: uuid
+        type_segment:
+          type: string
+          pattern: ^[0-9]{2}$
+    DieCodeRuleCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - prefix_segment
+      - seq_scope
+      - type_segments
+      - source_workbook_sha256
+      properties:
+        prefix_segment:
+          type: string
+          pattern: ^[0-9]{4}$
+        seq_scope:
+          type: string
+          enum:
+          - PRODUCT
+        type_segments:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/DieCodeTypeSegmentInput'
+        source_workbook_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+    DieCodeRuleGoldenRunRequest:
+      type: object
+      additionalProperties: false
+      description: names the APPLIED tracker import batch only - never rows (REV-0334)
+      required:
+      - import_batch_id
+      properties:
+        import_batch_id:
+          type: string
+          format: uuid
     ExtractionRunCreateRequest:
       type: object
       additionalProperties: false
@@ -20979,6 +21356,8 @@ components:
       - warnings
       - coverage_note
       - error_code
+      - attempt_no
+      - retry_of_id
       - requested_by
       - requested_at
       - started_at
@@ -21035,6 +21414,18 @@ components:
           - string
           - 'null'
           maxLength: 64
+        attempt_no:
+          description: DEC-073 (a) PROVISIONAL - attempt number of this (artifact, rule version, parser version); 1 for
+            a first run, at most 3
+          type: integer
+          minimum: 1
+          maximum: 3
+        retry_of_id:
+          description: the FAILED run this attempt re-queues (null for attempt 1)
+          type:
+          - string
+          - 'null'
+          format: uuid
         requested_by:
           type:
           - string
@@ -21570,7 +21961,8 @@ components:
     DieCodeRule:
       type: object
       additionalProperties: false
-      description: 'Status and golden counts only (REV-0334: read-only over HTTP; prefix / type table stay on the server).'
+      description: 'Status, golden counts and the two people (DEC-071 two-person rule) only; the prefix and the type table
+        stay on the server (DEC-008).'
       required:
       - die_code_rule_id
       - revision_no
@@ -21578,7 +21970,13 @@ components:
       - decision_id
       - golden_total
       - golden_matched
+      - golden_skipped
+      - golden_formula_rows
+      - golden_invalid_code_rows
+      - golden_batch_id
       - golden_checked_at
+      - created_by
+      - activated_by
       - activated_at
       - retired_at
       - row_version
@@ -21601,10 +21999,36 @@ components:
         golden_matched:
           type: integer
           minimum: 0
+        golden_skipped:
+          type: integer
+          minimum: 0
+        golden_formula_rows:
+          type: integer
+          minimum: 0
+        golden_invalid_code_rows:
+          description: DEC-069 (a) PROVISIONAL - formula rows without a valid 14-digit code (counted, not checked)
+          type: integer
+          minimum: 0
+        golden_batch_id:
+          description: the APPLIED tracker import batch the golden run read (null before the golden run)
+          type:
+          - string
+          - 'null'
+          format: uuid
         golden_checked_at:
           oneOf:
           - $ref: '#/components/schemas/UtcTimestamp'
           - type: 'null'
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        activated_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
         activated_at:
           oneOf:
           - $ref: '#/components/schemas/UtcTimestamp'
@@ -24277,6 +24701,10 @@ x-aleekhan-conventions:
     RULE_HAS_NO_TYPE_SEGMENT: STATE_TRANSITION_NOT_ALLOWED
     GOLDEN_SOURCE_MISMATCH: STATE_TRANSITION_NOT_ALLOWED
     GOLDEN_BATCH_NOT_APPLIED: STATE_TRANSITION_NOT_ALLOWED
+    RUN_NOT_FAILED: STATE_TRANSITION_NOT_ALLOWED
+    RUN_ALREADY_RETRIED: STATE_TRANSITION_NOT_ALLOWED
+    EXTRACTION_ATTEMPTS_EXHAUSTED: STATE_TRANSITION_NOT_ALLOWED
+    RETRY_PARSER_CHANGED: STATE_TRANSITION_NOT_ALLOWED
     CLICHE_CODE_CONFLICT: STATE_TRANSITION_NOT_ALLOWED
     CLICHE_DISPUTED: STATE_TRANSITION_NOT_ALLOWED
     CLICHE_CUSTOMER_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED

@@ -89,6 +89,20 @@ PHASE03_BODIES: Final[dict[str, dict[str, F]]] = {
         "note": NOTE,
     },
     "DieCodeValidateRequest": {"code": F("str", required=True, min_len=1, max_len=64)},
+    # ------------------------------------------ die-code rule (DEC-071 (b) PROVISIONAL: MFA API, no page)
+    "DieCodeTypeSegmentInput": {
+        "product_type_id": F("uuid", required=True),
+        "type_segment": F("str", required=True, pattern=r"^[0-9]{2}$"),
+    },
+    "DieCodeRuleCreateRequest": {
+        "prefix_segment": F("str", required=True, pattern=r"^[0-9]{4}$"),
+        "seq_scope": F("str", required=True, choices=("PRODUCT",)),
+        "type_segments": F(
+            "objlist", required=True, nested="DieCodeTypeSegmentInput", min_items=1, max_items=100
+        ),
+        "source_workbook_sha256": F("str", required=True, pattern=r"^[0-9a-f]{64}$"),
+    },
+    "DieCodeRuleGoldenRunRequest": {"import_batch_id": F("uuid", required=True)},
     # ---------------------------------------------------------------------------------------- cliches
     "ClicheCreateRequest": {
         "cliche_code": F("str", required=True, pattern=CLICHE_CODE),

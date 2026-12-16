@@ -368,6 +368,10 @@ class RunState(models.TextChoices):
     CANCELLED = "CANCELLED", "Cancelled"
 
 
+# DEC-073 (a) PROVISIONAL (DEC-068 default, 2026-12-16): at most 3 attempts per (artifact, rule, parser)
+MAX_EXTRACTION_ATTEMPTS = 3
+
+
 class DxfExtractionRun(AuditColumns):
     """Sandboxed read-only parse of one artifact (PHASE_01 job). Same (artifact, rule, parser) = same run."""
 
@@ -385,13 +389,27 @@ class DxfExtractionRun(AuditColumns):
     error_code = models.CharField(max_length=64, blank=True, db_default="")
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
+    # 03.6, DEC-073 (a) PROVISIONAL: an engineering_approver re-queues a FAILED run as a NEW run (attempt n+1,
+    # max MAX_EXTRACTION_ATTEMPTS); the failed run stays FAILED (terminal) and is referenced by ``retry_of``.
+    attempt_no = models.SmallIntegerField(db_default=1)
+    retry_of = _fk("platform_core.DxfExtractionRun", null=True)
 
     class Meta:
         db_table = "engineering_dxf_extraction_run"
         constraints = [
             UniqueConstraint(
-                fields=["dxf_artifact", "rule_version", "parser_version"],
+                fields=["dxf_artifact", "rule_version", "parser_version", "attempt_no"],
                 name="uq_engineering_dxf_run_input",
+            ),
+            UniqueConstraint(fields=["retry_of"], name="uq_engineering_dxf_run_retry_of"),
+            CheckConstraint(
+                condition=Q(attempt_no__gte=1, attempt_no__lte=MAX_EXTRACTION_ATTEMPTS),
+                name="ck_engineering_dxf_run_attempt_range",
+            ),
+            CheckConstraint(
+                condition=Q(attempt_no=1, retry_of__isnull=True)
+                | Q(attempt_no__gt=1, retry_of__isnull=False),
+                name="ck_engineering_dxf_run_attempt_chain",
             ),
             CheckConstraint(
                 condition=Q(source_sha256__regex=SHA256_PATTERN), name="ck_engineering_dxf_run_sha256_fmt"

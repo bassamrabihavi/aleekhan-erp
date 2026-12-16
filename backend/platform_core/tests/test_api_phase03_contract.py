@@ -11,7 +11,9 @@ now IMPLEMENTED, so the rules pin what is served:
 * request-body specs (``api/phase03/bodies``) == the OpenAPI request schemas; every routed view checks exactly
   the contract permission; the seeded permission catalogue (matrix v3.0, DEC-062) == the operations'
   permissions and MFA flags; the refusal reasons of the contract == the engine catalogue;
-* 14-digit die codes are ``Code14`` strings, cliche codes never; REV-0334: no die-code rule write path exists;
+* 14-digit die codes are ``Code14`` strings, cliche codes never; REV-0334: no golden row is ever accepted;
+  DEC-071 (b) PROVISIONAL (03.6): the only die-code rule writes are the three MFA operations of
+  ``engineering.die_code.issue``; DEC-073 (a) PROVISIONAL: ``retryExtractionRun`` (matrix v3.2);
 * real sessions on EVERY operation: no Idempotency-Key 428, missing / weak / malformed If-Match 428 / 412 /
   400, ``employee`` 403 everywhere, ``management_viewer`` 403 on every write - each response validated against
   the contract.
@@ -108,6 +110,22 @@ ADDED_IN_03_4 = {
 }
 
 
+# 03.6: DEC-071 (b) / DEC-073 (a), both PROVISIONAL (DEC-068 default)
+ADDED_IN_03_6 = {
+    "createDieCodeRule",
+    "getDieCodeRule",
+    "recordDieCodeRuleGoldenRun",
+    "activateDieCodeRule",
+    "retryExtractionRun",
+}
+PROVISIONAL_OPS = {
+    "createDieCodeRule": {"DEC-071"},
+    "recordDieCodeRuleGoldenRun": {"DEC-069", "DEC-071"},
+    "activateDieCodeRule": {"DEC-071"},
+    "retryExtractionRun": {"DEC-073"},
+}
+
+
 def phase03_operations() -> list[tuple[str, str, dict[str, Any]]]:
     return [(p, m, op) for p, m, op in oc.operations() if set(op["tags"]) & PHASE03_TAGS]
 
@@ -136,14 +154,14 @@ def _ops() -> dict[str, dict[str, Any]]:
 # ---------------------------------------------------------------------------------------- static rules
 def test_every_phase03_operation_is_implemented_and_nothing_is_planned() -> None:
     ops = phase03_operations()
-    assert len(ops) == 107
+    assert len(ops) == 112
     assert oc.planned_paths() == set()
     for path, _m, _op in ops:
         item = oc.spec()["paths"][path]
         assert path.startswith(PREFIXES), path  # owning-module prefix
         assert "x-aleekhan-step" not in item and oc.PLANNED_MARKER not in item, path
     ids = set(_ops())
-    assert ADDED_IN_03_4 <= ids and not REMOVED & ids
+    assert ADDED_IN_03_4 <= ids and ADDED_IN_03_6 <= ids and not REMOVED & ids
     assert oc.spec()["info"]["version"] == "0.10.0-draft"
 
 
@@ -175,6 +193,16 @@ def test_every_phase03_operation_needs_session_and_a_decided_permission() -> Non
             decided.setdefault(op["operationId"], set()).add(d)
     for op_id, needed in REQUIRED_DECIDED.items():
         assert needed <= decided.get(op_id, set()), op_id
+    # a PROVISIONAL (DEC-068 default) decision is named separately and never as decided-by
+    status = _decision_status()
+    provisional = {
+        op["operationId"]: set(op["x-aleekhan-provisional-by"])
+        for _p, _m, op in phase03_operations()
+        if "x-aleekhan-provisional-by" in op
+    }
+    assert provisional == PROVISIONAL_OPS
+    for op_id, decs in provisional.items():
+        assert all(DEC.match(d) and status.get(d) in ("PROVISIONAL", "APPROVED") for d in decs), op_id
     ops = _ops()
     deps = {
         k: v["x-aleekhan-blocked-by-dependency"]
@@ -238,15 +266,24 @@ def test_die_codes_are_code14_and_cliche_codes_are_not() -> None:
         assert prop.get("pattern") != _schema("Code14")["pattern"], name
 
 
-def test_no_die_code_rule_write_path_exists() -> None:
-    """REV-0334: the rule revision (golden run, activation) is not reachable over HTTP; no golden rows."""
-    for path, method, _op in phase03_operations():
-        if "die-code-rule" in path:
-            assert method == "get", path
-    for name in PHASE03_BODIES:
-        assert "golden" not in name.lower() and not any("golden" in f for f in PHASE03_BODIES[name]), name
+def test_die_code_rule_writes_are_the_dec071_mfa_operations_and_never_take_golden_rows() -> None:
+    """REV-0334 + DEC-071 (b) PROVISIONAL: the only rule writes are create / golden run / activate, each
+    ``engineering.die_code.issue`` with fresh MFA; the golden run names an import batch only (no rows)."""
+    writes = {
+        op["operationId"]: op
+        for path, method, op in phase03_operations()
+        if "die-code-rule" in path and method != "get"
+    }
+    assert set(writes) == {"createDieCodeRule", "recordDieCodeRuleGoldenRun", "activateDieCodeRule"}
+    for op_id, op in writes.items():
+        assert op["x-aleekhan-permission"] == "engineering.die_code.issue", op_id
+        assert op.get("x-aleekhan-mfa-step-up") is True, op_id
+    assert set(PHASE03_BODIES["DieCodeRuleGoldenRunRequest"]) == {"import_batch_id"}
+    for name, spec in PHASE03_BODIES.items():
+        assert not any("row" in f for f in spec), name  # no caller-supplied register / golden rows
     routed = {r for r, _v in production_routes()}
-    assert not [r for r in routed if "die-code-rule" in r and "golden" in r]
+    golden = [r for r in routed if "die-code-rule" in r and "golden" in r]
+    assert golden == ["api/v1/engineering/die-code-rules/<uuid:die_code_rule_id>/golden-run"]
 
 
 def test_read_models_mark_undecided_and_later_phase_figures() -> None:
@@ -308,7 +345,7 @@ def _phase03_body_names() -> set[str]:
 
 
 def test_request_body_specs_equal_the_openapi_request_schemas() -> None:
-    nested = {"NewDieProposal", "ClicheNewCode", "SkivingRegionInput"}
+    nested = {"NewDieProposal", "ClicheNewCode", "SkivingRegionInput", "DieCodeTypeSegmentInput"}
     names = _phase03_body_names() | nested
     assert names <= set(BODIES), sorted(names - set(BODIES))
     assert set(PHASE03_BODIES) <= names, sorted(set(PHASE03_BODIES) - names)
@@ -347,7 +384,8 @@ def test_every_phase03_operation_is_routed_with_its_contract_permission() -> Non
 
 @pytest.mark.django_db
 def test_seeded_phase03_permissions_equal_the_operations_and_mfa_flags() -> None:
-    """DEC-062 (matrix v3.0, migration 0033): exactly the operations' permissions, same MFA flag."""
+    """DEC-062 (matrix v3.0, migration 0033) + DEC-073 (matrix v3.2, migration 0038): exactly the operations'
+    permissions, same MFA flag."""
     operations: dict[str, set[bool]] = {}
     for _p, _m, op in phase03_operations():
         operations.setdefault(op["x-aleekhan-permission"], set()).add(
@@ -355,6 +393,9 @@ def test_seeded_phase03_permissions_equal_the_operations_and_mfa_flags() -> None
         )
     seeded = {p.action: p.mfa_step_up for p in Permission.objects.filter(decision_id="DEC-062")}
     assert len(seeded) == 38
+    dec073 = {p.action: p.mfa_step_up for p in Permission.objects.filter(decision_id="DEC-073")}
+    assert dec073 == {"engineering.extraction_run.retry": False}
+    seeded |= dec073
     assert {a: {m} for a, m in seeded.items()} == operations
 
 

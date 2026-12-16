@@ -594,3 +594,21 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - Tests: `test_phase03_integration_imports.py`, `test_phase03_integration_jobs.py`, private
   `test_phase03_golden_import.py` (skips without `ALEEKHAN_PRIVATE_DIR`); synthetic workbooks
   `devtools/phase03_workbooks.py`.
+- DEC-071 (b) PROVISIONAL (DEC-068 default, 2026-12-16): die-code rule create / golden run / activate over HTTP as
+  MFA-protected `engineering.die_code.issue` operations (engineering_approver; creator != activator, engine
+  `ACTIVATOR_IS_MAKER` + DB CHECK): `createDieCodeRule`, `getDieCodeRule`, `recordDieCodeRuleGoldenRun` (names an
+  APPLIED tracker batch only, REV-0334), `activateDieCodeRule`; Idempotency-Key, ETag / If-Match, default rate
+  limit, audit + outbox of the engine. Reuses the existing MFA step-up (`authz.policy`, permission flag
+  `mfa_step_up`); no new page. `DieCodeRule` gains golden counts, batch id, `created_by`, `activated_by`.
+- DEC-073 (a) PROVISIONAL (DEC-068 default, 2026-12-16): `dxf.retry_extraction` + `retryExtractionRun`
+  (`POST /engineering/extraction-runs/{id}/retry`): engineering_approver re-queues a FAILED run as a new run
+  (`attempt_no` + 1, `retry_of`), max 3 attempts; refusals `RUN_NOT_FAILED`, `RUN_ALREADY_RETRIED`,
+  `EXTRACTION_ATTEMPTS_EXHAUSTED`, `RETRY_PARSER_CHANGED` (refusal golden updated); event
+  `engineering.extraction_run.requeued` (catalogue golden + EVENT_CATALOGUE.md, schema head 0038).
+- Migration `0038_dec073_dxf_run_retry` (reversible): `attempt_no` / `retry_of` on `engineering_dxf_extraction_run`,
+  input key widened by the attempt, CHECKs + attempt guard trigger; matrix v3.2: permission
+  `engineering.extraction_run.retry` (DEC-073, no MFA / BA / SoD flag) granted to `engineering_approver` only
+  (3.1 -> 3.2); `docs/security/PERMISSION_MATRIX_DRAFT.md` section 11.
+- Tests: `test_phase03_dec071_dec073.py` (engine, DB guard, HTTP: wrong role, missing MFA, same person activating,
+  4th attempt, replayed idempotency key, stale If-Match); 0038 round trip in `test_phase03_migrations.py`; contract
+  test pins updated (112 PHASE_03 operations, `x-aleekhan-provisional-by`).
