@@ -409,3 +409,13 @@ Draft: `docs/security/PERMISSION_MATRIX_DRAFT.md` §9. Employer answers (chat, t
   - An employer answer that arrives later wins; the orchestrator then reworks to the employer's choice.
 - Not covered by the default (still need the employer's own word, because the handoff requires them or they cannot be undone): formal **Gate acceptance** (employer + auditor), any change to production, permanent deletion of data, messages or uploads outside the project, force-push / history rewrite. While such an item waits, the orchestrator keeps working on everything that does not depend on it.
 - **Decided by:** بسام ربیهاوی (کارفرما), in chat («هر چی از من تاییدیه میخواستی و بعد از 2 ساعت جوابتو ندادم پیشنهاد خودت رو انجام بده ولی پروژه متوقف نشه»).
+
+## 2026-12-16 — DEC-069..DEC-073 applied as PROVISIONAL (DEC-068 default)
+Asked 2026-12-15 16:46 UTC (packet `control/decisions/DEC-069_PACKET.md`); no employer answer by 18:46 UTC. The orchestrator's recommended option is applied, reversible, listed in every report and in the PHASE_03 Gate packet. A later employer answer wins.
+- **DEC-069 (P0):** (a) golden run checks the 1049 valid formula codes; the 12 invalid rows keep their place and stay open as `tracker_code_invalid` conflicts.
+- **DEC-070 (P1):** (a) tracker product type mapped by normalised label; shared labels stay unmapped and block activation.
+- **DEC-071 (P0):** (b) MFA-protected API endpoints for `engineering_approver` (creator ≠ activator); no new page in the pilot.
+- **DEC-072 (P1):** (a) tracker/cliche import stays console-only; page 11 button disabled with reason.
+- **DEC-073 (P1):** (a) `engineering_approver` may re-queue a FAILED DXF extraction run (audited, new attempt number, max 3).
+- Context: work moved to a cloud session because Aio-Prog went offline around 2026-12-15 16:58 UTC; the Aio-Prog lock (since 2026-12-15 14:49 UTC) had expired. Anything Aio-Prog did not push after commit e9479bd must be reconciled when it is back.
+- **Decided by:** orchestrator, PROVISIONAL (DEC-068 default).
