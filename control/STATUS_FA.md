@@ -5,7 +5,7 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_03 تیغه، کلیشه، مقر، لیویس و بسته فنی (فعال)
-- **گام جاری:** 03.7 Security & Ops (در صف)
+- **گام جاری:** 03.7 Security & Ops (در ممیزی)
 - **پیشرفت:** 30/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
 - **تصمیم P0 باز (کل پروژه):** 15
@@ -116,6 +116,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-16T23:27:53+00:00` step phase=PHASE_03 step=03.7 state=IN_REVIEW commit=e0db294
+- `2026-12-16T19:50:12+00:00` step phase=PHASE_03 step=03.7 state=IN_PROGRESS
 - `2026-12-16T19:49:41+00:00` step phase=PHASE_03 step=03.6 state=PASS note=advisory reviewer PASS (DEC-036 open); employer confirmation by DEC-068 2h default if no objection; REV-0361..0364 open (P2/P3) for Gate
 - `2026-12-16T19:37:06+00:00` step phase=PHASE_03 step=03.6 state=IN_REVIEW commit=86bce2e
 - `2026-12-16T15:04:11+00:00` decision id=DEC-073 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-15 16:46 UTC): option (a) engineering_approver may re-queue a FAILED DXF extraction run (audited, new attempt number, max 3 attempts)
@@ -129,5 +131,3 @@ flowchart LR
 - `2026-12-15T16:47:12+00:00` decision_added id=DEC-070 status=OPEN
 - `2026-12-15T16:47:12+00:00` decision_added id=DEC-069 status=OPEN
 - `2026-12-15T14:51:15+00:00` decision id=DEC-068 status=APPROVED by=بسام ربیهاوی note=2h no-answer default: orchestrator applies its own recommendation as PROVISIONAL; work continues 24h
-- `2026-12-15T14:51:15+00:00` decision_added id=DEC-068 status=PROPOSED
-- `2026-12-15T14:50:14+00:00` step phase=PHASE_03 step=03.6 state=IN_PROGRESS note=work-windows
