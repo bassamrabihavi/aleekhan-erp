@@ -383,13 +383,13 @@
         },
         "03.6": {
           "name": "Integration",
-          "state": "IN_REVIEW",
+          "state": "PASS",
           "commit": "86bce2e",
           "report": "reports/phase-03/step-6/REPORT.md",
-          "review": null,
+          "review": "reports/phase-03/step-6/REVIEW.md",
           "rework_cycles": 0,
           "started_at": "2026-12-15T14:50:14+00:00",
-          "done_at": null
+          "done_at": "2026-12-16T19:49:41+00:00"
         },
         "03.7": {
           "name": "Security & Ops",
@@ -4365,7 +4365,16 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "86bce2e"
+    },
+    {
+      "at": "2026-12-16T19:49:41+00:00",
+      "kind": "step",
+      "phase": "PHASE_03",
+      "step": "03.6",
+      "state": "PASS",
+      "note": "advisory reviewer PASS (DEC-036 open); employer confirmation by DEC-068 2h default if no objection; REV-0361..0364 open (P2/P3) for Gate",
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-16T19:37:06+00:00"
+  "updated_at": "2026-12-16T19:49:41+00:00"
 }
