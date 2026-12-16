@@ -269,6 +269,30 @@ dxf.start_extraction(engo.caller, art.pk)
 assert dxf_jobs.run_queued(loader=loader_for(data)).succeeded == 1
 " >/dev/null 2>"$OUT/app_phase03_runtime.err"
 ); then record "app: tracker import + DXF extraction run (job, candidates, audit, outbox) as the app role" PASS; else record "app: tracker import + DXF extraction run as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase03_runtime.err" | tail -n1 | cut -c1-200)"; fi
+# REV-0371: the PHASE_01 workflow lifecycle (step completion + cancel) as the app role. The definition is a
+# reviewed catalogue (INSERT revoked from the app role), so the synthetic one is created by the admin first.
+(cd "$ROOT/backend" && PGDATABASE="$DB" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from platform_core.workflow.models import WorkflowDefinition
+if not WorkflowDefinition.objects.filter(key='syn_roles_flow').exists():
+    d = WorkflowDefinition.objects.create(key='syn_roles_flow', version=1, name_fa='گردش ساختگی', steps=[{'key': 'draft'}, {'key': 'review'}], status='DRAFT')
+    WorkflowDefinition.objects.filter(pk=d.pk).update(status='ACTIVE')
+" >/dev/null 2>"$OUT/app_workflow_setup.err")
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from platform_core.devtools.engine_fixtures import caller, give_role, person
+from platform_core.engine.context import Actor, RequestContext
+from platform_core.workflow import instances
+starter = person()
+ctx = RequestContext(Actor.user(starter.pk))
+a = instances.start_instance(ctx, definition_key='syn_roles_flow', subject_type='syn_subject', subject_id='roles-a', first_step='draft')
+assert instances.complete_step(ctx, a.pk, step='draft', next_step='review').current_step == 'review'
+assert instances.complete_step(ctx, a.pk, step='review', next_step=None).status == 'COMPLETED'
+b = instances.start_instance(ctx, definition_key='syn_roles_flow', subject_type='syn_subject', subject_id='roles-b', first_step='draft')
+mgr = person()
+give_role(mgr, 'unit_manager')
+assert instances.request_cancel(caller(mgr), b.pk, reason='roles check').status in ('CANCEL_REQUESTED', 'COMPENSATING', 'CANCELLED')
+" >/dev/null 2>"$OUT/app_workflow_runtime.err"
+); then record "app: workflow step completion + cancel (REV-0371) as the app role" PASS; else record "app: workflow step completion + cancel as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_workflow_runtime.err" | tail -n1 | cut -c1-200)"; fi
 # run_housekeeping: the PHASE_01 job lifecycle (start / finish) as the app role - the 03.7 jobs._lock fix
 for cmd in "run_dxf_extractions --status" "run_outbox_dispatcher --drain" "job_status --json" "run_housekeeping audit_integrity_check"; do
   # shellcheck disable=SC2086

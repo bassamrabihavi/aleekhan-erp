@@ -403,12 +403,12 @@
         },
         "03.8": {
           "name": "Report & Review",
-          "state": "TODO",
+          "state": "IN_PROGRESS",
           "commit": null,
           "report": null,
           "review": null,
           "rework_cycles": 0,
-          "started_at": null,
+          "started_at": "2026-12-16T23:41:12+00:00",
           "done_at": null
         }
       }
@@ -4401,7 +4401,16 @@
       "state": "PASS",
       "note": "advisory reviewer PASS (DEC-036 open); REV-0371/0372 P2, REV-0373 P3 to 03.8",
       "commit": null
+    },
+    {
+      "at": "2026-12-16T23:41:12+00:00",
+      "kind": "step",
+      "phase": "PHASE_03",
+      "step": "03.8",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-16T23:36:16+00:00"
+  "updated_at": "2026-12-16T23:41:12+00:00"
 }

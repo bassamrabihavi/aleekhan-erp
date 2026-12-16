@@ -127,7 +127,8 @@ def _set(
 
 def _lock(instance_id: uuid.UUID) -> WorkflowInstance:
     inst = (
-        WorkflowInstance.objects.select_for_update()
+        # REV-0371: lock only the instance row; the app role has no UPDATE on platform_workflow_definition
+        WorkflowInstance.objects.select_for_update(of=("self",))
         .select_related("definition")
         .filter(pk=instance_id)
         .first()
