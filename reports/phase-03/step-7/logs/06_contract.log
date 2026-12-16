@@ -1,0 +1,15 @@
+# stage contract | 2026-12-16T22:32:05Z | machine cloud-vm | Linux
+# command (bash tools/ci_local.sh <out> contract runs this function):
+#   stage_contract () 
+#   { 
+#       need_pg || return $?;
+#       "$PYTHON" -c 'import sys, yaml; from openapi_spec_validator import validate
+#   spec = yaml.safe_load(open("docs/api/openapi-draft.yaml", encoding="utf-8")); validate(spec)
+#   ops = sum(1 for p in spec["paths"].values() for m in p if m in ("get","put","post","delete","patch"))
+#   print("OpenAPI valid", spec["openapi"], spec["info"]["version"], len(spec["paths"]), "paths", ops, "operations")' && ( cd backend && "$PYTHON" -m pytest -q --junitxml="$OUT/pytest-contract.xml" platform_core/tests/test_api_contract.py )
+#   }
+# ---- output
+OpenAPI valid 3.1.0 0.10.0-draft 238 paths 286 operations
+..................                                                       [100%]
+18 passed in 103.36s (0:01:43)
+# exit code: 0
