@@ -393,13 +393,13 @@
         },
         "03.7": {
           "name": "Security & Ops",
-          "state": "IN_REVIEW",
+          "state": "PASS",
           "commit": "e0db294",
           "report": "reports/phase-03/step-7/REPORT.md",
-          "review": null,
+          "review": "reports/phase-03/step-7/REVIEW.md",
           "rework_cycles": 0,
           "started_at": "2026-12-16T19:50:12+00:00",
-          "done_at": null
+          "done_at": "2026-12-16T23:36:16+00:00"
         },
         "03.8": {
           "name": "Report & Review",
@@ -4392,7 +4392,16 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "e0db294"
+    },
+    {
+      "at": "2026-12-16T23:36:16+00:00",
+      "kind": "step",
+      "phase": "PHASE_03",
+      "step": "03.7",
+      "state": "PASS",
+      "note": "advisory reviewer PASS (DEC-036 open); REV-0371/0372 P2, REV-0373 P3 to 03.8",
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-16T23:27:53+00:00"
+  "updated_at": "2026-12-16T23:36:16+00:00"
 }
