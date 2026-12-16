@@ -393,12 +393,12 @@
         },
         "03.7": {
           "name": "Security & Ops",
-          "state": "TODO",
+          "state": "IN_PROGRESS",
           "commit": null,
           "report": null,
           "review": null,
           "rework_cycles": 0,
-          "started_at": null,
+          "started_at": "2026-12-16T19:50:12+00:00",
           "done_at": null
         },
         "03.8": {
@@ -4374,7 +4374,16 @@
       "state": "PASS",
       "note": "advisory reviewer PASS (DEC-036 open); employer confirmation by DEC-068 2h default if no objection; REV-0361..0364 open (P2/P3) for Gate",
       "commit": null
+    },
+    {
+      "at": "2026-12-16T19:50:12+00:00",
+      "kind": "step",
+      "phase": "PHASE_03",
+      "step": "03.7",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-16T19:49:41+00:00"
+  "updated_at": "2026-12-16T19:50:12+00:00"
 }
