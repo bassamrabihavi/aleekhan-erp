@@ -104,3 +104,23 @@ archiving above and is not demonstrated by one dump. Repeat on staging with prod
   apply is still visible. The counts must be identical before and after.
 - Extra checks: migrations `0019`-`0028` recorded; `job_status` still reports `IMPORT_APPLY_FAILED`.
 - Rollback rehearsal of the PHASE_02 migrations: docs/ops/ROLLBACK.md section 3b.
+
+## 8. PHASE_03 / 03.7 drill additions
+
+- The seed also writes a labelled PHASE_03 row set through the PHASE_03 engine and the server-side readers
+  (synthetic workbooks / drawings from `platform_core.devtools`, written to a temporary directory outside the
+  repository and deleted at once): an APPLIED die-tracker import (register rows with row number and formula flag,
+  supply log, LEGACY code registry), a cliche book with one conflicting code (DISPUTED variants + one conflict), an
+  ACTIVE die-code rule whose golden run read an APPLIED tracker batch (0037), two DXF extraction runs executed by
+  the job runner (one SUCCEEDED with candidates, one FAILED) and the FAILED one re-queued as attempt 2 (DEC-073 (a),
+  0038). `DRILL_SKIP_PHASE03=1` leaves them out; `DRILL_SKIP_PHASE03_RETRY=1` leaves out only the attempt 2.
+- `ops/backup/drill_verify_phase03.py` (read-only, `[test_]aleekhan_drill_*` only, counts and booleans only) runs
+  before the dump and after the restore: every SUCCEEDED run published exactly its `candidate_count` and has a
+  SUCCEEDED `dxf_extraction` job run, every FAILED run has an error code and no candidate, the attempt chain is
+  valid (attempt 1 without predecessor, attempt n continues a FAILED run of the same input with n - 1, at most 3,
+  one re-queue per failed run), the tracker batch is APPLIED with register rows, LEGACY codes are 14 digits, the
+  ACTIVE rule's golden batch is APPLIED with the rule's hash and nothing skipped, every OPEN cliche conflict has two
+  DISPUTED variants. The counts must be identical before and after.
+- Extra checks: migrations `0029`-`0038` recorded; `job_status` still sees the re-queued attempt
+  (`dxf_extraction.queued = 1`).
+- Rollback rehearsal of the PHASE_03 integration migrations: docs/ops/ROLLBACK.md section 3c.

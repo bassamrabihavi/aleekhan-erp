@@ -138,3 +138,45 @@ Command output only; `GET /admin/health` and its contract are unchanged.
 | Verdict | Reason code | Meaning / action |
 |---|---|---|
 | warn | `IMPORT_APPLY_FAILED` | a Planning batch failed to apply and is not applied yet: read the error code in the audit row, fix, re-run the import |
+
+## 03.7 additions (PHASE_03 jobs, events and runbook)
+
+Command output only again; `GET /admin/health` and its contract are unchanged (its generic `jobs` counts already
+include the `dxf_extraction` job runs).
+
+- **DXF extraction queue** (`ops.monitoring.dxf_extraction_health`; `outbox_status` and `job_status` block
+  `dxf_extraction`, text line `dxf_extraction: ...`): `queued`, `running`, `stale_running` (RUNNING longer than the
+  runner lease, `dxf_jobs.RUNNER_POLICY.lease`, TECHNICAL DEFAULT 30 min), `oldest_queued_age_seconds`,
+  `oldest_running_age_seconds`, `failed_24h`, `awaiting_retry` (FAILED, attempt < 3, not re-queued yet; DEC-073 (a)
+  PROVISIONAL), `last_succeeded_at`. Counts, ages and times only - never an artifact name, a hash or a text.
+- **PHASE_03 events**: `engineering`, `toolroom` and `supply` are families of `event_families` (zero when idle). A
+  dead letter of the tool location projection consumer (`engineering.tool_location_projection`, REV-0337) is
+  `critical` (`DEAD_LETTER_PRESENT`) and leaves one open compensation record (`integration.compensation_open`,
+  outcome `MANUAL_REQUIRED`).
+- The two tracker / cliche sources are applied sources (`SOURCE_APPLY_POLICIES`): a failed apply is reported by the
+  02.7 reason `IMPORT_APPLY_FAILED` (`imports.legacy_die_tracker_xlsx`, `imports.legacy_cliche_xlsx`).
+
+| Verdict | Reason code | Meaning / action |
+|---|---|---|
+| warn | `DXF_RUN_STALE` | a DXF run is RUNNING longer than the lease: the runner died mid-parse. The next `run_dxf_extractions` pass fails it `RUN_STALE` (nothing was published); an engineering approver may re-queue it |
+| warn | `DXF_QUEUE_BACKLOG` | the oldest QUEUED run waits longer than 15 min (TECHNICAL DEFAULT): the runner timer is not running or not keeping up - check the timer / service and its log |
+
+Evidence: `backend/platform_core/tests/test_phase03_step7_ops.py`.
+
+### Runbook: PHASE_03 commands (TECHNICAL DEFAULT schedule; IT confirms on staging)
+
+Until the Celery worker of ADR-001 is wired there is no scheduler in the application (PHASE_02 checklist 6.3,
+CARRIED): every job below runs from a systemd timer (or service) on the app host, **as the runtime DB role**
+(least privilege; `ops/db/roles_check.sh` runs each of them as that role). Output is JSON with counts and machine
+codes only; the exit code is for the timer / monitoring agent.
+
+| Command | Schedule | Retry | Failure handling |
+|---|---|---|---|
+| `manage.py run_outbox_dispatcher` | timer every 1 min (one pass), or a service with `--loop --interval 5` | built in: each pass first recovers DISPATCHED rows whose lease expired, then retries due events with exponential backoff + jitter (`INTEGRATION_POLICY`) | after the last attempt the event is DEAD_LETTER + one compensation record per consumer that did not process it (`outbox_status` critical `DEAD_LETTER_PRESENT`). Fix the cause, then `run_outbox_dispatcher --rebuild-projection` repairs every tool location projection row from the toolroom copies; replay / discard of the dead letter: section "Dead letters" above (owner / IT, audited) |
+| `manage.py run_dxf_extractions` | timer every 1 min; `--status` for a look without running anything | built in: a transient read error (`OSError`, timeout, connection) is retried 3 times with backoff (1 s x 2^n, max 10 s); permanent errors (purged bytes, hash / parser / unit mismatch, unreadable file) are not retried. Each pass first fails stale RUNNING runs (`RUN_STALE`) | a failed run publishes nothing (all-or-nothing) and is FAILED with a stable code; its job run is FAILED with the same code; exit code 1 when a run of the pass failed. An engineering approver may re-queue a FAILED run once per attempt, at most 3 attempts (`POST /engineering/extraction-runs/{id}/retry`, DEC-073 (a) PROVISIONAL); a parser change needs a new run instead |
+| `manage.py import_die_tracker <path> --expected-sha256 <hash> [--dry-run]` | on demand only (console, DEC-072 (a) PROVISIONAL): when engineering delivers a new tracker file; never on a timer | the apply retries transient DB failures (`APPLY_RETRY_POLICY`); the same file again is a no-op (`already_applied`) | the file must be outside the repository and match the intake hash; an encrypted book needs `ALEEKHAN_SRC_PASSWORD` in the environment (never an argument, never printed). A failed apply rolls back (batch stays VALIDATED, `IMPORT_APPLY_FAILED`): fix the cause and run the same command again - the same batch resumes. Disputed values go to the conflict queue, never overwritten. Run `--dry-run` first and compare the counts |
+| `manage.py import_cliche_book <path> --expected-sha256 <hash> [--dry-run]` | on demand only (console), like the tracker | same as the tracker | same as the tracker; a code on rows with different data becomes DISPUTED variants + one cliche conflict, resolved on page 11 by an engineering approver |
+
+Operator rule (unchanged since 02.7): the console imports run under the operator's own server account; the file
+hash comes from the intake record (DEC-037) and the batch id printed by `import_die_tracker` is what an engineering
+approver gives to the die-code rule golden run.

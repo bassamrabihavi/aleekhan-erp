@@ -5,7 +5,10 @@ letters, last dispatch/ack and open integration conflicts, plus a verdict ``ok|w
 also delivery lag / stale flag, aggregates blocked by a dead letter, held events and open compensation
 records; since 02.7 the import apply health of the applied sources (``imports``: failed / awaiting apply,
 reason ``IMPORT_APPLY_FAILED``) and undelivered / dead-letter counts per event family (``event_families``:
-``identity``, ``commercial``, ``platform.integration``, ...).
+``identity``, ``commercial``, ``platform.integration``, ...); since 03.7 the DXF extraction queue
+(``dxf_extraction``: queued / running / stale RUNNING / oldest queued age / failures; reasons
+``DXF_RUN_STALE``, ``DXF_QUEUE_BACKLOG``) and the PHASE_03 event families (``engineering``, ``toolroom``,
+``supply``).
 
 ``--json`` prints one JSON object (for scrapers). ``--fail-on warn|critical`` makes the exit code 1 when the
 verdict is at least that level (for cron / systemd timers / a monitoring agent). No payloads, error texts,
@@ -70,6 +73,24 @@ class Command(BaseCommand):
                 self.stdout.write(
                     f"events.{fam}: undelivered={n['undelivered']} dead_letter={n['dead_letter']}"
                 )
+            dxf = (
+                d.get("dxf_extraction") or {}
+            )  # 03.7: the DXF extraction runner queue (counts and ages only)
+            self.stdout.write(
+                "dxf_extraction: "
+                + " ".join(
+                    f"{k}={dxf.get(k)}"
+                    for k in (
+                        "queued",
+                        "running",
+                        "stale_running",
+                        "oldest_queued_age_seconds",
+                        "failed_24h",
+                        "awaiting_retry",
+                        "last_succeeded_at",
+                    )
+                )
+            )
             self.stdout.write(f"verdict: {d['verdict']} {' '.join(d['reasons'])}".rstrip())
         fail_on = options["fail_on"]
         if fail_on is not None and VERDICTS.index(snap.verdict) >= VERDICTS.index(fail_on):

@@ -88,7 +88,10 @@ def _audit(
 
 
 def _lock(run_id: uuid.UUID) -> JobRun:
-    run = JobRun.objects.select_for_update().select_related("job_type").filter(pk=run_id).first()
+    # 03.7 (found by ops/db/roles_check.sh): lock the job run row only. A plain FOR UPDATE over the join would
+    # also lock ``platform_job_definition``, which needs UPDATE on that reviewed, migration-only catalogue -
+    # revoked from the runtime role (grants.sql) - so every start / finish failed under least privilege.
+    run = JobRun.objects.select_for_update(of=("self",)).select_related("job_type").filter(pk=run_id).first()
     if run is None:
         raise NotFound()
     return run

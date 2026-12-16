@@ -72,6 +72,21 @@ row and the serial counter kept; forward to head and `ops/backup/drill_verify_ph
 serials, versions, snapshots, number counters, import batches). Evidence:
 `reports/phase-02/step-7/logs/rollback_rehearsal.log`, `logs/rollback/rehearsal_report.json`.
 
+## 3c. PHASE_03 integration migrations 0037-0038 (03.7 rehearsal)
+
+| Migration | Reverse | Data note |
+|---|---|---|
+| 0038 DXF run retry (DEC-073 (a) PROVISIONAL) + matrix v3.2 | yes while every run is attempt 1; **refused once a re-queued attempt 2 exists** (the old three-column input key would be violated - by design, REV-0362) | `attempt_no` / `retry_of` dropped, rows kept; the grant `engineering.extraction_run.retry` and the permission removed, `engineering_approver` back to 3.1. A used retry history needs a compensation plan (or a restore from backup), never a silent delete |
+| 0037 integration (tracker register columns, rule golden columns, `dxf_extraction` job type) | yes before the runner executed a run; **refused once an executed DXF run references its `dxf_extraction` job run** (FK) or an ACTIVE rule revision exists (CHECK) - by design | the register keys / golden columns are dropped (re-imported data would be needed after a forward); on a running system = restore from backup (section 3 step 4) |
+
+Rehearsal: `ops/backup/rollback_rehearsal.sh` scenarios E and F (PHASE_03 data from `drill_seed.py`). E (a FAILED
+DXF run re-queued as attempt 2): `migrate platform_core 0037` is refused (`IntegrityError`,
+`uq_engineering_dxf_run_input`), the DB stays at head with every row, forward is clean and
+`ops/backup/drill_verify_phase03.py` passes. F (no re-queue): `migrate platform_core 0036` reverses 0038 (rows
+kept, schema identical to a fresh 0037) and stops at 0037 (`IntegrityError` on `platform_job_run`); forward to head
+has an empty schema diff and the PHASE_03 invariants pass with every run at attempt 1. Pytest twin:
+`test_phase03_step7_ops.py::test_rev0362_*`.
+
 ## 4. Frontend rollback
 
 The UI is a static bundle served by the reverse proxy: redeploy the previous `frontend/dist` (its file hashes

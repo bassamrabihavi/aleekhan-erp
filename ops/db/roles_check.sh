@@ -7,7 +7,8 @@
 #   3. as the APP role: the platform write path works (unit of work: audit + outbox; PHASE_01: org insert with
 #      tree trigger + history), every attempt to
 #      bypass the append-only audit (DELETE/UPDATE/TRUNCATE, DISABLE TRIGGER, DROP TRIGGER,
-#      session_replication_role=replica) or to run DDL is refused
+#      session_replication_role=replica) or to run DDL is refused; PHASE_02 / PHASE_03 tables: no hard delete,
+#      append-only evidence, guard triggers (03.7: REV-0324), the PHASE_03 runtime commands as the app role
 #   4. as the READONLY role: SELECT works, writes are refused
 #   5. always drop the database and the roles (trap)
 #
@@ -215,6 +216,69 @@ expect_denied "app: DISABLE order guard trigger" "$APP" "ALTER TABLE commercial_
 seeded="$(admin -d "$DB" -c "SELECT start_value || '/' || next_value FROM identity_serial_counter WHERE namespace_key = 'factory_serial'")"
 if [ "$seeded" = "63001/63001" ]; then record "serial counter seeded at 63001 (DEC-006)" PASS; else record "serial counter seeded at 63001 (DEC-006)" FAIL "found $seeded"; fi
 
+echo "== app role: PHASE_03 tables (03.2 grants, checked in 03.7 - REV-0324)"
+# grants.sql "PHASE_03 / 03.2": no hard delete of any Engineering / toolroom row, append-only evidence never
+# updated or deleted. Every table is probed explicitly as the app role (refused by the missing privilege,
+# before any trigger runs).
+P03_NO_DELETE="engineering_dxf_artifact engineering_dxf_extraction_run engineering_die_candidate engineering_die
+  engineering_die_revision engineering_die_compatibility engineering_die_code_rule_revision engineering_die_code
+  engineering_die_tracker_entry engineering_die_tracker_link engineering_cliche engineering_cliche_revision
+  engineering_cliche_conflict engineering_jig engineering_jig_revision engineering_skiving_plan
+  engineering_skiving_revision engineering_change_request engineering_technical_package
+  engineering_tool_fabrication_request toolroom_location toolroom_tool_instance"
+P03_APPEND_ONLY="engineering_cliche_conflict_variant supply_fabrication_follow_up supply_supplier_promise
+  toolroom_tool_receipt toolroom_tool_movement toolroom_tool_inspection commercial_cliche_artwork_approval"
+for t in $P03_NO_DELETE; do
+  expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
+done
+for t in $P03_APPEND_ONLY; do
+  expect_denied "app: UPDATE $t (append-only)" "$APP" "UPDATE $t SET id = id"
+  expect_denied "app: DELETE $t (append-only)" "$APP" "DELETE FROM $t"
+done
+expect_ok "app: SELECT PHASE_03 tables" "$APP" "SELECT (SELECT count(*) FROM engineering_die) + (SELECT count(*) FROM engineering_dxf_extraction_run) + (SELECT count(*) FROM toolroom_tool_movement) + (SELECT count(*) FROM engineering_tool_location_projection)"
+expect_ok "app: UPDATE engineering die (DML through the engine)" "$APP" "UPDATE engineering_die SET die_name = die_name WHERE false"
+expect_ok "app: UPDATE tool location projection (outbox consumer read model, REV-0337)" "$APP" "UPDATE engineering_tool_location_projection SET copies_total = copies_total WHERE false"
+expect_denied "app: TRUNCATE toolroom movements" "$APP" "TRUNCATE toolroom_tool_movement"
+expect_denied "app: DISABLE die-code guard trigger" "$APP" "ALTER TABLE engineering_die_code DISABLE TRIGGER trg_engineering_die_code_guard"
+expect_denied "app: DISABLE DXF attempt guard (0038)" "$APP" "ALTER TABLE engineering_dxf_extraction_run DISABLE TRIGGER trg_engineering_dxf_run_attempt_guard"
+expect_denied "app: DISABLE movement append-only trigger" "$APP" "ALTER TABLE toolroom_tool_movement DISABLE TRIGGER trg_toolroom_tool_movement_append_only"
+expect_denied "app: DROP die-code no-delete trigger" "$APP" "DROP TRIGGER trg_engineering_die_code_no_delete ON engineering_die_code"
+# consistency: every PHASE_03 table guarded by a no-delete / append-only trigger has DELETE revoked from the app
+# role, and every append-only one also UPDATE (grants.sql and the 0031 triggers say the same thing)
+gap="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(engineering|toolroom|supply)_|^commercial_cliche_artwork' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+if [ -z "$gap" ]; then record "PHASE_03 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_03 guarded tables: privileges revoked" FAIL "$gap"; fi
+n03="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(engineering|toolroom|supply)_|^commercial_cliche_artwork' AND g.tgname ~ '_(no_delete|append_only)\$'")"
+expected03=$(( $(echo $P03_NO_DELETE | wc -w) + $(echo $P03_APPEND_ONLY | wc -w) ))
+if [ "$n03" = "$expected03" ]; then record "PHASE_03 guarded tables = the probed lists ($n03)" PASS; else record "PHASE_03 guarded tables = the probed lists" FAIL "triggers on $n03, probed $expected03"; fi
+# the PHASE_03 runtime commands work under least privilege (synthetic tracker + DXF run, throw-away DB)
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+import tempfile
+from pathlib import Path
+from platform_core.devtools.phase02_engine import holder
+from platform_core.devtools.phase03_drawings import dxf_revision, loader_for, synthetic_drawing
+from platform_core.devtools.phase03_workbooks import RegisterRow, sha, write_tracker
+from platform_core.engineering import dxf, dxf_jobs, tracker_import
+with tempfile.TemporaryDirectory() as tmp:
+    p = write_tracker(Path(tmp) / 'roles-check-tracker.xlsx', [RegisterRow('0001', 'roles check', code='99999100010101', formula=True)])
+    assert tracker_import.import_tracker_workbook(p, expected_sha256=sha(p)).status == 'APPLIED'
+engo = holder('engineering_officer')
+data = synthetic_drawing(2)
+art = dxf.register_dxf_artifact(engo.caller, document_revision_id=dxf_revision(engo.user, data).pk, purpose='DIE', loader=loader_for(data))[0]
+dxf.start_extraction(engo.caller, art.pk)
+assert dxf_jobs.run_queued(loader=loader_for(data)).succeeded == 1
+" >/dev/null 2>"$OUT/app_phase03_runtime.err"
+); then record "app: tracker import + DXF extraction run (job, candidates, audit, outbox) as the app role" PASS; else record "app: tracker import + DXF extraction run as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase03_runtime.err" | tail -n1 | cut -c1-200)"; fi
+# run_housekeeping: the PHASE_01 job lifecycle (start / finish) as the app role - the 03.7 jobs._lock fix
+for cmd in "run_dxf_extractions --status" "run_outbox_dispatcher --drain" "job_status --json" "run_housekeeping audit_integrity_check"; do
+  # shellcheck disable=SC2086
+  if (cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py $cmd >/dev/null 2>&1); then
+    record "app: manage.py $cmd" PASS
+  else
+    record "app: manage.py $cmd" FAIL
+  fi
+done
+
 echo "== readonly role"
 expect_ok "ro: SELECT audit" "$RO" "SELECT count(*) FROM platform_audit_event"
 expect_ok "ro: SELECT outbox" "$RO" "SELECT count(*) FROM platform_outbox_event"
@@ -225,7 +289,7 @@ expect_ok "ro: SELECT role grants" "$RO" "SELECT count(*) FROM platform_role_per
 expect_denied "ro: UPDATE user" "$RO" "UPDATE platform_user SET display_name = display_name"
 
 echo "== audit trigger still enabled and rows intact"
-disabled="$(admin -d "$DB" -c "SELECT count(*) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND (c.relname LIKE 'platform\_%' OR c.relname LIKE 'identity\_%' OR c.relname LIKE 'commercial\_%') AND g.tgenabled <> 'O'")"
+disabled="$(admin -d "$DB" -c "SELECT count(*) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND (c.relname LIKE 'platform\_%' OR c.relname LIKE 'identity\_%' OR c.relname LIKE 'commercial\_%' OR c.relname LIKE 'engineering\_%' OR c.relname LIKE 'toolroom\_%' OR c.relname LIKE 'supply\_%') AND g.tgenabled <> 'O'")"
 if [ "$disabled" = "0" ]; then record "all platform triggers enabled" PASS; else record "all platform triggers enabled" FAIL "$disabled disabled"; fi
 state="$(admin -d "$DB" -c "SELECT string_agg(tgname || '=' || tgenabled::text, ',' ORDER BY tgname) FROM pg_trigger WHERE tgrelid = 'platform_audit_event'::regclass AND NOT tgisinternal")"
 if [ "$state" = "trg_audit_event_append_only=O,trg_audit_event_no_truncate=O" ]; then record "audit triggers enabled" PASS "$state"; else record "audit triggers enabled" FAIL "$state"; fi

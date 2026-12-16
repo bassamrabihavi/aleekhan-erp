@@ -16,6 +16,12 @@
 # snapshot / number-counter invariants hold; migrations 0019-0028 are recorded; job_status still reports the
 # failed apply (IMPORT_APPLY_FAILED).
 #
+# PHASE_03 / 03.7: the seed also writes PHASE_03 rows (tracker + cliche imports, an ACTIVE die-code rule with its
+# golden batch, DXF extraction runs executed by the job runner incl. a FAILED run re-queued as attempt 2);
+# ops/backup/drill_verify_phase03.py runs before the dump and after the restore - same counts, and the attempt
+# chain / all-or-nothing publication / golden-batch / cliche-conflict invariants hold; migrations 0029-0038 are
+# recorded; job_status still sees the queued attempt 2 (dxf_extraction).
+#
 # Connection: libpq env (PGHOST/PGPORT/PGUSER/PGPASSWORD or ~/.pgpass); the password is never printed. The
 # dump holds only synthetic rows and is written to a temporary work dir that is deleted at the end (it is
 # never placed in the repository); only its sha256 and size are reported.
@@ -100,6 +106,10 @@ echo "== [1b] PHASE_02 invariants before the dump"
 (cd "$ROOT" && PGDATABASE="$SRC" "$PYTHON" ops/backup/drill_verify_phase02.py) > "$OUT/phase02_before.json" 2>"$WORK/verify_before.err"   || { echo "FAIL: PHASE_02 invariants of the source"; cat "$OUT/phase02_before.json"; }
 cat "$OUT/phase02_before.json"
 
+echo "== [1c] PHASE_03 invariants before the dump"
+(cd "$ROOT" && PGDATABASE="$SRC" "$PYTHON" ops/backup/drill_verify_phase03.py) > "$OUT/phase03_before.json" 2>"$WORK/verify03_before.err"   || { echo "FAIL: PHASE_03 invariants of the source"; cat "$OUT/phase03_before.json"; }
+cat "$OUT/phase03_before.json"
+
 echo "== [2] fingerprint before"
 fingerprint "$SRC" > "$OUT/fingerprint_before.txt" || { echo "FAIL: fingerprint of $SRC" >&2; exit 1; }
 cat "$OUT/fingerprint_before.txt"
@@ -173,6 +183,19 @@ if [ -n "$b_counts" ] && [ "$b_counts" = "$a_counts" ]; then check "PHASE_02 row
 m02="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^00(19|2[0-8])_'")"
 if [ "$m02" = "10" ]; then check "migrations 0019-0028 recorded in the restored DB" PASS; else check "migrations 0019-0028 recorded in the restored DB" FAIL "found $m02"; fi
 if grep -q '"IMPORT_APPLY_FAILED"' "$WORK/jobs.json" 2>/dev/null; then check "failed Planning apply still reported by job_status after restore (IMPORT_APPLY_FAILED)" PASS; else check "failed Planning apply reported by job_status after restore" FAIL; fi
+# PHASE_03 / 03.7: engineering / toolroom tables, the DXF attempt chain and the imports survive dump + restore
+if (cd "$ROOT" && PGDATABASE="$DST" "$PYTHON" ops/backup/drill_verify_phase03.py) > "$OUT/phase03_after.json" 2>"$WORK/verify03_after.err"; then
+  check "PHASE_03 invariants after restore (DXF runs published all-or-nothing, attempt chain, tracker register rows, active rule golden batch, cliche conflict variants)" PASS
+else
+  check "PHASE_03 invariants after restore" FAIL "see phase03_after.json"
+fi
+b03="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase03_before.json" 2>/dev/null)"
+a03="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase03_after.json" 2>/dev/null)"
+if [ -n "$b03" ] && [ "$b03" = "$a03" ]; then check "PHASE_03 row counts identical before dump / after restore" PASS; else check "PHASE_03 counts identical" FAIL; fi
+m03="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^00(29|3[0-8])_'")"
+if [ "$m03" = "10" ]; then check "migrations 0029-0038 recorded in the restored DB" PASS; else check "migrations 0029-0038 recorded in the restored DB" FAIL "found $m03"; fi
+q03="$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["dxf_extraction"]["queued"])' "$WORK/jobs.json" 2>/dev/null)"
+if [ "$q03" = "1" ]; then check "re-queued DXF attempt still visible to job_status after restore (dxf_extraction.queued=1)" PASS; else check "re-queued DXF attempt visible to job_status after restore" FAIL "queued=$q03"; fi
 T5="$(ms)"
 
 [ "$FAILS" -eq 0 ] && STATUS="PASS"

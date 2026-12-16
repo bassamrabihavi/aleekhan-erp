@@ -17,9 +17,9 @@ first GitHub run.
 | 7 | `authz` | deny-by-default route parity, log redaction, Persian redaction tests |
 | 8 | `frontend` | `npm ci`, eslint, tsc, vitest, `vite build` |
 | 9 | `e2e` | `frontend/scripts/e2e.sh` (real Django + PostgreSQL + Vite, Playwright; screenshots in `<out>/screenshots`) |
-| 10 | `perf` | `pytest -m perf` latency smoke (`perf.json`, TECHNICAL DEFAULT budget) |
+| 10 | `perf` | `pytest -m perf`: PHASE_00 smoke (`perf.json`), PHASE_01 (`perf_phase01.json`), PHASE_02 (`perf_phase02.json`), PHASE_03 (`perf_phase03.json`, 03.7); TECHNICAL DEFAULT budgets |
 | 11 | `security` | secret scan (tree + history), lock check, `pip-audit` (runtime lock = gate; whole venv = informational), `npm audit --omit=dev` |
-| 12 | `ops` | `ops/db/roles_check.sh` (least privilege) + `ops/backup/drill.sh` (backup/restore drill) |
+| 12 | `ops` | `ops/db/roles_check.sh` (least privilege) + `ops/backup/drill.sh` (backup/restore drill) + `ops/backup/rollback_rehearsal.sh` (scenarios A-F) |
 | 13 | `artifacts` | commit id, CycloneDX SBOMs (python runtime, frontend prod), sha256 of `frontend/dist` |
 
 Secret scan: the working tree includes untracked, non-ignored files (caught before `git add`); history findings in

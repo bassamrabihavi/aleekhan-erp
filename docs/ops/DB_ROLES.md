@@ -49,6 +49,17 @@ the current role exactly as for a login of that role, so no password is ever gen
   `DROP TRIGGER`, `SET session_replication_role = replica`, DELETE on compensation records, writes to
   `django_migrations`, CREATE TABLE / FUNCTION, DROP TABLE, ALTER TABLE;
 - ro: SELECT works, INSERT/UPDATE/DELETE refused;
+- PHASE_02 (02.2 / 02.4): serial and number counters move only forward, no hard delete of Identity / Commercial
+  rows, append-only snapshots / versions, guard triggers cannot be disabled;
+- PHASE_03 (03.7, REV-0324): DELETE refused on every Engineering / toolroom table of `grants.sql`, UPDATE and
+  DELETE refused on the append-only evidence (cliche conflict variants, supply follow-ups / promises, toolroom
+  receipts / movements / inspections, Commercial artwork decisions), guard triggers cannot be disabled or dropped;
+  a consistency check proves that every PHASE_03 table with a `_no_delete` / `_append_only` trigger has the
+  privilege revoked; and the PHASE_03 runtime runs as the app role: a synthetic tracker import, a DXF extraction
+  run under its job run, `run_dxf_extractions --status`, `run_outbox_dispatcher --drain`, `job_status`,
+  `run_housekeeping` (03.7 fix: the job lifecycle locked `platform_job_definition` with `FOR UPDATE`, which the
+  app role may not do - every job start / finish failed under least privilege until `jobs.service._lock` locked
+  the job run row only);
 - the audit triggers are still enabled and the audit rows written by the app are intact.
 
 It always drops the database and the roles (trap). Result: `roles_check.json` + the log.

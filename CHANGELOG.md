@@ -612,3 +612,33 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - Tests: `test_phase03_dec071_dec073.py` (engine, DB guard, HTTP: wrong role, missing MFA, same person activating,
   4th attempt, replayed idempotency key, stale If-Match); 0038 round trip in `test_phase03_migrations.py`; contract
   test pins updated (112 PHASE_03 operations, `x-aleekhan-provisional-by`).
+
+### 03.7 Security & Ops (commit SHAs added by the orchestrator)
+- Security checklist `docs/security/PHASE_03_SECURITY_CHECKLIST.md` (PHASE_02 format; threat analysis of the DXF
+  upload / parse sandbox, the job runner, the DEC-073 retry, the DEC-071 rule API, the tracker / cliche imports and
+  the outbox consumer; PROVISIONAL DEC-069..073 and the open question "does the DXF retry need MFA?"; sign-off rows
+  blank for the Gate).
+- Permission / privacy: `test_phase03_step7_privacy.py` (matrix from the 0033 + 0038 constants == migrated DB,
+  every role's matrix version; 20 roles x 112 PHASE_03 operations over HTTP; fresh MFA for 26 operations x their 3
+  holder roles); `test_phase03_step7_pii.py` (encrypted synthetic tracker via the console, cliche book, DXF runs, an
+  HTTP retry; password / paths / person / notes columns found nowhere; raw values only in their evidence columns;
+  parse summary counts + hashes).
+- Perf: `test_perf_phase03.py` (tracker import dry run / apply on ~2x the real tracker, `DieCountsView`, die list /
+  search and `SimilarDiesView` on 5000 dies - 03.4 risk 1, cliche import / list / conflicts / counts, DXF runner
+  throughput, outbox dispatcher drain); `tools/ci_local.sh` perf stage writes `perf_phase03.json`.
+- Job monitoring: `ops.monitoring.dxf_extraction_health` in `outbox_status` / `job_status` (`dxf_extraction`;
+  reasons `DXF_RUN_STALE`, `DXF_QUEUE_BACKLOG`); `test_phase03_step7_ops.py`; runbook for `run_outbox_dispatcher`,
+  `run_dxf_extractions`, `import_die_tracker`, `import_cliche_book` in `docs/ops/JOB_MONITORING.md`.
+- REV-0324: `ops/db/roles_check.sh` PHASE_03 section (DELETE refused on every Engineering / toolroom table, UPDATE +
+  DELETE on the append-only evidence, guard triggers, trigger <-> privilege consistency, PHASE_03 runtime as the
+  app role). REV-0362: `test_phase03_step7_ops.py::test_rev0362_*` (0038 reverse refused with an attempt 2, succeeds
+  and keeps the rows otherwise).
+- Fixed (found by the roles check): `jobs.service._lock` locked `platform_job_definition` with `FOR UPDATE` (needs
+  UPDATE, revoked from the runtime role) - every job start / finish, also the PHASE_01 housekeeping jobs, failed
+  under least privilege; it now locks the job run row only (`select_for_update(of=("self",))`).
+- Backup / rollback: `drill_seed.py` `seed_phase03` + `ops/backup/drill_verify_phase03.py` (before dump / after
+  restore); `rollback_rehearsal.sh` scenarios E (0038 reverse refused with an attempt 2) and F (0038 reversed, 0037
+  refused with executed runs, forward clean); `docs/ops/BACKUP_RESTORE.md` section 8, `ROLLBACK.md` section 3c,
+  `DB_ROLES.md`, `CI.md`.
+- Dev tools: `devtools/phase03_drawings.py` (synthetic DXF drawings for the drill / perf, no test-package import).
+- No migration.
