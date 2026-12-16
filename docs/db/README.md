@@ -41,7 +41,7 @@ would make the migration irreversible (audit rows cannot be deleted).
 ## 3. Commands
 
 Environment: export `PG*` (or `DATABASE_URL`) first, e.g. `set -a; . backend/.env; set +a`.
-Python: `.venv/Scripts/python` (Windows) or `.venv/bin/python` (Linux); `pip install -r backend/requirements-dev.txt`.
+Python: `.venv/Scripts/python` (Windows) or `.venv/bin/python` (Linux); `pip install -r backend/requirements-dev.txt -c backend/requirements.lock` (the lock pins the transitive runtime packages; without it new releases break the `tools` lock check).
 
 ```
 cd backend
