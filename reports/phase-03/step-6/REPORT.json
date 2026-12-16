@@ -1,0 +1,118 @@
+{
+ "phase": "PHASE_03",
+ "step": "03.6",
+ "commit_sha": "86bce2e",
+ "status": "COMPLETE",
+ "scope": [
+  "server-side die tracker + cliche imports (staging, retries, idempotent, conflict items, never destructive)",
+  "outbox dispatcher (lease, backoff, dead letter, compensation) and tool projection consumer (REV-0337)",
+  "DXF extraction job runner (retries/backoff, RUN_STALE)",
+  "last-import freshness on pages 8/11",
+  "DEC-073 (a) FAILED DXF run re-queue, max 3 attempts",
+  "DEC-071 (b) MFA die-code rule API, creator != activator",
+  "CI lock constraint + Django 5.2.20 (9 CVEs)"
+ ],
+ "changes": [
+  "4aba31b imports + golden run from applied batch (REV-0334/0336), migration 0037",
+  "c3a14e5 projection consumer, dispatcher, DXF job runner",
+  "2481f65, bb13fc4 freshness, E2E seed, docs",
+  "e9479bd decision packet DEC-069..073",
+  "f7921a4 DEC-069..073 PROVISIONAL (DEC-068 default)",
+  "87d5887 DEC-073 retry + DEC-071 rule API, migration 0038, matrix v3.2",
+  "86bce2e CI -c requirements.lock; Django 5.2.18 -> 5.2.20"
+ ],
+ "migrations": [
+  "0037_phase03_integration",
+  "0038_dec073_dxf_run_retry"
+ ],
+ "test_evidence": [
+  {
+   "command": "ruff check; ruff format --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-6/logs/01_lint.log"
+  },
+  {
+   "command": "mypy strict",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-6/logs/02_type.log"
+  },
+  {
+   "command": "tools unit tests incl. lock_runtime --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-6/logs/03_tools.log"
+  },
+  {
+   "command": "pytest unit/integration: 2308 passed, 7 skipped (private sources absent on cloud-vm)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-6/logs/04_unit.log"
+  },
+  {
+   "command": "migration up/zero/up, schema diff, makemigrations --check (0037, 0038)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-6/logs/05_migration.log"
+  },
+  {
+   "command": "API contract: 18 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-6/logs/06_contract.log"
+  },
+  {
+   "command": "authorization: 2461 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-6/logs/07_authz.log"
+  },
+  {
+   "command": "frontend lint, typecheck, vitest 116/116, build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-6/logs/08_frontend.log"
+  },
+  {
+   "command": "Playwright E2E real backend 40 passed + backend-down 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-6/logs/09_e2e.log"
+  },
+  {
+   "command": "perf smoke",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-6/logs/10_perf.log"
+  },
+  {
+   "command": "security: secret scan history, lock check, pip-audit runtime, npm audit",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-6/logs/11_security.log"
+  },
+  {
+   "command": "ops: roles, backup/rollback drill",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-6/logs/12_ops.log"
+  },
+  {
+   "command": "artifacts: SBOM, hashes",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-6/logs/13_artifacts.log"
+  }
+ ],
+ "security_evidence": [
+  "DEC-071 writes need MFA step-up (existing mechanism) and engineering.die_code.issue; maker != activator in app and DB",
+  "retry permission granted only to engineering_approver (matrix v3.2), tests for wrong role",
+  "pip-audit runtime: 0 vulnerabilities after Django 5.2.20",
+  "secret scan findings=0; logs redacted with tools/redact_paths.py"
+ ],
+ "decisions": [
+  "DEC-069 (a), DEC-070 (a), DEC-071 (b), DEC-072 (a), DEC-073 (a): PROVISIONAL (DEC-068 default), asked 2026-12-15 16:46 UTC",
+  "applies DEC-007, DEC-008, DEC-009, DEC-068"
+ ],
+ "risks": [
+  "PROVISIONAL decisions must be listed in the PHASE_03 Gate packet",
+  "private golden evidence for DEC-069 (1049/1049) not run on cloud-vm; needs Aio-Prog before Gate",
+  "retry has no MFA flag (open question)",
+  "cloud-vm used PostgreSQL 16 and Chromium 158 mapped for Playwright 1.64.1 (CDN blocked)",
+  "branch claude/project-thread-gezt1z not yet merged to main; Aio-Prog may hold unpushed work after e9479bd"
+ ],
+ "evidence_paths": [
+  "reports/phase-03/step-6/logs/",
+  "reports/phase-03/step-6/screenshots/"
+ ],
+ "rollback": "manage.py migrate platform_core 0036 (0038 reverse refuses while a second attempt exists), then revert 86bce2e..4aba31b.",
+ "review_request": "PASS"
+}
