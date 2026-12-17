@@ -432,3 +432,9 @@ Asked 2026-12-15 16:46 UTC (packet `control/decisions/DEC-069_PACKET.md`); no em
 - The employer accepted the PHASE_03 Gate in chat 2026-12-17 04:46 UTC («Gate فاز ۳ پذیرفته است انجام بده»), after the Gate packet `reports/phase-03/GATE_PACKET_FA.md`.
 - Accepted with follow-ups that stay open and run on Aio-Prog (they need the private sources / Edge): REV-0361 private golden run (counts-only log), REV-0382 Edge re-measure of pages 10/12 at 390 px, reconcile any Aio-Prog work not pushed after `e9479bd`. Security checklist signature rows (employer + auditor) are still blank; the handoff names an auditor, none was named in chat.
 - **Decided by:** بسام ربیهاوی (کارفرما).
+
+## 2026-12-17 — DEC-010, DEC-011, DEC-031, DEC-074..DEC-080 applied as PROVISIONAL (DEC-068 default)
+Asked 2026-12-17 05:24–05:30 UTC (packet `control/decisions/DEC-010_PACKET.md`, decision card in chat); no employer answer. Recorded at 07:28 UTC, two minutes before the 07:30 deadline (orchestrator clock slip, noted for honesty; no answer had arrived and none arrived by 07:30). Recommendations applied, reversible, listed in every report and in the PHASE_04 Gate packet; a later employer answer wins.
+- DEC-010 (a), DEC-011 (a), DEC-031 (a), DEC-074 (a, owner_admin without time_standard.publish), DEC-075 (a), DEC-076 (a), DEC-077 (a), DEC-078 (a), DEC-079 (a), DEC-080 (b: no operator identity).
+- None of these approves a route, a time or a waste value; they decide how such values are approved later.
+- **Decided by:** orchestrator, PROVISIONAL (DEC-068 default).
