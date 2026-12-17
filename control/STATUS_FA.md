@@ -5,7 +5,7 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_04 ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان (فعال)
-- **گام جاری:** 04.5 UI (در حال انجام)
+- **گام جاری:** 04.5 UI (در ممیزی)
 - **پیشرفت:** 36/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
 - **تصمیم P0 باز (کل پروژه):** 11
@@ -113,6 +113,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-17T20:54:32+00:00` step phase=PHASE_04 step=04.5 state=IN_REVIEW commit=664b273
 - `2026-12-17T20:53:44+00:00` step phase=PHASE_04 step=04.5 state=IN_PROGRESS
 - `2026-12-17T20:53:44+00:00` step phase=PHASE_04 step=04.4 state=PASS
 - `2026-12-17T20:53:44+00:00` decision id=DEC-083 status=APPROVED by=Bassam (employer) note=Card 2026-12-17 19:41 UTC: per step only related tests + independent review; one full ci_local run on one commit before the Gate packet.
@@ -127,4 +128,3 @@ flowchart LR
 - `2026-12-17T16:06:00+00:00` step phase=PHASE_04 step=04.3 state=REWORK
 - `2026-12-17T15:32:33+00:00` step phase=PHASE_04 step=04.3 state=IN_REVIEW commit=5b9e0f9
 - `2026-12-17T15:32:18+00:00` decision id=DEC-081 status=PROVISIONAL by=DEC-068 default note=Asked by card 2026-12-17 13:31 UTC, no answer by 15:31 UTC; recommended option applied: exclusion request/decision refused after CLOSED (STUDY_CLOSED). Reversible; employer answer wins.
-- `2026-12-17T15:32:18+00:00` decision_added id=DEC-081 status=OPEN
