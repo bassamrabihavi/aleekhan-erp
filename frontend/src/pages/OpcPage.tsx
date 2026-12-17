@@ -23,7 +23,7 @@ import { EmptyState } from "../components/States";
 import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
-import { OP_KIND, OUTPUT_UOM, RESOURCE_KIND, REVISION4 } from "../lib/labels04";
+import { OP_KIND, RESOURCE_KIND, REVISION4 } from "../lib/labels04";
 import { countText } from "../lib/p3format";
 import { fetchAllOptions } from "../lib/paging";
 import { PICK_PAGE } from "../lib/p3pickers";
@@ -64,7 +64,9 @@ function OpcView({ revisionId }: { revisionId: string | null }) {
     queryFn: ({ signal }) => get4(`/engineering/opc/${selId ?? ""}`, g4.opcRev, undefined, signal),
   });
   const r: OpcRevision | null = one.data?.data ?? null;
-  const version = one.data?.version ?? r?.row_version ?? 0;
+  // REV-0454: If-Match only from the loaded revision (its ETag, else its row_version) - never a guessed 0; every
+  // mutating action stays disabled / hidden until it is known
+  const version: number | null = one.data ? (one.data.version ?? one.data.data.row_version) : null;
   const base = r ? `/engineering/opc/${r.opc_revision_id}` : "";
   const ops = useQuery({
     queryKey: [...K4.opc, "operations", selId, version],
@@ -89,7 +91,7 @@ function OpcView({ revisionId }: { revisionId: string | null }) {
   const waits = all.filter((o) => o.op_kind === "WAIT").length;
   const graphErrors = v ? v.problems.filter((x) => x.code === "OPC_DEPENDENCY_CYCLE" || x.code === "OPC_OPERATION_UNREACHABLE").length : undefined;
   const draft = r?.status === "DRAFT";
-  const editable = draft && can(PERM4.opcManage);
+  const editable = draft && can(PERM4.opcManage) && version !== null;
   const maker = !!r && r.created_by === me?.user.user_id;
   const inv = [K4.opc];
   const step = r ? (r.status === "DRAFT" ? 3 : r.status === "SUBMITTED" ? 4 : r.status === "APPROVED" || r.status === "SUPERSEDED" ? 5 : 3) : null;
@@ -160,14 +162,14 @@ function OpcView({ revisionId }: { revisionId: string | null }) {
               {v ? <ProblemList problems={v.problems} testId="opc-problems" empty="مشکلی گزارش نشد." /> : null}
               <div className="actions">
                 {r && draft && can(PERM4.opcManage) ? (
-                  <button type="button" className="btn btn--primary btn--compact" disabled={action.pending} onClick={() => void action.run((key) => send4(`${base}/submit`, g4.opcRev, {}, key, version), inv)} data-testid="opc-submit">
+                  <button type="button" className="btn btn--primary btn--compact" disabled={action.pending || version === null} onClick={() => { if (version !== null) void action.run((key) => send4(`${base}/submit`, g4.opcRev, {}, key, version), inv); }} data-testid="opc-submit">
                     ارسال برای تأیید
                   </button>
                 ) : null}
                 {r?.status === "SUBMITTED" && can(PERM4.opcApprove) && !maker ? (
                   <>
-                    <button type="button" className="btn btn--primary btn--compact" onClick={() => { setDialog("approve"); }} data-testid="opc-approve">تأیید OPC</button>
-                    <button type="button" className="btn btn--danger-outline btn--compact" onClick={() => { setDialog("reject"); }} data-testid="opc-reject">رد</button>
+                    <button type="button" className="btn btn--primary btn--compact" disabled={version === null} onClick={() => { setDialog("approve"); }} data-testid="opc-approve">تأیید OPC</button>
+                    <button type="button" className="btn btn--danger-outline btn--compact" disabled={version === null} onClick={() => { setDialog("reject"); }} data-testid="opc-reject">رد</button>
                   </>
                 ) : null}
                 {r?.status === "SUBMITTED" && can(PERM4.opcApprove) && maker ? <span className="field__hint" data-testid="opc-own">سازنده این نسخه نمی‌تواند آن را تأیید کند (تفکیک وظایف).</span> : null}
@@ -182,19 +184,19 @@ function OpcView({ revisionId }: { revisionId: string | null }) {
           <Graph ops={all} v={v} />
           <Cards
             items={[
-              { label: "OPC", value: r ? <bdi dir="ltr" data-testid="opc-no">{r.opc_no}</bdi> : "—" },
-              { label: "وضعیت", value: r ? <StatusChip {...toneLabel(REVISION4, r.status)} testId="opc-status" /> : "—" },
-              { label: "واحد خروجی", value: r ? (OUTPUT_UOM[r.output_uom] ?? r.output_uom) : "—" },
-              { label: "تصمیم", value: r?.decided_at ? formatJalaliDateTime(r.decided_at) : "—" },
-              { label: "منبع زمان", value: "مطالعه زمان (فقط منتشرشده)" },
-              { label: "تخصیص نهایی خط", value: <span className="muted">توسط برنامه‌ریزی (فاز ۵)</span> },
+              { label: "OPC Revision", value: r ? <><bdi dir="ltr" data-testid="opc-no">{r.opc_no}</bdi> · نسخه {toFaDigits(r.revision_no)} <StatusChip {...toneLabel(REVISION4, r.status)} testId="opc-status" /></> : "—" },
+              { label: "Style (نسخه استایل)", value: <Sid id={r?.style_revision_id} /> },
+              { label: "تدوین‌کننده", value: <Sid id={r?.created_by} /> },
+              { label: "تأییدکننده", value: r?.decided_by ? <><Sid id={r.decided_by} /> · {r.decided_at ? formatJalaliDateTime(r.decided_at) : ""}</> : "—" },
+              { label: "روش زمان‌سنجی", value: "مطالعه زمان (فقط استاندارد منتشرشده)" },
+              { label: "تخصیص خط", value: <span className="muted">توسط برنامه‌ریزی (فاز ۵)؛ OPC خط را تعیین نمی‌کند</span> },
             ]}
           />
         </Visual>
       }
       table={
         <TablePanel
-          title="عملیات این نسخه"
+          title="جدول عملیات و زمان استاندارد"
           id="p16-table"
           actions={
             <>
@@ -214,7 +216,7 @@ function OpcView({ revisionId }: { revisionId: string | null }) {
         </TablePanel>
       }
       tasks={<Tasks items={v ? v.problems.slice(0, 5).map((x) => x.message_fa) : []} />}
-      process={<Process steps={["نمونه‌سازی", "زمان‌سنجی", "مهندسی", "برنامه‌ریزی (فاز ۵)"]} current={step === 5 ? 4 : step} />}
+      process={<Process steps={["نمونه‌سازی", "زمان‌سنجی", "مهندسی", "برنامه‌ریزی Planning (فاز ۵)"]} current={step === 5 ? 4 : step} />}
     >
       <div className="actions p4closedrow">
         <ClosedAction label="تأیید الگوی عمومی عملیات" closed={CLOSED.templateApprove} testId="template-approve" />
@@ -223,8 +225,8 @@ function OpcView({ revisionId }: { revisionId: string | null }) {
       {dialog === "new" ? <NewOpc onClose={() => { setDialog(null); }} /> : null}
       {dialog === "copy" && r ? <NewOpc copyOf={r} onClose={() => { setDialog(null); }} /> : null}
       {dialog === "operation" && r ? <OperationDialog base={base} onClose={() => { setDialog(null); }} /> : null}
-      {dialog === "approve" && r ? <ApproveOpc r={r} version={version} onClose={() => { setDialog(null); }} /> : null}
-      {dialog === "reject" && r ? <ReasonDialog title="رد نسخه OPC" submitLabel="رد" danger action={action} onClose={() => { setDialog(null); }} onSubmit={async (reason) => !!(await action.run((key) => send4(`${base}/reject`, g4.opcRev, { reason }, key, version), inv))} /> : null}
+      {dialog === "approve" && r && version !== null ? <ApproveOpc r={r} version={version} onClose={() => { setDialog(null); }} /> : null}
+      {dialog === "reject" && r && version !== null ? <ReasonDialog title="رد نسخه OPC" submitLabel="رد" danger action={action} onClose={() => { setDialog(null); }} onSubmit={async (reason) => !!(await action.run((key) => send4(`${base}/reject`, g4.opcRev, { reason }, key, version), inv))} /> : null}
       {depFor && r ? <DependencyDialog base={base} op={depFor} ops={all} onClose={() => { setDepFor(null); }} /> : null}
       {resFor ? <ResourceDialog op={resFor} classes={classes.data ?? []} classesError={classes.error} onClose={() => { setResFor(null); }} /> : null}
     </Shell>
@@ -252,7 +254,8 @@ function Graph({ ops, v }: { ops: OpcOperation[]; v: OpcValidation | null }) {
   const edges = ops.flatMap((o) => o.predecessor_ids.map((p) => `${label(p)} ← ${o.seq_label}`));
   return (
     <div className="p4graph" data-testid="opc-graph">
-      <ol className="p4levels" aria-label="سطح‌های موازی (عملیات یک سطح هم‌زمان)">
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the levels scroll sideways on phones; a scrollable region must be reachable by keyboard */}
+      <ol className="p4levels" aria-label="سطح‌های موازی (عملیات یک سطح هم‌زمان)" tabIndex={0}>
         {v.parallel_levels.map((lvl, i) => (
           <li key={lvl.join("-")} className="p4levels__level" data-testid="opc-level">
             <span className="p4levels__n">سطح {toFaDigits(i + 1)}</span>
@@ -272,7 +275,7 @@ function Graph({ ops, v }: { ops: OpcOperation[]; v: OpcValidation | null }) {
 }
 
 // ------------------------------------------------------------------------------------- operations
-function OpsTable({ ops, all, classes, editable, version, onDep, onRes, canPlan }: { ops: OpcOperation[]; all: OpcOperation[]; classes: ResourceClass[]; editable: boolean; version: number; onDep: (o: OpcOperation) => void; onRes: (o: OpcOperation) => void; canPlan: boolean }) {
+function OpsTable({ ops, all, classes, editable, version, onDep, onRes, canPlan }: { ops: OpcOperation[]; all: OpcOperation[]; classes: ResourceClass[]; editable: boolean; version: number | null; onDep: (o: OpcOperation) => void; onRes: (o: OpcOperation) => void; canPlan: boolean }) {
   const action = useAction();
   const seq = (id: string) => all.find((o) => o.opc_operation_id === id)?.seq_label ?? id.slice(0, 6);
   const cls = (id: string) => classes.find((c) => c.resource_class_id === id);
@@ -280,14 +283,14 @@ function OpsTable({ ops, all, classes, editable, version, onDep, onRes, canPlan 
     <>
       <ActionError error={action.error} />
       <TableWrap wide phoneScroll>
-        <table className="p3table" data-testid="opc-ops">
+        <table className="p3table p4ops" data-testid="opc-ops">
           <caption className="sr-only">عملیات OPC</caption>
           <thead>
             <tr>
-              <th scope="col">توالی</th>
+              <th scope="col">شناسه (توالی)</th>
               <th scope="col">عملیات</th>
               <th scope="col">نوع / نفر</th>
-              <th scope="col">منابع</th>
+              <th scope="col">منبع موردنیاز</th>
               <th scope="col">پیش‌نیاز</th>
               <th scope="col">زمان (منتشرشده)</th>
               <th scope="col">عملیات</th>
@@ -315,7 +318,7 @@ function OpsTable({ ops, all, classes, editable, version, onDep, onRes, canPlan 
                         <li key={q.resource_requirement_id}>
                           {cls(q.resource_class_id)?.label_fa ?? <Sid id={q.resource_class_id} />} × {toFaDigits(q.quantity)}
                           {q.concurrent ? <small className="muted"> (هم‌زمان)</small> : null}
-                          {editable ? <button type="button" className="btn btn--link btn--small" aria-label="حذف منبع" disabled={action.pending} onClick={() => void action.run((key) => send4(`/engineering/opc-resource-requirements/${q.resource_requirement_id}/remove`, g4.opcRev, {}, key, version), [K4.opc])}>×</button> : null}
+                          {editable ? <button type="button" className="btn btn--link btn--small" aria-label="حذف منبع" disabled={action.pending} onClick={() => { if (version !== null) void action.run((key) => send4(`/engineering/opc-resource-requirements/${q.resource_requirement_id}/remove`, g4.opcRev, {}, key, version), [K4.opc]); }}>×</button> : null}
                         </li>
                       ))}
                     </ul>
@@ -327,7 +330,7 @@ function OpsTable({ ops, all, classes, editable, version, onDep, onRes, canPlan 
                       {o.dependencies.map((d) => (
                         <li key={d.opc_dependency_id} data-testid="opc-dep">
                           <bdi dir="ltr">{seq(d.predecessor_id)}</bdi>
-                          {editable ? <button type="button" className="btn btn--link btn--small" aria-label={`حذف وابستگی به ${seq(d.predecessor_id)}`} disabled={action.pending} onClick={() => void action.run((key) => send4(`/engineering/opc-dependencies/${d.opc_dependency_id}/remove`, g4.opcRev, {}, key, version), [K4.opc])}>×</button> : null}
+                          {editable ? <button type="button" className="btn btn--link btn--small" aria-label={`حذف وابستگی به ${seq(d.predecessor_id)}`} disabled={action.pending} onClick={() => { if (version !== null) void action.run((key) => send4(`/engineering/opc-dependencies/${d.opc_dependency_id}/remove`, g4.opcRev, {}, key, version), [K4.opc]); }}>×</button> : null}
                         </li>
                       ))}
                     </ul>
@@ -340,7 +343,7 @@ function OpsTable({ ops, all, classes, editable, version, onDep, onRes, canPlan 
                       <>
                         <button type="button" className="btn btn--outline btn--small" onClick={() => { onDep(o); }} data-testid="opc-op-dep">وابستگی</button>
                         <button type="button" className="btn btn--outline btn--small" onClick={() => { onRes(o); }} data-testid="opc-op-res">منبع</button>
-                        <button type="button" className="btn btn--danger-outline btn--small" disabled={action.pending} onClick={() => void action.run((key) => send4(`/engineering/opc-operations/${o.opc_operation_id}/remove`, g4.opcRev, {}, key, version), [K4.opc])} data-testid="opc-op-remove">حذف</button>
+                        <button type="button" className="btn btn--danger-outline btn--small" disabled={action.pending} onClick={() => { if (version !== null) void action.run((key) => send4(`/engineering/opc-operations/${o.opc_operation_id}/remove`, g4.opcRev, {}, key, version), [K4.opc]); }} data-testid="opc-op-remove">حذف</button>
                       </>
                     ) : null}
                     {canPlan ? <a className="btn btn--link btn--small" href={`#/engineering/time-studies/plan/${o.opc_revision_id}/${o.opc_operation_id}`} data-testid="opc-op-study">زمان‌سنجی</a> : null}

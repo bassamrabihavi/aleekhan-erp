@@ -117,7 +117,9 @@ function StudyDetail({ studyId }: { studyId: string }) {
     queryFn: ({ signal }) => get4(`/engineering/time-studies/${studyId}`, g4.study, undefined, signal),
   });
   const s: TimeStudy | null = one.data?.data ?? null;
-  const version = one.data?.version ?? s?.row_version ?? 0;
+  // REV-0454: If-Match only from the loaded study (its ETag, else its row_version) - never a guessed 0; every
+  // mutating action stays disabled until it is known
+  const version: number | null = one.data ? (one.data.version ?? one.data.data.row_version) : null;
   const base = `/engineering/time-studies/${studyId}`;
   const inv = [K4.time];
   const observer = !!s && !!me && (s.observer_ids.includes(me.user.user_id) || s.owner_id === me.user.user_id);
@@ -141,11 +143,11 @@ function StudyDetail({ studyId }: { studyId: string }) {
                   <div className="p3facts__row"><dt>برنامه نمونه‌گیری</dt><dd>{s.planned_sample_note || "—"}</dd></div>
                 </dl>
                 <div className="actions">
-                  {s.status === "STUDY_PLANNED" && can(PERM4.studyManage) ? <button type="button" className="btn btn--primary btn--compact" disabled={action.pending} onClick={() => void action.run((key) => send4(`${base}/start`, g4.study, {}, key, version), inv)} data-testid="ts-start">شروع ثبت مشاهده</button> : null}
+                  {s.status === "STUDY_PLANNED" && can(PERM4.studyManage) ? <button type="button" className="btn btn--primary btn--compact" disabled={action.pending || version === null} onClick={() => { if (version !== null) void action.run((key) => send4(`${base}/start`, g4.study, {}, key, version), inv); }} data-testid="ts-start">شروع ثبت مشاهده</button> : null}
                   {s.status === "COLLECTING" && can(PERM4.observationRecord) && observer ? <button type="button" className="btn btn--primary btn--compact" onClick={() => { setRecord(true); }} data-testid="ts-record">ثبت مشاهده</button> : null}
                   {s.status === "COLLECTING" && can(PERM4.observationRecord) && !observer ? <span className="field__hint">فقط ناظران نام‌برده این مطالعه مشاهده ثبت می‌کنند.</span> : null}
-                  {s.status === "COLLECTING" && can(PERM4.studyManage) ? <button type="button" className="btn btn--outline btn--compact" disabled={action.pending} onClick={() => void action.run((key) => send4(`${base}/close`, g4.study, {}, key, version), inv)} data-testid="ts-close">بستن مطالعه</button> : null}
-                  {(s.status === "STUDY_PLANNED" || s.status === "COLLECTING") && can(PERM4.studyManage) ? <button type="button" className="btn btn--danger-outline btn--compact" onClick={() => { setCancel(true); }} data-testid="ts-cancel">لغو</button> : null}
+                  {s.status === "COLLECTING" && can(PERM4.studyManage) ? <button type="button" className="btn btn--outline btn--compact" disabled={action.pending || version === null} onClick={() => { if (version !== null) void action.run((key) => send4(`${base}/close`, g4.study, {}, key, version), inv); }} data-testid="ts-close">بستن مطالعه</button> : null}
+                  {(s.status === "STUDY_PLANNED" || s.status === "COLLECTING") && can(PERM4.studyManage) ? <button type="button" className="btn btn--danger-outline btn--compact" disabled={version === null} onClick={() => { setCancel(true); }} data-testid="ts-cancel">لغو</button> : null}
                 </div>
                 <ActionError error={action.error} />
               </>
@@ -157,7 +159,7 @@ function StudyDetail({ studyId }: { studyId: string }) {
       {s ? <Evaluation study={s} /> : null}
       {s ? <Standards study={s} /> : null}
       {record && s ? <ObservationDialog study={s} onClose={() => { setRecord(false); }} /> : null}
-      {cancel ? <ReasonDialog title="لغو مطالعه" submitLabel="لغو مطالعه" danger action={action} onClose={() => { setCancel(false); }} onSubmit={async (reason) => !!(await action.run((key) => send4(`${base}/cancel`, g4.study, { reason }, key, version), inv))} /> : null}
+      {cancel && version !== null ? <ReasonDialog title="لغو مطالعه" submitLabel="لغو مطالعه" danger action={action} onClose={() => { setCancel(false); }} onSubmit={async (reason) => !!(await action.run((key) => send4(`${base}/cancel`, g4.study, { reason }, key, version), inv))} /> : null}
     </div>
   );
 }

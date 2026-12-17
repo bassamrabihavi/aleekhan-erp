@@ -64,7 +64,9 @@ function BomView({ revisionId }: { revisionId: string | null }) {
     queryFn: ({ signal }) => get4(`/engineering/boms/${selId ?? ""}`, g4.bomRev, undefined, signal),
   });
   const r: BomRevision | null = one.data?.data ?? null;
-  const version = one.data?.version ?? r?.row_version ?? 0;
+  // REV-0454: If-Match only from the loaded revision (its ETag, else its row_version) - never a guessed 0; every
+  // mutating action stays disabled / hidden until it is known
+  const version: number | null = one.data ? (one.data.version ?? one.data.data.row_version) : null;
   const base = r ? `/engineering/boms/${r.bom_revision_id}` : "";
   const nodes = useQuery({
     queryKey: [...K4.bom, "nodes", selId, version],
@@ -91,7 +93,7 @@ function BomView({ revisionId }: { revisionId: string | null }) {
   const coverage = r ? (r.line_count === 0 ? null : Math.round(((r.line_count - r.unresolved_line_count) / r.line_count) * 100)) : undefined;
   const draft = r?.status === "DRAFT";
   const maker = !!r && r.created_by === me?.user.user_id;
-  const editable = draft && can(PERM4.bomManage);
+  const editable = draft && can(PERM4.bomManage) && version !== null;
   const inv = [K4.bom];
   const has = (code: string) => (v ? v.problems.some((x) => x.code === code) : null);
   const step = r ? (r.status === "DRAFT" ? 3 : r.status === "SUBMITTED" ? 4 : r.status === "APPROVED" || r.status === "SUPERSEDED" ? 5 : 3) : null;
@@ -162,16 +164,16 @@ function BomView({ revisionId }: { revisionId: string | null }) {
               {v ? <ProblemList problems={v.problems} testId="bom-problems" empty="مشکلی گزارش نشد." /> : null}
               <div className="actions">
                 {r && draft && can(PERM4.bomManage) ? (
-                  <button type="button" className="btn btn--primary btn--compact" disabled={action.pending} onClick={() => void action.run((key) => send4(`${base}/submit`, g4.bomRev, {}, key, version), inv)} data-testid="bom-submit">
+                  <button type="button" className="btn btn--primary btn--compact" disabled={action.pending || version === null} onClick={() => { if (version !== null) void action.run((key) => send4(`${base}/submit`, g4.bomRev, {}, key, version), inv); }} data-testid="bom-submit">
                     ارسال برای تأیید
                   </button>
                 ) : null}
                 {r?.status === "SUBMITTED" && can(PERM4.bomApprove) && !maker ? (
                   <>
-                    <button type="button" className="btn btn--primary btn--compact" disabled={action.pending} onClick={() => void action.run((key) => send4(`${base}/approve`, g4.bomRev, {}, key, version), inv)} data-testid="bom-approve">
+                    <button type="button" className="btn btn--primary btn--compact" disabled={action.pending || version === null} onClick={() => { if (version !== null) void action.run((key) => send4(`${base}/approve`, g4.bomRev, {}, key, version), inv); }} data-testid="bom-approve">
                       تأیید BOM
                     </button>
-                    <button type="button" className="btn btn--danger-outline btn--compact" onClick={() => { setDialog("reject"); }} data-testid="bom-reject">
+                    <button type="button" className="btn btn--danger-outline btn--compact" disabled={version === null} onClick={() => { setDialog("reject"); }} data-testid="bom-reject">
                       رد
                     </button>
                   </>
@@ -190,11 +192,11 @@ function BomView({ revisionId }: { revisionId: string | null }) {
           </DataView>
           <Cards
             items={[
-              { label: "واحد خروجی", value: r ? `۱ ${OUTPUT_UOM[r.output_uom] ?? r.output_uom} محصول` : "—" },
-              { label: "منشأ", value: r ? (BOM_ORIGIN[r.origin] ?? r.origin) : "—" },
-              { label: "کپی از", value: <Sid id={r?.copied_from_bom_revision_id} /> },
-              { label: "وضعیت", value: r ? <StatusChip {...toneLabel(REVISION4, r.status)} testId="bom-status" /> : "—" },
-              { label: "تصمیم", value: r?.decided_at ? formatJalaliDateTime(r.decided_at) : "—" },
+              { label: "منبع الگو", value: nodes.data ? <PatternSource nodes={nodes.data} /> : "—" },
+              { label: "تعداد مبنا", value: r ? `۱ ${OUTPUT_UOM[r.output_uom] ?? r.output_uom} محصول` : "—" },
+              { label: "OPC مرتبط", value: <RelatedOpc styleRevisionId={r?.style_revision_id ?? null} /> },
+              { label: "وضعیت BOM", value: r ? <span title={r.decided_at ? `تصمیم ${formatJalaliDateTime(r.decided_at)}` : undefined}><StatusChip {...toneLabel(REVISION4, r.status)} testId="bom-status" /></span> : "—" },
+              { label: "منشأ", value: r ? <>{BOM_ORIGIN[r.origin] ?? r.origin}{r.copied_from_bom_revision_id ? <> · کپی از <Sid id={r.copied_from_bom_revision_id} /></> : null}</> : "—" },
               { label: "شماره BOM", value: r ? <bdi dir="ltr" data-testid="bom-no">{r.bom_no}</bdi> : "—" },
             ]}
           />
@@ -248,8 +250,8 @@ function BomView({ revisionId }: { revisionId: string | null }) {
       {dialog === "new" ? <NewBom onClose={() => { setDialog(null); }} /> : null}
       {dialog === "copy" && r ? <NewBom copyOf={r} onClose={() => { setDialog(null); }} /> : null}
       {dialog === "node" && r ? <NodeDialog base={base} nodes={nodes.data ?? []} defaultParent={nodeSel} onClose={() => { setDialog(null); }} /> : null}
-      {dialog === "line" && r ? <LineDialog base={base} version={version} nodes={nodes.data ?? []} roles={roles.data ?? []} line={editLine} defaultNode={nodeSel} onClose={() => { setDialog(null); setEditLine(null); }} /> : null}
-      {dialog === "reject" && r ? <ReasonDialog title="رد نسخه BOM" submitLabel="رد" danger action={action} onClose={() => { setDialog(null); }} onSubmit={async (reason) => !!(await action.run((key) => send4(`${base}/reject`, g4.bomRev, { reason }, key, version), inv))} /> : null}
+      {dialog === "line" && r && version !== null ? <LineDialog base={base} version={version} nodes={nodes.data ?? []} roles={roles.data ?? []} line={editLine} defaultNode={nodeSel} onClose={() => { setDialog(null); setEditLine(null); }} /> : null}
+      {dialog === "reject" && r && version !== null ? <ReasonDialog title="رد نسخه BOM" submitLabel="رد" danger action={action} onClose={() => { setDialog(null); }} onSubmit={async (reason) => !!(await action.run((key) => send4(`${base}/reject`, g4.bomRev, { reason }, key, version), inv))} /> : null}
     </Shell>
   );
 }
@@ -259,6 +261,35 @@ function bomOption(r: BomRevision): PickOption {
 }
 
 // ------------------------------------------------------------------------------------------- tree
+/** «منبع الگو»: how many cut parts of this BOM point at an approved pattern DXF (the BOM's own nodes; nothing guessed). */
+function PatternSource({ nodes }: { nodes: BomNode[] }) {
+  const parts = nodes.filter((n) => n.node_kind === "PART");
+  const withDxf = parts.filter((n) => n.pattern_dxf_artifact_id).length;
+  if (parts.length === 0) return <>قطعه‌ای ندارد</>;
+  return <span data-testid="bom-pattern-source">DXF برای {toFaDigits(withDxf)} از {toFaDigits(parts.length)} قطعه</span>;
+}
+
+/** «OPC مرتبط»: the newest OPC revision of the same style revision (read permission needed; otherwise not shown). */
+function RelatedOpc({ styleRevisionId }: { styleRevisionId: string | null }) {
+  const { can } = useAuth();
+  const allowed = can(PERM4.opcRead);
+  const q = useQuery({
+    queryKey: [...K4.opc, "for-style", styleRevisionId],
+    enabled: allowed && !!styleRevisionId,
+    queryFn: async ({ signal }) => (await get4("/engineering/opc", g4.opcRevPage, { style_revision_id: styleRevisionId ?? undefined, page_size: 1 }, signal)).data,
+  });
+  if (!allowed || !styleRevisionId) return <>—</>;
+  if (q.isPending) return <span className="muted">در حال دریافت…</span>;
+  if (q.isError) return <span className="muted">دریافت نشد</span>;
+  const o = q.data.items[0];
+  if (!o) return <span data-testid="bom-related-opc">ثبت نشده</span>;
+  return (
+    <a href={`#/engineering/opc/${o.opc_revision_id}`} data-testid="bom-related-opc">
+      <bdi dir="ltr">{o.opc_no}</bdi> · نسخه {toFaDigits(o.revision_no)}
+    </a>
+  );
+}
+
 function BomTree({ nodes, selected, onSelect }: { nodes: BomNode[]; selected: string | null; onSelect: (id: string | null) => void }) {
   const children = useMemo(() => {
     const m = new Map<string | null, BomNode[]>();
@@ -300,8 +331,9 @@ function BomTree({ nodes, selected, onSelect }: { nodes: BomNode[]; selected: st
 }
 
 // ------------------------------------------------------------------------------------------ lines
-function LineTable({ lines, all, roles, nodes, editable, base, version, onEdit }: { lines: BomLine[]; all: BomLine[]; roles: MaterialRole[]; nodes: BomNode[]; editable: boolean; base: string; version: number; onEdit: (l: BomLine) => void }) {
+function LineTable({ lines, all, roles, nodes, editable, base, version, onEdit }: { lines: BomLine[]; all: BomLine[]; roles: MaterialRole[]; nodes: BomNode[]; editable: boolean; base: string; version: number | null; onEdit: (l: BomLine) => void }) {
   const action = useAction();
+  const canEdit = editable && version !== null; // REV-0454: never an If-Match guessed before the version is known
   const roleLabel = (c: string) => roles.find((x) => x.code === c)?.label_fa ?? c;
   const nodeName = (id: string) => nodes.find((n) => n.bom_node_id === id)?.name_fa ?? "—";
   /** ↑ / ↓ inside the same node and role: the server stores the new display order (C-105). */
@@ -309,7 +341,7 @@ function LineTable({ lines, all, roles, nodes, editable, base, version, onEdit }
     const group = all.filter((x) => x.node_id === l.node_id && x.role_code === l.role_code).sort((a, b) => a.display_order - b.display_order);
     const i = group.findIndex((x) => x.bom_line_id === l.bom_line_id);
     const j = i + dir;
-    if (i < 0 || j < 0 || j >= group.length) return;
+    if (version === null || i < 0 || j < 0 || j >= group.length) return;
     const ids = group.map((x) => x.bom_line_id);
     [ids[i], ids[j]] = [ids[j] ?? "", ids[i] ?? ""];
     void action.run((key) => send4(`${base}/line-order`, g4.lineList, { node_id: l.node_id, role_code: l.role_code, bom_line_ids: ids }, key, version), [K4.bom]);
@@ -327,7 +359,7 @@ function LineTable({ lines, all, roles, nodes, editable, base, version, onEdit }
               <th scope="col">عنوان استاندارد / متن خام</th>
               <th scope="col">نقش</th>
               <th scope="col">قطعه</th>
-              <th scope="col">مصرف واحد</th>
+              <th scope="col">مصرف خالص / واحد</th>
               <th scope="col">پرت</th>
               <th scope="col">وضعیت کد</th>
               <th scope="col">عملیات</th>
@@ -353,7 +385,7 @@ function LineTable({ lines, all, roles, nodes, editable, base, version, onEdit }
                 </td>
                 <td><StatusChip {...toneLabel(RESOLUTION, l.resolution)} testId="bom-line-resolution" /></td>
                 <td>
-                  {editable ? (
+                  {canEdit ? (
                     <span className="p4rowactions">
                       <button type="button" className="btn btn--outline btn--small" onClick={() => { onEdit(l); }} data-testid="bom-line-edit">ویرایش</button>
                       <button type="button" className="btn btn--outline btn--small" aria-label={`بالا بردن ${l.display_label_fa}`} disabled={action.pending} onClick={() => { move(l, -1); }}>↑</button>

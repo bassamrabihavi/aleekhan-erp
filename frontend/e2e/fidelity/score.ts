@@ -88,7 +88,7 @@ export interface PageSpec {
   title_fa: string;
   route: string;
   ready_testid: string;
-  after_load?: "open-order-tab";
+  after_load?: "open-order-tab" | "open-cut-tab";
   authored: "extracted" | "hand";
   source_note: string;
   mockup: { html?: string; query?: string; files: { path: string; sha256: string }[] };

@@ -389,3 +389,41 @@ def test_0045_reverse_is_refused_while_a_column_map_exists() -> None:
                     cur.execute(f"ALTER TABLE {table} ENABLE TRIGGER {trigger}")
         _migrate(_leaf())
     assert _leaf() == HEAD
+
+
+@pytest.mark.usefixtures("api_db")
+def test_0045_reverse_is_refused_while_a_dry_run_job_run_exists() -> None:
+    """REV-0461: the reverse of 0045 used to delete the ``bom_import_dry_run`` job runs (the operator's
+    dry-run history on page 36) silently. It is now refused with ``PHASE04_ROLLBACK_REFUSED`` while such a
+    run exists; the run, the job type, the sources and the table all stay (the database stays at the head)."""
+    import uuid
+
+    from platform_core.jobs.models import JobRun
+    from platform_core.tests.test_phase04_integration import seed_phase04_integration
+
+    assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+    _drop_synthetic_new_kind_counters()
+    seed_phase04_integration()
+    assert not _rows(f"SELECT 1 FROM {M45.TABLE}")  # noqa: S608 - fixed name: only the job run blocks
+    run = JobRun.objects.create(job_type_id=M45.JOB_TYPE, task_key=f"syn-rev0461-{uuid.uuid4()}")
+    try:
+        refusal = r"PHASE04_ROLLBACK_REFUSED: platform_job_run rows of job type bom_import_dry_run"
+        with pytest.raises(RuntimeError, match=refusal):
+            _migrate(P0044)
+        assert "0045_phase04_integration" in _applied()
+        assert _rows("SELECT 1 FROM platform_job_run WHERE id = %s", [run.pk]) == [(1,)]
+        assert _rows("SELECT 1 FROM platform_job_definition WHERE job_type = %s", [M45.JOB_TYPE]) == [(1,)]
+        assert _rows("SELECT 1 FROM pg_class WHERE relname = %s", [M45.TABLE]) == [(1,)]
+        enabled = dict(
+            _rows(
+                "SELECT code, is_enabled FROM platform_integration_source WHERE code = ANY(%s)",
+                [list(M45.SOURCES)],
+            )
+        )
+        assert enabled == {"rahkaran_item_list_xlsx": True, "legacy_bom_xlsx": True}
+    finally:
+        # TEST-ONLY: the throw-away test DB owner removes the synthetic run (no trigger forbids it)
+        with connection.cursor() as cur:
+            cur.execute("DELETE FROM platform_job_run WHERE id = %s", [run.pk])
+        _migrate(_leaf())
+    assert _leaf() == HEAD

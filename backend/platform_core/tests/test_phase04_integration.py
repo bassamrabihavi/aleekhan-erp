@@ -465,6 +465,37 @@ def test_column_map_decision_maker_checker_final_and_still_no_apply(eng: dict[st
             cur.execute(sql, [cmap.pk])
 
 
+def test_column_map_decision_is_refused_without_a_fresh_mfa(eng: dict[str, Who]) -> None:
+    """REV-0462: ``decide_column_map`` is a business approval (``engineering.bom.approve``, MFA step-up): a
+    missing and a stale MFA verification are refused with ``MFA_REQUIRED`` (outside the factory network, where
+    the step-up always applies) and the map stays PROPOSED with no decision event; a fresh one decides."""
+    from platform_core.authz.policy import Caller
+    from platform_core.params.values import effective_minutes
+
+    data = wb.bom_book()
+    imp = _staged(eng["enga"], data)
+    r = bom_workbook_import.dry_run_bom_import(imp.pk, loader=_loader(data))
+    assert r.column_map_id is not None
+    cmap = BomImportColumnMap.objects.get(pk=r.column_map_id)
+    window = effective_minutes("mfa_step_up_window_minutes")
+    decider = eng["enga2"]
+
+    def decide(mfa_at: Any) -> Any:
+        who = Caller(user_id=decider.pk, network_zone="EXTERNAL", mfa_verified_at=mfa_at)
+        fresh = BomImportColumnMap.objects.get(pk=cmap.pk)
+        return bom_workbook_import.decide_column_map(
+            who, cmap.pk, expected_version=fresh.row_version, decision="CONFIRMED", reason="نگاشت بررسی شد"
+        )
+
+    for mfa_at in (None, db_now() - window - timedelta(minutes=1)):  # missing, stale
+        refused(partial(decide, mfa_at), "MFA_REQUIRED")
+        cmap.refresh_from_db()
+        assert (cmap.status, cmap.decided_by_id, cmap.decided_at) == ("PROPOSED", None, None)
+    assert not OutboxEvent.objects.filter(event_type="engineering.bom_column_map.confirmed").exists()
+    done = decide(db_now())
+    assert done.status == "CONFIRMED" and done.decided_by_id == decider.pk
+
+
 def test_rejected_map_and_the_rejected_event(eng: dict[str, Who]) -> None:
     data = wb.bom_book()
     imp = _staged(eng["enga"], data)

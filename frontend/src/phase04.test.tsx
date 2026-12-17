@@ -227,6 +227,35 @@ describe("page 15 BOM editor", () => {
     expect(screen.getAllByTestId("bom-line-row")).toHaveLength(2);
   });
 
+  it("REV-0454: while the revision (its version) is still loading no write is possible; then If-Match is the loaded version", async () => {
+    let release: () => void = () => undefined;
+    let asked = false;
+    const held = new Promise<void>((ok) => { release = ok; });
+    const calls = stub(signedIn(MAKER, bomRoutes("DRAFT", ME, { [`POST /engineering/boms/${BOM}/submit`]: () => json(bomRev("SUBMITTED", ME), 200, 8) })));
+    const inner = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if ((init?.method ?? "GET") === "GET" && url.split("?")[0]?.endsWith(`/engineering/boms/${BOM}`)) {
+        asked = true;
+        await held;
+      }
+      return inner(input, init);
+    }));
+    renderAt(`#/engineering/bom/${BOM}`);
+    await screen.findByTestId("bom-page");
+    await waitFor(() => { expect(asked).toBe(true); });
+    expect(screen.getByTestId("bom-add-line")).toBeDisabled();
+    expect(screen.queryByTestId("bom-submit")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("bom-line-remove")).not.toBeInTheDocument();
+    expect(calls.filter((c) => c.method !== "GET" && !c.path.endsWith("/validate"))).toEqual([]);
+    expect(calls.some((c) => c.headers["If-Match"] === '"0"')).toBe(false);
+    act(() => { release(); });
+    await waitFor(() => { expect(screen.getByTestId("bom-add-line")).toBeEnabled(); });
+    await userEvent.setup().click(await screen.findByTestId("bom-submit"));
+    await waitFor(() => { expect(calls.some((c) => c.method === "POST" && c.path.endsWith("/submit"))).toBe(true); });
+    expect(calls.find((c) => c.method === "POST" && c.path.endsWith("/submit"))?.headers["If-Match"]).toBe('"7"');
+  });
+
   it("forbidden without engineering.bom.read", async () => {
     stub(signedIn(["material.master.read"], {}));
     renderAt("#/engineering/bom");

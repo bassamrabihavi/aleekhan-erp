@@ -1,4 +1,4 @@
-# DEC-061 UI fidelity harness (PHASE_02 pages 1, 2, 4, 29, 33; PHASE_03 pages 7–14, 17)
+# DEC-061 UI fidelity harness (PHASE_02 pages 1, 2, 4, 29, 33; PHASE_03 pages 7–14, 17; PHASE_04 pages 5, 6, 15, 16)
 
 DEC-061 is the employer's rule of 2026-11-17. A page is accepted only when this test shows **at least 95 %**
 match with its design-catalogue mockup at **every** width: 1440, 1180, 768 and 390. The threshold is
@@ -25,9 +25,9 @@ This command needs the same environment as `npm run e2e`:
 3. runs only the `@fidelity` tests (`playwright.config.ts` skips them in a normal e2e run);
 4. drops the database.
 
-The run writes these files to the current UI step's folder, `reports/phase-03/step-5/fidelity/` since 03.5
-(`reports/phase-02/step-8/fidelity/` before; `FIDELITY_OUT` overrides the folder). One run scores every page (PHASE_02 and
-PHASE_03):
+The run writes these files to the current UI step's folder, `reports/phase-04/step-8/fidelity/` since 04.8
+(`reports/phase-03/step-5/fidelity/` in 03.5, `reports/phase-02/step-8/fidelity/` before; `FIDELITY_OUT` overrides the
+folder). One run scores every page (PHASE_02, PHASE_03 and PHASE_04):
 - `baseline.json`
 - `BASELINE.md`
 - `shots/page-XX-<width>.jpg`: side-by-side mockup | built screenshots, at 1440 and 390.
@@ -37,7 +37,7 @@ Options:
   `FIDELITY_EXTRACT_PAGES=07,08,...` limits the extraction to those pages (03.5 extracted only 07–12; the frozen PHASE_02
   specs were not rewritten). Without it, the stored specs are used, and the sha256 of every mockup file must still
   match. If a mockup changed, the test fails until the spec is re-extracted.
-- `FIDELITY_PAGES=07,13` scores only those pages (a development aid; the gate run scores all 14 pages and checks that).
+- `FIDELITY_PAGES=07,13` scores only those pages (a development aid; the gate run scores all 18 pages and checks that).
 - `FIDELITY_ENFORCE=1` makes the run fail unless every page reaches the threshold at every width. Use it as the
   gate after the restyle (REV-0295).
 - Mockup-only run (no backend, no database), to extract or verify the specs:
@@ -155,6 +155,39 @@ three-shape DXF (ezdxf) registered and extracted, three dies plus one approved d
 request at stage 3, 70 synthetic cliches (the mockup lists 70 rows of its reference sheet) plus one disputed code pair
 with an OPEN conflict, three jigs (one approved), one skiving plan with three regions and one technical package. The
 viewer also holds `engineering_officer` and `supply_officer` (read + the role-sensitive actions of these pages).
+
+## PHASE_04 pages (04.8, REV-0452)
+
+Mockups signed off in `docs/ui/MOCKUP_SIGNOFF.md` rows 5, 6, 15, 16. The region map is `MOCKUPS_P04` (5, 6) and
+`HAND_PAGES` / `SHEET_FRAMES` (15, 16) in `config.ts`.
+
+| Page | Mockup | Spec |
+|---|---|---|
+| 5 | `05_06_prd_listgh/production_sheet.html` (view «برگه تولید (Prd.Form)») | extracted |
+| 6 | the same file after a click on its tab «لیست قطعات برش (listGH)» (`mockup_click`) | extracted |
+| 15, 16 | `13_20_engineering_supply/previews/contact_engineering.jpg` (bottom-left, bottom-right) | **hand-authored** (`tools/p04_hand_specs.py`) |
+
+- **One file, two pages.** Pages 5 and 6 are two views of one mockup file. `mockup_click` (a `MockupDef` field) clicks
+  the listGH tab before every mockup measurement or screenshot of page 6; the mockup scrolls smoothly to the top after
+  that click, so `openMockup` waits and pins the origin. The built page 6 is the same route with its tab «لیست قطعات
+  برش (listGH)» opened (`after_load: "open-cut-tab"`).
+- **Shell** `SHELL_05_06` (its own top bar with a date chip; at 768 the side menu is hidden behind a menu toggle).
+- **Not regions** (`excluded` of both specs): the breadcrumb and the «نمونه طراحی» badge, the `.smallnote` prototype
+  caption, the demo buttons «خروجی JSON نمونه» / «ثبت نسخه پیشنهادی» and the add / move / remove row controls and input
+  cells of the demo tables (the built sheet is generated read-only, DEC-079 (a), C-106; edits happen in BOM page 15),
+  the `.foot` / `.hint` captions and the WH / die views. The demo row controls are therefore also skipped as form
+  features of the two tables (`form_skip: ["buttons", "icons", "icon_cards"]`), as the add-row buttons of the section
+  bars are.
+- **Pages 15 / 16** follow the PHASE_03 hand-page method (the 13_20 contact sheet; `SHEET_FRAMES` "15" / "16"). They use
+  the engineering template of pages 13 / 14 / 17 (`pages/engTemplate.tsx`): `tools/p04_hand_specs.py` writes their
+  specs from the sheet measurements (page 16 reuses page 17's shell boxes), and `tools/p04_fit_css.py` writes
+  `src/styles/phase04-fit.css` from the 13 / 17 fit rules plus the page-15 / 16 visual rules.
+- **Production sheet layout** (pages 5 / 6) is fitted in `src/styles/phase04.css` (block «REV-0452»): px heights of the
+  mockup regions x the built content width (1376 / 1116 / 704 / 390 px).
+- **Seed.** PHASE_04 data through the PHASE_04 engine: synthetic SYN-* materials and units, an approved pattern DXF and
+  die, a released technical package, an APPROVED BOM with 10 lines (1 main leather, 5 extra leathers, 2 linings - the
+  mockup's row mix - plus a backing and a hardware row), an APPROVED OPC with six operations, and one production sheet
+  issued for a fresh confirmed-order serial (form code `PRD-SYN-FID`).
 
 ## Score
 

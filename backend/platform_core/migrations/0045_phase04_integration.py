@@ -18,9 +18,10 @@ Named CHECKs / UNIQUE / indexes are in the CreateModel options; the FK constrain
 itself (map, fingerprint, batch, import, reader) immutable.
 
 Reverse: refused (``PHASE04_ROLLBACK_REFUSED``) while a column map exists - dropping the table would lose an
-engineering decision; otherwise both sources are disabled again (their batches, staging rows, conflicts and
-imported material items are kept: disabling never deletes), the job type ``bom_import_dry_run`` and its
-runs are removed (as 0037) and the table is dropped.
+engineering decision - or while a job run of type ``bom_import_dry_run`` exists (REV-0461: the runs are the
+operator's dry-run history on page 36; a reverse never deletes them silently). Otherwise both sources are
+disabled again (their batches, staging rows, conflicts and imported material items are kept: disabling never
+deletes), the job type ``bom_import_dry_run`` (without runs) is removed and the table is dropped.
 Frozen data: no application code imported (only the frozen helpers of migrations 0031 / 0040).
 """
 
@@ -114,17 +115,23 @@ def enable_sources(apps: Any, schema_editor: Any) -> None:
 
 
 def disable_sources(apps: Any, schema_editor: Any) -> None:
-    """First step of the reverse: refused while an engineering decision (column map) exists."""
+    """First step of the reverse: refused while an engineering decision (column map) or a dry-run job run
+    exists (REV-0461: never delete the operator's job history silently)."""
     with schema_editor.connection.cursor() as cur:
         cur.execute(f"SELECT EXISTS (SELECT 1 FROM public.{TABLE})")  # noqa: S608 - fixed table name
         if cur.fetchone()[0]:
             raise RuntimeError(
                 f"PHASE04_ROLLBACK_REFUSED: rows exist in {TABLE} (reversing 0045 would drop them)"
             )
+        cur.execute("SELECT EXISTS (SELECT 1 FROM public.platform_job_run WHERE job_type = %s)", [JOB_TYPE])
+        if cur.fetchone()[0]:
+            raise RuntimeError(
+                f"PHASE04_ROLLBACK_REFUSED: platform_job_run rows of job type {JOB_TYPE} exist "
+                "(reversing 0045 would delete them)"
+            )
     source = apps.get_model("platform_core", "IntegrationSource")
     source.objects.using(schema_editor.connection.alias).filter(code__in=SOURCES).update(is_enabled=False)
-    # the job runs of the dry-run reader are operational records of the dropped feature (as 0037)
-    schema_editor.execute("DELETE FROM platform_job_run WHERE job_type = %s", [JOB_TYPE])
+    # no run references the job type any more (checked above): only the definition goes
     schema_editor.execute("DELETE FROM platform_job_definition WHERE job_type = %s", [JOB_TYPE])
 
 

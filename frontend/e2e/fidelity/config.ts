@@ -61,11 +61,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const REPO = path.resolve(here, "../../..");
 export const SPEC_DIR = path.join(here, "specs");
 export const CATALOG = "handoff/08_UI_AND_UX/DESIGN_CATALOG_52";
-/** Output (baseline.json, BASELINE.md, shots/) of the current UI step (03.5: all pages, PHASE_02 + PHASE_03). Override
- * with FIDELITY_OUT. */
+/** Output (baseline.json, BASELINE.md, shots/) of the current UI step (04.8: all pages, PHASE_02 + PHASE_03 +
+ * PHASE_04; 03.5 wrote reports/phase-03/step-5/fidelity). Override with FIDELITY_OUT. */
 export const OUT_DIR = process.env.FIDELITY_OUT
   ? path.resolve(process.env.FIDELITY_OUT)
-  : path.join(REPO, "reports/phase-03/step-5/fidelity");
+  : path.join(REPO, "reports/phase-04/step-8/fidelity");
 
 export type RegionKind =
   | "header"
@@ -134,8 +134,10 @@ export interface MockupDef {
   title_fa: string;
   /** Built route (hash); {placeholders} are filled from the fidelity seed. */
   route: string;
-  /** Optional UI step after loading the built route (page 2: open the «سفارش» tab). */
-  after_load?: "open-order-tab";
+  /** Optional UI step after loading the built route (page 2: open the «سفارش» tab; page 6: open the listGH tab). */
+  after_load?: "open-order-tab" | "open-cut-tab";
+  /** Optional click in the rendered mockup before measuring (page 6: the listGH tab of 05_06_prd_listgh). */
+  mockup_click?: string;
   /** Test id that must be visible on the built page before measuring. */
   ready_testid: string;
   html: string;
@@ -427,6 +429,80 @@ export const MOCKUPS_P03: MockupDef[] = [
 ];
 MOCKUPS.push(...MOCKUPS_P03);
 
+// ------------------------------------------------------------------------------------------------ PHASE_04 (04.8)
+// Pages 5 / 6 (docs/ui/MOCKUP_SIGNOFF.md rows 5 and 6, approved 2026-12-08): one HTML mockup with view tabs
+// (05_06_prd_listgh/production_sheet.html; the «لیست قطعات برش (listGH)» view is opened by clicking its tab). Built:
+// /engineering/production-sheets/{id} of the seeded issued sheet (page 6 = its listGH tab). Not regions: the prototype
+// labels and captions, the demo actions «خروجی JSON نمونه» / «ثبت نسخه پیشنهادی» (prototype export / save of an
+// editable sheet; the built sheet is generated read-only, DEC-079 (a), C-106: edits happen in BOM page 15), the
+// add / move / remove row controls of the demo tables (same reason) and the views WH / die of the other two tabs.
+const P05_06 = `${CATALOG}/05_06_prd_listgh`;
+const P05_06_FILES = ["production_sheet.html", "desktop.png", "laptop.png", "tablet.png", "mobile.png", "listGH_desktop.png"].map((f) => `${P05_06}/${f}`);
+const SHELL_05_06: RegionDef[] = [
+  { id: "side-menu", label_fa: "منوی کناری (آیکون‌دار)", kind: "side-menu", frame: "viewport", selector: "aside#side", items: ".item" },
+  { id: "topbar", label_fa: "نوار بالا", kind: "topbar", frame: "viewport", selector: "header.top" },
+  { id: "topbar-search", label_fa: "جستجوی سراسری", kind: "topbar-search", frame: "viewport", selector: "header.top .topsearch" },
+  { id: "topbar-date", label_fa: "تاریخ امروز", kind: "topbar-date", frame: "viewport", selector: "header.top > .chip.hide-sm" },
+  { id: "topbar-user", label_fa: "کاربر", kind: "topbar-user", frame: "viewport", selector: "header.top .avatar" },
+  { id: "menu-toggle", label_fa: "دکمه باز کردن منو (موبایل)", kind: "menu-toggle", frame: "viewport", selector: "header.top .navtoggle" },
+];
+const HEAD_05_06: RegionDef[] = [
+  { id: "page-header", label_fa: "سربرگ و عنوان برگه", kind: "header", frame: "content", selector: "main.page > section.head > div:first-child", extra_children: ["برگه تولید سریال"] },
+  // only the two actions of a generated read-only sheet are required labels; all four buttons stay the form target
+  { id: "header-actions", label_fa: "دکمه‌های اقدام برگه", kind: "actions", frame: "content", selector: "main.page > section.head .actions", children: ["button:nth-child(-n+2)"] },
+  { id: "sheet-tabs", label_fa: "زبانه‌های برگه (Prd.Form، listGH، WH، تیغه‌ها)", kind: "tabs", frame: "content", selector: "main.page > .tabs", items: "button.tab", children: ["button.tab"] },
+];
+const P05_06_EXCLUDED = [
+  ".breadcrumb (the built pages carry the breadcrumb in the top bar) and the h1 badge «نمونه طراحی» (prototype label)",
+  ".smallnote (prototype caption about the demo rows «۵ خرجکار + ۲ آستر»; MOCK_UI_BINDING §8 REJECTED as content)",
+  "buttons «خروجی JSON نمونه» / «ثبت نسخه پیشنهادی» (prototype export / save: the sheet is generated read-only, DEC-079 (a), C-106) - not required labels",
+  "the add / move / remove row controls and the input cells of the demo tables (read-only sheet: edits in BOM page 15, C-106) and their demo rows",
+  ".foot / p.hint captions of the demo tables, #toast",
+];
+
+export const MOCKUPS_P04: MockupDef[] = [
+  {
+    page: "05",
+    title_fa: "برگه تولید پویا PRD.Form",
+    route: "/engineering/production-sheets/{production_sheet_id}",
+    ready_testid: "sheet-materials",
+    html: `${P05_06}/production_sheet.html`,
+    files: P05_06_FILES,
+    content_selector: "main.page",
+    excluded: P05_06_EXCLUDED,
+    regions: [
+      ...SHELL_05_06,
+      ...HEAD_05_06,
+      { id: "print-header", label_fa: "سربرگ چاپی برگه تولید", kind: "panel", frame: "content", selector: "#prd > .printhead", children: [".printhead-top strong", ".printmeta b"] },
+      { id: "order-card", label_fa: "مشخصات سفارش و شناسنامه تولید", kind: "panel", frame: "content", selector: "#prd > .grid > section.card:nth-of-type(1)", children: ["h3::own", ".field .lab"], form_skip: ["pills"] /* the «بر اساس Prd.Form» demo badge */ },
+      { id: "review-card", label_fa: "وضعیت بازبینی و چاپ", kind: "side-panel", frame: "content", selector: "#prd > .grid > section.card:nth-of-type(2)", children: ["h3::own", ".field .lab"] },
+      { id: "materials-head", label_fa: "عنوان جدول متریال‌ها", kind: "header", frame: "content", selector: "#prd > .sectionbar", children: ["h2"], form_skip: ["buttons", "row_controls"] /* add-row demo actions: read-only sheet (C-106) */ },
+      { id: "materials-summary", label_fa: "خلاصه نقش‌های متریال", kind: "kpis", frame: "content", selector: "#prd > .summary", items: ".chip" },
+      { id: "materials", label_fa: "جدول متریال‌ها", kind: "table", frame: "content", selector: "#prd > .table-wrap", children: ["th:not(:last-child)"], form_skip: ["buttons", "icons", "icon_cards"] /* the ↑ ↓ ✕ row controls of the demo rows: read-only sheet, rows change in BOM page 15 (C-106) */ },
+    ],
+  },
+  {
+    page: "06",
+    title_fa: "فهرست قطعات برش listGH",
+    route: "/engineering/production-sheets/{production_sheet_id}",
+    after_load: "open-cut-tab",
+    mockup_click: "main.page > .tabs button.tab[data-tab=gh]",
+    ready_testid: "sheet-cut",
+    html: `${P05_06}/production_sheet.html`,
+    files: P05_06_FILES,
+    content_selector: "main.page",
+    excluded: P05_06_EXCLUDED,
+    regions: [
+      ...SHELL_05_06,
+      ...HEAD_05_06,
+      { id: "print-header", label_fa: "سربرگ چاپی فهرست قطعات برش", kind: "panel", frame: "content", selector: "#gh > .printhead", children: [".printhead-top strong", ".printmeta b"] },
+      { id: "cut-head", label_fa: "عنوان ردیف‌های قطعات و عملیات برش", kind: "header", frame: "content", selector: "#gh > .sectionbar", children: ["h2"], form_skip: ["buttons", "row_controls"] /* add-row demo action: read-only sheet (C-106) */ },
+      { id: "cut-list", label_fa: "جدول قطعات برش (ستون‌های listGH)", kind: "table", frame: "content", selector: "#gh > .table-wrap", children: ["th:not(:last-child)"], form_skip: ["buttons", "icons", "icon_cards"] /* the row remove controls of the demo rows: read-only sheet (C-106) */ },
+    ],
+  },
+];
+MOCKUPS.push(...MOCKUPS_P04);
+
 /** Hand-authored pages (concept PNGs / contact sheets only). Their spec files are never overwritten by the extractor. */
 export const HAND_PAGES = [
   { page: "01", title_fa: "مرکز کنترل سریال — نمای خلاصه", route: "/serials/{serial_id}", ready_testid: "serial-summary" },
@@ -436,6 +512,10 @@ export const HAND_PAGES = [
   { page: "13", title_fa: "مدیریت مقر و جیگ", route: "/engineering/jigs", ready_testid: "jig-page" },
   { page: "14", title_fa: "نقشه و عملیات لیویس", route: "/engineering/skiving/{skiving_plan_id}", ready_testid: "skiving-page" },
   { page: "17", title_fa: "بسته فنی و آزادسازی مهندسی", route: "/engineering/packages/{technical_package_id}", ready_testid: "package-page" },
+  // PHASE_04 (04.8): the bottom row of the same contact sheet (docs/ui/MOCKUP_SIGNOFF.md rows 15, 16;
+  // tools/p04_hand_specs.py)
+  { page: "15", title_fa: "ویرایشگر BOM و کنترل معنایی", route: "/engineering/bom/{bom_revision_id}", ready_testid: "bom-page" },
+  { page: "16", title_fa: "مسیر عملیات و OPC", route: "/engineering/opc/{opc_revision_id}", ready_testid: "opc-page" },
 ] as const;
 
 /**
@@ -456,4 +536,7 @@ export const SHEET_FRAMES: Record<string, SheetFrame> = {
   "13": { file: `${SHEETS}/contact_engineering.jpg`, content: { x: 50, y: 200, w: 990 }, origin: { x: 50, y: 152 }, page_w: 1035 },
   "14": { file: `${SHEETS}/contact_engineering.jpg`, content: { x: 1300, y: 200, w: 990 }, origin: { x: 1300, y: 152 }, page_w: 1035 },
   "17": { file: `${SHEETS}/contact_release_warehouse_supply.jpg`, content: { x: 52, y: 193, w: 878 }, origin: { x: 52, y: 152 }, page_w: 918 },
+  // PHASE_04 (04.8): bottom-left (15) and bottom-right (16) of contact_engineering.jpg (tools/p04_hand_specs.py)
+  "15": { file: `${SHEETS}/contact_engineering.jpg`, content: { x: 50, y: 1247, w: 977 }, origin: { x: 50, y: 1203 }, page_w: 993 },
+  "16": { file: `${SHEETS}/contact_engineering.jpg`, content: { x: 1293, y: 1244, w: 877 }, origin: { x: 1293, y: 1193 }, page_w: 917 },
 };
