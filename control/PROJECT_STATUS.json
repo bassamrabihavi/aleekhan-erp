@@ -476,22 +476,22 @@
         },
         "04.5": {
           "name": "UI",
-          "state": "IN_REVIEW",
+          "state": "PASS",
           "commit": "664b273",
           "report": "reports/phase-04/step-5/REPORT.md",
-          "review": null,
+          "review": "reports/phase-04/step-5/REVIEW.md",
           "rework_cycles": 0,
           "started_at": "2026-12-17T20:53:44+00:00",
-          "done_at": null
+          "done_at": "2026-12-17T21:24:13+00:00"
         },
         "04.6": {
           "name": "Integration",
-          "state": "TODO",
+          "state": "IN_PROGRESS",
           "commit": null,
           "report": null,
           "review": null,
           "rework_cycles": 0,
-          "started_at": null,
+          "started_at": "2026-12-17T21:24:13+00:00",
           "done_at": null
         },
         "04.7": {
@@ -5024,7 +5024,25 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "664b273"
+    },
+    {
+      "at": "2026-12-17T21:24:13+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.5",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-17T21:24:13+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.6",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-17T20:54:32+00:00"
+  "updated_at": "2026-12-17T21:24:13+00:00"
 }
