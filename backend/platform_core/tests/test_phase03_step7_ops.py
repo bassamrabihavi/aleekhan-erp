@@ -8,7 +8,8 @@
   ``critical`` (``DEAD_LETTER_PRESENT``), counted in its event family and leaves one open compensation record;
   the PHASE_03 families are listed when idle.
 * REV-0362: reversing migration 0038 is refused once a second attempt exists (the old three-column input key
-  would be violated; never a silent delete) and the database stays at 0038; it succeeds - rows kept - when
+  would be violated; never a silent delete) and the database stays at 0038 (the test steps down to 0038
+  first, so it holds whatever migrations follow); it succeeds - rows kept - when
   only first attempts exist.
 """
 
@@ -171,6 +172,7 @@ def test_dead_lettered_projection_event_is_critical_counted_and_compensated(
 # --------------------------------------------------------------------------------------- REV-0362
 APP = "platform_core"
 M37 = (APP, "0037_phase03_integration")
+M38 = (APP, "0038_dec073_dxf_run_retry")
 
 
 def _applied() -> set[str]:
@@ -192,12 +194,18 @@ def test_rev0362_reversing_0038_is_refused_once_a_second_attempt_exists() -> Non
     assert failed.state == "FAILED"
     second = dxf.retry_extraction(enga.caller, failed.pk, expected_version=failed.row_version)
     assert second.attempt_no == 2
-    schema_before = _snapshot()
     try:
+        # Isolate the 0038 reverse from whatever follows it (PHASE_04 0039+): first step down to 0038 (each
+        # later reverse commits on its own), snapshot there, then only the 0038 reverse is attempted.
+        _migrate(M38)
+        assert M38[1] in _applied()
+        assert not {n for n in _applied() if n > M38[1]}  # 0039+ unapplied (4-digit prefixes sort)
+        schema_before = _snapshot()
         with pytest.raises(IntegrityError):
             _migrate(M37)
         # the reverse ran in one transaction: still at 0038, schema untouched, both attempts kept
-        assert leaf[1] in _applied()
+        assert M38[1] in _applied()
+        assert not {n for n in _applied() if n > M38[1]}
         assert _snapshot() == schema_before
         assert "attempt_no" in _run_constraints()["uq_engineering_dxf_run_input"]
         attempts = sorted(
@@ -227,6 +235,7 @@ def test_rev0362_reversing_0038_succeeds_with_first_attempts_only_and_keeps_the_
     schema_before = _snapshot()
     try:
         _migrate(M37)
+        assert M38[1] not in _applied()
         assert leaf[1] not in _applied()
         with connection.cursor() as cur:
             cur.execute("SELECT id, state FROM engineering_dxf_extraction_run")
