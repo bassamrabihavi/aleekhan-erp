@@ -672,3 +672,19 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - `d04983b`: fidelity re-measure on `5cf5daa` (`reports/phase-03/step-8/fidelity/`; page 08 @390 90.0%, pages 10/12 @390 94.8% on Linux Chromium); PHASE_00 `e2e/system-status.spec.ts` request-id race fixed (GitHub CI flake).
 - Step commits: 03.1 `82d991b`, 03.2 `ab40ec3`, 03.3 `24746aa`, 03.4 `a93ae95`, 03.5 `40db586`, 03.6 `86bce2e`,
   03.7 `e0db294`, 03.8 `519913d`.
+
+## PHASE_04 - BOM, OPC & Time Study (started by the employer 2026-12-17)
+
+### 04.1 Discovery & Contract (commit SHAs added by the orchestrator)
+- Written on machine `cloud-vm` without `ALEEKHAN_PRIVATE_DIR`: no private source (BOM / consumption workbooks,
+  Planning PRD.Form / listGH, AutoJ-BoM.py, PSD.py, time-study sheets) was read; the questions that need them are in
+  `PHASE_04_DECISION_INPUTS.md` §7 for the work machine.
+- Discovery: `docs/discovery/PHASE_04_DISCOVERY.md` (scope per entity, C-104 … C-145, decided vs open, ownership per
+  unit, interfaces to PHASE_02 / PHASE_03, Gate trace), `PHASE_04_DECISION_INPUTS.md` (DEC-010 / DEC-011 / DEC-031 +
+  new proposals N-1 … N-7, private-source questions), `PHASE_04_DECISION_PACKET_DRAFT.md` (packet text for the
+  orchestrator), DATA_TABLE (INV-04-01 … INV-04-16) / STATE_TRANSITIONS §7 / ERD §9 / MOCK_UI_BINDING §9 (pages 5, 6,
+  15, 16) / RISKS R-61 … R-76, PERMISSION_MATRIX_DRAFT §12 (PROPOSED v4.0), API_RUNTIME §18.
+- Contract 0.11.0-draft: 100 planned PHASE_04 operations on 79 paths (tags materials / bom / opc / time-study /
+  production-sheet, step 04.4), additive only; `CONTRACT_VERSION` bumped; new contract test
+  `test_api_contract_planned_phase04.py`; `test_api_phase03_contract.py` now asserts that no PHASE_03 path is planned
+  (instead of "nothing is planned") and the new version. No migration, no engine code.

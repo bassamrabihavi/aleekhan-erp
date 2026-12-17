@@ -5,10 +5,10 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_04 ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان (فعال)
-- **گام جاری:** 04.1 Discovery & Contract (در صف)
+- **گام جاری:** 04.1 Discovery & Contract (در حال انجام)
 - **پیشرفت:** 32/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
-- **تصمیم P0 باز (کل پروژه):** 13
+- **تصمیم P0 باز (کل پروژه):** 15
 - **شروع پایلوت (PHASE_13):** خوش‌بینانه ۲۸ بهمن ۱۴۰۵ · مبنا **۲۴ اسفند ۱۴۰۵** · بدبینانه ۶ اردیبهشت ۱۴۰۶
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
@@ -23,6 +23,13 @@
 | DEC-010 | P0 | تأیید مسیر تفصیلی کفش/عملیات و وابستگی‌ها | مهندسی کفش | OPEN |
 | DEC-011 | P0 | نحوه نمونه‌برداری زمان، allowance/rating، review authority | مهندسی + تولید | OPEN |
 | DEC-031 | P1 | تکلیف ستون‌های چندگانه متریال و رنگ/خررجکار/پرت | مهندسی | PROPOSED |
+| DEC-074 | P0 | ماتریس دسترسی نسخه ۴٫۰ برای فاز ۴ (نقش‌های جدید مشاهده‌گر زمان‌سنجی و مدیر تولید) | کارفرما | OPEN |
+| DEC-075 | P0 | قواعد انتشار بسته فنی وقتی BOM و OPC ساخته شد | مهندسی | OPEN |
+| DEC-076 | P1 | حداقل فهرست مواد و واحدها در فاز ۴ (منبع: فهرست کالای راهکاران) | مهندسی + انبار | OPEN |
+| DEC-077 | P1 | قاعده تطبیق BOM با DXF برای Gate | مهندسی | OPEN |
+| DEC-078 | P1 | BOM برای هر نسخه استایل با کپی از پایه محصول و ردیابی | مهندسی | OPEN |
+| DEC-079 | P1 | برگه تولید PRD.Form و listGH فقط‌خواندنی و صادرشده توسط برنامه‌ریزی | برنامه‌ریزی | OPEN |
+| DEC-080 | P1 | ذخیره نشدن هویت اپراتور در اندازه‌گیری زمان تا قواعد منابع انسانی | کارفرما | OPEN |
 
 ## گراف وابستگی فازها
 
@@ -114,6 +121,14 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-17T05:24:10+00:00` decision_added id=DEC-080 status=OPEN
+- `2026-12-17T05:24:10+00:00` decision_added id=DEC-079 status=OPEN
+- `2026-12-17T05:24:10+00:00` decision_added id=DEC-078 status=OPEN
+- `2026-12-17T05:24:10+00:00` decision_added id=DEC-077 status=OPEN
+- `2026-12-17T05:24:10+00:00` decision_added id=DEC-076 status=OPEN
+- `2026-12-17T05:24:10+00:00` decision_added id=DEC-075 status=OPEN
+- `2026-12-17T05:24:10+00:00` decision_added id=DEC-074 status=OPEN
+- `2026-12-17T04:49:44+00:00` step phase=PHASE_04 step=04.1 state=IN_PROGRESS
 - `2026-12-17T04:49:33+00:00` phase_started phase=PHASE_04 by=بسام ربیهاوی
 - `2026-12-17T04:47:04+00:00` gate phase=PHASE_03 verdict=ACCEPTED by=بسام ربیهاوی note=Employer in chat 2026-12-17 04:46 UTC («Gate فاز ۳ پذیرفته است انجام بده»). Accepted with open follow-ups to run on Aio-Prog: REV-0361 private golden run, REV-0382 Edge fidelity re-measure pages 10/12 @390, reconcile Aio-Prog unpushed work after e9479bd; checklist signature rows (employer + auditor) still blank
 - `2026-12-17T04:45:17+00:00` decision id=DEC-073 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) engineering_approver may re-queue a FAILED DXF run (audited, max 3 attempts), without fresh MFA
@@ -121,11 +136,3 @@ flowchart LR
 - `2026-12-17T04:45:16+00:00` decision id=DEC-071 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (b) MFA-protected API for engineering_approver (creator != activator), no new page in the pilot
 - `2026-12-17T04:45:16+00:00` decision id=DEC-070 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) tracker product type by normalised label; shared labels unmapped, activation refused
 - `2026-12-17T04:45:16+00:00` decision id=DEC-069 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) golden run checks the 1049 valid formula codes; 12 invalid rows stay as tracker_code_invalid conflicts
-- `2026-12-17T02:59:37+00:00` step phase=PHASE_03 step=03.8 state=PASS note=advisory reviewer PASS (DEC-036 open); REV-0381/0383/0384 fixed in report text; REV-0382 Gate precondition
-- `2026-12-17T02:59:37+00:00` gate_pending phase=PHASE_03
-- `2026-12-17T02:07:59+00:00` step phase=PHASE_03 step=03.8 state=IN_REVIEW commit=d04983b
-- `2026-12-16T23:41:12+00:00` step phase=PHASE_03 step=03.8 state=IN_PROGRESS
-- `2026-12-16T23:36:16+00:00` step phase=PHASE_03 step=03.7 state=PASS note=advisory reviewer PASS (DEC-036 open); REV-0371/0372 P2, REV-0373 P3 to 03.8
-- `2026-12-16T23:27:53+00:00` step phase=PHASE_03 step=03.7 state=IN_REVIEW commit=e0db294
-- `2026-12-16T19:50:12+00:00` step phase=PHASE_03 step=03.7 state=IN_PROGRESS
-- `2026-12-16T19:49:41+00:00` step phase=PHASE_03 step=03.6 state=PASS note=advisory reviewer PASS (DEC-036 open); employer confirmation by DEC-068 2h default if no objection; REV-0361..0364 open (P2/P3) for Gate

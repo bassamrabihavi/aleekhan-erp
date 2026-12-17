@@ -455,3 +455,27 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
 - **Not in 03.4**: die-code rule activation / golden run (03.6, above), the extraction job runner (03.6), toolroom
   location master data maintenance, `updateDie` / `updateCliche` (removed: a change is a new revision), the
   watched DXF folder (DEC-066).
+
+## 18. PHASE_04 / 04.1 (contract 0.11.0-draft, planned only)
+- 100 PLANNED operations on 79 paths (tags `materials` 11, `bom` 35, `opc` 23, `time-study` 25, `production-sheet` 6;
+  `x-aleekhan-step: '04.4'`); none is routed (route parity covers implemented paths only;
+  `test_api_contract_planned_phase04.py` pins the rules for 04.4). Prefixes `/materials/` (minimal material master,
+  N-3) and `/engineering/`. Permission ids are proposals (PERMISSION_MATRIX_DRAFT §12, v4.0, N-1): no role holds them
+  before the PHASE_04 matrix decision.
+- Blocked → 409 `RULE_NOT_APPROVED` with `decision_id`: `approveOperationTemplate`, `approveOpcRevision` (DEC-010);
+  `approveTimeStandard`, `publishTimeStandard`, `approveTimePolicy` (DEC-011); `applyBomImport`, `approveWasteRule`
+  (DEC-031). Waiting for a NEW proposal (`x-aleekhan-pending-proposal`, also 409 `RULE_NOT_APPROVED` until the
+  orchestrator registers and the employer decides it): `getBomDxfReconciliation` verdict (N-4), `issueProductionSheet`
+  (N-6).
+- `releaseTechnicalPackage` (implemented, 03.4) is unchanged and keeps answering 409 `PACKAGE_RELEASE_BLOCKED` until the
+  release rule set (N-2) is decided; 04.4 replaces the dependency marker by the N-2 checks (no proposed time or
+  consumption in a release, Gate item a).
+- Side-effect free POSTs (no Idempotency-Key, no write, no outbox): `suggestMaterialMatch`, `validateBomRevision`,
+  `validateOpcGraph`, `evaluateTimeStudy`, `previewProductionSheet`. Removal is an explicit audited action
+  (`POST .../remove`); there is no DELETE.
+- Quantities are `DecimalText` with their unit (`null` = unknown); waste carries a mandatory source; durations are the
+  separate fields of `DurationSet` (person / machine / setup per batch / wait calendar minutes), never a total (TIME-02);
+  no cost, price or pay field exists (contract test). Raw observations are append-only; corrections are separate records.
+- Refusal reasons proposed for 04.3 are listed in `x-aleekhan-conventions.planned_phase04.refusal_reasons` under
+  existing top-level codes; `ErrorCode` and `planned_error_codes` are unchanged. `CONTRACT_VERSION` = `0.11.0-draft`
+  (`GET /version`); no implemented operation changed.

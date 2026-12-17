@@ -596,3 +596,102 @@ only by the approval of the next revision of its target. Package APPROVED -> REL
 (`PACKAGE_RELEASE_BLOCKED`, DEC-063). Fabrication: stages 1-2 Engineering, 3-4 Supply, 5 toolroom receipt
 (PARTIALLY_RECEIVED / RECEIVED from the receipt totals), 6 Engineering fit -> READY_FOR_USE. Tool copy condition
 changes only by a toolroom inspection; MOVE / ISSUE / RETURN by the toolroom keeper (DEC-064).
+
+## 7. PHASE_04 machines (04.1, PROPOSED — engine in 04.3)
+
+Sources: `STATE_EVENT_AND_API_CONTRACT.md` l.11 (TimeStandard), `time_capacity_v1/02_TIME_STUDY_STANDARD_FA.md`
+"مدیریت قطعیت", `13_20…/DATA_MODEL.md` rules 1, 4, 5, `05_06…/DATA_MODEL.md` l.5, 12, 18, `DATA_TABLE.md` PHASE_04
+additions, conflicts C-104 … C-145 (`PHASE_04_DISCOVERY.md` §3).
+Rules for every machine (same as §5/§6): one transaction with audit + outbox; actions need `Idempotency-Key` +
+`If-Match`; a transition not listed is 409 `STATE_TRANSITION_NOT_ALLOWED`; a guard whose rule is not approved is 409
+`RULE_NOT_APPROVED` with its `decision_id` (marked **BLOCKED (DEC-xxx)**; for new proposals **BLOCKED (N-x)** until
+the orchestrator registers the decision); maker ≠ checker (`SELF_APPROVAL_FORBIDDEN`). Permission ids are the
+proposals of `openapi-draft.yaml` 0.11.0-draft (PERMISSION_MATRIX_DRAFT §12, N-1); no role holds them before the
+matrix decision. Event names are proposals for `docs/integration/EVENT_CATALOGUE.md` (04.6); the handoff names
+`TechnicalPackageReleased`, `TimeStandardApproved`, `TimeStudyCreated`, `ObservationFinalized`,
+`TimeStandardPublished`, `TimeStandardSuperseded`, `StandardInvalidatedByECO` (`TC/04`).
+
+### 7.1 BOMRevision (page 15)
+| From | Action (operation) | To | Guard | Event |
+|---|---|---|---|---|
+| — | `createBomRevision` | DRAFT | style revision exists; origin MANUAL / COPY (source revision readable) / LEGACY_IMPORT (applied import); output UOM from the product type (DEC-058) | `BomRevisionCreated` |
+| DRAFT | nodes / lines edits (`createBomNode`, `updateBomLine`, `reorderBomLines`, `remove…`) | DRAFT | If-Match on the revision; one root node | — |
+| DRAFT | `submitBomRevision` | SUBMITTED | `validateBomRevision` has no blocking problem: every line RESOLVED, `net_qty` not NULL, `waste_source` ≠ UNKNOWN (**BLOCKED (DEC-031)** for RULE sources until a rule is approved), no code/name conflict, units convertible to the material base unit (INV-04-08), parts with an APPROVED compatible die when they are cut parts; tree valid | `BomRevisionSubmitted` |
+| SUBMITTED | `approveBomRevision` | APPROVED | approver ≠ maker; fresh MFA; the previous APPROVED of the style revision → SUPERSEDED in the same transaction; PROPOSED_IMPORT / PROPOSED_DXF lines become approved values only by this act | `BomRevisionApproved` |
+| SUBMITTED | `rejectBomRevision` | REJECTED | reason | `BomRevisionRejected` |
+| APPROVED | a newer revision approved | SUPERSEDED | automatic | — |
+
+A change after the BOM is part of a RELEASED package needs an ECR (target BOM_REVISION, C-141); the new revision
+references the ECR.
+
+### 7.2 OPCRevision (page 16) and OperationTemplate
+| From | Action | To | Guard | Event |
+|---|---|---|---|---|
+| — | `createOpcRevision` | DRAFT | style revision; optional copy from templates (provenance kept) or a previous revision | `OpcRevisionCreated` |
+| DRAFT | operations / dependencies / resource requirements edits | DRAFT | edges inside the revision; no self edge | — |
+| DRAFT | `submitOpcRevision` | SUBMITTED | `validateOpcGraph`: acyclic (`OPC_DEPENDENCY_CYCLE`, OPC-01), every operation reachable, alternative groups well formed, WAIT operations have no person requirement, tool requirements reference APPROVED PHASE_03 revisions, no line instance (C-111) | `OpcRevisionSubmitted` |
+| SUBMITTED | `approveOpcRevision` | APPROVED | **BLOCKED (DEC-010)**; re-validates the graph; approver ≠ maker; fresh MFA; SHOE family: explicit route confirmation flag (DEC-010 proposal a); previous APPROVED → SUPERSEDED | `OpcRevisionApproved` |
+| SUBMITTED | `rejectOpcRevision` | REJECTED | reason | — |
+| APPROVED | newer approved | SUPERSEDED | automatic; published standards of the old revision get `revalidation_required` (C-142) | `StandardInvalidatedByECO` (per standard) |
+
+OperationTemplate: DRAFT → APPROVED (`approveOperationTemplate`, **BLOCKED (DEC-010)**) → SUPERSEDED. Seeded
+templates from `ENGINE_CONTRACT.json` stay DRAFT with their provenance until DEC-010 says otherwise.
+
+### 7.3 WasteRule revision
+DRAFT → SUBMITTED → APPROVED (`approveWasteRule`, **BLOCKED (DEC-031)**, approver ≠ maker, MFA) → SUPERSEDED;
+REJECTED with reason.
+
+### 7.4 Material alias and UOM conversion (steward)
+MaterialAlias: PROPOSED → APPROVED / REJECTED (`approveMaterialAlias` / `rejectMaterialAlias`, decider ≠ proposer;
+an APPROVED alias text maps to exactly one material). UomConversion: PROPOSED → APPROVED (decider ≠ proposer) →
+RETIRED (new factor = new row). MaterialItem status changes only by an import (IMPORTED_UNVERIFIED / ACTIVE /
+DISPUTED / RETIRED); no HTTP edit of identity (N-3).
+
+### 7.5 TimeStudy
+| From | Action | To | Guard |
+|---|---|---|---|
+| — | `createTimeStudy` | STUDY_PLANNED | operation of an OPC revision (DRAFT or APPROVED); observation type; output UOM; observers named |
+| STUDY_PLANNED | `startTimeStudy` | COLLECTING | owner or observer |
+| COLLECTING | `recordTimeObservation` | COLLECTING | observer of this study only; TC/02 step 4 checks (end > start, no negative time, good + scrap ≤ input, operator count = number of person entries); idempotent per key |
+| COLLECTING | `closeTimeStudy` | CLOSED | owner; no further observations |
+| STUDY_PLANNED, COLLECTING | `cancelTimeStudy` (same permission) | CANCELLED | reason; observations kept |
+
+Observation exclusion (TC04): `flagTimeObservationAnomaly` (observer: anomaly flag + reason, `exclusion = REQUESTED`)
+→ `decideObservationExclusion` (approver ≠ observer: APPROVED / REJECTED). Corrections (`correctTimeObservation`) add a
+row; the raw row never changes.
+
+### 7.6 TimeStandard (STATE_EVENT `TimeStandard` vs time spec, C-113)
+| From | Action | To | Guard | Event |
+|---|---|---|---|---|
+| — | `createTimeStandardDraft` | DRAFT | from a CLOSED study; statistics computed; values only from observations (no typed number, C-112) | — |
+| DRAFT | `submitTimeStandard` | UNDER_REVIEW | scope complete; four durations kept separate | — |
+| UNDER_REVIEW | `approveTimeStandard` | APPROVED | **BLOCKED (DEC-011)**; an APPROVED time policy revision; approver ≠ study owner / drafter; fresh MFA | `TimeStandardApproved` (handoff) |
+| UNDER_REVIEW | `rejectTimeStandard` | REJECTED | reason | — |
+| APPROVED | `publishTimeStandard` | PUBLISHED | **BLOCKED (DEC-011)**; publisher ≠ approver; fresh MFA; OPC revision APPROVED; the previous PUBLISHED of the scope → SUPERSEDED | `TimeStandardPublished` |
+| PUBLISHED | newer published | SUPERSEDED | automatic | `TimeStandardSuperseded` |
+| PUBLISHED | `markTimeStandardRevalidation` / automatic on an engineering change (C-142) | PUBLISHED (+ `revalidation_required`) | reason; never deletes or edits the values | `StandardInvalidatedByECO` |
+
+NOT_STUDIED and ACTIVE of the handoff are derived: NOT_STUDIED = no PUBLISHED standard for the scope; ACTIVE =
+PUBLISHED. TimePolicy revision: DRAFT → APPROVED (`approveTimePolicy`, **BLOCKED (DEC-011)**) → SUPERSEDED.
+
+### 7.7 TechnicalPackage release (PHASE_03 machine §6.7, PHASE_04 guard)
+APPROVED → RELEASED (`releaseTechnicalPackage`): **BLOCKED (N-2)** until the release rule set is decided; then: the BOM
+and OPC items reference APPROVED revisions of the package's style revision, every BOM line resolved with an approved
+waste source, OPC acyclic; no operation carries a non-PUBLISHED standard value (absence allowed, N-2 A); (N-4 check if
+decided). DEC-063 (no tooling-only release) stays.
+
+### 7.8 ProductionSheet (pages 5/6)
+| From | Action | To | Guard |
+|---|---|---|---|
+| — | `issueProductionSheet` | ISSUED | **BLOCKED (N-6)**; serial with a RELEASED package for its style revision; content generated from the serial snapshot + package BOM/OPC; PDF generated server-side; content hash stored |
+| ISSUED | a newer issue for the serial | SUPERSEDED | automatic, same transaction |
+
+`previewProductionSheet` is side-effect free and works for any serial (warnings list what is missing, e.g. "no
+released package").
+
+### 7.9 Not specified — ask the owner, do not assume
+- Whether a REJECTED BOM/OPC revision may be reopened (assumed: no; a new revision is created).
+- Whether an observation can be recorded on an APPROVED OPC revision that is later superseded (assumed: yes, the study
+  keeps its revision; standards then need revalidation).
+- Who may cancel a study after observations exist (assumed: owner, observations kept).
+- Whether a SUPERSEDED production sheet must be recalled physically from the floor (PHASE_07).

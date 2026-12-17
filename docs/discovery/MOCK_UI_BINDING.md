@@ -445,3 +445,125 @@ converted to Persian digits, never re-formatted.
 | 13_20 `/engineering/jigs`, `/jigs/draft`, `/jigs/validate` | `listJigs`, `createJig`, `getJig`, `createJigRevision` (draft), `submitJigRevision` (validation runs at submit) |
 | 13_20 `/engineering/skiving`, `/draft`, `/validate` | `listSkivingPlans`, `createSkivingPlan`, `createSkivingRevision`, `submitSkivingRevision` |
 | 13_20 `/engineering/releases`, `/draft`, `/validate` | `listTechnicalPackages`, `createTechnicalPackage`, `checkTechnicalPackage`, submit/approve/reject/`releaseTechnicalPackage` |
+
+## 9. PHASE_04 binding sheets (04.1, DRAFT — reviewed with the page owners before 04.5)
+
+Contract: `docs/api/openapi-draft.yaml` **0.11.0-draft**. Every PHASE_04 operation is `x-aleekhan-status: planned`,
+`x-aleekhan-step: '04.4'`; none is routed yet. Permissions are proposals (`material.*`, `engineering.bom*`,
+`engineering.opc*`, `engineering.time_*`, `engineering.production_sheet.*`) waiting for the PHASE_04 permission matrix
+v4.0 (PERMISSION_MATRIX_DRAFT §12, proposal N-1; until then every page is 403 for everyone). Fidelity targets: the
+employer's sign-off (`docs/ui/MOCKUP_SIGNOFF.md` rows 16–19) — pages 5 and 6 (`05_06_prd_listgh/production_sheet.html`,
+`desktop.png` / `listGH_desktop.png`, 2026-12-08) are interactive HTML; **pages 15 and 16: `13_20_engineering_supply/
+index.html` has no `assets/` in the handoff, so the contact sheet `previews/contact_engineering.jpg` (15 bottom-left,
+16 bottom-right, 2026-12-10) is the target** (hand-authored fidelity spec, like pages 13/14/17). Sign-off amendments
+that bind: G-1 on every page; page 5 demo values are placeholders (real order/BOM data only); page 6 column order and
+titles from listGH, rows link to part, pattern, material and the approved PHASE_03 die; page 15 codes only from
+Rahkaran, never guessed; page 16 times only from recorded time study, never demo values, and OPC does not assign the
+production line (Planning).
+
+Legend as in §6–§8: **BOUND**, **BLOCKED (DEC)**, **PENDING (N-x)** (same rendering as BLOCKED, naming the proposal),
+**LATER (PHASE_xx)**, **REJECTED**. Every page: loading / empty / error (+ retry) / stale (`as_of`) / forbidden
+(403/404) / offline states, RTL, screenshots 1440/1180/768/390, role allow/deny tests. Codes (material codes,
+product Code14, die Code14, SHA-256, form codes such as `FO-BG-03-07`) are shown LTR and never re-formatted.
+Quantities are shown with their unit; `null` renders «نامشخص», never 0 (C-129). Durations are shown as separate
+person / machine / setup / wait figures, never one total (TIME-02).
+
+### 9.0 Shared elements (all PHASE_04 pages)
+| Element | Binding |
+|---|---|
+| Page tabs (5 ↔ 6 ↔ «انبار و جداسازی (WH)» ↔ «تیغه‌ها و کد راهکاران»; 13–20 strip) | links between built pages; WH tab = LATER (PHASE_06); dies tab = PHASE_03 page 8 (BOUND) |
+| «نمونه طراحی» / «نمونه نمایشی» / «پیش‌نویس UI — بدون اتصال به دیتابیس» badges | REJECTED (they label the prototype); environment banner of rule 6 instead |
+| Mockup info banner («این نمونه با الهام از هدر و ستون‌های فایل‌های اصلی Planning, WH …») | REJECTED as content; replaced by the source/freshness chip of the real revision (`as_of`, origin SYS/IMP/LEG) |
+| «QA Gate — کنترل‌های پیش از تأیید» panel (15, 16) | `problems[]` of `validateBomRevision` / `validateOpcGraph` (`CheckProblem`, severity BLOCKING/WARNING) | 
+| «مسیر فرآیند و مالکیت» stepper (15: DXF → AutoBOM → بازبینی → تأیید; 16: نمونه‌سازی → زمان‌سنجی → مهندسی → Planning) | static text from PHASE_04_DISCOVERY §5; the «AutoBOM» step renders LATER (C-125) |
+| «تسک‌ها و هشدارهای مرتبط» | PHASE_01 tasks with the revision as context — BOUND |
+| «منبع و مالک داده» / «قواعد و کنترل‌ها» header buttons | static ownership text / link to the approved rule revisions (waste rules, time policy) |
+
+### 9.1 Page 5 — برگه تولید پویا PRD.Form (owner: مهندسی content; Planning issues — N-6)
+| Element (mockup region) | Binding | Status |
+|---|---|---|
+| Title «برگه تولید سریال …», brand / product type / line subtitle, chips (Form Code, Aleekhan Code, product code, style, order qty) | `previewProductionSheet` (serial) → `header` (serial, order, style revision, product Code14, quantities from PHASE_02); form code = header field of the issued sheet | BOUND (preview); issued header PENDING (N-6) |
+| Line «خط تولید / WBS02» header field | PHASE_05 assignment, not OPC (sign-off row 19) | LATER (PHASE_05) — «نامشخص» |
+| «مشاهده لیست قطعات» | navigate to page 6 of the same serial | BOUND |
+| «چاپ برگه» | `downloadProductionSheetPdf` of an ISSUED sheet only (server-side PDF, immutable snapshot) | PENDING (N-6) until issued |
+| «خروجی JSON نمونه» | REJECTED (prototype export) | — |
+| «ثبت نسخه پیشنهادی» | `issueProductionSheet` (Planning, from an APPROVED BOM + released package) | PENDING (N-6) + release BLOCKED (N-2) |
+| Card «سفارش و شناسنامه تولید» (customer style code, contract no., season, cut count, product name, WBS) | PHASE_02 order / style fields via `header`; unknown fields «ثبت نشده» (real nulls, not demo text) | BOUND |
+| Card «وضعیت بازبینی و چاپ» (sheet revision, material count, data status) | `sheet_revision`, `material_rows` count, `issuable` + `warnings[]` | BOUND |
+| Orange note «هر متریال واحد مصرف، ضریب، پرت، جنس، رنگ، چاپ و فینیش مستقل دارد …» | static rule text (DEC-031 recommendation (a)) | BOUND (text) |
+| «جدول پویای متریال‌ها» (role, material, colour, print, finish, consumption unit, unit consumption, standard waste %) | `material_rows[]` (`ProductionSheetMaterialRow`) generated from the APPROVED BOM revision; read-only on the sheet (edits happen in page 15) | BOUND (read-only) |
+| Chips «خرجکار: 5 / آستر: 2 / بدون محدودیت تعداد / واحد و پرت مستقل» | counts per `role_code` of the real rows; «بدون محدودیت» = static fact (unbounded lines, C-105) | BOUND |
+| «+ افزودن متریال جدید / آستر / خرجکار», row ↑ ↓ × buttons | REJECTED on the sheet (the sheet is generated, read-only, C-106); the same actions live in page 15 (`createBomLine`, `reorderBomLines`, `removeBomLine`) | — |
+| Footer «ذخیره اصلی باید به Material Master و BOM Revision متصل شود …» | static rule text | BOUND (text) |
+
+### 9.2 Page 6 — فهرست قطعات برش listGH (owner: مهندسی content; Planning issues — N-6)
+| Element | Binding | Status |
+|---|---|---|
+| Header block (form code, serial, brand, order date, order qty, product code, customer representative, Rahkaran project code, product type, line) | same `header` as page 5; line = LATER (PHASE_05); customer representative only if the PHASE_02 commercial scope allows (field-level permission) | BOUND / LATER |
+| Note «ترتیب و عنوان ستون‌ها از listGH!B11:M11 …» | column order/titles pinned by the sign-off; the exact header text comes from the private listGH sheet (§7 question B of PHASE_04_DECISION_INPUTS) — until confirmed on Aio-Prog the mockup titles are used | BOUND (titles PROVISIONAL until §7-B answered) |
+| Table columns ردیف, چک, قطعات برش چرم, تعداد برش, کروین, چاپ, ترکیب برش, تیغه, توضیحات تیغه, لیست قطعات آستر, جنس آستر, توضیحات | `getProductionSheetCutList` / `previewProductionSheet.cut_rows[]` (`ProductionSheetCutRow`: `row_no`, `part_name_fa`, `cut_qty`, `crop_direction`, `print_label`, `cut_mix_label`, `die_code` (Code14 of the APPROVED PHASE_03 die, LTR), `die_note`, `lining_parts`, `lining_material`, `note`); «چک» = print-only tick box (no stored state); the meaning of «کروین» is asked in §7-B (mapped to `crop_direction` provisionally) | BOUND (read-only) |
+| Row → part / pattern / material / die links | `bom_node` (CUT_PART) → `pattern_dxf_artifact_id`, `die_revision_id`, BOM lines of the node | BOUND |
+| «+ افزودن قطعه برش», row × | REJECTED on the sheet (read-only); parts are BOM nodes edited in page 15 | — |
+| Footer «تعداد ردیف‌های قطعات محدود نیست …» | static fact | BOUND (text) |
+
+### 9.3 Page 15 — ویرایشگر BOM و کنترل معنایی (owner: مهندسی و طراحی) — target: contact sheet (bottom-left)
+| Region | Binding | Status |
+|---|---|---|
+| Header actions «افزودن متریال», «قواعد و کنترل‌ها», «منبع و مالک داده» | `createBomLine` on the selected DRAFT revision; rules = approved waste rules (`listWasteRules`); owner = static | BOUND (line add only on DRAFT) |
+| KPI «پوشش کد معتبر ۹۶٪» | resolved lines / all lines of the revision (`line_count`, `unresolved_line_count`) | BOUND (real ratio; mockup value rejected) |
+| KPI «Revision R6» | `revision_no` + `status` | BOUND |
+| KPI «مغایرت نام و کد ۱» | count of `BOM_MATERIAL_CODE_NAME_CONFLICT` problems of `validateBomRevision` | BOUND |
+| KPI (4th, cut off in the sheet) | count of BLOCKING problems | BOUND |
+| Filters (status, search name/code/Revision, product/serial) | `listBomRevisions?style_revision_id=&status=&q=` | BOUND |
+| QA Gate list («کد ۲۲۸۸ صرفاً نمونه قاعده کاربر است…», «مصرف و پرت هر ردیف باید مستقل باشد», «جایگزین تأییدشده با انحراف موردی فرق دارد») | `validateBomRevision.problems[]`; static rule lines | BOUND |
+| BOM tree (style → assemblies → parts → materials) | `listBomNodes` (`parent_node_id`, `node_kind`, `qty_per_parent`) | BOUND |
+| Tree footer facts (pattern source, quantity unit «۱ عدد محصول», OPC link «R4 در انتظار بررسی», BOM state) | `pattern_dxf_artifact_id` → PHASE_03 DXF; `output_uom` (PIECE/PAIR, DEC-058); OPC revision of the same style; `status` | BOUND |
+| Lines table (code, standard title, role, unit consumption, unit, waste, actions) | `listBomLines` (`material_code_snapshot` LTR, `material_id` → name, `role_code`, `net_qty`, `qty_uom`, `waste_rate` + `waste_source`); unknown quantity «نامشخص» | BOUND |
+| Row «بررسی», «+ افزودن ردیف نمایشی», «اجرای کنترل نمایشی» | `getBomRevision` detail / `createBomLine` / `validateBomRevision` | BOUND |
+| Material picker (code from Rahkaran only) | `listMaterials?q=` + `suggestMaterialMatch` (suggestions only; a free-text line stays `resolution=UNRESOLVED`) | BOUND (sign-off: never guessed) |
+| Waste from a rule / waste library | waste source RULE requires an APPROVED rule (`approveWasteRule`) | BLOCKED (DEC-031) — LINE / UNKNOWN only |
+| Submit / approve / reject | `submitBomRevision`, `approveBomRevision`, `rejectBomRevision` (MFA, maker ≠ checker) | BOUND |
+| Legacy import (BOM-xxxx workbook) | `createBomImport` (staging + `unmapped` cells), `applyBomImport` | create BOUND; apply BLOCKED (DEC-031) |
+| BOM ↔ DXF reconciliation badge | `getBomDxfReconciliation` (counts + differences; verdict) | PENDING (N-4) for the verdict, counts BOUND |
+| Aggregate for an order quantity, comparison with the parent revision | `getBomAggregate?quantity=`, `compareBomRevisions` | BOUND |
+| «مسیر فرآیند»: AutoBOM step | automatic consumption from DXF geometry | LATER (C-125) |
+
+### 9.4 Page 16 — مسیر عملیات و OPC (owner: مهندسی و طراحی; times from time study) — target: contact sheet (bottom-right)
+| Region | Binding | Status |
+|---|---|---|
+| Header «افزودن عملیات», «قواعد و کنترل‌ها», «منبع و مالک داده» | `createOpcOperation` on a DRAFT revision; rules = operation templates (`listOperationTemplates`) | BOUND |
+| KPI «عملیات استاندارد ۷» | `operation_count` | BOUND |
+| KPI «زمان نفر ۷۸ دقیقه» | sum is REJECTED as a single figure; shown as `person_min_per_unit` from PUBLISHED standards only, with the count of operations without a standard | BOUND (per-type, published only) — otherwise «استاندارد منتشرشده ندارد» |
+| KPI «زمان انتظار ۲۰ دقیقه» | `wait_calendar_min` of published standards (separate, calendar minutes) | BOUND / «نامشخص» |
+| KPI «خطاهای وابستگی ۰» | count of `OPC_DEPENDENCY_CYCLE` / `OPC_OPERATION_UNREACHABLE` problems (`validateOpcGraph`) | BOUND |
+| Filters (product code / serial, status, search) | `listOpcRevisions?style_revision_id=&status=&q=` | BOUND |
+| QA Gate («زمان کار و زمان انتظار جدا هستند», «عملیات می‌تواند چند منبع هم‌زمان بخواهد», «OPC مالک خط فیزیکی نیست؛ برنامه‌ریزی خط را تعیین می‌کند») | `validateOpcGraph.problems[]` + static rules; `OPC_LINE_ASSIGNMENT_FORBIDDEN` | BOUND |
+| Dependency graph (nodes, finish-to-start edges) | `listOpcOperations` (`predecessor_ids`) + `createOpcDependency` / `removeOpcDependency`; layout computed client-side from the real DAG | BOUND |
+| Graph footer facts (Style, OPC revision, approver, time source «زمان‌سنجی», final assignment «Planning توسط») | `opc_no`, `revision_no`, `decided_by`; time source = `TimeStandard.time_study_id`; line assignment = static text (PHASE_05) | BOUND / LATER (PHASE_05) |
+| Operations table (sequence, operation, time, resource, predecessor, state, actions) | `listOpcOperations` (`seq_label`, `title_fa`, `standard` → `DurationSet` per type, `resource-requirements`, `predecessor_ids`, state of the standard) | BOUND; times only from `resolveTimeStandard` (PUBLISHED) — never demo values |
+| Shoe route (pair) | `output_uom=PAIR`; `shoe_route_confirmed` flag; submit refuses `SHOE_ROUTE_NOT_CONFIRMED` | BOUND (flag) |
+| Approve OPC revision / approve template | `approveOpcRevision`, `approveOperationTemplate` | BLOCKED (DEC-010) |
+| Time-study capture (link «زمان‌سنجی» from an operation) | time-study screens (`createTimeStudy`, `recordTimeObservation`, `evaluateTimeStudy`, `createTimeStandardDraft`) — no catalogue page; a sub-view of page 16 (§9.5) | BOUND (capture) |
+| Approve / publish a standard, time policy | `approveTimeStandard`, `publishTimeStandard`, `approveTimePolicy` | BLOCKED (DEC-011) |
+
+### 9.5 Not in the catalogue (PHASE_04 screens without a mockup)
+Time-study capture and review, material alias / UOM conversion approval and the legacy BOM import staging view have
+no catalogue page. They follow the shared layout of the approved pages (G-1, RTL, same components) and are listed
+for the employer's look-and-feel confirmation in 04.5; no new visual design is invented.
+
+### 9.6 Catalogue API names → 0.11.0 operations (traceability)
+| Catalogue (DRAFT) | 0.11.0 operation |
+|---|---|
+| 05_06 `GET /serials/{serialId}/production-sheet` | `previewProductionSheet` (draft view) / `getProductionSheet` (issued) |
+| 05_06 `POST /serials/{serialId}/production-sheet/draft` | REJECTED (the sheet is generated, not drafted; C-106, C-135) — `issueProductionSheet` (N-6) |
+| 05_06 `PATCH/POST /production-sheets/{id}/material-lines`, `/material-line-order` | REJECTED on the sheet; `updateBomLine`, `createBomLine`, `reorderBomLines` on the BOM revision |
+| 05_06 `POST /production-sheets/{id}/validate` | `previewProductionSheet.issuable` + `warnings[]`; `validateBomRevision` |
+| 05_06 `POST /production-sheets/{id}/submit` | REJECTED (approval is on BOM/OPC/package; issue = N-6) |
+| 05_06 `POST /production-sheets/{id}/print` | `downloadProductionSheetPdf` (issued snapshot) |
+| 05_06 `GET /serials/{serialId}/cut-list`, `POST .../cut-list/items` | `getProductionSheetCutList`; items = BOM nodes (`createBomNode`) |
+| 05_06 `GET /erp/materials?query=` | `listMaterials?q=`, `suggestMaterialMatch` |
+| 05_06 `GET /dies?productCode=` | PHASE_03 `listDies` (unchanged) |
+| 05_06 `POST /integrations/wh/imports`, `GET /imports/{id}/unmapped-cells` | not in 0.11.0 (WH import PHASE_06); BOM workbook staging = `createBomImport` / `getBomImport.unmapped` |
+| 13_20 `GET /engineering/boms`, `/boms/:id`, `POST /boms/draft`, `/boms/validate` | `listBomRevisions`, `getBomRevision`, `createBomRevision`, `validateBomRevision` |
+| 13_20 `GET /engineering/opc`, `/opc/:id`, `POST /opc/draft`, `/opc/validate` | `listOpcRevisions`, `getOpcRevision`, `createOpcRevision`, `validateOpcGraph` |
+| 13_20 error `BOM_MATERIAL_CODE_NAME_CONFLICT`, `OPC_DEPENDENCY_CYCLE` | refusal reasons under `STATE_TRANSITION_NOT_ALLOWED` (`planned_phase04.refusal_reasons`) |

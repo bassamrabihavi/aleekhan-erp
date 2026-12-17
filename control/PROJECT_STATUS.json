@@ -2582,6 +2582,104 @@
       "resolution": "Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) engineering_approver may re-queue a FAILED DXF run (audited, max 3 attempts), without fresh MFA",
       "decided_by": "بسام ربیهاوی",
       "decided_at": "2026-12-17T04:45:17+00:00"
+    },
+    {
+      "id": "DEC-074",
+      "priority": "P0",
+      "gate": "Phase-4",
+      "domain": "Governance",
+      "issue": "ماتریس دسترسی نسخه ۴٫۰ برای فاز ۴ (نقش‌های جدید مشاهده‌گر زمان‌سنجی و مدیر تولید)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_04",
+      "source": "گام 04.1 2026-12-17 (N-1)",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-075",
+      "priority": "P0",
+      "gate": "Phase-4",
+      "domain": "Engineering",
+      "issue": "قواعد انتشار بسته فنی وقتی BOM و OPC ساخته شد",
+      "status": "OPEN",
+      "owner": "مهندسی",
+      "phase": "PHASE_04",
+      "source": "گام 04.1 2026-12-17 (N-2)",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-076",
+      "priority": "P1",
+      "gate": "Phase-4",
+      "domain": "Material",
+      "issue": "حداقل فهرست مواد و واحدها در فاز ۴ (منبع: فهرست کالای راهکاران)",
+      "status": "OPEN",
+      "owner": "مهندسی + انبار",
+      "phase": "PHASE_04",
+      "source": "گام 04.1 2026-12-17 (N-3)",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-077",
+      "priority": "P1",
+      "gate": "Phase-4",
+      "domain": "Engineering",
+      "issue": "قاعده تطبیق BOM با DXF برای Gate",
+      "status": "OPEN",
+      "owner": "مهندسی",
+      "phase": "PHASE_04",
+      "source": "گام 04.1 2026-12-17 (N-4)",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-078",
+      "priority": "P1",
+      "gate": "Phase-4",
+      "domain": "Engineering",
+      "issue": "BOM برای هر نسخه استایل با کپی از پایه محصول و ردیابی",
+      "status": "OPEN",
+      "owner": "مهندسی",
+      "phase": "PHASE_04",
+      "source": "گام 04.1 2026-12-17 (N-5)",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-079",
+      "priority": "P1",
+      "gate": "Phase-4",
+      "domain": "Planning",
+      "issue": "برگه تولید PRD.Form و listGH فقط‌خواندنی و صادرشده توسط برنامه‌ریزی",
+      "status": "OPEN",
+      "owner": "برنامه‌ریزی",
+      "phase": "PHASE_04",
+      "source": "گام 04.1 2026-12-17 (N-6)",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-080",
+      "priority": "P1",
+      "gate": "Phase-4",
+      "domain": "Privacy",
+      "issue": "ذخیره نشدن هویت اپراتور در اندازه‌گیری زمان تا قواعد منابع انسانی",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_04",
+      "source": "گام 04.1 2026-12-17 (N-7)",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
     }
   ],
   "ready_for_test": [
@@ -4496,7 +4594,49 @@
       "state": "IN_PROGRESS",
       "note": null,
       "commit": null
+    },
+    {
+      "at": "2026-12-17T05:24:10+00:00",
+      "kind": "decision_added",
+      "id": "DEC-074",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-17T05:24:10+00:00",
+      "kind": "decision_added",
+      "id": "DEC-075",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-17T05:24:10+00:00",
+      "kind": "decision_added",
+      "id": "DEC-076",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-17T05:24:10+00:00",
+      "kind": "decision_added",
+      "id": "DEC-077",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-17T05:24:10+00:00",
+      "kind": "decision_added",
+      "id": "DEC-078",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-17T05:24:10+00:00",
+      "kind": "decision_added",
+      "id": "DEC-079",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-17T05:24:10+00:00",
+      "kind": "decision_added",
+      "id": "DEC-080",
+      "status": "OPEN"
     }
   ],
-  "updated_at": "2026-12-17T04:49:44+00:00"
+  "updated_at": "2026-12-17T05:24:10+00:00"
 }

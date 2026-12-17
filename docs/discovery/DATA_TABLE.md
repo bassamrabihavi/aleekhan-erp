@@ -541,3 +541,121 @@ PHASE_00 table "Engineering — PHASE_03" above are superseded by this section.
   `change_no` = `EC-<Jalali year>-<n>`, `package_no` = `TP-...`, `request_no` = `TF-...` (technical numbers, gaps
   allowed, never reused). Die codes stay 14-digit text built from five text segments (DEC-008); cliche codes stay
   alphanumeric text (C-87).
+
+# PHASE_04 / 04.1 additions — BOM, OPC & time study (logical model for 04.2, DRAFT)
+
+Status: DRAFT logical model (2026-12-17, `cloud-vm`). Nothing here is a migration. Physical DDL is decided in 04.2.
+Sources: `PHASE_04.md` (entity list), `DOMAIN_ENTITY_CATALOG.md` l.10–11, 13, 33; catalogue `05_06…/DATA_MODEL.md`,
+`13_20…/DATA_MODEL.md` and `DESIGN_CONTRACT.json` pages 15/16 (DRAFT, mockups signed off 2026-12-08/10);
+`time_capacity_v1/02_TIME_STUDY_STANDARD_FA.md`, `04_DOMAIN_MODEL_API_EVENTS_FA.md`, `ENGINE_CONTRACT.json`
+(PROPOSED); conflicts C-104 … C-145 (`docs/discovery/PHASE_04_DISCOVERY.md` §3). The rows of the PHASE_00 table
+"BOM / OPC / Time — PHASE_04" above are superseded by this section. No private source was read; column lists that
+depend on the legacy workbooks are marked **(§7)** and are confirmed on the work machine.
+
+## 1. Conventions specific to PHASE_04 (in addition to the PHASE_00, PHASE_02 and PHASE_03 conventions)
+- **Module ownership.** `engineering_*` = Engineering (BOM, OPC, time, production sheet); `material_*` = Warehouse /
+  master data (minimal, read-only master in PHASE_04, subject to N-3; no stock). A module never writes another
+  module's tables; cross-module effects go through the outbox.
+- **Quantities.** `numeric(18,6)` decimals (never float), JSON as `DecimalText` strings; NULL means "unknown", 0 means
+  "zero" (05_06 `DATA_MODEL.md` l.16); every quantity carries its unit (`material_uom` code). Waste is a fraction of
+  net (`numeric(9,6)`, ≥ 0) with an explicit `waste_source`.
+- **Durations.** Four typed values, never summed into one: `person_seconds`, `machine_seconds`, `setup_*_seconds` (per
+  batch), `wait_calendar_seconds`; standards in minutes as `numeric(12,4)` with the unit in the column name
+  (`std_person_min_per_unit`, …) (TIME-02, TC/04 `DurationValue`).
+- **Codes.** Rahkaran item code = `varchar(32)` text with `code_namespace = 'rahkaran_item'` (format unknown, §7 C —
+  never assumed Code14, never a number); product/die codes unchanged.
+- **Revisions.** BOM, OPC, operation template, waste rule and time-standard revisions follow the PHASE_03 revision
+  columns (`revision_no`, `parent_revision_id`, `status`, `submitted_by`, `decided_by/at`, `change_reason`);
+  APPROVED / PUBLISHED / SUPERSEDED / REJECTED rows immutable (trigger); at most one APPROVED (BOM/OPC) or PUBLISHED
+  (standard) per scope (partial UNIQUE); `decided_by <> created_by` (CHECK, DEC-032). Lines/nodes/operations/edges of
+  a revision are frozen with it (trigger on the child tables).
+- **Provenance.** Imported rows (material master, legacy BOM import) carry the PHASE_02 provenance block (`SYS`,
+  `IMP`, `LEG`) + `source_file_sha256`, sheet, cell; DXF-derived proposals carry `dxf_artifact_id`; lines created from
+  an import or a DXF are `origin = PROPOSED_IMPORT / PROPOSED_DXF` until the revision is approved.
+- **Sensitivity.** BOM/OPC/standards S2; raw observations S2, operator-linked fields S3 (only after N-7); no cost,
+  price or salary column anywhere in PHASE_04 (C-143).
+- **Every owned table**: `id uuid` PK, `created_at/by`, `updated_at/by`, `row_version`, audit + outbox in the same
+  transaction.
+
+## 2. Material module (minimal master, N-3)
+| Entity (table) | Key fields | Keys and constraints | Prov. | Sens. | Blocked parts |
+|---|---|---|---|---|---|
+| MaterialUom (`material_uom`) | `code` (PK, `^[A-Z][A-Z0-9_]{0,15}$`), `label_fa`, `unit_group` (COUNT / LENGTH / AREA / WEIGHT / VOLUME), `status` | CHECK group; labels from the sources (§7 A/C) | SYS / IMP | S1 | list content (§7) |
+| UomConversion (`material_uom_conversion`) | id, `from_uom`, `to_uom`, `factor` numeric(24,12) > 0, `material_id` (NULL = generic), `status` (PROPOSED / APPROVED / RETIRED), `basis_note`, `proposed_by`, `approved_by/at` | UNIQUE(from, to, material) NULLS NOT DISTINCT WHERE status = APPROVED; CHECK from ≠ to; CHECK cross-group ⇒ material_id NOT NULL; approved_by <> proposed_by | SYS | S1 | none |
+| MaterialItem (`material_item`) | id, `code` varchar(32), `code_namespace` = rahkaran_item, `canonical_name_fa`, `base_uom` FK, `material_kind` (LEATHER / LINING / HARDWARE / ADHESIVE / THREAD / PACKAGING / OTHER — list from §7), `status` (IMPORTED_UNVERIFIED / ACTIVE / DISPUTED / RETIRED), provenance block, `as_of` (import batch time) | UNIQUE(code_namespace, code) WHERE status <> DISPUTED; duplicates with different names imported as DISPUTED (never merged, C-127); FK PROTECT | IMP / LEG | S1 | import source **N-3** |
+| MaterialAlias (`material_alias`) | id, `alias_text_raw`, `alias_folded` (search key), `material_id`, `status` (PROPOSED / APPROVED / REJECTED), `proposed_by`, `decided_by/at`, `reason` | UNIQUE(alias_folded) WHERE status = APPROVED (one approved meaning per text); decided_by <> proposed_by | SYS | S1 | none |
+
+## 3. Engineering module — BOM
+| Entity (table) | Key fields | Keys and constraints | Prov. | Sens. | Blocked parts |
+|---|---|---|---|---|---|
+| MaterialRole (`engineering_material_role`) | `code` (PK, e.g. MAIN_LEATHER, EXTRA_LEATHER, LINING, BACKING, HARDWARE, ADHESIVE, THREAD, ZIP, PACKAGING, OTHER), `label_fa`, `display_prefix_fa` («خرجکار», «آستر», …), `sort_order`, `status` | CHECK code format; seeded from 05_06 `DATA_MODEL.md` l.7 only; additions by engineering approver | SYS | S1 | full list **DEC-031** |
+| ColourRef / FinishRef / PrintRef (`engineering_colour`, `engineering_finish`, `engineering_print_type`) | id, `label_fa`, `label_folded`, `status`, `legacy_texts` (text[]) | UNIQUE(label_folded) WHERE ACTIVE | SYS / IMP | S1 | **DEC-031** |
+| BOMRevision (`engineering_bom_revision`) | revision columns + `bom_no` (`BM-<Jalali year>-<n>`), `style_revision_id` FK, `output_uom` (PIECE / PAIR from the product type, DEC-058), `origin` (MANUAL / COPY / LEGACY_IMPORT), `copied_from_bom_revision_id`, `import_id`, `note` | UNIQUE(style_revision_id, revision_no); one APPROVED per style revision (partial UNIQUE); immutable after decision; CHECK origin = COPY ⇒ copied_from NOT NULL | SYS / IMP | S2 | granularity **N-5** |
+| BOMNode (`engineering_bom_node`) | id, `bom_revision_id`, `parent_node_id` (NULL only for the root), `node_kind` (PRODUCT / ASSEMBLY / PART), `name_fa`, `qty_per_parent` numeric(18,6) > 0, `qty_uom`, `sort_order`; PART only: `pattern_dxf_artifact_id`, `die_revision_id`, `skiving_plan_id`, `cut_qty_per_unit` (int ≥ 1), `mirror` (NONE / PAIR_LEFT_RIGHT), `crop_direction`, `print_type_id`, `cut_mix_label` (listGH «ترکیب برش») | exactly one root per revision (partial UNIQUE); parent in the same revision (trigger); no node cycle (tree: parent chain checked by the engine + trigger depth limit); UNIQUE(bom_revision_id, parent_node_id, name_fa) | SYS | S2 | none |
+| BOMLine (`engineering_bom_line`) | id, `bom_revision_id`, `node_id`, `role_code`, `display_order` (int ≥ 1), `material_id` (NULL while UNRESOLVED), `material_text_raw`, `material_code_snapshot`, `colour_id`, `finish_id`, `print_type_id`, `net_qty` (NULL = unknown), `qty_uom`, `waste_rate`, `waste_source` (RULE / LINE / UNKNOWN), `waste_rule_revision_id`, `waste_reason`, `usage_location`, `required_grade_text`, `alternative_set_label`, `resolution` (RESOLVED / UNRESOLVED / CONFLICT), `origin` (MANUAL / PROPOSED_IMPORT / PROPOSED_DXF), provenance (sheet/cell of an import) | UNIQUE(bom_revision_id, node_id, role_code, display_order) (C-128: no UNIQUE on material); CHECK net_qty ≥ 0; CHECK waste_rate ≥ 0; CHECK waste_source = RULE ⇔ rule id NOT NULL; CHECK waste_source = LINE ⇒ reason ≥ 3 chars; CHECK resolution = RESOLVED ⇔ material_id NOT NULL | SYS / IMP | S2 | waste source and colour lists **DEC-031** |
+| WasteRule (`engineering_waste_rule`, `engineering_waste_rule_revision`) | rule: id, `scope_kind` (ROLE / MATERIAL_KIND / MATERIAL), scope ref; revision: revision columns + `waste_rate`, `basis` (FRACTION_OF_NET), `reason` | one APPROVED revision per rule; UNIQUE(scope_kind, scope ref) among active rules | SYS | S2 | approval **DEC-031** |
+| BOMImport (`engineering_bom_import`) | id, `document_revision_id` (PHASE_01 CLEAN upload), `source_sha256`, `layout_version`, `state` (STAGED / VALIDATED / APPLIED / FAILED), counts (rows, mapped, unmapped, conflicts), `unmapped_cells` (jsonb: sheet, address, raw), `target_style_revision_id`, `applied_bom_revision_id` | UNIQUE(source_sha256, layout_version): same file = same import; unmapped cells never dropped (05_06 `README_FA.md` "الزام بدون اتلاف داده") | IMP | S2 | apply **DEC-031** (column map) |
+
+## 4. Engineering module — OPC
+| Entity (table) | Key fields | Keys and constraints | Prov. | Sens. | Blocked parts |
+|---|---|---|---|---|---|
+| ResourceClass (`engineering_resource_class`) | id, `kind` (SKILL / MACHINE_CLASS / TOOL_KIND / RACK), `code`, `label_fa`, `status` | UNIQUE(kind, code) | SYS | S1 | none |
+| OperationTemplate (`engineering_operation_template`) | revision columns + `family` (BAG / SHOE / BELT / POCKET; ACCESSORY / SET none until DEC-010), `operation_code` (e.g. BAG-030), `title_fa`, `route_stage`, `output_uom`, `op_kind` (MANUAL / MACHINE / WAIT / QC / SETUP), `optional`, `provenance` (LEGACY_ROUTE / CONDITIONAL / PROPOSED from `ENGINE_CONTRACT.json`), `legacy_aliases` (text[], C-120) | UNIQUE(operation_code, revision_no); one APPROVED per code | SYS | S1 | approval **DEC-010** |
+| OPCRevision (`engineering_opc_revision`) | revision columns + `opc_no`, `style_revision_id`, `output_uom`, `copied_from_opc_revision_id` | UNIQUE(style_revision_id, revision_no); one APPROVED per style revision; immutable after decision | SYS | S2 | approval **DEC-010** |
+| OPCOperation (`engineering_opc_operation`) | id, `opc_revision_id`, `seq_label` (e.g. «۱۰», text), `template_id` + `template_revision_no` (nullable), `title_fa`, `op_kind`, `output_uom`, `optional`, `alternative_group` (nullable text), `min_persons`, `max_persons`, `bom_node_id` (part/assembly worked on, nullable), `quality_gate` (bool) | UNIQUE(opc_revision_id, seq_label); CHECK 0 ≤ min ≤ max; frozen with the revision | SYS | S2 | none |
+| OPCDependency (`engineering_opc_dependency`) | id, `opc_revision_id`, `predecessor_id`, `successor_id`, `kind` (FINISH_START) | UNIQUE(predecessor, successor); CHECK predecessor ≠ successor; both operations in the same revision (trigger); **acyclic** checked by the engine on submit/approve (OPC-01), not by a DB constraint | SYS | S2 | other kinds DEC-010 |
+| ResourceRequirement (`engineering_opc_resource_requirement`) | id, `operation_id`, `resource_class_id`, `quantity` (int ≥ 1), `concurrent` (bool), tool refs: `die_revision_id` / `jig_revision_id` / `cliche_revision_id` (at most one, APPROVED, PHASE_03) | UNIQUE(operation_id, resource_class_id, tool ref) NULLS NOT DISTINCT; CHECK at most one tool ref | SYS | S2 | none |
+
+## 5. Engineering module — time study
+| Entity (table) | Key fields | Keys and constraints | Prov. | Sens. | Blocked parts |
+|---|---|---|---|---|---|
+| TimeStudy (`engineering_time_study`) | id, `study_no`, `opc_operation_id` (+ its revision), `style_revision_id`, `purpose`, `observation_type` (REPETITIVE_UNIT / BATCH / SETUP / MANUAL / MACHINE_ACTIVE / WAIT), `method_text`, `output_uom`, `resource_config` (jsonb: persons, machine class, tool refs), `planned_sample_note`, `observer_ids` (users), `status` (STUDY_PLANNED / COLLECTING / CLOSED / CANCELLED), `owner_id` | UNIQUE(study_no); CHECK status | SYS | S2 | sampling rule **DEC-011** (note only) |
+| TimeObservation (`engineering_time_observation`) | id, `time_study_id`, `observation_kind` (+ REWORK / SCRAP / DOWNTIME with reason code), `start_utc`, `end_utc`, `quantity_input`, `quantity_good`, `quantity_scrap`, `elapsed_seconds`, `person_active_seconds` (numeric[] one per person, unnamed), `operator_count`, `skill_status`, `machine_busy_seconds`, `waiting_seconds`, `setup_seconds`, `batch_ref`, `batch_size`, `machine_ref`, `condition_note`, `anomaly_flag`, `anomaly_reason`, `exclusion` (NONE / REQUESTED / APPROVED / REJECTED), `observer_id`, `source_hash`, `idempotency_key` | **append-only** (trigger; only the exclusion columns change, through their own action); CHECK end > start; CHECK seconds ≥ 0; CHECK quantity_good + quantity_scrap ≤ quantity_input; CHECK operator_count = cardinality(person_active_seconds); UNIQUE(time_study_id, idempotency_key) | SYS | S2 (S3 only with N-7 identities) | identities **N-7** |
+| ObservationCorrection (`engineering_time_observation_correction`) | id, `observation_id`, `corrected_payload` (jsonb, same fields), `reason`, `actor`, `at` | append-only; the newest correction is the effective value; the original row never changes (TC/02 "عدم دست‌کاری خام") | SYS | S2 | none |
+| TimePolicy (`engineering_time_policy`) | revision columns + `sampling_rule` (jsonb), `centre_method` (MEDIAN / TRIMMED_MEAN), `rating_method` (UNRATED / named), `allowance_basis` (PCT_OF_BASIC / PCT_OF_STANDARD), `allowance_rows` (jsonb: condition → fraction), `impact_rules` (jsonb) | one APPROVED revision; immutable; values only from the employer's answer | SYS | S2 | **DEC-011** |
+| TimeStandard (`engineering_time_standard`) | revision columns + `standard_no`, scope (`style_revision_id`, `opc_operation_id`, `method_key`, `resource_config_hash`, `equivalence_scope` jsonb NULL), `output_uom`, `std_person_min_per_unit`, `std_machine_min_per_unit`, `setup_person_min_per_batch`, `setup_machine_min_per_batch`, `wait_calendar_min`, `policy_revision_id`, `sample_set_hash`, `sample_count`, statistics (median, min, max, dispersion), `study_id`, `status` (DRAFT / UNDER_REVIEW / APPROVED / PUBLISHED / SUPERSEDED / REJECTED), `revalidation_required`, `revalidation_reason`, `published_by/at`, `effective_from_utc` | one PUBLISHED per scope (partial UNIQUE); published_by <> decided_by <> created_by (CHECK); values NULL allowed (not measured) but never 0 as "unknown"; immutable after APPROVED except the revalidation flag | SYS | S2 | approve / publish **DEC-011** |
+
+## 6. Engineering module — production sheet (PRD.Form / listGH)
+| Entity (table) | Key fields | Keys and constraints | Prov. | Sens. | Blocked parts |
+|---|---|---|---|---|---|
+| ProductionSheet (`engineering_production_sheet`) | id, `sheet_no`, `serial_id`, `sheet_revision` (int), `technical_package_id` (RELEASED), `bom_revision_id`, `opc_revision_id`, `serial_snapshot_id`, `form_code` (parameter value at issue time), `header` (jsonb from the snapshot), `material_rows` (jsonb, generated), `cut_rows` (jsonb, generated), `aggregate` (jsonb), `content_sha256`, `pdf_document_revision_id`, `status` (ISSUED / SUPERSEDED), `issued_by/at` | UNIQUE(serial_id, sheet_revision); one ISSUED per serial; immutable (trigger) except ISSUED → SUPERSEDED; content hash recomputed in tests | SYS | S2 | issuer **N-6**; release needs **N-2** |
+
+## 7. Changes to PHASE_03 tables (additive, 04.2)
+- `engineering_package_item`: BOM / OPC items get typed FKs `bom_revision_id`, `opc_revision_id` and availability
+  REFERENCED; `NOT_AVAILABLE_IN_PHASE_03` stays valid for QUALITY_SPEC / SAMPLE_APPROVAL only.
+- `engineering_technical_package` release guard: refused until N-2 is decided (`RULE_NOT_APPROVED`), then the N-2
+  checks.
+- `engineering_change_request.target_kind`: + BOM_REVISION, OPC_REVISION, TIME_STANDARD (C-141).
+- `engineering_skiving_plan`: optional `bom_node_id` link (C-93 follow-up), no change to the F/thickness columns.
+
+## 8. Invariants that 04.2 / 04.3 must prove with tests
+- INV-04-01 A BOM revision accepts any number of lines per role (0, 1, 5, 10, 12 …); numbering «خرجکار n» is derived
+  from (role, display order), never stored as a column (BOM-01, C-105).
+- INV-04-02 Each line keeps its own unit, colour, finish, print, net quantity and waste; editing one line never changes
+  another (05_06 QA 2).
+- INV-04-03 NULL net quantity / waste is "unknown" and blocks approval; 0 is a real value; no default waste exists.
+- INV-04-04 The aggregate multiplies `qty_per_parent` along the node path; each occurrence counts once; the aggregate of
+  the synthetic multilevel fixture equals the hand-computed value (BOM-02).
+- INV-04-05 An APPROVED BOM / OPC / template / waste rule revision and a PUBLISHED standard are never updated; a change
+  is a new revision (ECR after release); lineage (parent, copied-from, import hash) is never rewritten.
+- INV-04-06 A line with an UNRESOLVED or CONFLICT material, or a material code whose name contradicts the master
+  (`BOM_MATERIAL_CODE_NAME_CONFLICT`), blocks approval; two lines with the same material and different usage are
+  allowed (05_06 QA 4).
+- INV-04-07 An OPC revision with a dependency cycle is never SUBMITTED or APPROVED (`OPC_DEPENDENCY_CYCLE`, OPC-01);
+  edges stay inside one revision.
+- INV-04-08 Unit conversion only inside a unit group with an exact constant, or with an APPROVED material-specific
+  factor; otherwise `UOM_CONVERSION_NOT_APPROVED` (Gate "unit group").
+- INV-04-09 Shoe BOM, OPC and standards are per pair; two pieces are never two pairs; piece ↔ pair only through the
+  approved factor (Gate "shoe pair", TC17).
+- INV-04-10 Person, machine, setup and wait durations are stored and returned separately; no response field sums them
+  (TIME-02).
+- INV-04-11 Raw observations are append-only; a correction is a new row with reason; an excluded observation stays
+  stored with reason and approver (TC04).
+- INV-04-12 `resolveTimeStandard` returns a value only for a PUBLISHED standard of the exact scope; otherwise
+  `NO_APPROVED_STANDARD` (never 0, never a family average; TIME-01, TC01, TC18).
+- INV-04-13 Approver ≠ maker on every approval; publisher ≠ approver for standards (DEC-032; DEC-011 proposal).
+- INV-04-14 A technical package is RELEASED only under the N-2 rule set; no proposed (unapproved) time or consumption
+  value is part of a release (Gate a).
+- INV-04-15 An issued production sheet is immutable; its content hash equals the regenerated content of the same
+  inputs; a new issue supersedes, never edits (C-106).
+- INV-04-16 No PHASE_04 table or response carries cost, price or salary (C-143).

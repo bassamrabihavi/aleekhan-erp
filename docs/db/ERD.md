@@ -1,4 +1,4 @@
-# ERD - platform tables (PHASE_00 migrations 0001-0006, PHASE_01 migrations 0007-0018, PHASE_02 0019-0029, PHASE_03 0030-0038)
+# ERD - platform tables (PHASE_00 migrations 0001-0006, PHASE_01 migrations 0007-0018, PHASE_02 0019-0029, PHASE_03 0030-0038; PHASE_04 DRAFT §9)
 
 Status: as of step 00.8 (code identical to commit `d6b6de96784d8d4d715e5978a2552c3531798faa` for the schema; no
 migration was added after 00.6). Source of every column, constraint and index below: the schema dump of the
@@ -523,3 +523,56 @@ tables, functions and DEC-062 permissions counted as 0, owner back at 2.2; then 
 conflict variants, follow-ups, promises, receipts, movements, inspections, artwork approvals). Audit and outbox are
 written by the 03.3 engine through the existing audit / outbox mechanism (no new DB mechanism in 03.2); the
 builders of `devtools/phase03_factories.py` write rows directly for schema tests only.
+
+## 9. PHASE_04 tables (DRAFT, step 04.1 — built in 04.2)
+
+Status: **DRAFT** (2026-12-17, `cloud-vm`). Logical model: `docs/discovery/DATA_TABLE.md` "PHASE_04 / 04.1 additions";
+machines: `STATE_TRANSITIONS.md` §7; conflicts C-104 … C-145. Nothing is migrated. Decisions still OPEN and therefore
+modelled only as guarded states or nullable values: DEC-010 (OPC / template approval), DEC-011 (time policy,
+approve / publish), DEC-031 (waste source RULE, legacy import apply, colour lists), N-2 (release), N-3 (material
+master source), N-6 (production sheet issue), N-7 (operator identities: column absent until decided). Owning modules:
+`engineering_*` (Engineering), `material_*` (Warehouse / master data, minimal, no stock). Naming as §8 (`fk_` / `uq_` /
+`ck_` / `ix_` / `trg_`); every FK PROTECT and indexed.
+
+```
+material_uom (PK code, unit_group) 1-N material_uom_conversion (from/to, factor, material nullable; APPROVED unique)
+material_item (code_namespace rahkaran_item + code; DISPUTED duplicates) N-1 material_uom (base unit)
+material_item 1-N material_alias (APPROVED alias_folded unique)
+identity_style_revision 1-N engineering_bom_revision (one APPROVED per style revision; copied_from self FK; import FK)
+engineering_bom_revision 1-N engineering_bom_node (one root; parent self FK in the same revision)
+engineering_bom_node (PART) N-1 engineering_dxf_artifact (PATTERN) / engineering_die_revision / engineering_skiving_plan
+engineering_bom_node 1-N engineering_bom_line N-1 material_item (nullable while UNRESOLVED), engineering_material_role,
+    engineering_colour / engineering_finish / engineering_print_type, material_uom, engineering_waste_rule_revision
+engineering_bom_import (UNIQUE sha256 + layout) N-1 platform_document_revision (CLEAN) ; 0-1 applied bom revision
+engineering_waste_rule 1-N engineering_waste_rule_revision (one APPROVED)
+engineering_operation_template (code + revision; provenance) 
+identity_style_revision 1-N engineering_opc_revision (one APPROVED per style revision)
+engineering_opc_revision 1-N engineering_opc_operation N-1 engineering_operation_template (nullable), engineering_bom_node
+engineering_opc_operation 1-N engineering_opc_dependency (pred/succ in the same revision; acyclic by engine)
+engineering_opc_operation 1-N engineering_opc_resource_requirement N-1 engineering_resource_class,
+    die / jig / cliche revision (PHASE_03, at most one)
+engineering_opc_operation 1-N engineering_time_study 1-N engineering_time_observation (append-only)
+engineering_time_observation 1-N engineering_time_observation_correction (append-only)
+engineering_time_policy (revision; one APPROVED)
+engineering_time_standard (scope: style revision + operation + method + resource config; one PUBLISHED per scope)
+    N-1 engineering_time_study, engineering_time_policy
+engineering_technical_package 1-N engineering_package_item -> + bom_revision_id / opc_revision_id (typed, REFERENCED)
+identity_serial 1-N engineering_production_sheet (one ISSUED per serial) N-1 technical package (RELEASED),
+    identity_serial_snapshot, platform_document_revision (PDF)
+engineering_change_request.target_kind + BOM_REVISION / OPC_REVISION / TIME_STANDARD
+```
+
+### 9.1 Guards planned for 04.2 (selection)
+| Guard | Kind | Proves |
+|---|---|---|
+| immutability of decided revisions + their children (nodes, lines, operations, edges, requirements) | trigger | INV-04-05 |
+| one APPROVED BOM / OPC per style revision; one PUBLISHED standard per scope | partial UNIQUE | INV-04-05, INV-04-12 |
+| `ck_engineering_bom_line_waste_source`, `ck_…_net_qty_nonneg`, `ck_…_resolution_material` | CHECK | INV-04-02, INV-04-03, INV-04-06 |
+| `uq_engineering_bom_line_slot` (revision, node, role, display order) — no UNIQUE on material | UNIQUE | C-128, INV-04-01 |
+| `ck_material_uom_conversion_cross_group_material` | CHECK (via group columns copied on insert) | INV-04-08 |
+| observation append-only, `ck_…_quantities`, `ck_…_operator_count` | trigger / CHECK | INV-04-11 |
+| decided_by <> created_by; published_by <> decided_by | CHECK | INV-04-13 |
+| package release guard → `RULE_NOT_APPROVED` until N-2 | trigger (replaces the 0031 PHASE_04 lock) | INV-04-14 |
+| production sheet immutable except ISSUED → SUPERSEDED | trigger | INV-04-15 |
+| no cost / price / salary column (schema test) | test | INV-04-16 |
+| OPC acyclicity | engine (not DB) + property test | INV-04-07 |
