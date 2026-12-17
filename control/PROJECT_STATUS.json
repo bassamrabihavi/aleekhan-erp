@@ -325,9 +325,9 @@
         "PHASE_02"
       ],
       "est_weeks": 4,
-      "state": "ACTIVE",
+      "state": "GATE_PENDING",
       "started_at": "2026-12-03T01:47:26+00:00",
-      "gate_pending_at": null,
+      "gate_pending_at": "2026-12-17T02:59:37+00:00",
       "accepted_at": null,
       "accepted_by": null,
       "steps": {
@@ -403,13 +403,13 @@
         },
         "03.8": {
           "name": "Report & Review",
-          "state": "IN_REVIEW",
+          "state": "PASS",
           "commit": "d04983b",
           "report": "reports/phase-03/step-8/REPORT.md",
-          "review": null,
+          "review": "reports/phase-03/step-8/REVIEW.md",
           "rework_cycles": 0,
           "started_at": "2026-12-16T23:41:12+00:00",
-          "done_at": null
+          "done_at": "2026-12-17T02:59:37+00:00"
         }
       }
     },
@@ -4419,7 +4419,21 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "d04983b"
+    },
+    {
+      "at": "2026-12-17T02:59:37+00:00",
+      "kind": "gate_pending",
+      "phase": "PHASE_03"
+    },
+    {
+      "at": "2026-12-17T02:59:37+00:00",
+      "kind": "step",
+      "phase": "PHASE_03",
+      "step": "03.8",
+      "state": "PASS",
+      "note": "advisory reviewer PASS (DEC-036 open); REV-0381/0383/0384 fixed in report text; REV-0382 Gate precondition",
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-17T02:07:59+00:00"
+  "updated_at": "2026-12-17T02:59:37+00:00"
 }
