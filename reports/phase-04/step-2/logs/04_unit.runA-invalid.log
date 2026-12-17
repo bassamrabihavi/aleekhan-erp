@@ -1,0 +1,75 @@
+# stage unit | 2026-12-17T09:31:51Z | machine cloud-vm | Linux
+# command (bash tools/ci_local.sh <out> unit runs this function):
+#   stage_unit () 
+#   { 
+#       need_pg || return $?;
+#       ( cd backend && "$PYTHON" -m pytest -q --junitxml="$OUT/pytest-unit-integration.xml" --ignore=platform_core/tests/test_api_contract.py --ignore=platform_core/tests/test_authz_route_parity.py )
+#   }
+# ---- output
+........................................................................ [  3%]
+........................................................................ [  6%]
+........................................................................ [  9%]
+........................................................................ [ 12%]
+........................................................................ [ 15%]
+........................................................................ [ 18%]
+........................................................................ [ 21%]
+........................................................................ [ 24%]
+........................................................................ [ 27%]
+........................................................................ [ 30%]
+........................................................................ [ 33%]
+........................................................................ [ 36%]
+........................................................................ [ 39%]
+........................................................................ [ 42%]
+........................................................................ [ 45%]
+........................................................................ [ 48%]
+........................................................................ [ 51%]
+........................................................................ [ 54%]
+........................................................................ [ 57%]
+........................................................................ [ 60%]
+.......ss............................................................... [ 63%]
+........................................................................ [ 66%]
+........................................................................ [ 69%]
+........................................................................ [ 72%]
+........................................................................ [ 75%]
+.....................F.................................................. [ 78%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+....................s................................................... [ 90%]
+............................s........................................... [ 93%]
+................................sss..................................... [ 96%]
+........................................................................ [ 99%]
+...............                                                          [100%]
+=================================== FAILURES ===================================
+_____ test_rev0362_reversing_0038_is_refused_once_a_second_attempt_exists ______
+
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.usefixtures("api_db")
+    def test_rev0362_reversing_0038_is_refused_once_a_second_attempt_exists() -> None:
+        from .test_phase03_migrations import _leaf, _migrate, _run_constraints, _snapshot
+    
+        leaf = _leaf()
+        engo, enga = holder("engineering_officer"), holder("engineering_approver")
+        data = drawing(1)
+        run = _queued(engo, data)
+        failed = dxf_jobs.run_one(run.pk, loader=loader_for(drawing(7)), policy=FAST, sleep=lambda _s: None)
+        assert failed.state == "FAILED"
+        second = dxf.retry_extraction(enga.caller, failed.pk, expected_version=failed.row_version)
+        assert second.attempt_no == 2
+        schema_before = _snapshot()
+        try:
+            with pytest.raises(IntegrityError):
+                _migrate(M37)
+            # the reverse ran in one transaction: still at 0038, schema untouched, both attempts kept
+>           assert leaf[1] in _applied()
+E           AssertionError: assert '0041_phase04_seed_catalogue' in {'0001_initial', '0002_db_triggers', '0003_seed_schema_meta', '0004_integration', '0005_integration_triggers', '0006_seed_integration_sources', ...}
+E            +  where {'0001_initial', '0002_db_triggers', '0003_seed_schema_meta', '0004_integration', '0005_integration_triggers', '0006_seed_integration_sources', ...} = _applied()
+
+platform_core/tests/test_phase03_step7_ops.py:200: AssertionError
+=========================== short test summary info ============================
+SKIPPED [5] platform_core/tests/test_phase03_golden_harness.py:73: ALEEKHAN_PRIVATE_DIR is not set: the PHASE_03 golden harness runs only where the private sources are
+SKIPPED [1] platform_core/tests/test_phase01_documents_engine.py:276: clamd not configured/reachable (ALEEKHAN_CLAMD_HOST); real-scanner contract test skipped
+SKIPPED [1] platform_core/tests/test_phase02_golden_harness.py:323: ALEEKHAN_GOLDEN_FILE is not set: the real Planning golden file exists only on the work machine (R-38)
+FAILED platform_core/tests/test_phase03_step7_ops.py::test_rev0362_reversing_0038_is_refused_once_a_second_attempt_exists
+1 failed, 2383 passed, 7 skipped, 16 deselected in 1662.74s (0:27:42)
+# exit code: 1

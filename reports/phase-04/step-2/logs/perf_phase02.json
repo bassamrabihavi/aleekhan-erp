@@ -1,0 +1,110 @@
+{
+  "order_confirm_lines": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "lines": 100,
+    "confirm_ms": 1466.2,
+    "budget_ms": 30000.0
+  },
+  "planning_import_baseline_like": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "file_bytes": 79806,
+    "norder_rows": 3917,
+    "categories_slots": 111,
+    "codes_registered": 2841,
+    "disputed_items": 224,
+    "disputed_rows": 634,
+    "import_seconds": 8.8,
+    "budget_s": 300.0
+  },
+  "paginated_lists": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "page_size": 100,
+    "volume": {
+      "product_codes": 2841,
+      "customer_orders": 1000,
+      "conflicts": 224,
+      "customers": 50
+    },
+    "results": {
+      "product_codes": {
+        "n": 15.0,
+        "p50_ms": 36.0,
+        "p95_ms": 42.6,
+        "max_ms": 48.5,
+        "five_pages_ms": 280.3
+      },
+      "customer_orders": {
+        "n": 15.0,
+        "p50_ms": 141.0,
+        "p95_ms": 165.7,
+        "max_ms": 169.5,
+        "five_pages_ms": 635.3
+      },
+      "conflicts": {
+        "n": 15.0,
+        "p50_ms": 35.3,
+        "p95_ms": 38.9,
+        "max_ms": 41.7,
+        "five_pages_ms": 95.7
+      },
+      "customers": {
+        "n": 15.0,
+        "p50_ms": 22.2,
+        "p95_ms": 24.5,
+        "max_ms": 25.1,
+        "five_pages_ms": 18.3
+      }
+    },
+    "budget_p95_ms": 5000.0
+  },
+  "code_rule_list_golden_summary": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "revisions": 4,
+    "golden_cases_per_revision": 2000,
+    "list_stored_summary": {
+      "n": 15.0,
+      "p50_ms": 20.8,
+      "p95_ms": 23.0,
+      "max_ms": 23.2
+    },
+    "old_live_summary_for_the_same_page": {
+      "n": 3.0,
+      "p50_ms": 365.2,
+      "p95_ms": 365.2,
+      "max_ms": 408.1
+    },
+    "single_get_live": {
+      "n": 3.0,
+      "p50_ms": 129.1,
+      "p95_ms": 129.1,
+      "max_ms": 132.6
+    },
+    "budget_list_p95_ms": 1500.0
+  },
+  "serial_allocation_concurrency": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "workers": 8,
+    "orders": 40,
+    "serials": 200,
+    "seconds": 4.39,
+    "serials_per_s": 45.6,
+    "orders_per_s": 9.12,
+    "gapless": true,
+    "min_serials_per_s": 5.0
+  }
+}

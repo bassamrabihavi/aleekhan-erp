@@ -1,0 +1,71 @@
+{
+  "phase": "PHASE_04",
+  "step": "04.2",
+  "commit_sha": "538826f",
+  "status": "COMPLETE",
+  "scope": [
+    "26 PHASE_04 tables (0039), DB guards (0040), seed catalogue (0041)",
+    "machine cloud-vm without ALEEKHAN_PRIVATE_DIR"
+  ],
+  "changes": [
+    "backend/platform_core/migrations/0039_phase04_schema.py, 0040_phase04_db_guards.py, 0041_phase04_seed_catalogue.py",
+    "backend/platform_core/material/models.py, engineering/{bom,opc,time,sheet}_models.py, devtools/phase04_factories.py",
+    "ops/db/grants.sql, roles_check.sh, backend/scripts/db_roundtrip.sh",
+    "docs/db/ERD.md, docs/discovery/DATA_TABLE.md, CHANGELOG.md",
+    "rework 1 13bfc71: 0039 indexes/constraints inside CreateModel (identical schema)",
+    "rework 2 538826f: REV-0362 tests step down to 0038"
+  ],
+  "migrations": [
+    "0039_phase04_schema",
+    "0040_phase04_db_guards",
+    "0041_phase04_seed_catalogue"
+  ],
+  "test_evidence": [
+    {
+      "command": "ci_local lint/type/tools/migration/authz/frontend/perf/security/ops/artifacts (run A)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-2/logs/summary.tsv"
+    },
+    {
+      "command": "ci_local unit (run B, clean worktree 538826f): 2384 passed, 7 skipped",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-2/logs/rerun_538826f/04_unit.log"
+    },
+    {
+      "command": "ci_local contract (run B)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-2/logs/rerun_538826f/06_contract.log"
+    },
+    {
+      "command": "ci_local e2e (run B): 40+1 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-2/logs/rerun_538826f/09_e2e.log"
+    },
+    {
+      "command": "schema identity old vs new 0039 (pg_dump diff)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-2/logs/rework1_schema_diff.txt"
+    },
+    {
+      "command": "golden BOM/DXF reconciliation (private sources)",
+      "outcome": "SKIPPED",
+      "log_path": "reports/phase-04/step-2/REPORT.md"
+    }
+  ],
+  "security_evidence": [
+    "secret scan + pip-audit runtime: reports/phase-04/step-2/logs/11_security.log",
+    "roles check 167/0: reports/phase-04/step-2/logs/12_ops.log"
+  ],
+  "decisions": [
+    "DEC-010/011/031/074..080 PROVISIONAL 07:28 UTC, APPROVED by employer 10:56 UTC"
+  ],
+  "risks": [
+    "R-61 gate (b) needs private sources",
+    "older migrations 0004/0007/0019/0030 slow reverse (proposal)"
+  ],
+  "evidence_paths": [
+    "reports/phase-04/step-2/logs/"
+  ],
+  "rollback": "migrate platform_core 0038 (refused while PHASE_04 data exists), revert step commits",
+  "review_request": "PASS"
+}

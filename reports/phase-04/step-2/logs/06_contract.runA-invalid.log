@@ -1,0 +1,37 @@
+# stage contract | 2026-12-17T10:19:33Z | machine cloud-vm | Linux
+# command (bash tools/ci_local.sh <out> contract runs this function):
+#   stage_contract () 
+#   { 
+#       need_pg || return $?;
+#       "$PYTHON" -c 'import sys, yaml; from openapi_spec_validator import validate
+#   spec = yaml.safe_load(open("docs/api/openapi-draft.yaml", encoding="utf-8")); validate(spec)
+#   ops = sum(1 for p in spec["paths"].values() for m in p if m in ("get","put","post","delete","patch"))
+#   print("OpenAPI valid", spec["openapi"], spec["info"]["version"], len(spec["paths"]), "paths", ops, "operations")' && ( cd backend && "$PYTHON" -m pytest -q --junitxml="$OUT/pytest-contract.xml" platform_core/tests/test_api_contract.py )
+#   }
+# ---- output
+OpenAPI valid 3.1.0 0.11.0-draft 317 paths 386 operations
+.F................                                                       [100%]
+=================================== FAILURES ===================================
+____________________ test_contract_health_ready_200_and_503 ____________________
+
+client = <django.test.client.Client object at 0x7f8c14aac140>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f8c14aafb60>
+
+    @pytest.mark.django_db
+    def test_contract_health_ready_200_and_503(client: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+        r = client.get(f"{API}/health/ready")
+>       assert r.status_code == 200
+E       assert 503 == 200
+E        +  where 503 = <Response status_code=503, "application/json">.status_code
+
+platform_core/tests/test_api_contract.py:154: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-17T10:21:40.983+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c4cf1bfe-a274-4fc4-8041-91e4361b0c78", "event": "http_request", "method": "GET", "path": "/api/v1/health/ready", "status": 503, "duration_ms": 13.1}
+{"ts": "2026-12-17T10:21:40.983+00:00", "level": "ERROR", "logger": "django.request", "msg": "Service Unavailable: /api/v1/health/ready", "request_id": "c4cf1bfe-a274-4fc4-8041-91e4361b0c78"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+ERROR    django.request:log.py:293 Service Unavailable: /api/v1/health/ready
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_contract.py::test_contract_health_ready_200_and_503
+1 failed, 17 passed in 124.10s (0:02:04)
+# exit code: 1
