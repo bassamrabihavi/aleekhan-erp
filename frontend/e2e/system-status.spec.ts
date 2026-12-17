@@ -175,12 +175,14 @@ test.describe("system status page - [simulated failure] states (network intercep
   test("[simulated failure] readiness routed to a real backend 404 problem shows message_fa + request_id", async ({
     page,
   }) => {
-    let realRequestId = "";
+    // The page may call readiness more than once (initial load + refresh); every real request id is kept and the
+    // shown one must be one of them (GitHub CI flake 2026-12-17: the last id was compared with an earlier render).
+    const realRequestIds: string[] = [];
     // The browser's readiness call is answered by a REAL backend error (unknown URL -> problem+json);
     // only the routing is simulated, the body/headers are the server's own.
     await page.route(READY_PATH, async (route) => {
       const resp = await route.fetch({ url: `${BACKEND_URL}/api/v1/__e2e_unknown_route__` });
-      realRequestId = resp.headers()["x-request-id"] ?? "";
+      realRequestIds.push(resp.headers()["x-request-id"] ?? "");
       await route.fulfill({ response: resp });
     });
     await page.goto("/#/status");
@@ -188,8 +190,10 @@ test.describe("system status page - [simulated failure] states (network intercep
     await expect(err).toBeVisible();
     await expect(err.getByTestId("error-code")).toHaveText("NOT_FOUND");
     await expect(err.getByTestId("error-message")).not.toBeEmpty();
-    expect(realRequestId).toMatch(UUID_RE);
-    await expect(err.getByTestId("error-request-id")).toHaveText(realRequestId);
+    await expect(err.getByTestId("error-request-id")).toHaveText(UUID_RE);
+    const shownRequestId = (await err.getByTestId("error-request-id").textContent())?.trim() ?? "";
+    for (const id of realRequestIds) expect(id).toMatch(UUID_RE);
+    expect(realRequestIds).toContain(shownRequestId);
     await expect(page.getByTestId("live-region")).toContainText("بررسی وضعیت سامانه ناموفق بود");
     await expectNoAxeViolations(page);
     await page.setViewportSize({ width: 390, height: 844 });

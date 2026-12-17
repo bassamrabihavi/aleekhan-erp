@@ -45,19 +45,19 @@ No data path changed except the workflow lock scope; the instance row is still l
 - roles_check with the new probe: 130/130 (after), 129/130 (before) — `logs/rc371*_roles_check.json`.
 - Sub-folder log redaction (REV-0373); no home path left in `reports/phase-03/` evidence files (grep above).
 - `handoff/` and `control/` untouched by the report work.
-- CI security stage on 519913d: `<<CI_RESULT security>>`.
+- CI security stage on 5cf5daa (code = 519913d): `PASS (secret scan 308 commits: 0 findings; pip-audit runtime 0; npm audit 0)`.
 
 ## 5. Test evidence
 | Check | Result | Log |
 |---|---|---|
 | roles_check before REV-0371 fix | 129 passed, 1 failed (workflow probe) | `logs/rc371b_roles_check.json` |
 | roles_check after REV-0371 fix | 130 passed, 0 failed | `logs/rc371_roles_check.json` |
-| Full local CI on 519913d, 13 stages | `<<CI_RESULT summary>>` | `logs/ci/summary.md` |
-| unit / integration | `<<CI_RESULT unit>>` | `logs/ci/04_unit.log` |
-| migration round trip | `<<CI_RESULT migration>>` | `logs/ci/05_migration.log` |
-| contract / authz | `<<CI_RESULT contract>>` / `<<CI_RESULT authz>>` | `logs/ci/06_contract.log`, `07_authz.log` |
-| frontend / E2E | `<<CI_RESULT frontend>>` / `<<CI_RESULT e2e>>` | `logs/ci/08_frontend.log`, `09_e2e.log` |
-| perf / security / ops / artifacts | `<<CI_RESULT perf>>` / `<<CI_RESULT security>>` / `<<CI_RESULT ops>>` / `<<CI_RESULT artifacts>>` | `logs/ci/10..13_*.log` |
+| Full local CI on 5cf5daa (code = 519913d), 13 stages | `13/13 stages PASS` | `logs/ci/summary.md` |
+| unit / integration | `2340 passed, 7 skipped` | `logs/ci/04_unit.log` |
+| migration round trip | `PASS` | `logs/ci/05_migration.log` |
+| contract / authz | `18 passed` / `2461 passed` | `logs/ci/06_contract.log`, `07_authz.log` |
+| frontend / E2E | `vitest 116/116, lint, typecheck, build PASS` / `40 passed + backend-down 1 passed` | `logs/ci/08_frontend.log`, `09_e2e.log` |
+| perf / security / ops / artifacts | `PASS` / `PASS (secret scan 308 commits: 0 findings; pip-audit runtime 0; npm audit 0)` / `PASS (roles 130/130, drill PASS, rehearsal 0 failures)` / `PASS` | `logs/ci/10..13_*.log` |
 
 The implementer of the report work ran no DB test (a full CI run was in progress on the same PostgreSQL). It only checked the two JSON reports against `handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json`.
 

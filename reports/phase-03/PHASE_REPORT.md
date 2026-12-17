@@ -50,7 +50,7 @@ Details per step are in `step-1..8/REPORT.md`; the commits are in `CHANGELOG.md`
 - **Permissions:** 20 roles × 112 PHASE_03 operations equal the migrated matrix (v3.0 + 3.1 + 3.2); fresh MFA on 26 operations for every holder role (43 cases) (`test_phase03_step7_privacy.py`, 03.7 unit stage).
 - **PII/redaction:** encrypted synthetic tracker, cliche book, DXF runs and an HTTP retry; then every table, log and console output scanned: no password, private path, person or notes column (`test_phase03_step7_pii.py`).
 - **No real data in Git.** Private engineering sources were read only on work-windows; reports hold counts and hashes only. Synthetic data is labelled «محیط آزمایشی — داده ساختگی», die prefix 9999, codes `SYN…`.
-- **Scans (03.7, e0db294):** secret scan of the full history (303 commits): 0; pip-audit runtime: 0; npm audit: 0 (`step-7/logs/11_security.log`). On 519913d: `<<CI_RESULT security>>`.
+- **Scans (03.7, e0db294):** secret scan of the full history (303 commits): 0; pip-audit runtime: 0; npm audit: 0 (`step-7/logs/11_security.log`). On 519913d: `PASS (secret scan 308 commits: 0 findings; pip-audit runtime 0; npm audit 0)`.
 - **DB roles:** `roles_check.sh` 129/129 on e0db294 (`step-7/logs/12_ops.log`); with the REV-0371 probe 130/130 after the fix, 129/130 before (`step-8/logs/rc371_roles_check.json`, `rc371b_roles_check.json`).
 - **Checklist:** `docs/security/PHASE_03_SECURITY_CHECKLIST.md`, 38 numbered items plus the threat table; evidence paths fixed in 03.8 (REV-0372). Sign-off rows are blank for the Gate.
 
@@ -72,7 +72,7 @@ Per step (every number from the cited log):
 | 03.6 | `tools/ci_local.sh` 13 stages on 86bce2e | 13/13 PASS; unit 2308 passed, 7 skipped; authz 2461; contract 18; E2E 40 + 1 | `step-6/logs/summary.md` |
 | 03.7 | `tools/ci_local.sh` 13 stages on e0db294 | 13/13 PASS; unit 2340 passed, 7 skipped; authz 2461; contract 18; E2E 40 + 1; roles 129/129; rehearsal 0 failures | `step-7/logs/summary.md` |
 | 03.8 | roles_check with REV-0371 probe | before 129/130 (workflow probe FAIL), after 130/130 | `step-8/logs/rc371b_roles_check.json`, `rc371_roles_check.json` |
-| 03.8 | `tools/ci_local.sh` 13 stages on 519913d | `<<CI_RESULT summary>>` | `step-8/logs/ci/summary.md` |
+| 03.8 | `tools/ci_local.sh` 13 stages on 5cf5daa (code = 519913d) | `13/13 stages PASS` | `step-8/logs/ci/summary.md` |
 
 The skipped tests are the private golden tests (no `ALEEKHAN_PRIVATE_DIR` on cloud-vm), the clamd scanner test and the PHASE_02 Planning golden file. They are never faked; REV-0361 owes the private run on Aio-Prog.
 
@@ -81,7 +81,7 @@ The skipped tests are the private golden tests (no `ALEEKHAN_PRIVATE_DIR` on clo
 The mapping is in `TRACE_MAP.md`.
 
 ## 6. Demo / UI snapshots
-- Screenshots of all PHASE_03 pages at 1440/1180/768/390 from the real-backend E2E: `reports/phase-03/step-7/screenshots/` (44 PHASE_03 files: pages 7, 8 (two sets), 9, 10, 11, 12, 13, 14, 17, and the employee "forbidden" set). On 519913d: `reports/phase-03/step-8/screenshots/` `<<CI_RESULT e2e screenshots>>`.
+- Screenshots of all PHASE_03 pages at 1440/1180/768/390 from the real-backend E2E: `reports/phase-03/step-7/screenshots/` (44 PHASE_03 files: pages 7, 8 (two sets), 9, 10, 11, 12, 13, 14, 17, and the employee "forbidden" set). On 519913d: `reports/phase-03/step-8/screenshots/` `reports/phase-03/step-8/screenshots/ (179 files, all phases' E2E pages)`.
 - Fidelity shots and scores: `reports/phase-03/step-5/fidelity/` (BASELINE.md, shots/).
 - The employer's hands-on UAT is described in `reports/phase-03/UAT_HOWTO_FA.md` (proposed T-005; added with `status.py test-add` after the 03.8 PASS).
 

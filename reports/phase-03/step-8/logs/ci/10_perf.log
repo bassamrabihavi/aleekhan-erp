@@ -1,0 +1,902 @@
+# stage perf | 2026-12-17T00:46:31Z | machine cloud-vm | Linux
+# command (bash tools/ci_local.sh <out> perf runs this function):
+#   stage_perf () 
+#   { 
+#       need_pg || return $?;
+#       ( cd backend && ALEEKHAN_PERF_OUT="$OUT/perf.json" "$PYTHON" -m pytest -q -m perf platform_core/tests/test_perf_smoke.py && cat "$OUT/perf.json" && ALEEKHAN_PERF_OUT="$OUT/perf_phase01.json" "$PYTHON" -m pytest -q -m perf platform_core/tests/test_perf_phase01.py && cat "$OUT/perf_phase01.json" && ALEEKHAN_PERF_OUT="$OUT/perf_phase02.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase02.py && { 
+#           [ ! -f "$OUT/perf_phase02.json" ] || cat "$OUT/perf_phase02.json"
+#       } && ALEEKHAN_PERF_OUT="$OUT/perf_phase03.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase03.py && { 
+#           [ ! -f "$OUT/perf_phase03.json" ] || cat "$OUT/perf_phase03.json"
+#       } )
+#   }
+# ---- output
+.                                                                        [100%]
+1 passed in 114.42s (0:01:54)
+{
+  "iterations": 200,
+  "warmup": 10,
+  "p95_budget_ms": 250.0,
+  "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process test client, not an SLA)",
+  "results": {
+    "health_live": {
+      "n": 200.0,
+      "p50_ms": 0.709,
+      "p95_ms": 0.939,
+      "max_ms": 1.652
+    },
+    "health_ready": {
+      "n": 200.0,
+      "p50_ms": 1.099,
+      "p95_ms": 1.358,
+      "max_ms": 189.149
+    },
+    "version": {
+      "n": 200.0,
+      "p50_ms": 0.762,
+      "p95_ms": 1.012,
+      "max_ms": 1.519
+    },
+    "integration_freshness_page25": {
+      "n": 200.0,
+      "p50_ms": 5.069,
+      "p95_ms": 5.703,
+      "max_ms": 7.732
+    }
+  }
+}......                                                                   [100%]
+6 passed in 203.18s (0:03:23)
+{
+  "inboxes": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "rows": 1000,
+    "p95_budget_ms": 5000.0,
+    "results": {
+      "approvals_to_decide_1000_scanned": {
+        "n": 15.0,
+        "p50_ms": 2278.2,
+        "p95_ms": 2418.5,
+        "max_ms": 2492.7
+      },
+      "tasks_mine_1000_scanned": {
+        "n": 15.0,
+        "p50_ms": 1613.1,
+        "p95_ms": 1652.9,
+        "max_ms": 1692.7
+      }
+    }
+  },
+  "audit_chain_writers_1": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "writers": 1,
+    "units_of_work": 50,
+    "elapsed_s": 0.133,
+    "rows_per_s": 376.1,
+    "min_rows_per_s_budget": 20.0,
+    "chain_contiguous": true
+  },
+  "audit_chain_writers_4": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "writers": 4,
+    "units_of_work": 200,
+    "elapsed_s": 0.551,
+    "rows_per_s": 363.3,
+    "min_rows_per_s_budget": 20.0,
+    "chain_contiguous": true
+  },
+  "audit_chain_writers_8": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "writers": 8,
+    "units_of_work": 400,
+    "elapsed_s": 1.167,
+    "rows_per_s": 342.9,
+    "min_rows_per_s_budget": 20.0,
+    "chain_contiguous": true
+  },
+  "outbox_dispatch_1": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "events": 2000,
+    "aggregates": 50,
+    "dispatchers": 1,
+    "batch_size": 100,
+    "elapsed_s": 5.387,
+    "events_per_s": 371.3,
+    "lag_p50_s": 3.203,
+    "lag_p95_s": 5.22,
+    "lag_max_s": 5.474,
+    "min_events_per_s_budget": 50.0,
+    "note": "lag includes the backlog wait: every event was enqueued before dispatch started"
+  },
+  "outbox_dispatch_4": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "events": 2000,
+    "aggregates": 50,
+    "dispatchers": 4,
+    "batch_size": 100,
+    "elapsed_s": 3.737,
+    "events_per_s": 535.2,
+    "lag_p50_s": 2.362,
+    "lag_p95_s": 3.654,
+    "lag_max_s": 3.856,
+    "min_events_per_s_budget": 50.0,
+    "note": "lag includes the backlog wait: every event was enqueued before dispatch started"
+  }
+}{
+  "order_confirm_lines": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "lines": 100,
+    "confirm_ms": 1396.1,
+    "budget_ms": 30000.0
+  }
+}
+.{
+  "planning_import_baseline_like": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "file_bytes": 79806,
+    "norder_rows": 3917,
+    "categories_slots": 111,
+    "codes_registered": 2841,
+    "disputed_items": 224,
+    "disputed_rows": 634,
+    "import_seconds": 8.38,
+    "budget_s": 300.0
+  }
+}
+{"ts": "2026-12-17T00:53:58.928+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "91d2ceb8-28ab-4f36-b18a-9605e5a8e22c", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 109.4}
+{"ts": "2026-12-17T00:53:58.958+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b5fd923f-a2bc-425c-86ba-5bbb44ac1ce1", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 29.1}
+{"ts": "2026-12-17T00:53:58.991+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "25d97069-b910-48ed-8be4-90ed7e20a3bc", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 31.4}
+{"ts": "2026-12-17T00:53:59.021+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2d223516-1257-4f6d-899c-5212cb06be75", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 29.3}
+{"ts": "2026-12-17T00:53:59.052+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "acf5c723-5e12-4fd6-b034-291fed65dd9d", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 30.1}
+{"ts": "2026-12-17T00:53:59.082+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "86c77426-b0b0-4263-9dad-d74ad1772cae", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 28.2}
+{"ts": "2026-12-17T00:53:59.111+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5021e6a9-9791-40d1-b535-e21184662959", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 28.8}
+{"ts": "2026-12-17T00:53:59.141+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "075c4eb7-75a9-4ec5-b7a3-189818b26b8d", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 28.4}
+{"ts": "2026-12-17T00:53:59.171+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "571b7e5f-6961-4aeb-9d96-47228c065d6a", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 29.2}
+{"ts": "2026-12-17T00:53:59.199+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8d2e6ef6-a434-41c1-91ae-7f52542440af", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 27.0}
+{"ts": "2026-12-17T00:53:59.229+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ea8408ff-e745-4b4c-a7cd-38387d531f87", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 29.0}
+{"ts": "2026-12-17T00:53:59.259+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3baad249-b01f-4586-a33c-7b274fc33b2a", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 29.2}
+{"ts": "2026-12-17T00:53:59.290+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3e8dedea-27ea-44e2-ae11-1f6c148ef520", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 29.7}
+{"ts": "2026-12-17T00:53:59.317+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1f7c72fc-1f25-4a2a-b0a1-823d23d390ce", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 26.7}
+{"ts": "2026-12-17T00:53:59.345+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "59cca419-64c2-4f78-88d1-432afe20fd3f", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 26.2}
+{"ts": "2026-12-17T00:53:59.372+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3fc947a7-b8f7-4c92-81f5-d61021e3adc6", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 26.9}
+{"ts": "2026-12-17T00:53:59.399+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4907d038-0ead-46f0-9e26-c7d1e43f797c", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 25.7}
+{"ts": "2026-12-17T00:53:59.501+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ed251158-83af-4be9-b4c5-cd64f7f88f55", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 101.2}
+{"ts": "2026-12-17T00:53:59.527+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "400373dc-44c6-4f85-9650-bf3f51d6cd03", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 25.6}
+{"ts": "2026-12-17T00:53:59.555+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "aa79c062-2d15-4439-ade9-e04240ef7ff0", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 27.7}
+{"ts": "2026-12-17T00:53:59.585+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bd51472b-37eb-4d28-9841-e01304c7f888", "event": "http_request", "method": "GET", "path": "/api/v1/identity/product-codes", "status": 200, "duration_ms": 29.1}
+{"ts": "2026-12-17T00:53:59.713+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b00715b8-b66a-4eee-beee-ab437220f531", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 126.7}
+{"ts": "2026-12-17T00:53:59.852+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "54b8421c-4825-47dc-84e1-a40fd870376c", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 137.7}
+{"ts": "2026-12-17T00:53:59.970+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1132d698-3040-4068-9114-36528d0dc17f", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 117.4}
+{"ts": "2026-12-17T00:54:00.114+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4a1d7122-9564-41f2-b3fd-5b382d14cae7", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 143.1}
+{"ts": "2026-12-17T00:54:00.239+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7a66131f-4210-4558-a98c-f3a2520ffc38", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 124.6}
+{"ts": "2026-12-17T00:54:00.371+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ef0dcb30-0da6-4358-b070-1104ee19c5ff", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 130.9}
+{"ts": "2026-12-17T00:54:00.510+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "cc971783-4b29-46c8-a55b-3763c28d67d6", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 138.5}
+{"ts": "2026-12-17T00:54:00.644+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5c43a7f8-6959-45ba-bb84-eb4b63a5cb2b", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 132.5}
+{"ts": "2026-12-17T00:54:00.771+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b340520b-a2e2-4fb7-b5cf-412a1c28f0e0", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 126.1}
+{"ts": "2026-12-17T00:54:00.897+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d3bd7907-57e2-48d2-9865-3d40bc247605", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 124.8}
+{"ts": "2026-12-17T00:54:01.019+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "db31e39c-85a5-4594-8732-9328421fe909", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 121.1}
+{"ts": "2026-12-17T00:54:01.139+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c773628b-94ed-4acc-b16f-a3b15dbb7aa8", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 118.5}
+{"ts": "2026-12-17T00:54:01.263+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4f7b77a2-54f8-46af-a84e-d99b9ad68c4b", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 123.0}
+{"ts": "2026-12-17T00:54:01.394+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "80805e31-15cb-42b5-9e58-db9fccb3bfbc", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 130.7}
+{"ts": "2026-12-17T00:54:01.528+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "03141077-2afe-4e35-a4a9-4532643a7206", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 132.7}
+{"ts": "2026-12-17T00:54:01.645+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b2360af7-f966-46f0-b112-4bbfec83ac33", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 116.1}
+{"ts": "2026-12-17T00:54:01.775+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "dc1fa289-a4a1-4348-91fc-0ebd17a49b82", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 128.6}
+{"ts": "2026-12-17T00:54:01.909+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a9efd36a-7d21-4405-ad53-27d616d42472", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 133.0}
+{"ts": "2026-12-17T00:54:02.059+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e8635074-29e3-47a2-8cf6-d1c9961bb64f", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 149.4}
+{"ts": "2026-12-17T00:54:02.204+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a4b33929-194c-4c57-9d66-dbfd72c87338", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 143.7}
+{"ts": "2026-12-17T00:54:02.350+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3b47bf68-befb-411b-90d1-cf6f628a9f33", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders", "status": 200, "duration_ms": 144.6}
+{"ts": "2026-12-17T00:54:02.385+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d6db3d87-a26a-430d-aada-88cd3be4e96e", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 33.9}
+{"ts": "2026-12-17T00:54:02.419+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "52dc36ce-cf35-4420-adcb-4a097632d426", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 32.8}
+{"ts": "2026-12-17T00:54:02.456+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f3fa4ac0-b0dd-47c5-aec8-7051151a6b58", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 35.1}
+{"ts": "2026-12-17T00:54:02.490+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ffecb1a0-e4e4-4407-814e-f6a2375c66a7", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 32.9}
+{"ts": "2026-12-17T00:54:02.521+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "37ebb65f-145c-49b5-ae9d-bdd2c650dece", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 30.2}
+{"ts": "2026-12-17T00:54:02.554+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e9ff087b-4ee0-4c06-922f-7d21b8948197", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 31.5}
+{"ts": "2026-12-17T00:54:02.584+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5721628d-9abe-4c34-8240-c9db95ed5dcc", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 29.4}
+{"ts": "2026-12-17T00:54:02.617+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e5779aba-89c8-4c55-9a01-2d612f9784e9", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 31.2}
+{"ts": "2026-12-17T00:54:02.648+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c5489be6-e844-4e42-9401-14a503f516a8", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 30.4}
+{"ts": "2026-12-17T00:54:02.680+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5f6ec30c-7fad-42cf-90fc-edf1489d0aff", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 30.3}
+{"ts": "2026-12-17T00:54:02.715+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c720ddd0-b9b1-448f-bc8e-e58d360a5ded", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 34.1}
+{"ts": "2026-12-17T00:54:02.747+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9e8961ed-79b8-4b80-9f60-988dfa976fb7", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 30.0}
+{"ts": "2026-12-17T00:54:02.780+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fd87ebbc-426b-4117-9f76-4e7ad13e5f8a", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 31.9}
+{"ts": "2026-12-17T00:54:02.813+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ef53c32d-1ab0-46b7-ab9e-3d144dcacb95", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 32.2}
+{"ts": "2026-12-17T00:54:02.848+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "23a0f489-fcc2-4ffd-b8f3-c9a0a8f62df7", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 33.5}
+{"ts": "2026-12-17T00:54:02.881+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "52097e4e-bace-44e8-8273-5c96f718d452", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 32.0}
+{"ts": "2026-12-17T00:54:02.912+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e351509e-2b5d-4f2c-904e-d22b250ba5cf", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 29.8}
+{"ts": "2026-12-17T00:54:02.946+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "052967fb-d7c2-4892-ab06-39d6a6915d43", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 32.3}
+{"ts": "2026-12-17T00:54:02.971+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "134f3aac-650c-48ed-bcfb-1f1095c9d273", "event": "http_request", "method": "GET", "path": "/api/v1/integration/conflicts", "status": 200, "duration_ms": 24.3}
+{"ts": "2026-12-17T00:54:02.994+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e406492e-a8a1-48ac-8766-ff54a1c83f3a", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 21.4}
+{"ts": "2026-12-17T00:54:03.017+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "468630b5-9983-4fd3-9c5a-b4cc0317eb76", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 22.3}
+{"ts": "2026-12-17T00:54:03.042+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "23ddbb7b-59dc-484f-8f1c-da3d1df6f8b2", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 24.1}
+{"ts": "2026-12-17T00:54:03.065+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a9f1747e-c1b8-4f7c-8b4d-6e757802044e", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 21.5}
+{"ts": "2026-12-17T00:54:03.087+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "144ddd5d-45e2-42ab-ae41-f2e187cae0a5", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 20.9}
+{"ts": "2026-12-17T00:54:03.109+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ba0d09ef-5a73-47ea-af13-3bb3f0565c87", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 21.3}
+{"ts": "2026-12-17T00:54:03.131+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6ef9e5f5-c8a5-445e-93a4-1df566206c0b", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 21.2}
+{"ts": "2026-12-17T00:54:03.152+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "533cb46d-ef0e-4338-8c2b-6bfb6bc6a1f4", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 20.6}
+{"ts": "2026-12-17T00:54:03.174+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d8c2f6bd-049a-4b7e-bd42-6d57fcf42e9b", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 21.2}
+{"ts": "2026-12-17T00:54:03.198+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5b942455-6cd9-472a-9850-b25c088c2c2c", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 23.1}
+{"ts": "2026-12-17T00:54:03.221+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "56e3b4ef-df10-4bdd-9294-559aea4e0d24", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 21.3}
+{"ts": "2026-12-17T00:54:03.243+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fd4b0b59-fdce-474f-a49d-03eb66b67ec4", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 21.5}
+{"ts": "2026-12-17T00:54:03.266+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "21b3f02c-7e6a-4fc8-8289-81a70b9f375a", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 21.9}
+{"ts": "2026-12-17T00:54:03.289+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a2176849-ddaa-4734-a1e6-f3d77e2b6e27", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 22.0}
+{"ts": "2026-12-17T00:54:03.312+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a1554b76-e37b-4e4b-a1e6-b6304e5c93cd", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 22.9}
+{"ts": "2026-12-17T00:54:03.338+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b2ecb424-7b2c-46c1-804f-917154d516e3", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 25.3}
+{"ts": "2026-12-17T00:54:03.360+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2acd1463-66f4-4664-9104-35c1409b0a15", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 20.0}
+{
+  "paginated_lists": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "page_size": 100,
+    "volume": {
+      "product_codes": 2841,
+      "customer_orders": 1000,
+      "conflicts": 224,
+      "customers": 50
+    },
+    "results": {
+      "product_codes": {
+        "n": 15.0,
+        "p50_ms": 30.1,
+        "p95_ms": 31.0,
+        "max_ms": 32.5,
+        "five_pages_ms": 213.4
+      },
+      "customer_orders": {
+        "n": 15.0,
+        "p50_ms": 127.1,
+        "p95_ms": 139.5,
+        "max_ms": 144.2,
+        "five_pages_ms": 705.0
+      },
+      "conflicts": {
+        "n": 15.0,
+        "p50_ms": 33.1,
+        "p95_ms": 35.4,
+        "max_ms": 36.4,
+        "five_pages_ms": 90.0
+      },
+      "customers": {
+        "n": 15.0,
+        "p50_ms": 22.5,
+        "p95_ms": 25.2,
+        "max_ms": 26.5,
+        "five_pages_ms": 20.7
+      }
+    },
+    "budget_p95_ms": 5000.0
+  }
+}
+.{"ts": "2026-12-17T00:54:06.472+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e84be48f-b49f-449c-9a75-b0a75f183fc4", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 21.5}
+{"ts": "2026-12-17T00:54:06.492+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0cc0b8cc-6f3a-450f-88aa-461aae5a4883", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 19.3}
+{"ts": "2026-12-17T00:54:06.511+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4a0c266d-f6d6-4168-bf06-be0d40770f4c", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 18.9}
+{"ts": "2026-12-17T00:54:06.532+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f3b16de6-5018-43ef-b861-aacd28268975", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 19.5}
+{"ts": "2026-12-17T00:54:06.551+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7f8b19cc-c8e3-4719-9ff5-ba59bf0b56be", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 18.4}
+{"ts": "2026-12-17T00:54:06.570+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bea348e4-66e8-48e3-868c-d1f4a29eae86", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 18.4}
+{"ts": "2026-12-17T00:54:06.590+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1bc4e6ad-0ab2-4be3-bbca-1c9ed93ede2f", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 19.3}
+{"ts": "2026-12-17T00:54:06.609+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9be0fa97-9c05-41fa-a5fe-eabf077b895f", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 18.8}
+{"ts": "2026-12-17T00:54:06.629+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ec449be6-35b6-404a-80a5-0702997f0676", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 19.5}
+{"ts": "2026-12-17T00:54:06.650+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "00fb5546-7f16-4701-803f-6944d43b1074", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 19.8}
+{"ts": "2026-12-17T00:54:06.669+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "12cf7575-37b6-47b3-a5a4-998e0f0f182a", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 18.4}
+{"ts": "2026-12-17T00:54:06.687+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f33962e0-353f-4113-aee5-289a5d2c8194", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 17.3}
+{"ts": "2026-12-17T00:54:06.707+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "630f69e7-e611-411f-b28b-b13e0acfc401", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 20.0}
+{"ts": "2026-12-17T00:54:06.724+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3cff2aa7-ad77-4c7c-8623-ce11d62db54c", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 16.0}
+{"ts": "2026-12-17T00:54:06.743+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b1a9a7e7-e0b9-49aa-8ffb-96c139a0cb79", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 18.6}
+{"ts": "2026-12-17T00:54:06.762+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "70562ed9-3907-4d7e-8709-0d73648d6efd", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions", "status": 200, "duration_ms": 18.2}
+{"ts": "2026-12-17T00:54:08.141+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4a260ffb-fd9e-4257-9791-023514d3fb27", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions/de6bf7d0-b108-4099-ab65-150a324e0e63", "status": 200, "duration_ms": 87.6}
+{"ts": "2026-12-17T00:54:08.228+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8297a948-0e04-4726-911b-83047fe0d0f0", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions/de6bf7d0-b108-4099-ab65-150a324e0e63", "status": 200, "duration_ms": 85.7}
+{"ts": "2026-12-17T00:54:08.311+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2b832720-32f8-40c0-9204-ef4fcadfb0d2", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions/de6bf7d0-b108-4099-ab65-150a324e0e63", "status": 200, "duration_ms": 83.5}
+{"ts": "2026-12-17T00:54:08.469+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c6868318-4485-47ce-9e3b-d59226a0d485", "event": "http_request", "method": "GET", "path": "/api/v1/identity/code-rule-revisions/de6bf7d0-b108-4099-ab65-150a324e0e63", "status": 200, "duration_ms": 157.0}
+{
+  "code_rule_list_golden_summary": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "revisions": 4,
+    "golden_cases_per_revision": 2000,
+    "list_stored_summary": {
+      "n": 15.0,
+      "p50_ms": 19.4,
+      "p95_ms": 20.4,
+      "max_ms": 20.5
+    },
+    "old_live_summary_for_the_same_page": {
+      "n": 3.0,
+      "p50_ms": 336.7,
+      "p95_ms": 336.7,
+      "max_ms": 367.2
+    },
+    "single_get_live": {
+      "n": 3.0,
+      "p50_ms": 86.2,
+      "p95_ms": 86.2,
+      "max_ms": 157.4
+    },
+    "budget_list_p95_ms": 1500.0
+  }
+}
+.{
+  "serial_allocation_concurrency": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "workers": 8,
+    "orders": 40,
+    "serials": 200,
+    "seconds": 4.42,
+    "serials_per_s": 45.3,
+    "orders_per_s": 9.05,
+    "gapless": true,
+    "min_serials_per_s": 5.0
+  }
+}
+.
+4 passed in 150.96s (0:02:30)
+{
+  "order_confirm_lines": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "lines": 100,
+    "confirm_ms": 1396.1,
+    "budget_ms": 30000.0
+  },
+  "planning_import_baseline_like": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "file_bytes": 79806,
+    "norder_rows": 3917,
+    "categories_slots": 111,
+    "codes_registered": 2841,
+    "disputed_items": 224,
+    "disputed_rows": 634,
+    "import_seconds": 8.38,
+    "budget_s": 300.0
+  },
+  "paginated_lists": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "page_size": 100,
+    "volume": {
+      "product_codes": 2841,
+      "customer_orders": 1000,
+      "conflicts": 224,
+      "customers": 50
+    },
+    "results": {
+      "product_codes": {
+        "n": 15.0,
+        "p50_ms": 30.1,
+        "p95_ms": 31.0,
+        "max_ms": 32.5,
+        "five_pages_ms": 213.4
+      },
+      "customer_orders": {
+        "n": 15.0,
+        "p50_ms": 127.1,
+        "p95_ms": 139.5,
+        "max_ms": 144.2,
+        "five_pages_ms": 705.0
+      },
+      "conflicts": {
+        "n": 15.0,
+        "p50_ms": 33.1,
+        "p95_ms": 35.4,
+        "max_ms": 36.4,
+        "five_pages_ms": 90.0
+      },
+      "customers": {
+        "n": 15.0,
+        "p50_ms": 22.5,
+        "p95_ms": 25.2,
+        "max_ms": 26.5,
+        "five_pages_ms": 20.7
+      }
+    },
+    "budget_p95_ms": 5000.0
+  },
+  "code_rule_list_golden_summary": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "revisions": 4,
+    "golden_cases_per_revision": 2000,
+    "list_stored_summary": {
+      "n": 15.0,
+      "p50_ms": 19.4,
+      "p95_ms": 20.4,
+      "max_ms": 20.5
+    },
+    "old_live_summary_for_the_same_page": {
+      "n": 3.0,
+      "p50_ms": 336.7,
+      "p95_ms": 336.7,
+      "max_ms": 367.2
+    },
+    "single_get_live": {
+      "n": 3.0,
+      "p50_ms": 86.2,
+      "p95_ms": 86.2,
+      "max_ms": 157.4
+    },
+    "budget_list_p95_ms": 1500.0
+  },
+  "serial_allocation_concurrency": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "workers": 8,
+    "orders": 40,
+    "serials": 200,
+    "seconds": 4.42,
+    "serials_per_s": 45.3,
+    "orders_per_s": 9.05,
+    "gapless": true,
+    "min_serials_per_s": 5.0
+  }
+}{"ts": "2026-12-17T00:57:13.421+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "58fccc2b-09fc-4013-a45e-47498d12b935", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 248.1}
+{"ts": "2026-12-17T00:57:13.661+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8312dcc9-406d-4423-88ca-b5fac4ead9b2", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 239.4}
+{"ts": "2026-12-17T00:57:13.801+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "665bccca-c59b-475f-a41d-14111f1ef4e2", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 138.9}
+{"ts": "2026-12-17T00:57:13.927+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b77ae3ab-8a55-4173-ad3a-e786e3f76057", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 125.9}
+{"ts": "2026-12-17T00:57:14.134+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c188a0dc-fa1e-49b5-99d9-3f043f46a810", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 206.1}
+{"ts": "2026-12-17T00:57:14.268+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "178b3077-88da-4d54-8a5c-c42d056040de", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 133.2}
+{"ts": "2026-12-17T00:57:14.479+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e215190f-764b-4b9a-b358-e787b5553e4f", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 211.3}
+{"ts": "2026-12-17T00:57:14.620+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c167b3cd-948e-4d19-b422-9b91c86f99e2", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 140.3}
+{"ts": "2026-12-17T00:57:14.854+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a5b8ef8f-4680-46ae-aeeb-72b79df59531", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 233.0}
+{"ts": "2026-12-17T00:57:15.037+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f1433bce-f035-42ac-906a-670df53f6733", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 182.1}
+{"ts": "2026-12-17T00:57:15.212+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "920bfc74-e6f6-48c0-a517-5e67be560d93", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 175.2}
+{"ts": "2026-12-17T00:57:15.488+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "643a0d3d-58c3-4c00-907d-1808d2a75f50", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 274.6}
+{"ts": "2026-12-17T00:57:15.621+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "63962df4-7d7a-4cc1-8585-cb59a9ff6606", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 132.6}
+{"ts": "2026-12-17T00:57:15.855+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e6b07462-ebe4-46f7-a12c-ced78a032d8b", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 233.6}
+{"ts": "2026-12-17T00:57:15.974+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8f5de9ff-4b70-4112-9abc-dcd1394d5a34", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 118.3}
+{"ts": "2026-12-17T00:57:16.107+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "63120fc2-026d-4ff8-813a-46a4d3aa9bf8", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 132.6}
+{"ts": "2026-12-17T00:57:16.409+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1d80b6cc-6fda-4b0f-aa4f-31610d163d29", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 301.5}
+{
+  "tracker_import_large": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "file_bytes": 265668,
+    "register_rows": 5000,
+    "supply_rows": 1200,
+    "rahkaran_rows": 2000,
+    "entries": 8200,
+    "dry_run_seconds": 24.25,
+    "apply_seconds": 15.07,
+    "report_counts": {
+      "applied": 13200,
+      "codes_legacy": 5000,
+      "codes_registered": 5000,
+      "conflicts": 0,
+      "duplicate_register_codes": 0,
+      "error_row_count": 0,
+      "rahkaran_entries": 2000,
+      "register_entries": 5000,
+      "row_count": 8200,
+      "supply_entries": 1200
+    },
+    "die_counts_view": {
+      "n": 15.0,
+      "p50_ms": 175.8,
+      "p95_ms": 240.1,
+      "max_ms": 275.1
+    },
+    "budget_s": 300.0,
+    "budget_p95_ms": 5000.0
+  }
+}
+.{"ts": "2026-12-17T00:57:20.177+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "eba9e3ed-ce24-4cf6-84f8-4977dad64dc1", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 112.1}
+{"ts": "2026-12-17T00:57:20.218+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ab409995-899a-4c52-b3c6-e84da1bef1f8", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 40.2}
+{"ts": "2026-12-17T00:57:20.259+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e0a1dfb4-6d72-4051-963f-5ea7c407d18e", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 39.9}
+{"ts": "2026-12-17T00:57:20.305+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7b5b9a61-ac18-41b6-8e5a-7c0aec8a6ae4", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 44.5}
+{"ts": "2026-12-17T00:57:20.348+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e043133d-6030-4ea3-85b2-a83439b0f590", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 41.6}
+{"ts": "2026-12-17T00:57:20.394+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7b39c187-af88-4237-9964-09e88637e5d6", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 44.4}
+{"ts": "2026-12-17T00:57:20.441+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4d63982c-775f-4320-8ba1-8d17689c666b", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 45.2}
+{"ts": "2026-12-17T00:57:20.486+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "757203e9-b939-4f6a-bfac-77a4f08a1ffa", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 44.3}
+{"ts": "2026-12-17T00:57:20.535+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "000d1e82-7c0b-4e18-a264-4a806b564105", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 47.4}
+{"ts": "2026-12-17T00:57:20.584+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "60755d96-55d1-4480-8e73-46afe3fa3a5e", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 47.6}
+{"ts": "2026-12-17T00:57:20.630+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c16ea594-0313-46aa-a593-77e8ccd607c0", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 44.3}
+{"ts": "2026-12-17T00:57:20.675+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "546c5ae8-0c6a-4d7e-82d8-1cea0e9a3fed", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 43.5}
+{"ts": "2026-12-17T00:57:20.718+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e84d87bc-6e2a-456a-b84e-bb52f83fe290", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 41.3}
+{"ts": "2026-12-17T00:57:20.751+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ac539ef8-a5a8-423f-9108-a7344287bfad", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 32.7}
+{"ts": "2026-12-17T00:57:20.784+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "06feb3d6-f062-411f-b5c9-885253d7bf89", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 31.7}
+{"ts": "2026-12-17T00:57:20.814+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1440a477-c8ab-485e-9cfd-123705c1a0d7", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 29.2}
+{"ts": "2026-12-17T00:57:20.847+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e977a270-cf5d-44ea-8e4e-794ab26bd7a2", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 31.9}
+{"ts": "2026-12-17T00:57:20.876+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3b5a35ec-44c5-4d64-a4d4-b3a92f84e8c3", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 28.0}
+{"ts": "2026-12-17T00:57:20.901+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "be9df9f7-cd58-4cbc-97cc-61040d1e16c2", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 24.2}
+{"ts": "2026-12-17T00:57:20.929+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "279fcff1-1969-4352-9dee-a783e3a18624", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 27.3}
+{"ts": "2026-12-17T00:57:20.956+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fd7fec64-c3dc-487f-be2d-ab746dc20310", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 26.8}
+{"ts": "2026-12-17T00:57:20.983+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fee19e3e-7496-494b-8dda-59bc91d926fa", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 26.1}
+{"ts": "2026-12-17T00:57:21.010+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fd6584c6-19ce-44ff-84e9-7bae2ae73f5f", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 26.7}
+{"ts": "2026-12-17T00:57:21.040+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "520b11a1-67a6-48ee-9d5d-f5bd93c48d7c", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 29.2}
+{"ts": "2026-12-17T00:57:21.070+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "42c209c3-c268-4948-a7df-5c662eba1e88", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 30.3}
+{"ts": "2026-12-17T00:57:21.102+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "640d21bd-a61c-49fb-b315-482e5641edfc", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 31.5}
+{"ts": "2026-12-17T00:57:21.136+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0487a1eb-ddac-4a6c-91fb-ff7a38247342", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 33.5}
+{"ts": "2026-12-17T00:57:21.170+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c71bb0ab-6c4d-4a48-97c0-182d29253bb0", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 32.7}
+{"ts": "2026-12-17T00:57:21.204+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "173aa2da-09ab-4601-9bb0-38f79a405b23", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 33.4}
+{"ts": "2026-12-17T00:57:21.241+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "08261ed5-b3d5-46de-81de-96668c52b651", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 36.8}
+{"ts": "2026-12-17T00:57:21.279+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b75b9f66-65b3-4466-9514-65b184a17445", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 37.6}
+{"ts": "2026-12-17T00:57:21.315+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "57732395-5d66-4b9c-ac27-2712e603c2cf", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 34.6}
+{"ts": "2026-12-17T00:57:21.345+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bfc789fe-be28-43d0-a7de-3a0c615dbe63", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 29.7}
+{"ts": "2026-12-17T00:57:21.459+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b73a3d75-0f8d-4c3e-bf72-1e0f3a7beb9b", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 113.7}
+{"ts": "2026-12-17T00:57:21.664+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8d1e82dd-cc3d-42fc-afce-c6fe8f68159e", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 204.5}
+{"ts": "2026-12-17T00:57:21.747+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b594eb28-b6dc-4bb7-be6c-84a918b2da2f", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 82.8}
+{"ts": "2026-12-17T00:57:21.876+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f4b44ba4-b1ba-4ed4-a657-4e0111c4c3ae", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 127.8}
+{"ts": "2026-12-17T00:57:22.000+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d993ad13-6174-404a-913b-a6a885e38fe8", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 122.8}
+{"ts": "2026-12-17T00:57:22.245+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "75003054-9660-4e33-80c7-b90c0003106c", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 244.4}
+{"ts": "2026-12-17T00:57:22.358+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a75a9dc2-f86f-47d9-a640-5e124a6e1591", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 112.9}
+{"ts": "2026-12-17T00:57:22.474+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9934f83b-51e1-4cae-9378-4c6e7c5fd7ae", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 114.7}
+{"ts": "2026-12-17T00:57:22.591+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d838d148-1484-429d-bb24-60f0f728a0fb", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 116.6}
+{"ts": "2026-12-17T00:57:22.836+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0cb675f4-be9b-4ccf-98fa-3ad62f64ca25", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 244.2}
+{"ts": "2026-12-17T00:57:22.922+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "283a2d73-f2e4-4517-abc0-cbcb0b367ce8", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 84.5}
+{"ts": "2026-12-17T00:57:22.998+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "14a9c0f2-ab78-4696-90c4-848eb236dead", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 75.5}
+{"ts": "2026-12-17T00:57:23.112+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8958dd61-4f93-4606-b68d-a48df94b32ce", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 113.8}
+{"ts": "2026-12-17T00:57:23.375+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4d9619e7-e8eb-4509-adb0-b41182905a3e", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 262.5}
+{"ts": "2026-12-17T00:57:23.493+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d2399b70-6660-4bda-9087-009fbe4328b4", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 116.8}
+{"ts": "2026-12-17T00:57:23.612+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "43e55161-57ce-41b6-ab62-1930af8787cb", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/die-candidates/a8b8e0d6-8c19-4a4e-9435-df9e43fcad2c/similar-dies", "status": 200, "duration_ms": 117.6}
+{"ts": "2026-12-17T00:57:23.657+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0e209228-0e48-412f-90fe-fec666778ab7", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 44.3}
+{"ts": "2026-12-17T00:57:23.697+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b3f6e3cc-6f55-4218-bb47-a4f3571f3f02", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 39.3}
+{"ts": "2026-12-17T00:57:23.737+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1d5be26f-cb2a-49b0-a789-513361be2e23", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 40.1}
+{"ts": "2026-12-17T00:57:23.777+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "01ed22ac-7a64-4809-b0d3-36c787a5ca57", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 38.7}
+{"ts": "2026-12-17T00:57:23.816+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1850e88d-ff41-4307-bb21-1cb9af64ec6d", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 38.5}
+{"ts": "2026-12-17T00:57:23.856+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "834954f5-9ccf-428b-a73c-22f2bd07cd6e", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 39.6}
+{"ts": "2026-12-17T00:57:23.895+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6e613c4a-36fd-467c-83a1-c41eae6780cc", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 38.0}
+{"ts": "2026-12-17T00:57:23.934+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a62161f5-2a57-4d2a-b124-d09bd3760e5d", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 39.3}
+{"ts": "2026-12-17T00:57:23.974+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e92d260f-ece9-4d26-bfd2-88a6466af78a", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 38.9}
+{"ts": "2026-12-17T00:57:24.009+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fdb4b101-c70d-48e5-8cf2-d8013a94e4b4", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 34.0}
+{"ts": "2026-12-17T00:57:24.045+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "26b8c7e5-1f2f-4ffc-ba52-740c6b251c9c", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 36.0}
+{"ts": "2026-12-17T00:57:24.083+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "19d17e54-aa69-48c4-8cda-88f081e6ea06", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 37.5}
+{"ts": "2026-12-17T00:57:24.119+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2fb0e1e2-56a9-4e5b-809e-99f64c21705f", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 34.9}
+{"ts": "2026-12-17T00:57:24.155+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8111ced7-4127-47f6-b728-905ffb882a7d", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 35.2}
+{"ts": "2026-12-17T00:57:24.189+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "891a21fe-49c9-4333-8588-7f1766aac28c", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 33.4}
+{"ts": "2026-12-17T00:57:24.224+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "77f9be18-1b66-4915-9fd5-3556f753bf94", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies/counts", "status": 200, "duration_ms": 34.8}
+{"ts": "2026-12-17T00:57:24.264+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "78de92c2-c306-4e99-b62c-069ed107689a", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 39.4}
+{"ts": "2026-12-17T00:57:24.306+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "43f03861-c518-46b9-8987-5d43ca3d36e4", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 40.9}
+{"ts": "2026-12-17T00:57:24.354+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6eeb8fd9-dd3f-4167-bd13-bd265060922e", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 46.0}
+{"ts": "2026-12-17T00:57:24.402+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8093a4df-42d8-40d9-b521-2dbb896bed01", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 47.1}
+{"ts": "2026-12-17T00:57:24.451+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6bb2656b-1f79-464e-8c78-c1b20e3090cc", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 47.6}
+{"ts": "2026-12-17T00:57:24.489+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7cffca32-141a-460c-b36a-2e6147ef89b2", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/dies", "status": 200, "duration_ms": 36.8}
+{
+  "die_list_search_similar": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "dies": 5000,
+    "same_name_dies": 20,
+    "page_size": 100,
+    "results": {
+      "die_list": {
+        "n": 15.0,
+        "p50_ms": 44.9,
+        "p95_ms": 48.7,
+        "max_ms": 49.1,
+        "five_pages_ms": 227.7
+      },
+      "die_search": {
+        "n": 15.0,
+        "p50_ms": 30.8,
+        "p95_ms": 37.4,
+        "max_ms": 38.3
+      },
+      "similar_dies_scan": {
+        "n": 15.0,
+        "p50_ms": 117.6,
+        "p95_ms": 245.2,
+        "max_ms": 263.4
+      },
+      "die_counts": {
+        "n": 15.0,
+        "p50_ms": 38.7,
+        "p95_ms": 40.2,
+        "max_ms": 40.8
+      }
+    },
+    "budget_list_p95_ms": 5000.0,
+    "budget_scan_p95_ms": 5000.0
+  }
+}
+.{"ts": "2026-12-17T00:57:31.329+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "791dd9a9-ff3e-40ae-9ea4-d7d27c3cc49a", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 38.7}
+{"ts": "2026-12-17T00:57:31.365+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0c2d6731-9a98-452c-9f82-560e0e80b423", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 34.7}
+{"ts": "2026-12-17T00:57:31.402+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fe85332e-1afb-46ad-915f-08048f4be0d6", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 35.1}
+{"ts": "2026-12-17T00:57:31.439+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3695f65b-ced6-48f0-9e80-873dc10cc9f3", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 36.2}
+{"ts": "2026-12-17T00:57:31.476+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "aa0835b9-1192-4256-8e22-4dc1881dc58c", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 35.2}
+{"ts": "2026-12-17T00:57:31.516+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c7139c7f-d6b5-4863-a444-f14078cc14f2", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 37.9}
+{"ts": "2026-12-17T00:57:31.546+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "44f3be5d-b99a-4396-aa43-e3c24c9a247d", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 29.1}
+{"ts": "2026-12-17T00:57:31.577+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fe7d0eb3-6478-4bc9-ba1d-03a48e62ce88", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 29.3}
+{"ts": "2026-12-17T00:57:31.612+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6d50d850-c19b-4df3-aff0-41fe3e9055c2", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 33.6}
+{"ts": "2026-12-17T00:57:31.649+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "245efe79-8508-4ae2-bb7f-a39d3ece6011", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 35.8}
+{"ts": "2026-12-17T00:57:31.688+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "83af12c4-ec89-4e03-a6ff-2bfb73e83cf7", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 37.9}
+{"ts": "2026-12-17T00:57:31.725+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d91850bd-ba60-46ac-9eb8-3da8efb4b69b", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 35.8}
+{"ts": "2026-12-17T00:57:31.767+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e318c3ed-464e-4f2e-b4b6-12fb3db893c3", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 39.4}
+{"ts": "2026-12-17T00:57:31.809+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f800e35b-424c-4f93-bebf-a718f19c360e", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 40.4}
+{"ts": "2026-12-17T00:57:31.852+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "79c76615-6b79-450c-ab93-4c2c3a3f4591", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 41.1}
+{"ts": "2026-12-17T00:57:31.892+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b60fe598-75d2-4635-9213-f9448e75e7b6", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 38.6}
+{"ts": "2026-12-17T00:57:31.938+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8c917979-b476-4321-a9c6-52f538a2e885", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 43.6}
+{"ts": "2026-12-17T00:57:31.977+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1a8dafe1-96f9-4cbb-ba33-b3712f2a0973", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 37.5}
+{"ts": "2026-12-17T00:57:32.020+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2bdf0d5f-7703-4cce-8715-c9a0ba26a393", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 41.6}
+{"ts": "2026-12-17T00:57:32.063+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2fdefedf-9490-4678-879d-b50a191beee5", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 41.8}
+{"ts": "2026-12-17T00:57:32.109+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fda5d86a-1510-490e-91ef-eb1f3d903c25", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 44.2}
+{"ts": "2026-12-17T00:57:32.155+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "cf723916-e4cb-4954-8ee1-ce4a67d24872", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 44.9}
+{"ts": "2026-12-17T00:57:32.205+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "eb9d7ac0-05ea-4a27-9328-5f83c99b397e", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 48.2}
+{"ts": "2026-12-17T00:57:32.251+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e30fc09b-eeee-444b-a2f1-6786b5142dd5", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 44.3}
+{"ts": "2026-12-17T00:57:32.299+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "de7b9072-1d40-40c7-8dbf-4e777b058f0f", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 46.6}
+{"ts": "2026-12-17T00:57:32.347+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d91a4510-0cd2-447f-9b44-65896e50e08b", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 45.9}
+{"ts": "2026-12-17T00:57:32.393+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "01bd4153-cb1e-4073-8976-0daf5760c83c", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 45.2}
+{"ts": "2026-12-17T00:57:32.441+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "11e06a6e-d24b-45d2-bb8a-2ddbbc3966cf", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 45.4}
+{"ts": "2026-12-17T00:57:32.486+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "49a8e1cc-c2ce-4638-8bd5-e2015a8c2312", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 43.4}
+{"ts": "2026-12-17T00:57:32.532+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b4da4ea8-c8d2-4114-bcff-bdb5704f6aed", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 44.4}
+{"ts": "2026-12-17T00:57:32.578+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "42a4ff83-add2-49bc-9865-3457fd83bd54", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 44.0}
+{"ts": "2026-12-17T00:57:32.622+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c830a804-a1fc-479e-aef7-280bcb56af53", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches", "status": 200, "duration_ms": 42.8}
+{"ts": "2026-12-17T00:57:32.872+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7bb70dfb-5481-4ac2-883d-2e1537d3bf0e", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 248.3}
+{"ts": "2026-12-17T00:57:33.096+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "19d2da66-5f16-4270-9f74-e160a187682d", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 222.2}
+{"ts": "2026-12-17T00:57:33.316+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "570ec7ba-9c9a-4c34-a89f-d5661f9f891c", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 219.1}
+{"ts": "2026-12-17T00:57:33.531+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3cfd6aba-e7cd-4e73-a010-9c827449b0e9", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 213.1}
+{"ts": "2026-12-17T00:57:33.786+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "21c751c5-5def-4af4-8430-c8eec6b989c3", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 253.7}
+{"ts": "2026-12-17T00:57:34.025+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2d71ee80-bc97-4d5d-94f5-fc561aa05a63", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 236.9}
+{"ts": "2026-12-17T00:57:34.272+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5cf3b8c7-bfa3-4032-b2c1-83825b2cd168", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 245.6}
+{"ts": "2026-12-17T00:57:34.522+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "be18865d-0f41-4381-9f75-7ed236deda22", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 248.0}
+{"ts": "2026-12-17T00:57:34.735+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6008b8e5-98d6-4ac3-8f70-727a9396296f", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 210.6}
+{"ts": "2026-12-17T00:57:34.963+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "720af33f-01dc-4239-8390-0827ed862c82", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 226.9}
+{"ts": "2026-12-17T00:57:35.204+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "51f4251a-0b74-4c35-9065-47b640538255", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 239.2}
+{"ts": "2026-12-17T00:57:35.451+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "edd4dbb4-78f1-4366-ad4e-fcf42f52c843", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 245.0}
+{"ts": "2026-12-17T00:57:35.705+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1137d38b-f26e-4d23-bcfc-66e4d61ac6c0", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 252.4}
+{"ts": "2026-12-17T00:57:35.953+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "afbfba5b-f546-414f-b492-03ee5e8cd7f2", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 245.5}
+{"ts": "2026-12-17T00:57:36.190+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "35192785-9124-4f3e-80b0-313520172015", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 235.1}
+{"ts": "2026-12-17T00:57:36.428+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ce87d491-a9d2-43fc-9e9e-b88b856dd592", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliche-conflicts", "status": 200, "duration_ms": 235.9}
+{"ts": "2026-12-17T00:57:36.469+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5198a69d-cb97-4973-88bb-cf10361b2ed4", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 39.4}
+{"ts": "2026-12-17T00:57:36.508+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9cf780e8-2572-463c-8f41-b6ef631374bb", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 38.1}
+{"ts": "2026-12-17T00:57:36.545+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6eb88127-a088-4ad1-9ca1-d827793eb1c1", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 36.6}
+{"ts": "2026-12-17T00:57:36.583+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e32fdbb2-a576-4f27-9e35-fb6a8c719c23", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 37.8}
+{"ts": "2026-12-17T00:57:36.620+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b6cce898-011e-4439-a3fe-ea2f2ba8209e", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 36.7}
+{"ts": "2026-12-17T00:57:36.659+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "13b0a930-1ba4-4097-bb24-bb681a966ae7", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 37.6}
+{"ts": "2026-12-17T00:57:36.697+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6417e844-e34f-40cf-86a6-a49daf61a86f", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 37.4}
+{"ts": "2026-12-17T00:57:36.736+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5ec09277-cbde-4aa3-b4a6-ad3d70499c98", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 38.3}
+{"ts": "2026-12-17T00:57:36.779+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "df3bfc03-0ccf-47d7-ba19-373f9511a991", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 42.8}
+{"ts": "2026-12-17T00:57:36.820+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d77c9672-84e4-4956-bc8c-428388e7f39f", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 40.7}
+{"ts": "2026-12-17T00:57:36.861+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "adc440d2-610e-4aa8-b56f-1c8be72a4e7f", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 39.8}
+{"ts": "2026-12-17T00:57:36.906+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c50977ca-2b07-42da-9f15-93e2b84b8063", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 44.8}
+{"ts": "2026-12-17T00:57:36.951+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "cfa14e9e-7150-42b7-a452-767129f4b3c2", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 44.5}
+{"ts": "2026-12-17T00:57:36.994+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c48ff892-0a20-4c41-9c74-7b3da5728b15", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 41.8}
+{"ts": "2026-12-17T00:57:37.041+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "604cf309-6621-41c3-b14b-0396188d51b3", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 46.1}
+{"ts": "2026-12-17T00:57:37.086+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3abd714a-7565-4098-8153-4cfad3a15a4e", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 44.3}
+{"ts": "2026-12-17T00:57:37.130+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5031119b-413c-41c8-a532-bc5e37f01aeb", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/cliches/counts", "status": 200, "duration_ms": 43.2}
+{
+  "cliche_import_list_conflicts": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "rows": 3000,
+    "conflicts": 120,
+    "import_seconds": 6.42,
+    "results": {
+      "cliche_list": {
+        "n": 15.0,
+        "p50_ms": 37.5,
+        "p95_ms": 42.2,
+        "max_ms": 43.0
+      },
+      "cliche_search": {
+        "n": 15.0,
+        "p50_ms": 45.9,
+        "p95_ms": 48.2,
+        "max_ms": 49.8
+      },
+      "cliche_conflicts": {
+        "n": 15.0,
+        "p50_ms": 238.7,
+        "p95_ms": 254.4,
+        "max_ms": 255.7
+      },
+      "cliche_counts": {
+        "n": 15.0,
+        "p50_ms": 40.4,
+        "p95_ms": 45.5,
+        "max_ms": 46.7
+      }
+    },
+    "budget_s": 300.0,
+    "budget_p95_ms": 5000.0
+  }
+}
+.{
+  "dxf_extraction_throughput": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "runs": 20,
+    "groups_per_drawing": 25,
+    "drawing_bytes": 26704,
+    "candidates": 500,
+    "seconds": 2.07,
+    "runs_per_s": 9.68,
+    "candidates_per_s": 241.9,
+    "min_runs_per_s": 0.2
+  }
+}
+.{
+  "outbox_dispatcher_drain": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "events": 2000,
+    "projection_consumer_events": 1000,
+    "unsubscribed_events": 1000,
+    "seconds": 9.03,
+    "events_per_s": 221.4,
+    "min_events_per_s": 50.0
+  }
+}
+.
+5 passed in 207.86s (0:03:27)
+{
+  "tracker_import_large": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "file_bytes": 265668,
+    "register_rows": 5000,
+    "supply_rows": 1200,
+    "rahkaran_rows": 2000,
+    "entries": 8200,
+    "dry_run_seconds": 24.25,
+    "apply_seconds": 15.07,
+    "report_counts": {
+      "applied": 13200,
+      "codes_legacy": 5000,
+      "codes_registered": 5000,
+      "conflicts": 0,
+      "duplicate_register_codes": 0,
+      "error_row_count": 0,
+      "rahkaran_entries": 2000,
+      "register_entries": 5000,
+      "row_count": 8200,
+      "supply_entries": 1200
+    },
+    "die_counts_view": {
+      "n": 15.0,
+      "p50_ms": 175.8,
+      "p95_ms": 240.1,
+      "max_ms": 275.1
+    },
+    "budget_s": 300.0,
+    "budget_p95_ms": 5000.0
+  },
+  "die_list_search_similar": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "dies": 5000,
+    "same_name_dies": 20,
+    "page_size": 100,
+    "results": {
+      "die_list": {
+        "n": 15.0,
+        "p50_ms": 44.9,
+        "p95_ms": 48.7,
+        "max_ms": 49.1,
+        "five_pages_ms": 227.7
+      },
+      "die_search": {
+        "n": 15.0,
+        "p50_ms": 30.8,
+        "p95_ms": 37.4,
+        "max_ms": 38.3
+      },
+      "similar_dies_scan": {
+        "n": 15.0,
+        "p50_ms": 117.6,
+        "p95_ms": 245.2,
+        "max_ms": 263.4
+      },
+      "die_counts": {
+        "n": 15.0,
+        "p50_ms": 38.7,
+        "p95_ms": 40.2,
+        "max_ms": 40.8
+      }
+    },
+    "budget_list_p95_ms": 5000.0,
+    "budget_scan_p95_ms": 5000.0
+  },
+  "cliche_import_list_conflicts": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "rows": 3000,
+    "conflicts": 120,
+    "import_seconds": 6.42,
+    "results": {
+      "cliche_list": {
+        "n": 15.0,
+        "p50_ms": 37.5,
+        "p95_ms": 42.2,
+        "max_ms": 43.0
+      },
+      "cliche_search": {
+        "n": 15.0,
+        "p50_ms": 45.9,
+        "p95_ms": 48.2,
+        "max_ms": 49.8
+      },
+      "cliche_conflicts": {
+        "n": 15.0,
+        "p50_ms": 238.7,
+        "p95_ms": 254.4,
+        "max_ms": 255.7
+      },
+      "cliche_counts": {
+        "n": 15.0,
+        "p50_ms": 40.4,
+        "p95_ms": 45.5,
+        "max_ms": 46.7
+      }
+    },
+    "budget_s": 300.0,
+    "budget_p95_ms": 5000.0
+  },
+  "dxf_extraction_throughput": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "runs": 20,
+    "groups_per_drawing": 25,
+    "drawing_bytes": 26704,
+    "candidates": 500,
+    "seconds": 2.07,
+    "runs_per_s": 9.68,
+    "candidates_per_s": 241.9,
+    "min_runs_per_s": 0.2
+  },
+  "outbox_dispatcher_drain": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "events": 2000,
+    "projection_consumer_events": 1000,
+    "unsubscribed_events": 1000,
+    "seconds": 9.03,
+    "events_per_s": 221.4,
+    "min_events_per_s": 50.0
+  }
+}# exit code: 0

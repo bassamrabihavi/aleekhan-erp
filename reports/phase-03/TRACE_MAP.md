@@ -20,7 +20,7 @@ Counts are copied from the cited logs; nothing is estimated. Test paths are unde
 ## Evidence sets
 - **C7** = full local CI on `e0db294` (03.7), `bash tools/ci_local.sh`, machine cloud-vm, PostgreSQL 16: `reports/phase-03/step-7/logs/`. `summary.md`: 13/13 PASS; tree ids of backend, frontend, tools, ops, docs equal `e0db294` (reviewer checked).
 - **C6** = the same on `86bce2e` (03.6): `reports/phase-03/step-6/logs/`, 13/13 PASS.
-- **C8** = full local CI on `519913d` (03.8): `reports/phase-03/step-8/logs/ci/`. Result: `<<CI_RESULT summary>>`.
+- **C8** = full local CI on `519913d` (03.8): `reports/phase-03/step-8/logs/ci/`. Result: `13/13 stages PASS`.
 - **C7-shots** = `reports/phase-03/step-7/screenshots/` (179 PNG; 44 of them PHASE_03 = 11 sets × 4 widths).
 - **F5** = fidelity run on `40db586`: `reports/phase-03/step-5/fidelity/BASELINE.md`, `step-5/logs/orchestrator/fidelity.log`.
 - **Gn** = private golden runs on work-windows (counts only): `step-3/logs/orchestrator/pytest_golden_phase03.log` (also 03.4, 03.5 re-runs).
@@ -44,7 +44,7 @@ Counts are copied from the cited logs; nothing is estimated. Test paths are unde
 | ops | `12_ops.log` | PASS: roles 129/129; drill PASS; rehearsal failures 0 |
 | artifacts | `13_artifacts.log` | PASS |
 
-C8 on `519913d`: `<<CI_RESULT per-stage table>>`.
+C8 on `519913d`: `lint, type, tools, unit (2340 passed, 7 skipped), migration, contract (18), authz (2461), frontend (116/116), e2e (40 + 1), perf, security, ops (roles 130/130), artifacts: all PASS`.
 
 ## 1. Phase sections (PHASE_03.md)
 | # | Requirement | Implementing files | Tests | Evidence | Review | Status |
@@ -107,7 +107,7 @@ All reviewer verdicts are advisory until DEC-036 is approved.
 | G7 | No mandatory test FAIL / unexplained SKIP | 7 skips with reasons (private golden ×5 without `ALEEKHAN_PRIVATE_DIR`, clamd, Planning golden file) | DONE, but the private golden must still run (G2) |
 | G8 | Migrations reversible or approved compensation | round trips; rehearsal E/F; refusals by design | DONE (**EMPLOYER** acknowledges) |
 | G9 | Permission matrix approved | v3.0 (DEC-062) + amendments 2026-12-08, 2026-12-15 (v3.1); v3.2 rests on DEC-073 (a) **PROVISIONAL** | PARTIAL: **EMPLOYER** confirms DEC-073 |
-| G10 | CI report linked to the commit | C7 tree ids = e0db294; C8 on 519913d `<<CI_RESULT tree ids match>>`; GitHub CI PG 17 pending (REV-0363) | PARTIAL until C8 and the GitHub link |
+| G10 | CI report linked to the commit | C7 tree ids = e0db294; C8 on 5cf5daa (code = 519913d) `tree ids match (backend, frontend, tools, ops, docs, .github = 5cf5daa)`; GitHub CI PG 17 pending (REV-0363) | PARTIAL until C8 and the GitHub link |
 | G11 | Real, non-demo UI | every page on the real API; later-phase blocks «در دست ساخت» without numbers; synthetic data labelled | DONE |
 | G12 | Whole scope traceable | this file | DONE |
 | G13 | Employer and auditor acceptance; checklist signed | sign-off rows blank on purpose | **EMPLOYER** |
@@ -158,7 +158,7 @@ No rule-admin page (DEC-071 b PROVISIONAL), no browser tracker/cliche upload (DE
 | Migration IDs | 0030–0038 (`docs/db/ERD.md` §8.1; rows 0035–0038 added in 03.8) |
 | Updated ERD / OpenAPI | `docs/db/ERD.md` §8; `docs/api/openapi-draft.yaml` 0.10.0-draft; `docs/api/API_RUNTIME.md` §15–17 |
 | Diff | `git diff ddeea3a 519913d` (source: 141 files under backend/frontend) |
-| tests.xml / logs | C6/C7 `pytest-*.xml`, per-step `pytest_full.xml`; C8 `<<CI_RESULT xml>>` |
+| tests.xml / logs | C6/C7 `pytest-*.xml`, per-step `pytest_full.xml`; C8 `step-8/logs/ci/pytest-*.xml` |
 | Security artifacts | C7 `secret_scan.json`, `pip_audit_runtime.json`, SBOMs; `docs/security/PHASE_03_SECURITY_CHECKLIST.md` |
 | UI screenshots | C7-shots; F5 shots |
 | Recorded conflicts | `docs/discovery/PHASE_03_DISCOVERY.md` C-77..C-103; private import counts in G3 (12 cliche conflicts) |

@@ -31,38 +31,38 @@
    "log_path": "reports/phase-03/step-8/logs/rc371_roles_check.json"
   },
   {
-   "command": "tools/ci_local.sh (13 stages) on 519913d <<CI_RESULT summary>>",
-   "outcome": "<<CI_RESULT outcome>>",
+   "command": "tools/ci_local.sh (13 stages) on 5cf5daa (code = 519913d) 13/13 stages PASS",
+   "outcome": "PASS",
    "log_path": "reports/phase-03/step-8/logs/ci/summary.md"
   },
   {
-   "command": "pytest unit+integration <<CI_RESULT unit>>",
-   "outcome": "<<CI_RESULT outcome>>",
+   "command": "pytest unit+integration 2340 passed, 7 skipped",
+   "outcome": "PASS",
    "log_path": "reports/phase-03/step-8/logs/ci/04_unit.log"
   },
   {
-   "command": "migration roundtrip <<CI_RESULT migration>>",
-   "outcome": "<<CI_RESULT outcome>>",
+   "command": "migration roundtrip PASS",
+   "outcome": "PASS",
    "log_path": "reports/phase-03/step-8/logs/ci/05_migration.log"
   },
   {
-   "command": "authz suite <<CI_RESULT authz>>",
-   "outcome": "<<CI_RESULT outcome>>",
+   "command": "authz suite 2461 passed",
+   "outcome": "PASS",
    "log_path": "reports/phase-03/step-8/logs/ci/07_authz.log"
   },
   {
-   "command": "E2E <<CI_RESULT e2e>>",
-   "outcome": "<<CI_RESULT outcome>>",
+   "command": "E2E 40 passed + backend-down 1 passed",
+   "outcome": "PASS",
    "log_path": "reports/phase-03/step-8/logs/ci/09_e2e.log"
   },
   {
-   "command": "secret scan, pip-audit, npm audit <<CI_RESULT security>>",
-   "outcome": "<<CI_RESULT outcome>>",
+   "command": "secret scan, pip-audit, npm audit PASS (secret scan 308 commits: 0 findings; pip-audit runtime 0; npm audit 0)",
+   "outcome": "PASS",
    "log_path": "reports/phase-03/step-8/logs/ci/11_security.log"
   },
   {
-   "command": "roles, backup drill, rollback rehearsal A-F <<CI_RESULT ops>>",
-   "outcome": "<<CI_RESULT outcome>>",
+   "command": "roles, backup drill, rollback rehearsal A-F PASS (roles 130/130, drill PASS, rehearsal 0 failures)",
+   "outcome": "PASS",
    "log_path": "reports/phase-03/step-8/logs/ci/12_ops.log"
   }
  ],

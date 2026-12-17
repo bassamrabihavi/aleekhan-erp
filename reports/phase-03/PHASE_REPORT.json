@@ -80,8 +80,8 @@
    "log_path": "reports/phase-03/step-8/logs/rc371_roles_check.json"
   },
   {
-   "command": "03.8 tools/ci_local.sh 13 stages on 519913d <<CI_RESULT summary>>",
-   "outcome": "<<CI_RESULT outcome>>",
+   "command": "03.8 tools/ci_local.sh 13 stages on 5cf5daa (code = 519913d) 13/13 stages PASS",
+   "outcome": "PASS",
    "log_path": "reports/phase-03/step-8/logs/ci/summary.md"
   },
   {
