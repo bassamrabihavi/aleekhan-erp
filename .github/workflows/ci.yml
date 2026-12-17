@@ -35,7 +35,7 @@ jobs:
   pipeline:
     name: lint, type, tests, migration, contracts, authz, frontend, e2e, perf, security, ops, artifacts
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     services:
       postgres:
         image: postgres:17
@@ -89,7 +89,7 @@ jobs:
       - name: Python venv (exact pins)
         run: |
           python -m venv .venv
-          .venv/bin/python -m pip install --quiet -r backend/requirements-dev.txt
+          .venv/bin/python -m pip install --quiet -r backend/requirements-dev.txt -c backend/requirements.lock
           .venv/bin/python -m pip freeze > "$RUNNER_TEMP/pip-freeze.txt"
 
       - name: "[1] lint (ruff check + format)"

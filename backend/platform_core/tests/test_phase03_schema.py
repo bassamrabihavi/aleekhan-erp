@@ -274,9 +274,11 @@ def test_matrix_v30_seed_equals_section_9_of_the_matrix_document_cell_by_cell() 
         grants = set(RolePermission.objects.filter(permission=p).values_list("role__code", "grant_mode"))
         assert grants == {(code, "SCOPE") for code in holders}, action
     roles = {r.code: r for r in Role.objects.filter(code__in=list(V30_COLUMNS.values()))}
-    v31 = {"engineering_officer", "engineering_approver"}  # 0036, DEC-062 amendment 2026-12-15 (section 10)
+    # 0036, DEC-062 amendment 2026-12-15 (section 10): both engineering roles 3.1; 0038, DEC-073 PROVISIONAL
+    # (section 11): engineering_approver 3.2
+    later = {"engineering_officer": "3.1", "engineering_approver": "3.2"}
     assert {c: (r.status, r.matrix_version) for c, r in roles.items()} == {
-        c: ("ACTIVE", "3.1" if c in v31 else "3.0") for c in V30_COLUMNS.values()
+        c: ("ACTIVE", later.get(c, "3.0")) for c in V30_COLUMNS.values()
     }
     new = [roles[c] for c in V30.ROLES]
     assert {(r.kind, r.decision_id) for r in new} == {("BUSINESS", "DEC-062")}
@@ -303,10 +305,13 @@ def test_dec062_answers_and_dec029_flags() -> None:
 
 def test_dec062_amendment_engineering_roles_read_documents_and_products_only() -> None:
     """Matrix v3.1 (0036, DEC-062 amendment 2026-12-15): engineering_officer and engineering_approver
-    hold ``platform.document.read`` (S2 cap) and ``identity.product.read``; outside section 9 nothing else."""
+    hold ``platform.document.read`` (S2 cap) and ``identity.product.read``; outside section 9 nothing else but
+    the matrix v3.2 re-queue cell of engineering_approver (0038, DEC-073 PROVISIONAL, section 11)."""
     doc = _matrix_v30_doc()
-    extra = {("platform.document.read", "SCOPE", "S2"), ("identity.product.read", "SCOPE", "")}
+    reads = {("platform.document.read", "SCOPE", "S2"), ("identity.product.read", "SCOPE", "")}
+    v32 = {"engineering_approver": {("engineering.extraction_run.retry", "SCOPE", "")}}
     for code in ("engineering_officer", "engineering_approver"):
+        extra = reads | v32.get(code, set())
         held = set(
             RolePermission.objects.filter(role__code=code).values_list(
                 "permission_id", "grant_mode", "max_sensitivity"
@@ -315,7 +320,7 @@ def test_dec062_amendment_engineering_roles_read_documents_and_products_only() -
         section9 = {(a, "SCOPE", "") for a, (_flags, holders) in doc.items() if code in holders}
         assert held == section9 | extra, code
         outside = {a for a, _m, _c in held if a not in V30.PERMISSIONS}
-        assert outside == {"platform.document.read", "identity.product.read"}, code
+        assert outside == {a for a, _m, _c in extra}, code
         assert (
             not Permission.objects.filter(action__in=outside)
             .exclude(mfa_step_up=False, business_approval=False, maker_checker=False)

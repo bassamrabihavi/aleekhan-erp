@@ -29,6 +29,19 @@ Exposed in ``GET /admin/health`` (``integration``) and in ``outbox_snapshot`` (r
 * :func:`event_families` - undelivered / dead-letter counts per event family (``identity``, ``commercial``,
   ``platform.integration``, ...), every family of the event catalogue listed (zero when idle), so the PHASE_02
   events are visible next to the PHASE_00/01 ones.
+
+03.7 (PHASE_03 Security & Ops), command output only again (``/admin/health`` is unchanged; its generic job
+counts already include the ``dxf_extraction`` job runs):
+
+* :func:`dxf_extraction_health` - the queue of the DXF extraction runner (``manage.py run_dxf_extractions``,
+  job type ``dxf_extraction``): queued / running counts, RUNNING runs older than the runner lease (a crashed
+  runner; the next pass fails them ``RUN_STALE``), the age of the oldest queued run, failures of the last 24 h
+  and FAILED runs an approver may still re-queue (DEC-073 (a) PROVISIONAL, attempt < 3, not re-queued yet).
+  Reasons ``DXF_RUN_STALE`` / ``DXF_QUEUE_BACKLOG`` (``warn``) in ``outbox_status`` and ``job_status``. A
+  failed run is a normal outcome (unreadable file, hash mismatch) and is counted, not alarmed.
+* The PHASE_03 events (``engineering``, ``toolroom``, ``supply``) are families of :func:`event_families`; a
+  dead letter of the tool location projection consumer (REV-0337) raises ``DEAD_LETTER_PRESENT`` (critical)
+  and an open compensation record (``integration.compensation_open``) like every other consumer.
 """
 
 from __future__ import annotations
@@ -219,6 +232,77 @@ def _ts(v: datetime | None) -> str | None:
     return v.isoformat() if v is not None else None
 
 
+# ------------------------------------------------------------------------------- DXF extraction jobs (03.7)
+# TECHNICAL DEFAULT (03.7): a QUEUED run waiting longer than this = the runner timer is not running / not
+# keeping up (same window as the outbox due backlog). Ops confirm on staging.
+DXF_QUEUE_BACKLOG_WARN: Final = timedelta(minutes=15)
+
+
+@dataclass(frozen=True)
+class DxfExtractionHealth:
+    queued: int
+    running: int
+    stale_running: int
+    failed_24h: int
+    awaiting_retry: int
+    oldest_queued_age_seconds: int | None
+    oldest_running_age_seconds: int | None
+    last_succeeded_at: datetime | None
+    lease_seconds: int
+    backlog_warn_seconds: int
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "queued": self.queued,
+            "running": self.running,
+            "stale_running": self.stale_running,
+            "failed_24h": self.failed_24h,
+            "awaiting_retry": self.awaiting_retry,
+            "oldest_queued_age_seconds": self.oldest_queued_age_seconds,
+            "oldest_running_age_seconds": self.oldest_running_age_seconds,
+            "last_succeeded_at": _ts(self.last_succeeded_at),
+            "lease_seconds": self.lease_seconds,
+            "backlog_warn_seconds": self.backlog_warn_seconds,
+        }
+
+
+def dxf_extraction_health(*, using: str = "default", now: datetime | None = None) -> DxfExtractionHealth:
+    """Counts and ages only (plain SELECTs; no artifact, file name, hash or text)."""
+    from platform_core.engineering.dxf_jobs import RUNNER_POLICY
+    from platform_core.engineering.models import MAX_EXTRACTION_ATTEMPTS, DxfExtractionRun, RunState
+
+    now = now if now is not None else db_now(using)
+    runs = DxfExtractionRun.objects.using(using)
+    queued = runs.filter(state=RunState.QUEUED).aggregate(n=Count("id"), oldest=Min("created_at"))
+    running = runs.filter(state=RunState.RUNNING).aggregate(n=Count("id"), oldest=Min("started_at"))
+    retried = runs.filter(retry_of__isnull=False).values("retry_of_id")
+    return DxfExtractionHealth(
+        queued=queued["n"],
+        running=running["n"],
+        stale_running=runs.filter(state=RunState.RUNNING, started_at__lt=now - RUNNER_POLICY.lease).count(),
+        failed_24h=runs.filter(state=RunState.FAILED, finished_at__gte=now - timedelta(hours=24)).count(),
+        awaiting_retry=runs.filter(state=RunState.FAILED, attempt_no__lt=MAX_EXTRACTION_ATTEMPTS)
+        .exclude(pk__in=retried)
+        .count(),
+        oldest_queued_age_seconds=_age(now, queued["oldest"]),
+        oldest_running_age_seconds=_age(now, running["oldest"]),
+        last_succeeded_at=runs.filter(state=RunState.SUCCEEDED).aggregate(t=Max("finished_at"))["t"],
+        lease_seconds=int(RUNNER_POLICY.lease.total_seconds()),
+        backlog_warn_seconds=int(DXF_QUEUE_BACKLOG_WARN.total_seconds()),
+    )
+
+
+def dxf_extraction_verdict(h: DxfExtractionHealth) -> list[str]:
+    """Reasons ``DXF_RUN_STALE`` (a RUNNING run older than the lease) and ``DXF_QUEUE_BACKLOG`` (the oldest
+    QUEUED run waits longer than :data:`DXF_QUEUE_BACKLOG_WARN`); both ``warn``."""
+    reasons: list[str] = []
+    if h.stale_running:
+        reasons.append("DXF_RUN_STALE")
+    if h.oldest_queued_age_seconds is not None and h.oldest_queued_age_seconds > h.backlog_warn_seconds:
+        reasons.append("DXF_QUEUE_BACKLOG")
+    return reasons
+
+
 # ------------------------------------------------------------------------------- housekeeping jobs (01.7)
 # TECHNICAL DEFAULT (01.7): a housekeeping job type without a SUCCEEDED run in this window is "overdue". The
 # intended schedule is daily (docs/ops/JOB_MONITORING.md); 26 h leaves 2 h slack. Ops confirm on staging.
@@ -326,6 +410,7 @@ class OutboxSnapshot:
     integration: IntegrationHealth | None = None
     imports: list[SourceImportHealth] = field(default_factory=list)
     families: dict[str, dict[str, int]] = field(default_factory=dict)
+    dxf_extraction: DxfExtractionHealth | None = None
 
     def as_dict(self) -> dict[str, Any]:
         def ts(v: datetime | None) -> str | None:
@@ -349,6 +434,7 @@ class OutboxSnapshot:
             "integration": self.integration.as_dict() if self.integration is not None else None,
             "imports": [i.as_dict() for i in self.imports],
             "event_families": {k: dict(v) for k, v in self.families.items()},
+            "dxf_extraction": self.dxf_extraction.as_dict() if self.dxf_extraction is not None else None,
         }
 
 
@@ -391,6 +477,8 @@ def outbox_snapshot(
         reasons.append("ORDERING_BLOCKED")
     imports = import_health(using=using)
     reasons.extend(import_verdict(imports))
+    dxf = dxf_extraction_health(using=using, now=now)
+    reasons.extend(dxf_extraction_verdict(dxf))
     verdict = "critical" if dead else ("warn" if reasons else "ok")
     return OutboxSnapshot(
         checked_at=now,
@@ -410,4 +498,5 @@ def outbox_snapshot(
         integration=health,
         imports=imports,
         families=event_families(using=using),
+        dxf_extraction=dxf,
     )

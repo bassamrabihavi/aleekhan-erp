@@ -1,0 +1,116 @@
+{
+ "phase": "PHASE_03",
+ "step": "03.7",
+ "commit_sha": "e0db294",
+ "status": "COMPLETE",
+ "scope": [
+  "PHASE_03 security checklist (sign-off blank for Gate)",
+  "privacy/permission test 20 roles x 112 operations + MFA 43 cases",
+  "PII/redaction test",
+  "perf_phase03",
+  "DXF queue health monitoring",
+  "backup drill + rollback rehearsal E/F",
+  "REV-0324 roles_check PHASE_03",
+  "REV-0362 0038 reverse test",
+  "jobs lock fix (least privilege)",
+  "CI timeout 120 min"
+ ],
+ "changes": [
+  "e0db294 03.7 security & ops",
+  "report commit: CI timeout-minutes 45 -> 120"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "ruff",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-7/logs/01_lint.log"
+  },
+  {
+   "command": "mypy strict",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-7/logs/02_type.log"
+  },
+  {
+   "command": "tools tests",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-7/logs/03_tools.log"
+  },
+  {
+   "command": "pytest unit/integration 2340 passed, 7 skipped",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-7/logs/04_unit.log"
+  },
+  {
+   "command": "migration round-trip, makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-7/logs/05_migration.log"
+  },
+  {
+   "command": "API contract 18 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-7/logs/06_contract.log"
+  },
+  {
+   "command": "authorization 2461 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-7/logs/07_authz.log"
+  },
+  {
+   "command": "frontend vitest 116/116, lint, typecheck, build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-7/logs/08_frontend.log"
+  },
+  {
+   "command": "E2E 40 passed + backend-down 1",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-7/logs/09_e2e.log"
+  },
+  {
+   "command": "perf PHASE_00..03 incl. perf_phase03.json",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-7/logs/10_perf.log"
+  },
+  {
+   "command": "security: secret scan full history 303 commits, lock, pip-audit runtime, npm audit",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-7/logs/11_security.log"
+  },
+  {
+   "command": "ops: roles_check 129/129, drill, rehearsal A-F",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-7/logs/12_ops.log"
+  },
+  {
+   "command": "artifacts SBOM + hashes",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-7/logs/13_artifacts.log"
+  }
+ ],
+ "security_evidence": [
+  "secret scan 0 findings over full history (303 commits)",
+  "pip-audit runtime 0 vulnerabilities; npm audit 0",
+  "permission walk 20 roles x 112 operations; MFA 26 operations",
+  "PII scan of all tables/logs/stdout",
+  "roles_check 129/129 under least-privilege app role"
+ ],
+ "decisions": [
+  "DEC-069..073 PROVISIONAL (DEC-068 default) listed in checklist",
+  "open: retry requires MFA? (recommend no)"
+ ],
+ "risks": [
+  "DXF parser in-process, no OS sandbox (accepted risk, follow-up)",
+  "no scheduler shipped",
+  "private golden evidence REV-0361 needs Aio-Prog",
+  "jobs/service.py PHASE_01 module fix",
+  "PG16/substitute Chromium on cloud-vm; GitHub CI PG17 to be linked",
+  "REV-0322 open"
+ ],
+ "evidence_paths": [
+  "reports/phase-03/step-7/logs/",
+  "reports/phase-03/step-7/screenshots/",
+  "docs/security/PHASE_03_SECURITY_CHECKLIST.md"
+ ],
+ "rollback": "revert e0db294 and the report commit; no migrations",
+ "review_request": "PASS"
+}

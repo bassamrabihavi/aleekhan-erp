@@ -121,13 +121,16 @@ stage_e2e() {
 }
 stage_perf() {
   need_pg || return $?
-  # PHASE_00 smoke + PHASE_01 perf (01.7) + PHASE_02 perf (02.7), each with its own numbers file
+  # PHASE_00 smoke + PHASE_01 perf (01.7) + PHASE_02 perf (02.7) + PHASE_03 perf (03.7), each with its own
+  # numbers file
   (cd backend && ALEEKHAN_PERF_OUT="$OUT/perf.json" "$PYTHON" -m pytest -q -m perf platform_core/tests/test_perf_smoke.py \
     && cat "$OUT/perf.json" \
     && ALEEKHAN_PERF_OUT="$OUT/perf_phase01.json" "$PYTHON" -m pytest -q -m perf platform_core/tests/test_perf_phase01.py \
     && cat "$OUT/perf_phase01.json" \
     && ALEEKHAN_PERF_OUT="$OUT/perf_phase02.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase02.py \
-    && { [ ! -f "$OUT/perf_phase02.json" ] || cat "$OUT/perf_phase02.json"; })
+    && { [ ! -f "$OUT/perf_phase02.json" ] || cat "$OUT/perf_phase02.json"; } \
+    && ALEEKHAN_PERF_OUT="$OUT/perf_phase03.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase03.py \
+    && { [ ! -f "$OUT/perf_phase03.json" ] || cat "$OUT/perf_phase03.json"; })
 }
 stage_security() {
   local rc=0
@@ -261,6 +264,10 @@ for s in "${STAGES[@]}"; do
   echo "# exit code: $rc" | tee -a "$log"
   # REV-0103: junit xml is written by pytest directly (not through the log filter): redact host/account names
   "$PYTHON" tools/redact_paths.py --in-place "$OUT"/*.xml >/dev/null 2>&1 || true
+  # REV-0373: files that stage scripts write themselves into sub-folders (rollback/*.log, drill/*.json, ...) never
+  # passed the log filter: redact them in place too
+  find "$OUT" -mindepth 2 -type f \( -name '*.log' -o -name '*.json' -o -name '*.err' -o -name '*.txt' \) \
+    -exec "$PYTHON" tools/redact_paths.py --in-place {} + >/dev/null 2>&1 || true
   secs=$(( $(date +%s) - start ))
   case "$rc" in
     0) result=PASS ;;

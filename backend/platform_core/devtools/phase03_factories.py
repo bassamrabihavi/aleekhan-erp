@@ -36,6 +36,7 @@ from platform_core.engineering.models import (
 )
 from platform_core.identity.models import Permission, Role, RolePermission, User
 from platform_core.integration.models import IntegrationSource
+from platform_core.jobs.models import JobDefinition
 from platform_core.product_identity.models import StyleRevision
 from platform_core.toolroom.models import ToolroomLocation
 
@@ -53,7 +54,8 @@ def _n() -> str:
 
 # ----------------------------------------------------------------------------------------- catalogue
 def ensure_phase03_catalogue() -> None:
-    """After a transactional flush: the 0032 sources and the 0033 matrix v3.0 rows (same frozen values)."""
+    """After a transactional flush: the 0032 sources, the 0033 / 0036 / 0038 matrix rows and the 0037 job type
+    (same frozen values)."""
     seed = import_module("platform_core.migrations.0032_phase03_seed_sources")
     for row in seed.SOURCES:
         IntegrationSource.objects.get_or_create(
@@ -63,6 +65,44 @@ def ensure_phase03_catalogue() -> None:
     if not Permission.objects.filter(action__in=list(v30.PERMISSIONS)).exists():
         _ensure_matrix_v30(v30)
     _ensure_matrix_v31()
+    _ensure_matrix_v32()
+    # 0037: the job type of the DXF extraction runner (a flush removes it like every seeded row)
+    v37 = import_module("platform_core.migrations.0037_phase03_integration")
+    JobDefinition.objects.get_or_create(
+        job_type=v37.JOB_TYPE, defaults={"name_fa": v37.JOB_NAME_FA, "cancellable": False, "protected": False}
+    )
+
+
+def _ensure_matrix_v32() -> None:
+    """The 0038 matrix v3.2 row (DEC-073 (a) PROVISIONAL, same frozen values): engineering_approver
+    re-queues a FAILED DXF extraction run."""
+    v32 = import_module("platform_core.migrations.0038_dec073_dxf_run_retry")
+    role = Role.objects.filter(code=v32.ROLE).first()
+    if role is None or Permission.objects.filter(action=v32.ACTION).exists():
+        return
+    Permission.objects.create(
+        action=v32.ACTION,
+        module="engineering",
+        description_fa=v32.DESCRIPTION_FA,
+        mfa_step_up=False,
+        business_approval=False,
+        maker_checker=False,
+        matrix_version=v32.MATRIX_VERSION,
+        decision_id=v32.DECISION,
+    )
+    with connection.cursor() as cur:  # test DB owner: same bypass as the migration for the ACTIVE role
+        cur.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER trg_role_permission_guard")
+        try:
+            RolePermission.objects.create(role=role, permission_id=v32.ACTION, grant_mode="SCOPE")
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        finally:
+            cur.execute("ALTER TABLE platform_role_permission ENABLE TRIGGER trg_role_permission_guard")
+        cur.execute("ALTER TABLE platform_role DISABLE TRIGGER trg_role_kind_guard")
+        try:
+            Role.objects.filter(pk=role.pk).update(matrix_version=v32.MATRIX_VERSION)
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        finally:
+            cur.execute("ALTER TABLE platform_role ENABLE TRIGGER trg_role_kind_guard")
 
 
 def _ensure_matrix_v31() -> None:

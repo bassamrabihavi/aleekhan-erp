@@ -180,6 +180,8 @@ def extraction_run(r: DxfExtractionRun) -> dict[str, Any]:
         ],
         "coverage_note": text_or_null(r.coverage_note),
         "error_code": text_or_null(r.error_code),
+        "attempt_no": r.attempt_no,
+        "retry_of_id": sid(r.retry_of_id),
         "requested_by": sid(r.created_by_id),
         "requested_at": utc_req(r.created_at),
         "started_at": utc(r.started_at),
@@ -421,7 +423,8 @@ def compatibility(c: DieCompatibility) -> dict[str, Any]:
 
 
 def die_code_rule(r: DieCodeRuleRevision) -> dict[str, Any]:
-    """Status and golden counts only: the prefix P and the type table stay on the server (DEC-008)."""
+    """Status, golden counts and the two people (DEC-071 two-person rule) only: the prefix P and the type
+    table stay on the server (DEC-008)."""
     return {
         "die_code_rule_id": str(r.pk),
         "revision_no": r.revision_no,
@@ -429,7 +432,13 @@ def die_code_rule(r: DieCodeRuleRevision) -> dict[str, Any]:
         "decision_id": r.decision_id,
         "golden_total": r.golden_total,
         "golden_matched": r.golden_matched,
+        "golden_skipped": r.golden_skipped,
+        "golden_formula_rows": r.golden_formula_rows,
+        "golden_invalid_code_rows": r.golden_invalid_code_rows,
+        "golden_batch_id": sid(r.golden_batch_id),
         "golden_checked_at": utc(r.golden_checked_at),
+        "created_by": sid(r.created_by_id),
+        "activated_by": sid(r.activated_by_id),
         "activated_at": utc(r.activated_at),
         "retired_at": utc(r.retired_at),
         "row_version": r.row_version,

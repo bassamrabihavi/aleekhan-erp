@@ -27,6 +27,17 @@ VALIDATED) - so the drill proves the PHASE_02 tables, counters and the commit-ti
 restore (``ops/backup/drill_verify_phase02.py``). ``DRILL_SKIP_PHASE02=1`` leaves them out (the PHASE_01
 rollback rehearsal down to 0010).
 
+PHASE_03 / 03.7: also a labelled PHASE_03 row set (migrations 0030-0038), through the PHASE_03 engine and the
+server-side readers (synthetic workbooks / drawings from ``platform_core.devtools``, written to a temporary
+directory outside the repository and deleted at once): an APPLIED die-tracker import (register rows with row
+number + formula flag, supply log, LEGACY code registry), a cliche book import with one conflicting code
+(DISPUTED variants + one conflict), an ACTIVE die-code rule whose golden run read an APPLIED tracker batch
+(0037), two DXF extraction runs executed by the job runner (one SUCCEEDED with candidates, one FAILED) and the
+FAILED one re-queued as attempt 2 (DEC-073 (a), 0038) - so the drill proves the PHASE_03 tables, the attempt
+chain and the all-or-nothing publication survive dump and restore (``ops/backup/drill_verify_phase03.py``).
+``DRILL_SKIP_PHASE03=1`` leaves them out; ``DRILL_SKIP_PHASE03_RETRY=1`` leaves out only the attempt 2 (the
+rollback rehearsal of 0038, which is refused BY DESIGN once a second attempt exists).
+
 Usage: python ops/backup/drill_seed.py [N]   (N = number of audit/outbox pairs and staging rows, default 200)
 """
 
@@ -105,7 +116,11 @@ def main() -> int:
     )
     phase01 = seed_phase01()
     phase02 = 0 if os.environ.get("DRILL_SKIP_PHASE02", "") == "1" else seed_phase02()
-    print(f"drill_seed: seeded n={n} source={source.code} phase01_rows={phase01} phase02_rows={phase02}")
+    phase03 = 0 if os.environ.get("DRILL_SKIP_PHASE03", "") == "1" else seed_phase03()
+    print(
+        f"drill_seed: seeded n={n} source={source.code} phase01_rows={phase01} phase02_rows={phase02} "
+        f"phase03_runs={phase03}"
+    )
     return 0
 
 
@@ -254,6 +269,83 @@ def seed_phase02() -> int:
     except ValueError:
         pass  # recorded as batch_apply_failed; the batch stays VALIDATED (rollback)
     return Serial.objects.count()
+
+
+def seed_phase03() -> int:
+    """One labelled PHASE_03 row set (see the module docstring). Returns the number of extraction runs."""
+    import tempfile
+
+    from platform_core.devtools import phase03_factories as f3
+    from platform_core.devtools.phase02_engine import holder
+    from platform_core.devtools.phase02_factories import product_type
+    from platform_core.devtools.phase03_drawings import dxf_revision, loader_for, synthetic_drawing
+    from platform_core.devtools.phase03_workbooks import RegisterRow, sha, write_cliche_book, write_tracker
+    from platform_core.engineering import cliche_import, dxf, dxf_jobs, tracker_import
+    from platform_core.engineering.models import DxfExtractionRun
+
+    engo, enga, enga2 = (
+        holder("engineering_officer"),
+        holder("engineering_approver"),
+        holder("engineering_approver"),
+    )
+    with tempfile.TemporaryDirectory() as tmp:  # outside the repository; deleted at once
+        register = [
+            RegisterRow(
+                f"{p:04d}", f"تیغه ساختگی تمرین {p}-{s}", code=f"999991{p:04d}01{s:02d}", formula=s == 1
+            )
+            for p in (1, 2, 3)
+            for s in (1, 2)
+        ]
+        supply = [{"کد": "0001", "نوع محصول": "کفش", "تامین کننده": "تامین ساختگی", "وضعیت": "ok"}]
+        tracker = write_tracker(Path(tmp) / "drill-tracker.xlsx", register, supply=supply)
+        assert (
+            tracker_import.import_tracker_workbook(tracker, expected_sha256=sha(tracker)).status == "APPLIED"
+        )
+        book = write_cliche_book(
+            Path(tmp) / "drill-cliche.xlsx",
+            [
+                {
+                    "ردیف": 1,
+                    "برند": f"برند ساختگی ({LABEL})",
+                    "کد کلیشه": "SYN-DRILL-1",
+                    "طول cm": 10,
+                    "عرض cm": 5,
+                },
+                {
+                    "ردیف": 2,
+                    "برند": f"برند ساختگی ({LABEL})",
+                    "کد کلیشه": "SYN-DRILL-2",
+                    "طول cm": 10,
+                    "عرض cm": 5,
+                },
+                {
+                    "ردیف": 3,
+                    "برند": f"برند ساختگی ({LABEL})",
+                    "کد کلیشه": "SYN-DRILL-2",
+                    "طول cm": 12,
+                    "عرض cm": 5,
+                },
+            ],
+        )
+        assert cliche_import.import_cliche_workbook(book, expected_sha256=sha(book)).status == "APPLIED"
+        f3.activate_golden_rule(enga.caller, enga2.caller, product_type(), "07", tmp)
+    good, bad = synthetic_drawing(3), synthetic_drawing(1, seed=7)
+    for data, name in ((good, "drill-ok.dxf"), (bad, "drill-failing.dxf")):
+        art = dxf.register_dxf_artifact(
+            engo.caller,
+            document_revision_id=dxf_revision(engo.user, data, name=name).pk,
+            purpose="DIE",
+            loader=loader_for(data),
+        )[0]
+        dxf.start_extraction(engo.caller, art.pk)
+    # the runner reads the "good" bytes for both: the second run fails SOURCE_HASH_MISMATCH
+    # (nothing published)
+    stats = dxf_jobs.run_queued(loader=loader_for(good), sleep=lambda _s: None)
+    assert (stats.succeeded, stats.failed) == (1, 1), stats
+    if os.environ.get("DRILL_SKIP_PHASE03_RETRY", "") != "1":
+        failed = DxfExtractionRun.objects.get(state="FAILED")
+        dxf.retry_extraction(enga.caller, failed.pk, expected_version=failed.row_version)
+    return DxfExtractionRun.objects.count()
 
 
 if __name__ == "__main__":

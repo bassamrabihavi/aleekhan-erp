@@ -1,15 +1,15 @@
-# وضعیت پروژه عالیخان — ۲۴ آذر ۱۴۰۵
+# وضعیت پروژه عالیخان — ۲۶ آذر ۱۴۰۵
 
 > تاریخ‌ها برآورد برنامه‌ریزی‌اند، نه تعهد. با هر گام قبول‌شده، ضریب سرعت واقعی جایگزین فرض می‌شود.
 
 ## خلاصه
 
-- **فاز فعال:** PHASE_03 تیغه، کلیشه، مقر، لیویس و بسته فنی (فعال)
-- **گام جاری:** 03.6 Integration (در حال انجام)
-- **پیشرفت:** 29/120 گام قبول‌شده
+- **فاز فعال:** ندارد — قابل شروع: PHASE_04
+- **گام جاری:** —
+- **پیشرفت:** 32/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
-- **تصمیم P0 باز (کل پروژه):** 15
-- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۳۰ بهمن ۱۴۰۵ · مبنا **۲۸ اسفند ۱۴۰۵** · بدبینانه ۱۶ اردیبهشت ۱۴۰۶
+- **تصمیم P0 باز (کل پروژه):** 13
+- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۲۸ بهمن ۱۴۰۵ · مبنا **۲۴ اسفند ۱۴۰۵** · بدبینانه ۶ اردیبهشت ۱۴۰۶
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
 ## آماده تست
@@ -20,11 +20,9 @@
 
 | شناسه | اولویت | موضوع | مالک | وضعیت |
 |---|---|---|---|---|
-| DEC-069 | P0 | معنای «همه کدهای فرمولی» در اجرای طلایی قاعده کد تیغه (۱۰۴۹ معتبر، ۱۲ نامعتبر) | مهندسی | OPEN |
-| DEC-070 | P1 | نگاشت نوع محصول ردیاب به رقم T (برچسب نرمال‌شده یا جدول صریح) | مهندسی | OPEN |
-| DEC-071 | P0 | مسیر اجرای ایجاد/اجرای طلایی/فعال‌سازی قاعده کد در محیط واقعی | مهندسی | OPEN |
-| DEC-072 | P1 | بارگذاری مرورگری فایل ردیاب و کلیشه یا فقط کنسول | مهندسی | OPEN |
-| DEC-073 | P1 | امکان صف‌گذاری دوباره اجرای ناموفق استخراج DXF | مهندسی | OPEN |
+| DEC-010 | P0 | تأیید مسیر تفصیلی کفش/عملیات و وابستگی‌ها | مهندسی کفش | OPEN |
+| DEC-011 | P0 | نحوه نمونه‌برداری زمان، allowance/rating، review authority | مهندسی + تولید | OPEN |
+| DEC-031 | P1 | تکلیف ستون‌های چندگانه متریال و رنگ/خررجکار/پرت | مهندسی | PROPOSED |
 
 ## گراف وابستگی فازها
 
@@ -33,7 +31,7 @@ flowchart LR
   P00["00 · تثبیت قراردادهای مبنا و راه‌اندازی مخزن امن<br/>2w · پذیرفته‌شده"]:::ok
   P01["01 · هسته سازمانی، امنیت، اسناد و گردش کار<br/>3w · پذیرفته‌شده"]:::ok
   P02["02 · مشتری، محصول، استایل، ثبت سفارش و سریال<br/>3w · پذیرفته‌شده"]:::ok
-  P03["03 · تیغه، کلیشه، مقر، لیویس و بسته فنی<br/>4w · فعال"]:::act
+  P03["03 · تیغه، کلیشه، مقر، لیویس و بسته فنی<br/>4w · پذیرفته‌شده"]:::ok
   P04["04 · ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان<br/>4w · شروع‌نشده"]:::ns
   P05["05 · تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی<br/>4w · شروع‌نشده"]:::ns
   P06["06 · انبار مواد، راهکاران، تفکیک و GAP<br/>4w · شروع‌نشده"]:::ns
@@ -101,33 +99,33 @@ flowchart LR
 | PHASE_00 | تثبیت قراردادهای مبنا و راه‌اندازی مخزن امن | — | پذیرفته‌شده | 8/8 | 2 | ۱۴۰۵/۰۸/۱۲ | ۱۴۰۵/۰۸/۱۳ |
 | PHASE_01 | هسته سازمانی، امنیت، اسناد و گردش کار | 00 | پذیرفته‌شده | 8/8 | 3 | ۱۴۰۵/۰۸/۱۳ | ۱۴۰۵/۰۸/۲۰ |
 | PHASE_02 | مشتری، محصول، استایل، ثبت سفارش و سریال | 01 | پذیرفته‌شده | 8/8 | 3 | ۱۴۰۵/۰۸/۲۰ | ۱۴۰۵/۰۹/۱۲ |
-| PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | فعال | 5/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۳۰ |
-| PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۰۹/۳۰ | ۱۴۰۵/۱۰/۱۵ |
-| PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۵ | ۱۴۰۵/۱۰/۳۰ |
-| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۵ | ۱۴۰۵/۱۰/۳۰ |
-| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۳۰ | ۱۴۰۵/۱۱/۱۸ |
-| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۸ | ۱۴۰۵/۱۱/۲۹ |
-| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۱/۲۹ | ۱۴۰۵/۱۲/۰۶ |
-| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۰۶ | ۱۴۰۵/۱۲/۱۷ |
-| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۸ | ۱۴۰۵/۱۱/۲۹ |
-| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۱۷ | ۱۴۰۵/۱۲/۲۸ |
-| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۲۸ | ۱۴۰۶/۰۱/۱۴ |
-| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۶/۰۱/۱۴ | ۱۴۰۶/۰۱/۲۹ |
+| PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۶ |
+| PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۰۹/۲۶ | ۱۴۰۵/۱۰/۱۱ |
+| PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۱ | ۱۴۰۵/۱۰/۲۶ |
+| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۱ | ۱۴۰۵/۱۰/۲۶ |
+| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۲۶ | ۱۴۰۵/۱۱/۱۴ |
+| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۴ | ۱۴۰۵/۱۱/۲۵ |
+| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۱/۲۵ | ۱۴۰۵/۱۲/۰۲ |
+| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۰۲ | ۱۴۰۵/۱۲/۱۳ |
+| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۴ | ۱۴۰۵/۱۱/۲۵ |
+| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۱۳ | ۱۴۰۵/۱۲/۲۴ |
+| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۲۴ | ۱۴۰۶/۰۱/۱۰ |
+| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۶/۰۱/۱۰ | ۱۴۰۶/۰۱/۲۵ |
 
 ## آخرین رویدادها
 
-- `2026-12-15T16:47:13+00:00` decision_added id=DEC-073 status=OPEN
-- `2026-12-15T16:47:13+00:00` decision_added id=DEC-072 status=OPEN
-- `2026-12-15T16:47:12+00:00` decision_added id=DEC-071 status=OPEN
-- `2026-12-15T16:47:12+00:00` decision_added id=DEC-070 status=OPEN
-- `2026-12-15T16:47:12+00:00` decision_added id=DEC-069 status=OPEN
-- `2026-12-15T14:51:15+00:00` decision id=DEC-068 status=APPROVED by=بسام ربیهاوی note=2h no-answer default: orchestrator applies its own recommendation as PROVISIONAL; work continues 24h
-- `2026-12-15T14:51:15+00:00` decision_added id=DEC-068 status=PROPOSED
-- `2026-12-15T14:50:14+00:00` step phase=PHASE_03 step=03.6 state=IN_PROGRESS note=work-windows
-- `2026-12-15T12:53:47+00:00` step phase=PHASE_03 step=03.5 state=PASS note=advisory until DEC-036; R2 PASS, REV-0347/0348 P3 -> UIP-006/007
-- `2026-12-15T12:40:06+00:00` step phase=PHASE_03 step=03.5 state=IN_REVIEW note=rework R1: REV-0344/0345/0346; evidence 9da5eb5 commit=40db586
-- `2026-12-15T10:40:50+00:00` step phase=PHASE_03 step=03.5 state=IN_PROGRESS
-- `2026-12-15T10:40:43+00:00` step phase=PHASE_03 step=03.5 state=REWORK
-- `2026-12-15T09:22:45+00:00` step phase=PHASE_03 step=03.5 state=IN_REVIEW commit=ee80e99
-- `2026-12-08T14:29:14+00:00` step phase=PHASE_03 step=03.5 state=IN_PROGRESS
-- `2026-12-08T14:29:06+00:00` step phase=PHASE_03 step=03.4 state=PASS
+- `2026-12-17T04:47:04+00:00` gate phase=PHASE_03 verdict=ACCEPTED by=بسام ربیهاوی note=Employer in chat 2026-12-17 04:46 UTC («Gate فاز ۳ پذیرفته است انجام بده»). Accepted with open follow-ups to run on Aio-Prog: REV-0361 private golden run, REV-0382 Edge fidelity re-measure pages 10/12 @390, reconcile Aio-Prog unpushed work after e9479bd; checklist signature rows (employer + auditor) still blank
+- `2026-12-17T04:45:17+00:00` decision id=DEC-073 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) engineering_approver may re-queue a FAILED DXF run (audited, max 3 attempts), without fresh MFA
+- `2026-12-17T04:45:17+00:00` decision id=DEC-072 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) tracker/cliche import console-only; page 11 button disabled with reason
+- `2026-12-17T04:45:16+00:00` decision id=DEC-071 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (b) MFA-protected API for engineering_approver (creator != activator), no new page in the pilot
+- `2026-12-17T04:45:16+00:00` decision id=DEC-070 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) tracker product type by normalised label; shared labels unmapped, activation refused
+- `2026-12-17T04:45:16+00:00` decision id=DEC-069 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) golden run checks the 1049 valid formula codes; 12 invalid rows stay as tracker_code_invalid conflicts
+- `2026-12-17T02:59:37+00:00` step phase=PHASE_03 step=03.8 state=PASS note=advisory reviewer PASS (DEC-036 open); REV-0381/0383/0384 fixed in report text; REV-0382 Gate precondition
+- `2026-12-17T02:59:37+00:00` gate_pending phase=PHASE_03
+- `2026-12-17T02:07:59+00:00` step phase=PHASE_03 step=03.8 state=IN_REVIEW commit=d04983b
+- `2026-12-16T23:41:12+00:00` step phase=PHASE_03 step=03.8 state=IN_PROGRESS
+- `2026-12-16T23:36:16+00:00` step phase=PHASE_03 step=03.7 state=PASS note=advisory reviewer PASS (DEC-036 open); REV-0371/0372 P2, REV-0373 P3 to 03.8
+- `2026-12-16T23:27:53+00:00` step phase=PHASE_03 step=03.7 state=IN_REVIEW commit=e0db294
+- `2026-12-16T19:50:12+00:00` step phase=PHASE_03 step=03.7 state=IN_PROGRESS
+- `2026-12-16T19:49:41+00:00` step phase=PHASE_03 step=03.6 state=PASS note=advisory reviewer PASS (DEC-036 open); employer confirmation by DEC-068 2h default if no objection; REV-0361..0364 open (P2/P3) for Gate
+- `2026-12-16T19:37:06+00:00` step phase=PHASE_03 step=03.6 state=IN_REVIEW commit=86bce2e

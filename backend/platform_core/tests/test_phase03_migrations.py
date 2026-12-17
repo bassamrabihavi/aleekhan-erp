@@ -1,4 +1,4 @@
-"""PHASE_03 / 03.2-03.5 migrations 0030-0036: reverse to 0029 (the reviewed PHASE_02 head) and forward again
+"""PHASE_03 / 03.2-03.6 migrations 0030-0038: reverse to 0029 (the reviewed PHASE_02 head) and forward again
 on
 the test database. Reverse leaves no PHASE_03 table, function, source, permission or role and puts the matrix
 back to v2.2 with the 0022 guard bodies; forward restores a schema identical to the one before (snapshot of
@@ -25,6 +25,7 @@ SEED32 = import_module("platform_core.migrations.0032_phase03_seed_sources")
 V30 = import_module("platform_core.migrations.0033_dec062_matrix_v30")
 V20 = import_module("platform_core.migrations.0022_dec057_matrix_v20")
 V31 = import_module("platform_core.migrations.0036_dec062_engineering_read_rights")
+V32 = import_module("platform_core.migrations.0038_dec073_dxf_run_retry")
 PHASE03_FUNCTIONS = ("engineering_%", "phase03_%", "toolroom_%", "supply_%", "commercial_artwork_%")
 OWNER_GUARDS = ("platform_role_permission_guard", "platform_role_kind_guard", "platform_permission_ba_guard")
 
@@ -126,7 +127,7 @@ def _function_source(name: str) -> str:
 
 def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix() -> None:
     leaf = _leaf()
-    assert leaf == (APP, "0037_phase03_integration")
+    assert leaf == (APP, "0038_dec073_dxf_run_retry")
     _drop_synthetic_new_kind_counters()
     schema_before, matrix_before = _snapshot(), _matrix()
     try:
@@ -252,14 +253,14 @@ def test_0036_adds_exactly_four_read_grants_and_reverses_cleanly() -> None:
     No write, approve, release or issue cell comes with it (before / after sets)."""
     leaf = _leaf()
     _drop_synthetic_new_kind_counters()
-    schema_before, grants_after = _snapshot(), _grants_with_cap()
+    schema_before, grants_leaf = _snapshot(), _grants_with_cap()
     roles = list(V31.ROLES)
     try:
         _migrate((APP, "0035_dec008_die_code_reissue"))
         grants_before = _grants_with_cap()
         assert _versions(roles) == dict.fromkeys(roles, "3.0")
-        _migrate(leaf)
-        assert grants_after == _grants_with_cap()
+        _migrate((APP, "0036_dec062_engineering_read_rights"))
+        grants_after = _grants_with_cap()
         added = grants_after - grants_before
         assert grants_before - grants_after == set()
         assert added == {
@@ -276,6 +277,61 @@ def test_0036_adds_exactly_four_read_grants_and_reverses_cleanly() -> None:
         assert len(flags) == 2
         assert all(a.endswith(".read") and not (mfa or ba or sod) for a, mfa, ba, sod in flags)
         assert _versions(roles) == dict.fromkeys(roles, "3.1")
+        _migrate(leaf)
+        assert _grants_with_cap() == grants_leaf
         assert _snapshot() == schema_before
+    finally:
+        _migrate(leaf)
+
+
+def _run_constraints() -> dict[str, str]:
+    return dict(
+        _rows(
+            "SELECT c.conname, pg_get_constraintdef(c.oid) FROM pg_constraint c JOIN pg_class t "
+            "ON t.oid = c.conrelid WHERE t.relname = 'engineering_dxf_extraction_run'"
+        )
+    )
+
+
+def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
+    """03.6 / DEC-073 (a) PROVISIONAL: attempt number + predecessor, the four-column input key, the attempt
+    guard and exactly one new grant (engineering_approver, no MFA / BA / SoD flag); reverse restores the
+    three-column key, drops the guard and the columns, removes the permission and puts the role back to
+    3.1."""
+    leaf = _leaf()
+    _drop_synthetic_new_kind_counters()
+    schema_before, matrix_before, grants_leaf = _snapshot(), _matrix(), _grants_with_cap()
+    cons = _run_constraints()
+    assert "attempt_no" in cons["uq_engineering_dxf_run_input"]
+    assert {"ck_engineering_dxf_run_attempt_range", "ck_engineering_dxf_run_attempt_chain"} <= set(cons)
+    assert "fk_engineering_dxf_extraction_run__retry_of_id" in cons
+    assert _versions([V32.ROLE]) == {V32.ROLE: "3.2"}
+    try:
+        _migrate((APP, "0037_phase03_integration"))
+        cons = _run_constraints()
+        assert "attempt_no" not in cons["uq_engineering_dxf_run_input"]
+        assert not {c for c in cons if "attempt" in c or "retry_of" in c}
+        cols = {
+            r[0]
+            for r in _rows(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_name = 'engineering_dxf_extraction_run'"
+            )
+        }
+        assert not cols & {"attempt_no", "retry_of_id"}
+        assert not _rows("SELECT 1 FROM pg_proc WHERE proname = 'engineering_dxf_run_attempt_guard'")
+        assert not _rows("SELECT 1 FROM platform_permission WHERE action = %s", [V32.ACTION])
+        assert grants_leaf - _grants_with_cap() == {(V32.ROLE, V32.ACTION, "SCOPE", "")}
+        assert _grants_with_cap() - grants_leaf == set()
+        assert _versions([V32.ROLE]) == {V32.ROLE: "3.1"}
+        _migrate(leaf)
+        assert _snapshot() == schema_before
+        assert _matrix() == matrix_before
+        flags = _rows(
+            "SELECT mfa_step_up, business_approval, maker_checker, matrix_version, decision_id "
+            "FROM platform_permission WHERE action = %s",
+            [V32.ACTION],
+        )
+        assert flags == [(False, False, False, "3.2", "DEC-073")]
     finally:
         _migrate(leaf)

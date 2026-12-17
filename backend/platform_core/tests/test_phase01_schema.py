@@ -271,13 +271,14 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
     # moved owner_admin, product_data_steward and management_viewer to 2.2; matrix v3.0 (0033, DEC-062) added
     # four BUSINESS roles at 3.0 and moved owner_admin, management_viewer, commercial_manager,
     # planning_officer and product_data_steward to 3.0; matrix v3.1 (0036, DEC-062 amendment 2026-12-15) moved
-    # engineering_officer and engineering_approver to 3.1 (document and product reads)
+    # engineering_officer and engineering_approver to 3.1 (document and product reads); matrix v3.2 (0038,
+    # DEC-073 PROVISIONAL) moved engineering_approver to 3.2 (re-queue of a FAILED DXF extraction run)
     changed = {c: r.matrix_version for c, r in roles.items() if r.matrix_version != "1.0"}
     assert changed == {
         **{code: "2.0" for code in PHASE02_ROLE_COLUMNS.values()},
         **{code: "3.0" for code in phase03_roles},
         "engineering_officer": "3.1",
-        "engineering_approver": "3.1",
+        "engineering_approver": "3.2",
         "planning_officer": "3.0",
         "owner_admin": "3.0",
         "management_viewer": "3.0",

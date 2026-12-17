@@ -1,0 +1,79 @@
+Operations to perform:
+  Target specific migration: 0036_dec062_engineering_read_rights, from platform_core
+Running migrations:
+  Rendering model states... DONE
+  Unapplying platform_core.0038_dec073_dxf_run_retry... OK
+  Unapplying platform_core.0037_phase03_integration...Traceback (most recent call last):
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/base/base.py", line 303, in _commit
+    return self.connection.commit()
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/connection.py", line 309, in commit
+    self.wait(self._commit_gen())
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/connection.py", line 495, in wait
+    return waiting.wait(
+           ^^^^^^^^^^^^^
+  File "psycopg_binary/_psycopg/waiting.pyx", line 255, in psycopg_binary._psycopg.wait_c
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/_connection_base.py", line 592, in _commit_gen
+    yield from self._exec_command(b"COMMIT")
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/_connection_base.py", line 487, in _exec_command
+    raise e.error_from_result(result, encoding=self.pgconn._encoding)
+psycopg.errors.ForeignKeyViolation: update or delete on table "platform_job_run" violates foreign key constraint "fk_engineering_dxf_extraction_run__job_run_id" on table "engineering_dxf_extraction_run"
+DETAIL:  Key (id)=(39c0066c-f573-41f8-843a-461f5a94dffb) is still referenced from table "engineering_dxf_extraction_run".
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "~/aleekhan-erp/backend/manage.py", line 16, in <module>
+    main()
+  File "~/aleekhan-erp/backend/manage.py", line 12, in main
+    execute_from_command_line(sys.argv)
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/core/management/__init__.py", line 442, in execute_from_command_line
+    utility.execute()
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/core/management/__init__.py", line 436, in execute
+    self.fetch_command(subcommand).run_from_argv(self.argv)
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/core/management/base.py", line 420, in run_from_argv
+    self.execute(*args, **cmd_options)
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/core/management/base.py", line 464, in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/core/management/base.py", line 111, in wrapper
+    res = handle_func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/core/management/commands/migrate.py", line 353, in handle
+    post_migrate_state = executor.migrate(
+                         ^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/migrations/executor.py", line 141, in migrate
+    state = self._migrate_all_backwards(plan, full_plan, fake=fake)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/migrations/executor.py", line 219, in _migrate_all_backwards
+    self.unapply_migration(states[migration], migration, fake=fake)
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/migrations/executor.py", line 279, in unapply_migration
+    with self.connection.schema_editor(
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/base/schema.py", line 171, in __exit__
+    self.atomic.__exit__(exc_type, exc_value, traceback)
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/transaction.py", line 263, in __exit__
+    connection.commit()
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/utils/asyncio.py", line 26, in inner
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/base/base.py", line 327, in commit
+    self._commit()
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/base/base.py", line 302, in _commit
+    with debug_transaction(self, "COMMIT"), self.wrap_database_errors:
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/base/base.py", line 303, in _commit
+    return self.connection.commit()
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/connection.py", line 309, in commit
+    self.wait(self._commit_gen())
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/connection.py", line 495, in wait
+    return waiting.wait(
+           ^^^^^^^^^^^^^
+  File "psycopg_binary/_psycopg/waiting.pyx", line 255, in psycopg_binary._psycopg.wait_c
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/_connection_base.py", line 592, in _commit_gen
+    yield from self._exec_command(b"COMMIT")
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/_connection_base.py", line 487, in _exec_command
+    raise e.error_from_result(result, encoding=self.pgconn._encoding)
+django.db.utils.IntegrityError: update or delete on table "platform_job_run" violates foreign key constraint "fk_engineering_dxf_extraction_run__job_run_id" on table "engineering_dxf_extraction_run"
+DETAIL:  Key (id)=(39c0066c-f573-41f8-843a-461f5a94dffb) is still referenced from table "engineering_dxf_extraction_run".

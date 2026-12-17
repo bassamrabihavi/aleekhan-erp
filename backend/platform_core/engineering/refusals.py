@@ -85,6 +85,11 @@ class Reason(StrEnum):
     # 03.6 (REV-0334): the golden run comes only from an APPLIED tracker batch of the rule's workbook hash
     GOLDEN_SOURCE_MISMATCH = "GOLDEN_SOURCE_MISMATCH"  # batch hash != rule source hash / no server golden run
     GOLDEN_BATCH_NOT_APPLIED = "GOLDEN_BATCH_NOT_APPLIED"  # not an APPLIED legacy_die_tracker_xlsx batch
+    # 03.6, DEC-073 (a) PROVISIONAL: re-queue of a FAILED DXF extraction run (new attempt, max 3)
+    RUN_NOT_FAILED = "RUN_NOT_FAILED"  # only a FAILED run is re-queued
+    RUN_ALREADY_RETRIED = "RUN_ALREADY_RETRIED"  # one re-queue per failed run (re-queue the newest)
+    EXTRACTION_ATTEMPTS_EXHAUSTED = "EXTRACTION_ATTEMPTS_EXHAUSTED"  # the failed run was the last attempt
+    RETRY_PARSER_CHANGED = "RETRY_PARSER_CHANGED"  # parser version changed: start a new run instead
     CLICHE_CODE_CONFLICT = "CLICHE_CODE_CONFLICT"  # DEC-009: a system code equal to an existing one
     CLICHE_DISPUTED = "CLICHE_DISPUTED"  # DEC-009: not usable until engineering resolves it
     CLICHE_CUSTOMER_NOT_APPROVED = (
@@ -175,6 +180,10 @@ _BY_CODE: dict[ErrorCode, tuple[Reason, ...]] = {
         Reason.RULE_HAS_NO_TYPE_SEGMENT,
         Reason.GOLDEN_SOURCE_MISMATCH,
         Reason.GOLDEN_BATCH_NOT_APPLIED,
+        Reason.RUN_NOT_FAILED,
+        Reason.RUN_ALREADY_RETRIED,
+        Reason.EXTRACTION_ATTEMPTS_EXHAUSTED,
+        Reason.RETRY_PARSER_CHANGED,
         Reason.CLICHE_CODE_CONFLICT,
         Reason.CLICHE_DISPUTED,
         Reason.CLICHE_CUSTOMER_NOT_APPROVED,

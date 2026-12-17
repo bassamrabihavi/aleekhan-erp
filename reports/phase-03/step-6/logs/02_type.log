@@ -1,0 +1,10 @@
+# stage type | 2026-12-16T18:01:45Z | machine cloud-vm | Linux
+# command (bash tools/ci_local.sh <out> type runs this function):
+#   stage_type () 
+#   { 
+#       ( cd backend && "$PYTHON" -m mypy --version && "$PYTHON" -m mypy . )
+#   }
+# ---- output
+mypy 2.3.1 (compiled: yes)
+Success: no issues found in 319 source files
+# exit code: 0

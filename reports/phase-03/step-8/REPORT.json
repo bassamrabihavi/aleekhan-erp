@@ -1,0 +1,97 @@
+{
+ "phase": "PHASE_03",
+ "step": "03.8",
+ "commit_sha": "519913d",
+ "status": "COMPLETE",
+ "scope": [
+  "PHASE_03 phase report over steps 03.1-03.8, Trace Map, Gate packet (Persian), UAT how-to (proposed T-005)",
+  "Pre-gate review fixes from the 03.7 review: REV-0371 (workflow _lock of=self + roles_check probe), REV-0372 (checklist evidence paths), REV-0373 (sub-folder log redaction)",
+  "ERD section 8.1 rows for migrations 0035-0038; CHANGELOG 03.2, 03.5 and 03.8 entries",
+  "Acceptance cases ENG-01..ENG-05; pages 7, 8, 9, 10, 11, 12, 13, 14, 17"
+ ],
+ "changes": [
+  "Step commits: 03.1 82d991b, 03.2 ab40ec3, 03.3 24746aa, 03.4 a93ae95, 03.5 40db586, 03.6 86bce2e, 03.7 e0db294, 03.8 519913d",
+  "backend/platform_core/workflow/instances.py (_lock: select_for_update(of=('self',)))",
+  "ops/db/roles_check.sh (workflow step completion + cancel as the app role)",
+  "docs/security/PHASE_03_SECURITY_CHECKLIST.md (evidence paths)",
+  "tools/ci_local.sh (redact stage sub-folder files); re-redacted reports/phase-03/step-6 and step-7 rollback logs",
+  "docs/db/ERD.md section 8.1 (0035-0038), CHANGELOG.md PHASE_03",
+  "reports/phase-03/PHASE_REPORT.md, PHASE_REPORT.json, TRACE_MAP.md, GATE_PACKET_FA.md, UAT_HOWTO_FA.md",
+  "d04983b fidelity re-measure (step-8/fidelity) + PHASE_00 system-status E2E request-id race fix (GitHub CI flake)"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "ops/db/roles_check.sh before the REV-0371 fix (129 passed, 1 failed: workflow probe)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-03/step-8/logs/rc371b_roles_check.json"
+  },
+  {
+   "command": "ops/db/roles_check.sh after the REV-0371 fix (130 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-8/logs/rc371_roles_check.json"
+  },
+  {
+   "command": "tools/ci_local.sh (13 stages) on 5cf5daa (code = 519913d) 13/13 stages PASS",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-8/logs/ci/summary.md"
+  },
+  {
+   "command": "pytest unit+integration 2340 passed, 7 skipped",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-8/logs/ci/04_unit.log"
+  },
+  {
+   "command": "migration roundtrip PASS",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-8/logs/ci/05_migration.log"
+  },
+  {
+   "command": "authz suite 2461 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-8/logs/ci/07_authz.log"
+  },
+  {
+   "command": "E2E 40 passed + backend-down 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-8/logs/ci/09_e2e.log"
+  },
+  {
+   "command": "secret scan, pip-audit, npm audit PASS (secret scan 308 commits: 0 findings; pip-audit runtime 0; npm audit 0)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-8/logs/ci/11_security.log"
+  },
+  {
+   "command": "roles, backup drill, rollback rehearsal A-F PASS (roles 130/130, drill PASS, rehearsal 0 failures)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-03/step-8/logs/ci/12_ops.log"
+  }
+ ],
+ "security_evidence": [
+  "REV-0371: workflow lifecycle runs under the least-privilege app role; probe fails before, passes after (roles_check 129/130 -> 130/130)",
+  "REV-0373: files in CI stage sub-folders redacted; no home path in reports/phase-03 evidence files",
+  "REV-0372: every evidence path of the PHASE_03 security checklist resolves; sign-off rows blank for employer and auditor",
+  "no real data used in 03.8; handoff/ and control/ untouched by the report work"
+ ],
+ "decisions": [
+  "DEC-069 (a), DEC-070 (a), DEC-071 (b), DEC-072 (a), DEC-073 (a) PROVISIONAL (DEC-068 default) listed for employer confirmation at the Gate",
+  "open question for the employer: does the DXF retry need fresh MFA (recommendation: no)"
+ ],
+ "risks": [
+  "Gate preconditions open: REV-0361 private golden on Aio-Prog, REV-0363 GitHub CI PG 17 link, REV-0364 merge PR 1 + reconcile Aio-Prog after e9479bd",
+  "Gate G1 partial: no engineering-approved expected DXF candidate list for the private samples (counts 4 / 92 / 24)",
+  "re-measured on 5cf5daa (Linux Chromium): page 08 @390 still 90.0% (UIP-005, DEC-061 exception); pages 10 and 12 @390 = 94.8% (structure sub-score only; were 95.9%/95.4% on Edge at 40db586; code unchanged) — Gate precondition REV-0382: official re-measure in Edge on Aio-Prog or employer exception",
+  "REV-0322: DECISION_LOG has the employer answer of 2026-12-08, reviews still list it open",
+  "API_RUNTIME refers to an API docs page for DEC-071 operations that is not served",
+  "evidence on cloud-vm: PostgreSQL 16 and a substitute Chromium build"
+ ],
+ "evidence_paths": [
+  "reports/phase-03/PHASE_REPORT.md",
+  "reports/phase-03/TRACE_MAP.md",
+  "reports/phase-03/GATE_PACKET_FA.md",
+  "reports/phase-03/UAT_HOWTO_FA.md",
+  "reports/phase-03/step-8/logs/"
+ ],
+ "rollback": "git revert 519913d and the report/docs commit; no migration in 03.8",
+ "review_request": "PASS"
+}

@@ -1,0 +1,4 @@
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+  Applying platform_core.0038_dec073_dxf_run_retry... OK

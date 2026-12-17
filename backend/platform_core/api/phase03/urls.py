@@ -19,6 +19,7 @@ urlpatterns: list[URLPattern] = [
     path(f"{ENG}/dxf-artifacts/{U('dxf_artifact_id')}/reject", E.RejectDxfArtifactView.as_view()),
     path(f"{ENG}/dxf-artifacts/{U('dxf_artifact_id')}/extraction-runs", E.ExtractionRunsView.as_view()),
     path(f"{ENG}/extraction-runs/{U('extraction_run_id')}", E.ExtractionRunView.as_view()),
+    path(f"{ENG}/extraction-runs/{U('extraction_run_id')}/retry", E.RetryExtractionRunView.as_view()),
     path(f"{ENG}/die-candidates", E.DieCandidatesView.as_view()),
     path(f"{ENG}/die-candidates/{U('die_candidate_id')}", E.DieCandidateView.as_view()),
     path(f"{ENG}/die-candidates/{U('die_candidate_id')}/similar-dies", E.SimilarDiesView.as_view()),
@@ -62,6 +63,11 @@ urlpatterns: list[URLPattern] = [
     path(f"{ENG}/die-codes/{U('die_code_id')}/cancel", E.CancelDieCodeView.as_view()),
     path(f"{ENG}/die-codes/{U('die_code_id')}/reissue", E.ReissueDieCodeView.as_view()),
     path(f"{ENG}/die-code-rules", E.DieCodeRulesView.as_view()),
+    path(f"{ENG}/die-code-rules/{U('die_code_rule_id')}", E.DieCodeRuleView.as_view()),
+    path(
+        f"{ENG}/die-code-rules/{U('die_code_rule_id')}/golden-run", E.RecordDieCodeRuleGoldenRunView.as_view()
+    ),
+    path(f"{ENG}/die-code-rules/{U('die_code_rule_id')}/activate", E.ActivateDieCodeRuleView.as_view()),
     # pages 11, 12: cliches, artwork (C-88), conflicts (DEC-009)
     path(f"{ENG}/cliches", E.ClichesView.as_view()),
     path(f"{ENG}/cliches/counts", E.ClicheCountsView.as_view()),

@@ -29,6 +29,9 @@ Extraction run (``engineering_dxf_extraction_run``)::
                                       the artifact; candidates are written only in the final transaction of a
                                       SUCCEEDED run (T12); FAILED keeps a stable error code and publishes
                                       nothing
+    retry      FAILED -> new QUEUED run   engineering.extraction_run.retry (engineering_approver; DEC-073 (a)
+                                      PROVISIONAL): attempt + 1 (max 3), ``retry_of`` = the failed run, which
+                                      stays FAILED; one re-queue per failed run; same parser version only
 
 The parser (``dxf_parse``) never proposes or issues an ERP / die code (ENG-02); a candidate becomes a die
 only by
@@ -57,6 +60,7 @@ from . import dxf_parse, machines
 from .common import authorize, check_version, edge, lock, reason_text, record, via_role
 from .models import (
     APPROVABLE_PURPOSES,
+    MAX_EXTRACTION_ATTEMPTS,
     DieCandidate,
     DxfArtifact,
     DxfArtifactStatus,
@@ -72,6 +76,7 @@ from .refusals import Reason, refuse
 READ: Final = "engineering.dxf.read"
 IMPORT: Final = "engineering.dxf.import"
 APPROVE: Final = "engineering.dxf.approve"
+RETRY: Final = "engineering.extraction_run.retry"  # DEC-073 (a) PROVISIONAL, matrix v3.2
 DXF_UPLOAD_TYPE: Final = "dxf"
 ART: Final = "engineering.dxf_artifact"
 RUN: Final = "engineering.extraction_run"
@@ -311,6 +316,7 @@ def _run_view(r: DxfExtractionRun) -> dict[str, Any]:
         "entity_count": r.entity_count,
         "candidate_count": r.candidate_count,
         "error_code": r.error_code,
+        "attempt_no": r.attempt_no,
     }
 
 
@@ -359,9 +365,11 @@ def start_extraction(
     out: list[tuple[DxfExtractionRun, bool]] = []
     with unit_of_work_or_nothing(caller.context(request_id)) as uow:
         a = lock(DxfArtifact, artifact_id)
-        existing = DxfExtractionRun.objects.filter(
-            dxf_artifact=a, rule_version=rule_version, parser_version=version
-        ).first()
+        existing = (  # the newest attempt of that input (DEC-073: a FAILED run may have been re-queued)
+            DxfExtractionRun.objects.filter(dxf_artifact=a, rule_version=rule_version, parser_version=version)
+            .order_by("-attempt_no")
+            .first()
+        )
         if existing is not None:
             out.append((existing, True))
             raise NothingToDo()
@@ -382,6 +390,84 @@ def start_extraction(
         _run_event(uow, "queue", run, None)
         out.append((run, False))
     return out[0]
+
+
+def retry_extraction(
+    caller: Caller,
+    run_id: uuid.UUID,
+    *,
+    expected_version: int,
+    request_id: uuid.UUID | None = None,
+) -> DxfExtractionRun:
+    """DEC-073 (a) PROVISIONAL: re-queue a FAILED run as a NEW QUEUED run (attempt + 1, max
+    :data:`MAX_EXTRACTION_ATTEMPTS`) of the same artifact bytes, rule and parser version.
+
+    ``engineering.extraction_run.retry`` (engineering_approver, matrix v3.2). The failed run stays FAILED
+    (terminal, its error code kept) and becomes ``retry_of`` of the new attempt; one re-queue per failed run
+    (unique ``retry_of``). Refused: not FAILED (``RUN_NOT_FAILED``), already re-queued
+    (``RUN_ALREADY_RETRIED``), last attempt (``EXTRACTION_ATTEMPTS_EXHAUSTED``), parser changed since
+    (``RETRY_PARSER_CHANGED``: ``start_extraction`` gives a new run for the new parser), rejected artifact
+    (``STATE_NOT_ALLOWED``). Audit + ``engineering.extraction_run.requeued`` in the same transaction."""
+    decision = authorize(caller, RETRY)
+    with unit_of_work(caller.context(request_id)) as uow:
+        failed = lock(DxfExtractionRun, run_id)
+        check_version(failed, expected_version)
+        a = lock(DxfArtifact, failed.dxf_artifact_id)
+        if failed.state != RunState.FAILED:
+            refuse(Reason.RUN_NOT_FAILED, field="state", detail="only a FAILED extraction run is re-queued")
+        if DxfExtractionRun.objects.filter(retry_of=failed).exists():
+            refuse(
+                Reason.RUN_ALREADY_RETRIED, field="extraction_run_id", detail="this run was re-queued already"
+            )
+        if failed.attempt_no >= MAX_EXTRACTION_ATTEMPTS:
+            refuse(
+                Reason.EXTRACTION_ATTEMPTS_EXHAUSTED,
+                field="attempt_no",
+                detail=f"at most {MAX_EXTRACTION_ATTEMPTS} attempts per artifact, rule and parser version",
+            )
+        if failed.parser_version != dxf_parse.parser_version():
+            refuse(
+                Reason.RETRY_PARSER_CHANGED,
+                field="parser_version",
+                detail="the parser changed since this run: start a new extraction run instead",
+            )
+        if a.status == DxfArtifactStatus.REJECTED:
+            refuse(
+                Reason.STATE_NOT_ALLOWED, field="dxf_artifact_id", detail="a rejected artifact is not parsed"
+            )
+        with db_rules():
+            run = DxfExtractionRun.objects.create(
+                dxf_artifact=a,
+                source_sha256=failed.source_sha256,
+                rule_version=failed.rule_version,
+                parser_version=failed.parser_version,
+                attempt_no=failed.attempt_no + 1,
+                retry_of=failed,
+                created_by_id=caller.user_id,
+                updated_by_id=caller.user_id,
+            )
+        run.refresh_from_db()
+        record(
+            uow,
+            action=RETRY,
+            resource_type=RUN,
+            obj=run,
+            event=f"{RUN}.requeued",
+            payload={
+                "id": str(run.pk),
+                "dxf_artifact_id": str(run.dxf_artifact_id),
+                "state": run.state,
+                "attempt_no": int(run.attempt_no),
+                "retry_of_id": str(failed.pk),
+            },
+            after=_run_view(run),
+            scope={
+                **via_role(decision),
+                "retry_of_id": str(failed.pk),
+                "previous_error_code": failed.error_code,
+            },
+        )
+    return run
 
 
 def _fail(ctx: RequestContext, run_id: uuid.UUID, code: str) -> DxfExtractionRun:

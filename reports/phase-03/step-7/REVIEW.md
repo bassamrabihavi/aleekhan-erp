@@ -1,0 +1,39 @@
+VERDICT: PASS
+PHASE/STEP: PHASE_03 / 03.7 — Security & Ops   COMMIT: e0db294 (step diff d3c9e90..e0db294; report/evidence commit 4866e52)
+
+Reviewer: aleekhan-reviewer (fresh context, read-only on source). Machine: cloud-vm (PostgreSQL 16). Advisory while DEC-036 is open.
+
+Re-run by the reviewer (on a checkout of e0db294, then back to the branch head; nothing committed):
+- `bash tools/ci_local.sh /tmp/rev037 lint type tools` -> lint PASS, type PASS, tools PASS (exit 0).
+- `pytest platform_core/tests/test_phase03_step7_ops.py test_phase03_step7_pii.py test_phase03_step7_privacy.py` -> 32 passed in 135 s.
+- `bash ops/db/roles_check.sh /tmp/rev037/roles` -> passed=129 failed=0 (includes the new PHASE_03 section, the app-role tracker import + DXF run, `run_housekeeping audit_integrity_check`).
+- Evidence/commit match: tree ids in `logs/summary.md` equal `git rev-parse e0db294:<dir>` for backend, frontend, tools, ops, docs; `.github` equals `4866e52:.github` (the 45 -> 120 min CI timeout committed with the report) — the evidence was produced on exactly the committed code.
+- Not re-run (time): full unit (2340 passed, 7 skipped, `logs/04_unit.log` tail), authz (2461 passed, `07_authz.log`), migration, e2e, perf, security, drill/rehearsal; the committed logs were read and are consistent with the report table.
+
+CHECKS:
+- R01 ✔ All deliverables map onto PHASE_03.md line 24 (secret scan, dependency scan, privacy/permissions tests, perf, backup/rollback, job monitoring, checklist). Extras: one-line PHASE_01 lock fix (`backend/platform_core/jobs/service.py:94`, reported as risk 3) and CI timeout (`.github/workflows/ci.yml:38`, infra); no new migrations, no UI.
+- R02 ✔ New thresholds labelled TECHNICAL DEFAULT (`ops/monitoring.py` DXF_QUEUE_BACKLOG_WARN 15 min; perf budgets "not an SLA" in `perf_phase03.json`); DEC-069..073 marked PROVISIONAL; retry-MFA left as an open employer question, not decided.
+- R03 ✔ REV-0362 covered: `test_phase03_step7_ops.py::test_rev0362_*` (passed in my run) + rehearsal E/F (`logs/12_ops.log` lines ~345-366: 0038 reverse refused with attempt 2, rows kept; F: 0038 reverses, 0037 refused by FK, schema == fresh 0037, forward == fresh head).
+- R04 ✔ No write-path change except the lock scope; `select_for_update(of=("self",))` still locks the job run row (concurrency unchanged); audit/outbox unchanged.
+- R05 n/a No engine algorithm change (DXF parser untouched; synthetic drawings only in `devtools/phase03_drawings.py`).
+- R06 ✔ `test_phase03_step7_privacy.py`: 20 roles x 112 operations, matrix == migrated DB, 11 MFA permissions / 26 operations need fresh step-up, retry not MFA-flagged (pinned); contract 18 passed (`06_contract.log`).
+- R07 n/a No UI change in this step (screenshots folder is the regular E2E run output).
+- R08 ✔ Secret scan full history 303 commits, 0 findings; pip-audit runtime "No known vulnerabilities" (`11_security.log` lines 60-68); PII test uses random synthetic markers and an env-only password (`test_phase03_step7_pii.py:51-118`), scans every table + logs + stdout. Residual: REV-0373 (home paths in two rehearsal logs).
+- R09 ✔ (with note) `ops/monitoring.py` only reads engineering tables (plain SELECT counts); the PHASE_01 `jobs/service.py` change is a reported bug fix. Same defect class remains in another PHASE_01 module: REV-0371.
+- R10 ✔ Tracker/cliche import guards unchanged; drill verifies "active_rule_golden_from_applied_tracker_batch", "tracker_batch_applied_with_register_rows" before dump and after restore (`12_ops.log` line 168).
+- R11 ✔ DXF queue health (DXF_RUN_STALE / DXF_QUEUE_BACKLOG) in job_status/outbox_status with tests; dead-lettered projection = critical; backup drill PASS with PHASE_03 invariants; rehearsal failures 0; runbook `docs/ops/JOB_MONITORING.md`. No scheduler shipped (declared).
+- R12 ✔ 13/13 stages PASS with commands + exit codes in each log; my re-runs reproduce lint/type/tools, the 32 new tests and roles_check 129/129. 7 skips are private-source golden tests (REV-0361 still owed, declared).
+- R13 ✔ CHANGELOG, `docs/ops/{BACKUP_RESTORE,ROLLBACK,DB_ROLES,JOB_MONITORING,CI}.md`, `docs/security/PHASE_03_SECURITY_CHECKLIST.md` updated. Evidence links in the checklist partly broken: REV-0372.
+- R14 n/a Owner acceptance / checklist sign-off rows are blank by design — left to the employer at the Gate.
+
+ISSUES:
+- REV-0371 [P2] backend/platform_core/workflow/instances.py:128-133 — same defect class as the 03.7 jobs fix, not swept: `WorkflowInstance.objects.select_for_update().select_related("definition")` emits a plain FOR UPDATE over the join and so needs UPDATE on `platform_workflow_definition`, which `ops/db/grants.sql:39-40` revokes from the app role. `complete_step`, `wait`, `resume`, `request_cancel` (HTTP `POST /workflow/instances/{id}/cancel`, `api/phase01/workflow_views.py:387`), `record_compensated`, `fail` all fail under least privilege. Repro (reviewer, throw-away copy of roles_check with an extra probe, DB dropped after): create an ACTIVE synthetic WorkflowDefinition as admin, then as the app role `instances.start_instance(...)` -> RUNNING, `instances.complete_step(...)` -> `psycopg.errors.InsufficientPrivilege: permission denied for table platform_workflow_definition`. Severity P2 (not P1) because no production code calls `start_instance` today, so no instance can exist outside tests; it becomes P1 as soon as a phase starts workflow instances. Expected fix: `select_for_update(of=("self",))` there, and audit the other join-locks (`integration/imports.py:163`, `engineering/tracker_import.py:674`, `documents/service.py:400`, `params/service.py:249` — these lock tables the app role may UPDATE today, so they work, but `of=("self",)` avoids needless locks). Regression test required: a roles_check probe that runs a workflow instance step + cancel as the app role (and ideally a generic check that no runtime FOR UPDATE joins a REVOKE-UPDATE table).
+- REV-0372 [P2] docs/security/PHASE_03_SECURITY_CHECKLIST.md (evidence column) — 6 cited evidence paths do not exist under `reports/phase-03/step-7/`: `logs/roles_check.log`, `logs/rollback_rehearsal.log`, `logs/backup_drill.log`, `logs/secret_scan.log`, `logs/ruff.log`, `logs/ci/pip_audit_runtime.json` (the content is in `12_ops.log`, `11_security.log`, `secret_scan.json`, `01_lint.log`, `pip_audit_runtime.json`). Repro: `grep -o "logs/[A-Za-z0-9_./-]*" docs/security/PHASE_03_SECURITY_CHECKLIST.md | sort -u` and test each path. The checklist is the document the employer signs at the Gate; every item must resolve. Expected fix: point to the real files (or add a path-check to the tools stage). Regression: a check that every `logs/...` path in the checklist exists.
+- REV-0373 [P3] reports/phase-03/step-7/logs/rollback/rollback_{B,D,E,F}.log — Python tracebacks of the (expected) refused reverses contain unredacted absolute paths `/home/user/aleekhan-erp/...` (91 lines); same in `reports/phase-03/step-6` (pre-existing since 03.6). REV-0502 requires no home paths/account names in evidence; ci_local redacts stage stdout but `rollback_rehearsal.sh` writes these files directly. Expected fix: pass the per-scenario logs through `tools/redact_paths.py` (or redact the folder at the end of the ops stage), re-redact the committed 03.6/03.7 logs. Regression: tools/ops test that greps the ops output folder for home paths.
+- Carried, not 03.7 defects: REV-0361 [P2] private golden evidence still owed on the work machine (Gate precondition); REV-0322 open.
+
+EMPLOYER ATTENTION:
+- چک‌لیست امنیتی فاز ۳ آماده امضای شما در Gate است (ردیف‌های امضا خالی‌اند)؛ پیش از امضا، ارجاع‌های شکسته آن (REV-0372) باید اصلاح شود.
+- سؤال باز: آیا «تلاش مجدد استخراج DXF» نیاز به تأیید دومرحله‌ای (MFA) دارد؟ پیشنهاد فعلی: خیر، فقط ثبت در لاگ ممیزی.
+- تصمیم‌های DEC-069 تا DEC-073 هنوز موقت (پیش‌فرض DEC-068) هستند و در Gate باید تأیید شوند.
+- شواهد Golden با فایل‌های واقعی (REV-0361) فقط روی سیستم محل کار (Aio-Prog) قابل اجراست.

@@ -1,0 +1,370 @@
+# stage ops | 2026-12-16T22:52:20Z | machine cloud-vm | Linux
+# command (bash tools/ci_local.sh <out> ops runs this function):
+#   stage_ops () 
+#   { 
+#       need_pg || return $?;
+#       local rc=0;
+#       echo "== least-privilege DB roles";
+#       bash ops/db/roles_check.sh "$OUT/roles" || rc=1;
+#       echo "== backup / restore drill";
+#       bash ops/backup/drill.sh "$OUT/drill" || rc=1;
+#       echo "== rollback rehearsal (01.7: down to the PHASE_01 baseline 0010 with data, forward to head)";
+#       bash ops/backup/rollback_rehearsal.sh "$OUT/rollback" || rc=1;
+#       echo "== outbox monitoring command (on a throw-away migrated DB is covered by the drill; here: help)";
+#       ( cd backend && "$PYTHON" manage.py outbox_status --help > /dev/null && echo "outbox_status: available" ) || rc=1;
+#       return $rc
+#   }
+# ---- output
+== least-privilege DB roles
+== server: 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+== throw-away database aleekhan_roles_check, roles owner/app/ro with suffix 59cb648f (NOLOGIN, no password)
+NOTICE:  database "aleekhan_roles_check" does not exist, skipping
+== migrate as the owner role
+PASS all tables owned by the owner role
+== app role: allowed runtime path
+PASS app: INSERT audit row
+PASS app: SELECT audit
+PASS app: UPDATE integration source (DML)
+PASS app: unit of work (audit + outbox) via Django
+PASS app: manage.py outbox_status
+PASS app: audit hash chain verified + integrity run recorded (01.3)
+== app role: audit bypass and DDL must be refused
+PASS app: DELETE audit rows  (ERROR:  permission denied for table platform_audit_event)
+PASS app: UPDATE audit rows  (ERROR:  permission denied for table platform_audit_event)
+PASS app: TRUNCATE audit  (ERROR:  permission denied for table platform_audit_event)
+PASS app: DISABLE audit trigger  (ERROR:  must be owner of table platform_audit_event)
+PASS app: DISABLE TRIGGER ALL  (ERROR:  must be owner of table platform_audit_event)
+PASS app: DROP audit trigger  (ERROR:  must be owner of relation platform_audit_event)
+PASS app: session_replication_role=replica (skips triggers)  (ERROR:  permission denied to set parameter "session_replication_role")
+PASS app: DELETE compensation rows  (ERROR:  permission denied for table platform_compensation_record)
+PASS app: write django_migrations  (ERROR:  permission denied for table django_migrations)
+PASS app: CREATE TABLE  (ERROR:  permission denied for schema public)
+PASS app: CREATE FUNCTION  (ERROR:  permission denied for schema public)
+PASS app: DROP TABLE  (ERROR:  must be owner of table platform_outbox_event)
+PASS app: ALTER TABLE ADD COLUMN  (ERROR:  must be owner of table platform_outbox_event)
+== app role: PHASE_01 tables (01.2)
+PASS app: INSERT synthetic org unit (tree trigger reads parameter; history via SECURITY DEFINER)
+PASS app: SELECT permission catalogue
+PASS app: INSERT permission (catalogue is migration-only)  (ERROR:  permission denied for table platform_permission)
+PASS app: UPDATE permission flags  (ERROR:  permission denied for table platform_permission)
+PASS app: INSERT upload type  (ERROR:  permission denied for table platform_upload_type)
+PASS app: UPDATE protected job type  (ERROR:  permission denied for table platform_job_definition)
+PASS app: DELETE user  (ERROR:  permission denied for table platform_user)
+PASS app: DELETE role assignment  (ERROR:  permission denied for table platform_role_assignment)
+PASS app: DELETE org unit  (ERROR:  permission denied for table platform_org_unit)
+PASS app: DELETE document revision  (ERROR:  permission denied for table platform_document_revision)
+PASS app: UPDATE password history  (ERROR:  permission denied for table platform_password_history)
+PASS app: DELETE password history  (ERROR:  permission denied for table platform_password_history)
+PASS app: UPDATE login attempt  (ERROR:  permission denied for table platform_login_attempt)
+PASS app: INSERT org unit history directly  (ERROR:  permission denied for table platform_org_unit_history)
+PASS app: UPDATE org unit history  (ERROR:  permission denied for table platform_org_unit_history)
+PASS app: DISABLE TECHNICAL/BA guard trigger  (ERROR:  must be owner of table platform_role_permission)
+PASS app: DISABLE org tree trigger  (ERROR:  must be owner of table platform_org_unit)
+PASS app: DROP exclusion constraint  (ERROR:  must be owner of table platform_position_assignment)
+PASS app: TRUNCATE login attempts  (ERROR:  permission denied for table platform_login_attempt)
+PASS history row written by trigger for the app role's insert
+== app role: PHASE_02 tables (02.2)
+PASS app: SELECT serial counter
+PASS app: UPDATE serial counter (allocation step)
+PASS app: INSERT external reference type (steward-extensible, DEC-058)
+PASS app: INSERT serial counter (seed is migration-only)  (ERROR:  permission denied for table identity_serial_counter)
+PASS app: DELETE serial counter  (ERROR:  permission denied for table identity_serial_counter)
+PASS app: DELETE serial  (ERROR:  permission denied for table identity_serial)
+PASS app: UPDATE serial snapshot  (ERROR:  permission denied for table identity_serial_snapshot)
+PASS app: DELETE serial snapshot  (ERROR:  permission denied for table identity_serial_snapshot)
+PASS app: UPDATE order version  (ERROR:  permission denied for table commercial_customer_order_version)
+PASS app: DELETE order line  (ERROR:  permission denied for table commercial_customer_order_line)
+PASS app: DELETE product code  (ERROR:  permission denied for table identity_product_code)
+PASS app: INSERT unit of measure (catalogue)  (ERROR:  permission denied for table identity_unit_of_measure)
+PASS app: INSERT order type (catalogue)  (ERROR:  permission denied for table commercial_order_type)
+PASS app: DISABLE gapless counter trigger  (ERROR:  must be owner of table identity_serial_counter)
+PASS app: DISABLE serial guard trigger  (ERROR:  must be owner of table identity_serial)
+PASS app: draw a technical number (insert year row)
+PASS app: draw the next technical number (+1)
+PASS app: reset a number counter  (ck_number_counter_forward_only)
+PASS app: move a number counter by more than one  (ck_number_counter_forward_only)
+PASS app: insert a counter row above 1  (ck_number_counter_starts_at_one)
+PASS app: DELETE number counter  (ERROR:  permission denied for table platform_number_counter)
+PASS app: TRUNCATE number counter  (ERROR:  permission denied for table platform_number_counter)
+PASS app: DISABLE number counter guard  (ERROR:  must be owner of table platform_number_counter)
+PASS 0023 sequence identity_customer_no_seq replaced by the counter (0025)
+PASS 0023 sequence commercial_order_no_seq replaced by the counter (0025)
+PASS 0023 sequence commercial_change_request_no_seq replaced by the counter (0025)
+PASS app: DISABLE order guard trigger  (ERROR:  must be owner of table commercial_customer_order)
+PASS serial counter seeded at 63001 (DEC-006)
+== app role: PHASE_03 tables (03.2 grants, checked in 03.7 - REV-0324)
+PASS app: DELETE engineering_dxf_artifact  (ERROR:  permission denied for table engineering_dxf_artifact)
+PASS app: DELETE engineering_dxf_extraction_run  (ERROR:  permission denied for table engineering_dxf_extraction_run)
+PASS app: DELETE engineering_die_candidate  (ERROR:  permission denied for table engineering_die_candidate)
+PASS app: DELETE engineering_die  (ERROR:  permission denied for table engineering_die)
+PASS app: DELETE engineering_die_revision  (ERROR:  permission denied for table engineering_die_revision)
+PASS app: DELETE engineering_die_compatibility  (ERROR:  permission denied for table engineering_die_compatibility)
+PASS app: DELETE engineering_die_code_rule_revision  (ERROR:  permission denied for table engineering_die_code_rule_revision)
+PASS app: DELETE engineering_die_code  (ERROR:  permission denied for table engineering_die_code)
+PASS app: DELETE engineering_die_tracker_entry  (ERROR:  permission denied for table engineering_die_tracker_entry)
+PASS app: DELETE engineering_die_tracker_link  (ERROR:  permission denied for table engineering_die_tracker_link)
+PASS app: DELETE engineering_cliche  (ERROR:  permission denied for table engineering_cliche)
+PASS app: DELETE engineering_cliche_revision  (ERROR:  permission denied for table engineering_cliche_revision)
+PASS app: DELETE engineering_cliche_conflict  (ERROR:  permission denied for table engineering_cliche_conflict)
+PASS app: DELETE engineering_jig  (ERROR:  permission denied for table engineering_jig)
+PASS app: DELETE engineering_jig_revision  (ERROR:  permission denied for table engineering_jig_revision)
+PASS app: DELETE engineering_skiving_plan  (ERROR:  permission denied for table engineering_skiving_plan)
+PASS app: DELETE engineering_skiving_revision  (ERROR:  permission denied for table engineering_skiving_revision)
+PASS app: DELETE engineering_change_request  (ERROR:  permission denied for table engineering_change_request)
+PASS app: DELETE engineering_technical_package  (ERROR:  permission denied for table engineering_technical_package)
+PASS app: DELETE engineering_tool_fabrication_request  (ERROR:  permission denied for table engineering_tool_fabrication_request)
+PASS app: DELETE toolroom_location  (ERROR:  permission denied for table toolroom_location)
+PASS app: DELETE toolroom_tool_instance  (ERROR:  permission denied for table toolroom_tool_instance)
+PASS app: UPDATE engineering_cliche_conflict_variant (append-only)  (ERROR:  permission denied for table engineering_cliche_conflict_variant)
+PASS app: DELETE engineering_cliche_conflict_variant (append-only)  (ERROR:  permission denied for table engineering_cliche_conflict_variant)
+PASS app: UPDATE supply_fabrication_follow_up (append-only)  (ERROR:  permission denied for table supply_fabrication_follow_up)
+PASS app: DELETE supply_fabrication_follow_up (append-only)  (ERROR:  permission denied for table supply_fabrication_follow_up)
+PASS app: UPDATE supply_supplier_promise (append-only)  (ERROR:  permission denied for table supply_supplier_promise)
+PASS app: DELETE supply_supplier_promise (append-only)  (ERROR:  permission denied for table supply_supplier_promise)
+PASS app: UPDATE toolroom_tool_receipt (append-only)  (ERROR:  permission denied for table toolroom_tool_receipt)
+PASS app: DELETE toolroom_tool_receipt (append-only)  (ERROR:  permission denied for table toolroom_tool_receipt)
+PASS app: UPDATE toolroom_tool_movement (append-only)  (ERROR:  permission denied for table toolroom_tool_movement)
+PASS app: DELETE toolroom_tool_movement (append-only)  (ERROR:  permission denied for table toolroom_tool_movement)
+PASS app: UPDATE toolroom_tool_inspection (append-only)  (ERROR:  permission denied for table toolroom_tool_inspection)
+PASS app: DELETE toolroom_tool_inspection (append-only)  (ERROR:  permission denied for table toolroom_tool_inspection)
+PASS app: UPDATE commercial_cliche_artwork_approval (append-only)  (ERROR:  permission denied for table commercial_cliche_artwork_approval)
+PASS app: DELETE commercial_cliche_artwork_approval (append-only)  (ERROR:  permission denied for table commercial_cliche_artwork_approval)
+PASS app: SELECT PHASE_03 tables
+PASS app: UPDATE engineering die (DML through the engine)
+PASS app: UPDATE tool location projection (outbox consumer read model, REV-0337)
+PASS app: TRUNCATE toolroom movements  (ERROR:  permission denied for table toolroom_tool_movement)
+PASS app: DISABLE die-code guard trigger  (ERROR:  must be owner of table engineering_die_code)
+PASS app: DISABLE DXF attempt guard (0038)  (ERROR:  must be owner of table engineering_dxf_extraction_run)
+PASS app: DISABLE movement append-only trigger  (ERROR:  must be owner of table toolroom_tool_movement)
+PASS app: DROP die-code no-delete trigger  (ERROR:  must be owner of relation engineering_die_code)
+PASS PHASE_03 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role
+PASS PHASE_03 guarded tables = the probed lists (29)
+PASS app: tracker import + DXF extraction run (job, candidates, audit, outbox) as the app role
+PASS app: manage.py run_dxf_extractions --status
+PASS app: manage.py run_outbox_dispatcher --drain
+PASS app: manage.py job_status --json
+PASS app: manage.py run_housekeeping audit_integrity_check
+== readonly role
+PASS ro: SELECT audit
+PASS ro: SELECT outbox
+PASS ro: INSERT audit  (ERROR:  permission denied for table platform_audit_event)
+PASS ro: UPDATE integration source  (ERROR:  permission denied for table platform_integration_source)
+PASS ro: DELETE outbox  (ERROR:  permission denied for table platform_outbox_event)
+PASS ro: SELECT role grants
+PASS ro: UPDATE user  (ERROR:  permission denied for table platform_user)
+== audit trigger still enabled and rows intact
+PASS all platform triggers enabled
+PASS audit triggers enabled  (trg_audit_event_append_only=O,trg_audit_event_no_truncate=O)
+PASS audit rows written by app are intact (2)
+== roles check: passed=129 failed=0
+== cleanup: drop aleekhan_roles_check and roles *_59cb648f
+== backup / restore drill
+== server 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) | pg_dump (PostgreSQL) 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) | machine cloud-vm | rows 500
+== [1] create + migrate + seed aleekhan_drill_src
+drill_seed: seeded n=500 source=synthetic_drill_8985dfa1 phase01_rows=13 phase02_rows=5 phase03_runs=3
+== [1b] PHASE_02 invariants before the dump
+{"checks": {"applied_change_requests_have_their_version": true, "confirmed_lines_have_a_serial": true, "failed_apply_still_visible": true, "number_counters_cover_issued_numbers": true, "order_versions_complete": true, "planning_batch_applied_with_staging_and_codes": true, "serial_belongs_to_one_line": true, "serial_snapshots_contiguous_from_1": true, "serials_gapless_from_start": true}, "counts": {"change_requests_applied": 1, "conflict_items": 9, "import_batches": 6, "legacy_codes": 5, "number_counters": 3, "order_versions": 3, "orders": 2, "serial_counter_issued": 5, "serial_snapshots": 6, "serials": 5, "staging_rows": 532}, "counts_nonzero": true, "status": "PASS"}
+== [1c] PHASE_03 invariants before the dump
+{"checks": {"active_rule_golden_from_applied_tracker_batch": true, "attempt_chain_valid": true, "dxf_extraction_job_type_seeded": true, "failed_runs_published_nothing": true, "legacy_codes_are_14_digits": true, "open_cliche_conflicts_have_variants": true, "succeeded_runs_published_their_candidates": true, "tracker_batch_applied_with_register_rows": true}, "counts": {"cliche_conflicts": 1, "cliches": 3, "die_candidates": 3, "die_codes": 8, "dxf_artifacts": 2, "dxf_job_runs": 2, "extraction_runs": 3, "phase03_events": 13, "rules_active": 1, "runs_failed": 1, "runs_requeued": 1, "runs_succeeded": 1, "tracker_entries": 9}, "counts_nonzero": true, "expect_retry": true, "status": "PASS"}
+== [2] fingerprint before
+commercial_cliche_artwork_approval 0 d41d8cd98f00b204e9800998ecf8427e
+commercial_customer_order 2 fd4cbac8112eb71f95d281fe98e38962
+commercial_customer_order_line 5 b205e2013031849debd4ebb7418dff40
+commercial_customer_order_version 3 4da10dd998ae33b0327d9e6e25f6dc7e
+commercial_order_change_request 1 28933240e49ddcb0d72b67959fe18ed4
+commercial_order_type 4 13788f7f3302383e0a3e46fd87c4a824
+django_migrations 38 45f226bdf00bf6be95eacd4bf779fd09
+engineering_change_request 0 d41d8cd98f00b204e9800998ecf8427e
+engineering_cliche 3 a0e4a5f674300b4743ca3b98c99c9b13
+engineering_cliche_conflict 1 41221e42731276d7ed7b06cb2e13d68d
+engineering_cliche_conflict_variant 2 31a1f663205368c728eb45fd2e54ad98
+engineering_cliche_revision 0 d41d8cd98f00b204e9800998ecf8427e
+engineering_die 0 d41d8cd98f00b204e9800998ecf8427e
+engineering_die_candidate 3 979c9fd6c58ca9664888ffe1a50e31fe
+engineering_die_code 8 622204961aaf7ac043f34260adac4afe
+engineering_die_code_rule_revision 1 c625f8449d8f51ff1eb4e518d21591b6
+engineering_die_code_type_segment 1 7765141a71a647e85c683e381ae4cd29
+engineering_die_compatibility 0 d41d8cd98f00b204e9800998ecf8427e
+engineering_die_revision 0 d41d8cd98f00b204e9800998ecf8427e
+engineering_die_tracker_entry 9 a0a6d6df898561e76f07d8ec157e1863
+engineering_die_tracker_link 0 d41d8cd98f00b204e9800998ecf8427e
+engineering_dxf_artifact 2 18e13393292b2e4634cd3a6e6d585801
+engineering_dxf_extraction_run 3 671149f76088109539a2a4c3da52021d
+engineering_jig 0 d41d8cd98f00b204e9800998ecf8427e
+engineering_jig_revision 0 d41d8cd98f00b204e9800998ecf8427e
+engineering_package_item 0 d41d8cd98f00b204e9800998ecf8427e
+engineering_skiving_plan 0 d41d8cd98f00b204e9800998ecf8427e
+engineering_skiving_region 0 d41d8cd98f00b204e9800998ecf8427e
+engineering_skiving_revision 0 d41d8cd98f00b204e9800998ecf8427e
+engineering_technical_package 0 d41d8cd98f00b204e9800998ecf8427e
+engineering_tool_fabrication_request 0 d41d8cd98f00b204e9800998ecf8427e
+engineering_tool_location_projection 0 d41d8cd98f00b204e9800998ecf8427e
+identity_code_rule_golden_case 0 d41d8cd98f00b204e9800998ecf8427e
+identity_code_rule_revision 0 d41d8cd98f00b204e9800998ecf8427e
+identity_customer 2 112c18afaa01f4d43e52cf0d506172cd
+identity_customer_brand 0 d41d8cd98f00b204e9800998ecf8427e
+identity_external_ref 0 d41d8cd98f00b204e9800998ecf8427e
+identity_external_ref_type 4 dc1ba0736623c2dc93f2ad8aa12d934e
+identity_historical_order_record 0 d41d8cd98f00b204e9800998ecf8427e
+identity_product 2 70b728cc52e21ab75f1c52afa2be711d
+identity_product_class 12 00ad0d62b03436d2f75eeda4ee86e26d
+identity_product_code 5 6f0847150b97082bffb7bcb4869439ab
+identity_serial 5 551152c65a60ba1579279f60387164c5
+identity_serial_counter 1 2eb56962f0aa10efa90c721ac419c228
+identity_serial_snapshot 6 1bc9cf55d0192ad492d0d3bf7af4cbf9
+identity_style 2 6b14f4798d48c073cbd395c016343abb
+identity_style_revision 2 14f44ae93d9d5001f4d5b76d9f757914
+identity_unit_of_measure 2 ab51fc18753f75e52101f83ed800d8aa
+platform_approval_request 9 37bf0ca00ae51dca8e4560e1e7430813
+platform_audit_event 593 64ffddbb2ba17810709401b5cfdd5493
+platform_audit_integrity_run 1 bd1b027b14798790d5f695d3e7922b81
+platform_break_glass_usage 0 d41d8cd98f00b204e9800998ecf8427e
+platform_compensation_record 0 d41d8cd98f00b204e9800998ecf8427e
+platform_conflict_item 9 3b6566a07d79202f2c62a524ed6eaa6d
+platform_credential 15 b0c7b4b21ffa78dcb21680520b648894
+platform_document 3 ae89a7b199bbe1beda9e8c4ed92e8ae9
+platform_document_revision 3 99b5be108b23af25e599e2f4de0b2731
+platform_dynamic_field_definition 0 d41d8cd98f00b204e9800998ecf8427e
+platform_idempotency_record 0 d41d8cd98f00b204e9800998ecf8427e
+platform_import_batch 6 e76628761f545b8708209ed758ffaa42
+platform_import_staging_row 532 9e1619f4f6d078f98b2d98ea2266bfdb
+platform_inbox_event 0 d41d8cd98f00b204e9800998ecf8427e
+platform_integration_source 7 312e80cccb8c24a9bf4fbcada0244068
+platform_job_definition 13 f56267b14712b3c3ca16bca0d15aefc7
+platform_job_run 4 a9db4d83d992814bcf47bc2d75c5fbc0
+platform_login_attempt 0 d41d8cd98f00b204e9800998ecf8427e
+platform_mfa_factor 0 d41d8cd98f00b204e9800998ecf8427e
+platform_number_counter 3 58b505b1e2b4ad00802e1671a3e0dc7e
+platform_org_unit 1 bb381a05cc0542035196f09ba86956b7
+platform_org_unit_history 1 de0e3264b86b0b5581c13deee6968f2c
+platform_org_unit_type 4 48e516656e2ea05cfab62bdb4308ddf1
+platform_outbox_event 591 ee48ffb4abd1fe64b0bc2dcf63adf5b2
+platform_parameter_definition 32 e987101bf69282996133d9b1c330fa7c
+platform_parameter_value 32 ad850a17521645fac08ba0c5925157f3
+platform_password_history 0 d41d8cd98f00b204e9800998ecf8427e
+platform_permission 108 8f5ec10376ab5989c33ef0318c5d3b37
+platform_position 1 5ba1e4dd6295f89cfaf67c49278b5a71
+platform_position_assignment 1 e9d43f4c8ecbcce96dd2c20db1917eb9
+platform_position_history 1 609e7158ebe5a91c198279cd52adf473
+platform_recovery_code 0 d41d8cd98f00b204e9800998ecf8427e
+platform_role 20 e2ce2cf07624cfcf6b645dab7d02892c
+platform_role_assignment 15 6af8361e286a2bc48c90636f2120e2d2
+platform_role_permission 336 63b37c4c964264ea810112692cacc1a4
+platform_schema_meta 1 3216371006a7911f20a7583d0a85d3ba
+platform_session 0 d41d8cd98f00b204e9800998ecf8427e
+platform_stored_object 3 5fc22f6330eaa5a031c1698afcac6adc
+platform_upload_type 6 4552bce7c49bb4b96e7d256963ba3af2
+platform_user 37 39d1df1d77e176c0aed7fed2d5fbb84c
+platform_work_task 1 cdb1a2b858fea8de49423335f9db77bc
+platform_workflow_definition 0 d41d8cd98f00b204e9800998ecf8427e
+platform_workflow_instance 0 d41d8cd98f00b204e9800998ecf8427e
+platform_workflow_step_event 0 d41d8cd98f00b204e9800998ecf8427e
+supply_fabrication_follow_up 0 d41d8cd98f00b204e9800998ecf8427e
+supply_supplier_promise 0 d41d8cd98f00b204e9800998ecf8427e
+toolroom_location 0 d41d8cd98f00b204e9800998ecf8427e
+toolroom_tool_inspection 0 d41d8cd98f00b204e9800998ecf8427e
+toolroom_tool_instance 0 d41d8cd98f00b204e9800998ecf8427e
+toolroom_tool_movement 0 d41d8cd98f00b204e9800998ecf8427e
+toolroom_tool_receipt 0 d41d8cd98f00b204e9800998ecf8427e
+triggers commercial_cliche_artwork_approval.trg_commercial_cliche_artwork_approval_append_only=O,commercial_cliche_artwork_approval.trg_commercial_cliche_artwork_approval_guard=O,commercial_customer_order.trg_commercial_customer_order_a_terminal=O,commercial_customer_order.trg_commercial_customer_order_b_immutable=O,commercial_customer_order.trg_commercial_customer_order_committed=O,commercial_customer_order.trg_commercial_customer_order_guard=O,commercial_customer_order.trg_commercial_customer_order_no_delete=O,commercial_customer_order.trg_commercial_customer_order_touch=O,commercial_customer_order_line.trg_commercial_customer_order_line_a_terminal=O,commercial_customer_order_line.trg_commercial_customer_order_line_b_immutable=O,commercial_customer_order_line.trg_commercial_customer_order_line_cancel_paired=O,commercial_customer_order_line.trg_commercial_customer_order_line_guard=O,commercial_customer_order_line.trg_commercial_customer_order_line_no_delete=O,commercial_customer_order_line.trg_commercial_customer_order_line_touch=O,commercial_customer_order_version.trg_commercial_customer_order_version_append_only=O,commercial_customer_order_version.trg_commercial_customer_order_version_guard=O,commercial_order_change_request.trg_commercial_order_change_request_a_terminal=O,commercial_order_change_request.trg_commercial_order_change_request_applied=O,commercial_order_change_request.trg_commercial_order_change_request_b_immutable=O,commercial_order_change_request.trg_commercial_order_change_request_guard=O,commercial_order_change_request.trg_commercial_order_change_request_no_delete=O,commercial_order_change_request.trg_commercial_order_change_request_touch=O,engineering_change_request.trg_engineering_change_request_a_terminal=O,engineering_change_request.trg_engineering_change_request_b_immutable=O,engineering_change_request.trg_engineering_change_request_c_lifecycle=O,engineering_change_request.trg_engineering_change_request_d_frozen=O,engineering_change_request.trg_engineering_change_request_no_delete=O,engineering_change_request.trg_engineering_change_request_touch=O,engineering_cliche.trg_engineering_cliche_a_terminal=O,engineering_cliche.trg_engineering_cliche_b_immutable=O,engineering_cliche.trg_engineering_cliche_c_lifecycle=O,engineering_cliche.trg_engineering_cliche_current_revision=O,engineering_cliche.trg_engineering_cliche_guard=O,engineering_cliche.trg_engineering_cliche_no_delete=O,engineering_cliche.trg_engineering_cliche_touch=O,engineering_cliche_conflict.trg_engineering_cliche_conflict_a_terminal=O,engineering_cliche_conflict.trg_engineering_cliche_conflict_b_immutable=O,engineering_cliche_conflict.trg_engineering_cliche_conflict_c_lifecycle=O,engineering_cliche_conflict.trg_engineering_cliche_conflict_no_delete=O,engineering_cliche_conflict.trg_engineering_cliche_conflict_touch=O,engineering_cliche_conflict_variant.trg_engineering_cliche_conflict_variant_append_only=O,engineering_cliche_conflict_variant.trg_engineering_cliche_conflict_variant_guard=O,engineering_cliche_revision.trg_engineering_cliche_revision_a_terminal=O,engineering_cliche_revision.trg_engineering_cliche_revision_b_immutable=O,engineering_cliche_revision.trg_engineering_cliche_revision_c_lifecycle=O,engineering_cliche_revision.trg_engineering_cliche_revision_c_lifecycle_customer_approval=O,engineering_cliche_revision.trg_engineering_cliche_revision_d_frozen=O,engineering_cliche_revision.trg_engineering_cliche_revision_dxf_purpose=O,engineering_cliche_revision.trg_engineering_cliche_revision_guard=O,engineering_cliche_revision.trg_engineering_cliche_revision_no_delete=O,engineering_cliche_revision.trg_engineering_cliche_revision_touch=O,engineering_die.trg_engineering_die_a_terminal=O,engineering_die.trg_engineering_die_b_immutable=O,engineering_die.trg_engineering_die_c_lifecycle=O,engineering_die.trg_engineering_die_current_revision=O,engineering_die.trg_engineering_die_no_delete=O,engineering_die.trg_engineering_die_touch=O,engineering_die_candidate.trg_engineering_die_candidate_a_terminal=O,engineering_die_candidate.trg_engineering_die_candidate_b_immutable=O,engineering_die_candidate.trg_engineering_die_candidate_c_lifecycle=O,engineering_die_candidate.trg_engineering_die_candidate_guard=O,engineering_die_candidate.trg_engineering_die_candidate_no_delete=O,engineering_die_candidate.trg_engineering_die_candidate_touch=O,engineering_die_code.trg_engineering_die_code_a_terminal=O,engineering_die_code.trg_engineering_die_code_b_immutable=O,engineering_die_code.trg_engineering_die_code_b_immutable_reissue=O,engineering_die_code.trg_engineering_die_code_c_lifecycle=O,engineering_die_code.trg_engineering_die_code_guard=O,engineering_die_code.trg_engineering_die_code_no_delete=O,engineering_die_code.trg_engineering_die_code_touch=O,engineering_die_code_rule_revision.trg_engineering_die_code_rule_revision_a_terminal=O,engineering_die_code_rule_revision.trg_engineering_die_code_rule_revision_b_immutable=O,engineering_die_code_rule_revision.trg_engineering_die_code_rule_revision_c_lifecycle=O,engineering_die_code_rule_revision.trg_engineering_die_code_rule_revision_d_frozen=O,engineering_die_code_rule_revision.trg_engineering_die_code_rule_revision_no_delete=O,engineering_die_code_rule_revision.trg_engineering_die_code_rule_revision_touch=O,engineering_die_code_type_segment.trg_engineering_die_code_type_segment_b_immutable=O,engineering_die_code_type_segment.trg_engineering_die_code_type_segment_guard=O,engineering_die_code_type_segment.trg_engineering_die_code_type_segment_touch=O,engineering_die_compatibility.trg_engineering_die_compatibility_a_terminal=O,engineering_die_compatibility.trg_engineering_die_compatibility_b_immutable=O,engineering_die_compatibility.trg_engineering_die_compatibility_c_lifecycle=O,engineering_die_compatibility.trg_engineering_die_compatibility_no_delete=O,engineering_die_compatibility.trg_engineering_die_compatibility_touch=O,engineering_die_revision.trg_engineering_die_revision_a_terminal=O,engineering_die_revision.trg_engineering_die_revision_b_immutable=O,engineering_die_revision.trg_engineering_die_revision_c_lifecycle=O,engineering_die_revision.trg_engineering_die_revision_d_frozen=O,engineering_die_revision.trg_engineering_die_revision_dxf_purpose=O,engineering_die_revision.trg_engineering_die_revision_no_delete=O,engineering_die_revision.trg_engineering_die_revision_touch=O,engineering_die_tracker_entry.trg_engineering_die_tracker_entry_d_frozen=O,engineering_die_tracker_entry.trg_engineering_die_tracker_entry_no_delete=O,engineering_die_tracker_entry.trg_engineering_die_tracker_entry_touch=O,engineering_die_tracker_link.trg_engineering_die_tracker_link_a_terminal=O,engineering_die_tracker_link.trg_engineering_die_tracker_link_b_immutable=O,engineering_die_tracker_link.trg_engineering_die_tracker_link_c_lifecycle=O,engineering_die_tracker_link.trg_engineering_die_tracker_link_no_delete=O,engineering_die_tracker_link.trg_engineering_die_tracker_link_touch=O,engineering_dxf_artifact.trg_engineering_dxf_artifact_a_terminal=O,engineering_dxf_artifact.trg_engineering_dxf_artifact_b_immutable=O,engineering_dxf_artifact.trg_engineering_dxf_artifact_c_lifecycle=O,engineering_dxf_artifact.trg_engineering_dxf_artifact_guard=O,engineering_dxf_artifact.trg_engineering_dxf_artifact_no_delete=O,engineering_dxf_artifact.trg_engineering_dxf_artifact_touch=O,engineering_dxf_extraction_run.trg_engineering_dxf_extraction_run_a_terminal=O,engineering_dxf_extraction_run.trg_engineering_dxf_extraction_run_b_immutable=O,engineering_dxf_extraction_run.trg_engineering_dxf_extraction_run_c_lifecycle=O,engineering_dxf_extraction_run.trg_engineering_dxf_extraction_run_guard=O,engineering_dxf_extraction_run.trg_engineering_dxf_extraction_run_no_delete=O,engineering_dxf_extraction_run.trg_engineering_dxf_extraction_run_touch=O,engineering_dxf_extraction_run.trg_engineering_dxf_run_attempt_guard=O,engineering_jig.trg_engineering_jig_a_terminal=O,engineering_jig.trg_engineering_jig_b_immutable=O,engineering_jig.trg_engineering_jig_c_lifecycle=O,engineering_jig.trg_engineering_jig_current_revision=O,engineering_jig.trg_engineering_jig_no_delete=O,engineering_jig.trg_engineering_jig_touch=O,engineering_jig_revision.trg_engineering_jig_revision_a_terminal=O,engineering_jig_revision.trg_engineering_jig_revision_b_immutable=O,engineering_jig_revision.trg_engineering_jig_revision_c_lifecycle=O,engineering_jig_revision.trg_engineering_jig_revision_d_frozen=O,engineering_jig_revision.trg_engineering_jig_revision_dxf_purpose=O,engineering_jig_revision.trg_engineering_jig_revision_no_delete=O,engineering_jig_revision.trg_engineering_jig_revision_touch=O,engineering_package_item.trg_engineering_package_item_guard=O,engineering_skiving_plan.trg_engineering_skiving_plan_a_terminal=O,engineering_skiving_plan.trg_engineering_skiving_plan_b_immutable=O,engineering_skiving_plan.trg_engineering_skiving_plan_c_lifecycle=O,engineering_skiving_plan.trg_engineering_skiving_plan_current_revision=O,engineering_skiving_plan.trg_engineering_skiving_plan_no_delete=O,engineering_skiving_plan.trg_engineering_skiving_plan_touch=O,engineering_skiving_region.trg_engineering_skiving_region_guard=O,engineering_skiving_revision.trg_engineering_skiving_revision_a_terminal=O,engineering_skiving_revision.trg_engineering_skiving_revision_b_immutable=O,engineering_skiving_revision.trg_engineering_skiving_revision_c_lifecycle=O,engineering_skiving_revision.trg_engineering_skiving_revision_d_frozen=O,engineering_skiving_revision.trg_engineering_skiving_revision_dxf_purpose=O,engineering_skiving_revision.trg_engineering_skiving_revision_guard=O,engineering_skiving_revision.trg_engineering_skiving_revision_no_delete=O,engineering_skiving_revision.trg_engineering_skiving_revision_touch=O,engineering_technical_package.trg_engineering_technical_package_a_terminal=O,engineering_technical_package.trg_engineering_technical_package_b_immutable=O,engineering_technical_package.trg_engineering_technical_package_c_lifecycle=O,engineering_technical_package.trg_engineering_technical_package_d_frozen=O,engineering_technical_package.trg_engineering_technical_package_guard=O,engineering_technical_package.trg_engineering_technical_package_no_delete=O,engineering_technical_package.trg_engineering_technical_package_touch=O,engineering_tool_fabrication_request.trg_engineering_tool_fabrication_request_a_terminal=O,engineering_tool_fabrication_request.trg_engineering_tool_fabrication_request_b_immutable=O,engineering_tool_fabrication_request.trg_engineering_tool_fabrication_request_c_lifecycle=O,engineering_tool_fabrication_request.trg_engineering_tool_fabrication_request_guard=O,engineering_tool_fabrication_request.trg_engineering_tool_fabrication_request_no_delete=O,engineering_tool_fabrication_request.trg_engineering_tool_fabrication_request_touch=O,engineering_tool_location_projection.trg_engineering_tool_location_projection_b_immutable=O,engineering_tool_location_projection.trg_engineering_tool_location_projection_touch=O,identity_code_rule_golden_case.trg_identity_code_rule_golden_case_close_once=O,identity_code_rule_golden_case.trg_identity_code_rule_golden_case_no_delete=O,identity_code_rule_revision.trg_identity_code_rule_revision_a_terminal=O,identity_code_rule_revision.trg_identity_code_rule_revision_b_immutable=O,identity_code_rule_revision.trg_identity_code_rule_revision_guard=O,identity_code_rule_revision.trg_identity_code_rule_revision_no_delete=O,identity_code_rule_revision.trg_identity_code_rule_revision_touch=O,identity_customer.trg_identity_customer_b_immutable=O,identity_customer.trg_identity_customer_no_delete=O,identity_customer.trg_identity_customer_touch=O,identity_customer_brand.trg_identity_customer_brand_b_immutable=O,identity_customer_brand.trg_identity_customer_brand_no_delete=O,identity_customer_brand.trg_identity_customer_brand_touch=O,identity_external_ref.trg_identity_external_ref_b_immutable=O,identity_external_ref.trg_identity_external_ref_no_delete=O,identity_external_ref.trg_identity_external_ref_touch=O,identity_external_ref_type.trg_identity_external_ref_type_b_immutable=O,identity_external_ref_type.trg_identity_external_ref_type_no_delete=O,identity_external_ref_type.trg_identity_external_ref_type_touch=O,identity_historical_order_record.trg_identity_historical_order_record_guard=O,identity_historical_order_record.trg_identity_historical_order_record_no_delete=O,identity_historical_order_record.trg_identity_historical_order_record_touch=O,identity_product.trg_identity_product_b_immutable=O,identity_product.trg_identity_product_guard=O,identity_product.trg_identity_product_no_delete=O,identity_product.trg_identity_product_touch=O,identity_product_class.trg_identity_product_class_b_immutable=O,identity_product_class.trg_identity_product_class_guard=O,identity_product_class.trg_identity_product_class_no_delete=O,identity_product_class.trg_identity_product_class_touch=O,identity_product_code.trg_identity_product_code_b_immutable=O,identity_product_code.trg_identity_product_code_guard=O,identity_product_code.trg_identity_product_code_no_delete=O,identity_product_code.trg_identity_product_code_touch=O,identity_serial.trg_identity_serial_a_terminal=O,identity_serial.trg_identity_serial_b_immutable=O,identity_serial.trg_identity_serial_cancel_paired=O,identity_serial.trg_identity_serial_committed=O,identity_serial.trg_identity_serial_guard=O,identity_serial.trg_identity_serial_no_delete=O,identity_serial.trg_identity_serial_touch=O,identity_serial_counter.trg_identity_serial_counter_b_immutable=O,identity_serial_counter.trg_identity_serial_counter_gapless=O,identity_serial_counter.trg_identity_serial_counter_guard=O,identity_serial_counter.trg_identity_serial_counter_no_delete=O,identity_serial_counter.trg_identity_serial_counter_touch=O,identity_serial_snapshot.trg_identity_serial_snapshot_append_only=O,identity_serial_snapshot.trg_identity_serial_snapshot_guard=O,identity_style.trg_identity_style_b_immutable=O,identity_style.trg_identity_style_guard=O,identity_style.trg_identity_style_no_delete=O,identity_style.trg_identity_style_touch=O,identity_style_revision.trg_identity_style_revision_a_terminal=O,identity_style_revision.trg_identity_style_revision_b_immutable=O,identity_style_revision.trg_identity_style_revision_guard=O,identity_style_revision.trg_identity_style_revision_no_delete=O,identity_style_revision.trg_identity_style_revision_touch=O,platform_approval_request.trg_approval_request_a_terminal=O,platform_approval_request.trg_approval_request_bootstrap_guard=O,platform_approval_request.trg_approval_request_immutable=O,platform_approval_request.trg_approval_request_touch=O,platform_audit_event.trg_audit_event_append_only=O,platform_audit_event.trg_audit_event_no_truncate=O,platform_audit_integrity_run.trg_audit_integrity_run_append_only=O,platform_break_glass_usage.trg_break_glass_usage_account=O,platform_break_glass_usage.trg_break_glass_usage_append_only=O,platform_compensation_record.trg_compensation_record_append_only=O,platform_conflict_item.trg_conflict_item_touch=O,platform_credential.trg_credential_immutable=O,platform_credential.trg_credential_touch=O,platform_document.trg_document_guard=O,platform_document.trg_document_touch=O,platform_document_revision.trg_document_revision_a_terminal=O,platform_document_revision.trg_document_revision_guard=O,platform_document_revision.trg_document_revision_touch=O,platform_dynamic_field_definition.trg_dynamic_field_definition_immutable=O,platform_dynamic_field_definition.trg_dynamic_field_definition_touch=O,platform_idempotency_record.trg_idempotency_record_touch=O,platform_import_batch.trg_import_batch_provenance=O,platform_import_batch.trg_import_batch_touch=O,platform_import_staging_row.trg_staging_row_payload=O,platform_import_staging_row.trg_staging_row_touch=O,platform_inbox_event.trg_inbox_event_no_update=O,platform_integration_source.trg_integration_source_touch=O,platform_job_definition.trg_job_definition_immutable=O,platform_job_definition.trg_job_definition_touch=O,platform_job_run.trg_job_run_a_terminal=O,platform_job_run.trg_job_run_guard=O,platform_job_run.trg_job_run_touch=O,platform_login_attempt.trg_login_attempt_guard=O,platform_mfa_factor.trg_mfa_factor_a_terminal=O,platform_mfa_factor.trg_mfa_factor_guard=O,platform_mfa_factor.trg_mfa_factor_touch=O,platform_number_counter.trg_platform_number_counter_guard=O,platform_number_counter.trg_platform_number_counter_no_truncate=O,platform_org_unit.trg_org_unit_effective=O,platform_org_unit.trg_org_unit_history=O,platform_org_unit.trg_org_unit_touch=O,platform_org_unit.trg_org_unit_tree_guard=O,platform_org_unit_history.trg_org_unit_history_append_only=O,platform_org_unit_type.trg_org_unit_type_touch=O,platform_outbox_event.trg_outbox_event_touch=O,platform_parameter_definition.trg_parameter_definition_immutable=O,platform_parameter_definition.trg_parameter_definition_touch=O,platform_parameter_value.trg_parameter_value_a_terminal=O,platform_parameter_value.trg_parameter_value_guard=O,platform_parameter_value.trg_parameter_value_touch=O,platform_password_history.trg_password_history_append_only=O,platform_permission.trg_permission_ba_guard=O,platform_position.trg_position_effective=O,platform_position.trg_position_guard=O,platform_position.trg_position_history=O,platform_position.trg_position_touch=O,platform_position_assignment.trg_position_assignment_a_not_backdated=O,platform_position_assignment.trg_position_assignment_guard=O,platform_position_assignment.trg_position_assignment_touch=O,platform_position_history.trg_position_history_append_only=O,platform_recovery_code.trg_recovery_code_use_once=O,platform_role.trg_role_a_terminal=O,platform_role.trg_role_kind_guard=O,platform_role.trg_role_touch=O,platform_role_assignment.trg_role_assignment_a_terminal=O,platform_role_assignment.trg_role_assignment_guard=O,platform_role_assignment.trg_role_assignment_touch=O,platform_role_permission.trg_role_permission_guard=O,platform_session.trg_session_a_terminal=O,platform_session.trg_session_immutable=O,platform_session.trg_session_touch=O,platform_stored_object.trg_stored_object_append_only=O,platform_user.trg_user_immutable=O,platform_user.trg_user_touch=O,platform_work_task.trg_work_task_a_terminal=O,platform_work_task.trg_work_task_immutable=O,platform_work_task.trg_work_task_touch=O,platform_workflow_definition.trg_workflow_definition_guard=O,platform_workflow_definition.trg_workflow_definition_touch=O,platform_workflow_instance.trg_workflow_instance_a_terminal=O,platform_workflow_instance.trg_workflow_instance_guard=O,platform_workflow_instance.trg_workflow_instance_touch=O,platform_workflow_step_event.trg_workflow_step_event_append_only=O,supply_fabrication_follow_up.trg_supply_fabrication_follow_up_append_only=O,supply_fabrication_follow_up.trg_supply_fabrication_follow_up_guard=O,supply_supplier_promise.trg_supply_supplier_promise_append_only=O,supply_supplier_promise.trg_supply_supplier_promise_guard=O,toolroom_location.trg_toolroom_location_b_immutable=O,toolroom_location.trg_toolroom_location_c_lifecycle=O,toolroom_location.trg_toolroom_location_no_delete=O,toolroom_location.trg_toolroom_location_touch=O,toolroom_tool_inspection.trg_toolroom_tool_inspection_append_only=O,toolroom_tool_instance.trg_toolroom_tool_instance_a_terminal=O,toolroom_tool_instance.trg_toolroom_tool_instance_b_immutable=O,toolroom_tool_instance.trg_toolroom_tool_instance_c_lifecycle=O,toolroom_tool_instance.trg_toolroom_tool_instance_guard=O,toolroom_tool_instance.trg_toolroom_tool_instance_no_delete=O,toolroom_tool_instance.trg_toolroom_tool_instance_touch=O,toolroom_tool_movement.trg_toolroom_tool_movement_append_only=O,toolroom_tool_movement.trg_toolroom_tool_movement_guard=O,toolroom_tool_receipt.trg_toolroom_tool_receipt_append_only=O,toolroom_tool_receipt.trg_toolroom_tool_receipt_committed=O,toolroom_tool_receipt.trg_toolroom_tool_receipt_guard=O
+functions 269
+== [3] pg_dump -Fc
+dump sha256=9b13a804161a5440599daba9ffc8ce5407aeaa7b16bed6ae700d1e357349875e bytes=1234064
+== [4] drop source database (simulated loss)
+PASS source database dropped before restore
+== [5] verify dump checksum, restore into aleekhan_drill_restored
+PASS dump sha256 unchanged before restore
+PASS pg_restore --single-transaction --exit-on-error
+== [6] verify restored database
+PASS fingerprint of restored database readable
+PASS fingerprint covers all public tables (99)
+PASS row counts + table checksums + triggers + functions identical  (99 tables)
+PASS migrations state: 38 applied, migrate --check clean
+PASS audit append-only trigger enforced after restore
+PASS synthetic labelled outbox rows restored (500)
+PASS application reads restored DB (outbox_status)
+PASS PHASE_01 rows restored (user, org unit, role assignment, task, approval, document revision, job runs, DISCARDED event)
+PASS migrations 0011-0018 recorded in the restored DB
+PASS audit hash chain verifies after restore
+PASS application reads restored DB (job_status)
+PASS PHASE_02 invariants after restore (serials gapless from 63001, line/serial pairing, snapshots, versions, number counters, import batches)
+PASS PHASE_02 row and counter counts identical before dump / after restore
+PASS migrations 0019-0028 recorded in the restored DB
+PASS failed Planning apply still reported by job_status after restore (IMPORT_APPLY_FAILED)
+PASS PHASE_03 invariants after restore (DXF runs published all-or-nothing, attempt chain, tracker register rows, active rule golden batch, cliche conflict variants)
+PASS PHASE_03 row counts identical before dump / after restore
+PASS migrations 0029-0038 recorded in the restored DB
+PASS re-queued DXF attempt still visible to job_status after restore (dxf_extraction.queued=1)
+== drill PASS: dump 169 ms, restore 1052 ms, verify 5217 ms, total 113379 ms, dump 1234064 bytes sha256 9b13a804161a5440599daba9ffc8ce5407aeaa7b16bed6ae700d1e357349875e
+== cleanup: drop aleekhan_drill_src, aleekhan_drill_restored; delete work dir
+== rollback rehearsal (01.7: down to the PHASE_01 baseline 0010 with data, forward to head)
+== server 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) | machine cloud-vm | rows 50
+== [0] reference schemas: fresh 0010, 0011, 0018, 0022, 0037, head
+== [A] data without housekeeping job runs: migrate to head, seed, roll back to 0010, forward
+drill_seed: seeded n=50 source=synthetic_drill_f1c93c1d phase01_rows=11 phase02_rows=0 phase03_runs=0
+A before: users=1 units=1 tasks=1 approvals=1 revisions=1 audit=54 outbox=55 | owner 3.0/67 | discarded 1
+PASS A: migrate down 0018 -> 0010 with synthetic data
+PASS A: schema after rollback == fresh 0010 schema  (5925 lines)
+PASS A: business rows kept by the rollback (users=1 units=1 tasks=1 approvals=1 revisions=1 audit=54 outbox=55)
+PASS A: DISCARDED events are DEAD_LETTER again (0018 reverse)
+PASS A: owner_admin back to matrix 1.0 (0017/0015/0014 reversed)
+PASS A: migrations 0011-0018 unrecorded
+PASS A: migrate forward to head again, migrate --check clean
+PASS A: schema after forward == fresh head schema
+PASS A: application reads the rolled-forward DB (outbox_status, job_status)
+PASS A: owner_admin matrix/grants restored by forward (3.0/67)
+== [B] data with housekeeping job runs: the 0011 reverse must refuse (PROTECT), DB stays consistent
+drill_seed: seeded n=50 source=synthetic_drill_8646c6ee phase01_rows=13 phase02_rows=0 phase03_runs=0
+PASS B: rollback below 0011 is refused while job runs exist (PROTECT, by design)
+PASS B: stopped at a consistent state (0011 applied, 0012-0018 reversed)
+PASS B: schema == fresh 0011 schema
+PASS B: business rows kept (users=1 units=1 tasks=1 approvals=1 revisions=1 audit=60 outbox=61)
+PASS B: migrate forward to head again, migrate --check clean
+PASS B: schema after forward == fresh head schema
+PASS B: application reads the rolled-forward DB (outbox_status, job_status)
+== [C] PHASE_01 data, no PHASE_02 business rows: roll back head -> 0027 -> 0018, forward
+drill_seed: seeded n=50 source=synthetic_drill_bb53ea25 phase01_rows=11 phase02_rows=0 phase03_runs=0
+PASS C: migrate down 0028 -> 0027 -> 0018 (PHASE_02 schema without business rows)
+PASS C: schema after rollback == fresh 0018 schema  (6072 lines)
+PASS C: PHASE_01 rows kept by the rollback (users=1 units=1 tasks=1 approvals=1 revisions=1 audit=54 outbox=55)
+PASS C: no PHASE_02 table or function left at 0018
+PASS C: migrate forward to head again, migrate --check clean
+PASS C: schema after forward == fresh head schema
+PASS C: application reads the rolled-forward DB (outbox_status, job_status)
+== [D] PHASE_02 data: the 0022 reverse must refuse (PROTECT), DB stays consistent, forward + invariants
+drill_seed: seeded n=50 source=synthetic_drill_b7bfe2e3 phase01_rows=13 phase02_rows=5 phase03_runs=0
+D before: customers=2 orders=2 lines=5 serials=5 snapshots=6 versions=3 codes=5 batches=3 conflicts=9 serial_next=63006
+PASS D: rollback below 0022 is refused while PHASE_02 roles are assigned (PROTECT, by design)
+PASS D: stopped at a consistent state (0022 applied, 0023-0028 reversed)
+PASS D: schema == fresh 0022 schema
+PASS D: PHASE_02 rows and serial counter kept (customers=2 orders=2 lines=5 serials=5 snapshots=6 versions=3 codes=5 batches=3 conflicts=9 serial_next=63006)
+PASS D: migrate forward to head again, migrate --check clean
+PASS D: schema after forward == fresh head schema
+PASS D: application reads the rolled-forward DB (outbox_status, job_status)
+PASS D: PHASE_02 invariants after forward (gapless serials, versions, snapshots, number counters, imports)
+== [E] PHASE_03 data with a re-queued DXF attempt 2: the 0038 reverse must refuse, DB stays at head
+drill_seed: seeded n=50 source=synthetic_drill_1386ef03 phase01_rows=13 phase02_rows=5 phase03_runs=3
+E before: artifacts=2 runs=3 candidates=3 tracker_entries=9 die_codes=8 rules=1 cliches=3 conflicts=1 job_runs=4 batches=6
+PASS E: rollback of 0038 is refused while a second DXF attempt exists (unique input key, by design; REV-0362)
+PASS E: stopped at a consistent state (0038 still applied)
+PASS E: PHASE_03 rows kept (artifacts=2 runs=3 candidates=3 tracker_entries=9 die_codes=8 rules=1 cliches=3 conflicts=1 job_runs=4 batches=6)
+PASS E: migrate forward to head again, migrate --check clean
+PASS E: schema after forward == fresh head schema
+PASS E: application reads the rolled-forward DB (outbox_status, job_status)
+PASS E: PHASE_03 invariants (attempt chain, all-or-nothing runs, golden batch, cliche conflict)
+== [F] PHASE_03 data without a re-queue: 0038 reverses, 0037 refuses (executed runs), forward + invariants
+drill_seed: seeded n=50 source=synthetic_drill_d2fba7b3 phase01_rows=13 phase02_rows=5 phase03_runs=2
+F before: artifacts=2 runs=2 candidates=3 tracker_entries=9 die_codes=8 rules=1 cliches=3 conflicts=1 job_runs=4 batches=6
+PASS F: rollback below 0037 is refused while executed DXF runs reference their job runs (FK, by design)
+PASS F: stopped at a consistent state (0037 applied, 0038 reversed)
+PASS F: schema == fresh 0037 schema (attempt columns, guard and matrix v3.2 row gone)
+PASS F: PHASE_03 rows kept by the 0038 reverse (artifacts=2 runs=2 candidates=3 tracker_entries=9 die_codes=8 rules=1 cliches=3 conflicts=1 job_runs=4 batches=6)
+PASS F: migrate forward to head again, migrate --check clean
+PASS F: schema after forward == fresh head schema
+PASS F: application reads the rolled-forward DB (outbox_status, job_status)
+PASS F: PHASE_03 invariants after forward (every run attempt 1, chain valid, imports, rule)
+== rehearsal PASS (failures: 0)
+== cleanup: drop test_aleekhan_drill_rb_ref10 test_aleekhan_drill_rb_ref11 test_aleekhan_drill_rb_ref18 test_aleekhan_drill_rb_ref22 test_aleekhan_drill_rb_ref37 test_aleekhan_drill_rb_head test_aleekhan_drill_rb_a test_aleekhan_drill_rb_b test_aleekhan_drill_rb_c test_aleekhan_drill_rb_d test_aleekhan_drill_rb_e test_aleekhan_drill_rb_f
+== outbox monitoring command (on a throw-away migrated DB is covered by the drill; here: help)
+outbox_status: available
+# exit code: 0

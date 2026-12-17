@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.0037_phase03_integration"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.0038_dec073_dxf_run_retry"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -640,6 +640,13 @@ _PHASE03: tuple[EventSpec, ...] = (
             {"id": U, "dxf_artifact_id": U, "state": CODE},
         )
         for v in ("queued", "started", "failed")
+    ),
+    _spec(
+        "engineering.extraction_run.requeued",
+        ENG,
+        "engineering.extraction_run",
+        "FAILED DXF extraction run re-queued as a new attempt by engineering_approver (DEC-073 PROVISIONAL)",
+        {"id": U, "dxf_artifact_id": U, "state": CODE, "attempt_no": N, "retry_of_id": U},
     ),
     _spec(
         "engineering.die_candidate.extracted",

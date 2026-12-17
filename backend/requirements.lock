@@ -4,7 +4,7 @@ asgiref==3.13.0
 cffi==2.0.0 ; platform_python_implementation != "PyPy"
 cryptography==50.0.2
 dj-database-url==3.1.2
-Django==5.2.18
+Django==5.2.20
 djangorestframework==3.18.3
 et_xmlfile==2.0.0
 ezdxf==1.4.5

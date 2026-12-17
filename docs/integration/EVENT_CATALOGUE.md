@@ -7,7 +7,7 @@ generated from the code and must be regenerated with it. Status: DRAFT (part of 
 Envelope (every event, `platform_outbox_event`): `event_id` (consumer dedupe key), `event_type`, `schema_version`,
 `aggregate_type`, `aggregate_id`, `aggregate_version`, `occurred_at` (UTC), `actor_type` / `actor_id`, `request_id`,
 `correlation_id`, `causation_id`, `payload`, and the provenance of the producing code (migration `0016`):
-`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0037_phase03_integration`
+`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0038_dec073_dxf_run_retry`
 in this build). Source system: `aleekhan-erp`. Rows written before migration 0016 carry `''` (unknown).
 
 Rules: producers emit only catalogued types, the matching aggregate type and the **current** version, with an exact
@@ -88,6 +88,7 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `engineering.dxf_artifact.superseded` | 1 | `platform_core.engineering` | `engineering.dxf_artifact` | `id`:uuid, `status`:code, `purpose`:code | DXF artifact superseded (DEC-029; identity = SHA-256) |
 | `engineering.extraction_run.failed` | 1 | `platform_core.engineering` | `engineering.extraction_run` | `id`:uuid, `dxf_artifact_id`:uuid, `state`:code | read-only DXF extraction run failed (ENG-01) |
 | `engineering.extraction_run.queued` | 1 | `platform_core.engineering` | `engineering.extraction_run` | `id`:uuid, `dxf_artifact_id`:uuid, `state`:code | read-only DXF extraction run queued (ENG-01) |
+| `engineering.extraction_run.requeued` | 1 | `platform_core.engineering` | `engineering.extraction_run` | `id`:uuid, `dxf_artifact_id`:uuid, `state`:code, `attempt_no`:count, `retry_of_id`:uuid | FAILED DXF extraction run re-queued as a new attempt by engineering_approver (DEC-073 PROVISIONAL) |
 | `engineering.extraction_run.started` | 1 | `platform_core.engineering` | `engineering.extraction_run` | `id`:uuid, `dxf_artifact_id`:uuid, `state`:code | read-only DXF extraction run started (ENG-01) |
 | `engineering.jig.created` | 1 | `platform_core.engineering` | `engineering.jig` | `id`:uuid, `status`:code | jig created |
 | `engineering.jig.status_changed` | 1 | `platform_core.engineering` | `engineering.jig` | `id`:uuid, `status`:code | jig status changed |

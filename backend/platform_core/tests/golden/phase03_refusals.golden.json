@@ -165,6 +165,22 @@
       "code": "STATE_TRANSITION_NOT_ALLOWED",
       "decision": null
     },
+    "RUN_NOT_FAILED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "RUN_ALREADY_RETRIED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "EXTRACTION_ATTEMPTS_EXHAUSTED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "RETRY_PARSER_CHANGED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
     "CLICHE_CODE_CONFLICT": {
       "code": "STATE_TRANSITION_NOT_ALLOWED",
       "decision": null

@@ -487,6 +487,14 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - Contract 0.9.0-draft: 85 planned PHASE_03 operations on 71 paths (tags engineering / supply / toolroom, step 03.4);
   new contract test `test_api_contract_planned_phase03.py`. No migration, no engine code.
 
+### 03.2 Database (added in 03.8 from `reports/phase-03/step-2/REPORT.md`; commits `6dc6b2e`..`ab40ec3`)
+- Migrations `0030_phase03_engineering_schema` (33 `engineering_*` / `supply_*` / `toolroom_*` tables +
+  `commercial_cliche_artwork_approval`), `0031_phase03_db_guards` (state edges, frozen content, append-only,
+  die-code / cliche / toolroom guards), `0032_phase03_seed_sources` (two read-only legacy sources, no data),
+  `0033_dec062_matrix_v30` (4 roles, 38 permissions, matrix v3.0); all reversible (round trip to 0029, empty diff).
+- Docs: ERD section 8, DATA_TABLE, STATE_TRANSITIONS 6.11, PERMISSION_MATRIX_DRAFT section 9 (APPROVED v3.0),
+  `ops/db/grants.sql`, OpenAPI 0.9.1-draft, API_RUNTIME section 16.
+
 ### 03.3 Domain Engine (commit SHAs added by the orchestrator)
 - Engine use cases in `backend/platform_core/engineering/` (+ `toolroom/services.py`), PHASE_02 service style
   (permission -> MFA -> row lock -> version -> maker-checker -> state -> rules; one audit row + one outbox event per
@@ -560,6 +568,15 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   immutable trigger, 0031 constraint naming. `test_unknown_record_is_404_never_500` parametrizes record writes only
   (no collection-create skips).
 
+### 03.5 UI (added in 03.8 from `reports/phase-03/step-5/REPORT.md`; commits `b467785`..`40db586`)
+- Pages 7, 8, 9, 10, 11, 12, 13, 14 and 17 over the 03.4 API (`frontend/src/api/phase03.ts`,
+  `pages/DiesPage.tsx`, `DieDetailPage.tsx`, `FabricationPage.tsx`, `ClichesPage.tsx`, `ToolsPage.tsx`), RTL,
+  1440 / 1180 / 768 / 390, keyboard, axe AA; later-phase data shown as unavailable; package release locked (DEC-063).
+- REV-0344 cursor paging and server-searched pickers; PHASE_03 E2E suite `frontend/e2e/phase03.spec.ts`; fidelity
+  harness specs for PHASE_03 pages (DEC-061; page 08 at 390 px exception, UIP-005).
+- Migration `0036_dec062_engineering_read_rights` (matrix v3.1: engineering roles read documents up to S2 and
+  products; reversible).
+
 ### 03.6 Integration (commit SHAs added by the orchestrator)
 - Server-side legacy readers on the PHASE_01 import framework (receive with hash + provenance, stage, validate,
   rolled-back dry run, apply with retries + backoff, compensation by rollback, idempotent re-import, freshness at
@@ -594,3 +611,64 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - Tests: `test_phase03_integration_imports.py`, `test_phase03_integration_jobs.py`, private
   `test_phase03_golden_import.py` (skips without `ALEEKHAN_PRIVATE_DIR`); synthetic workbooks
   `devtools/phase03_workbooks.py`.
+- DEC-071 (b) PROVISIONAL (DEC-068 default, 2026-12-16): die-code rule create / golden run / activate over HTTP as
+  MFA-protected `engineering.die_code.issue` operations (engineering_approver; creator != activator, engine
+  `ACTIVATOR_IS_MAKER` + DB CHECK): `createDieCodeRule`, `getDieCodeRule`, `recordDieCodeRuleGoldenRun` (names an
+  APPLIED tracker batch only, REV-0334), `activateDieCodeRule`; Idempotency-Key, ETag / If-Match, default rate
+  limit, audit + outbox of the engine. Reuses the existing MFA step-up (`authz.policy`, permission flag
+  `mfa_step_up`); no new page. `DieCodeRule` gains golden counts, batch id, `created_by`, `activated_by`.
+- DEC-073 (a) PROVISIONAL (DEC-068 default, 2026-12-16): `dxf.retry_extraction` + `retryExtractionRun`
+  (`POST /engineering/extraction-runs/{id}/retry`): engineering_approver re-queues a FAILED run as a new run
+  (`attempt_no` + 1, `retry_of`), max 3 attempts; refusals `RUN_NOT_FAILED`, `RUN_ALREADY_RETRIED`,
+  `EXTRACTION_ATTEMPTS_EXHAUSTED`, `RETRY_PARSER_CHANGED` (refusal golden updated); event
+  `engineering.extraction_run.requeued` (catalogue golden + EVENT_CATALOGUE.md, schema head 0038).
+- Migration `0038_dec073_dxf_run_retry` (reversible): `attempt_no` / `retry_of` on `engineering_dxf_extraction_run`,
+  input key widened by the attempt, CHECKs + attempt guard trigger; matrix v3.2: permission
+  `engineering.extraction_run.retry` (DEC-073, no MFA / BA / SoD flag) granted to `engineering_approver` only
+  (3.1 -> 3.2); `docs/security/PERMISSION_MATRIX_DRAFT.md` section 11.
+- Tests: `test_phase03_dec071_dec073.py` (engine, DB guard, HTTP: wrong role, missing MFA, same person activating,
+  4th attempt, replayed idempotency key, stale If-Match); 0038 round trip in `test_phase03_migrations.py`; contract
+  test pins updated (112 PHASE_03 operations, `x-aleekhan-provisional-by`).
+
+### 03.7 Security & Ops (commit SHAs added by the orchestrator)
+- Security checklist `docs/security/PHASE_03_SECURITY_CHECKLIST.md` (PHASE_02 format; threat analysis of the DXF
+  upload / parse sandbox, the job runner, the DEC-073 retry, the DEC-071 rule API, the tracker / cliche imports and
+  the outbox consumer; PROVISIONAL DEC-069..073 and the open question "does the DXF retry need MFA?"; sign-off rows
+  blank for the Gate).
+- Permission / privacy: `test_phase03_step7_privacy.py` (matrix from the 0033 + 0038 constants == migrated DB,
+  every role's matrix version; 20 roles x 112 PHASE_03 operations over HTTP; fresh MFA for 26 operations x their 3
+  holder roles); `test_phase03_step7_pii.py` (encrypted synthetic tracker via the console, cliche book, DXF runs, an
+  HTTP retry; password / paths / person / notes columns found nowhere; raw values only in their evidence columns;
+  parse summary counts + hashes).
+- Perf: `test_perf_phase03.py` (tracker import dry run / apply on ~2x the real tracker, `DieCountsView`, die list /
+  search and `SimilarDiesView` on 5000 dies - 03.4 risk 1, cliche import / list / conflicts / counts, DXF runner
+  throughput, outbox dispatcher drain); `tools/ci_local.sh` perf stage writes `perf_phase03.json`.
+- Job monitoring: `ops.monitoring.dxf_extraction_health` in `outbox_status` / `job_status` (`dxf_extraction`;
+  reasons `DXF_RUN_STALE`, `DXF_QUEUE_BACKLOG`); `test_phase03_step7_ops.py`; runbook for `run_outbox_dispatcher`,
+  `run_dxf_extractions`, `import_die_tracker`, `import_cliche_book` in `docs/ops/JOB_MONITORING.md`.
+- REV-0324: `ops/db/roles_check.sh` PHASE_03 section (DELETE refused on every Engineering / toolroom table, UPDATE +
+  DELETE on the append-only evidence, guard triggers, trigger <-> privilege consistency, PHASE_03 runtime as the
+  app role). REV-0362: `test_phase03_step7_ops.py::test_rev0362_*` (0038 reverse refused with an attempt 2, succeeds
+  and keeps the rows otherwise).
+- Fixed (found by the roles check): `jobs.service._lock` locked `platform_job_definition` with `FOR UPDATE` (needs
+  UPDATE, revoked from the runtime role) - every job start / finish, also the PHASE_01 housekeeping jobs, failed
+  under least privilege; it now locks the job run row only (`select_for_update(of=("self",))`).
+- Backup / rollback: `drill_seed.py` `seed_phase03` + `ops/backup/drill_verify_phase03.py` (before dump / after
+  restore); `rollback_rehearsal.sh` scenarios E (0038 reverse refused with an attempt 2) and F (0038 reversed, 0037
+  refused with executed runs, forward clean); `docs/ops/BACKUP_RESTORE.md` section 8, `ROLLBACK.md` section 3c,
+  `DB_ROLES.md`, `CI.md`.
+- Dev tools: `devtools/phase03_drawings.py` (synthetic DXF drawings for the drill / perf, no test-package import).
+- No migration.
+
+### 03.8 Report & Review
+- Pre-gate review fixes `519913dade91d223465fa0425df6dcb2ff02d565`: REV-0371 `workflow.instances._lock` locks the
+  instance row only (`select_for_update(of=("self",))`; the app role has no UPDATE on `platform_workflow_definition`)
+  + `ops/db/roles_check.sh` probe "workflow step completion + cancel as the app role" (failed before the fix, passes
+  after); REV-0372 evidence paths of `docs/security/PHASE_03_SECURITY_CHECKLIST.md` point to existing logs;
+  REV-0373 `tools/ci_local.sh` redacts files written into stage sub-folders, committed 03.6 / 03.7 rollback logs
+  re-redacted.
+- ERD section 8.1: rows for migrations 0035-0038 (from the migration docstrings).
+- Phase report, Trace Map, Gate packet, UAT how-to (`reports/phase-03/`).
+- `d04983b`: fidelity re-measure on `5cf5daa` (`reports/phase-03/step-8/fidelity/`; page 08 @390 90.0%, pages 10/12 @390 94.8% on Linux Chromium); PHASE_00 `e2e/system-status.spec.ts` request-id race fixed (GitHub CI flake).
+- Step commits: 03.1 `82d991b`, 03.2 `ab40ec3`, 03.3 `24746aa`, 03.4 `a93ae95`, 03.5 `40db586`, 03.6 `86bce2e`,
+  03.7 `e0db294`, 03.8 `519913d`.
