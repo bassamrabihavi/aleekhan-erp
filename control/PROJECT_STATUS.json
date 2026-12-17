@@ -446,22 +446,22 @@
         },
         "04.2": {
           "name": "Database",
+          "state": "PASS",
+          "commit": "538826f",
+          "report": "reports/phase-04/step-2/REPORT.md",
+          "review": "reports/phase-04/step-2/REVIEW.md",
+          "rework_cycles": 0,
+          "started_at": "2026-12-17T05:30:46+00:00",
+          "done_at": "2026-12-17T12:56:45+00:00"
+        },
+        "04.3": {
+          "name": "Domain Engine",
           "state": "IN_PROGRESS",
           "commit": null,
           "report": null,
           "review": null,
           "rework_cycles": 0,
-          "started_at": "2026-12-17T05:30:46+00:00",
-          "done_at": null
-        },
-        "04.3": {
-          "name": "Domain Engine",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
-          "review": null,
-          "rework_cycles": 0,
-          "started_at": null,
+          "started_at": "2026-12-17T12:56:45+00:00",
           "done_at": null
         },
         "04.4": {
@@ -4823,7 +4823,34 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md"
+    },
+    {
+      "at": "2026-12-17T12:24:21+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.2",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "538826f"
+    },
+    {
+      "at": "2026-12-17T12:56:45+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.2",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-17T12:56:45+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.3",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-17T11:40:08+00:00"
+  "updated_at": "2026-12-17T12:56:45+00:00"
 }
