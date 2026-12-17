@@ -230,7 +230,7 @@ function SheetBody({ s, tab, onTab }: { s: ProductionSheet | SheetPreview; tab: 
               <tbody>
                 {s.aggregate.rows.map((x, i) => (
                   <tr key={`${x.material_id ?? "none"}-${String(i)}`}>
-                    <td><Sid id={x.material_id} /></td>
+                    <td><AggMaterial id={x.material_id} rows={s.material_rows} /></td>
                     <td><Qty value={x.net_total} unit={x.unit} /></td>
                     <td><Qty value={x.gross_total} unit={x.unit} /></td>
                     <td>{toFaDigits(x.line_count)}</td>
@@ -248,7 +248,7 @@ function SheetBody({ s, tab, onTab }: { s: ProductionSheet | SheetPreview; tab: 
 function MaterialRows({ rows, roleLabel }: { rows: SheetMaterialRow[]; roleLabel: (c: string) => string }) {
   if (rows.length === 0) return <p className="muted">ردیف متریالی نیست.</p>;
   return (
-    <TableWrap wide>
+    <TableWrap wide phoneScroll>
       <table className="p3table" data-testid="sheet-mat-table">
         <caption className="sr-only">متریال‌های برگه تولید</caption>
         <thead>
@@ -285,7 +285,7 @@ function MaterialRows({ rows, roleLabel }: { rows: SheetMaterialRow[]; roleLabel
 function CutRows({ rows }: { rows: SheetCutRow[] }) {
   if (rows.length === 0) return <p className="muted">قطعه برشی نیست.</p>;
   return (
-    <TableWrap wide>
+    <TableWrap wide phoneScroll>
       <table className="p3table" data-testid="sheet-cut-table">
         <caption className="sr-only">فهرست قطعات برش</caption>
         <thead>
@@ -318,5 +318,19 @@ function CutRows({ rows }: { rows: SheetCutRow[] }) {
         </tbody>
       </table>
     </TableWrap>
+  );
+}
+
+/** An aggregate row names its material by the code / name of the same sheet's material rows (the aggregate itself
+ * carries only the id); a material that is not among them keeps the short id. */
+function AggMaterial({ id, rows }: { id: string | null; rows: SheetMaterialRow[] }) {
+  const m = id ? rows.find((r) => r.material_id === id) : undefined;
+  if (!m) return <Sid id={id} />;
+  return (
+    <>
+      {m.material_code ? <bdi dir="ltr" className="code14">{m.material_code}</bdi> : <Sid id={id} />}
+      <br />
+      <small className="muted">{m.material_name}</small>
+    </>
   );
 }

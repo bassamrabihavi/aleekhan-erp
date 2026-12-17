@@ -238,3 +238,48 @@
   border: 1px solid var(--color-muted);
   border-radius: 2px;
 }
+
+/* phones: the PHASE_04 wide tables have no card list, so they stay visible and scroll horizontally inside their
+   keyboard-reachable region (the PHASE_03 rule hides .p3tablewrap--wide on phones in favour of its card lists) */
+@media (max-width: 600px) {
+  .p3tablewrap--wide.p3tablewrap--phonescroll {
+    display: block;
+    overflow-x: auto;
+  }
+  /* the PHASE_04 page header stacks (title, then its actions) instead of pushing the page wider than the phone
+     (406 px document at 390 on the production sheet: the actions do not shrink) */
+  .p4page .p3head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .p4page .p3head__intro {
+    max-width: none;
+  }
+  .p4page .p3head__actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  /* the row actions stay on one line (the region scrolls) instead of stacking into very tall rows */
+  .p3tablewrap--phonescroll .p4rowactions {
+    flex-wrap: nowrap;
+  }
+}
+
+/* a status chip inside a PHASE_03 summary card (page 17 «وضعیت»): `.p3card span` (the muted card label) must not
+   recolour the chip - its tone colour on its tint is the AA-checked pair */
+.p3card .chip--success {
+  color: var(--color-success);
+}
+.p3card .chip--warning {
+  color: var(--color-warning);
+}
+.p3card .chip--danger {
+  color: var(--color-danger);
+}
+.p3card .chip--info {
+  color: var(--color-info);
+}
+.p3page .p3card .chip--neutral {
+  color: #536376; /* the darker neutral of the PHASE_03 pages (phase03.css, WCAG AA at the 11 px chip size) */
+}

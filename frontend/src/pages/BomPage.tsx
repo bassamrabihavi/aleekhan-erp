@@ -317,7 +317,7 @@ function LineTable({ lines, all, roles, nodes, editable, base, version, onEdit }
   return (
     <>
       <ActionError error={action.error} />
-      <TableWrap wide>
+      <TableWrap wide phoneScroll>
         <table className="p3table" data-testid="bom-lines">
           <caption className="sr-only">ردیف‌های مواد BOM</caption>
           <thead>

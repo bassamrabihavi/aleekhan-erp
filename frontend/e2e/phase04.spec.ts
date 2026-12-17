@@ -97,7 +97,8 @@ test("BOM-01 / BOM-02 (page 15): unbounded lines per role, own unit and waste, v
   let ld = p.getByTestId("bom-line-dialog");
   await ld.getByTestId("line-role").selectOption("EXTRA_LEATHER");
   await ld.getByTestId("line-material").selectOption(seed.material_a);
-  await ld.getByTestId("line-raw").fill("چرم ساختگی");
+  // the raw text agrees with the chosen code (its canonical name); a different name is a server CONFLICT
+  await ld.getByTestId("line-raw").fill(seed.material_a_name);
   await ld.getByTestId("line-qty").fill("0.45");
   await ld.getByTestId("line-uom").selectOption(seed.uom_area);
   await ld.getByTestId("line-waste-source").selectOption("LINE");
@@ -262,7 +263,8 @@ test("TIME-01 / TIME-02: study with four separate durations, correction, anomaly
     await p.getByTestId("ts-record").click();
     const od = p.getByTestId("ts-obs-dialog");
     await od.getByTestId("obs-start").fill(localAgo(ago));
-    await od.getByTestId("obs-end").fill(localAgo(ago - 2));
+    // a 5-minute interval: each duration (person 118 / 121 s, wait 30 / 28 s) fits inside the elapsed time
+    await od.getByTestId("obs-end").fill(localAgo(ago - 5));
     await od.getByTestId("obs-person").fill(person);
     await od.getByTestId("obs-wait").fill(wait);
     await od.getByTestId("obs-qin").fill("1");

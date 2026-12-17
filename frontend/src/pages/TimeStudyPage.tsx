@@ -182,7 +182,7 @@ function Observations({ study }: { study: TimeStudy }) {
       <DataView query={list} loading="در حال دریافت مشاهده‌ها…" errorTitle="مشاهده‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "هنوز مشاهده‌ای ثبت نشده است." }}>
         {(d) => (
           <>
-            <TableWrap wide>
+            <TableWrap wide phoneScroll>
               <table className="p3table" data-testid="ts-obs-table">
                 <caption className="sr-only">مشاهده‌های خام</caption>
                 <thead>

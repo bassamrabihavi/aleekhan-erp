@@ -25,6 +25,7 @@ import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
 import { OP_KIND, OUTPUT_UOM, RESOURCE_KIND, REVISION4 } from "../lib/labels04";
 import { countText } from "../lib/p3format";
+import { fetchAllOptions } from "../lib/paging";
 import { PICK_PAGE } from "../lib/p3pickers";
 import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
@@ -77,7 +78,8 @@ function OpcView({ revisionId }: { revisionId: string | null }) {
   });
   const classes = useQuery({
     queryKey: [...K4.reference, "resource-classes"],
-    queryFn: async ({ signal }) => (await get4("/engineering/resource-classes", g4.resourcePage, { page_size: 200 }, signal)).data.items,
+    // every page (the API maximum is 100 per page; 200 was refused with 400 and left the picker empty)
+    queryFn: async ({ signal }) => (await fetchAllOptions(async (paging) => (await get4("/engineering/resource-classes", g4.resourcePage, paging, signal)).data)).items,
     staleTime: 60_000,
   });
   const v: OpcValidation | null = validation.data ?? null;
@@ -224,7 +226,7 @@ function OpcView({ revisionId }: { revisionId: string | null }) {
       {dialog === "approve" && r ? <ApproveOpc r={r} version={version} onClose={() => { setDialog(null); }} /> : null}
       {dialog === "reject" && r ? <ReasonDialog title="رد نسخه OPC" submitLabel="رد" danger action={action} onClose={() => { setDialog(null); }} onSubmit={async (reason) => !!(await action.run((key) => send4(`${base}/reject`, g4.opcRev, { reason }, key, version), inv))} /> : null}
       {depFor && r ? <DependencyDialog base={base} op={depFor} ops={all} onClose={() => { setDepFor(null); }} /> : null}
-      {resFor ? <ResourceDialog op={resFor} classes={classes.data ?? []} onClose={() => { setResFor(null); }} /> : null}
+      {resFor ? <ResourceDialog op={resFor} classes={classes.data ?? []} classesError={classes.error} onClose={() => { setResFor(null); }} /> : null}
     </Shell>
   );
 }
@@ -277,7 +279,7 @@ function OpsTable({ ops, all, classes, editable, version, onDep, onRes, canPlan 
   return (
     <>
       <ActionError error={action.error} />
-      <TableWrap wide>
+      <TableWrap wide phoneScroll>
         <table className="p3table" data-testid="opc-ops">
           <caption className="sr-only">عملیات OPC</caption>
           <thead>
@@ -465,7 +467,7 @@ function DependencyDialog({ base, op, ops, onClose }: { base: string; op: OpcOpe
   );
 }
 
-function ResourceDialog({ op, classes, onClose }: { op: OpcOperation; classes: ResourceClass[]; onClose: () => void }) {
+function ResourceDialog({ op, classes, classesError, onClose }: { op: OpcOperation; classes: ResourceClass[]; classesError: unknown; onClose: () => void }) {
   const { can } = useAuth();
   const action = useAction();
   const create = useAction();
@@ -487,6 +489,7 @@ function ResourceDialog({ op, classes, onClose }: { op: OpcOperation; classes: R
             </select>
           )}
         </Field>
+        <ActionError error={classesError} />
         <div className="formgrid">
           <Field label="تعداد">{(id) => <input id={id} className="input" dir="ltr" inputMode="numeric" value={qty} onChange={(e) => { setQty(e.target.value); }} data-testid="res-qty" />}</Field>
           <label className="check">

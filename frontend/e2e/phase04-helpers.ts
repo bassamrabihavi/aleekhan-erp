@@ -37,6 +37,7 @@ export interface Seed4 {
   uom_area: string;
   material_a: string;
   material_a_code: string;
+  material_a_name: string;
   material_b: string;
   material_b_name: string;
   release_package_id: string;
@@ -131,7 +132,7 @@ o = opc.submit_opc_revision(eng, o.pk, expected_version=OpcRevision.objects.get(
 opc.decide_opc_revision(enga2, o.pk, approve=True, expected_version=o.row_version)
 
 print("P4SEED:" + json.dumps({"people": people, "run": RUN, "product_id": str(prod.pk), "style_revision_id": str(srev.pk), "uom_area": area.code,
-      "material_a": str(ma.pk), "material_a_code": ma.code, "material_b": str(mb.pk), "material_b_name": mb.canonical_name_fa,
+      "material_a": str(ma.pk), "material_a_code": ma.code, "material_a_name": ma.canonical_name_fa, "material_b": str(mb.pk), "material_b_name": mb.canonical_name_fa,
       "release_package_id": str(pkg.pk), "release_serial_id": str(serial.pk), "release_serial_number": serial.serial_number}))
 `;
 
@@ -148,6 +149,9 @@ export async function shots4(page: Page, name: string, ready: () => Promise<void
     await ready();
     await expect(page.locator(".state--loading")).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
+    // no horizontal page overflow at any width (wide tables / tab strips scroll inside their own region)
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth, `phase04-${name}: page wider than ${String(vp.width)} px`).toBeLessThanOrEqual(vp.width);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, `phase04-${name}-${vp.name}.png`), fullPage: true });
   }
   await page.setViewportSize({ width: 1440, height: 900 });

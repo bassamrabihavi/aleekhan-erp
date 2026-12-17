@@ -195,10 +195,13 @@ export function GateList({ items }: { items: { label: string; ok: boolean | null
 }
 
 /** A table that may scroll inside its panel: focusable so keyboard users can scroll it (WCAG 2.1.1). */
-export function TableWrap({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+/** `wide`: no wrapping below 900px and hidden on phones (the page shows a card list instead). `phoneScroll`
+ *  (PHASE_04 pages without a card list): the wide table stays visible on phones and scrolls horizontally. */
+export function TableWrap({ children, wide = false, phoneScroll = false }: { children: ReactNode; wide?: boolean; phoneScroll?: boolean }) {
+  const cls = ["p3tablewrap", wide ? "p3tablewrap--wide" : "", phoneScroll ? "p3tablewrap--phonescroll" : ""].filter(Boolean).join(" ");
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be reachable by keyboard
-    <div className={wide ? "p3tablewrap p3tablewrap--wide" : "p3tablewrap"} tabIndex={0}>
+    <div className={cls} tabIndex={0}>
       {children}
     </div>
   );
