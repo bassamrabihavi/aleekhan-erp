@@ -445,10 +445,17 @@ class CompensationRecord(models.Model):
 # toolroom (Warehouse, tools only).
 from platform_core.commercial import models as _commercial_models  # noqa: E402,F401
 from platform_core.documents import models as _documents_models  # noqa: E402,F401
+
+# PHASE_04 / 04.2: BOM, OPC, time study and production sheet (Engineering) + the minimal material master.
+from platform_core.engineering import bom_models as _engineering_bom_models  # noqa: E402,F401
 from platform_core.engineering import models as _engineering_models  # noqa: E402,F401
+from platform_core.engineering import opc_models as _engineering_opc_models  # noqa: E402,F401
+from platform_core.engineering import sheet_models as _engineering_sheet_models  # noqa: E402,F401
+from platform_core.engineering import time_models as _engineering_time_models  # noqa: E402,F401
 from platform_core.identity import models as _identity_models  # noqa: E402,F401
 from platform_core.integration import models as _integration_models  # noqa: E402,F401
 from platform_core.jobs import models as _jobs_models  # noqa: E402,F401
+from platform_core.material import models as _material_models  # noqa: E402,F401
 from platform_core.org import models as _org_models  # noqa: E402,F401
 from platform_core.params import models as _params_models  # noqa: E402,F401
 from platform_core.product_identity import models as _product_identity_models  # noqa: E402,F401

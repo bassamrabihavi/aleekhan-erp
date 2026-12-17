@@ -1,0 +1,160 @@
+"""PHASE_04 / 04.2 migrations 0039-0041: reverse to 0038 (the reviewed PHASE_03 head) and forward again on the
+test database. Reverse leaves no PHASE_04 table, function, trigger, source or seeded role and keeps every
+PHASE_03 object; forward restores a schema identical to the one before (snapshot of columns, constraint and
+index definitions, triggers and function bodies). A reverse with PHASE_04 rows is refused and the database
+stays at the head. The database is always migrated back to the leaf migration (finally block). Synthetic data
+only."""
+
+from __future__ import annotations
+
+from importlib import import_module
+from typing import Any
+
+import pytest
+from django.conf import settings
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+
+from platform_core.devtools.engine_fixtures import ensure_catalogue
+from platform_core.tests.conftest import assert_throwaway_test_db
+
+APP = "platform_core"
+BEFORE = (APP, "0038_dec073_dxf_run_retry")
+HEAD = (APP, "0041_phase04_seed_catalogue")
+GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
+SEED = import_module("platform_core.migrations.0041_phase04_seed_catalogue")
+P03 = import_module("platform_core.migrations.0031_phase03_db_guards")
+
+
+@pytest.fixture
+def phase04_tx(audit_cleanup: None) -> None:
+    ensure_catalogue()
+
+
+pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("phase04_tx")]
+
+
+def _migrate(target: tuple[str, str]) -> None:
+    ex = MigrationExecutor(connection)
+    ex.loader.build_graph()
+    ex.migrate([target])
+
+
+def _leaf() -> tuple[str, str]:
+    ex = MigrationExecutor(connection)
+    (leaf,) = ex.loader.graph.leaf_nodes(APP)
+    return (str(leaf[0]), str(leaf[1]))
+
+
+def _applied() -> set[str]:
+    return {r[0] for r in _rows("SELECT name FROM django_migrations WHERE app = %s", [APP])}
+
+
+def _rows(sql: str, params: list[Any] | None = None) -> list[tuple[Any, ...]]:
+    with connection.cursor() as cur:
+        cur.execute(sql, params or [])
+        return list(cur.fetchall())
+
+
+def _snapshot() -> dict[str, list[tuple[Any, ...]]]:
+    """The public schema as text: columns, constraints, indexes, triggers and function bodies."""
+    return {
+        "columns": _rows(
+            "SELECT table_name, column_name, data_type, character_maximum_length, numeric_precision, "
+            "numeric_scale, is_nullable, column_default FROM information_schema.columns "
+            "WHERE table_schema = 'public' ORDER BY 1, 2"
+        ),
+        "constraints": _rows(
+            "SELECT t.relname, c.conname, pg_get_constraintdef(c.oid), c.condeferrable, c.condeferred "
+            "FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
+            "JOIN pg_namespace n ON n.oid = t.relnamespace "
+            "WHERE n.nspname = 'public' ORDER BY 1, 2"
+        ),
+        "indexes": _rows(
+            "SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' ORDER BY 1, 2"
+        ),
+        "triggers": _rows(
+            "SELECT c.relname, tg.tgname, pg_get_triggerdef(tg.oid) FROM pg_trigger tg "
+            "JOIN pg_class c ON c.oid = tg.tgrelid WHERE NOT tg.tgisinternal ORDER BY 1, 2"
+        ),
+        "functions": _rows(
+            "SELECT p.proname, md5(p.prosrc), coalesce(array_to_string(p.proconfig, ','), '') FROM pg_proc p "
+            "JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' ORDER BY 1, 2"
+        ),
+    }
+
+
+def _catalogue() -> dict[str, list[tuple[Any, ...]]]:
+    return {
+        "sources": _rows(
+            "SELECT code, kind, direction, policy_decision_id, is_enabled FROM platform_integration_source "
+            "ORDER BY 1"
+        ),
+        "permissions": _rows(
+            "SELECT action, matrix_version, decision_id FROM platform_permission ORDER BY 1"
+        ),
+        "roles": _rows("SELECT code, kind, status, matrix_version FROM platform_role ORDER BY 1"),
+    }
+
+
+def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None:
+    assert _leaf() == HEAD
+    schema_before, catalogue_before = _snapshot(), _catalogue()
+    try:
+        _migrate(BEFORE)
+        tables = {r[0] for r in _rows("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")}
+        assert not tables & set(GUARDS.PHASE04_TABLES)
+        assert not [t for t in tables if t.startswith("material_")]
+        assert set(P03.PHASE03_TABLES) <= tables  # PHASE_03 untouched
+        assert not _rows("SELECT proname FROM pg_proc WHERE proname LIKE 'phase04%%'")
+        assert (
+            _rows(
+                "SELECT count(*) FROM pg_proc "
+                "WHERE proname IN ('phase03_state_guard', 'phase03_frozen_content')"
+            )[0][0]
+            == 2
+        )
+        assert not _rows(
+            "SELECT 1 FROM platform_integration_source WHERE code = ANY(%s)",
+            [[s["code"] for s in SEED.SOURCES]],
+        )
+        assert (
+            not {"0039_phase04_schema", "0040_phase04_db_guards", "0041_phase04_seed_catalogue"} & _applied()
+        )
+        # the PHASE_03 catalogue (sources, permissions, roles) is exactly what it was
+        after = _catalogue()
+        phase04_sources = {s["code"] for s in SEED.SOURCES}
+        assert after["permissions"] == catalogue_before["permissions"]
+        assert after["roles"] == catalogue_before["roles"]
+        assert after["sources"] == [s for s in catalogue_before["sources"] if s[0] not in phase04_sources]
+    finally:
+        _migrate(_leaf())
+    assert _snapshot() == schema_before
+    assert _catalogue() == catalogue_before
+    assert [r[0] for r in _rows("SELECT code FROM engineering_material_role ORDER BY sort_order")] == [
+        code for code, *_ in SEED.ROLES
+    ]
+
+
+def test_reverse_is_refused_while_phase04_rows_exist_and_the_database_stays_at_the_head() -> None:
+    assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+    with connection.cursor() as cur:
+        cur.execute(
+            "INSERT INTO material_uom (code, label_fa, unit_group, provenance) "
+            "VALUES ('SYN_ROLLBACK', 'واحد ساختگی', 'COUNT', 'SEED_SYNTHETIC')"
+        )
+    try:
+        with pytest.raises(RuntimeError, match=r"PHASE04_ROLLBACK_REFUSED: .*material_uom"):
+            _migrate(BEFORE)
+        assert {"0039_phase04_schema", "0040_phase04_db_guards", "0041_phase04_seed_catalogue"} <= _applied()
+        assert _rows("SELECT count(*) FROM material_uom WHERE code = 'SYN_ROLLBACK'") == [(1,)]
+    finally:
+        # TEST-ONLY: the throw-away test DB owner removes the synthetic row (no-delete trigger by design)
+        with connection.cursor() as cur:
+            cur.execute("ALTER TABLE material_uom DISABLE TRIGGER trg_material_uom_no_delete")
+            try:
+                cur.execute("DELETE FROM material_uom WHERE code = 'SYN_ROLLBACK'")
+            finally:
+                cur.execute("ALTER TABLE material_uom ENABLE TRIGGER trg_material_uom_no_delete")
+        _migrate(_leaf())
+    assert _leaf() == HEAD

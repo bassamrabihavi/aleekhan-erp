@@ -1,4 +1,4 @@
-# ERD - platform tables (PHASE_00 migrations 0001-0006, PHASE_01 migrations 0007-0018, PHASE_02 0019-0029, PHASE_03 0030-0038; PHASE_04 DRAFT §9)
+# ERD - platform tables (PHASE_00 migrations 0001-0006, PHASE_01 migrations 0007-0018, PHASE_02 0019-0029, PHASE_03 0030-0038, PHASE_04 0039-0041)
 
 Status: as of step 00.8 (code identical to commit `d6b6de96784d8d4d715e5978a2552c3531798faa` for the schema; no
 migration was added after 00.6). Source of every column, constraint and index below: the schema dump of the
@@ -524,55 +524,103 @@ conflict variants, follow-ups, promises, receipts, movements, inspections, artwo
 written by the 03.3 engine through the existing audit / outbox mechanism (no new DB mechanism in 03.2); the
 builders of `devtools/phase03_factories.py` write rows directly for schema tests only.
 
-## 9. PHASE_04 tables (DRAFT, step 04.1 — built in 04.2)
+## 9. PHASE_04 tables (migrations 0039-0041, step 04.2)
 
-Status: **DRAFT** (2026-12-17, `cloud-vm`). Logical model: `docs/discovery/DATA_TABLE.md` "PHASE_04 / 04.1 additions";
-machines: `STATE_TRANSITIONS.md` §7; conflicts C-104 … C-145. Nothing is migrated. Decisions still OPEN and therefore
-modelled only as guarded states or nullable values: DEC-010 (OPC / template approval), DEC-011 (time policy,
-approve / publish), DEC-031 (waste source RULE, legacy import apply, colour lists), N-2 (release), N-3 (material
-master source), N-6 (production sheet issue), N-7 (operator identities: column absent until decided). Owning modules:
-`engineering_*` (Engineering), `material_*` (Warehouse / master data, minimal, no stock). Naming as §8 (`fk_` / `uq_` /
-`ck_` / `ix_` / `trg_`); every FK PROTECT and indexed.
+Status: built in 04.2 (2026-12-17, `cloud-vm`) from the 04.1 draft. Logical model: `docs/discovery/DATA_TABLE.md`
+"PHASE_04 / 04.1 additions" + "04.2 result"; machines: `STATE_TRANSITIONS.md` §7; conflicts C-104 … C-145. All
+PHASE_04 decisions are still OPEN; the schema follows the recommendations of `control/decisions/DEC-010_PACKET.md`
+(reversible, nothing approved by them): DEC-011 (a) (record now, approve / publish only under an APPROVED time policy),
+DEC-031 (a) (one row per material, per-line unit / colour / finish / print / qty / waste with waste source + reason,
+no default waste), DEC-076 (a) (minimal read-only material master, steward approves aliases / conversions), DEC-078
+(BOM per style revision, copy from a product base with lineage), DEC-079 (production sheet = immutable issued
+snapshot), DEC-080 (no operator identity in observations, count only). Not built here: PHASE_04 permissions / roles
+(DEC-074 OPEN, separate later migration), the package release rule (DEC-075: the 0031 guard still refuses RELEASED),
+the PHASE_03 table changes of DATA_TABLE §7 (package-item BOM / OPC FKs, ECR target kinds, skiving node link) - see
+"Not in 04.2" below. Owning modules: `engineering_*` (Engineering), `material_*` (Warehouse / master data, no
+stock). 26 tables; every FK is PROTECT (NO ACTION) and leads an index; names follow `fk_` / `uq_` / `ck_` / `ix_` /
+`trg_` (test `test_phase04_schema.py`). No cost / price / salary column (INV-04-16, tested).
 
 ```
-material_uom (PK code, unit_group) 1-N material_uom_conversion (from/to, factor, material nullable; APPROVED unique)
-material_item (code_namespace rahkaran_item + code; DISPUTED duplicates) N-1 material_uom (base unit)
-material_item 1-N material_alias (APPROVED alias_folded unique)
-identity_style_revision 1-N engineering_bom_revision (one APPROVED per style revision; copied_from self FK; import FK)
-engineering_bom_revision 1-N engineering_bom_node (one root; parent self FK in the same revision)
-engineering_bom_node (PART) N-1 engineering_dxf_artifact (PATTERN) / engineering_die_revision / engineering_skiving_plan
-engineering_bom_node 1-N engineering_bom_line N-1 material_item (nullable while UNRESOLVED), engineering_material_role,
-    engineering_colour / engineering_finish / engineering_print_type, material_uom, engineering_waste_rule_revision
-engineering_bom_import (UNIQUE sha256 + layout) N-1 platform_document_revision (CLEAN) ; 0-1 applied bom revision
-engineering_waste_rule 1-N engineering_waste_rule_revision (one APPROVED)
-engineering_operation_template (code + revision; provenance) 
-identity_style_revision 1-N engineering_opc_revision (one APPROVED per style revision)
-engineering_opc_revision 1-N engineering_opc_operation N-1 engineering_operation_template (nullable), engineering_bom_node
-engineering_opc_operation 1-N engineering_opc_dependency (pred/succ in the same revision; acyclic by engine)
-engineering_opc_operation 1-N engineering_opc_resource_requirement N-1 engineering_resource_class,
-    die / jig / cliche revision (PHASE_03, at most one)
-engineering_opc_operation 1-N engineering_time_study 1-N engineering_time_observation (append-only)
-engineering_time_observation 1-N engineering_time_observation_correction (append-only)
-engineering_time_policy (revision; one APPROVED)
-engineering_time_standard (scope: style revision + operation + method + resource config; one PUBLISHED per scope)
-    N-1 engineering_time_study, engineering_time_policy
-engineering_technical_package 1-N engineering_package_item -> + bom_revision_id / opc_revision_id (typed, REFERENCED)
-identity_serial 1-N engineering_production_sheet (one ISSUED per serial) N-1 technical package (RELEASED),
-    identity_serial_snapshot, platform_document_revision (PDF)
-engineering_change_request.target_kind + BOM_REVISION / OPC_REVISION / TIME_STANDARD
+material_uom (PK code, unit_group immutable)
+material_uom_conversion N-1 material_uom (from / to; groups copied by trigger), N-1 material_item (NULL = generic;
+    required across groups); one APPROVED per (from, to, material) NULLS NOT DISTINCT
+material_item (rahkaran_item + code text(32); UNIQUE code among IMPORTED_UNVERIFIED / ACTIVE; DISPUTED kept) N-1 material_uom
+material_item 1-N material_alias (one APPROVED per alias_folded; decider <> proposer)
+engineering_material_role (PK code; 7 seeded codes) / engineering_colour / engineering_finish / engineering_print_type
+engineering_waste_rule (ROLE | MATERIAL_KIND | MATERIAL; one ACTIVE per scope) 1-N engineering_waste_rule_revision (one APPROVED)
+engineering_bom_import (UNIQUE sha256 + layout) N-1 platform_document_revision, platform_import_batch (nullable)
+identity_style_revision 1-N engineering_bom_revision (one APPROVED; output_uom = product type unit, DEC-058)
+    lineage: parent_revision (same style revision), copied_from_bom_revision (COPY), bom_import (LEGACY_IMPORT), ECR
+engineering_bom_revision 1-N engineering_bom_node (one PRODUCT root, qty 1; parent in the same revision, never a PART)
+engineering_bom_node (PART) N-1 engineering_dxf_artifact (PATTERN) / engineering_die_revision / engineering_skiving_plan / print type
+engineering_bom_node 1-N engineering_bom_line N-1 material_item (NULL unless RESOLVED), engineering_material_role,
+    colour / finish / print, material_uom, engineering_waste_rule_revision (APPROVED, RULE source), dxf (PROPOSED_DXF)
+engineering_resource_class (UNIQUE kind + code)
+engineering_operation_template (revision per operation_code; one APPROVED) N-1 material_uom
+identity_style_revision 1-N engineering_opc_revision (one APPROVED; output_uom = product type unit) - copied_from, ECR
+engineering_opc_revision 1-N engineering_opc_operation (UNIQUE seq_label) N-1 template revision, bom node (same style)
+engineering_opc_operation 1-N engineering_opc_dependency (pred / succ in the edge's revision; no self loop; no cycle)
+engineering_opc_operation 1-N engineering_opc_resource_requirement N-1 resource class, APPROVED die / jig / cliche revision (<= 1)
+engineering_time_policy (revision of TIME_STUDY; one APPROVED; complete + decision id once submitted)
+engineering_opc_operation 1-N engineering_time_study (style revision + OPC revision consistent; observers = platform users)
+engineering_time_study 1-N engineering_time_observation (append-only except anomaly / exclusion; NO operator identity)
+engineering_time_observation 1-N engineering_time_observation_correction (append-only, contiguous sequence)
+engineering_time_standard (scope = style revision + operation + method + resource config hash; one PUBLISHED)
+    N-1 engineering_time_study (CLOSED), engineering_time_policy (APPROVED, required from APPROVED on)
+identity_serial 1-N engineering_production_sheet (one ISSUED; UNIQUE serial + sheet_revision) N-1 technical package
+    (RELEASED), BOM / OPC revision (APPROVED, same style revision), identity_serial_snapshot (same serial), PDF revision
 ```
 
-### 9.1 Guards planned for 04.2 (selection)
+### 9.1 Migrations (app `platform_core`)
+| Migration | Content | Reverse |
+|---|---|---|
+| `0039_phase04_schema` | the 26 tables with every CHECK, UNIQUE / partial UNIQUE (incl. NULLS NOT DISTINCT), deferrable UNIQUE (`uq_engineering_bom_line_slot`) and index of the models (generated; `makemigrations --check` clean) | tables dropped (the 0041 reverse refuses first while any PHASE_04 row exists) |
+| `0040_phase04_db_guards` | trigger functions `phase04_*` (fixed `search_path`), generic triggers (touch / bump, no-delete, append-only, terminal, immutable columns, lifecycle edges via `phase03_state_guard`, frozen content via `phase03_frozen_content`, draft-only children via `phase04_child_of_draft`), table guards (9.2); Django FK / UNIQUE / index names renamed to `fk_` / `uq_` / `ix_` (exactly reversible, same mechanism as 0031) | triggers and `phase04_*` functions dropped, names restored; the 0031 / 0002 / 0008 functions are kept |
+| `0041_phase04_seed_catalogue` | the seven handoff role codes (05_06 `DATA_MODEL.md` l.7: MAIN_LEATHER, EXTRA_LEATHER, LINING, BACKING, HARDWARE, ADHESIVE, THREAD; provenance MIGRATION_SEED) and two READ-ONLY sources, both **disabled**: `legacy_bom_xlsx` (DEC-031), `rahkaran_item_list_xlsx` (DEC-076); 30-day technical threshold. No unit, material, colour, waste value, template, route, policy or time; no permission or role | **refused** (`PHASE04_ROLLBACK_REFUSED`) while any PHASE_04 row exists (a non-seed role counts); otherwise the sources (only while unused) and the seeded roles are deleted |
+
+Rollback (operator): `python manage.py migrate platform_core 0038_dec073_dxf_run_retry` on an environment without
+PHASE_04 data; with data the first reverse step refuses and the database stays at 0041 (export / compensation plan
+first - the guards forbid deleting history). Proven on the test database by
+`platform_core/tests/test_phase04_migrations.py` (schema snapshot equal after 0038 -> leaf; PHASE_03 tables,
+functions, permissions and roles unchanged; refusal with a row, database stays at the head) and by
+`backend/scripts/db_roundtrip.sh` (full rollback to zero, `phase04_%` / `material_%` functions counted as 0).
+
+### 9.2 Keys, checks and guards (selection; every name is in the models / migration 0040)
 | Guard | Kind | Proves |
 |---|---|---|
-| immutability of decided revisions + their children (nodes, lines, operations, edges, requirements) | trigger | INV-04-05 |
-| one APPROVED BOM / OPC per style revision; one PUBLISHED standard per scope | partial UNIQUE | INV-04-05, INV-04-12 |
-| `ck_engineering_bom_line_waste_source`, `ck_…_net_qty_nonneg`, `ck_…_resolution_material` | CHECK | INV-04-02, INV-04-03, INV-04-06 |
-| `uq_engineering_bom_line_slot` (revision, node, role, display order) — no UNIQUE on material | UNIQUE | C-128, INV-04-01 |
-| `ck_material_uom_conversion_cross_group_material` | CHECK (via group columns copied on insert) | INV-04-08 |
-| observation append-only, `ck_…_quantities`, `ck_…_operator_count` | trigger / CHECK | INV-04-11 |
-| decided_by <> created_by; published_by <> decided_by | CHECK | INV-04-13 |
-| package release guard → `RULE_NOT_APPROVED` until N-2 | trigger (replaces the 0031 PHASE_04 lock) | INV-04-14 |
-| production sheet immutable except ISSUED → SUPERSEDED | trigger | INV-04-15 |
-| no cost / price / salary column (schema test) | test | INV-04-16 |
-| OPC acyclicity | engine (not DB) + property test | INV-04-07 |
+| `uq_engineering_bom_line_slot` (revision, node, role, display order), DEFERRABLE INITIALLY DEFERRED; no UNIQUE on material | UNIQUE | BOM-01, C-128, INV-04-01 (0 / 1 / 5 / 10 / 12 lines per role tested) |
+| `ck_engineering_bom_line_waste_source` (RULE ⇔ approved rule revision + value; LINE ⇒ value + reason ≥ 3; UNKNOWN ⇒ no value), `..._net_qty_nonneg`, `..._qty_unit`, `..._waste_nonneg`, `..._resolution_material` (RESOLVED ⇔ material), `..._material_evidence`, `..._dxf_origin`, `..._import_origin`; trigger `..._waste_rule_approved`, `..._material_live` (no DISPUTED / RETIRED material), `..._node_same_revision` | CHECK / trigger | DEC-031 (a), INV-04-02, INV-04-03, INV-04-06 |
+| `uq_engineering_bom_node_one_root`, `ck_engineering_bom_node_root` (PRODUCT ⇔ no parent, qty 1), `..._parent_same_revision`, `..._parent_not_part`, parent immutable, `..._part_fields`, `..._pattern_dxf` | partial UNIQUE / CHECK / trigger | BOM-02 (a tree: no cycle can be built) |
+| `ck_<bom/opc>_revision_output_uom` | trigger | DEC-058, INV-04-09 (shoe = PAIR; a PIECE type never counts in PAIR) |
+| `uq_<revision>_one_approved`, `ck_<revision>_decided_by_other`, frozen content after DRAFT, lineage columns immutable (`copied_from_*`, `bom_import_id`, `origin`, `parent_revision_id`, `style_revision_id`, ECR), terminal REJECTED / SUPERSEDED | partial UNIQUE / CHECK / trigger | INV-04-05, INV-04-13, DEC-078 |
+| `ck_<child>_draft_only` (nodes, lines, operations, dependencies, resource requirements: INSERT / UPDATE / DELETE only while the revision is DRAFT; revision row share-locked) | trigger | INV-04-05 |
+| `ck_engineering_opc_dependency_no_self`, `..._same_revision`, `..._acyclic` (`OPC_DEPENDENCY_CYCLE`; recursive reachability under a per-revision advisory lock; endpoints immutable) | CHECK / trigger | OPC-01, INV-04-07 (incl. two concurrent opposite edges: one refused) |
+| `ck_engineering_opc_resource_requirement_one_tool`, `..._tool_approved`, `..._same_revision` | CHECK / trigger | C-123 |
+| `ck_material_uom_conversion_cross_group_material` (groups copied from the units by `trg_material_uom_conversion_groups`), `..._distinct`, `..._factor_pos`, `..._decided_by_other`, one APPROVED NULLS NOT DISTINCT; unit group immutable | CHECK / trigger | INV-04-08 |
+| `uq_material_item_code_live` (IMPORTED_UNVERIFIED / ACTIVE only), `ck_material_item_namespace` (`rahkaran_item`), lifecycle (imports start IMPORTED_UNVERIFIED / DISPUTED); `uq_material_alias_one_approved`, `ck_material_alias_decided_by_other` | partial UNIQUE / CHECK / trigger | C-127, DEC-076 (a) |
+| `ck_engineering_time_study_operation` (DRAFT / APPROVED OPC revision of the study's style revision), `..._observer_users` (observer ids are platform users) | trigger | STATE_TRANSITIONS 7.5, DEC-080 |
+| `ck_engineering_time_observation_collecting`, `..._observer`, `..._operator_count` (= length of the unnamed per-person list), `..._person_seconds` (numbers ≥ 0), `..._quantities` (good + scrap ≤ input), `..._end_after_start`, `..._seconds`, `..._reason_code`; frozen except anomaly / exclusion; exclusion NONE → REQUESTED → APPROVED / REJECTED by someone other than the observer and requester; anomaly flag never cleared | CHECK / trigger | TC/02 step 4, TIME-02, INV-04-10, INV-04-11 |
+| `trg_engineering_time_observation_correction_append_only`, `ck_engineering_time_obs_correction_contiguous` | trigger | INV-04-11 |
+| `ck_engineering_time_standard_from_closed_study`, `..._parent_same_scope`, `..._policy` + `..._policy_approved` (`RULE_NOT_APPROVED` without an APPROVED policy - none exists before DEC-011), `..._policy_fixed`, `..._opc_approved` (publish), `..._decided_by_other`, `..._published_by_other`, `..._revalidation` + flag never cleared, `uq_engineering_time_standard_one_published`, lifecycle starts at DRAFT | CHECK / partial UNIQUE / trigger | DEC-011 (a), C-112, INV-04-12 (DB side), INV-04-13 |
+| `ck_engineering_time_policy_complete` (submitted / decided only with decision id, centre method, rating method, allowance basis) | CHECK | DEC-011 (a), C-115 |
+| `ck_engineering_production_sheet_released` (RELEASED package + APPROVED BOM / OPC of the serial's style revision + snapshot of the serial), frozen except ISSUED → SUPERSEDED, `..._pdf_once`, `uq_engineering_production_sheet_one_issued` | trigger / partial UNIQUE | DEC-079, INV-04-15 (nothing issuable while the release guard refuses RELEASED) |
+| no operator identity column / FK in `engineering_time_*`; no cost / price / salary column | test | DEC-080, INV-04-16 |
+
+### 9.3 Privileges and audit
+`ops/db/grants.sql` "PHASE_04 / 04.2": DELETE revoked from the app role on the 20 master / catalogue / revision /
+import / study / observation / standard / policy / sheet tables; UPDATE + DELETE revoked on
+`engineering_time_observation_correction`; the five draft children keep DELETE (trigger-guarded). Checked by
+`ops/db/roles_check.sh` (PHASE_04 section: probes per table, guarded-table count = probed list, draft-only children,
+guards not disableable by the app role). Audit + outbox rows are written by the 04.3 engine in the same transaction
+(no trigger writes audit, same as PHASE_03).
+
+### 9.4 Not in 04.2 (open / later steps)
+- PHASE_04 permission matrix v4.0 and roles `time_study_observer` / `production_manager`: DEC-074 (separate later
+  migration, possibly PROVISIONAL).
+- Package release rule (DEC-075 / N-2): the 0031 guard still refuses RELEASED; therefore no production sheet can be
+  issued (safe blocked state).
+- PHASE_03 additive changes of DATA_TABLE §7: `engineering_package_item` BOM / OPC typed FKs, ECR target kinds
+  BOM_REVISION / OPC_REVISION / TIME_STANDARD, `engineering_skiving_plan.bom_node_id` - with the release rule /
+  04.3 engine.
+- Application rules of 04.3: whole-graph validation on submit / approve, reachability, WAIT without persons, BOM
+  aggregate, code / name conflict, `resolveTimeStandard`, number formats (`BM-` / `OPC-` / `TS-` / standard numbers).

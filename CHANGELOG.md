@@ -688,3 +688,27 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   production-sheet, step 04.4), additive only; `CONTRACT_VERSION` bumped; new contract test
   `test_api_contract_planned_phase04.py`; `test_api_phase03_contract.py` now asserts that no PHASE_03 path is planned
   (instead of "nothing is planned") and the new version. No migration, no engine code.
+
+### 04.2 Database (commit SHAs added by the orchestrator)
+- Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (no private source read; nothing real seeded). All PHASE_04
+  decisions still OPEN; the schema follows the packet recommendations DEC-011 (a), DEC-031 (a), DEC-076 (a),
+  DEC-078, DEC-079, DEC-080 (reversible).
+- Added: modules `platform_core/material/` and `platform_core/engineering/{bom,opc,time,sheet}_models.py`; migrations
+  `0039_phase04_schema` (26 tables: material master / UOM / conversions / aliases, material roles, colour / finish /
+  print lists, waste rules + revisions, BOM import / revision / node / line, resource classes, operation templates,
+  OPC revision / operation / dependency / resource requirement, time policy / study / observation / correction /
+  standard, production sheet), `0040_phase04_db_guards` (`phase04_*` triggers: draft-only children, BOM tree,
+  OPC self-loop + cycle guard with advisory lock, output unit = product-type unit, unit-group copy, observation
+  append-only + exclusion lifecycle, corrections contiguous, standards only from CLOSED studies and approved only
+  under an APPROVED time policy, publish needs an APPROVED OPC, production sheet frozen + needs a RELEASED package;
+  `fk_` / `uq_` / `ix_` renaming), `0041_phase04_seed_catalogue` (seven handoff role codes, two disabled read-only
+  sources; reverse refused while PHASE_04 rows exist). No PHASE_04 permission / role (DEC-074).
+- Tests: `test_phase04_schema.py`, `test_phase04_migrations.py`; factories `devtools/phase04_factories.py`;
+  `ensure_catalogue()` re-creates the 0041 seed.
+- Changed: `SCHEMA_MIGRATION_HEAD` -> `0041_phase04_seed_catalogue` (+ event catalogue golden);
+  `test_phase03_migrations.py` leaf; `ops/db/grants.sql` + `ops/db/roles_check.sh` PHASE_04 sections (PHASE_03
+  consistency queries exclude PHASE_04 tables); `backend/scripts/db_roundtrip.sh` counts `phase04_%` /
+  `material_%` functions; `ruff.toml` per-file ignores for the new model files.
+- Docs: `docs/db/ERD.md` §9 (built schema, migrations, guards, privileges, not-in-04.2), `DATA_TABLE.md` "04.2
+  result" + invariant trace.
+

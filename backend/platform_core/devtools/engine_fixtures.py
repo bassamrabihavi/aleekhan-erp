@@ -184,6 +184,10 @@ def ensure_catalogue() -> None:
     from .phase03_factories import ensure_phase03_catalogue
 
     ensure_phase03_catalogue()
+    # PHASE_04 / 04.2: material roles + sources of 0041, same frozen values (no PHASE_04 matrix: DEC-074 open)
+    from .phase04_factories import ensure_phase04_catalogue
+
+    ensure_phase04_catalogue()
 
 
 def unit_code() -> str:

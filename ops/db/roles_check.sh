@@ -9,6 +9,8 @@
 #      bypass the append-only audit (DELETE/UPDATE/TRUNCATE, DISABLE TRIGGER, DROP TRIGGER,
 #      session_replication_role=replica) or to run DDL is refused; PHASE_02 / PHASE_03 tables: no hard delete,
 #      append-only evidence, guard triggers (03.7: REV-0324), the PHASE_03 runtime commands as the app role
+#      PHASE_04 (04.2): no hard delete, append-only observation corrections, draft-only BOM / OPC children,
+#      guard triggers not disableable by the app role
 #   4. as the READONLY role: SELECT works, writes are refused
 #   5. always drop the database and the roles (trap)
 #
@@ -245,11 +247,49 @@ expect_denied "app: DISABLE movement append-only trigger" "$APP" "ALTER TABLE to
 expect_denied "app: DROP die-code no-delete trigger" "$APP" "DROP TRIGGER trg_engineering_die_code_no_delete ON engineering_die_code"
 # consistency: every PHASE_03 table guarded by a no-delete / append-only trigger has DELETE revoked from the app
 # role, and every append-only one also UPDATE (grants.sql and the 0031 triggers say the same thing)
-gap="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(engineering|toolroom|supply)_|^commercial_cliche_artwork' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+gap="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(engineering|toolroom|supply)_|^commercial_cliche_artwork' AND c.relname !~ '^engineering_(material_role|colour|finish|print_type|waste_rule|waste_rule_revision|bom_[a-z_]+|resource_class|operation_template|opc_[a-z_]+|time_[a-z_]+|production_sheet)$' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
 if [ -z "$gap" ]; then record "PHASE_03 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_03 guarded tables: privileges revoked" FAIL "$gap"; fi
-n03="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(engineering|toolroom|supply)_|^commercial_cliche_artwork' AND g.tgname ~ '_(no_delete|append_only)\$'")"
+n03="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(engineering|toolroom|supply)_|^commercial_cliche_artwork' AND c.relname !~ '^engineering_(material_role|colour|finish|print_type|waste_rule|waste_rule_revision|bom_[a-z_]+|resource_class|operation_template|opc_[a-z_]+|time_[a-z_]+|production_sheet)$' AND g.tgname ~ '_(no_delete|append_only)\$'")"
 expected03=$(( $(echo $P03_NO_DELETE | wc -w) + $(echo $P03_APPEND_ONLY | wc -w) ))
 if [ "$n03" = "$expected03" ]; then record "PHASE_03 guarded tables = the probed lists ($n03)" PASS; else record "PHASE_03 guarded tables = the probed lists" FAIL "triggers on $n03, probed $expected03"; fi
+echo "== app role: PHASE_04 tables (04.2 grants)"
+# grants.sql "PHASE_04 / 04.2": no hard delete of any material master / catalogue / revision / import / study /
+# observation / standard / policy / production sheet row; observation corrections are append-only. Children of a
+# BOM / OPC revision keep DELETE (0040: only while the revision is DRAFT, checked below on an empty table).
+P04_NO_DELETE="material_uom material_uom_conversion material_item material_alias engineering_material_role
+  engineering_colour engineering_finish engineering_print_type engineering_waste_rule engineering_waste_rule_revision
+  engineering_bom_import engineering_bom_revision engineering_resource_class engineering_operation_template
+  engineering_opc_revision engineering_time_policy engineering_time_study engineering_time_observation
+  engineering_time_standard engineering_production_sheet"
+P04_APPEND_ONLY="engineering_time_observation_correction"
+P04_CHILDREN="engineering_bom_node engineering_bom_line engineering_opc_operation engineering_opc_dependency
+  engineering_opc_resource_requirement"
+for t in $P04_NO_DELETE; do
+  expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
+done
+for t in $P04_APPEND_ONLY; do
+  expect_denied "app: UPDATE $t (append-only)" "$APP" "UPDATE $t SET id = id"
+  expect_denied "app: DELETE $t (append-only)" "$APP" "DELETE FROM $t"
+done
+for t in $P04_CHILDREN; do
+  expect_ok "app: DELETE $t (draft children, trigger-guarded)" "$APP" "DELETE FROM $t WHERE false"
+done
+expect_ok "app: SELECT PHASE_04 tables" "$APP" "SELECT (SELECT count(*) FROM engineering_bom_line) + (SELECT count(*) FROM engineering_opc_dependency) + (SELECT count(*) FROM engineering_time_observation) + (SELECT count(*) FROM material_item)"
+expect_ok "app: UPDATE time observation exclusion (DML through the engine)" "$APP" "UPDATE engineering_time_observation SET exclusion = exclusion WHERE false"
+expect_denied "app: TRUNCATE time observations" "$APP" "TRUNCATE engineering_time_observation"
+expect_denied "app: DISABLE OPC acyclic guard" "$APP" "ALTER TABLE engineering_opc_dependency DISABLE TRIGGER trg_engineering_opc_dependency_guard"
+expect_denied "app: DISABLE observation frozen trigger" "$APP" "ALTER TABLE engineering_time_observation DISABLE TRIGGER trg_engineering_time_observation_d_frozen"
+expect_denied "app: DROP BOM line draft-only trigger" "$APP" "DROP TRIGGER trg_engineering_bom_line_e_draft_only ON engineering_bom_line"
+expect_refused "owner: a seeded material role is never hard-deleted (no-delete trigger)" "$OWNER" "DELETE FROM engineering_material_role WHERE code = 'THREAD'" "append-only"
+# consistency: every PHASE_04 table with a no-delete / append-only trigger has DELETE (and UPDATE on append-only)
+# revoked from the app role, and the probed lists equal the guarded tables
+gap04="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND (c.relname ~ '^material_' OR c.relname ~ '^engineering_(material_role|colour|finish|print_type|waste_rule|waste_rule_revision|bom_[a-z_]+|resource_class|operation_template|opc_[a-z_]+|time_[a-z_]+|production_sheet)$') AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+if [ -z "$gap04" ]; then record "PHASE_04 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_04 guarded tables: privileges revoked" FAIL "$gap04"; fi
+n04="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND (c.relname ~ '^material_' OR c.relname ~ '^engineering_(material_role|colour|finish|print_type|waste_rule|waste_rule_revision|bom_[a-z_]+|resource_class|operation_template|opc_[a-z_]+|time_[a-z_]+|production_sheet)$') AND g.tgname ~ '_(no_delete|append_only)\$'")"
+expected04=$(( $(echo $P04_NO_DELETE | wc -w) + $(echo $P04_APPEND_ONLY | wc -w) ))
+if [ "$n04" = "$expected04" ]; then record "PHASE_04 guarded tables = the probed lists ($n04)" PASS; else record "PHASE_04 guarded tables = the probed lists" FAIL "triggers on $n04, probed $expected04"; fi
+nd04="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND g.tgname ~ '_e_draft_only\$'")"
+if [ "$nd04" = "$(echo $P04_CHILDREN | wc -w)" ]; then record "PHASE_04 draft-only children = the probed list ($nd04)" PASS; else record "PHASE_04 draft-only children" FAIL "found $nd04"; fi
 # the PHASE_03 runtime commands work under least privilege (synthetic tracker + DXF run, throw-away DB)
 if (
   cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
@@ -313,7 +353,7 @@ expect_ok "ro: SELECT role grants" "$RO" "SELECT count(*) FROM platform_role_per
 expect_denied "ro: UPDATE user" "$RO" "UPDATE platform_user SET display_name = display_name"
 
 echo "== audit trigger still enabled and rows intact"
-disabled="$(admin -d "$DB" -c "SELECT count(*) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND (c.relname LIKE 'platform\_%' OR c.relname LIKE 'identity\_%' OR c.relname LIKE 'commercial\_%' OR c.relname LIKE 'engineering\_%' OR c.relname LIKE 'toolroom\_%' OR c.relname LIKE 'supply\_%') AND g.tgenabled <> 'O'")"
+disabled="$(admin -d "$DB" -c "SELECT count(*) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND (c.relname LIKE 'platform\_%' OR c.relname LIKE 'identity\_%' OR c.relname LIKE 'commercial\_%' OR c.relname LIKE 'engineering\_%' OR c.relname LIKE 'toolroom\_%' OR c.relname LIKE 'supply\_%' OR c.relname LIKE 'material\_%') AND g.tgenabled <> 'O'")"
 if [ "$disabled" = "0" ]; then record "all platform triggers enabled" PASS; else record "all platform triggers enabled" FAIL "$disabled disabled"; fi
 state="$(admin -d "$DB" -c "SELECT string_agg(tgname || '=' || tgenabled::text, ',' ORDER BY tgname) FROM pg_trigger WHERE tgrelid = 'platform_audit_event'::regclass AND NOT tgisinternal")"
 if [ "$state" = "trg_audit_event_append_only=O,trg_audit_event_no_truncate=O" ]; then record "audit triggers enabled" PASS "$state"; else record "audit triggers enabled" FAIL "$state"; fi

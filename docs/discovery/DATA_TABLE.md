@@ -659,3 +659,73 @@ depend on the legacy workbooks are marked **(§7)** and are confirmed on the wor
 - INV-04-15 An issued production sheet is immutable; its content hash equals the regenerated content of the same
   inputs; a new issue supersedes, never edits (C-106).
 - INV-04-16 No PHASE_04 table or response carries cost, price or salary (C-143).
+
+### 04.2 result (migrations 0039-0041, docs/db/ERD.md section 9)
+Built on 2026-12-17 (`cloud-vm`) with every PHASE_04 decision still OPEN, following the recommendations of
+`control/decisions/DEC-010_PACKET.md` (DEC-011 (a), DEC-031 (a), DEC-076 (a), DEC-078, DEC-079, DEC-080); every
+choice below is reversible. Differences from the 04.1 draft above:
+- Module layout: `platform_core/material/models.py` (`material_*`), `platform_core/engineering/bom_models.py`,
+  `opc_models.py`, `time_models.py`, `sheet_models.py` (`engineering_*`); 26 tables (ERD §9).
+- MaterialUom: `code` PK (`^[A-Z][A-Z0-9_]{0,15}$`), `status` ACTIVE / RETIRED, `provenance`; no row seeded.
+- UomConversion: proposer = `created_by`, decider = `decided_by` (+ `retired_at`); `from_group` / `to_group` are
+  copied from the units by a trigger (never trusted from the caller), so the cross-group CHECK is a plain CHECK.
+- MaterialItem: provenance = the PHASE_02 `SourceProvenance` block (IMP needs batch + staging row); the code is
+  UNIQUE among IMPORTED_UNVERIFIED / ACTIVE items (the draft said "<> DISPUTED"; RETIRED duplicates are kept too);
+  an item starts IMPORTED_UNVERIFIED or DISPUTED (lifecycle).
+- MaterialAlias: proposer = `created_by`; APPROVED and REJECTED are terminal (withdrawing an approved alias is not
+  specified - open question); one PROPOSED row per (text, material).
+- MaterialRole: seeded with the seven handoff codes only (05_06 `DATA_MODEL.md` l.7); ZIP / PACKAGING / OTHER of the
+  draft list are not seeded (DEC-031).
+- Colour / finish / print: three tables, one shape (`label_fa`, `label_folded`, `status`, `legacy_texts` array).
+- WasteRule: `role_code` / `material_kind` / `material_id` with a CHECK that exactly the scope's reference is set;
+  one ACTIVE rule per scope (NULLS NOT DISTINCT); revision = PHASE_03 revision columns + `waste_rate`, `basis`
+  FRACTION_OF_NET, `reason`.
+- BOMImport: `import_batch_id` (nullable) next to the document revision; `failure_code`; APPLIED ⇔ applied
+  revision, which must be the LEGACY_IMPORT revision of this import (trigger).
+- BOMRevision: + `change_request_id` (ECR after release), `note`; `output_uom_id` FK to `identity_unit_of_measure`
+  and equal to the product type's unit (trigger, DEC-058); COPY ⇔ `copied_from_bom_revision_id`, LEGACY_IMPORT ⇔
+  `bom_import_id` (validated import of the same style revision); parent revision of the same style revision.
+- BOMNode: `qty_uom_id` FK `material_uom` (NULL only for the root); root = PRODUCT with quantity 1; PART-only fields
+  CHECKed empty on other kinds; parent immutable + parent exists in the same revision at insert ⇒ a tree, no cycle;
+  the draft's "trigger depth limit" was not needed.
+- BOMLine: `role_code` FK; `dxf_artifact_id` for PROPOSED_DXF; PROPOSED_IMPORT ⇒ provenance IMP; the slot UNIQUE is
+  DEFERRABLE INITIALLY DEFERRED (re-order); RESOLVED ⇔ material (CONFLICT / UNRESOLVED carry the raw text only).
+- OperationTemplate: `provenance_tag` (LEGACY_ROUTE / CONDITIONAL / PROPOSED), `output_uom_id` FK `material_uom`; no
+  template seeded (DEC-010).
+- OPCOperation: `alternative_group` '' = none; `template_id` = the template revision row (provenance).
+- OPCDependency: the cycle check moved from "engine only" to **engine + DB trigger** (per the 04.2 brief): recursive
+  reachability under a per-revision advisory lock, endpoints immutable.
+- ResourceRequirement: + `opc_revision_id` (= the operation's revision, trigger) so the draft-only guard and the
+  per-revision queries need no join.
+- TimeStudy: `observer_ids` jsonb array of platform-user ids (validated by trigger); `closed_at`, `cancel_reason`.
+- TimeObservation (DEC-080 rec.): no operator identity; `person_active_seconds` jsonb array of non-negative numbers
+  (length = `operator_count`); + `reason_code` (REWORK / SCRAP / DOWNTIME), `recorded_at`,
+  `exclusion_requested_by/at`, `exclusion_decided_by/at`, `exclusion_reason`.
+- ObservationCorrection: + `sequence_no` (contiguous, trigger) and `idempotency_key`; actor = `created_by`.
+- TimePolicy: `policy_code` = TIME_STUDY (revision series), `decision_id`; complete + decision id required once
+  submitted (CHECK).
+- TimeStandard: `study_id` NOT NULL (values only from a CLOSED study, C-112); statistics as one jsonb object;
+  `policy_revision_id` required from APPROVED on and fixed afterwards; PUBLISHED needs the operation's OPC revision
+  APPROVED; SUPERSEDED only from PUBLISHED (STATE_TRANSITIONS 7.6).
+- ProductionSheet: no `created_at` (issued_at); `superseded_at`; PDF settable once; insert needs a RELEASED package
+  (still refused by the 0031 guard → nothing issuable, the safe state while DEC-075 / DEC-079 are open).
+- Not built in 04.2: §7 changes to PHASE_03 tables (package-item FKs, ECR target kinds, skiving node link), PHASE_04
+  permissions (DEC-074).
+
+Trace of the invariants to the 04.2 tests (`backend/platform_core/tests/test_phase04_schema.py`; DB side only, the
+engine / API side is 04.3 / 04.4): INV-04-01 `test_bom_01_any_number_of_lines_per_role`,
+`test_bom_line_slot_unique_deferrable_and_same_material_twice_allowed`; INV-04-02 / 03
+`test_bom_line_quantities_waste_source_and_resolution_checks`; INV-04-04 tree part
+`test_bom_02_one_root_parent_in_same_revision_parts_are_leaves` (aggregate: 04.3); INV-04-05
+`test_inv_04_05_decided_bom_revision_and_its_children_are_frozen`,
+`test_bom_revision_lineage_output_unit_and_one_approved_per_style_revision`; INV-04-06 line checks (code / name
+conflict detection: 04.3); INV-04-07 `test_opc_01_self_loop_cycle_and_cross_revision_edges_are_refused`,
+`test_opc_01_two_concurrent_edges_cannot_close_a_cycle`; INV-04-08
+`test_inv_04_08_uom_conversion_groups_copied_cross_group_needs_material`; INV-04-09 output unit (revision test);
+INV-04-10 / 11 `test_tc02_step4_observation_validation_and_time02_separate_durations`,
+`test_inv_04_11_observation_append_only_exclusion_and_corrections`; INV-04-12 DB side
+`test_one_published_standard_per_exact_scope` (resolve: 04.3); INV-04-13
+`test_dec011_standard_approval_needs_an_approved_policy_and_separate_people`; INV-04-14 / 15
+`test_production_sheet_cannot_be_issued_without_a_released_package`; INV-04-16
+`test_inv_04_16_no_cost_price_or_salary_column_and_dec080_no_operator_identity`. Migrations:
+`test_phase04_migrations.py`.

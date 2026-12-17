@@ -31,6 +31,13 @@ ignore = ["RUF012", "S101"]
 # PHASE_03 / 03.2: same convention (NULL = "not given", e.g. a raw legacy code, an unset F label / tag).
 "backend/platform_core/engineering/models.py" = ["DJ001"]
 "backend/platform_core/toolroom/models.py" = ["DJ001"]
+# PHASE_04 / 04.2: same convention (NULL = "unknown", e.g. a net quantity, a waste rate, a duration).
+"backend/platform_core/engineering/bom_models.py" = ["DJ001", "RUF001", "RUF002", "RUF003"]
+"backend/platform_core/engineering/opc_models.py" = ["DJ001", "RUF001", "RUF002", "RUF003"]
+"backend/platform_core/engineering/time_models.py" = ["DJ001"]
+"backend/platform_core/engineering/sheet_models.py" = ["DJ001"]
+"backend/platform_core/material/models.py" = ["DJ001", "RUF001"]
+"backend/platform_core/migrations/0041_phase04_seed_catalogue.py" = ["RUF001"]
 # Persian sensitive-key deny-list and its tests (REV-0602): Persian letters are intended.
 "backend/platform_core/engine/redaction.py" = ["RUF001", "RUF002", "RUF003"]
 "backend/platform_core/tests/test_redaction_persian.py" = ["RUF001", "RUF002", "RUF003"]
