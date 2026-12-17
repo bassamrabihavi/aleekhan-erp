@@ -107,7 +107,7 @@ All reviewer verdicts are advisory until DEC-036 is approved.
 | G7 | No mandatory test FAIL / unexplained SKIP | 7 skips with reasons (private golden ×5 without `ALEEKHAN_PRIVATE_DIR`, clamd, Planning golden file) | DONE, but the private golden must still run (G2) |
 | G8 | Migrations reversible or approved compensation | round trips; rehearsal E/F; refusals by design | DONE (**EMPLOYER** acknowledges) |
 | G9 | Permission matrix approved | v3.0 (DEC-062) + amendments 2026-12-08, 2026-12-15 (v3.1); v3.2 rests on DEC-073 (a) **PROVISIONAL** | PARTIAL: **EMPLOYER** confirms DEC-073 |
-| G10 | CI report linked to the commit | C7 tree ids = e0db294; C8 on 5cf5daa (code = 519913d) `tree ids match (backend, frontend, tools, ops, docs, .github = 5cf5daa)`; GitHub CI PG 17 pending (REV-0363) | PARTIAL until the GitHub PG 17 link (C8 done) |
+| G10 | CI report linked to the commit | C7 tree ids = e0db294; C8 on 5cf5daa (code = 519913d) `tree ids match (backend, frontend, tools, ops, docs, .github = 5cf5daa)`; GitHub CI PG 17 green on aa5454d: https://github.com/bassamrabihavi/aleekhan-erp/actions/runs/49963869433 (REV-0363 closed) | DONE |
 | G11 | Real, non-demo UI | every page on the real API; later-phase blocks «در دست ساخت» without numbers; synthetic data labelled | DONE |
 | G12 | Whole scope traceable | this file | DONE |
 | G13 | Employer and auditor acceptance; checklist signed | sign-off rows blank on purpose | **EMPLOYER** |
