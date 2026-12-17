@@ -1,0 +1,21 @@
+# 04.2 rework 1 - schema identity evidence (machine: cloud-vm, 2026-12-17T09:31:06Z)
+# OLD = 0039 from commit 0566e60 (git worktree /tmp/old_tree), NEW = restructured 0039 in working tree
+# PostgreSQL: 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1); Django 5.2.20
+# Procedure: fresh DB (template0) -> manage.py migrate (all apps, up to 0041) -> pg_dump --schema-only --no-owner --no-privileges (\restrict lines dropped, as scripts/db_roundtrip.sh)
+
+## [1] head schema (0041): diff old.sql new.sql
+old.sql lines: 23960  sha256: 83a973a75c693d4d3e6f10ab6895476cbe65907220db2ee6bcb1d7286de533c4
+new.sql lines: 23960  sha256: 83a973a75c693d4d3e6f10ab6895476cbe65907220db2ee6bcb1d7286de533c4
+diff exit=0 (0 = identical, nothing ignored except \restrict tokens)
+
+## [2] reversed to 0038 (manage.py migrate platform_core 0038) on each DB: diff old_0038.sql new_0038.sql
+old_0038 sha256: 75f0f9b18ee4ae697023708636187747f0128d9e29ddb93e0e77ebe7f9342a3b
+new_0038 sha256: 75f0f9b18ee4ae697023708636187747f0128d9e29ddb93e0e77ebe7f9342a3b
+diff exit=0
+
+## [3] NEW round trip 0041 -> 0038 -> 0041: diff new.sql new_again.sql
+diff exit=0
+
+## operation counts (0039)
+OLD: CreateModel 26, AddField 5, AddIndex 147, AddConstraint 266 (444 ops)
+NEW: CreateModel 26 (146 indexes + 265 constraints in options), AddField 1 (bomimport.applied_bom_revision, circular FK with bomrevision.bom_import), AddIndex 1 (ix_ebimp_applied), AddConstraint 1 (ck_engineering_bom_import_applied) (29 ops)

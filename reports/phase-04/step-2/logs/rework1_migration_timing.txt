@@ -1,0 +1,41 @@
+# 04.2 rework 1 - migration test timing (4 vCPU sandbox, PostgreSQL 16.15 on 127.0.0.1, Django 5.2.20)
+# command: pytest -q -p no:cacheprovider platform_core/tests/test_phase04_migrations.py platform_core/tests/test_phase03_migrations.py --durations=10
+# OLD = tree at 0566e60 (ALEEKHAN_TEST_DB_NAME=test_aleekhan_old_timing); NEW = working tree (test_aleekhan_new_timing)
+# caveat: during roughly the first 10-15 min of the OLD run other jobs shared the CPU (two schema-dump migrations,
+# test_phase04_schema.py 146 s, an OLD manage.py reverse 214 s); the NEW run ran alone. OLD is therefore somewhat inflated.
+
+## OLD
+.......                                                                  [100%]
+============================= slowest 10 durations =============================
+557.32s call     platform_core/tests/test_phase03_migrations.py::test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix
+326.90s call     platform_core/tests/test_phase04_migrations.py::test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema
+315.91s call     platform_core/tests/test_phase03_migrations.py::test_0034_widens_the_counter_kinds_and_reverses_cleanly
+298.05s call     platform_core/tests/test_phase03_migrations.py::test_0036_adds_exactly_four_read_grants_and_reverses_cleanly
+293.15s call     platform_core/tests/test_phase03_migrations.py::test_0035_reissue_columns_guard_and_reverse
+262.19s call     platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly
+219.98s setup    platform_core/tests/test_phase04_migrations.py::test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema
+91.13s call     platform_core/tests/test_phase04_migrations.py::test_reverse_is_refused_while_phase04_rows_exist_and_the_database_stays_at_the_head
+0.90s setup    platform_core/tests/test_phase03_migrations.py::test_0036_adds_exactly_four_read_grants_and_reverses_cleanly
+0.88s setup    platform_core/tests/test_phase03_migrations.py::test_0035_reissue_columns_guard_and_reverse
+7 passed in 2375.23s (0:39:35)
+exit=0 WALL_SECONDS=2377
+
+## NEW
+.......                                                                  [100%]
+============================= slowest 10 durations =============================
+219.53s call     platform_core/tests/test_phase03_migrations.py::test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix
+108.92s setup    platform_core/tests/test_phase04_migrations.py::test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema
+30.89s call     platform_core/tests/test_phase03_migrations.py::test_0034_widens_the_counter_kinds_and_reverses_cleanly
+30.13s call     platform_core/tests/test_phase03_migrations.py::test_0035_reissue_columns_guard_and_reverse
+29.23s call     platform_core/tests/test_phase03_migrations.py::test_0036_adds_exactly_four_read_grants_and_reverses_cleanly
+19.68s call     platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly
+15.88s call     platform_core/tests/test_phase04_migrations.py::test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema
+4.58s call     platform_core/tests/test_phase04_migrations.py::test_reverse_is_refused_while_phase04_rows_exist_and_the_database_stays_at_the_head
+0.94s teardown platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly
+0.85s setup    platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly
+7 passed in 467.75s (0:07:47)
+exit=0 WALL_SECONDS=470
+
+## manage.py migrate platform_core 0038 (reverse 0041->0040->0039) on a migrated DB
+OLD: exit=0 OLD reverse 0041->0038 seconds: 214 (contended with the OLD pytest run)
+NEW: 15.3 s reverse, 8.7 s forward 0038->0041 (uncontended)
