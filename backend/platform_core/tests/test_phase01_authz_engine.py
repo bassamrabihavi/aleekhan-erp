@@ -103,6 +103,13 @@ def test_dec056_exception_counts_only_for_the_owner_ba_grants() -> None:
             "engineering.change.decide",
             "engineering.package.approve",
             "engineering.tool_fabrication.approve",
+            # DEC-074 (a) APPROVED (matrix v4.0, 0042): six PHASE_04 decisions, never publish
+            "material.alias.approve",
+            "material.uom_conversion.approve",
+            "engineering.bom.approve",
+            "engineering.opc.approve",
+            "engineering.time_standard.approve",
+            "engineering.time_policy.approve",
         }
     )
     for action in P.OWNER_BA_ACTIONS:

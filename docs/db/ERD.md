@@ -1,4 +1,4 @@
-# ERD - platform tables (PHASE_00 migrations 0001-0006, PHASE_01 migrations 0007-0018, PHASE_02 0019-0029, PHASE_03 0030-0038, PHASE_04 0039-0041)
+# ERD - platform tables (PHASE_00 migrations 0001-0006, PHASE_01 migrations 0007-0018, PHASE_02 0019-0029, PHASE_03 0030-0038, PHASE_04 0039-0043)
 
 Status: as of step 00.8 (code identical to commit `d6b6de96784d8d4d715e5978a2552c3531798faa` for the schema; no
 migration was added after 00.6). Source of every column, constraint and index below: the schema dump of the
@@ -528,13 +528,14 @@ builders of `devtools/phase03_factories.py` write rows directly for schema tests
 
 Status: built in 04.2 (2026-12-17, `cloud-vm`) from the 04.1 draft. Logical model: `docs/discovery/DATA_TABLE.md`
 "PHASE_04 / 04.1 additions" + "04.2 result"; machines: `STATE_TRANSITIONS.md` §7; conflicts C-104 … C-145. All
-PHASE_04 decisions are still OPEN; the schema follows the recommendations of `control/decisions/DEC-010_PACKET.md`
+PHASE_04 decisions were still OPEN at 04.2 (all APPROVED by the employer 2026-12-17 10:56 UTC with these
+recommended options, DECISION_LOG); the schema follows the recommendations of `control/decisions/DEC-010_PACKET.md`
 (reversible, nothing approved by them): DEC-011 (a) (record now, approve / publish only under an APPROVED time policy),
 DEC-031 (a) (one row per material, per-line unit / colour / finish / print / qty / waste with waste source + reason,
 no default waste), DEC-076 (a) (minimal read-only material master, steward approves aliases / conversions), DEC-078
 (BOM per style revision, copy from a product base with lineage), DEC-079 (production sheet = immutable issued
 snapshot), DEC-080 (no operator identity in observations, count only). Not built here: PHASE_04 permissions / roles
-(DEC-074 OPEN, separate later migration), the package release rule (DEC-075: the 0031 guard still refuses RELEASED),
+(DEC-074, separate later migration: 0042 in 04.3), the package release rule (DEC-075: the 0031 guard still refuses RELEASED),
 the PHASE_03 table changes of DATA_TABLE §7 (package-item BOM / OPC FKs, ECR target kinds, skiving node link) - see
 "Not in 04.2" below. Owning modules: `engineering_*` (Engineering), `material_*` (Warehouse / master data, no
 stock). 26 tables; every FK is PROTECT (NO ACTION) and leads an index; names follow `fk_` / `uq_` / `ck_` / `ix_` /
@@ -577,6 +578,8 @@ identity_serial 1-N engineering_production_sheet (one ISSUED; UNIQUE serial + sh
 | `0039_phase04_schema` | the 26 tables with every CHECK, UNIQUE / partial UNIQUE (incl. NULLS NOT DISTINCT), deferrable UNIQUE (`uq_engineering_bom_line_slot`) and index of the models (generated; `makemigrations --check` clean) | tables dropped (the 0041 reverse refuses first while any PHASE_04 row exists) |
 | `0040_phase04_db_guards` | trigger functions `phase04_*` (fixed `search_path`), generic triggers (touch / bump, no-delete, append-only, terminal, immutable columns, lifecycle edges via `phase03_state_guard`, frozen content via `phase03_frozen_content`, draft-only children via `phase04_child_of_draft`), table guards (9.2); Django FK / UNIQUE / index names renamed to `fk_` / `uq_` / `ix_` (exactly reversible, same mechanism as 0031) | triggers and `phase04_*` functions dropped, names restored; the 0031 / 0002 / 0008 functions are kept |
 | `0041_phase04_seed_catalogue` | the seven handoff role codes (05_06 `DATA_MODEL.md` l.7: MAIN_LEATHER, EXTRA_LEATHER, LINING, BACKING, HARDWARE, ADHESIVE, THREAD; provenance MIGRATION_SEED) and two READ-ONLY sources, both **disabled**: `legacy_bom_xlsx` (DEC-031), `rahkaran_item_list_xlsx` (DEC-076); 30-day technical threshold. No unit, material, colour, waste value, template, route, policy or time; no permission or role | **refused** (`PHASE04_ROLLBACK_REFUSED`) while any PHASE_04 row exists (a non-seed role counts); otherwise the sources (only while unused) and the seeded roles are deleted |
+| `0042_dec074_matrix_v40` (04.3) | permission matrix v4.0, DEC-074 (a) APPROVED: 25 PHASE_04 permissions (MFA + BA + SoD on approvals and on `engineering.time_standard.publish`; `engineering.time_observation.review` SoD only), BUSINESS roles `time_study_observer` / `production_manager` (no user), section-12 grants, re-used roles -> 4.0; the owner exception of `ck_role_technical_no_business_approval` widened from 13 to 19 pairs (same function bodies as 0033 otherwise) | **refused** (`PHASE04_MATRIX_ROLLBACK_REFUSED`) while a user holds a v4.0 role; otherwise grants, the two roles and the 25 permissions removed, versions and the 0033 guard bodies restored |
+| `0043_phase04_engine_guards` (04.3) | `engineering_package_guard` (0031) replaced: RELEASED needs `released_by` / `released_at` (`ck_engineering_package_release_named`) and an APPROVED BOM + APPROVED OPC revision of the style revision (`ck_engineering_package_release_bom_opc`, DEC-075 (a) APPROVED; disputed-cliche check kept); number-counter kinds + `bom_revision`, `opc_revision`, `time_study`, `time_standard`, `prod_sheet` (BM- / OP- / TS- / ST- / PS-) | the 0031 function body (byte-identical, RELEASED refused again) and the 0034 kind list; the CHECK refuses to come back while a counter row of a new kind exists (by design) |
 
 Rollback (operator): `python manage.py migrate platform_core 0038_dec073_dxf_run_retry` on an environment without
 PHASE_04 data; with data the first reverse step refuses and the database stays at 0041 (export / compensation plan
@@ -616,7 +619,7 @@ guards not disableable by the app role). Audit + outbox rows are written by the 
 
 ### 9.4 Not in 04.2 (open / later steps)
 - PHASE_04 permission matrix v4.0 and roles `time_study_observer` / `production_manager`: DEC-074 (separate later
-  migration, possibly PROVISIONAL).
+  migration: 0042 in 04.3; DEC-074 (a) APPROVED 2026-12-17).
 - Package release rule (DEC-075 / N-2): the 0031 guard still refuses RELEASED; therefore no production sheet can be
   issued (safe blocked state).
 - PHASE_03 additive changes of DATA_TABLE §7: `engineering_package_item` BOM / OPC typed FKs, ECR target kinds

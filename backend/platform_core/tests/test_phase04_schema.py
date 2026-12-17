@@ -51,7 +51,7 @@ from platform_core.engineering.time_models import (
     TimeStandard,
     TimeStudy,
 )
-from platform_core.identity.models import Permission, Role, User
+from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission, User
 from platform_core.integration.models import IntegrationSource
 from platform_core.material.models import MaterialAlias, MaterialItem, MaterialUom, MaterialUomConversion
 
@@ -245,13 +245,48 @@ def test_seed_is_the_seven_handoff_roles_and_two_disabled_sources() -> None:
         assert _rows(f"SELECT count(*) FROM {table}") == [(0,)], table  # noqa: S608 - fixed table names
 
 
-def test_dec074_open_no_phase04_permission_or_role_is_seeded() -> None:
-    assert not Permission.objects.filter(action__startswith="engineering.bom").exists()
-    assert not Permission.objects.filter(action__startswith="engineering.opc").exists()
-    assert not Permission.objects.filter(action__startswith="engineering.time_").exists()
-    assert not Permission.objects.filter(action__startswith="engineering.production_sheet").exists()
-    assert not Permission.objects.filter(action__startswith="material.").exists()
-    assert not Role.objects.filter(code__in=["time_study_observer", "production_manager"]).exists()
+def test_dec074_matrix_v40_is_seeded_as_approved() -> None:
+    """0042 (04.3): DEC-074 (a), APPROVED by the employer 2026-12-17 - the 25 PHASE_04 permissions with the
+    section-12 flags, two new BUSINESS roles (no user, DEC-003), the grants exactly as the seed constants; the
+    owner decides the six PHASE_04 approvals but never publishes a standard; nobody else TECHNICAL holds a
+    PHASE_04 permission."""
+    v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
+    assert len(v40.PERMISSIONS) == 25
+    for action, (_desc, mfa, ba, sod) in v40.PERMISSIONS.items():
+        p = Permission.objects.get(action=action)
+        assert (p.mfa_step_up, p.business_approval, p.maker_checker) == (mfa, ba, sod), action
+        assert (p.matrix_version, p.decision_id) == ("4.0", "DEC-074"), action
+        assert action.startswith(("material.", "engineering.")), action
+    approvals = {a for a in v40.PERMISSIONS if a.endswith((".approve", ".publish"))}
+    for a in approvals:
+        assert v40.PERMISSIONS[a][1:] == (True, True, True), a  # MFA + BA + SoD
+    assert v40.PERMISSIONS["engineering.time_observation.review"][1:] == (False, False, True)
+    roles = {r.code: r for r in Role.objects.filter(code__in=list(v40.ROLES))}
+    assert {(r.kind, r.status, r.matrix_version, r.decision_id) for r in roles.values()} == {
+        ("BUSINESS", "ACTIVE", "4.0", "DEC-074")
+    }
+    seeded: dict[str, set[str]] = {}
+    for role, action in RolePermission.objects.filter(permission_id__in=list(v40.PERMISSIONS)).values_list(
+        "role__code", "permission_id"
+    ):
+        seeded.setdefault(action, set()).add(role)
+    assert seeded == {a: set(codes) for a, codes in v40.GRANTS.items() if codes}
+    owner = {a for a, codes in v40.GRANTS.items() if "owner_admin" in codes}
+    assert "engineering.time_standard.publish" not in owner  # DEC-074 (a) APPROVED: owner never publishes
+    assert seeded["engineering.time_standard.publish"] == {"production_manager"}
+    assert seeded["engineering.production_sheet.issue"] == {"planning_officer"}
+    assert {a for a in owner if v40.PERMISSIONS[a][2]} == {
+        "material.alias.approve",
+        "material.uom_conversion.approve",
+        "engineering.bom.approve",
+        "engineering.opc.approve",
+        "engineering.time_standard.approve",
+        "engineering.time_policy.approve",
+    }
+    assert not RolePermission.objects.filter(
+        role__code__in=["it_ops", "security_auditor", "employee"], permission_id__in=list(v40.PERMISSIONS)
+    ).exists()
+    assert not RoleAssignment.objects.filter(role__code__in=list(v40.ROLES)).exists()
 
 
 # ---------------------------------------------------------------------------------------- BOM revision

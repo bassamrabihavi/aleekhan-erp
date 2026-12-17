@@ -712,3 +712,38 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - Docs: `docs/db/ERD.md` §9 (built schema, migrations, guards, privileges, not-in-04.2), `DATA_TABLE.md` "04.2
   result" + invariant trace.
 
+### 04.3 Domain Engine (commit SHAs added by the orchestrator)
+- Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (no private source read). Decisions applied (first as
+  DEC-068 defaults, APPROVED by the employer 2026-12-17 10:56 UTC; cited in code): DEC-010 (a), DEC-011 (a),
+  DEC-031 (a), DEC-074 (a), DEC-075 (a), DEC-076 (a), DEC-077 (a, comparator only), DEC-078 (a), DEC-079 (a),
+  DEC-080 (b). The approved options keep standard / policy approval and publication closed until the DEC-011 method
+  sheet is signed, template and waste-rule approval and BOM-import apply closed, reconciliation outside release.
+- Review follow-up: REV-0421 (wording "OPEN" / "PROVISIONAL" -> APPROVED; refusal reason
+  `TEMPLATE_APPROVAL_NOT_DECIDED` renamed `TEMPLATE_APPROVAL_CLOSED`, refusal details state why the action is
+  closed); REV-0422 (exclusion request / decision refused after the study is CLOSED: `STUDY_CLOSED`; standard
+  approval refused when the live included sample set no longer matches `sample_set_hash`: `STANDARD_SAMPLE_STALE`;
+  STATE_TRANSITIONS §7.5 note); service tests for every catalogued PHASE_04 event; PHASE_04 role x permission grid
+  (`test_phase04_privacy_grid.py`) and the two new roles in the PHASE_03 HTTP grid; DATA_TABLE INV-04 04.3 trace.
+- Added (engine, no HTTP): `material/units.py` (unit groups, approved factors only, no inverse / chain, PIECE vs
+  PAIR), `material/aliases.py` (fold, deterministic resolution, CONFLICT never auto-resolved, steward aliases),
+  `material/items.py`; `engineering/bom.py` + `bom_aggregate.py` (BOM-01 / BOM-02, waste source RULE / LINE /
+  UNKNOWN, SoD, copy lineage), `opc.py` + `opc_graph.py` (DAG, parallel levels, wait without persons, resource
+  requirements, shoe route confirmation), `time_study.py` + `time_standards.py` (append-only observations,
+  corrections, exclusions, five separate durations, draft -> approve -> publish, `NO_APPROVED_STANDARD`),
+  `release.py` (N-2 release rule set, Gate a), `production_sheets.py` (RELEASED package only, snapshot + hash,
+  supersede), `reconciliation.py` (BOM / DXF comparator), `phase04_refusals.py` / `phase04_common.py` /
+  `phase04_machines.py`.
+- Migrations: `0042_dec074_matrix_v40` (25 permissions, two roles, owner exception 13 -> 19 pairs; reverse refused
+  while a v4.0 role is assigned), `0043_phase04_engine_guards` (package release guard: APPROVED BOM + OPC and a
+  named releaser; counter kinds BM / OP / TS / ST / PS).
+- Events: 45 PHASE_04 event types (`material.*`, `engineering.bom_revision.*`, `opc_revision.*`,
+  `resource_class.created`, `time_study.*`, `time_observation.*`, `time_policy.*`, `time_standard.*`,
+  `package.released` / `superseded`, `production_sheet.*`); `SCHEMA_MIGRATION_HEAD` ->
+  `0043_phase04_engine_guards`; golden + `docs/integration/EVENT_CATALOGUE.md` regenerated.
+- Tests: `test_phase04_engine_pure.py` (hypothesis properties: OPC cycle vs transitive closure, aggregate vs
+  occurrence walk), `test_phase04_engine_services.py` (incl. a race test), `test_phase04_gate_b_golden.py` (SKIPPED
+  without private sources), `test_phase04_migrations.py` (0042 / 0043 round trip, refusal); matrix-version pins of
+  earlier phases moved to v4.0.
+- Docs: `docs/engine/ERROR_CODES.md` (PHASE_04 reasons), `docs/db/ERD.md` §9.1, `PERMISSION_MATRIX_DRAFT.md` §12
+  status; `backend/scripts/db_roundtrip.sh` rollback-to-0041 check.
+

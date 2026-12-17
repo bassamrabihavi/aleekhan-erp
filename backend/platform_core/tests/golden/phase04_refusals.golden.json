@@ -1,0 +1,201 @@
+{
+  "_note": "Golden snapshot of the PHASE_04 refusal reasons (04.3 domain engine: material master, BOM, OPC, time study / standards, release guard, production sheet): errors[].code -> the stable top-level error code (+ the DEC-### of a RULE_NOT_APPROVED reason). Adding a reason is additive; changing or removing one is a breaking change: update engineering/phase04_refusals.py, docs/engine/ERROR_CODES.md and this file in one reviewed commit.",
+  "refusals": {
+    "REQUIRED": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "INVALID": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "QUANTITY_FORMAT": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "BOM_TREE_INVALID": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "UOM_GROUP_MISMATCH": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "OPC_EDGE_OUTSIDE_REVISION": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "OBSERVATION_INVALID_INTERVAL": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "OBSERVATION_QUANTITY_INCONSISTENT": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "OBSERVATION_IDENTITY_FORBIDDEN": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "WAIT_HAS_PERSONS": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "STATE_NOT_ALLOWED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "BOM_MATERIAL_CODE_NAME_CONFLICT": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "BOM_LINE_UNRESOLVED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "BOM_QUANTITY_UNKNOWN": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "WASTE_SOURCE_UNKNOWN": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "WASTE_VALUE_NOT_APPROVED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "BOM_EMPTY": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "PART_DIE_NOT_USABLE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "UOM_CONVERSION_NOT_APPROVED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "REVISION_IMMUTABLE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "OPEN_REVISION_EXISTS": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "MATERIAL_NOT_LIVE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "ALIAS_TAKEN": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "OPC_DEPENDENCY_CYCLE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "OPC_EMPTY": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "SHOE_ROUTE_NOT_CONFIRMED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "STUDY_NOT_COLLECTING": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "STUDY_NOT_CLOSED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "STUDY_CLOSED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "STUDY_HAS_NO_SAMPLE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "OBSERVATION_IMMUTABLE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "NO_APPROVED_STANDARD": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "STANDARD_SAMPLE_STALE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "TIME_POLICY_NOT_APPROVED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "OPC_NOT_APPROVED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "RELEASE_HAS_PROBLEMS": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "PACKAGE_NOT_RELEASED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "OUTPUT_UNIT_MISMATCH": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "APPROVER_IS_MAKER": {
+      "code": "SELF_APPROVAL_FORBIDDEN",
+      "decision": null
+    },
+    "PUBLISHER_IS_APPROVER": {
+      "code": "SELF_APPROVAL_FORBIDDEN",
+      "decision": null
+    },
+    "DECIDER_IS_PROPOSER": {
+      "code": "SELF_APPROVAL_FORBIDDEN",
+      "decision": null
+    },
+    "DECIDER_IS_OBSERVER": {
+      "code": "SELF_APPROVAL_FORBIDDEN",
+      "decision": null
+    },
+    "OBSERVER_NOT_OF_STUDY": {
+      "code": "ACCESS_DENIED",
+      "decision": null
+    },
+    "TEMPLATE_APPROVAL_CLOSED": {
+      "code": "RULE_NOT_APPROVED",
+      "decision": "DEC-010"
+    },
+    "TIME_METHOD_NOT_APPROVED": {
+      "code": "RULE_NOT_APPROVED",
+      "decision": "DEC-011"
+    },
+    "WASTE_RULE_NOT_APPROVED": {
+      "code": "RULE_NOT_APPROVED",
+      "decision": "DEC-031"
+    },
+    "BOM_IMPORT_MAPPING_NOT_APPROVED": {
+      "code": "RULE_NOT_APPROVED",
+      "decision": "DEC-031"
+    },
+    "RECONCILIATION_RULE_NOT_DECIDED": {
+      "code": "RULE_NOT_APPROVED",
+      "decision": "DEC-077"
+    },
+    "IDEMPOTENCY_PAYLOAD_MISMATCH": {
+      "code": "IDEMPOTENCY_KEY_REUSED",
+      "decision": null
+    }
+  }
+}

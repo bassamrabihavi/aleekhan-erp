@@ -1,4 +1,4 @@
-# Event catalogue — PHASE_00 + PHASE_01 platform events (PHASE_01 / 01.6) + PHASE_02 (02.2 serial allocation, 02.3 domain engine, 02.6 Planning import) + PHASE_03 (03.3 domain engine: engineering, supply, toolroom, Commercial artwork)
+# Event catalogue — PHASE_00 + PHASE_01 platform events (PHASE_01 / 01.6) + PHASE_02 (02.2 serial allocation, 02.3 domain engine, 02.6 Planning import) + PHASE_03 (03.3 domain engine: engineering, supply, toolroom, Commercial artwork) + PHASE_04 (04.3 domain engine: material master, BOM, OPC, time, release, production sheet)
 
 Source of truth: `backend/platform_core/engine/events.py` (`CATALOGUE`); reviewed golden copy:
 `backend/platform_core/tests/golden/event_catalogue.golden.json` (JSON Schema per version). This table is
@@ -7,7 +7,7 @@ generated from the code and must be regenerated with it. Status: DRAFT (part of 
 Envelope (every event, `platform_outbox_event`): `event_id` (consumer dedupe key), `event_type`, `schema_version`,
 `aggregate_type`, `aggregate_id`, `aggregate_version`, `occurred_at` (UTC), `actor_type` / `actor_id`, `request_id`,
 `correlation_id`, `causation_id`, `payload`, and the provenance of the producing code (migration `0016`):
-`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0038_dec073_dxf_run_retry`
+`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0043_phase04_engine_guards`
 in this build). Source system: `aleekhan-erp`. Rows written before migration 0016 carry `''` (unknown).
 
 Rules: producers emit only catalogued types, the matching aggregate type and the **current** version, with an exact
@@ -41,6 +41,12 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `commercial.order.released` | 1 | `platform_core.commercial` | `commercial.customer_order` | `id`:uuid, `status`:code, `version`:count | customer order released |
 | `commercial.order.reopened` | 1 | `platform_core.commercial` | `commercial.customer_order` | `id`:uuid, `status`:code, `version`:count | customer order reopened |
 | `commercial.order.validated` | 1 | `platform_core.commercial` | `commercial.customer_order` | `id`:uuid, `status`:code, `version`:count | customer order validated |
+| `engineering.bom_revision.approved` | 1 | `platform_core.engineering` | `engineering.bom_revision` | `id`:uuid, `bom_no`:ref, `revision_no`:count, `status`:code | BOM revision approved (DEC-078 (a); maker != approver) |
+| `engineering.bom_revision.content_changed` | 1 | `platform_core.engineering` | `engineering.bom_revision` | `id`:uuid, `bom_no`:ref, `revision_no`:count, `status`:code, `change`:code, `ref_id`:uuid | draft BOM revision node / line added, changed or removed (change = NODE_* / LINE_*) |
+| `engineering.bom_revision.created` | 1 | `platform_core.engineering` | `engineering.bom_revision` | `id`:uuid, `bom_no`:ref, `revision_no`:count, `status`:code | BOM revision created (DEC-078 (a); maker != approver) |
+| `engineering.bom_revision.rejected` | 1 | `platform_core.engineering` | `engineering.bom_revision` | `id`:uuid, `bom_no`:ref, `revision_no`:count, `status`:code | BOM revision rejected (DEC-078 (a); maker != approver) |
+| `engineering.bom_revision.submitted` | 1 | `platform_core.engineering` | `engineering.bom_revision` | `id`:uuid, `bom_no`:ref, `revision_no`:count, `status`:code | BOM revision submitted (DEC-078 (a); maker != approver) |
+| `engineering.bom_revision.superseded` | 1 | `platform_core.engineering` | `engineering.bom_revision` | `id`:uuid, `bom_no`:ref, `revision_no`:count, `status`:code | BOM revision superseded (DEC-078 (a); maker != approver) |
 | `engineering.change.approved` | 1 | `platform_core.engineering` | `engineering.change` | `id`:uuid, `change_no`:ref, `target_kind`:code, `status`:code | engineering change request approved (STATE_TRANSITIONS 6.6) |
 | `engineering.change.created` | 1 | `platform_core.engineering` | `engineering.change` | `id`:uuid, `change_no`:ref, `target_kind`:code, `status`:code | engineering change request created (STATE_TRANSITIONS 6.6) |
 | `engineering.change.implemented` | 1 | `platform_core.engineering` | `engineering.change` | `id`:uuid, `change_no`:ref, `target_kind`:code, `status`:code | engineering change request implemented (STATE_TRANSITIONS 6.6) |
@@ -97,12 +103,23 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `engineering.jig_revision.rejected` | 1 | `platform_core.engineering` | `engineering.jig_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | jig revision rejected (ENG-03: an approved revision is never changed) |
 | `engineering.jig_revision.submitted` | 1 | `platform_core.engineering` | `engineering.jig_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | jig revision submitted (ENG-03: an approved revision is never changed) |
 | `engineering.jig_revision.superseded` | 1 | `platform_core.engineering` | `engineering.jig_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | jig revision superseded (ENG-03: an approved revision is never changed) |
+| `engineering.opc_revision.approved` | 1 | `platform_core.engineering` | `engineering.opc_revision` | `id`:uuid, `opc_no`:ref, `revision_no`:count, `status`:code | OPC (operation process chart) revision approved (DEC-010 (a); acyclic, maker != approver) |
+| `engineering.opc_revision.content_changed` | 1 | `platform_core.engineering` | `engineering.opc_revision` | `id`:uuid, `opc_no`:ref, `revision_no`:count, `status`:code, `change`:code, `ref_id`:uuid | draft OPC operation / dependency / resource requirement added or removed |
+| `engineering.opc_revision.created` | 1 | `platform_core.engineering` | `engineering.opc_revision` | `id`:uuid, `opc_no`:ref, `revision_no`:count, `status`:code | OPC (operation process chart) revision created (DEC-010 (a); acyclic, maker != approver) |
+| `engineering.opc_revision.rejected` | 1 | `platform_core.engineering` | `engineering.opc_revision` | `id`:uuid, `opc_no`:ref, `revision_no`:count, `status`:code | OPC (operation process chart) revision rejected (DEC-010 (a); acyclic, maker != approver) |
+| `engineering.opc_revision.submitted` | 1 | `platform_core.engineering` | `engineering.opc_revision` | `id`:uuid, `opc_no`:ref, `revision_no`:count, `status`:code | OPC (operation process chart) revision submitted (DEC-010 (a); acyclic, maker != approver) |
+| `engineering.opc_revision.superseded` | 1 | `platform_core.engineering` | `engineering.opc_revision` | `id`:uuid, `opc_no`:ref, `revision_no`:count, `status`:code | OPC (operation process chart) revision superseded (DEC-010 (a); acyclic, maker != approver) |
 | `engineering.package.approved` | 1 | `platform_core.engineering` | `engineering.package` | `id`:uuid, `package_no`:ref, `status`:code | technical package approved (release locked until PHASE_04, DEC-063) |
 | `engineering.package.created` | 1 | `platform_core.engineering` | `engineering.package` | `id`:uuid, `package_no`:ref, `status`:code | technical package created (release locked until PHASE_04, DEC-063) |
 | `engineering.package.item_added` | 1 | `platform_core.engineering` | `engineering.package` | `id`:uuid, `package_no`:ref, `status`:code | technical package item added (release locked until PHASE_04, DEC-063) |
 | `engineering.package.item_removed` | 1 | `platform_core.engineering` | `engineering.package` | `id`:uuid, `package_no`:ref, `status`:code | technical package item removed (release locked until PHASE_04, DEC-063) |
 | `engineering.package.rejected` | 1 | `platform_core.engineering` | `engineering.package` | `id`:uuid, `package_no`:ref, `status`:code | technical package rejected (release locked until PHASE_04, DEC-063) |
+| `engineering.package.released` | 1 | `platform_core.engineering` | `engineering.package` | `id`:uuid, `package_no`:ref, `status`:code, `bom_revision_id`:uuid, `opc_revision_id`:uuid | technical package RELEASED under the N-2 rule set (DEC-075 (a); Gate a) |
 | `engineering.package.submitted` | 1 | `platform_core.engineering` | `engineering.package` | `id`:uuid, `package_no`:ref, `status`:code | technical package submitted (release locked until PHASE_04, DEC-063) |
+| `engineering.package.superseded` | 1 | `platform_core.engineering` | `engineering.package` | `id`:uuid, `package_no`:ref, `status`:code | RELEASED technical package superseded by a newer release of its style revision |
+| `engineering.production_sheet.issued` | 1 | `platform_core.engineering` | `engineering.production_sheet` | `id`:uuid, `sheet_no`:ref, `serial_id`:uuid, `sheet_revision`:count, `content_sha256`:sha256 | production sheet + cut list issued as an immutable hashed snapshot (DEC-079 (a)) |
+| `engineering.production_sheet.superseded` | 1 | `platform_core.engineering` | `engineering.production_sheet` | `id`:uuid, `sheet_no`:ref, `status`:code | issued production sheet superseded by a newer issue of the same serial |
+| `engineering.resource_class.created` | 1 | `platform_core.engineering` | `engineering.resource_class` | `id`:uuid, `kind`:code, `status`:code | OPC resource class created (machine / workstation / skill / tool class) |
 | `engineering.skiving_plan.created` | 1 | `platform_core.engineering` | `engineering.skiving_plan` | `id`:uuid, `status`:code | skiving plan created |
 | `engineering.skiving_plan.status_changed` | 1 | `platform_core.engineering` | `engineering.skiving_plan` | `id`:uuid, `status`:code | skiving plan status changed |
 | `engineering.skiving_revision.approved` | 1 | `platform_core.engineering` | `engineering.skiving_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | skiving revision approved (ENG-03: an approved revision is never changed) |
@@ -110,6 +127,26 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `engineering.skiving_revision.rejected` | 1 | `platform_core.engineering` | `engineering.skiving_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | skiving revision rejected (ENG-03: an approved revision is never changed) |
 | `engineering.skiving_revision.submitted` | 1 | `platform_core.engineering` | `engineering.skiving_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | skiving revision submitted (ENG-03: an approved revision is never changed) |
 | `engineering.skiving_revision.superseded` | 1 | `platform_core.engineering` | `engineering.skiving_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | skiving revision superseded (ENG-03: an approved revision is never changed) |
+| `engineering.time_observation.anomaly_flagged` | 1 | `platform_core.engineering` | `engineering.time_observation` | `id`:uuid, `time_study_id`:uuid, `kind`:code, `exclusion`:code | raw time observation anomaly flagged (append-only; INV-04-10) |
+| `engineering.time_observation.corrected` | 1 | `platform_core.engineering` | `engineering.time_observation` | `id`:uuid, `time_study_id`:uuid, `sequence_no`:count | correction appended to a raw observation (the original row is never changed; INV-04-11) |
+| `engineering.time_observation.exclusion_decided` | 1 | `platform_core.engineering` | `engineering.time_observation` | `id`:uuid, `time_study_id`:uuid, `kind`:code, `exclusion`:code | raw time observation exclusion decided (append-only; INV-04-10) |
+| `engineering.time_observation.exclusion_requested` | 1 | `platform_core.engineering` | `engineering.time_observation` | `id`:uuid, `time_study_id`:uuid, `kind`:code, `exclusion`:code | raw time observation exclusion requested (append-only; INV-04-10) |
+| `engineering.time_observation.recorded` | 1 | `platform_core.engineering` | `engineering.time_observation` | `id`:uuid, `time_study_id`:uuid, `kind`:code, `exclusion`:code | raw time observation recorded (append-only; INV-04-10) |
+| `engineering.time_policy.approved` | 1 | `platform_core.engineering` | `engineering.time_policy` | `id`:uuid, `revision_no`:count, `status`:code | time policy (method sheet) revision approved (approval needs DEC-011 implemented) |
+| `engineering.time_policy.created` | 1 | `platform_core.engineering` | `engineering.time_policy` | `id`:uuid, `revision_no`:count, `status`:code | time policy (method sheet) revision created (approval needs DEC-011 implemented) |
+| `engineering.time_policy.rejected` | 1 | `platform_core.engineering` | `engineering.time_policy` | `id`:uuid, `revision_no`:count, `status`:code | time policy (method sheet) revision rejected (approval needs DEC-011 implemented) |
+| `engineering.time_policy.submitted` | 1 | `platform_core.engineering` | `engineering.time_policy` | `id`:uuid, `revision_no`:count, `status`:code | time policy (method sheet) revision submitted (approval needs DEC-011 implemented) |
+| `engineering.time_standard.approved` | 1 | `platform_core.engineering` | `engineering.time_standard` | `id`:uuid, `standard_no`:ref, `opc_operation_id`:uuid, `revision_no`:count, `status`:code | standard time revision approved (draft -> approve -> publish, SoD; TIME-01) |
+| `engineering.time_standard.drafted` | 1 | `platform_core.engineering` | `engineering.time_standard` | `id`:uuid, `standard_no`:ref, `opc_operation_id`:uuid, `revision_no`:count, `status`:code | standard time revision drafted (draft -> approve -> publish, SoD; TIME-01) |
+| `engineering.time_standard.published` | 1 | `platform_core.engineering` | `engineering.time_standard` | `id`:uuid, `standard_no`:ref, `opc_operation_id`:uuid, `revision_no`:count, `status`:code | standard time revision published (draft -> approve -> publish, SoD; TIME-01) |
+| `engineering.time_standard.rejected` | 1 | `platform_core.engineering` | `engineering.time_standard` | `id`:uuid, `standard_no`:ref, `opc_operation_id`:uuid, `revision_no`:count, `status`:code | standard time revision rejected (draft -> approve -> publish, SoD; TIME-01) |
+| `engineering.time_standard.revalidation_flagged` | 1 | `platform_core.engineering` | `engineering.time_standard` | `id`:uuid, `standard_no`:ref, `opc_operation_id`:uuid, `revision_no`:count, `status`:code | standard time revision revalidation flagged (draft -> approve -> publish, SoD; TIME-01) |
+| `engineering.time_standard.submitted` | 1 | `platform_core.engineering` | `engineering.time_standard` | `id`:uuid, `standard_no`:ref, `opc_operation_id`:uuid, `revision_no`:count, `status`:code | standard time revision submitted (draft -> approve -> publish, SoD; TIME-01) |
+| `engineering.time_standard.superseded` | 1 | `platform_core.engineering` | `engineering.time_standard` | `id`:uuid, `standard_no`:ref, `opc_operation_id`:uuid, `revision_no`:count, `status`:code | standard time revision superseded (draft -> approve -> publish, SoD; TIME-01) |
+| `engineering.time_study.cancelled` | 1 | `platform_core.engineering` | `engineering.time_study` | `id`:uuid, `study_no`:ref, `status`:code | time study cancelled (DEC-011 (a); no operator identity, DEC-080) |
+| `engineering.time_study.closed` | 1 | `platform_core.engineering` | `engineering.time_study` | `id`:uuid, `study_no`:ref, `status`:code | time study closed (DEC-011 (a); no operator identity, DEC-080) |
+| `engineering.time_study.created` | 1 | `platform_core.engineering` | `engineering.time_study` | `id`:uuid, `study_no`:ref, `status`:code | time study created (DEC-011 (a); no operator identity, DEC-080) |
+| `engineering.time_study.started` | 1 | `platform_core.engineering` | `engineering.time_study` | `id`:uuid, `study_no`:ref, `status`:code | time study started (DEC-011 (a); no operator identity, DEC-080) |
 | `engineering.tool.fit_confirmed` | 1 | `platform_core.engineering` | `toolroom.instance` | `id`:uuid, `tool_kind`:code, `tool_id`:uuid | engineering confirmed the fit of a received copy (stage 6) |
 | `engineering.tool_fabrication.accepted` | 1 | `platform_core.supply` | `engineering.tool_fabrication` | `id`:uuid, `request_no`:ref, `tool_kind`:code, `tool_id`:uuid, `status`:code | tool fabrication request accepted (C-90, six stages) |
 | `engineering.tool_fabrication.approved` | 1 | `platform_core.engineering` | `engineering.tool_fabrication` | `id`:uuid, `request_no`:ref, `tool_kind`:code, `tool_id`:uuid, `status`:code | tool fabrication request approved (C-90, six stages) |
@@ -146,6 +183,14 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `identity.style_revision.activated` | 1 | `platform_core.product_identity` | `identity.style_revision` | `id`:uuid, `style_id`:uuid, `revision_no`:count, `status`:code | style revision activated |
 | `identity.style_revision.created` | 1 | `platform_core.product_identity` | `identity.style_revision` | `id`:uuid, `style_id`:uuid, `revision_no`:count, `status`:code | style revision created |
 | `identity.style_revision.status_changed` | 1 | `platform_core.product_identity` | `identity.style_revision` | `id`:uuid, `style_id`:uuid, `revision_no`:count, `status`:code | style revision status changed |
+| `material.alias.approved` | 1 | `platform_core.material` | `material.alias` | `id`:uuid, `material_id`:uuid, `status`:code | material alias approved (steward-approved synonym, DEC-076 (a); C-127) |
+| `material.alias.proposed` | 1 | `platform_core.material` | `material.alias` | `id`:uuid, `material_id`:uuid, `status`:code | material alias proposed (steward-approved synonym, DEC-076 (a); C-127) |
+| `material.alias.rejected` | 1 | `platform_core.material` | `material.alias` | `id`:uuid, `material_id`:uuid, `status`:code | material alias rejected (steward-approved synonym, DEC-076 (a); C-127) |
+| `material.item.status_changed` | 1 | `platform_core.material` | `material.item` | `id`:uuid, `status`:code | material master item lifecycle step (IMPORTED_UNVERIFIED / ACTIVE / DISPUTED / RETIRED) |
+| `material.uom_conversion.approved` | 1 | `platform_core.material` | `material.uom_conversion` | `id`:uuid, `status`:code, `material_id`:uuid? | unit conversion factor approved (in-group or material-specific, never automatic; INV-04-08) |
+| `material.uom_conversion.proposed` | 1 | `platform_core.material` | `material.uom_conversion` | `id`:uuid, `status`:code, `material_id`:uuid? | unit conversion factor proposed (in-group or material-specific, never automatic; INV-04-08) |
+| `material.uom_conversion.rejected` | 1 | `platform_core.material` | `material.uom_conversion` | `id`:uuid, `status`:code, `material_id`:uuid? | unit conversion factor rejected (in-group or material-specific, never automatic; INV-04-08) |
+| `material.uom_conversion.retired` | 1 | `platform_core.material` | `material.uom_conversion` | `id`:uuid, `status`:code, `material_id`:uuid? | unit conversion factor retired (in-group or material-specific, never automatic; INV-04-08) |
 | `platform.config.field.changed` | 1 | `platform_core.params` | `platform.dynamic_field` | `key`:key, `status`:code | dynamic field definition created/changed |
 | `platform.config.parameter.defined` | 1 | `platform_core.params` | `platform.parameter_definition` | `key`:key | parameter definition created |
 | `platform.config.parameter.proposed` | 1 | `platform_core.params` | `platform.parameter_value` | `id`:uuid, `parameter_key`:key, `status`:code | parameter value proposed |
@@ -205,6 +250,6 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `toolroom.instance.moved` | 1 | `platform_core.toolroom` | `toolroom.instance` | `id`:uuid, `tool_kind`:code, `tool_id`:uuid, `movement_kind`:code, `seq`:count, `condition`:code | tool copy movement: move / issue / return / inspection (contiguous seq, ENG-05) |
 | `toolroom.receipt.posted` | 1 | `platform_core.toolroom` | `toolroom.receipt` | `id`:uuid, `fabrication_request_id`:uuid, `tool_kind`:code, `tool_id`:uuid, `received_quantity`:count, `quarantined_quantity`:count | physical receipt of tool copies by the toolroom (DEC-064, ENG-05) |
 
-180 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
+226 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
 table + reviewed commit; a payload change that is not additive-compatible needs a new version with an upcaster from
 the previous one (consumers keep accepting N-1 for one release).

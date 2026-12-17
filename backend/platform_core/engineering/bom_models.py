@@ -165,8 +165,8 @@ class WasteScope(models.TextChoices):
 
 
 class WasteRule(AuditColumns):
-    """Optional library of waste rates (DEC-031 (b), later on top of (a)); approval of a revision is blocked
-    while DEC-031 is open (engine)."""
+    """Optional library of waste rates (DEC-031 (b), later on top of (a)); approval of a revision stays closed
+    under the approved DEC-031 (a) - no signed waste table (engine)."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     scope_kind = models.CharField(max_length=16, choices=WasteScope.choices)

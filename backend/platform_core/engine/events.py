@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.0041_phase04_seed_catalogue"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.0043_phase04_engine_guards"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -193,6 +193,7 @@ COM: Final = "platform_core.commercial"
 ENG: Final = "platform_core.engineering"
 SUP: Final = "platform_core.supply"
 TRM: Final = "platform_core.toolroom"
+MAT: Final = "platform_core.material"
 _NU = F("uuid", nullable=True)
 
 
@@ -861,7 +862,169 @@ class Catalogue:
         return {t: self._specs[t].as_dict() for t in self.event_types}
 
 
-CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03))
+# PHASE_04 / 04.3 domain engine (material master, BOM, OPC, time study / standards, release, production
+# sheet; ids / codes / counts / hashes only - never names, quantities, times or free text). Technical numbers
+# (BM- / OP- / TS- / ST- / PS-) are ``ref``.
+_BOM = {"id": U, "bom_no": REF, "revision_no": N, "status": CODE}
+_OPC = {"id": U, "opc_no": REF, "revision_no": N, "status": CODE}
+_STD = {"id": U, "standard_no": REF, "opc_operation_id": U, "revision_no": N, "status": CODE}
+_OBS = {"id": U, "time_study_id": U, "kind": CODE, "exclusion": CODE}
+_PHASE04: tuple[EventSpec, ...] = (
+    *(
+        _spec(
+            f"material.uom_conversion.{v}",
+            MAT,
+            "material.uom_conversion",
+            f"unit conversion factor {v} (in-group or material-specific, never automatic; INV-04-08)",
+            {"id": U, "status": CODE, "material_id": _NU},
+        )
+        for v in ("proposed", "approved", "rejected", "retired")
+    ),
+    *(
+        _spec(
+            f"material.alias.{v}",
+            MAT,
+            "material.alias",
+            f"material alias {v} (steward-approved synonym, DEC-076 (a); C-127)",
+            {"id": U, "material_id": U, "status": CODE},
+        )
+        for v in ("proposed", "approved", "rejected")
+    ),
+    _spec(
+        "material.item.status_changed",
+        MAT,
+        "material.item",
+        "material master item lifecycle step (IMPORTED_UNVERIFIED / ACTIVE / DISPUTED / RETIRED)",
+        _ID_STATUS,
+    ),
+    *(
+        _spec(
+            f"engineering.bom_revision.{v}",
+            ENG,
+            "engineering.bom_revision",
+            f"BOM revision {v.replace('_', ' ')} (DEC-078 (a); maker != approver)",
+            _BOM,
+        )
+        for v in ("created", "submitted", "approved", "rejected", "superseded")
+    ),
+    _spec(
+        "engineering.bom_revision.content_changed",
+        ENG,
+        "engineering.bom_revision",
+        "draft BOM revision node / line added, changed or removed (change = NODE_* / LINE_*)",
+        {**_BOM, "change": CODE, "ref_id": U},
+    ),
+    _spec(
+        "engineering.resource_class.created",
+        ENG,
+        "engineering.resource_class",
+        "OPC resource class created (machine / workstation / skill / tool class)",
+        {"id": U, "kind": CODE, "status": CODE},
+    ),
+    *(
+        _spec(
+            f"engineering.opc_revision.{v}",
+            ENG,
+            "engineering.opc_revision",
+            f"OPC (operation process chart) revision {v} (DEC-010 (a); acyclic, maker != approver)",
+            _OPC,
+        )
+        for v in ("created", "submitted", "approved", "rejected", "superseded")
+    ),
+    _spec(
+        "engineering.opc_revision.content_changed",
+        ENG,
+        "engineering.opc_revision",
+        "draft OPC operation / dependency / resource requirement added or removed",
+        {**_OPC, "change": CODE, "ref_id": U},
+    ),
+    *(
+        _spec(
+            f"engineering.time_study.{v}",
+            ENG,
+            "engineering.time_study",
+            f"time study {v} (DEC-011 (a); no operator identity, DEC-080)",
+            {"id": U, "study_no": REF, "status": CODE},
+        )
+        for v in ("created", "started", "closed", "cancelled")
+    ),
+    *(
+        _spec(
+            f"engineering.time_observation.{v}",
+            ENG,
+            "engineering.time_observation",
+            f"raw time observation {v.replace('_', ' ')} (append-only; INV-04-10)",
+            _OBS,
+        )
+        for v in ("recorded", "anomaly_flagged", "exclusion_requested", "exclusion_decided")
+    ),
+    _spec(
+        "engineering.time_observation.corrected",
+        ENG,
+        "engineering.time_observation",
+        "correction appended to a raw observation (the original row is never changed; INV-04-11)",
+        {"id": U, "time_study_id": U, "sequence_no": N},
+    ),
+    *(
+        _spec(
+            f"engineering.time_policy.{v}",
+            ENG,
+            "engineering.time_policy",
+            f"time policy (method sheet) revision {v} (approval needs DEC-011 implemented)",
+            {"id": U, "revision_no": N, "status": CODE},
+        )
+        for v in ("created", "submitted", "approved", "rejected")
+    ),
+    *(
+        _spec(
+            f"engineering.time_standard.{v}",
+            ENG,
+            "engineering.time_standard",
+            f"standard time revision {v.replace('_', ' ')} (draft -> approve -> publish, SoD; TIME-01)",
+            _STD,
+        )
+        for v in (
+            "drafted",
+            "submitted",
+            "approved",
+            "rejected",
+            "published",
+            "superseded",
+            "revalidation_flagged",
+        )
+    ),
+    _spec(
+        "engineering.package.released",
+        ENG,
+        "engineering.package",
+        "technical package RELEASED under the N-2 rule set (DEC-075 (a); Gate a)",
+        {"id": U, "package_no": REF, "status": CODE, "bom_revision_id": U, "opc_revision_id": U},
+    ),
+    _spec(
+        "engineering.package.superseded",
+        ENG,
+        "engineering.package",
+        "RELEASED technical package superseded by a newer release of its style revision",
+        {"id": U, "package_no": REF, "status": CODE},
+    ),
+    _spec(
+        "engineering.production_sheet.issued",
+        ENG,
+        "engineering.production_sheet",
+        "production sheet + cut list issued as an immutable hashed snapshot (DEC-079 (a))",
+        {"id": U, "sheet_no": REF, "serial_id": U, "sheet_revision": N, "content_sha256": SHA},
+    ),
+    _spec(
+        "engineering.production_sheet.superseded",
+        ENG,
+        "engineering.production_sheet",
+        "issued production sheet superseded by a newer issue of the same serial",
+        {"id": U, "sheet_no": REF, "status": CODE},
+    ),
+)
+
+
+CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04))
 
 
 def _synthetic_allowed(event_type: str) -> bool:

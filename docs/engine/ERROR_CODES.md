@@ -176,3 +176,36 @@ WARNING in the 201 body of `reserveDieCode` (REV-0339; never a refusal, never ch
 `DIE_CODE_FORMAT` appears in the `reasons` of the side-effect free `validateDieCode` result. REV-0340: the die-name
 sequence key uses `str.casefold` - the documented deviation from Excel (German `ß` folds to `ss`, final sigma folds)
 is pinned in `test_phase03_name_key.py`; Persian / Arabic letters, digits and ASCII compare as with `lower()`.
+
+## PHASE_04 refusal reasons (04.3 domain engine)
+
+No new top-level code. Source of truth: `backend/platform_core/engineering/phase04_refusals.py` (`R4`,
+`REASON_CODE`, `REASON_DECISION`); golden: `backend/platform_core/tests/golden/phase04_refusals.golden.json`
+(49 reasons). Material master, BOM, OPC, time study / standards, release guard and production sheet use the same
+catalogue. Rule gates (`RULE_NOT_APPROVED`) cite the decision. The decisions are
+APPROVED (employer 2026-12-17); the approved options themselves keep these actions closed: DEC-010 (a) (routes are
+approved style by style, no generic template approval), DEC-011 (a) (time policy / standard approval and
+publication stay closed until the employer and Production sign the method sheet), DEC-031 (a) (no waste-rule
+library approved, no BOM import mapping confirmed), DEC-077 (a) (BOM / DXF reconciliation stays outside release
+until golden samples exist).
+
+| Top-level code | `errors[].code` reasons |
+|---|---|
+| `VALIDATION_FAILED` (400) | `REQUIRED`, `INVALID`, `QUANTITY_FORMAT`, `BOM_TREE_INVALID`, `UOM_GROUP_MISMATCH`, `OPC_EDGE_OUTSIDE_REVISION`, `OBSERVATION_INVALID_INTERVAL`, `OBSERVATION_QUANTITY_INCONSISTENT`, `OBSERVATION_IDENTITY_FORBIDDEN`, `WAIT_HAS_PERSONS` |
+| `STATE_TRANSITION_NOT_ALLOWED` (409) | `STATE_NOT_ALLOWED`, `BOM_MATERIAL_CODE_NAME_CONFLICT`, `BOM_LINE_UNRESOLVED`, `BOM_QUANTITY_UNKNOWN`, `WASTE_SOURCE_UNKNOWN`, `WASTE_VALUE_NOT_APPROVED`, `BOM_EMPTY`, `PART_DIE_NOT_USABLE`, `UOM_CONVERSION_NOT_APPROVED`, `REVISION_IMMUTABLE`, `OPEN_REVISION_EXISTS`, `MATERIAL_NOT_LIVE`, `ALIAS_TAKEN`, `OPC_DEPENDENCY_CYCLE`, `OPC_EMPTY`, `SHOE_ROUTE_NOT_CONFIRMED`, `STUDY_NOT_COLLECTING`, `STUDY_NOT_CLOSED`, `STUDY_CLOSED`, `STUDY_HAS_NO_SAMPLE`, `OBSERVATION_IMMUTABLE`, `NO_APPROVED_STANDARD`, `STANDARD_SAMPLE_STALE`, `TIME_POLICY_NOT_APPROVED`, `OPC_NOT_APPROVED`, `RELEASE_HAS_PROBLEMS`, `PACKAGE_NOT_RELEASED`, `OUTPUT_UNIT_MISMATCH` |
+| `SELF_APPROVAL_FORBIDDEN` (403) | `APPROVER_IS_MAKER`, `PUBLISHER_IS_APPROVER`, `DECIDER_IS_PROPOSER`, `DECIDER_IS_OBSERVER` |
+| `ACCESS_DENIED` (403) | `OBSERVER_NOT_OF_STUDY` |
+| `RULE_NOT_APPROVED` (409) | `TEMPLATE_APPROVAL_CLOSED` (DEC-010), `TIME_METHOD_NOT_APPROVED` (DEC-011), `WASTE_RULE_NOT_APPROVED` (DEC-031), `BOM_IMPORT_MAPPING_NOT_APPROVED` (DEC-031), `RECONCILIATION_RULE_NOT_DECIDED` (DEC-077) |
+| `IDEMPOTENCY_KEY_REUSED` (422) | `IDEMPOTENCY_PAYLOAD_MISMATCH` |
+
+`RELEASE_HAS_PROBLEMS` carries one more `errors[]` entry per problem (`NO_APPROVED_BOM`, `NO_APPROVED_OPC`,
+`TIME_VALUE_NOT_PUBLISHED`, the BOM / OPC problem reasons above, the PHASE_03 package problem codes).
+`STUDY_CLOSED` (REV-0422): an exclusion request or decision on an observation of a CLOSED study (the sample set
+is frozen at close). `STANDARD_SAMPLE_STALE` (REV-0422): approving a standard whose stored `sample_set_hash` no
+longer equals the study's current included sample set (draft a new revision).
+`NO_APPROVED_STANDARD` (TIME-01 / TC18) is the answer of `resolve_time_standard` when no PUBLISHED standard of the
+exact scope exists: never 0, never a family average. DB guard names added in 04.3 (migration
+`0043_phase04_engine_guards`): `ck_engineering_package_release_named` (a RELEASED package names its releaser) and
+`ck_engineering_package_release_bom_opc` (RELEASED needs an APPROVED BOM and OPC revision of the style revision,
+DEC-075 (a) APPROVED); 0042 refuses its own reverse with `PHASE04_MATRIX_ROLLBACK_REFUSED` while a user holds a
+v4.0 role.

@@ -1,7 +1,7 @@
-"""PHASE_04 / 04.2 migrations 0039-0041: reverse to 0038 (the reviewed PHASE_03 head) and forward again on the
-test database. Reverse leaves no PHASE_04 table, function, trigger, source or seeded role and keeps every
-PHASE_03 object; forward restores a schema identical to the one before (snapshot of columns, constraint and
-index definitions, triggers and function bodies). A reverse with PHASE_04 rows is refused and the database
+"""PHASE_04 / 04.2 + 04.3 migrations 0039-0043: reverse to 0038 (the reviewed PHASE_03 head) and forward again
+on the test database. Reverse leaves no PHASE_04 table, function, trigger, source or seeded role and keeps
+every PHASE_03 object; forward restores a schema identical to the one before (snapshot of columns, constraint
+and index definitions, triggers and function bodies). A reverse with PHASE_04 rows is refused and the database
 stays at the head. The database is always migrated back to the leaf migration (finally block). Synthetic data
 only."""
 
@@ -17,12 +17,15 @@ from django.db.migrations.executor import MigrationExecutor
 
 from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.tests.conftest import assert_throwaway_test_db
+from platform_core.tests.test_phase03_migrations import _drop_synthetic_new_kind_counters
 
 APP = "platform_core"
 BEFORE = (APP, "0038_dec073_dxf_run_retry")
-HEAD = (APP, "0041_phase04_seed_catalogue")
+HEAD = (APP, "0043_phase04_engine_guards")
+P04_SEED = (APP, "0041_phase04_seed_catalogue")
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
 SEED = import_module("platform_core.migrations.0041_phase04_seed_catalogue")
+V40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
 P03 = import_module("platform_core.migrations.0031_phase03_db_guards")
 
 
@@ -99,6 +102,7 @@ def _catalogue() -> dict[str, list[tuple[Any, ...]]]:
 
 def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None:
     assert _leaf() == HEAD
+    _drop_synthetic_new_kind_counters()
     schema_before, catalogue_before = _snapshot(), _catalogue()
     try:
         _migrate(BEFORE)
@@ -124,8 +128,15 @@ def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None
         # the PHASE_03 catalogue (sources, permissions, roles) is exactly what it was
         after = _catalogue()
         phase04_sources = {s["code"] for s in SEED.SOURCES}
-        assert after["permissions"] == catalogue_before["permissions"]
-        assert after["roles"] == catalogue_before["roles"]
+        v40_roles = set(V40.ROLES)
+        assert after["permissions"] == [
+            p for p in catalogue_before["permissions"] if p[0] not in V40.PERMISSIONS
+        ]
+        assert after["roles"] == [
+            (code, kind, status, V40.PREVIOUS_VERSIONS.get(code, version))
+            for code, kind, status, version in catalogue_before["roles"]
+            if code not in v40_roles
+        ]
         assert after["sources"] == [s for s in catalogue_before["sources"] if s[0] not in phase04_sources]
     finally:
         _migrate(_leaf())
@@ -138,6 +149,7 @@ def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None
 
 def test_reverse_is_refused_while_phase04_rows_exist_and_the_database_stays_at_the_head() -> None:
     assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+    _drop_synthetic_new_kind_counters()
     with connection.cursor() as cur:
         cur.execute(
             "INSERT INTO material_uom (code, label_fa, unit_group, provenance) "
@@ -156,5 +168,50 @@ def test_reverse_is_refused_while_phase04_rows_exist_and_the_database_stays_at_t
                 cur.execute("DELETE FROM material_uom WHERE code = 'SYN_ROLLBACK'")
             finally:
                 cur.execute("ALTER TABLE material_uom ENABLE TRIGGER trg_material_uom_no_delete")
+        _migrate(_leaf())
+    assert _leaf() == HEAD
+
+
+# ------------------------------------------------------------------------------------- 04.3: 0042 / 0043
+def test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matrix() -> None:
+    """Matrix v4.0 (DEC-074 (a) APPROVED) and the 04.3 guards (DEC-075 release guard, counter kinds) are
+    reversible: at 0041 no v4.0 permission / role exists, the re-used roles carry their previous version and
+    the 0031 package guard refuses RELEASED again; forward restores the identical schema and catalogue."""
+    assert _leaf() == HEAD
+    _drop_synthetic_new_kind_counters()
+    schema_before, catalogue_before = _snapshot(), _catalogue()
+    try:
+        _migrate(P04_SEED)
+        cat = _catalogue()
+        assert not {p[0] for p in cat["permissions"]} & set(V40.PERMISSIONS)
+        assert not {r[0] for r in cat["roles"]} & set(V40.ROLES)
+        versions = {r[0]: r[3] for r in cat["roles"]}
+        for code, version in V40.PREVIOUS_VERSIONS.items():
+            assert versions[code] == version
+        src = _rows("SELECT prosrc FROM pg_proc WHERE proname = 'engineering_package_guard'")[0][0]
+        assert "ck_engineering_package_release_bom_opc" not in src
+        check = _rows(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_number_counter_kind'"
+        )
+        assert check and "prod_sheet" not in check[0][0]
+    finally:
+        _migrate(_leaf())
+    assert _snapshot() == schema_before
+    assert _catalogue() == catalogue_before
+    owner = {r[0]: r[3] for r in _catalogue()["roles"]}
+    assert owner["owner_admin"] == V40.MATRIX_VERSION
+
+
+def test_0042_reverse_is_refused_while_a_user_holds_a_v40_role() -> None:
+    from platform_core.devtools.phase02_engine import holder
+
+    assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+    _drop_synthetic_new_kind_counters()
+    holder("production_manager")
+    try:
+        with pytest.raises(RuntimeError, match=r"PHASE04_MATRIX_ROLLBACK_REFUSED: .*production_manager"):
+            _migrate(P04_SEED)
+        assert "0042_dec074_matrix_v40" in _applied()
+    finally:
         _migrate(_leaf())
     assert _leaf() == HEAD

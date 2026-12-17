@@ -83,6 +83,17 @@ echo "== [3b] partial rollback to the PHASE_00 schema (0006) and forward again"
 manage migrate --noinput
 manage migrate platform_core 0006 --noinput
 echo "schema contract after partial rollback: $("$PSQL" -d "$DB" -Atc 'SELECT schema_contract FROM platform_schema_meta')"
+# PHASE_04 / 04.3: rollback to 0041 removes the matrix v4.0 (0042, DEC-074 (a) APPROVED) and the 0043 guards
+manage migrate --noinput >/dev/null
+manage migrate platform_core 0041 --noinput
+p04_perms="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM platform_permission WHERE decision_id = 'DEC-074'" | tr -d '\r\n')"
+p04_roles="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM platform_role WHERE code IN ('time_study_observer', 'production_manager')" | tr -d '\r\n')"
+owner_v4="$("$PSQL" -d "$DB" -Atc "SELECT matrix_version FROM platform_role WHERE code = 'owner_admin'" | tr -d '\r\n')"
+rel_guard="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc WHERE proname = 'engineering_package_guard' AND prosrc LIKE '%release_bom_opc%'" | tr -d '\r\n')"
+echo "after rollback to 0041: DEC-074 permissions $p04_perms, v4.0 roles $p04_roles, owner_admin matrix $owner_v4, 0043 release guard $rel_guard"
+if [ "$p04_perms" != "0" ] || [ "$p04_roles" != "0" ] || [ "$owner_v4" != "3.0" ] || [ "$rel_guard" != "0" ]; then
+  echo "FAIL: rollback to 0041 left PHASE_04 / 04.3 objects" >&2; exit 1
+fi
 # PHASE_03 / 03.2: rollback to the last PHASE_02 migration (0029) leaves no PHASE_03 table / function / role
 manage migrate --noinput >/dev/null
 manage migrate platform_core 0029 --noinput

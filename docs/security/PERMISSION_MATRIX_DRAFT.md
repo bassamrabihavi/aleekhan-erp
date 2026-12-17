@@ -1,4 +1,4 @@
-# Permission matrix — PHASE_01 platform actions + PHASE_02 order & product identity (APPROVED v2.0, amended v2.1, v2.2) + PHASE_03 engineering tools (APPROVED v3.0, section 9; v3.1, section 10; v3.2 PROVISIONAL, section 11; PHASE_04 PROPOSED v4.0, section 12 — not approved, not seeded)
+# Permission matrix — PHASE_01 platform actions + PHASE_02 order & product identity (APPROVED v2.0, amended v2.1, v2.2) + PHASE_03 engineering tools (APPROVED v3.0, section 9; v3.1, section 10; v3.2 PROVISIONAL, section 11; PHASE_04 APPROVED v4.0 (DEC-074 (a), employer 2026-12-17), section 12 — seeded by migration 0042)
 
 **Status: APPROVED v2.0 — DEC-049 (v1.0, employer بسام ربیهاوی, 2026-11-04) + DEC-056 (v1.1, 2026-11-06) + DEC-056
 extensions (v1.2 and v1.3, 2026-11-10) + DEC-057 (v2.0, PHASE_02, 2026-11-12; section 7, migration
@@ -378,7 +378,17 @@ DEC-071 (b) PROVISIONAL needs **no** matrix change: rule create / golden run / a
 `engineering.die_code.issue` cell (engineering_approver only, MFA + BA + SoD, section 9); the two-person rule is the
 engine's maker != checker (`ACTIVATOR_IS_MAKER`) and the DB CHECK `ck_engineering_die_rule_activation`.
 
-## 12. Matrix v4.0 — PHASE_04 actions (PROPOSED, 04.1; new decision N-1 — NOT approved, NOT seeded)
+## 12. Matrix v4.0 — PHASE_04 actions (PROPOSED 04.1; DEC-074 (a) APPROVED 2026-12-17, seeded in 04.3 by 0042)
+**Status: APPROVED v4.0** — DEC-074 option (a), applied 2026-12-17 07:28 UTC as a DEC-068 default and confirmed
+by the employer 2026-12-17 10:56 UTC (DECISION_LOG "employer confirms PHASE_04 decisions"):
+the table below is seeded cell by cell by migration `0042_dec074_matrix_v40` (25 permissions, roles
+`time_study_observer` and `production_manager` ACTIVE at 4.0 with no user, re-used roles moved to 4.0), and the former
+open owner cell is answered by option (a): `owner_admin` does **not** hold `engineering.time_standard.publish`.
+The owner's business-approval exception grows from 13 to 19 pairs (aliases, unit conversions, BOM, OPC, standard
+approval, time policy). Reverse is refused while a user holds a v4.0 role. A later change needs a new decision and a new
+migration. Pinned by `test_phase04_schema.py::test_dec074_matrix_v40_is_seeded_as_approved`.
+The original 04.1 status text follows.
+
 Status: **PROPOSED v4.0 — draft of PHASE_04 / 04.1 for the employer (proposal N-1 in
 `docs/discovery/PHASE_04_DECISION_INPUTS.md` §5; the orchestrator assigns the DEC id).** Until it is approved no role
 holds any PHASE_04 permission (deny by default, DEC-047): every PHASE_04 page answers 403. Option B of N-1 (re-use the

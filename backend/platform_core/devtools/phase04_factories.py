@@ -22,7 +22,7 @@ from django.db.models.functions import Now
 from platform_core.engineering.bom_models import BomLine, BomNode, BomRevision, MaterialRole
 from platform_core.engineering.opc_models import OpcDependency, OpcOperation, OpcRevision
 from platform_core.engineering.time_models import TimeObservation, TimeStudy
-from platform_core.identity.models import User
+from platform_core.identity.models import Permission, User
 from platform_core.integration.models import IntegrationSource
 from platform_core.material.models import MaterialItem, MaterialUom
 from platform_core.product_identity.models import StyleRevision
@@ -42,6 +42,13 @@ def sha(text: str) -> str:
 
 # ----------------------------------------------------------------------------------------- catalogue
 def ensure_phase04_catalogue() -> None:
+    """After a transactional flush: the 0041 material roles / sources and the 0042 matrix v4.0 rows (DEC-074
+    (a) APPROVED), same frozen values. The 0042 / 0043 guard functions are DDL (not flushed)."""
+    from .phase03_factories import _ensure_matrix_v30
+
+    v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
+    if not Permission.objects.filter(action__in=list(v40.PERMISSIONS)).exists():
+        _ensure_matrix_v30(v40)  # generic: permissions, new roles, grants, re-used roles -> 4.0
     seed = import_module("platform_core.migrations.0041_phase04_seed_catalogue")
     for code, label, prefix, order in seed.ROLES:
         MaterialRole.objects.get_or_create(

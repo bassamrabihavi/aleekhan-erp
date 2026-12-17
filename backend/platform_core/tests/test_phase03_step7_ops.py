@@ -184,9 +184,16 @@ def _applied() -> set[str]:
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.usefixtures("api_db")
 def test_rev0362_reversing_0038_is_refused_once_a_second_attempt_exists() -> None:
-    from .test_phase03_migrations import _leaf, _migrate, _run_constraints, _snapshot
+    from .test_phase03_migrations import (
+        _drop_synthetic_new_kind_counters,
+        _leaf,
+        _migrate,
+        _run_constraints,
+        _snapshot,
+    )
 
     leaf = _leaf()
+    _drop_synthetic_new_kind_counters()  # 0043 (04.3) counter kinds are reversed on the way down
     engo, enga = holder("engineering_officer"), holder("engineering_approver")
     data = drawing(1)
     run = _queued(engo, data)
@@ -221,9 +228,10 @@ def test_rev0362_reversing_0038_is_refused_once_a_second_attempt_exists() -> Non
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.usefixtures("api_db")
 def test_rev0362_reversing_0038_succeeds_with_first_attempts_only_and_keeps_the_rows() -> None:
-    from .test_phase03_migrations import _leaf, _migrate, _snapshot
+    from .test_phase03_migrations import _drop_synthetic_new_kind_counters, _leaf, _migrate, _snapshot
 
     leaf = _leaf()
+    _drop_synthetic_new_kind_counters()  # 0043 (04.3) counter kinds are reversed on the way down
     engo = holder("engineering_officer")
     good = drawing(1)  # the bytes carry a fresh GUID per call: keep one copy
     ok = _queued(engo, good)

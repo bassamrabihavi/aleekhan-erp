@@ -729,3 +729,28 @@ INV-04-10 / 11 `test_tc02_step4_observation_validation_and_time02_separate_durat
 `test_production_sheet_cannot_be_issued_without_a_released_package`; INV-04-16
 `test_inv_04_16_no_cost_price_or_salary_column_and_dec080_no_operator_identity`. Migrations:
 `test_phase04_migrations.py`.
+
+Trace of the invariants to the 04.3 engine tests (`backend/platform_core/tests/`: `test_phase04_engine_pure.py` =
+pure, `test_phase04_engine_services.py` = services on PostgreSQL): INV-04-01
+`test_bom01_lines_per_role_unbounded_and_labels_derived`; INV-04-02 / 03
+`test_bom_unknown_values_block_submission_one_reason_each`, `test_bom_waste_rule_source_needs_an_approved_rule_dec031`;
+INV-04-04 `test_bom02_hand_computed_multilevel_example`,
+`test_bom02_property_aggregate_equals_the_occurrence_walk`, `test_bom02_multilevel_aggregate_through_the_engine`;
+INV-04-05 `test_bom_sod_supersede_and_copy_lineage_dec078`, `test_bom_and_opc_revision_events`; INV-04-06
+`test_alias_resolution_conflict_is_never_auto_resolved`, `test_bom_unknown_values_block_submission_one_reason_each`;
+INV-04-07 `test_opc_graph_cycle_parallel_wait_and_resources`, `test_opc_cycle_property_matches_the_closure_reference`,
+`test_concurrent_dependency_edits_one_wins_the_other_gets_a_version_conflict`; INV-04-08
+`test_conversion_proposal_decision_and_group_rule`, `test_cross_group_needs_a_material_specific_factor`; INV-04-09
+`test_tc17_two_pieces_are_never_two_pairs`, `test_opc_submit_approve_guards_and_shoe_route_confirmation`; INV-04-10
+`test_time02_five_durations_stay_separate_and_never_sum`; INV-04-11
+`test_time_observations_append_only_idempotent_no_identity`,
+`test_exclusion_is_refused_after_the_study_is_closed_or_cancelled` (REV-0422: sample set frozen at close),
+`test_standard_approval_is_refused_when_the_included_sample_set_changed` (REV-0422: stale sample hash); INV-04-12
+`test_time_standard_draft_approve_publish_and_resolution`; INV-04-13 the same +
+`test_conversion_decider_is_never_the_proposer`, `test_time_policy_approval_stays_closed_until_the_method_sheet_is_signed`,
+and the role x permission grid `test_phase04_privacy_grid.py` (all 22 seeded roles incl. `time_study_observer` /
+`production_manager` x the 25 PHASE_04 permissions, MFA step-up); INV-04-14 `test_release_refused_*` (one per N-2
+reason), `test_gate_a_release_shows_only_published_time_values`, `test_package_superseded_event_on_a_second_release`;
+INV-04-15 `test_production_sheet_only_for_a_released_package_hash_and_supersede`, `test_content_hash_is_canonical`;
+INV-04-16 DB side as above (the engine adds no cost / price / salary field). Every catalogued PHASE_04 event:
+`test_every_phase04_catalogued_event_has_a_service_test`.

@@ -660,12 +660,22 @@ Observation exclusion (TC04): `flagTimeObservationAnomaly` (observer: anomaly fl
 → `decideObservationExclusion` (approver ≠ observer: APPROVED / REJECTED). Corrections (`correctTimeObservation`) add a
 row; the raw row never changes.
 
+Note (04.3, REV-0422 — conservative engine default, the employer may relax it): an exclusion request
+(`flagTimeObservationAnomaly` with an exclusion request) and an exclusion decision are accepted only while the study is
+COLLECTING. After CLOSED the engine refuses both with `STATE_TRANSITION_NOT_ALLOWED` (reason `STUDY_CLOSED`); after
+CANCELLED with `STUDY_NOT_COLLECTING`. The included sample set is therefore frozen at close (corrections are
+COLLECTING-only too). A request still REQUESTED at close stays undecided and the observation stays included (only an
+APPROVED exclusion removes it). A plain anomaly flag (no exclusion request) remains possible after close. Every
+exclusion decision records the study's current `sample_set_sha256` in its audit row; a TimeStandard stores the hash of
+the set it was drafted from and `approveTimeStandard` is refused (`STANDARD_SAMPLE_STALE`) when the live included set no
+longer has that hash (§7.6).
+
 ### 7.6 TimeStandard (STATE_EVENT `TimeStandard` vs time spec, C-113)
 | From | Action | To | Guard | Event |
 |---|---|---|---|---|
 | — | `createTimeStandardDraft` | DRAFT | from a CLOSED study; statistics computed; values only from observations (no typed number, C-112) | — |
 | DRAFT | `submitTimeStandard` | UNDER_REVIEW | scope complete; four durations kept separate | — |
-| UNDER_REVIEW | `approveTimeStandard` | APPROVED | **BLOCKED (DEC-011)**; an APPROVED time policy revision; approver ≠ study owner / drafter; fresh MFA | `TimeStandardApproved` (handoff) |
+| UNDER_REVIEW | `approveTimeStandard` | APPROVED | **BLOCKED (DEC-011)**; an APPROVED time policy revision; approver ≠ study owner / drafter; fresh MFA; the study's included sample set still has the stored `sample_set_hash` (else `STANDARD_SAMPLE_STALE`, REV-0422) | `TimeStandardApproved` (handoff) |
 | UNDER_REVIEW | `rejectTimeStandard` | REJECTED | reason | — |
 | APPROVED | `publishTimeStandard` | PUBLISHED | **BLOCKED (DEC-011)**; publisher ≠ approver; fresh MFA; OPC revision APPROVED; the previous PUBLISHED of the scope → SUPERSEDED | `TimeStandardPublished` |
 | PUBLISHED | newer published | SUPERSEDED | automatic | `TimeStandardSuperseded` |

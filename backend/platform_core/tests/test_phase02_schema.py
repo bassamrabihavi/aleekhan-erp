@@ -920,10 +920,11 @@ def test_matrix_v20_seed_equals_section_7_of_the_matrix_document_cell_by_cell() 
     # v2.1 (0024): planning_officer gained the due-date planning approval; the other four stay at 2.0
     # v2.2 (0027): product_data_steward gained the integration conflict queue
     # v3.0 (0033, DEC-062): commercial_manager, planning_officer, product_data_steward gained PHASE_03 cells
+    # v4.0 (0042, DEC-074 (a) APPROVED): planning_officer, product_data_steward gained PHASE_04 cells
     assert {c: r.matrix_version for c, r in new.items()} == {
         **{c: "2.0" for c in new},
-        "planning_officer": "3.0",
-        "product_data_steward": "3.0",
+        "planning_officer": "4.0",
+        "product_data_steward": "4.0",
         "commercial_manager": "3.0",
     }
     # nobody else holds a PHASE_02 permission (employee, technical roles, other business roles); the only

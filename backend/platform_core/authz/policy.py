@@ -66,9 +66,10 @@ SENSITIVITY_RANK: Final = {"S0": 0, "S1": 1, "S2": 2, "S3": 3}
 DECIDE_GENERIC: Final = "platform.workflow.approval.decide"
 OWNER_ROLE: Final = "owner_admin"
 # DEC-056 (matrix v1.1 + v1.2 extension 2026-11-10) + DEC-057 (matrix v2.0, 2026-11-12) + DEC-062 (matrix
-# v3.0, 2026-12-07): business-approval permissions the owner holds directly (= the thirteen pairs of the DB
-# guard, migration 0033). Never his own request. Not the owner's: ``engineering.die_code.issue``,
-# ``commercial.cliche_artwork.approve``, ``engineering.package.release`` (DEC-062 "only" answers).
+# v3.0, 2026-12-07) + DEC-074 (matrix v4.0 APPROVED, 2026-12-17): business-approval permissions the owner
+# holds directly (= the nineteen pairs of the DB guard, migrations 0033 / 0042). Never his own request. Not
+# the owner's: ``engineering.die_code.issue``, ``commercial.cliche_artwork.approve``,
+# ``engineering.package.release`` (DEC-062 "only" answers), ``engineering.time_standard.publish`` (DEC-074).
 OWNER_BA_ACTIONS: Final = frozenset(
     {
         DECIDE_GENERIC,
@@ -84,6 +85,13 @@ OWNER_BA_ACTIONS: Final = frozenset(
         "engineering.change.decide",
         "engineering.package.approve",
         "engineering.tool_fabrication.approve",
+        # DEC-074 (a) APPROVED, matrix v4.0 (0042): six PHASE_04 decisions; never time_standard.publish
+        "material.alias.approve",
+        "material.uom_conversion.approve",
+        "engineering.bom.approve",
+        "engineering.opc.approve",
+        "engineering.time_standard.approve",
+        "engineering.time_policy.approve",
     }
 )
 
