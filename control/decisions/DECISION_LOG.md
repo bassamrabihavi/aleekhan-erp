@@ -427,3 +427,8 @@ Asked 2026-12-15 16:46 UTC (packet `control/decisions/DEC-069_PACKET.md`); no em
   - **UIP-005 / DEC-061 exception:** page 08 at 390 px stays accepted at 90.0% until the UI polish phase (re-measured 2026-12-17 on 5cf5daa: still 90.0%).
 - Not covered (still the employer's own explicit word): PHASE_03 Gate acceptance; pages 10/12 @390 (REV-0382: Edge re-measure on Aio-Prog pending).
 - **Decided by:** بسام ربیهاوی (کارفرما), in chat 2026-12-17 04:44 UTC.
+
+## 2026-12-17 — PHASE_03 Gate ACCEPTED
+- The employer accepted the PHASE_03 Gate in chat 2026-12-17 04:46 UTC («Gate فاز ۳ پذیرفته است انجام بده»), after the Gate packet `reports/phase-03/GATE_PACKET_FA.md`.
+- Accepted with follow-ups that stay open and run on Aio-Prog (they need the private sources / Edge): REV-0361 private golden run (counts-only log), REV-0382 Edge re-measure of pages 10/12 at 390 px, reconcile any Aio-Prog work not pushed after `e9479bd`. Security checklist signature rows (employer + auditor) are still blank; the handoff names an auditor, none was named in chat.
+- **Decided by:** بسام ربیهاوی (کارفرما).

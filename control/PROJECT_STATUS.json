@@ -325,11 +325,11 @@
         "PHASE_02"
       ],
       "est_weeks": 4,
-      "state": "GATE_PENDING",
+      "state": "ACCEPTED",
       "started_at": "2026-12-03T01:47:26+00:00",
       "gate_pending_at": "2026-12-17T02:59:37+00:00",
-      "accepted_at": null,
-      "accepted_by": null,
+      "accepted_at": "2026-12-17T04:47:04+00:00",
+      "accepted_by": "بسام ربیهاوی",
       "steps": {
         "03.1": {
           "name": "Discovery & Contract",
@@ -4473,7 +4473,15 @@
       "status": "APPROVED",
       "by": "بسام ربیهاوی",
       "note": "Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) engineering_approver may re-queue a FAILED DXF run (audited, max 3 attempts), without fresh MFA"
+    },
+    {
+      "at": "2026-12-17T04:47:04+00:00",
+      "kind": "gate",
+      "phase": "PHASE_03",
+      "verdict": "ACCEPTED",
+      "by": "بسام ربیهاوی",
+      "note": "Employer in chat 2026-12-17 04:46 UTC («Gate فاز ۳ پذیرفته است انجام بده»). Accepted with open follow-ups to run on Aio-Prog: REV-0361 private golden run, REV-0382 Edge fidelity re-measure pages 10/12 @390, reconcile Aio-Prog unpushed work after e9479bd; checklist signature rows (employer + auditor) still blank"
     }
   ],
-  "updated_at": "2026-12-17T04:45:17+00:00"
+  "updated_at": "2026-12-17T04:47:04+00:00"
 }
