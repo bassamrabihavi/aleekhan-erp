@@ -110,3 +110,5 @@ DEC-079,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (w
 DEC-080,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (was PROVISIONAL DEC-068)
 DEC-081,PROVISIONAL,DEC-068 default,2026-12-17,"Asked by card 2026-12-17 13:31 UTC, no answer by 15:31 UTC; recommended option applied: exclusion request/decision refused after CLOSED (STUDY_CLOSED). Reversible; employer answer wins."
 DEC-081,PROVISIONAL,DEC-068 default,2026-12-17T15:32Z,exclusions refused after study CLOSED (recommended option; card unanswered 2h)
+DEC-082,PROVISIONAL,DEC-068 default,2026-12-17,"Asked by card 2026-12-17 16:05 UTC, no answer by 18:05 UTC; recommended option applied: released package pins BOM/OPC; a newer revision needs a new release. Implemented in 0044 (3c9cc9a). Reversible; employer answer wins."
+DEC-082,PROVISIONAL,DEC-068 default,2026-12-17T18:20Z,newer BOM/OPC revision needs a new release (recommended; card unanswered 2h)

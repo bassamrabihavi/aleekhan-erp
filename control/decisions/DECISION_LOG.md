@@ -444,3 +444,6 @@ Employer answered «بله» to the coordinator's summary of the PHASE_04 decisi
 
 ## 2026-12-17 15:32 UTC — DEC-081 PROVISIONAL (DEC-068 default)
 Question (card 13:31 UTC): may an observation be excluded from a time study after the study is CLOSED? No answer in 2 h. Recommended option applied: no — exclusion requests / decisions after CLOSED are refused (`STUDY_CLOSED`); a correction needs a new study or standard revision. Implemented in 04.3 (`time_study.py`), reversible. Employer answer wins.
+
+## 2026-12-17 18:20 UTC — DEC-082 PROVISIONAL (DEC-068 default)
+Question (card 16:05 UTC): after a technical package is released, what happens when BOM / OPC get a new revision? No answer in 2 h. Recommended option applied: the released package stays pinned to the revisions its release check covered (0044); a newer revision is used only after a new release (new package revision). Alternative (ECR) remains possible later; pins stay valid. Employer answer wins.

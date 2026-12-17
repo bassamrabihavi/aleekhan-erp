@@ -5,7 +5,7 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_04 ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان (فعال)
-- **گام جاری:** 04.3 Domain Engine (در حال انجام)
+- **گام جاری:** 04.3 Domain Engine (اصلاح)
 - **پیشرفت:** 34/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
 - **تصمیم P0 باز (کل پروژه):** 11
@@ -21,6 +21,7 @@
 | شناسه | اولویت | موضوع | مالک | وضعیت |
 |---|---|---|---|---|
 | DEC-081 | P2 | ممنوع بودن درخواست/تصمیم حذف اندازه‌گیری پس از بسته شدن مطالعه زمان (REV-0422) | کارفرما | PROVISIONAL |
+| DEC-082 | P1 | پس از آزادسازی بسته فنی، نسخه جدید BOM/OPC فقط با آزادسازی دوباره (نسخه جدید بسته) به کار می‌رود (REV-0431) | کارفرما | PROVISIONAL |
 
 ## گراف وابستگی فازها
 
@@ -112,6 +113,10 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-17T18:19:37+00:00` decision id=DEC-082 status=PROVISIONAL by=DEC-068 default note=Asked by card 2026-12-17 16:05 UTC, no answer by 18:05 UTC; recommended option applied: released package pins BOM/OPC; a newer revision needs a new release. Implemented in 0044 (3c9cc9a). Reversible; employer answer wins.
+- `2026-12-17T18:19:36+00:00` decision_added id=DEC-082 status=OPEN
+- `2026-12-17T16:06:00+00:00` step phase=PHASE_04 step=04.3 state=REWORK
+- `2026-12-17T15:32:33+00:00` step phase=PHASE_04 step=04.3 state=IN_REVIEW commit=5b9e0f9
 - `2026-12-17T15:32:18+00:00` decision id=DEC-081 status=PROVISIONAL by=DEC-068 default note=Asked by card 2026-12-17 13:31 UTC, no answer by 15:31 UTC; recommended option applied: exclusion request/decision refused after CLOSED (STUDY_CLOSED). Reversible; employer answer wins.
 - `2026-12-17T15:32:18+00:00` decision_added id=DEC-081 status=OPEN
 - `2026-12-17T12:56:45+00:00` step phase=PHASE_04 step=04.3 state=IN_PROGRESS
@@ -123,7 +128,3 @@ flowchart LR
 - `2026-12-17T11:40:08+00:00` decision id=DEC-077 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
 - `2026-12-17T11:40:08+00:00` decision id=DEC-076 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
 - `2026-12-17T11:40:08+00:00` decision id=DEC-075 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
-- `2026-12-17T11:40:07+00:00` decision id=DEC-074 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
-- `2026-12-17T11:40:07+00:00` decision id=DEC-031 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
-- `2026-12-17T11:40:07+00:00` decision id=DEC-011 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
-- `2026-12-17T11:40:07+00:00` decision id=DEC-010 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
