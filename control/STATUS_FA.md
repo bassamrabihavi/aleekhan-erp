@@ -5,7 +5,7 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_04 ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان (فعال)
-- **گام جاری:** 04.6 Integration (در حال انجام)
+- **گام جاری:** 04.6 Integration (در ممیزی)
 - **پیشرفت:** 37/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
 - **تصمیم P0 باز (کل پروژه):** 11
@@ -113,6 +113,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-17T21:24:31+00:00` step phase=PHASE_04 step=04.6 state=IN_REVIEW commit=ba8bf83
 - `2026-12-17T21:24:13+00:00` step phase=PHASE_04 step=04.6 state=IN_PROGRESS
 - `2026-12-17T21:24:13+00:00` step phase=PHASE_04 step=04.5 state=PASS
 - `2026-12-17T20:54:32+00:00` step phase=PHASE_04 step=04.5 state=IN_REVIEW commit=664b273
@@ -127,4 +128,3 @@ flowchart LR
 - `2026-12-17T19:13:57+00:00` step phase=PHASE_04 step=04.3 state=IN_PROGRESS note=rework 2+3
 - `2026-12-17T18:19:37+00:00` decision id=DEC-082 status=PROVISIONAL by=DEC-068 default note=Asked by card 2026-12-17 16:05 UTC, no answer by 18:05 UTC; recommended option applied: released package pins BOM/OPC; a newer revision needs a new release. Implemented in 0044 (3c9cc9a). Reversible; employer answer wins.
 - `2026-12-17T18:19:36+00:00` decision_added id=DEC-082 status=OPEN
-- `2026-12-17T16:06:00+00:00` step phase=PHASE_04 step=04.3 state=REWORK
