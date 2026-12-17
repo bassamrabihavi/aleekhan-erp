@@ -18,6 +18,7 @@ import { QK, useCursor } from "../lib/queries";
 import { navigate, segments, useRoute } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { Pager } from "./SecurityPage";
+import { fetchAllOptions } from "../lib/paging";
 
 const D = {
   create: "platform.document.create",
@@ -168,7 +169,7 @@ function DocumentDetail({ documentId }: { documentId: string }) {
   });
   const revs = useQuery({
     queryKey: [...QK.documents, "revisions", documentId],
-    queryFn: async ({ signal }) => (await read(`/documents/${documentId}/revisions`, docGuards.revPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await read(`/documents/${documentId}/revisions`, docGuards.revPage, p, signal)).data),
   });
   return (
     <>

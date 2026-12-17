@@ -11,7 +11,8 @@ weaken:
   matrix v4.0, proposal N-1);
 * mutations carry ``Idempotency-Key`` unless listed as side-effect free; PATCH and actions on an existing
   resource carry ``If-Match``; the documented answers (401/403/404/409/412/422/428/429) are declared;
-* blocked operations name decisions that EXIST in the decision register and are not APPROVED, and declare 409;
+* blocked operations name decisions that EXIST in the decision register and are not APPROVED (except DEC-010 /
+  DEC-011 / DEC-031, APPROVED 2026-12-17 with options that keep the operations closed), and declare 409;
   the P0/P1 guards of 04.1 stay pinned (DEC-010 OPC approval, DEC-011 standard approve / publish / policy,
   DEC-031 legacy import apply and waste rules); rules waiting for a NEW proposal (N-x) declare 409 too;
 * business approvals need fresh MFA and every operation sharing a permission shares the flag;
@@ -63,6 +64,8 @@ REQUIRED_BLOCKS = {
     "applyBomImport": {"DEC-031"},
     "approveWasteRule": {"DEC-031"},
 }
+# Decisions APPROVED whose approved option keeps the blocked operations closed (guard marker must stay).
+APPROVED_BUT_STILL_CLOSED = {"DEC-010", "DEC-011", "DEC-031"}
 REQUIRED_PENDING = {"getBomDxfReconciliation": "N-4", "issueProductionSheet": "N-6"}
 # Business approvals (maker-checker): fresh MFA (PERMISSION_MATRIX_DRAFT s.12, proposal N-1).
 MFA_PERMISSIONS = {
@@ -175,8 +178,15 @@ def test_phase04_mutations_require_idempotency_and_if_match() -> None:
             assert "IfMatch" in refs and "412" in op["responses"], op_id
 
 
-def test_blocked_operations_name_open_registered_decisions_and_the_guards_stay() -> None:
+def test_blocked_operations_name_registered_decisions_and_the_guards_stay() -> None:
     registered, status = _registered_decisions(), _decision_status()
+    # DEC-010 / DEC-011 / DEC-031 were APPROVED by the employer on 2026-12-17 10:56 UTC (DECISION_LOG.csv).
+    # The approved options do not open these operations in the draft contract: they stay refused (409
+    # RULE_NOT_APPROVED) until the rule is implemented and its own preconditions hold (e.g. DEC-011: method
+    # sheet signed by Engineering + Production; DEC-031: confirmed dry run). Any other blocker must be open.
+    for d in APPROVED_BUT_STILL_CLOSED:
+        assert d in registered, d
+        assert status.get(d) == "APPROVED", d
     blocked: dict[str, set[str]] = {}
     for _path, _method, op in phase04_operations():
         decisions = op.get("x-aleekhan-blocked-by")
@@ -186,7 +196,7 @@ def test_blocked_operations_name_open_registered_decisions_and_the_guards_stay()
         for d in decisions:
             assert DEC.match(d), (op["operationId"], d)
             assert d in registered, (op["operationId"], d)
-            assert status.get(d) != "APPROVED", (op["operationId"], d)
+            assert status.get(d) != "APPROVED" or d in APPROVED_BUT_STILL_CLOSED, (op["operationId"], d)
         assert "409" in op["responses"], op["operationId"]
         assert "RULE_NOT_APPROVED" in op["description"], op["operationId"]
         blocked[op["operationId"]] = set(decisions)

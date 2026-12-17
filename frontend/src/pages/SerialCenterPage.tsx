@@ -26,6 +26,7 @@ import { useCustomerNames } from "../lib/queries02";
 import { segments, useRoute } from "../lib/router";
 import { ExternalRefs } from "./OrdersPage";
 import { Pager } from "./SecurityPage";
+import { fetchAllOptions } from "../lib/paging";
 
 export function SerialCenterPage() {
   const { can } = useAuth();
@@ -280,14 +281,14 @@ function SerialHeader({ s, order }: { s: Serial; order: CustomerOrder | undefine
   const brands = useQuery({
     queryKey: [...K2.customers, "brands", s.customer_id],
     enabled: !!order?.brand_id && can(PERM.customerRead),
-    queryFn: async ({ signal }) => (await get(`/identity/customers/${s.customer_id}/brands`, g.brandPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get(`/identity/customers/${s.customer_id}/brands`, g.brandPage, p, signal)).data),
   });
   // colour / material of the serial's own style revision (fixed when the serial was committed), never the
   // style's current revision
   const revisions = useQuery({
     queryKey: [...K2.styles, "revisions", s.style_id],
     enabled: can(PERM.productRead),
-    queryFn: async ({ signal }) => (await get(`/identity/styles/${s.style_id}/revisions`, g.revisionPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get(`/identity/styles/${s.style_id}/revisions`, g.revisionPage, p, signal)).data),
   });
   const rev = revisions.data?.items.find((r) => r.style_revision_id === s.style_revision_id);
   const attr = (k: "colour_fa" | "main_material_fa") => rev?.attributes[k] ?? (revisions.isPending && can(PERM.productRead) ? "…" : "—");
@@ -575,7 +576,7 @@ function OrderTab({ t, order, orderLoading, narrow }: { t: SerialTracking; order
   const s = t.serial;
   const snaps = useQuery({
     queryKey: [...K2.serials, "snapshots", s.serial_id, s.current_snapshot_version],
-    queryFn: async ({ signal }) => (await get(`/identity/serials/${s.serial_id}/snapshots`, g.snapshotPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get(`/identity/serials/${s.serial_id}/snapshots`, g.snapshotPage, p, signal)).data),
   });
   const withheld = t.withheld_sections ?? [];
   // the order lines: inside the order card on the desktop; on tablet / phone after the side panel (concept order)

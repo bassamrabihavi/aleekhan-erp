@@ -18,6 +18,7 @@ import { COMPONENT_LABELS, COMPONENT_STATE, INTEGRITY_STATUS, JOB_STATE, toneLab
 import { QK, useCursor } from "../lib/queries";
 import { useAction } from "../lib/useAction";
 import { Pager } from "./SecurityPage";
+import { fetchAllOptions } from "../lib/paging";
 
 const O = {
   health: "platform.ops.health.read",
@@ -159,7 +160,7 @@ function HousekeepingBlock({ jobs, alerts }: { jobs: HousekeepingJobHealth[]; al
   const defs = useQuery({
     queryKey: [...QK.ops, "job-definitions"],
     enabled: can(O.jobRead),
-    queryFn: async ({ signal }) => (await read("/admin/job-definitions", opsGuards.defPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await read("/admin/job-definitions", opsGuards.defPage, p, signal)).data),
   });
   const name = new Map((defs.data?.items ?? []).map((d) => [d.job_type, d.name_fa]));
   return (
@@ -223,7 +224,7 @@ function JobsPanel() {
   const [cancel, setCancel] = useState<Job | null>(null);
   const defs = useQuery({
     queryKey: [...QK.ops, "job-definitions"],
-    queryFn: async ({ signal }) => (await read("/admin/job-definitions", opsGuards.defPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await read("/admin/job-definitions", opsGuards.defPage, p, signal)).data),
   });
   const jobs = useQuery({
     queryKey: [...QK.ops, "jobs", state, cursor.cursor],

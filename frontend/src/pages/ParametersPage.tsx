@@ -17,6 +17,7 @@ import { formatJalaliDateTime } from "../lib/format";
 import { CLASSIFICATION, toneLabel, VALUE_STATUS } from "../lib/labels";
 import { localInputToUtc, nowUtc, QK } from "../lib/queries";
 import { useAction } from "../lib/useAction";
+import { fetchAllOptions } from "../lib/paging";
 
 const C = { propose: "platform.config.parameter.propose", publish: "platform.config.parameter.publish" };
 
@@ -37,7 +38,7 @@ const CLASS_HINT: Record<Parameter["classification"], string> = {
 export function ParametersPage() {
   const list = useQuery({
     queryKey: [...QK.parameters, "list"],
-    queryFn: async ({ signal }) => (await read("/admin/parameters", paramGuards.paramPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await read("/admin/parameters", paramGuards.paramPage, p, signal)).data),
   });
   const [open, setOpen] = useState<string | null>(null);
   return (

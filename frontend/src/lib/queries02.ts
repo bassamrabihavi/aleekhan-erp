@@ -4,14 +4,15 @@ import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
 import { g, get, K2, PERM, type Customer } from "../api/phase02";
 import { useAuth } from "../auth/context";
+import { fetchAllOptions } from "./paging";
 
-/** Customer id -> name (first 100 customers; only for holders of identity.customer.read). */
+/** Customer id -> name (every customer, all pages; only for holders of identity.customer.read). */
 export function useCustomerNames(): Map<string, Customer> {
   const { can } = useAuth();
   const q = useQuery({
     queryKey: [...K2.customers, "names"],
     enabled: can(PERM.customerRead),
-    queryFn: async ({ signal }) => (await get("/identity/customers", g.customerPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get("/identity/customers", g.customerPage, p, signal)).data),
     staleTime: 60_000,
   });
   return new Map((q.data?.items ?? []).map((c) => [c.customer_id, c]));

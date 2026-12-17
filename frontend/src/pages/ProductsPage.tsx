@@ -25,14 +25,15 @@ import { navigate, segments, useRoute } from "../lib/router";
 import { useMediaQuery } from "../lib/hooks";
 import { useAction } from "../lib/useAction";
 import { Pager } from "./SecurityPage";
+import { fetchAllOptions } from "../lib/paging";
 
 const BELT = "BELT_BUCKLE_WIDTH";
 
 function useClasses(level: "product_type" | "category", parent?: string) {
   return useQuery({
     queryKey: [...K2.classes, level, parent ?? ""],
-    queryFn: async ({ signal }) =>
-      (await get("/identity/product-classes", g.classPage, { level_key: level, parent_class_id: parent, page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) =>
+      fetchAllOptions(async (p) => (await get("/identity/product-classes", g.classPage, { level_key: level, parent_class_id: parent, ...p }, signal)).data),
     staleTime: 60_000,
   });
 }
@@ -260,7 +261,7 @@ function StyleColumn({ product, selected }: { product: Product; selected: string
   const [creating, setCreating] = useState(false);
   const list = useQuery({
     queryKey: [...K2.styles, "of", product.product_id],
-    queryFn: async ({ signal }) => (await get(`/identity/products/${product.product_id}/styles`, g.stylePage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get(`/identity/products/${product.product_id}/styles`, g.stylePage, p, signal)).data),
   });
   return (
     <section className="panel product-styles" aria-labelledby="styles-title" data-fid="product-styles">
@@ -552,7 +553,7 @@ function Revisions({ s }: { s: Style }) {
   const { can } = useAuth();
   const list = useQuery({
     queryKey: [...K2.styles, "revisions", s.style_id],
-    queryFn: async ({ signal }) => (await get(`/identity/styles/${s.style_id}/revisions`, g.revisionPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get(`/identity/styles/${s.style_id}/revisions`, g.revisionPage, p, signal)).data),
   });
   const action = useAction();
   const [activate, setActivate] = useState<StyleRevision | null>(null);
@@ -683,7 +684,7 @@ function Style360({ productId, styleId }: { productId: string; styleId: string }
   });
   const revisions = useQuery({
     queryKey: [...K2.styles, "revisions", styleId],
-    queryFn: async ({ signal }) => (await get(`/identity/styles/${styleId}/revisions`, g.revisionPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get(`/identity/styles/${styleId}/revisions`, g.revisionPage, p, signal)).data),
   });
   const tracking = useQuery({
     queryKey: [...K2.styles, "tracking", styleId, filter, cursor.cursor],
@@ -930,7 +931,7 @@ function ProductSearch() {
 function ProductFacts({ productId, styleId, activeSerials, revisions }: { productId: string; styleId: string; activeSerials: number | null | undefined; revisions: StyleRevision[] | undefined }) {
   const styles = useQuery({
     queryKey: [...K2.styles, "of", productId],
-    queryFn: async ({ signal }) => (await get(`/identity/products/${productId}/styles`, g.stylePage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get(`/identity/products/${productId}/styles`, g.stylePage, p, signal)).data),
   });
   const latest = revisions && revisions.length ? revisions.reduce((a, b) => (b.revision_no > a.revision_no ? b : a)) : null;
   return (

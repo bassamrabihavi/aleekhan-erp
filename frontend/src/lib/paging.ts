@@ -46,3 +46,18 @@ export function useExportAll(run: () => Promise<void>): { state: ExportState; st
 export function exportLabel(state: ExportState): string {
   return state === "busy" ? "در حال آماده‌سازی…" : state === "failed" ? "خروجی ناموفق؛ دوباره" : "خروجی فهرست";
 }
+
+/** Page size used when a whole option list / catalogue is read (the API maximum, MAX_PAGE_SIZE = 100). */
+export const OPTION_PAGE = 100;
+
+/** Reads EVERY page of an option list or catalogue (pickers, name maps, permission flags) by following
+ * `next_cursor`, and returns them as one page without a cursor. Reading only the first page silently dropped
+ * rows once a list grew past the API maximum (e.g. the permission catalogue after matrix v4.0, migration 0042).
+ * A list longer than `maxPages` pages is refused (TooManyPages), never cut. */
+export async function fetchAllOptions<T>(
+  fetchPage: (paging: { cursor: string | undefined; page_size: number }) => Promise<Page<T>>,
+  maxPages = MAX_EXPORT_PAGES,
+): Promise<Page<T>> {
+  const items = await fetchAllPages((cursor) => fetchPage({ cursor, page_size: OPTION_PAGE }), maxPages);
+  return { items, page: { page_size: OPTION_PAGE, next_cursor: null } };
+}
