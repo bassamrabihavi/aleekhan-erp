@@ -1,0 +1,3 @@
+# command: (backend) mypy .
+Success: no issues found in 371 source files
+# exit code: 0

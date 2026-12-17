@@ -456,9 +456,9 @@
         },
         "04.3": {
           "name": "Domain Engine",
-          "state": "IN_PROGRESS",
-          "commit": null,
-          "report": null,
+          "state": "IN_REVIEW",
+          "commit": "5b9e0f9",
+          "report": "reports/phase-04/step-3/REPORT.md",
           "review": null,
           "rework_cycles": 0,
           "started_at": "2026-12-17T12:56:45+00:00",
@@ -4878,7 +4878,16 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "Asked by card 2026-12-17 13:31 UTC, no answer by 15:31 UTC; recommended option applied: exclusion request/decision refused after CLOSED (STUDY_CLOSED). Reversible; employer answer wins."
+    },
+    {
+      "at": "2026-12-17T15:32:33+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.3",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "5b9e0f9"
     }
   ],
-  "updated_at": "2026-12-17T15:32:18+00:00"
+  "updated_at": "2026-12-17T15:32:33+00:00"
 }
