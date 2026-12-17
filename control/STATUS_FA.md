@@ -5,11 +5,11 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_04 ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان (فعال)
-- **گام جاری:** 04.3 Domain Engine (اصلاح)
-- **پیشرفت:** 34/120 گام قبول‌شده
+- **گام جاری:** 04.4 Backend/API (در ممیزی)
+- **پیشرفت:** 35/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
 - **تصمیم P0 باز (کل پروژه):** 11
-- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۲۶ بهمن ۱۴۰۵ · مبنا **۲۰ اسفند ۱۴۰۵** · بدبینانه ۳۱ فروردین ۱۴۰۶
+- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۲۴ بهمن ۱۴۰۵ · مبنا **۱۸ اسفند ۱۴۰۵** · بدبینانه ۲۹ فروردین ۱۴۰۶
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
 ## آماده تست
@@ -99,20 +99,25 @@ flowchart LR
 | PHASE_01 | هسته سازمانی، امنیت، اسناد و گردش کار | 00 | پذیرفته‌شده | 8/8 | 3 | ۱۴۰۵/۰۸/۱۳ | ۱۴۰۵/۰۸/۲۰ |
 | PHASE_02 | مشتری، محصول، استایل، ثبت سفارش و سریال | 01 | پذیرفته‌شده | 8/8 | 3 | ۱۴۰۵/۰۸/۲۰ | ۱۴۰۵/۰۹/۱۲ |
 | PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۶ |
-| PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | فعال | 2/8 | 4 | ۱۴۰۵/۰۹/۲۶ | ۱۴۰۵/۱۰/۰۷ |
-| PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۰۷ | ۱۴۰۵/۱۰/۲۲ |
-| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۰۷ | ۱۴۰۵/۱۰/۲۲ |
-| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۲۲ | ۱۴۰۵/۱۱/۱۰ |
-| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۰ | ۱۴۰۵/۱۱/۲۱ |
-| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۱/۲۱ | ۱۴۰۵/۱۱/۲۸ |
-| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۲۸ | ۱۴۰۵/۱۲/۰۹ |
-| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۰ | ۱۴۰۵/۱۱/۲۱ |
-| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۰۹ | ۱۴۰۵/۱۲/۲۰ |
-| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۲۰ | ۱۴۰۶/۰۱/۰۶ |
-| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۶/۰۱/۰۶ | ۱۴۰۶/۰۱/۲۱ |
+| PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | فعال | 3/8 | 4 | ۱۴۰۵/۰۹/۲۶ | ۱۴۰۵/۱۰/۰۵ |
+| PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۰۵ | ۱۴۰۵/۱۰/۲۰ |
+| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۰۵ | ۱۴۰۵/۱۰/۲۰ |
+| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۲۰ | ۱۴۰۵/۱۱/۰۸ |
+| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۰۸ | ۱۴۰۵/۱۱/۱۹ |
+| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۱/۱۹ | ۱۴۰۵/۱۱/۲۶ |
+| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۲۶ | ۱۴۰۵/۱۲/۰۷ |
+| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۰۸ | ۱۴۰۵/۱۱/۱۹ |
+| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۲/۰۷ | ۱۴۰۵/۱۲/۱۸ |
+| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۱۸ | ۱۴۰۶/۰۱/۰۴ |
+| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۶/۰۱/۰۴ | ۱۴۰۶/۰۱/۱۹ |
 
 ## آخرین رویدادها
 
+- `2026-12-17T19:39:32+00:00` step phase=PHASE_04 step=04.4 state=IN_REVIEW commit=4d18ecd
+- `2026-12-17T19:39:32+00:00` step phase=PHASE_04 step=04.4 state=IN_PROGRESS
+- `2026-12-17T19:39:32+00:00` step phase=PHASE_04 step=04.3 state=PASS
+- `2026-12-17T19:13:57+00:00` step phase=PHASE_04 step=04.3 state=IN_REVIEW commit=f19f40f
+- `2026-12-17T19:13:57+00:00` step phase=PHASE_04 step=04.3 state=IN_PROGRESS note=rework 2+3
 - `2026-12-17T18:19:37+00:00` decision id=DEC-082 status=PROVISIONAL by=DEC-068 default note=Asked by card 2026-12-17 16:05 UTC, no answer by 18:05 UTC; recommended option applied: released package pins BOM/OPC; a newer revision needs a new release. Implemented in 0044 (3c9cc9a). Reversible; employer answer wins.
 - `2026-12-17T18:19:36+00:00` decision_added id=DEC-082 status=OPEN
 - `2026-12-17T16:06:00+00:00` step phase=PHASE_04 step=04.3 state=REWORK
@@ -123,8 +128,3 @@ flowchart LR
 - `2026-12-17T12:56:45+00:00` step phase=PHASE_04 step=04.2 state=PASS
 - `2026-12-17T12:24:21+00:00` step phase=PHASE_04 step=04.2 state=IN_REVIEW commit=538826f
 - `2026-12-17T11:40:08+00:00` decision id=DEC-080 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
-- `2026-12-17T11:40:08+00:00` decision id=DEC-079 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
-- `2026-12-17T11:40:08+00:00` decision id=DEC-078 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
-- `2026-12-17T11:40:08+00:00` decision id=DEC-077 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
-- `2026-12-17T11:40:08+00:00` decision id=DEC-076 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
-- `2026-12-17T11:40:08+00:00` decision id=DEC-075 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md

@@ -456,22 +456,22 @@
         },
         "04.3": {
           "name": "Domain Engine",
-          "state": "REWORK",
-          "commit": "5b9e0f9",
+          "state": "PASS",
+          "commit": "f19f40f",
           "report": "reports/phase-04/step-3/REPORT.md",
           "review": "reports/phase-04/step-3/REVIEW.md",
           "rework_cycles": 1,
           "started_at": "2026-12-17T12:56:45+00:00",
-          "done_at": null
+          "done_at": "2026-12-17T19:39:32+00:00"
         },
         "04.4": {
           "name": "Backend/API",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
+          "state": "IN_REVIEW",
+          "commit": "4d18ecd",
+          "report": "reports/phase-04/step-4/REPORT.md",
           "review": null,
           "rework_cycles": 0,
-          "started_at": null,
+          "started_at": "2026-12-17T19:39:32+00:00",
           "done_at": null
         },
         "04.5": {
@@ -4924,7 +4924,52 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "Asked by card 2026-12-17 16:05 UTC, no answer by 18:05 UTC; recommended option applied: released package pins BOM/OPC; a newer revision needs a new release. Implemented in 0044 (3c9cc9a). Reversible; employer answer wins."
+    },
+    {
+      "at": "2026-12-17T19:13:57+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.3",
+      "state": "IN_PROGRESS",
+      "note": "rework 2+3",
+      "commit": null
+    },
+    {
+      "at": "2026-12-17T19:13:57+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.3",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "f19f40f"
+    },
+    {
+      "at": "2026-12-17T19:39:32+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.3",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-17T19:39:32+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.4",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-17T19:39:32+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.4",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "4d18ecd"
     }
   ],
-  "updated_at": "2026-12-17T18:19:37+00:00"
+  "updated_at": "2026-12-17T19:39:32+00:00"
 }
