@@ -150,6 +150,8 @@ waste source is UNKNOWN. Not blocked: manual BOM entry, controlled lists, dry-ru
 
 ---
 
+Registered 2026-12-17 (orchestrator): N-1 = DEC-074, N-2 = DEC-075, N-3 = DEC-076, N-4 = DEC-077, N-5 = DEC-078, N-6 = DEC-079, N-7 = DEC-080 (`control/decisions/DEC-010_PACKET.md`). OpenAPI `x-aleekhan-pending-proposal` N-4 / N-6 become DEC-077 / DEC-079 blocks in 04.4 (REV-0402).
+
 ## 5. New decisions proposed (ids assigned by the orchestrator)
 | Id (working) | Question | Options (short) | Proposal «فقط پیشنهاد» (safe default) | Blocks |
 |---|---|---|---|---|

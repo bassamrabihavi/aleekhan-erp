@@ -436,22 +436,22 @@
       "steps": {
         "04.1": {
           "name": "Discovery & Contract",
-          "state": "IN_REVIEW",
+          "state": "PASS",
           "commit": "04a77e6",
           "report": "reports/phase-04/step-1/REPORT.md",
-          "review": null,
+          "review": "reports/phase-04/step-1/REVIEW.md",
           "rework_cycles": 0,
           "started_at": "2026-12-17T04:49:44+00:00",
-          "done_at": null
+          "done_at": "2026-12-17T05:30:46+00:00"
         },
         "04.2": {
           "name": "Database",
-          "state": "TODO",
+          "state": "IN_PROGRESS",
           "commit": null,
           "report": null,
           "review": null,
           "rework_cycles": 0,
-          "started_at": null,
+          "started_at": "2026-12-17T05:30:46+00:00",
           "done_at": null
         },
         "04.3": {
@@ -4645,7 +4645,25 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "04a77e6"
+    },
+    {
+      "at": "2026-12-17T05:30:46+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.1",
+      "state": "PASS",
+      "note": "advisory reviewer PASS; REV-0401/0402 fixed (doc), REV-0403 P3, REV-0404 noted",
+      "commit": null
+    },
+    {
+      "at": "2026-12-17T05:30:46+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.2",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-17T05:24:27+00:00"
+  "updated_at": "2026-12-17T05:30:46+00:00"
 }

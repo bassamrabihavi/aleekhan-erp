@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_04
 STEP: 04.1
-COMMIT SHA: (not committed by the implementer; the orchestrator commits and fills it in) — base d9dff7a
+COMMIT SHA: 04a77e6 (base d9dff7a)
 BRANCH/PR: claude/project-thread-gezt1z
 STATUS: COMPLETE (documents + planned contract); private-source facts PENDING (see 7)
 TIME OF REPORT (UTC): 2026-12-17T05:22Z
