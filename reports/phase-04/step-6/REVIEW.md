@@ -1,0 +1,41 @@
+VERDICT: PASS
+PHASE/STEP: PHASE_04 / 04.6 — Integration     COMMIT: ba8bf83
+REVIEWER: aleekhan-reviewer (independent, fresh context, read-only) | 2026-12-17 | machine cloud-vm (ALEEKHAN_PRIVATE_DIR not set -> Gate (b) golden skipped with its reason, never faked)
+METHOD: clean worktree `git worktree add /tmp/rv046 ba8bf83` (removed afterwards); DEC-083 = related tests only; own throw-away DBs `test_rv046_a/b/c` (pytest `--create-db`, dropped by pytest; verified none left in pg_database). Ports 8000/5173 not used. Main tree not touched except this file.
+
+## Reproduced by the reviewer (on exactly ba8bf83)
+- `ruff check . && ruff format --check .` -> "All checks passed!", "582 files already formatted", exit 0.
+- `mypy .` (backend) -> "Success: no issues found in 381 source files", exit 0.
+- `manage.py makemigrations --check --dry-run` -> "No changes detected", exit 0.
+- `pytest test_phase04_integration.py` (fresh DB) -> **14 passed** in 28s (incl. the transactional two-concurrent-imports test).
+- Related set `pytest test_phase04_integration test_phase04_engine_services test_phase04_gate_b_golden test_phase04_schema test_schema test_phase02_planning_import test_phase03_migrations test_phase04_migrations test_integration_events test_phase04_engine_pure test_phase04_privacy_grid` (one fresh DB, transactional tests mixed in) -> **195 passed, 1 skipped** (Gate b: "ALEEKHAN_PRIVATE_DIR is not set on this machine (DEC-028; never faked)"), exit 0. Includes `test_0045_reverse_to_0044_and_forward_restore_the_same_schema_and_sources` and `test_0045_reverse_is_refused_while_a_column_map_exists` (migration up/down).
+- Ops / integration regression `pytest test_phase02_step7_ops test_phase03_step7_ops test_api_integration test_integration_imports test_phase03_integration_jobs test_api_phase02_integration_access test_phase03_integration_imports` (fresh DB) -> **91 passed**, exit 0 (implementer's 84 + the 7 phase03_integration_imports tests).
+- Implementer logs (`logs/impl_*.log`) consistent with the above.
+
+## CHECKS
+- R01 ✔ PHASE_04.md:23 "only related Source/Events; staging, retries, backoff, compensation, freshness, conflict queue; no direct change of another module": diff touches only the two PHASE_04 sources (rahkaran_item_list_xlsx, legacy_bom_xlsx), 4 new engineering events (events.py:1079–1103), Gate (b) harness; no PHASE_05+ code, no UI, no HTTP route added.
+- R02 ✔ Decisions applied are APPROVED (DECISION_LOG.md:443, DEC-031 (a), DEC-076 (a), DEC-077 (a)). Import layout is never guessed: `parse_layout` refuses unknown keys/values (rahkaran_import.py:120–180; test_layout_is_strict_and_never_guessed). BOM header hints are exactly listGH labels from handoff 08_UI_AND_UX/DESIGN_CATALOG_52/05_06_prd_listgh/README_FA.md:12, proposal only, engineering confirms; apply stays RULE_NOT_APPROVED even after CONFIRMED (test asserts). Retirement of absent items deferred to DEC-016 (only counted, rahkaran_import.py:469).
+- R03 ✔ 0045: PK uuid, FKs PROTECT with `fk_` names, UNIQUE per import, named CHECKs (fingerprint regex, status, decision consistency, row_version), FK indexes (ix_ebicm_*), triggers touch/no-delete/terminal/immutable/lifecycle (0045:38–60); reverse refused while a column map exists (0045:116–123); round trip test passes; concurrency: advisory xact lock per source (rahkaran_import.py:434) + `select_for_update` on known codes; two concurrent imports -> 21 items once (test passes).
+- R04 ✔ apply is one transaction with audit (`material.item.import`) + outbox (`batch_applied`, `material.item.status_changed`); failure rolls back everything, batch stays VALIDATED, `batch_apply_failed` recorded and shown as IMPORT_APPLY_FAILED; transient SQLSTATE retried with backoff (tests: apply_failure_rolls_back…, transient_db_failures…). Same file again = already applied (idempotent). No stock/serial in scope.
+- R05 ✔ Gate (b) extract strictly validated before comparison (gate_b_extract.py), invalid extract fails instead of skipping; golden itself skipped with reason (private samples, DEC-028) — must run on Aio-Prog before Gate.
+- R06 ✔ no API/OpenAPI change; `decide_column_map` authorizes `engineering.bom.approve` (bom_workbook_import.py:408; MFA step-up via policy flag), maker-checker DECIDER_IS_PROPOSER (:416), If-Match row version, reason ≥3; tests cover self-decision, wrong role (ACCESS_DENIED), invalid decision, short reason, terminal state.
+- R07 n/a no UI in this step (console commands + engine functions only).
+- R08 ✔ files read outside repo with SHA-256 pin, keep_vba=False, cached values, password only from env (`li.password_from_env()`); layout file also refused inside repo (test); console prints ids/counts only (tests assert synthetic names absent); conflict details value-free (test asserts no name in details). `git show ba8bf83` grep for passwords/home paths/emails: none (only synthetic hypothesis params in a committed junit xml). All workbooks synthetic (devtools/phase04_workbooks.py).
+- R09 ✔ material import writes only material tables (material_item, material_uom) + conflicts via `integration.conflicts.raise_conflict` and staging via `integration.imports`; BOM dry run writes only engineering tables + integration/jobs through their service APIs; no write into another owner's table.
+- R10 ✔ raw preserved (staging payload, `source_raw_value`, sheet/cell refs, transform version, as_of); staging -> validate -> dry-run preview (rolled back, test asserts nothing persisted) -> apply; freshness advances only at apply (test: NEVER after dry run, FRESH after apply); conflict queue with stable kinds; legacy BOM unmapped cells listed, never dropped.
+- R11 ✔ (step-level) job run for BOM dry run with retries/permanent codes, monitoring via import_health/import_verdict; perf/backup are 04.7.
+- R12 ✔ all claims reproduced by the reviewer on the exact commit (above); no mocked evidence presented as real.
+- R13 ✔ docs/integration/README.md §12, GATE_B_AIO_PROG.md, EVENT_CATALOGUE.md, ERD.md, event golden updated; SCHEMA_MIGRATION_HEAD bumped (events.py:46). OpenAPI BomImport description stale — listed as open in REPORT §4 (REV-0463).
+- R14 n/a — left to the employer at Gate time.
+
+## ISSUES
+- REV-0461 [P2] backend/platform_core/migrations/0045_phase04_integration.py:127 — reverse deletes `platform_job_run` rows of `bom_import_dry_run` (e.g. FAILED dry runs, which leave no column map and therefore do not trigger the refusal) — repro: stage an import whose bytes are unreadable, run `bom_import_dry_run`, then `migrate platform_core 0044` -> the job run history is deleted silently. Precedent 0037, operational records only, but conflicts with "never delete" wording elsewhere. — expected fix: either refuse reverse while job runs exist, or document explicitly in the rollback section of the 04.8 report. — regression test: migration test with a FAILED dry run asserting the chosen behaviour.
+- REV-0462 [P3] backend/platform_core/engineering/bom_workbook_import.py:408 — no test that `decide_column_map` is refused with a stale/absent MFA (relies on the permission flag shared with BOM approve, tested elsewhere). — expected fix: add one stale-MFA case. — regression test: that case.
+- REV-0463 [P3] OpenAPI `BomImport` description still says counts stay 0 (REPORT §4) and no HTTP operation exists for the column-map decision — contract item for 04.8 / next contract change.
+- REV-0464 [P3] reports/phase-04/step-6/ — REPORT.json (handoff schema, CLAUDE.md loop step 5) not present next to REPORT.md; logs do not record the exact pytest file list of "related"/"ops". — expected fix: add REPORT.json and the commands in 04.8.
+
+## EMPLOYER ATTENTION (کوتاه)
+- ورود فهرست کالای رهکاران فقط با «فایل چیدمان» که اپراتور سیستم روی Aio-Prog می‌سازد اجرا می‌شود (نام ستون‌ها، واحدها و گروه واحد را اپراتور اعلام می‌کند؛ سیستم حدس نمی‌زند). اولین اجرای واقعی و کنترل نتیجه توسط متولی کالا = تست پذیرش شما.
+- نگاشت ستون‌های BOM قدیمی فقط «پیشنهاد» است؛ تأیید آن توسط مهندسی هم هنوز چیزی وارد BOM نمی‌کند (DEC-031). باز کردن «اعمال» نیاز به تصمیم بعدی دارد.
+- تست طلایی Gate (b) (تطبیق BOM/DXF نمونه PRD279) فقط روی Aio-Prog با فایل امضاشده مهندسی قابل اجراست و پیش از Gate لازم است.
+- حذف خودکار کالاهایی که در فایل جدید نیستند انجام نمی‌شود تا DEC-016 تصمیم‌گیری شود.
