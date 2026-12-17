@@ -11,12 +11,11 @@ from importlib import import_module
 from typing import Any
 
 import pytest
-from django.conf import settings
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
 from platform_core.devtools.engine_fixtures import ensure_catalogue
-from platform_core.tests.conftest import assert_throwaway_test_db
+from platform_core.tests.migration_helpers import ALL_ADDED_COUNTER_KINDS, drop_all_added_kind_counters
 
 APP = "platform_core"
 BEFORE = (APP, "0029_dec059_cr_open_expiry")
@@ -102,33 +101,14 @@ def _matrix() -> dict[str, Any]:
 
 
 # 0034 (03.3) + 0043 (04.3) kinds: reversing either CHECK is refused while a row of its kinds exists
-NEW_COUNTER_KINDS = [
-    "eng_change",
-    "tech_package",
-    "fab_request",
-    "bom_revision",
-    "opc_revision",
-    "time_study",
-    "time_standard",
-    "prod_sheet",
-]
-COUNTER_GUARD = "platform_number_counter DISABLE TRIGGER trg_platform_number_counter_guard"
+NEW_COUNTER_KINDS = ALL_ADDED_COUNTER_KINDS
 
 
 def _drop_synthetic_new_kind_counters() -> None:
     """TEST-ONLY: earlier engine tests of this run committed EC- / TP- / TF- (and 04.3 BM- / OP- / TS- / ST- /
-    PS-) counter rows (the counter
-    refuses DELETE and TRUNCATE, so the transactional flush keeps them). Reversing 0034 is refused while
-    such a row exists (by design), so the throw-away test database owner removes those rows first."""
-    assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
-    with connection.cursor() as cur:
-        cur.execute(f"ALTER TABLE {COUNTER_GUARD}")
-        try:
-            cur.execute("DELETE FROM platform_number_counter WHERE kind = ANY(%s)", [NEW_COUNTER_KINDS])
-        finally:
-            cur.execute(
-                "ALTER TABLE platform_number_counter ENABLE TRIGGER trg_platform_number_counter_guard"
-            )
+    PS-) counter rows; reversing 0034 / 0043 is refused while such a row exists (by design), so the throw-away
+    test database owner removes those rows first (shared helper, ``migration_helpers``)."""
+    drop_all_added_kind_counters()
 
 
 def _function_source(name: str) -> str:

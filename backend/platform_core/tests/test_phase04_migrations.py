@@ -17,7 +17,9 @@ from django.db.migrations.executor import MigrationExecutor
 
 from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.tests.conftest import assert_throwaway_test_db
-from platform_core.tests.test_phase03_migrations import _drop_synthetic_new_kind_counters
+from platform_core.tests.migration_helpers import (
+    drop_all_added_kind_counters as _drop_synthetic_new_kind_counters,
+)
 
 APP = "platform_core"
 BEFORE = (APP, "0038_dec073_dxf_run_retry")
