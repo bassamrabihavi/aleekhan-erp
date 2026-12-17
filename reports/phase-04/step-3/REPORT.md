@@ -74,3 +74,19 @@ refused.
 ## 8. Rollback
 `migrate platform_core 0041` (0042 refuses while a v4.0 role is assigned; 0043 refuses while new counter kinds have
 rows), then revert 5b9e0f9 and 0459ae3.
+
+## 9. Rework after review (REWORK, reports/phase-04/step-3/REVIEW.md)
+- REV-0431 [P1] fixed in 3c9cc9a: migration 0044 pins `released_bom_revision` / `released_opc_revision` on release
+  (DB guard: RELEASED ⇒ pinned to the APPROVED revisions checked, immutable; sheets must use the pins; rows locked
+  FOR UPDATE during release; backfill from the release event). Reviewer's scenario is a regression test. Employer rule
+  DEC-082 PROVISIONAL (newer revision needs a new release).
+- REV-0432 [P2]: full CI re-run on 3c9cc9a in a clean worktree with nothing else on PG
+  (`logs/ci_3c9cc9a/`): lint, type, tools, migration, contract, authz, frontend, e2e (40+1), perf, security, **ops
+  PASS (rehearsal complete)**, artifacts PASS; unit 1 failed / 2662 passed / 8 skipped (test isolation in
+  `test_phase02_migration_0029.py`: counter rows of 0043 kinds left by earlier tests). Fixed in f19f40f with a shared
+  helper `tests/migration_helpers.py`; re-run of the five affected files in one ordered run that first creates the
+  polluting rows: **50 passed** (`logs/rework3_pytest.log`). §4 "ops PASS" for 0459ae3 above was not evidenced; the
+  evidence is now `ci_3c9cc9a/12_ops.log`.
+- REV-0433 [P2]: 04.4 code in 15c1f6a acknowledged; 04.4 has its own report (`reports/phase-04/step-4/REPORT.md`).
+- REV-0434 [P3]: vitest preview test waits step by step (3/3 runs green under load). REV-0435 [P3]: matrix note fixed.
+Commit for re-review: f19f40f.

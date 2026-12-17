@@ -1,0 +1,186 @@
+# stage unit | 2026-12-17T16:47:47Z | machine cloud-vm | Linux
+# command (bash tools/ci_local.sh <out> unit runs this function):
+#   stage_unit () 
+#   { 
+#       need_pg || return $?;
+#       ( cd backend && "$PYTHON" -m pytest -q --junitxml="$OUT/pytest-unit-integration.xml" --ignore=platform_core/tests/test_api_contract.py --ignore=platform_core/tests/test_authz_route_parity.py )
+#   }
+# ---- output
+........................................................................ [  2%]
+........................................................................ [  5%]
+........................................................................ [  8%]
+........................................................................ [ 10%]
+........................................................................ [ 13%]
+........................................................................ [ 16%]
+........................................................................ [ 18%]
+........................................................................ [ 21%]
+........................................................................ [ 24%]
+........................................................................ [ 26%]
+........................................................................ [ 29%]
+........................................................................ [ 32%]
+........................................................................ [ 35%]
+........................................................................ [ 37%]
+........................................................................ [ 40%]
+........................................................................ [ 43%]
+........................................................................ [ 45%]
+........................................................................ [ 48%]
+........................................................................ [ 51%]
+........................................................................ [ 53%]
+........................................................................ [ 56%]
+.....................................................ss................. [ 59%]
+........................................................................ [ 61%]
+........................................................................ [ 64%]
+........................................................................ [ 67%]
+........................................................................ [ 70%]
+........................................................................ [ 72%]
+........................................................................ [ 75%]
+.......F................................................................ [ 78%]
+........................................................................ [ 80%]
+........................................................................ [ 83%]
+........................................................................ [ 86%]
+..........................................................s............. [ 88%]
+..................................................................s..... [ 91%]
+......................................................................ss [ 94%]
+s..................................s.................................... [ 97%]
+........................................................................ [ 99%]
+.......                                                                  [100%]
+=================================== FAILURES ===================================
+_______________ test_0029_reverse_and_forward_with_open_requests _______________
+
+self = <django.db.backends.utils.CursorWrapper object at 0x7f0cedb82360>
+sql = "ALTER TABLE public.platform_number_counter DROP CONSTRAINT ck_number_counter_kind;\nALTER TABLE public.platform_numbe...ber_counter_kind CHECK (kind IN ('customer', 'order', 'change_request', 'eng_change', 'tech_package', 'fab_request'));"
+params = None
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='postgresql' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x7f0cedb82360>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+>               return self.cursor.execute(sql)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^
+
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:103: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.postgresql.base.Cursor [closed] [IDLE] (host=127.0.0.1 user=postgres database=test_aleekhan_dev) at 0x7f0ceea3a810>
+query = "ALTER TABLE public.platform_number_counter DROP CONSTRAINT ck_number_counter_kind;\nALTER TABLE public.platform_numbe...ber_counter_kind CHECK (kind IN ('customer', 'order', 'change_request', 'eng_change', 'tech_package', 'fab_request'));"
+params = None, prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -> Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           psycopg.errors.CheckViolation: check constraint "ck_number_counter_kind" of relation "platform_number_counter" is violated by some row
+
+../.venv/lib/python3.12/site-packages/psycopg/cursor.py:117: CheckViolation
+
+The above exception was the direct cause of the following exception:
+
+    def test_0029_reverse_and_forward_with_open_requests() -> None:
+        p = e.people()
+        o = e.confirmed_order(p.co, p.po)
+        o.refresh_from_db()
+        cr = changes.create_change_request(
+            p.co.caller,
+            o.pk,
+            kind="HOLD",
+            items=[],
+            reason="synthetic",
+            expected_version=o.row_version,
+            submit=True,
+        )
+        draft = changes.create_change_request(
+            p.co2.caller, o.pk, kind="HOLD", items=[], reason="synthetic", expected_version=o.row_version
+        )
+        try:
+>           _migrate(BEFORE)
+
+platform_core/tests/test_phase02_migration_0029.py:68: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/tests/test_phase02_migration_0029.py:34: in _migrate
+    ex.migrate([target])
+../.venv/lib/python3.12/site-packages/django/db/migrations/executor.py:141: in migrate
+    state = self._migrate_all_backwards(plan, full_plan, fake=fake)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/migrations/executor.py:219: in _migrate_all_backwards
+    self.unapply_migration(states[migration], migration, fake=fake)
+../.venv/lib/python3.12/site-packages/django/db/migrations/executor.py:282: in unapply_migration
+    state = migration.unapply(state, schema_editor)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/migrations/migration.py:193: in unapply
+    operation.database_backwards(
+../.venv/lib/python3.12/site-packages/django/db/migrations/operations/special.py:116: in database_backwards
+    self._run_sql(schema_editor, self.reverse_sql)
+../.venv/lib/python3.12/site-packages/django/db/migrations/operations/special.py:135: in _run_sql
+    schema_editor.execute(statement, params=None)
+../.venv/lib/python3.12/site-packages/django/db/backends/postgresql/schema.py:45: in execute
+    return super().execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/backends/base/schema.py:204: in execute
+    cursor.execute(sql, params)
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+../.venv/lib/python3.12/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.postgresql.base.Cursor [closed] [IDLE] (host=127.0.0.1 user=postgres database=test_aleekhan_dev) at 0x7f0ceea3a810>
+query = "ALTER TABLE public.platform_number_counter DROP CONSTRAINT ck_number_counter_kind;\nALTER TABLE public.platform_numbe...ber_counter_kind CHECK (kind IN ('customer', 'order', 'change_request', 'eng_change', 'tech_package', 'fab_request'));"
+params = None, prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -> Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           django.db.utils.IntegrityError: check constraint "ck_number_counter_kind" of relation "platform_number_counter" is violated by some row
+
+../.venv/lib/python3.12/site-packages/psycopg/cursor.py:117: IntegrityError
+=========================== short test summary info ============================
+SKIPPED [5] platform_core/tests/test_phase03_golden_harness.py:73: ALEEKHAN_PRIVATE_DIR is not set: the PHASE_03 golden harness runs only where the private sources are
+SKIPPED [1] platform_core/tests/test_phase01_documents_engine.py:276: clamd not configured/reachable (ALEEKHAN_CLAMD_HOST); real-scanner contract test skipped
+SKIPPED [1] platform_core/tests/test_phase02_golden_harness.py:323: ALEEKHAN_GOLDEN_FILE is not set: the real Planning golden file exists only on the work machine (R-38)
+SKIPPED [1] platform_core/tests/test_phase04_gate_b_golden.py:33: Gate (b) BOM/DXF golden needs the private PRD279 / BOM-0279 samples: ALEEKHAN_PRIVATE_DIR is not set on this machine (DEC-028; never faked)
+FAILED platform_core/tests/test_phase02_migration_0029.py::test_0029_reverse_and_forward_with_open_requests
+1 failed, 2662 passed, 8 skipped, 16 deselected in 1807.34s (0:30:07)
+# exit code: 1
