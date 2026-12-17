@@ -550,6 +550,8 @@ material_item 1-N material_alias (one APPROVED per alias_folded; decider <> prop
 engineering_material_role (PK code; 7 seeded codes) / engineering_colour / engineering_finish / engineering_print_type
 engineering_waste_rule (ROLE | MATERIAL_KIND | MATERIAL; one ACTIVE per scope) 1-N engineering_waste_rule_revision (one APPROVED)
 engineering_bom_import (UNIQUE sha256 + layout) N-1 platform_document_revision, platform_import_batch (nullable)
+engineering_bom_import 1-1 engineering_bom_import_column_map (04.6, migration 0045; PROPOSED -> CONFIRMED | REJECTED, final;
+    N-1 platform_import_batch of source legacy_bom_xlsx with the staged rows; decider <> stager; DEC-031 (a): apply closed)
 identity_style_revision 1-N engineering_bom_revision (one APPROVED; output_uom = product type unit, DEC-058)
     lineage: parent_revision (same style revision), copied_from_bom_revision (COPY), bom_import (LEGACY_IMPORT), ECR
 engineering_bom_revision 1-N engineering_bom_node (one PRODUCT root, qty 1; parent in the same revision, never a PART)

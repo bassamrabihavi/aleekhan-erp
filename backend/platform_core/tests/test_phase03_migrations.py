@@ -118,7 +118,7 @@ def _function_source(name: str) -> str:
 
 def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix() -> None:
     leaf = _leaf()
-    assert leaf == (APP, "0044_package_release_pins")  # PHASE_04 0039-0044 (04.2 / 04.3) sit on top
+    assert leaf == (APP, "0045_phase04_integration")  # PHASE_04 0039-0045 (04.2 / 04.3 / 04.6) sit on top
     _drop_synthetic_new_kind_counters()
     schema_before, matrix_before = _snapshot(), _matrix()
     try:

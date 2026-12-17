@@ -111,6 +111,8 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
     phase03 = import_module("platform_core.migrations.0031_phase03_db_guards").PHASE03_TABLES
     # PHASE_04 / 04.2 (migration 0039): engineering_* (BOM, OPC, time, production sheet) + material_* master
     phase04 = import_module("platform_core.migrations.0040_phase04_db_guards").PHASE04_TABLES
+    # PHASE_04 / 04.6 (migration 0045): the legacy BOM column-map table
+    phase04_integration = (import_module("platform_core.migrations.0045_phase04_integration").TABLE,)
     with connection.cursor() as cur:
         cur.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
         tables = {r[0] for r in cur.fetchall()}
@@ -121,6 +123,7 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
         *phase02,
         *phase03,
         *phase04,
+        *phase04_integration,
         "platform_number_counter",
         "django_migrations",
     }

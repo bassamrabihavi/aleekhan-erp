@@ -330,6 +330,86 @@ class BomImport(AuditColumns):
         ]
 
 
+class ColumnMapStatus(models.TextChoices):
+    PROPOSED = "PROPOSED", "Proposed by the dry-run reader"
+    CONFIRMED = "CONFIRMED", "Confirmed by engineering (apply still closed, DEC-031 (a))"
+    REJECTED = "REJECTED", "Rejected by engineering"
+
+
+class BomImportColumnMap(AuditColumns):
+    """PHASE_04 / 04.6 (DEC-031 (a) APPROVED): the column map the dry-run reader PROPOSES for one legacy BOM
+    import (header text -> BOM line field, or ``null`` = unmapped) and engineering's decision on it.
+
+    The reader runs as the system (``created_by`` NULL); the decider is an engineering approver who is not
+    the person who staged the import (engine; maker-checker). A decision never applies anything:
+    ``applyBomImport`` stays ``RULE_NOT_APPROVED`` until a reviewed change opens it. One map per import (a
+    re-run returns it); the staged lines live in the integration batch (``import_batch``, source
+    ``legacy_bom_xlsx``)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bom_import = _fk("platform_core.BomImport")
+    import_batch = _fk("platform_core.ImportBatch")
+    reader_version = models.CharField(max_length=32)
+    header_fingerprint = models.CharField(max_length=64)  # SHA-256 of the canonical header layout
+    proposed_map = (
+        models.JSONField()
+    )  # {"sheets": [{sheet, header_row, columns: [{column, header, target}]}]}
+    status = models.CharField(
+        max_length=10, choices=ColumnMapStatus.choices, db_default=ColumnMapStatus.PROPOSED
+    )
+    decided_by = models.ForeignKey(
+        "platform_core.User",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        db_index=False,
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_reason = models.TextField(blank=True, db_default="")
+
+    class Meta:
+        db_table = "engineering_bom_import_column_map"
+        constraints = [
+            UniqueConstraint(fields=["bom_import"], name="uq_engineering_bom_import_column_map_import"),
+            CheckConstraint(
+                condition=trimmed_nonempty("reader_version"),
+                name="ck_engineering_bom_import_column_map_reader",
+            ),
+            CheckConstraint(
+                condition=Q(header_fingerprint__regex=SHA256_PATTERN),
+                name="ck_engineering_bom_import_column_map_fingerprint",
+            ),
+            CheckConstraint(
+                condition=Q(proposed_map__has_key="sheets"),
+                name="ck_engineering_bom_import_column_map_shape",
+            ),
+            CheckConstraint(
+                condition=in_values("status", ColumnMapStatus.values),
+                name="ck_engineering_bom_import_column_map_status",
+            ),
+            CheckConstraint(
+                condition=(
+                    Q(status=ColumnMapStatus.PROPOSED)
+                    & Q(decided_by__isnull=True, decided_at__isnull=True, decision_reason="")
+                )
+                | (
+                    ~Q(status=ColumnMapStatus.PROPOSED)
+                    & Q(decided_by__isnull=False, decided_at__isnull=False)
+                    & Q(min_length("decision_reason", 3))
+                ),
+                name="ck_engineering_bom_import_column_map_decision",
+            ),
+            _row_version("engineering_bom_import_column_map"),
+        ]
+        indexes = [
+            models.Index(fields=["import_batch"], name="ix_ebicm_batch"),
+            models.Index(fields=["status"], name="ix_ebicm_status"),
+            models.Index(fields=["decided_by"], name="ix_ebicm_decided_by"),
+            *_audit_indexes("ebicm"),
+        ]
+
+
 # ============================================================================ BOM revision / tree / lines
 class BomOrigin(models.TextChoices):
     MANUAL = "MANUAL", "Entered in the platform"

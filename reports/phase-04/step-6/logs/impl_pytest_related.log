@@ -1,0 +1,6 @@
+........................................................................ [ 51%]
+...................................................................s     [100%]
+=========================== short test summary info ============================
+SKIPPED [1] platform_core/tests/test_phase04_gate_b_golden.py:39: Gate (b) BOM/DXF golden needs the private PRD279 / BOM-0279 samples: ALEEKHAN_PRIVATE_DIR is not set on this machine (DEC-028; never faked)
+139 passed, 1 skipped in 116.94s (0:01:56)
+exit=0

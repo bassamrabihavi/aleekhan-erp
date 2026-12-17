@@ -228,9 +228,11 @@ def test_seed_is_the_seven_handoff_roles_and_two_disabled_sources() -> None:
         "THREAD",
     ]
     sources = IntegrationSource.objects.filter(code__in=["legacy_bom_xlsx", "rahkaran_item_list_xlsx"])
+    # seeded disabled by 0041; 04.6 (migration 0045) enables both: DEC-076 (a) item list import, DEC-031 (a)
+    # legacy BOM dry run only (no apply policy) - still READ_ONLY
     assert {(s.code, s.policy_decision_id, s.is_enabled, s.direction) for s in sources} == {
-        ("legacy_bom_xlsx", "DEC-031", False, "READ_ONLY"),
-        ("rahkaran_item_list_xlsx", "DEC-076", False, "READ_ONLY"),
+        ("legacy_bom_xlsx", "DEC-031", True, "READ_ONLY"),
+        ("rahkaran_item_list_xlsx", "DEC-076", True, "READ_ONLY"),
     }
     # nothing real is seeded: no unit, material, colour, waste rule, template, policy or standard
     for table in (

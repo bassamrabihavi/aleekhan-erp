@@ -1,9 +1,9 @@
-"""PHASE_04 / 04.2 + 04.3 migrations 0039-0043: reverse to 0038 (the reviewed PHASE_03 head) and forward again
-on the test database. Reverse leaves no PHASE_04 table, function, trigger, source or seeded role and keeps
-every PHASE_03 object; forward restores a schema identical to the one before (snapshot of columns, constraint
-and index definitions, triggers and function bodies). A reverse with PHASE_04 rows is refused and the database
-stays at the head. The database is always migrated back to the leaf migration (finally block). Synthetic data
-only."""
+"""PHASE_04 / 04.2 + 04.3 migrations 0039-0044 (+ 04.6: 0045): reverse to 0038 (the reviewed PHASE_03 head)
+and forward again on the test database. Reverse leaves no PHASE_04 table, function, trigger, source or
+seeded role and keeps every PHASE_03 object; forward restores a schema identical to the one before
+(snapshot of columns, constraint and index definitions, triggers and function bodies). A reverse with
+PHASE_04 rows is refused and the database stays at the head. The database is always migrated back to the
+leaf migration (finally block). Synthetic data only."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from platform_core.tests.migration_helpers import (
 
 APP = "platform_core"
 BEFORE = (APP, "0038_dec073_dxf_run_retry")
-HEAD = (APP, "0044_package_release_pins")
+HEAD = (APP, "0045_phase04_integration")
 P04_SEED = (APP, "0041_phase04_seed_catalogue")
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
 SEED = import_module("platform_core.migrations.0041_phase04_seed_catalogue")
@@ -323,3 +323,69 @@ def test_0044_backfills_the_pins_of_a_package_released_before_it_from_its_releas
         "WHERE id = %s",
         [pkg.pk],
     ) == [(b1.pk, o1.pk)]
+
+
+# ------------------------------------------------------------------------------------- 04.6: 0045
+P0044 = (APP, "0044_package_release_pins")
+M45 = import_module("platform_core.migrations.0045_phase04_integration")
+
+
+def test_0045_reverse_to_0044_and_forward_restore_the_same_schema_and_sources() -> None:
+    """04.6: the column-map table (``fk_`` names, triggers), the two enabled sources and the dry-run job type
+    are reversible: at 0044 the table and the job type are gone and both sources are disabled again (0041
+    state); forward restores the identical schema and catalogue."""
+    assert _leaf() == HEAD
+    _drop_synthetic_new_kind_counters()
+    schema_before, catalogue_before = _snapshot(), _catalogue()
+    assert {r[0]: r[4] for r in catalogue_before["sources"]}["rahkaran_item_list_xlsx"] is True
+    try:
+        _migrate(P0044)
+        assert "0045_phase04_integration" not in _applied()
+        assert not _rows("SELECT 1 FROM pg_class WHERE relname = %s", [M45.TABLE])
+        assert not _rows("SELECT 1 FROM platform_job_definition WHERE job_type = %s", [M45.JOB_TYPE])
+        enabled = dict(
+            _rows(
+                "SELECT code, is_enabled FROM platform_integration_source WHERE code = ANY(%s)",
+                [list(M45.SOURCES)],
+            )
+        )
+        assert enabled == {"rahkaran_item_list_xlsx": False, "legacy_bom_xlsx": False}
+    finally:
+        _migrate(_leaf())
+    assert _snapshot() == schema_before
+    assert _catalogue() == catalogue_before
+
+
+@pytest.mark.usefixtures("api_db")
+def test_0045_reverse_is_refused_while_a_column_map_exists() -> None:
+    from platform_core.devtools.phase02_engine import holder
+    from platform_core.devtools.phase04_workbooks import bom_book
+    from platform_core.engineering import bom_workbook_import
+    from platform_core.tests.test_phase04_integration import _loader, _staged, seed_phase04_integration
+
+    assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+    _drop_synthetic_new_kind_counters()
+    seed_phase04_integration()
+    data = bom_book()
+    imp = _staged(holder("engineering_approver"), data)
+    bom_workbook_import.dry_run_bom_import(imp.pk, loader=_loader(data))
+    try:
+        with pytest.raises(
+            RuntimeError, match=r"PHASE04_ROLLBACK_REFUSED: .*engineering_bom_import_column_map"
+        ):
+            _migrate(P0044)
+        assert "0045_phase04_integration" in _applied()
+    finally:
+        # TEST-ONLY: the throw-away test DB owner removes the synthetic rows (no-delete triggers by design)
+        with connection.cursor() as cur:
+            for table, trigger in (
+                (M45.TABLE, f"trg_{M45.TABLE}_no_delete"),
+                ("engineering_bom_import", "trg_engineering_bom_import_no_delete"),
+            ):
+                cur.execute(f"ALTER TABLE {table} DISABLE TRIGGER {trigger}")
+                try:
+                    cur.execute(f"DELETE FROM {table}")  # noqa: S608 - fixed names
+                finally:
+                    cur.execute(f"ALTER TABLE {table} ENABLE TRIGGER {trigger}")
+        _migrate(_leaf())
+    assert _leaf() == HEAD

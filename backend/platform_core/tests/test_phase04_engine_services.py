@@ -1647,6 +1647,7 @@ PHASE04_EVENT_PREFIXES = (
     "engineering.operation_template.",
     "engineering.waste_rule.",
     "engineering.bom_import.",
+    "engineering.bom_column_map.",  # 04.6
     "engineering.time_",
     "engineering.package.released",
     "engineering.package.superseded",
@@ -1709,9 +1710,13 @@ def test_every_phase04_catalogued_event_has_a_service_test() -> None:
 
     from platform_core.engine.events import CATALOGUE
 
-    src = Path(__file__).read_text(encoding="utf-8")
+    here = Path(__file__)
+    # 04.6: the integration events (legacy BOM dry run, column-map decision) are asserted in their own module
+    src = here.read_text(encoding="utf-8") + (here.parent / "test_phase04_integration.py").read_text(
+        encoding="utf-8"
+    )
     events = sorted(e for e in CATALOGUE.event_types if e.startswith(PHASE04_EVENT_PREFIXES))
-    assert len(events) == 56, events
+    assert len(events) == 60, events
     missing = [
         e
         for e in events

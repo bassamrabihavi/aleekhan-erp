@@ -1,4 +1,4 @@
-# Event catalogue — PHASE_00 + PHASE_01 platform events (PHASE_01 / 01.6) + PHASE_02 (02.2 serial allocation, 02.3 domain engine, 02.6 Planning import) + PHASE_03 (03.3 domain engine: engineering, supply, toolroom, Commercial artwork) + PHASE_04 (04.3 domain engine: material master, BOM, OPC, time, release, production sheet)
+# Event catalogue — PHASE_00 + PHASE_01 platform events (PHASE_01 / 01.6) + PHASE_02 (02.2 serial allocation, 02.3 domain engine, 02.6 Planning import) + PHASE_03 (03.3 domain engine: engineering, supply, toolroom, Commercial artwork) + PHASE_04 (04.3 domain engine: material master, BOM, OPC, time, release, production sheet; 04.6: legacy BOM dry run, column-map decision)
 
 Source of truth: `backend/platform_core/engine/events.py` (`CATALOGUE`); reviewed golden copy:
 `backend/platform_core/tests/golden/event_catalogue.golden.json` (JSON Schema per version). This table is
@@ -7,7 +7,7 @@ generated from the code and must be regenerated with it. Status: DRAFT (part of 
 Envelope (every event, `platform_outbox_event`): `event_id` (consumer dedupe key), `event_type`, `schema_version`,
 `aggregate_type`, `aggregate_id`, `aggregate_version`, `occurred_at` (UTC), `actor_type` / `actor_id`, `request_id`,
 `correlation_id`, `causation_id`, `payload`, and the provenance of the producing code (migration `0016`):
-`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0044_package_release_pins`
+`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0045_phase04_integration`
 in this build). Source system: `aleekhan-erp`. Rows written before migration 0016 carry `''` (unknown).
 
 Rules: producers emit only catalogued types, the matching aggregate type and the **current** version, with an exact
@@ -43,7 +43,11 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `commercial.order.validated` | 1 | `platform_core.commercial` | `commercial.customer_order` | `id`:uuid, `status`:code, `version`:count | customer order validated |
 | `engineering.bom_attribute.changed` | 1 | `platform_core.engineering` | `engineering.bom_attribute` | `id`:uuid, `kind`:code, `status`:code | colour / finish / print list value changed (DEC-031 (a) controlled lists) |
 | `engineering.bom_attribute.created` | 1 | `platform_core.engineering` | `engineering.bom_attribute` | `id`:uuid, `kind`:code, `status`:code | colour / finish / print list value created (DEC-031 (a) controlled lists) |
+| `engineering.bom_column_map.confirmed` | 1 | `platform_core.engineering` | `engineering.bom_column_map` | `id`:uuid, `bom_import_id`:uuid, `status`:code | proposed legacy BOM column map confirmed by engineering (apply stays closed, DEC-031 (a)) |
+| `engineering.bom_column_map.rejected` | 1 | `platform_core.engineering` | `engineering.bom_column_map` | `id`:uuid, `bom_import_id`:uuid, `status`:code | proposed legacy BOM column map rejected by engineering (apply stays closed, DEC-031 (a)) |
+| `engineering.bom_import.failed` | 1 | `platform_core.engineering` | `engineering.bom_import` | `id`:uuid, `state`:code, `failure_code`:code | legacy BOM workbook dry run failed permanently (stable code; nothing staged into a BOM) |
 | `engineering.bom_import.staged` | 1 | `platform_core.engineering` | `engineering.bom_import` | `id`:uuid, `state`:code, `source_sha256`:sha256 | legacy BOM workbook staged (file + hash only; nothing read before the DEC-031 column map) |
+| `engineering.bom_import.validated` | 1 | `platform_core.engineering` | `engineering.bom_import` | `id`:uuid, `state`:code, `column_map_id`:uuid | legacy BOM workbook read on a dry run: rows staged, column map PROPOSED (no apply, DEC-031 (a)) |
 | `engineering.bom_revision.approved` | 1 | `platform_core.engineering` | `engineering.bom_revision` | `id`:uuid, `bom_no`:ref, `revision_no`:count, `status`:code | BOM revision approved (DEC-078 (a); maker != approver) |
 | `engineering.bom_revision.content_changed` | 1 | `platform_core.engineering` | `engineering.bom_revision` | `id`:uuid, `bom_no`:ref, `revision_no`:count, `status`:code, `change`:code, `ref_id`:uuid | draft BOM revision node / line added, changed or removed (change = NODE_* / LINE_*) |
 | `engineering.bom_revision.created` | 1 | `platform_core.engineering` | `engineering.bom_revision` | `id`:uuid, `bom_no`:ref, `revision_no`:count, `status`:code | BOM revision created (DEC-078 (a); maker != approver) |

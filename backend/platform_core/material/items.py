@@ -1,17 +1,17 @@
 """Material item lifecycle (PHASE_04 / 04.3; STATE_TRANSITIONS 7.4, C-107, C-127; DEC-076 (a) APPROVED).
 
-The material master is a minimal, read-only copy of the Rahkaran item list, written only by the import (the
-``rahkaran_item_list_xlsx`` source stays **disabled** until the import step 04.6 and the source owner enable
-it). There is no user permission that edits an item; the import calls these functions as a SYSTEM actor:
+The material master is a minimal, read-only copy of the Rahkaran item list, written only by the import
+(source ``rahkaran_item_list_xlsx``, enabled by 0045 in 04.6: ``material.rahkaran_import``). There is no
+user permission that edits an item; the import calls these functions as a SYSTEM actor:
 
 * :func:`classify_item_row` - pure: how one source row relates to the live master. Same code + same folded
-  name -> ``UNCHANGED``; unknown code -> ``NEW`` (created IMPORTED_UNVERIFIED); same code + another name ->
-  ``NAME_CONFLICT``: the new row is created DISPUTED and the live one moves to DISPUTED too - the two are
-  never merged and a person (steward) settles it (C-127). Codes are text in the ``rahkaran_item`` namespace; a
-  code is never parsed as a number or a Code14.
-* :func:`transition_material_item` - one lifecycle step (the 0040 edges, ``MATERIAL_ITEM`` machine) with audit
-  + outbox; the reason is mandatory. A DISPUTED / RETIRED material can no longer be chosen on a BOM line (0040
-  trigger) and an existing line shows ``MATERIAL_NOT_LIVE`` on validation.
+  name -> ``UNCHANGED``; unknown code -> ``NEW`` (created IMPORTED_UNVERIFIED); same code + another name
+  -> ``NAME_CONFLICT``: the new row is created DISPUTED and the live one moves to DISPUTED too - the two
+  are never merged and a person (steward) settles it (C-127). Codes are text in the ``rahkaran_item``
+  namespace; a code is never parsed as a number or a Code14.
+* :func:`transition_material_item` - one lifecycle step (the 0040 edges, ``MATERIAL_ITEM`` machine) with
+  audit + outbox; the reason is mandatory. A DISPUTED / RETIRED material can no longer be chosen on a BOM
+  line (0040 trigger) and an existing line shows ``MATERIAL_NOT_LIVE`` on validation.
 """
 
 from __future__ import annotations

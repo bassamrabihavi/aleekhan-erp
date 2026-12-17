@@ -327,3 +327,72 @@ Contract items (not invented here; need a contract change in a later step / phas
 | TechnicalPackageReleased | not emitted: release is locked (DEC-063) |
 | ImportBatchValidated | `platform.integration.batch_validated` |
 | DataConflictRaised | `platform.integration.conflict_raised` |
+
+## 12. PHASE_04 / 04.6 — material master import, legacy BOM dry run, Gate (b) harness
+
+Decisions applied (APPROVED 2026-12-17): DEC-076 (a) (read-only Rahkaran item list import by the system operator;
+the steward verifies items and approves aliases / conversions), DEC-031 (a) (legacy BOM columns are mapped only
+after engineering confirms the column map on a dry run - **apply stays closed**), DEC-077 (a) (Gate (b) rule).
+Migration `0045_phase04_integration` enables `rahkaran_item_list_xlsx` and `legacy_bom_xlsx` (both stay
+`READ_ONLY`), seeds the job type `bom_import_dry_run` and adds `engineering_bom_import_column_map`.
+
+### Rahkaran item list -> minimal material master (`material/rahkaran_import.py`)
+- Console only, by the operator with the export **outside the repository**:
+  `manage.py import_rahkaran_items <export.xlsx> --expected-sha256 <intake hash> --layout <layout.json> [--dry-run]`.
+  Same file guards as the PHASE_02/03 books (hash streamed, `keep_vba=False`, cached values, password only from
+  `ALEEKHAN_SRC_PASSWORD`). Prints ids and counts only. Nothing is ever written to Rahkaran (ADR-001).
+- **Layout file (never guessed)**: the real header texts are read on Aio-Prog (PHASE_04_DECISION_INPUTS §7 C) and
+  written into a JSON kept next to the export (outside the repo):
+  `{"layout_version", "sheet" (null = first), "header_row", "columns": {"code", "name", "unit", "kind"?: <header
+  title>}, "units": {<source unit label>: {"code": "M2", "label_fa", "unit_group": COUNT|LENGTH|AREA|WEIGHT|VOLUME}},
+  "kinds"?: {<source kind label>: LEATHER|LINING|HARDWARE|ADHESIVE|THREAD|PACKAGING|OTHER}}`. Unknown keys / values
+  are refused (`LAYOUT_INVALID`). The unit declarations become `material_uom` rows (SYS) the first time they are
+  used; the unit group of an existing code is never changed.
+- Pipeline = §2 framework: receive (one batch per file hash) -> stage -> validate (row codes `CODE_MISSING`,
+  `NAME_MISSING`, `UNIT_MISSING`, `DUPLICATE_PAYLOAD`) -> `--dry-run` (rolled back preview) | apply
+  (`apply_batch_with_retry`: SQLSTATE 40001/40P01/55P03 retried with backoff; anything else fails at once). One apply
+  of this source at a time (transaction advisory lock), so two files never race on a code. Apply policy
+  `rahkaran_item_list_xlsx` (DEC-076, owner `platform_core.material`): freshness advances **only at apply**;
+  a failed apply rolls back everything (items, units, conflicts = compensation), is recorded
+  (`batch_apply_failed`) and shown by `job_status` / `outbox_status` (`IMPORT_APPLY_FAILED`); the next run applies
+  the same batch.
+- Result per code: new -> `IMPORTED_UNVERIFIED` (provenance IMP: batch, staging row, sheet, cell, raw cells,
+  `rahkaran_item_list.v1`; `as_of` = file time). Same code + same folded name + same unit -> unchanged. Same code +
+  another name (file or master) -> new variant `DISPUTED` and the live item -> `DISPUTED`
+  (`material.item.status_changed`), never merged (C-127). A code only DISPUTED in the master is never made live by a
+  later file. Live items missing from the file are counted only (retiring = DEC-016, OPEN). Kind label not mapped /
+  no kind column -> `OTHER` (counted `kind_unclassified`).
+- Conflict queue (source `rahkaran_item_list_xlsx`, value-free keys `code:<24 hex>` / `unit:<24 hex>` / cell refs):
+  `item_code_numeric` (a numeric code cell may have lost leading zeros - never padded), `item_unit_unknown` (one per
+  distinct undeclared unit label, with row count), `unit_declaration_mismatch`, `item_code_name_mismatch`,
+  `item_code_unit_mismatch` (the live base unit is never changed), `value_too_long` (code > 32, name > 200; never cut).
+
+### Legacy BOM workbook dry run (`engineering/bom_workbook_import.py`)
+- `POST /engineering/bom-imports` (04.4) records a CLEAN xlsx document as a STAGED import. The dry run reads it:
+  `manage.py bom_import_dry_run <bom_import_id>` (system actor, job run `bom_import_dry_run:<id>:<n>`, page 36).
+  Stored bytes are read with the DXF runner's retrying loader (transient I/O: 3 attempts, 1 s x 2^n, cap 10 s,
+  TECHNICAL DEFAULT); purged bytes / wrong hash / unreadable workbook -> import `FAILED` with the code
+  (`engineering.bom_import.failed`); a transient failure beyond the retries writes nothing (import stays STAGED,
+  job FAILED) and the next run reads it.
+- Per sheet the header row (most text cells in the first 30 rows) gets a **proposed** map: exact folded matches of
+  the role catalogue labels / display prefixes (+ optional number = display order, the fixed «خرجکار 1/2/3»
+  columns) and of the handoff listGH labels; everything else `null`. Every data row is staged (source
+  `legacy_bom_xlsx`, batch stays VALIDATED - no apply policy, `apply_batch` answers `RULE_NOT_APPROVED`
+  DEC-031); cells above the header and of unmapped columns go to `unmapped_cells` (≤ 5000, rest counted). One unit
+  of work: PROPOSED `engineering_bom_import_column_map` + import STAGED -> VALIDATED + `engineering.bom_import.validated`.
+  A re-run returns the same map.
+- Decision: `bom_workbook_import.decide_column_map` (engineering.bom.approve, fresh MFA, not the person who staged the
+  import, reason, If-Match) -> CONFIRMED / REJECTED (final; DB triggers) + `engineering.bom_column_map.confirmed|rejected`.
+  **No HTTP operation exists for it in the contract** (contract item for a later step); a confirmation applies
+  nothing: `applyBomImport` stays 409 `BOM_IMPORT_MAPPING_NOT_APPROVED`.
+
+### Events / projections
+No PHASE_04 event is consumed by another module in this step: the PHASE_03 release lock lives in the engineering
+module itself (DEC-075 release + pins are engineering tables), BOM validation reads the material master at read
+time (`MATERIAL_NOT_LIVE` for a DISPUTED / RETIRED material, no copy to keep fresh), and Planning / Supply /
+Warehouse consumers belong to PHASE_05/06. The new events are catalogued (EVENT_CATALOGUE.md) and delivered by
+`run_outbox_dispatcher`; events without subscribers are acknowledged (§4).
+
+### Gate (b) harness
+`tests/test_phase04_gate_b_golden.py` + `engineering/gate_b_extract.py`: SKIPPED with the reason without
+`ALEEKHAN_PRIVATE_DIR` (never faked). How to run it on Aio-Prog: `docs/integration/GATE_B_AIO_PROG.md`.

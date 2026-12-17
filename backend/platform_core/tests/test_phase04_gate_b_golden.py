@@ -10,6 +10,11 @@ counts only - never the raw workbook or drawing) and feeds
 
 On a machine without the private sources the test is SKIPPED with the reason - it is never faked and never
 counted as a pass. Nothing here opens, copies or executes a raw private file.
+
+04.6: the extract is checked strictly first (``engineering.gate_b_extract.parse_extract``, schema
+``aleekhan.gate_b.extract.v1``: source hashes, labels / counts only, engineering's signed expectation); a
+present but invalid or unsigned extract FAILS - it never skips. How to prepare and run it on Aio-Prog:
+docs/integration/GATE_B_AIO_PROG.md.
 """
 
 from __future__ import annotations
@@ -22,12 +27,13 @@ from typing import Any
 import pytest
 
 from platform_core.engineering import reconciliation
+from platform_core.engineering.gate_b_extract import GateBExtract, parse_extract
 
 ENV = "ALEEKHAN_PRIVATE_DIR"
 EXTRACT = Path("phase04_gate_b") / "reconciliation_extract.json"
 
 
-def _extract() -> dict[str, Any]:
+def _extract() -> GateBExtract:
     root = os.environ.get(ENV, "").strip()
     if not root:
         pytest.skip(
@@ -40,21 +46,14 @@ def _extract() -> dict[str, Any]:
             f"Gate (b) BOM/DXF golden: {ENV} is set but the reviewed extract {EXTRACT} does not exist yet "
             "(PHASE_04_DISCOVERY section 7 G facts pending; never faked)"
         )
-    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    return data
+    data: Any = json.loads(path.read_text(encoding="utf-8"))
+    return parse_extract(data)  # ExtractInvalid -> the test fails (an invalid extract is never skipped)
 
 
 def test_gate_b_bom_dxf_reconciliation_golden() -> None:
-    data = _extract()
-    parts = [
-        reconciliation.BomPart(
-            str(p["ref"]), str(p["label"]), p.get("cut_qty_per_unit"), int(p["approved_die_count"])
-        )
-        for p in data["bom_parts"]
-    ]
-    pieces = [reconciliation.DxfPiece(str(p["ref"]), str(p["label"])) for p in data["dxf_pieces"]]
-    result = reconciliation.reconcile(parts, pieces)
-    expected = data["expected"]
-    assert result.verdict == expected["verdict"]
-    assert (result.part_count, result.piece_count) == (expected["part_count"], expected["piece_count"])
-    assert sorted(d.code for d in result.discrepancies) == sorted(expected.get("discrepancy_codes", []))
+    ex = _extract()
+    result = reconciliation.reconcile(ex.parts, ex.pieces)
+    expected = ex.expected
+    assert result.verdict == expected.verdict
+    assert (result.part_count, result.piece_count) == (expected.part_count, expected.piece_count)
+    assert sorted(d.code for d in result.discrepancies) == sorted(expected.discrepancy_codes)

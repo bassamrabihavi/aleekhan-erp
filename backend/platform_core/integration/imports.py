@@ -571,6 +571,19 @@ _SOURCE_APPLY_POLICIES: Final[dict[str, SourceApplyPolicy]] = {
             "unchanged, a changed row is a new variant."
         ),
     ),
+    # PHASE_04 / 04.6 (DEC-076 (a) APPROVED 2026-12-17): the minimal material master from the Rahkaran item
+    # list, imported read-only by the system operator. ``legacy_bom_xlsx`` (DEC-031) is NOT registered: its
+    # batches are dry runs only (staged + validated), applying stays RULE_NOT_APPROVED.
+    "rahkaran_item_list_xlsx": SourceApplyPolicy(
+        decisions=frozenset({"DEC-076"}),
+        owner="platform_core.material",
+        note=(
+            "Item code (text, never a number or Code14), canonical name and unit of every row as "
+            "IMPORTED_UNVERIFIED material items (the steward verifies); same code + another name -> both "
+            "DISPUTED, never merged (C-127); unknown unit / numeric code / duplicates -> conflict queue. "
+            "No stock, price or supplier value is read; nothing is written back to Rahkaran (ADR-001)."
+        ),
+    ),
 }
 SOURCE_APPLY_POLICIES: Final[Mapping[str, SourceApplyPolicy]] = MappingProxyType(_SOURCE_APPLY_POLICIES)
 

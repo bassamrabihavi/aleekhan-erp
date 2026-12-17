@@ -42,8 +42,9 @@ def sha(text: str) -> str:
 
 # ----------------------------------------------------------------------------------------- catalogue
 def ensure_phase04_catalogue() -> None:
-    """After a transactional flush: the 0041 material roles / sources and the 0042 matrix v4.0 rows (DEC-074
-    (a) APPROVED), same frozen values. The 0042 / 0043 guard functions are DDL (not flushed)."""
+    """After a transactional flush: the 0041 material roles / sources (enabled as 0045 leaves them), the 0042
+    matrix v4.0 rows (DEC-074 (a) APPROVED) and the 0045 job type, same frozen values. The 0042 / 0043
+    guard functions are DDL (not flushed)."""
     from .phase03_factories import _ensure_matrix_v30
 
     v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
@@ -60,6 +61,7 @@ def ensure_phase04_catalogue() -> None:
                 "provenance": "MIGRATION_SEED",
             },
         )
+    m45 = import_module("platform_core.migrations.0045_phase04_integration")
     for row in seed.SOURCES:
         IntegrationSource.objects.get_or_create(
             code=row["code"],
@@ -67,9 +69,14 @@ def ensure_phase04_catalogue() -> None:
                 **{k: v for k, v in row.items() if k != "code"},
                 "direction": "READ_ONLY",
                 "threshold_basis": "TECHNICAL_DEFAULT",
-                "is_enabled": False,
+                "is_enabled": row["code"] in m45.SOURCES,  # 04.6: 0045 enables both (DEC-076 / DEC-031)
             },
         )
+    from platform_core.jobs.models import JobDefinition
+
+    JobDefinition.objects.get_or_create(  # 04.6: the legacy BOM dry-run job type of 0045
+        job_type=m45.JOB_TYPE, defaults={"name_fa": m45.JOB_NAME_FA, "cancellable": False, "protected": False}
+    )
 
 
 # ----------------------------------------------------------------------------------------- material

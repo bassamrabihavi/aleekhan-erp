@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.0044_package_release_pins"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.0045_phase04_integration"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -1075,6 +1075,31 @@ _PHASE04: tuple[EventSpec, ...] = (
         "engineering.bom_import",
         "legacy BOM workbook staged (file + hash only; nothing read before the DEC-031 column map)",
         {"id": U, "state": CODE, "source_sha256": SHA},
+    ),
+    # PHASE_04 / 04.6 (DEC-031 (a)): the dry run of a legacy BOM workbook and engineering's map decision
+    _spec(
+        "engineering.bom_import.validated",
+        ENG,
+        "engineering.bom_import",
+        "legacy BOM workbook read on a dry run: rows staged, column map PROPOSED (no apply, DEC-031 (a))",
+        {"id": U, "state": CODE, "column_map_id": U},
+    ),
+    _spec(
+        "engineering.bom_import.failed",
+        ENG,
+        "engineering.bom_import",
+        "legacy BOM workbook dry run failed permanently (stable code; nothing staged into a BOM)",
+        {"id": U, "state": CODE, "failure_code": CODE},
+    ),
+    *(
+        _spec(
+            f"engineering.bom_column_map.{v}",
+            ENG,
+            "engineering.bom_column_map",
+            f"proposed legacy BOM column map {v} by engineering (apply stays closed, DEC-031 (a))",
+            {"id": U, "bom_import_id": U, "status": CODE},
+        )
+        for v in ("confirmed", "rejected")
     ),
     _spec(
         "engineering.time_study.changed",
