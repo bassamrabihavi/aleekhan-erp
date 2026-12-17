@@ -31,6 +31,9 @@ actor):
   map (idempotent; one map per import, UNIQUE). A permanent read failure -> import FAILED with a stable
   code (``engineering.bom_import.failed``); a transient one that outlives the retries leaves the import
   STAGED (nothing written = compensation) and fails the job run only.
+* a crashed console run (04.7): the next run of the same import first finishes its dry-run job runs that
+  are RUNNING longer than the runner lease (``dxf_jobs.RUNNER_POLICY.lease``) FAILED ``RUN_STALE``, so the
+  ``BOM_DRY_RUN_STALE`` monitoring warning clears (``ops.monitoring.bom_dry_run_health``).
 
 Decision (:func:`decide_column_map`): ``engineering.bom.approve`` (business approval, fresh MFA), never
 the person who staged the import (``DECIDER_IS_PROPOSER``), a reason (3+ characters), ``If-Match`` row
@@ -61,6 +64,7 @@ from platform_core.engine.uow import unit_of_work
 from platform_core.integration import imports as im
 from platform_core.integration.models import BatchStatus
 from platform_core.jobs import service as jobs
+from platform_core.jobs.models import JobRun, JobState
 from platform_core.material.aliases import fold
 
 from . import dxf, dxf_jobs, dxf_parse
@@ -296,6 +300,22 @@ def _stage(data: bytes, original_name: str, rows: list[im.StagingInput]) -> uuid
     return batch.id
 
 
+def _finish_stale_runs(imp_id: uuid.UUID, policy: dxf_jobs.RunnerPolicy) -> int:
+    """Finish FAILED ``RUN_STALE`` the dry-run job runs of this import that are RUNNING longer than the lease
+    (the console process died mid-read; nothing of that run was recorded). Returns how many."""
+    stale = JobRun.objects.filter(
+        job_type_id=JOB_TYPE,
+        task_key__startswith=f"{JOB_TYPE}:{imp_id}:",
+        state=JobState.RUNNING,
+        started_at__lt=Now() - policy.lease,
+    ).values_list("pk", flat=True)
+    n = 0
+    for run_id in list(stale):
+        jobs.finish(run_id, ok=False, error_code="RUN_STALE")
+        n += 1
+    return n
+
+
 def dry_run_bom_import(
     bom_import_id: uuid.UUID,
     *,
@@ -309,6 +329,7 @@ def dry_run_bom_import(
         raise NotFound()
     if imp.state != BomImportState.STAGED:  # VALIDATED: the same map again; APPLIED / FAILED: final
         return _result(imp, already=True)
+    _finish_stale_runs(imp.pk, policy)
     job = jobs.enqueue(_system(), job_type=JOB_TYPE, task_key=f"{JOB_TYPE}:{imp.pk}:{uuid.uuid4().hex[:12]}")
     jobs.start(job.pk, worker_task_id=f"bom-dry-run:{uuid.uuid4().hex[:12]}")
     retries: dict[str, int] = {}

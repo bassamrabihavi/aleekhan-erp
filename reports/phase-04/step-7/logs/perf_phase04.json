@@ -1,0 +1,119 @@
+{
+  "bom_aggregate_large_tree": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "nodes": 521,
+    "lines": 1000,
+    "materials": 50,
+    "results": {
+      "bom_aggregate": {
+        "n": 15.0,
+        "p50_ms": 116.5,
+        "p95_ms": 166.8,
+        "max_ms": 240.5
+      },
+      "bom_validate": {
+        "n": 15.0,
+        "p50_ms": 93.2,
+        "p95_ms": 159.6,
+        "max_ms": 165.8
+      },
+      "bom_lines_list": {
+        "n": 15.0,
+        "p50_ms": 109.6,
+        "p95_ms": 196.2,
+        "max_ms": 202.1
+      }
+    },
+    "budget_p95_ms": 5000.0
+  },
+  "opc_graph_validation_layered_dag": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "operations": 300,
+    "dependencies": 580,
+    "levels": 30,
+    "edge_insert_seconds_with_acyclic_trigger": 0.28,
+    "results": {
+      "opc_validate": {
+        "n": 15.0,
+        "p50_ms": 50.4,
+        "p95_ms": 64.7,
+        "max_ms": 128.8
+      },
+      "opc_operations_list": {
+        "n": 15.0,
+        "p50_ms": 76.0,
+        "p95_ms": 101.3,
+        "max_ms": 162.1
+      }
+    },
+    "engine_add_dependency_ms": 28.4,
+    "engine_cycle_refusal_ms": 18.9,
+    "budget_p95_ms": 5000.0
+  },
+  "phase04_list_endpoints": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "materials": 5000,
+    "observations": 2000,
+    "page_size": 100,
+    "results": {
+      "material_list": {
+        "n": 15.0,
+        "p50_ms": 26.3,
+        "p95_ms": 28.6,
+        "max_ms": 29.4,
+        "five_pages_ms": 143.3
+      },
+      "material_search": {
+        "n": 15.0,
+        "p50_ms": 30.8,
+        "p95_ms": 35.4,
+        "max_ms": 38.6
+      },
+      "material_filter_kind": {
+        "n": 15.0,
+        "p50_ms": 26.9,
+        "p95_ms": 30.8,
+        "max_ms": 32.1
+      },
+      "observation_list": {
+        "n": 15.0,
+        "p50_ms": 35.9,
+        "p95_ms": 39.1,
+        "max_ms": 41.5,
+        "five_pages_ms": 162.9
+      }
+    },
+    "budget_p95_ms": 5000.0
+  },
+  "rahkaran_item_import_large": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "rows": 5000,
+    "file_bytes": 141885,
+    "dry_run_seconds": 7.66,
+    "apply_seconds": 2.67,
+    "report_counts": {
+      "applied": 5000,
+      "conflicts": 0,
+      "error_row_count": 0,
+      "identical_rows_in_file": 0,
+      "items_created": 5000,
+      "items_created_disputed": 0,
+      "live_items_absent_from_file": 0,
+      "row_count": 5000,
+      "units_created": 3
+    },
+    "budget_s": 300.0
+  }
+}

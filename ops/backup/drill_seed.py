@@ -38,11 +38,25 @@ chain and the all-or-nothing publication survive dump and restore (``ops/backup/
 ``DRILL_SKIP_PHASE03=1`` leaves them out; ``DRILL_SKIP_PHASE03_RETRY=1`` leaves out only the attempt 2 (the
 rollback rehearsal of 0038, which is refused BY DESIGN once a second attempt exists).
 
+PHASE_04 / 04.7: also a labelled PHASE_04 row set (migrations 0039-0045), through the PHASE_04 engine
+(``platform_core.devtools.phase04_engine.seed_phase04``; synthetic workbooks in a temporary directory outside
+the repository, deleted at once): an APPLIED Rahkaran item list import (DEC-076 (a)), an APPROVED multilevel
+BOM, an APPROVED OPC revision with dependencies, a time study with raw observations and a correction
+(append-only), and a legacy BOM workbook read by the dry-run job (``bom_import_dry_run``) with a PROPOSED
+column map - so the drill proves the PHASE_04 tables, the 0040 / 0043 / 0044 guards and the 0045 column map
+survive dump and restore (``ops/backup/drill_verify_phase04.py``). ``DRILL_SKIP_PHASE04=1`` leaves them out
+(scenarios A-F of the rollback rehearsal); ``DRILL_SKIP_PHASE04_MAP=1`` stages the legacy BOM workbook without
+a dry run (no column map: the 0045 reverse is allowed) and ``DRILL_SKIP_PHASE04_V40_ROLES=1`` records the
+observations as the study owner (``engineering_officer``) so no user holds a matrix v4.0 role - the rollback
+rehearsal scenario H then stops BY DESIGN at 0043 (BOM / OPC / study numbers drawn from the 0043 counter
+kinds).
+
 Usage: python ops/backup/drill_seed.py [N]   (N = number of audit/outbox pairs and staging rows, default 200)
 """
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import uuid
@@ -117,9 +131,10 @@ def main() -> int:
     phase01 = seed_phase01()
     phase02 = 0 if os.environ.get("DRILL_SKIP_PHASE02", "") == "1" else seed_phase02()
     phase03 = 0 if os.environ.get("DRILL_SKIP_PHASE03", "") == "1" else seed_phase03()
+    phase04 = {} if os.environ.get("DRILL_SKIP_PHASE04", "") == "1" else seed_phase04()
     print(
         f"drill_seed: seeded n={n} source={source.code} phase01_rows={phase01} phase02_rows={phase02} "
-        f"phase03_runs={phase03}"
+        f"phase03_runs={phase03} phase04={json.dumps(phase04, sort_keys=True)}"
     )
     return 0
 
@@ -346,6 +361,20 @@ def seed_phase03() -> int:
         failed = DxfExtractionRun.objects.get(state="FAILED")
         dxf.retry_extraction(enga.caller, failed.pk, expected_version=failed.row_version)
     return DxfExtractionRun.objects.count()
+
+
+def seed_phase04() -> dict[str, int]:
+    """One labelled PHASE_04 row set through the engine (see the module docstring). Returns counts only."""
+    import tempfile
+
+    from platform_core.devtools.phase04_engine import seed_phase04 as seed
+
+    with tempfile.TemporaryDirectory() as tmp:  # outside the repository; deleted at once
+        return seed(
+            Path(tmp),
+            column_map=os.environ.get("DRILL_SKIP_PHASE04_MAP", "") != "1",
+            v40_roles=os.environ.get("DRILL_SKIP_PHASE04_V40_ROLES", "") != "1",
+        )
 
 
 if __name__ == "__main__":

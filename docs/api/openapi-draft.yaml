@@ -30955,9 +30955,13 @@ components:
         row_version:
           type: integer
           minimum: 1
-      description: 'DEC-031 (a) APPROVED: a legacy workbook is only STAGED (file + hash recorded); the dry-run reader waits
-        for the engineering-confirmed column map, so every count is 0 = "not read yet" (never a guess) and `applyBomImport`
-        answers 409 RULE_NOT_APPROVED BOM_IMPORT_MAPPING_NOT_APPROVED.'
+      description: 'DEC-031 (a) APPROVED: a legacy workbook is first only STAGED (file + hash recorded; every count 0 =
+        "not read yet", never a guess). The server-side dry run (`manage.py bom_import_dry_run`, job `bom_import_dry_run`,
+        04.6) reads it as data and moves it to VALIDATED: `row_count` / `mapped_count` / `unmapped_count` / `conflict_count`
+        are then filled from the staged rows and `unmapped_cells` lists the cells of columns without a proposed target
+        (a permanent read failure -> FAILED with a stable `failure_code`). The proposed column map waits for engineering''s
+        decision; `applyBomImport` still answers 409 RULE_NOT_APPROVED BOM_IMPORT_MAPPING_NOT_APPROVED, also after a
+        confirmed map.'
     BomImportPage:
       type: object
       additionalProperties: false

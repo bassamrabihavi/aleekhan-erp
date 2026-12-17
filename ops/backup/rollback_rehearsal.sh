@@ -32,6 +32,18 @@
 #   (attempt columns gone, rows kept) and stops BY DESIGN at 0037 (the executed DXF runs reference their
 #   ``dxf_extraction`` job runs: FK refuses the 0037 job-type unseed); schema == fresh 0037; forward to head is
 #   clean and the PHASE_03 invariants pass (every run attempt 1 again).
+# PHASE_04 / 04.7 - rollback of the PHASE_04 migrations 0039-0045 with PHASE_04 data written through the engine
+# (scenarios A-F seed no PHASE_04 rows, DRILL_SKIP_PHASE04=1):
+# Scenario G - PHASE_04 data incl. a PROPOSED legacy BOM column map (an engineering decision pending): rollback
+#   to 0038 is refused BY DESIGN at the first step - the 0045 reverse refuses (PHASE04_ROLLBACK_REFUSED) while a
+#   column map exists; the DB stays at head (schema == fresh head), rows kept, forward clean and
+#   ops/backup/drill_verify_phase04.py passes.
+# Scenario H - PHASE_04 data without a column map and without a holder of a matrix v4.0 role
+#   (DRILL_SKIP_PHASE04_MAP=1, DRILL_SKIP_PHASE04_V40_ROLES=1): rollback to 0041 reverses 0045 (sources disabled,
+#   rows kept) and 0044 (release pin columns), then stops BY DESIGN at 0043: the BOM / OPC / study numbers
+#   already drawn from the 0043 counter kinds violate the restored kind CHECK (a used numbering needs a
+#   compensation plan, never a silent delete; below it 0041 would refuse too while PHASE_04 rows exist);
+#   schema == fresh 0043; forward to head is clean (sources enabled again) and the PHASE_04 invariants pass.
 #
 # Database names must start with test_ (throw-away only; the seed additionally refuses anything that is not
 # test_aleekhan_drill_*). Connection: libpq env; the password is never printed. All databases are dropped at
@@ -56,10 +68,14 @@ T18="0018_outbox_discard_and_orphan_job"
 T22="0022_dec057_matrix_v20"
 T36="0036_dec062_engineering_read_rights"
 T37="0037_phase03_integration"
+T38="0038_dec073_dxf_run_retry"
+T41="0041_phase04_seed_catalogue"
+T43="0043_phase04_engine_guards"
 case "$PREFIX" in test_aleekhan_drill*) ;; *) echo "REHEARSAL_PREFIX must start with test_aleekhan_drill" >&2; exit 2 ;; esac
 case "$PREFIX$ROWS" in *[!a-z0-9_]*) echo "REHEARSAL_PREFIX/REHEARSAL_ROWS: [a-z0-9_] only" >&2; exit 2 ;; esac
-DBS=("${PREFIX}_ref10" "${PREFIX}_ref11" "${PREFIX}_ref18" "${PREFIX}_ref22" "${PREFIX}_ref37" "${PREFIX}_head"
-     "${PREFIX}_a" "${PREFIX}_b" "${PREFIX}_c" "${PREFIX}_d" "${PREFIX}_e" "${PREFIX}_f")
+DBS=("${PREFIX}_ref10" "${PREFIX}_ref11" "${PREFIX}_ref18" "${PREFIX}_ref22" "${PREFIX}_ref37" "${PREFIX}_ref43"
+     "${PREFIX}_head" "${PREFIX}_a" "${PREFIX}_b" "${PREFIX}_c" "${PREFIX}_d" "${PREFIX}_e" "${PREFIX}_f" "${PREFIX}_g"
+     "${PREFIX}_h")
 if [ -z "${PYTHON:-}" ]; then
   if [ -x "$ROOT/.venv/Scripts/python.exe" ]; then PYTHON="$ROOT/.venv/Scripts/python.exe"; else PYTHON="$ROOT/.venv/bin/python"; fi
 fi
@@ -101,9 +117,15 @@ owner_state() {
 }
 seed() {  # db skip_job_runs(0|1) [skip_phase02(0|1), default 1 = the PHASE_01 scenarios A/B]
           #    [skip_phase03(0|1), default 1 = scenarios A-D] [skip_phase03_retry(0|1), default 0]
+          #    [skip_phase04(0|1), default 1 = scenarios A-F] [skip_phase04_map(0|1), default 0]
+          #    [skip_phase04_v40_roles(0|1), default 0]
   manage "$1" migrate --noinput >/dev/null || return 1
   (cd "$ROOT" && PGDATABASE="$1" DRILL_SKIP_JOB_RUNS="$2" DRILL_SKIP_PHASE02="${3:-1}" \
-    DRILL_SKIP_PHASE03="${4:-1}" DRILL_SKIP_PHASE03_RETRY="${5:-0}" "$PYTHON" ops/backup/drill_seed.py "$ROWS")
+    DRILL_SKIP_PHASE03="${4:-1}" DRILL_SKIP_PHASE03_RETRY="${5:-0}" DRILL_SKIP_PHASE04="${6:-1}" \
+    DRILL_SKIP_PHASE04_MAP="${7:-0}" DRILL_SKIP_PHASE04_V40_ROLES="${8:-0}" "$PYTHON" ops/backup/drill_seed.py "$ROWS")
+}
+counts04() {
+  admin -d "$1" -c "SELECT 'items=' || (SELECT count(*) FROM material_item) || ' uoms=' || (SELECT count(*) FROM material_uom) || ' boms=' || (SELECT count(*) FROM engineering_bom_revision) || ' bom_lines=' || (SELECT count(*) FROM engineering_bom_line) || ' opc=' || (SELECT count(*) FROM engineering_opc_revision) || ' deps=' || (SELECT count(*) FROM engineering_opc_dependency) || ' studies=' || (SELECT count(*) FROM engineering_time_study) || ' observations=' || (SELECT count(*) FROM engineering_time_observation) || ' corrections=' || (SELECT count(*) FROM engineering_time_observation_correction) || ' bom_imports=' || (SELECT count(*) FROM engineering_bom_import) || ' batches=' || (SELECT count(*) FROM platform_import_batch) || ' audit=' || (SELECT count(*) FROM platform_audit_event)"
 }
 counts03() {
   admin -d "$1" -c "SELECT 'artifacts=' || (SELECT count(*) FROM engineering_dxf_artifact) || ' runs=' || (SELECT count(*) FROM engineering_dxf_extraction_run) || ' candidates=' || (SELECT count(*) FROM engineering_die_candidate) || ' tracker_entries=' || (SELECT count(*) FROM engineering_die_tracker_entry) || ' die_codes=' || (SELECT count(*) FROM engineering_die_code) || ' rules=' || (SELECT count(*) FROM engineering_die_code_rule_revision) || ' cliches=' || (SELECT count(*) FROM engineering_cliche) || ' conflicts=' || (SELECT count(*) FROM engineering_cliche_conflict) || ' job_runs=' || (SELECT count(*) FROM platform_job_run) || ' batches=' || (SELECT count(*) FROM platform_import_batch)"
@@ -134,7 +156,7 @@ STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 SERVER="$(admin -d postgres -c 'SHOW server_version')"
 echo "== server $SERVER | machine ${ALEEKHAN_MACHINE:-unnamed} | rows $ROWS"
 
-echo "== [0] reference schemas: fresh 0010, 0011, 0018, 0022, 0037, head"
+echo "== [0] reference schemas: fresh 0010, 0011, 0018, 0022, 0037, 0043, head"
 fresh "${PREFIX}_ref10" && manage "${PREFIX}_ref10" migrate platform_core "$T10" --noinput >/dev/null || { echo "FAIL: ref 0010" >&2; exit 1; }
 dump_schema "${PREFIX}_ref10" "$OUT/schema_ref_0010.sql"
 fresh "${PREFIX}_ref11" && manage "${PREFIX}_ref11" migrate platform_core "$T11" --noinput >/dev/null || { echo "FAIL: ref 0011" >&2; exit 1; }
@@ -145,6 +167,8 @@ fresh "${PREFIX}_ref22" && manage "${PREFIX}_ref22" migrate platform_core "$T22"
 dump_schema "${PREFIX}_ref22" "$OUT/schema_ref_0022.sql"
 fresh "${PREFIX}_ref37" && manage "${PREFIX}_ref37" migrate platform_core "$T37" --noinput >/dev/null || { echo "FAIL: ref 0037" >&2; exit 1; }
 dump_schema "${PREFIX}_ref37" "$OUT/schema_ref_0037.sql"
+fresh "${PREFIX}_ref43" && manage "${PREFIX}_ref43" migrate platform_core "$T43" --noinput >/dev/null || { echo "FAIL: ref 0043" >&2; exit 1; }
+dump_schema "${PREFIX}_ref43" "$OUT/schema_ref_0043.sql"
 fresh "${PREFIX}_head" && manage "${PREFIX}_head" migrate --noinput >/dev/null || { echo "FAIL: ref head" >&2; exit 1; }
 dump_schema "${PREFIX}_head" "$OUT/schema_head_fresh.sql"
 
@@ -313,15 +337,78 @@ else
   check "F: PHASE_03 invariants after forward" FAIL "see phase03_F_forward.json"
 fi
 
+# ------------------------------------------------------------------------------------------- scenario G
+G="${PREFIX}_g"
+echo "== [G] PHASE_04 data with a PROPOSED column map: the 0045 reverse must refuse, DB stays at head"
+fresh "$G" && seed "$G" 0 0 0 0 0 0 0 || { echo "FAIL: scenario G seed" >&2; exit 1; }
+G_BEFORE="$(counts04 "$G")"
+echo "G before: $G_BEFORE"
+if manage "$G" migrate platform_core "$T38" --noinput > "$OUT/rollback_G.log" 2>&1; then
+  check "G: rollback of 0045 is refused while a column map exists" FAIL "it was not refused"
+elif grep -q "PHASE04_ROLLBACK_REFUSED" "$OUT/rollback_G.log" && grep -q "engineering_bom_import_column_map" "$OUT/rollback_G.log"; then
+  check "G: rollback of 0045 is refused while a legacy BOM column map exists (PHASE04_ROLLBACK_REFUSED, by design)" PASS
+else
+  check "G: rollback of 0045 is refused" FAIL "unexpected error, see rollback_G.log"
+fi
+state="$(admin -d "$G" -c "SELECT count(*) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^00(39|4[0-5])_'")"
+if [ "$state" = "7" ]; then check "G: stopped at a consistent state (0039-0045 still applied)" PASS; else check "G: stopped at a consistent state" FAIL "applied PHASE_04 migrations: $state"; fi
+dump_schema "$G" "$OUT/schema_G_head.sql"
+if diff -u "$OUT/schema_head_fresh.sql" "$OUT/schema_G_head.sql" > "$OUT/schema_diff_G_head.txt"; then
+  check "G: schema == fresh head schema (nothing half-reversed)" PASS
+else
+  check "G: schema == fresh head schema" FAIL "see schema_diff_G_head.txt"
+fi
+G_AFTER="$(counts04 "$G")"
+if [ "$G_AFTER" = "$G_BEFORE" ]; then check "G: PHASE_04 rows kept ($G_AFTER)" PASS; else check "G: PHASE_04 rows kept" FAIL "$G_BEFORE -> $G_AFTER"; fi
+forward_checks "$G" G
+if (cd "$ROOT" && PGDATABASE="$G" "$PYTHON" ops/backup/drill_verify_phase04.py) > "$OUT/phase04_G.json" 2>&1; then
+  check "G: PHASE_04 invariants (read-only source, BOM tree, OPC DAG, append-only observations, dry run only, matrix v4.0)" PASS
+else
+  check "G: PHASE_04 invariants" FAIL "see phase04_G.json"
+fi
+
+# ------------------------------------------------------------------------------------------- scenario H
+H="${PREFIX}_h"
+echo "== [H] PHASE_04 data without a column map / v4.0 holder: 0045 + 0044 reverse, 0043 refuses, forward + invariants"
+fresh "$H" && seed "$H" 0 0 0 0 0 1 1 || { echo "FAIL: scenario H seed" >&2; exit 1; }
+H_BEFORE="$(counts04 "$H")"
+echo "H before: $H_BEFORE"
+if manage "$H" migrate platform_core "$T41" --noinput > "$OUT/rollback_H.log" 2>&1; then
+  check "H: rollback below 0043 is refused while PHASE_04 numbers were drawn" FAIL "it was not refused"
+elif grep -q "IntegrityError" "$OUT/rollback_H.log" && grep -q "ck_number_counter_kind" "$OUT/rollback_H.log"; then
+  check "H: rollback below 0043 is refused while BOM / OPC / study numbers were drawn (counter kind CHECK, by design)" PASS
+else
+  check "H: rollback below 0043 is refused" FAIL "unexpected error, see rollback_H.log"
+fi
+state="$(admin -d "$H" -c "SELECT string_agg(name, ',' ORDER BY name) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^004[3-5]_'")"
+if [ "$state" = "$T43" ]; then check "H: stopped at a consistent state (0043 applied, 0044-0045 reversed)" PASS; else check "H: stopped at a consistent state" FAIL "applied: $state"; fi
+dump_schema "$H" "$OUT/schema_H_0043.sql"
+if diff -u "$OUT/schema_ref_0043.sql" "$OUT/schema_H_0043.sql" > "$OUT/schema_diff_H_0043.txt"; then
+  check "H: schema == fresh 0043 schema (column-map table, release pins gone)" PASS
+else
+  check "H: schema == fresh 0043 schema" FAIL "see schema_diff_H_0043.txt"
+fi
+disabled="$(admin -d "$H" -c "SELECT string_agg(code || '=' || is_enabled::text, ',' ORDER BY code) FROM platform_integration_source WHERE code IN ('legacy_bom_xlsx', 'rahkaran_item_list_xlsx')")"
+if [ "$disabled" = "legacy_bom_xlsx=false,rahkaran_item_list_xlsx=false" ]; then check "H: both PHASE_04 sources disabled by the 0045 reverse (rows kept)" PASS; else check "H: PHASE_04 sources disabled" FAIL "$disabled"; fi
+H_AFTER="$(counts04 "$H")"
+if [ "$H_AFTER" = "$H_BEFORE" ]; then check "H: PHASE_04 rows kept by the 0045 / 0044 reverse ($H_AFTER)" PASS; else check "H: PHASE_04 rows kept" FAIL "$H_BEFORE -> $H_AFTER"; fi
+forward_checks "$H" H
+if (cd "$ROOT" && PGDATABASE="$H" VERIFY_EXPECT_MAP=0 "$PYTHON" ops/backup/drill_verify_phase04.py) > "$OUT/phase04_H_forward.json" 2>&1; then
+  check "H: PHASE_04 invariants after forward (sources enabled again, tree, DAG, append-only, no column map)" PASS
+else
+  check "H: PHASE_04 invariants after forward" FAIL "see phase04_H_forward.json"
+fi
+
 [ "$FAILS" -eq 0 ] && STATUS="PASS"
 FINISHED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
 {
-  printf '{\n  "rehearsal": "rollback-to-0010 (PHASE_01), 0028-0027-0018 (PHASE_02), 0038-0037-0036 (PHASE_03)",\n  "status": "%s",\n  "started_at": "%s",\n  "finished_at": "%s",\n' "$STATUS" "$STARTED" "$FINISHED"
+  printf '{\n  "rehearsal": "rollback-to-0010 (PHASE_01), 0028-0027-0018 (PHASE_02), 0038-0037-0036 (PHASE_03), 0045-0038 / 0045-0041 (PHASE_04)",\n  "status": "%s",\n  "started_at": "%s",\n  "finished_at": "%s",\n' "$STATUS" "$STARTED" "$FINISHED"
   printf '  "machine": "%s",\n  "commit": "%s",\n  "server_version": "%s",\n  "synthetic_rows": %s,\n' "${ALEEKHAN_MACHINE:-unnamed}" "$COMMIT" "$SERVER" "$ROWS"
   printf '  "scenario_a_counts": "%s",\n  "scenario_b_counts": "%s",\n' "$A_BEFORE" "$B_BEFORE"
   printf '  "scenario_c_counts": "%s",\n  "scenario_d_counts": "%s",\n' "$C_BEFORE" "$D_BEFORE"
   printf '  "scenario_e_counts": "%s",\n  "scenario_f_counts": "%s",\n' "$E_BEFORE" "$F_BEFORE"
+  printf '  "scenario_g_counts": "%s",\n  "scenario_h_counts": "%s",\n' "$G_BEFORE" "$H_BEFORE"
   printf '  "checks": [\n'
   for i in "${!CHECKS[@]}"; do sep=","; [ "$i" -eq $((${#CHECKS[@]} - 1)) ] && sep=""; printf '    %s%s\n' "${CHECKS[$i]}" "$sep"; done
   printf '  ]\n}\n'

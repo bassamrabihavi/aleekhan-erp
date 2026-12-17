@@ -797,3 +797,23 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - Same names, dependencies, column order and database schema (pg_dump diff empty at 0003/0004/0007/0019/0030/head,
   reverse head -> 0003 and forward again identical; `makemigrations --check` clean): `reports/phase-04/speed/`.
   Applied databases are unaffected (applied migrations are not re-run). No new migration.
+
+### 04.7 Security & Ops (commit SHAs added by the orchestrator)
+- Added: `docs/security/PHASE_04_SECURITY_CHECKLIST.md` (threat table, evidence paths, sign-off rows blank).
+- Added: privacy / permission tests `test_phase04_step7_privacy.py` (matrix v4.0 == seed for 22 roles, HTTP grid
+  for the 12 roles the 04.4 grid does not walk, fresh MFA over HTTP, observer A vs B, append-only observations /
+  corrections / audit, no cost / salary column or property, no export), `test_phase04_step7_pii.py` (encrypted
+  synthetic Rahkaran export + BOM dry run: raw content only in its evidence columns, never in logs / audit /
+  outbox / console).
+- Added: `test_perf_phase04.py` (BOM aggregate on 521 nodes / 1000 lines, OPC validation on 300 ops / 580 edges,
+  material / observation lists, Rahkaran import 5000 rows; TECHNICAL DEFAULT budgets); ci_local perf stage writes
+  `perf_phase04.json`.
+- Added: `ops.monitoring.bom_dry_run_health` in `job_status` / `outbox_status` (reasons `BOM_DRY_RUN_STALE`,
+  `BOM_DRY_RUN_RETRY_NEEDED`); `dry_run_bom_import` finishes stale RUNNING dry-run job runs of the import FAILED
+  `RUN_STALE` before a new run.
+- Added: roles check for the 0042-0045 objects and the PHASE_04 runtime as the app role; `grants.sql` revokes
+  DELETE on `engineering_bom_import_column_map` (04.6 gap); drill PHASE_04 seed + `drill_verify_phase04.py`;
+  rollback rehearsal scenarios G / H.
+- Fixed: test-order fragility with `--reuse-db` after transactional flushes: `devtools.engine_fixtures
+  .ensure_migration_seeds` re-creates the migration seed rows (identical to a fresh migrate) from a session fixture.
+- Changed: OpenAPI `BomImport` description text (counts filled after the dry run); contract version unchanged.

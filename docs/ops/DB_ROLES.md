@@ -60,6 +60,14 @@ the current role exactly as for a login of that role, so no password is ever gen
   `run_housekeeping` (03.7 fix: the job lifecycle locked `platform_job_definition` with `FOR UPDATE`, which the
   app role may not do - every job start / finish failed under least privilege until `jobs.service._lock` locked
   the job run row only);
+- PHASE_04 (04.2 / 04.6 / 04.7): DELETE refused on every PHASE_04 table of `grants.sql` (04.7 adds
+  `engineering_bom_import_column_map`, a 04.6 gap), UPDATE and DELETE refused on the append-only evidence (raw
+  time observations, corrections); objects of 0042-0045: a v4.0 publish grant for `planning_officer` is refused
+  by `ck_role_permission_draft_only`, the app role cannot change a permission's MFA flag, replace or disable the
+  package / production-sheet / column-map guard functions and triggers, truncate column maps or drop
+  `ck_integration_source_read_only`; even the owner cannot set the Rahkaran source to `READ_WRITE`; the PHASE_04
+  runtime runs as the app role (Rahkaran item import, BOM / OPC approval, observations + a correction, a BOM dry
+  run under its job run);
 - the audit triggers are still enabled and the audit rows written by the app are intact.
 
 It always drops the database and the roles (trap). Result: `roles_check.json` + the log.

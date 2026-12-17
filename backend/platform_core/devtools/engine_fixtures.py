@@ -144,7 +144,12 @@ def ensure_catalogue() -> None:
     if not Role.objects.exists():
         roles = {
             code: Role.objects.create(
-                code=code, name_fa=name, kind=kind, status="DRAFT", provenance="MIGRATION_SEED"
+                code=code,
+                name_fa=name,
+                kind=kind,
+                status="DRAFT",
+                decision_id=seed.MATRIX_DECISION,
+                provenance="MIGRATION_SEED",
             )
             for code, (kind, name) in seed.ROLES.items()
         }
@@ -188,6 +193,58 @@ def ensure_catalogue() -> None:
     from .phase04_factories import ensure_phase04_catalogue
 
     ensure_phase04_catalogue()
+
+
+# 04.7: the data seeds of migrations 0003 / 0006 / 0026 that ``ensure_catalogue`` does not cover; re-run with
+# the migrations' own frozen ``seed`` functions (idempotent get_or_create, same values)
+_PLAIN_SEED_MIGRATIONS = (
+    "0003_seed_schema_meta",
+    "0006_seed_integration_sources",
+    "0026_phase02_planning_catalogue_source",
+)
+
+
+def ensure_upload_types() -> None:
+    """The DEC-053 upload allow-list of migration 0010, same values."""
+    from importlib import import_module
+
+    from platform_core.documents.models import UploadType
+
+    seed = import_module("platform_core.migrations.0010_seed_phase01_catalogue")
+    for ext, media, label, check in seed.UPLOAD_TYPES:
+        UploadType.objects.get_or_create(
+            extension=ext,
+            defaults={
+                "media_type": media,
+                "label_fa": label,
+                "content_check": check,
+                "decision_id": "DEC-053",
+            },
+        )
+
+
+def ensure_migration_seeds() -> None:
+    """Every row the data migrations seed (04.7, the ``--reuse-db`` test-order fragility of 04.6): after a
+    transactional test flushed a reused test database, the next session starts without the seeded schema meta,
+    sources, catalogue, matrix and job types. ``ensure_catalogue`` (PHASE_01..04 catalogue + matrix) plus the
+    upload types plus the plain seed functions of 0003 / 0006 / 0026 re-create them with the same frozen
+    values (idempotent: nothing changes on a freshly migrated database)."""
+    from importlib import import_module
+    from types import SimpleNamespace
+
+    from django.apps import apps
+
+    from platform_core.models import SchemaMeta
+
+    editor = SimpleNamespace(connection=connection)
+    for name in _PLAIN_SEED_MIGRATIONS:
+        import_module(f"platform_core.migrations.{name}").seed(apps, editor)
+    ensure_catalogue()
+    ensure_upload_types()
+    m10 = import_module("platform_core.migrations.0010_seed_phase01_catalogue")
+    SchemaMeta.objects.filter(id=1, seeded_by_migration=m10.PREVIOUS_META[1]).update(
+        schema_contract=m10.SCHEMA_CONTRACT, seeded_by_migration=m10.SEEDED_BY
+    )
 
 
 def unit_code() -> str:

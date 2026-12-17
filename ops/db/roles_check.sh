@@ -10,7 +10,9 @@
 #      session_replication_role=replica) or to run DDL is refused; PHASE_02 / PHASE_03 tables: no hard delete,
 #      append-only evidence, guard triggers (03.7: REV-0324), the PHASE_03 runtime commands as the app role
 #      PHASE_04 (04.2): no hard delete, append-only observation corrections, draft-only BOM / OPC children,
-#      guard triggers not disableable by the app role
+#      guard triggers not disableable by the app role; 04.7: the 0042-0045 objects (matrix v4.0 rows, the
+#      0043 / 0044 guard functions, the 0045 column-map table) and the PHASE_04 runtime as the app role
+#      (Rahkaran item import, BOM / OPC approval, time study observations, BOM dry-run job, job_status)
 #   4. as the READONLY role: SELECT works, writes are refused
 #   5. always drop the database and the roles (trap)
 #
@@ -260,7 +262,7 @@ P04_NO_DELETE="material_uom material_uom_conversion material_item material_alias
   engineering_colour engineering_finish engineering_print_type engineering_waste_rule engineering_waste_rule_revision
   engineering_bom_import engineering_bom_revision engineering_resource_class engineering_operation_template
   engineering_opc_revision engineering_time_policy engineering_time_study engineering_time_observation
-  engineering_time_standard engineering_production_sheet"
+  engineering_time_standard engineering_production_sheet engineering_bom_import_column_map"
 P04_APPEND_ONLY="engineering_time_observation_correction"
 P04_CHILDREN="engineering_bom_node engineering_bom_line engineering_opc_operation engineering_opc_dependency
   engineering_opc_resource_requirement"
@@ -290,6 +292,32 @@ expected04=$(( $(echo $P04_NO_DELETE | wc -w) + $(echo $P04_APPEND_ONLY | wc -w)
 if [ "$n04" = "$expected04" ]; then record "PHASE_04 guarded tables = the probed lists ($n04)" PASS; else record "PHASE_04 guarded tables = the probed lists" FAIL "triggers on $n04, probed $expected04"; fi
 nd04="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND g.tgname ~ '_e_draft_only\$'")"
 if [ "$nd04" = "$(echo $P04_CHILDREN | wc -w)" ]; then record "PHASE_04 draft-only children = the probed list ($nd04)" PASS; else record "PHASE_04 draft-only children" FAIL "found $nd04"; fi
+echo "== app role: PHASE_04 objects of 0042-0045 (04.7)"
+# 0042 matrix v4.0: the catalogue and its grants are migration-only; 0043 / 0044 guard functions and the 0045
+# column-map triggers are owned by the schema owner and cannot be replaced, disabled or dropped at runtime
+expect_refused "app: grant the v4.0 publish to planning_officer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'engineering.time_standard.publish', 'GLOBAL', '' FROM platform_role r WHERE r.code = 'planning_officer'" ck_role_permission_draft_only
+expect_denied "app: UPDATE permission MFA flag (v4.0 publish)" "$APP" "UPDATE platform_permission SET mfa_step_up = false WHERE action = 'engineering.time_standard.publish'"
+expect_denied "app: replace the 0044 package guard function" "$APP" "CREATE OR REPLACE FUNCTION engineering_package_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+expect_denied "app: replace the 0044 production sheet guard function" "$APP" "CREATE OR REPLACE FUNCTION phase04_production_sheet_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+expect_denied "app: DISABLE package guard (0043 / 0044 release pins)" "$APP" "ALTER TABLE engineering_technical_package DISABLE TRIGGER trg_engineering_technical_package_guard"
+expect_denied "app: DISABLE production sheet guard (0044)" "$APP" "ALTER TABLE engineering_production_sheet DISABLE TRIGGER trg_engineering_production_sheet_guard"
+expect_denied "app: DISABLE column-map terminal trigger (0045)" "$APP" "ALTER TABLE engineering_bom_import_column_map DISABLE TRIGGER trg_engineering_bom_import_column_map_a_terminal"
+expect_denied "app: DROP column-map immutable trigger (0045)" "$APP" "DROP TRIGGER trg_engineering_bom_import_column_map_b_immutable ON engineering_bom_import_column_map"
+expect_denied "app: TRUNCATE column maps (0045)" "$APP" "TRUNCATE engineering_bom_import_column_map"
+expect_denied "app: DROP the read-only source CHECK" "$APP" "ALTER TABLE platform_integration_source DROP CONSTRAINT ck_integration_source_read_only"
+expect_refused "owner: a Rahkaran source is READ_ONLY (CHECK)" "$OWNER" "UPDATE platform_integration_source SET direction = 'READ_WRITE' WHERE code = 'rahkaran_item_list_xlsx'" ck_integration_source_read_only
+# the PHASE_04 runtime under least privilege: Rahkaran item import (apply), BOM + OPC approval, time study
+# observations + correction, BOM dry-run job (column map), all as the app role on the throw-away DB
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+import tempfile
+from pathlib import Path
+from platform_core.devtools.phase04_engine import seed_phase04
+with tempfile.TemporaryDirectory() as tmp:
+    counts = seed_phase04(Path(tmp), label='roles')
+assert counts == {'items_created': 3, 'bom_imports_staged': 0, 'column_maps': 1}, counts
+" >/dev/null 2>"$OUT/app_phase04_runtime.err"
+); then record "app: Rahkaran item import + BOM / OPC approval + observations + BOM dry-run job (04.7) as the app role" PASS; else record "app: PHASE_04 runtime as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase04_runtime.err" | tail -n1 | cut -c1-200)"; fi
 # the PHASE_03 runtime commands work under least privilege (synthetic tracker + DXF run, throw-away DB)
 if (
   cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "

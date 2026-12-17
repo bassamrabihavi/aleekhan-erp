@@ -87,6 +87,9 @@ REVOKE DELETE ON material_uom, material_uom_conversion, material_item, material_
     engineering_resource_class, engineering_operation_template, engineering_opc_revision,
     engineering_time_policy, engineering_time_study, engineering_time_observation, engineering_time_standard,
     engineering_production_sheet FROM :"app";
+-- PHASE_04 / 04.6 (migration 0045, checked in 04.7): an engineering decision on a legacy BOM column map is never
+-- hard-deleted (no-delete trigger; PROPOSED -> CONFIRMED | REJECTED is final)
+REVOKE DELETE ON engineering_bom_import_column_map FROM :"app";
 -- append-only evidence: corrections of raw time observations (TC/02 "no tampering with raw data", INV-04-11)
 REVOKE UPDATE, DELETE ON engineering_time_observation_correction FROM :"app";
 

@@ -42,6 +42,23 @@ counts already include the ``dxf_extraction`` job runs):
 * The PHASE_03 events (``engineering``, ``toolroom``, ``supply``) are families of :func:`event_families`; a
   dead letter of the tool location projection consumer (REV-0337) raises ``DEAD_LETTER_PRESENT`` (critical)
   and an open compensation record (``integration.compensation_open``) like every other consumer.
+
+04.7 (PHASE_04 Security & Ops), command output only again (``/admin/health`` is unchanged):
+
+* :func:`bom_dry_run_health` - the legacy BOM dry-run reader (``manage.py bom_import_dry_run``, job type
+  ``bom_import_dry_run``, DEC-031 (a)): STAGED imports waiting for the operator's dry run (count + oldest age;
+  counted, not alarmed - the dry run is an operator step like an import apply), RUNNING job runs older than
+  the runner lease (a crashed console run; reason ``BOM_DRY_RUN_STALE``), STAGED imports whose newest dry-run
+  job FAILED (a transient failure that outlived the retries: nothing was written, the operator re-runs it;
+  reason ``BOM_DRY_RUN_RETRY_NEEDED``), permanent failures of the last 24 h per machine code (import FAILED;
+  a normal outcome - unreadable / wrong-hash file - counted, not alarmed) and column maps waiting for
+  engineering's decision. Both reasons are ``warn``.
+* The Rahkaran item list import (``manage.py import_rahkaran_items``, DEC-076 (a)) is an applied source of
+  ``imports.SOURCE_APPLY_POLICIES`` since 04.6, so :func:`import_health` already lists it
+  (``rahkaran_item_list_xlsx``: apply failed / awaiting apply / open conflicts / last applied; reason
+  ``IMPORT_APPLY_FAILED``). The legacy BOM source has no apply policy (apply closed, DEC-031) and is shown by
+  :func:`bom_dry_run_health` instead.
+* The PHASE_04 events (``material``, ``engineering``) are families of :func:`event_families`.
 """
 
 from __future__ import annotations
@@ -303,6 +320,95 @@ def dxf_extraction_verdict(h: DxfExtractionHealth) -> list[str]:
     return reasons
 
 
+# ------------------------------------------------------------------------------- BOM dry-run jobs (04.7)
+BOM_DRY_RUN_JOB_TYPE: Final = "bom_import_dry_run"
+
+
+@dataclass(frozen=True)
+class BomDryRunHealth:
+    staged: int
+    oldest_staged_age_seconds: int | None
+    running: int
+    stale_running: int
+    retry_needed: int
+    failed_24h: dict[str, int]
+    awaiting_decision: int
+    last_succeeded_at: datetime | None
+    lease_seconds: int
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "staged": self.staged,
+            "oldest_staged_age_seconds": self.oldest_staged_age_seconds,
+            "running": self.running,
+            "stale_running": self.stale_running,
+            "retry_needed": self.retry_needed,
+            "failed_24h": dict(sorted(self.failed_24h.items())),
+            "awaiting_decision": self.awaiting_decision,
+            "last_succeeded_at": _ts(self.last_succeeded_at),
+            "lease_seconds": self.lease_seconds,
+        }
+
+
+def bom_dry_run_health(*, using: str = "default", now: datetime | None = None) -> BomDryRunHealth:
+    """Counts, ages and machine failure codes only (plain SELECTs; no file name, hash, cell or person)."""
+    from platform_core.engineering.bom_models import (
+        BomImport,
+        BomImportColumnMap,
+        BomImportState,
+        ColumnMapStatus,
+    )
+    from platform_core.engineering.dxf_jobs import RUNNER_POLICY
+    from platform_core.jobs.models import JobRun, JobState
+
+    now = now if now is not None else db_now(using)
+    imports = BomImport.objects.using(using)
+    staged = imports.filter(state=BomImportState.STAGED).aggregate(n=Count("id"), oldest=Min("created_at"))
+    runs = JobRun.objects.using(using).filter(job_type_id=BOM_DRY_RUN_JOB_TYPE)
+    # the dry run's task key is "<job type>:<import id>:<nonce>" (bom_workbook_import.dry_run_bom_import)
+    retry_needed = 0
+    for imp_id in imports.filter(state=BomImportState.STAGED).values_list("id", flat=True):
+        newest = (
+            runs.filter(task_key__startswith=f"{BOM_DRY_RUN_JOB_TYPE}:{imp_id}:", finished_at__isnull=False)
+            .order_by("-finished_at", "-id")
+            .values_list("state", flat=True)
+            .first()
+        )
+        retry_needed += newest == JobState.FAILED
+    failed: dict[str, int] = {}
+    rows = (
+        imports.filter(state=BomImportState.FAILED, updated_at__gte=now - timedelta(hours=24))
+        .values("failure_code")
+        .annotate(n=Count("id"))
+    )
+    for row in rows:
+        failed[row["failure_code"] or "UNKNOWN"] = row["n"]
+    return BomDryRunHealth(
+        staged=staged["n"],
+        oldest_staged_age_seconds=_age(now, staged["oldest"]),
+        running=runs.filter(state=JobState.RUNNING).count(),
+        stale_running=runs.filter(state=JobState.RUNNING, started_at__lt=now - RUNNER_POLICY.lease).count(),
+        retry_needed=retry_needed,
+        failed_24h=failed,
+        awaiting_decision=BomImportColumnMap.objects.using(using)
+        .filter(status=ColumnMapStatus.PROPOSED)
+        .count(),
+        last_succeeded_at=runs.filter(state=JobState.SUCCEEDED).aggregate(t=Max("finished_at"))["t"],
+        lease_seconds=int(RUNNER_POLICY.lease.total_seconds()),
+    )
+
+
+def bom_dry_run_verdict(h: BomDryRunHealth) -> list[str]:
+    """Reasons ``BOM_DRY_RUN_STALE`` (a RUNNING dry-run job older than the lease) and
+    ``BOM_DRY_RUN_RETRY_NEEDED`` (a STAGED import whose newest dry-run job FAILED); both ``warn``."""
+    reasons: list[str] = []
+    if h.stale_running:
+        reasons.append("BOM_DRY_RUN_STALE")
+    if h.retry_needed:
+        reasons.append("BOM_DRY_RUN_RETRY_NEEDED")
+    return reasons
+
+
 # ------------------------------------------------------------------------------- housekeeping jobs (01.7)
 # TECHNICAL DEFAULT (01.7): a housekeeping job type without a SUCCEEDED run in this window is "overdue". The
 # intended schedule is daily (docs/ops/JOB_MONITORING.md); 26 h leaves 2 h slack. Ops confirm on staging.
@@ -411,6 +517,7 @@ class OutboxSnapshot:
     imports: list[SourceImportHealth] = field(default_factory=list)
     families: dict[str, dict[str, int]] = field(default_factory=dict)
     dxf_extraction: DxfExtractionHealth | None = None
+    bom_dry_run: BomDryRunHealth | None = None
 
     def as_dict(self) -> dict[str, Any]:
         def ts(v: datetime | None) -> str | None:
@@ -435,6 +542,7 @@ class OutboxSnapshot:
             "imports": [i.as_dict() for i in self.imports],
             "event_families": {k: dict(v) for k, v in self.families.items()},
             "dxf_extraction": self.dxf_extraction.as_dict() if self.dxf_extraction is not None else None,
+            "bom_dry_run": self.bom_dry_run.as_dict() if self.bom_dry_run is not None else None,
         }
 
 
@@ -479,6 +587,8 @@ def outbox_snapshot(
     reasons.extend(import_verdict(imports))
     dxf = dxf_extraction_health(using=using, now=now)
     reasons.extend(dxf_extraction_verdict(dxf))
+    bom_dry = bom_dry_run_health(using=using, now=now)
+    reasons.extend(bom_dry_run_verdict(bom_dry))
     verdict = "critical" if dead else ("warn" if reasons else "ok")
     return OutboxSnapshot(
         checked_at=now,
@@ -499,4 +609,5 @@ def outbox_snapshot(
         imports=imports,
         families=event_families(using=using),
         dxf_extraction=dxf,
+        bom_dry_run=bom_dry,
     )
