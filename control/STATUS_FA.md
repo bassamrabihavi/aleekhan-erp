@@ -5,7 +5,7 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_04 ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان (فعال)
-- **گام جاری:** 04.1 Discovery & Contract (در حال انجام)
+- **گام جاری:** 04.1 Discovery & Contract (در ممیزی)
 - **پیشرفت:** 32/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
 - **تصمیم P0 باز (کل پروژه):** 15
@@ -121,6 +121,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-17T05:24:27+00:00` step phase=PHASE_04 step=04.1 state=IN_REVIEW commit=04a77e6
 - `2026-12-17T05:24:10+00:00` decision_added id=DEC-080 status=OPEN
 - `2026-12-17T05:24:10+00:00` decision_added id=DEC-079 status=OPEN
 - `2026-12-17T05:24:10+00:00` decision_added id=DEC-078 status=OPEN
@@ -135,4 +136,3 @@ flowchart LR
 - `2026-12-17T04:45:17+00:00` decision id=DEC-072 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) tracker/cliche import console-only; page 11 button disabled with reason
 - `2026-12-17T04:45:16+00:00` decision id=DEC-071 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (b) MFA-protected API for engineering_approver (creator != activator), no new page in the pilot
 - `2026-12-17T04:45:16+00:00` decision id=DEC-070 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) tracker product type by normalised label; shared labels unmapped, activation refused
-- `2026-12-17T04:45:16+00:00` decision id=DEC-069 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) golden run checks the 1049 valid formula codes; 12 invalid rows stay as tracker_code_invalid conflicts

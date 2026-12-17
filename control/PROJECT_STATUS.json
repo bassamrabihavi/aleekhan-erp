@@ -436,9 +436,9 @@
       "steps": {
         "04.1": {
           "name": "Discovery & Contract",
-          "state": "IN_PROGRESS",
-          "commit": null,
-          "report": null,
+          "state": "IN_REVIEW",
+          "commit": "04a77e6",
+          "report": "reports/phase-04/step-1/REPORT.md",
           "review": null,
           "rework_cycles": 0,
           "started_at": "2026-12-17T04:49:44+00:00",
@@ -4636,7 +4636,16 @@
       "kind": "decision_added",
       "id": "DEC-080",
       "status": "OPEN"
+    },
+    {
+      "at": "2026-12-17T05:24:27+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.1",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "04a77e6"
     }
   ],
-  "updated_at": "2026-12-17T05:24:10+00:00"
+  "updated_at": "2026-12-17T05:24:27+00:00"
 }
