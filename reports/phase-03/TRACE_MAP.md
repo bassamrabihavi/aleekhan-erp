@@ -20,7 +20,7 @@ Counts are copied from the cited logs; nothing is estimated. Test paths are unde
 ## Evidence sets
 - **C7** = full local CI on `e0db294` (03.7), `bash tools/ci_local.sh`, machine cloud-vm, PostgreSQL 16: `reports/phase-03/step-7/logs/`. `summary.md`: 13/13 PASS; tree ids of backend, frontend, tools, ops, docs equal `e0db294` (reviewer checked).
 - **C6** = the same on `86bce2e` (03.6): `reports/phase-03/step-6/logs/`, 13/13 PASS.
-- **C8** = full local CI on `519913d` (03.8): `reports/phase-03/step-8/logs/ci/`. Result: `13/13 stages PASS`.
+- **C8** = full local CI on `5cf5daa` (03.8; code = `519913d`): `reports/phase-03/step-8/logs/ci/`. Result: `13/13 stages PASS`.
 - **C7-shots** = `reports/phase-03/step-7/screenshots/` (179 PNG; 44 of them PHASE_03 = 11 sets × 4 widths).
 - **F5** = fidelity run on `40db586`: `reports/phase-03/step-5/fidelity/BASELINE.md`, `step-5/logs/orchestrator/fidelity.log`.
 - **Gn** = private golden runs on work-windows (counts only): `step-3/logs/orchestrator/pytest_golden_phase03.log` (also 03.4, 03.5 re-runs).
@@ -90,7 +90,7 @@ All reviewer verdicts are advisory until DEC-036 is approved.
 |---|---|---|
 | DB: migration + FK/check/index + audit/outbox + rollback | 0030–0038; round trips S2–S5, C6/C7 `05_migration.log`; rehearsal E/F (C7 `12_ops.log`); `test_phase03_step7_ops.py::test_rev0362_*` | DONE; reverses with business rows are refused by design → restore from backup (**EMPLOYER** acknowledges) |
 | API: OpenAPI compatibility, idempotency, auth, errors | `docs/api/openapi-draft.yaml` 0.10.0-draft; `test_api_phase03_contract.py::test_every_write_requires_an_idempotency_key`, `::test_every_versioned_write_requires_if_match`; C7 `06_contract.log`, `07_authz.log` | DONE |
-| UI: RTL, 4 sizes, a11y, role-sensitive, real screenshots | C7-shots; E2E axe checks, keyboard test, viewer/employee denial; F5 | DONE, except UIP-005 (page 08 @390 = 90.0%, DEC-061 exception; not re-measured since 40db586) |
+| UI: RTL, 4 sizes, a11y, role-sensitive, real screenshots | C7-shots; E2E axe checks, keyboard test, viewer/employee denial; F5 | DONE, except UIP-005 (page 08 @390 = 90.0%, DEC-061 exception; re-measured on 5cf5daa: still 90.0%; pages 10/12 @390 = 94.8% on Linux Chromium, REV-0382) |
 | ENGINE: deterministic contract, golden tests, traceability | G3; property tests; private DXF determinism | PARTIAL: see G1 |
 | SEC: RBAC/ABAC, threat analysis, redaction, secure logs, scan | `docs/security/PHASE_03_SECURITY_CHECKLIST.md`; `test_phase03_step7_privacy.py`, `test_phase03_step7_pii.py`; C7 `11_security.log`; REV-0373 redaction (519913d) | DONE (sign-off **EMPLOYER**) |
 | QA: unit / integration / E2E / race / property / migration / security + independent evidence | C6, C7, per-step reviewer re-runs (lint/type/tools, `pytest -k phase03` 522 passed / 5 skipped in 03.6, 32 new tests and roles 129/129 in 03.7) | DONE; GitHub CI on PG 17 not linked (REV-0363) |
@@ -107,7 +107,7 @@ All reviewer verdicts are advisory until DEC-036 is approved.
 | G7 | No mandatory test FAIL / unexplained SKIP | 7 skips with reasons (private golden ×5 without `ALEEKHAN_PRIVATE_DIR`, clamd, Planning golden file) | DONE, but the private golden must still run (G2) |
 | G8 | Migrations reversible or approved compensation | round trips; rehearsal E/F; refusals by design | DONE (**EMPLOYER** acknowledges) |
 | G9 | Permission matrix approved | v3.0 (DEC-062) + amendments 2026-12-08, 2026-12-15 (v3.1); v3.2 rests on DEC-073 (a) **PROVISIONAL** | PARTIAL: **EMPLOYER** confirms DEC-073 |
-| G10 | CI report linked to the commit | C7 tree ids = e0db294; C8 on 5cf5daa (code = 519913d) `tree ids match (backend, frontend, tools, ops, docs, .github = 5cf5daa)`; GitHub CI PG 17 pending (REV-0363) | PARTIAL until C8 and the GitHub link |
+| G10 | CI report linked to the commit | C7 tree ids = e0db294; C8 on 5cf5daa (code = 519913d) `tree ids match (backend, frontend, tools, ops, docs, .github = 5cf5daa)`; GitHub CI PG 17 pending (REV-0363) | PARTIAL until the GitHub PG 17 link (C8 done) |
 | G11 | Real, non-demo UI | every page on the real API; later-phase blocks «در دست ساخت» without numbers; synthetic data labelled | DONE |
 | G12 | Whole scope traceable | this file | DONE |
 | G13 | Employer and auditor acceptance; checklist signed | sign-off rows blank on purpose | **EMPLOYER** |

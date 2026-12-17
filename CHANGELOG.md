@@ -669,5 +669,6 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   re-redacted.
 - ERD section 8.1: rows for migrations 0035-0038 (from the migration docstrings).
 - Phase report, Trace Map, Gate packet, UAT how-to (`reports/phase-03/`).
+- `d04983b`: fidelity re-measure on `5cf5daa` (`reports/phase-03/step-8/fidelity/`; page 08 @390 90.0%, pages 10/12 @390 94.8% on Linux Chromium); PHASE_00 `e2e/system-status.spec.ts` request-id race fixed (GitHub CI flake).
 - Step commits: 03.1 `82d991b`, 03.2 `ab40ec3`, 03.3 `24746aa`, 03.4 `a93ae95`, 03.5 `40db586`, 03.6 `86bce2e`,
   03.7 `e0db294`, 03.8 `519913d`.

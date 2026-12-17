@@ -1,4 +1,4 @@
-# PHASE_02 UI fidelity baseline (DEC-061)
+# PHASE_02 + PHASE_03 UI fidelity re-measure (DEC-061), PHASE_03 step 03.8
 
 Measured by `frontend/e2e/fidelity/fidelity.spec.ts` (method: `frontend/e2e/fidelity/README.md`).
 Commit `5cf5daa9fbb1` · 2026-12-17 · browser channel chromium · threshold 95.0% at every width.

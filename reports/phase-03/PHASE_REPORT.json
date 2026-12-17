@@ -105,7 +105,7 @@
  "risks": [
   "Gate preconditions: REV-0361 private golden on Aio-Prog; REV-0363 GitHub CI PG 17; REV-0364 merge PR 1 and reconcile Aio-Prog after e9479bd",
   "G1 partial: no engineering-approved expected DXF candidate list",
-  "UIP-005 page 08 @390 not re-measured since 40db586",
+  "re-measured on 5cf5daa (Linux Chromium): page 08 @390 still 90.0% (UIP-005, DEC-061 exception); pages 10 and 12 @390 = 94.8% (structure sub-score only; were 95.9%/95.4% on Edge at 40db586; code unchanged) — Gate precondition REV-0382: official re-measure in Edge on Aio-Prog or employer exception",
   "REV-0322 status inconsistent between DECISION_LOG (answered) and reviews (open)",
   "DEC-071 (b): the API docs page named in API_RUNTIME is not served",
   "carried to staging: OS-level DXF parse sandbox, scheduler, break-glass, TLS/CSP/encrypted backups, artifact signing, RPO/RTO",

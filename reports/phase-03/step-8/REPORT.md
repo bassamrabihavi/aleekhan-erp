@@ -72,7 +72,7 @@ Employer items at the Gate (`GATE_PACKET_FA.md` §4):
 - checklist signature (employer + auditor);
 - REV-0364 merge PR 1 and reconcile Aio-Prog after `e9479bd` before the tag; REV-0363 GitHub CI on PG 17;
 - G1: engineering confirms the DXF candidate counts (4 / 92 / 24) or supplies an expected list;
-- rollback boundary; UIP-005 not re-measured since 40db586; REV-0322 (answered in DECISION_LOG 2026-12-08, still listed open by reviews).
+- rollback boundary; re-measured on 5cf5daa (Linux Chromium): page 08 @390 still 90.0% (UIP-005, DEC-061 exception); pages 10 and 12 @390 = 94.8% (structure sub-score only; were 95.9%/95.4% on Edge at 40db586; code unchanged) — Gate precondition REV-0382: official re-measure in Edge on Aio-Prog or employer exception; REV-0322 (answered in DECISION_LOG 2026-12-08, still listed open by reviews).
 
 Found while writing the reports (not fixed here):
 - `docs/api/API_RUNTIME.md` says the admin runs the DEC-071 rule operations "from the API docs page"; no such page is served.
@@ -85,3 +85,7 @@ PASS requested, against R01–R14.
 
 ## 10. Next step
 **STOP:** the employer's Gate decision for PHASE_03, after the preconditions REV-0361, REV-0363, REV-0364.
+
+## Addendum (d04983b, after the first draft)
+- Fidelity re-measure on `5cf5daa` (cloud-vm, Linux Chromium 158): `step-8/fidelity/BASELINE.md`. Page 08 @390 90.0% (UIP-005); pages 10 and 12 @390 94.8% (structure sub-score only) — REV-0382, Gate precondition: official re-measure in Edge on Aio-Prog or employer exception.
+- `frontend/e2e/system-status.spec.ts` (PHASE_00 test only): the readiness request-id assertion raced with a second readiness call (GitHub run 49935828906 on `5cf5daa`, 1 failed); now the shown id must be one of the real request ids. Re-run by the 03.8 reviewer: E2E 40 + 1 passed.

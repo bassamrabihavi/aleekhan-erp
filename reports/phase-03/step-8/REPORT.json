@@ -16,7 +16,8 @@
   "docs/security/PHASE_03_SECURITY_CHECKLIST.md (evidence paths)",
   "tools/ci_local.sh (redact stage sub-folder files); re-redacted reports/phase-03/step-6 and step-7 rollback logs",
   "docs/db/ERD.md section 8.1 (0035-0038), CHANGELOG.md PHASE_03",
-  "reports/phase-03/PHASE_REPORT.md, PHASE_REPORT.json, TRACE_MAP.md, GATE_PACKET_FA.md, UAT_HOWTO_FA.md"
+  "reports/phase-03/PHASE_REPORT.md, PHASE_REPORT.json, TRACE_MAP.md, GATE_PACKET_FA.md, UAT_HOWTO_FA.md",
+  "d04983b fidelity re-measure (step-8/fidelity) + PHASE_00 system-status E2E request-id race fix (GitHub CI flake)"
  ],
  "migrations": [],
  "test_evidence": [
@@ -79,7 +80,7 @@
  "risks": [
   "Gate preconditions open: REV-0361 private golden on Aio-Prog, REV-0363 GitHub CI PG 17 link, REV-0364 merge PR 1 + reconcile Aio-Prog after e9479bd",
   "Gate G1 partial: no engineering-approved expected DXF candidate list for the private samples (counts 4 / 92 / 24)",
-  "UIP-005 page 08 @390 = 90.0% (DEC-061 exception) not re-measured since 40db586",
+  "re-measured on 5cf5daa (Linux Chromium): page 08 @390 still 90.0% (UIP-005, DEC-061 exception); pages 10 and 12 @390 = 94.8% (structure sub-score only; were 95.9%/95.4% on Edge at 40db586; code unchanged) — Gate precondition REV-0382: official re-measure in Edge on Aio-Prog or employer exception",
   "REV-0322: DECISION_LOG has the employer answer of 2026-12-08, reviews still list it open",
   "API_RUNTIME refers to an API docs page for DEC-071 operations that is not served",
   "evidence on cloud-vm: PostgreSQL 16 and a substitute Chromium build"
