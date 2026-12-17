@@ -1021,6 +1021,68 @@ _PHASE04: tuple[EventSpec, ...] = (
         "issued production sheet superseded by a newer issue of the same serial",
         {"id": U, "sheet_no": REF, "status": CODE},
     ),
+    # PHASE_04 / 04.4: reference data and DRAFT edits behind the routed operations (phase04_reference.py)
+    *(
+        _spec(
+            f"engineering.material_role.{v}",
+            ENG,
+            "engineering.material_role",
+            f"BOM material role {v} (reference list, DEC-031 (a))",
+            {"code": CODE, "status": CODE},
+        )
+        for v in ("created", "changed")
+    ),
+    *(
+        _spec(
+            f"engineering.bom_attribute.{v}",
+            ENG,
+            "engineering.bom_attribute",
+            f"colour / finish / print list value {v} (DEC-031 (a) controlled lists)",
+            {"id": U, "kind": CODE, "status": CODE},
+        )
+        for v in ("created", "changed")
+    ),
+    _spec(
+        "engineering.resource_class.changed",
+        ENG,
+        "engineering.resource_class",
+        "OPC resource class label / status changed",
+        {"id": U, "kind": CODE, "status": CODE},
+    ),
+    *(
+        _spec(
+            f"engineering.operation_template.{v}",
+            ENG,
+            "engineering.operation_template",
+            f"reference-route operation template revision {v} (never approved generically, DEC-010 (a))",
+            {"id": U, "revision_no": N, "status": CODE},
+        )
+        for v in ("created", "changed")
+    ),
+    *(
+        _spec(
+            f"engineering.waste_rule.{v}",
+            ENG,
+            "engineering.waste_rule",
+            f"waste-rule revision {v} (approval closed under DEC-031 (a))",
+            {"id": U, "revision_no": N, "status": CODE},
+        )
+        for v in ("created", "submitted")
+    ),
+    _spec(
+        "engineering.bom_import.staged",
+        ENG,
+        "engineering.bom_import",
+        "legacy BOM workbook staged (file + hash only; nothing read before the DEC-031 column map)",
+        {"id": U, "state": CODE, "source_sha256": SHA},
+    ),
+    _spec(
+        "engineering.time_study.changed",
+        ENG,
+        "engineering.time_study",
+        "time study purpose / method / observer list changed (no operator identity, DEC-080)",
+        {"id": U, "study_no": REF, "status": CODE},
+    ),
 )
 
 

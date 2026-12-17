@@ -6,8 +6,12 @@ and the engineering projection of tool copies (PHASE_03 / 03.4) over the 03.3 en
   ready (supply officer - never a receipt, SUP-03), physical receipt (toolroom keeper only, ENG-05 / DEC-064),
   fit (engineering). The receipt, movement and inspection use the HTTP ``Idempotency-Key`` as the engine's
   key (no double count, REV-0323).
-* ``releaseTechnicalPackage`` always answers 409 ``RULE_NOT_APPROVED`` / ``PACKAGE_RELEASE_BLOCKED`` with
-  ``message_fa`` «در دست ساخت — فاز ۴» (DEC-063 REJECTED a tooling-only release).
+* ``releaseTechnicalPackage`` (04.4) runs the PHASE_04 release rule set (DEC-075 (a), N-2:
+  ``engineering.release.release_technical_package``): an APPROVED package with APPROVED BOM / OPC revisions
+  and no
+  proposed time or consumption, releaser != package maker; otherwise 409 ``RELEASE_HAS_PROBLEMS`` listing
+  every
+  problem. The PHASE_03 lock (``PACKAGE_RELEASE_BLOCKED``, DEC-063) is no longer served.
 * "At risk" (page 10 KPI / filter, ECR impact) is not decided (DEC-067 OPEN): the filter answers 409
   ``AT_RISK_NOT_DECIDED`` and read models carry the explicit marker, never a number.
 * Movements and inspections lock the copy and check its ``If-Match`` inside the write transaction before the
@@ -26,7 +30,7 @@ from platform_core.authz.policy import Caller
 from platform_core.engine.context import db_now
 from platform_core.engine.idempotency import StoredResponse
 from platform_core.engine.uow import UnitOfWork
-from platform_core.engineering import changes, fabrication, packages
+from platform_core.engineering import changes, fabrication, packages, release
 from platform_core.engineering.models import (
     FABRICATION_CLOSED,
     EcrStatus,
@@ -287,8 +291,8 @@ def package_action(verb: str) -> type[Phase03View]:
                 pk = technical_package_id
                 if verb == "submit":
                     packages.submit_package(caller, pk, expected_version=expected, request_id=rid)
-                elif verb == "release":
-                    packages.release_package(caller, pk, expected_version=expected, request_id=rid)
+                elif verb == "release":  # 04.4: the DEC-075 release rule set (N-2), no longer locked
+                    release.release_technical_package(caller, pk, expected_version=expected, request_id=rid)
                 else:
                     packages.decide_package(
                         caller,

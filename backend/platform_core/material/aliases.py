@@ -168,11 +168,18 @@ def _write(uow: Any, verb: str, event: str, a: MaterialAlias, **kw: Any) -> None
 
 
 def propose_alias(
-    caller: Caller, *, alias_text: str, material_id: uuid.UUID, request_id: uuid.UUID | None = None
+    caller: Caller,
+    *,
+    alias_text: str,
+    material_id: uuid.UUID,
+    reason: str = "",
+    request_id: uuid.UUID | None = None,
 ) -> MaterialAlias:
     """Propose ``alias_text`` (kept exactly as written) as a name of ``material_id``. The same open proposal
-    or the same approved meaning is returned unchanged (idempotent)."""
+    or the same approved meaning is returned unchanged (idempotent). ``reason`` (04.4: why the proposer thinks
+    the texts mean the same material) goes to the audit trail only."""
     authorize(caller, PROPOSE)
+    why = text(reason, field="reason", max_len=1000)
     if not isinstance(alias_text, str) or not alias_text.strip() or len(alias_text) > 200:
         refuse(R4.REQUIRED, field="alias_text")
     key = fold(alias_text)
@@ -202,7 +209,7 @@ def propose_alias(
             updated_by_id=caller.user_id,
         )
         a.refresh_from_db()
-        _write(uow, "propose", "proposed", a)
+        _write(uow, "propose", "proposed", a, reason=why)
     return a
 
 

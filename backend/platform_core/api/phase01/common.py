@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
 import re
 import uuid
 from collections.abc import Callable, Iterable, Mapping
@@ -134,7 +135,7 @@ def opt_text(value: str) -> str | None:
 @dataclass(frozen=True)
 class F:
     """One request field. ``kind``: str | uuid | ts | date | bool | int | strlist | obj (nested spec) |
-    objlist (list of a nested spec; 02.4)."""
+    objlist (list of a nested spec; 02.4) | map (a free, bounded JSON object; 04.4)."""
 
     kind: str
     required: bool = False
@@ -152,6 +153,8 @@ class F:
     min_items: int = 0
 
 
+MAP_MAX_KEYS: Final = 50
+MAP_MAX_BYTES: Final = 10_000
 REASON: Final = F("str", required=True, min_len=3, max_len=500)
 NAME_FA: Final = F("str", min_len=1, max_len=200)
 KEY: Final = F("str", pattern=SYSTEM_KEY_PATTERN)
@@ -428,6 +431,11 @@ def _check(spec: F, raw: Any, path: str, errors: list[FieldError]) -> Any:
     if kind == "obj":
         assert spec.nested is not None
         return _object(BODIES[spec.nested], raw, path, errors)
+    if kind == "map":  # 04.4: a free JSON object of the method sheet (bounded; the engine stores it as typed)
+        if not isinstance(raw, dict) or len(raw) > MAP_MAX_KEYS or len(json.dumps(raw)) > MAP_MAX_BYTES:
+            errors.append(FieldError(path, "INVALID_TYPE"))
+            return None
+        return raw
     raise AssertionError(f"unknown field kind {kind}")  # pragma: no cover - specs are static
 
 

@@ -23,6 +23,7 @@ from django.db.models.functions import Now
 from django.test import Client, override_settings
 from ezdxf.filemanagement import new as new_dxf
 
+from platform_core.api.phase03.serializers import RELEASE_RULE_SET_FA
 from platform_core.devtools import phase03_factories as f3
 from platform_core.devtools.engine_fixtures import caller as engine_caller
 from platform_core.devtools.engine_fixtures import give_role, person
@@ -43,7 +44,6 @@ from platform_core.engineering.models import (
     DxfArtifact,
     ToolLocationProjection,
 )
-from platform_core.engineering.refusals import PHASE_04_LOCK_FA
 from platform_core.identity.models import User
 from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.toolroom.models import ToolInstance, ToolMovement, ToolReceipt
@@ -1099,7 +1099,7 @@ def test_cliche_conflict_keep_as_separate_and_customer_artwork_is_commercial_onl
 
 
 # ===================================================================== packages (DEC-063) + change (DEC-067)
-def test_package_release_is_locked_and_change_impact_marks_at_risk_undecided() -> None:
+def test_package_release_runs_the_release_rules_and_change_impact_marks_at_risk_undecided() -> None:
     t = Team()
     _s, sr = chain()
     art = f3.dxf_artifact(t.engo, purpose="PATTERN", style_revision=sr)
@@ -1110,11 +1110,12 @@ def test_package_release_is_locked_and_change_impact_marks_at_risk_undecided() -
     )
     L = f"{E}/technical-packages"
     pkg = ok(call(t.c["engo"], "post", L, {"style_revision_id": str(sr.pk)}, **idem()), L, status=201)
+    # 04.4: the release follows the DEC-075 release rule set (the PHASE_03 lock is gone)
     assert pkg["release_lock"] == {
-        "locked": True,
-        "reason": "PACKAGE_RELEASE_BLOCKED",
-        "decision_id": "DEC-063",
-        "message_fa": PHASE_04_LOCK_FA,
+        "locked": False,
+        "reason": "RELEASE_RULE_SET",
+        "decision_id": "DEC-075",
+        "message_fa": RELEASE_RULE_SET_FA,
     }
     assert {i["availability"] for i in pkg["items"]} == {"NOT_AVAILABLE_IN_PHASE_03"}
     ids = {"technical_package_id": pkg["technical_package_id"]}
@@ -1155,15 +1156,16 @@ def test_package_release_is_locked_and_change_impact_marks_at_risk_undecided() -
         403,
         "ACCESS_DENIED",
     )
+    # 04.4: no APPROVED BOM / OPC revision yet -> the release rule set refuses and lists the problems
     lock = refused(
         call(t.c["enga"], "post", Rl, {}, ids=ids, **if_match(pkg["row_version"])),
         Rl,
         "post",
         409,
-        "RULE_NOT_APPROVED",
-        "PACKAGE_RELEASE_BLOCKED",
+        "STATE_TRANSITION_NOT_ALLOWED",
+        "RELEASE_HAS_PROBLEMS",
     )
-    assert lock["decision_id"] == "DEC-063" and lock["errors"][0]["message_fa"] == PHASE_04_LOCK_FA
+    assert {"NO_APPROVED_BOM", "NO_APPROVED_OPC"} <= {e["code"] for e in lock["errors"]}
     # ECR on the packaged die revision: counted impact, at-risk is a DEC-067 marker (never a number)
     C = f"{E}/change-requests"
     ecr = ok(

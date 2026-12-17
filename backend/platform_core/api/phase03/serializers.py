@@ -47,7 +47,6 @@ from platform_core.engineering.models import (
     ToolLocationProjection,
     TrackerLinkStatus,
 )
-from platform_core.engineering.refusals import PHASE_04_LOCK_FA
 from platform_core.supply.models import FabricationFollowUp, SupplierPromise
 from platform_core.toolroom.models import ToolInstance, ToolMovement, ToolReceipt, ToolroomLocation
 
@@ -69,11 +68,13 @@ FABRICATION_UNAVAILABLE: Final = [
     {"section": "rahkaran_reconciliation", "phase": "PHASE_06"},
     {"section": "supplier_master", "phase": "PHASE_06"},
 ]
+RELEASE_RULE_SET_FA: Final = "آزادسازی با کنترل‌های BOM/OPC/زمان"
+# 04.4: the release follows the DEC-075 release rule set (no PHASE_04 lock any more; contract 0.12.0)
 PACKAGE_RELEASE_LOCK: Final = {
-    "locked": True,
-    "reason": "PACKAGE_RELEASE_BLOCKED",
-    "decision_id": "DEC-063",
-    "message_fa": PHASE_04_LOCK_FA,
+    "locked": False,
+    "reason": "RELEASE_RULE_SET",
+    "decision_id": "DEC-075",
+    "message_fa": RELEASE_RULE_SET_FA,
 }
 FABRICATION_STAGE: Final = {
     "NEED_DRAFT": 1,

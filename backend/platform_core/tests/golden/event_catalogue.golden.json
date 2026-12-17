@@ -1,5 +1,5 @@
 {
- "_note": "Golden event catalogue (PHASE_01 / 01.6). Generated from platform_core/engine/events.py and reviewed: every outbox event type of PHASE_00 + PHASE_01 (+ PHASE_02 / 02.2: identity.serial.allocated; + PHASE_02 / 02.3: the identity.* / commercial.* engine events; + 02.4: planning rejection, external references; + 02.6: batch applied / apply failed, product class imported, legacy codes registered) with producer module, aggregate type, sensitivity (S1: ids, status codes, counts only), current and accepted schema versions and the JSON Schema of each payload version. A change of this file is a contract change (new version + reviewed commit). 02.8 Gate follow-up: commercial.change_request.expired (DEC-059 amendment 2026-11-17). PHASE_03 / 03.3: the engineering.* / supply.* / toolroom.* / commercial.cliche_artwork.* domain-engine events (DEC-007/008/009/029/062/063/064). PHASE_03 / 03.6: engineering.extraction_run.requeued (DEC-073 PROVISIONAL). PHASE_04 / 04.3: the material.* / engineering.bom_revision.* / opc_revision.* / time_* / package.released|superseded / production_sheet.* domain-engine events (DEC-010/011/031/074-080 PROVISIONAL). Human-readable copy: docs/integration/EVENT_CATALOGUE.md.",
+ "_note": "Golden event catalogue (PHASE_01 / 01.6). Generated from platform_core/engine/events.py and reviewed: every outbox event type of PHASE_00 + PHASE_01 (+ PHASE_02 / 02.2: identity.serial.allocated; + PHASE_02 / 02.3: the identity.* / commercial.* engine events; + 02.4: planning rejection, external references; + 02.6: batch applied / apply failed, product class imported, legacy codes registered) with producer module, aggregate type, sensitivity (S1: ids, status codes, counts only), current and accepted schema versions and the JSON Schema of each payload version. A change of this file is a contract change (new version + reviewed commit). 02.8 Gate follow-up: commercial.change_request.expired (DEC-059 amendment 2026-11-17). PHASE_03 / 03.3: the engineering.* / supply.* / toolroom.* / commercial.cliche_artwork.* domain-engine events (DEC-007/008/009/029/062/063/064). PHASE_03 / 03.6: engineering.extraction_run.requeued (DEC-073 PROVISIONAL). PHASE_04 / 04.3: the material.* / engineering.bom_revision.* / opc_revision.* / time_* / package.released|superseded / production_sheet.* domain-engine events (DEC-010/011/031/074-080 PROVISIONAL). PHASE_04 / 04.4: engineering.material_role.* / bom_attribute.* / resource_class.changed / operation_template.* / waste_rule.* / bom_import.staged / time_study.changed (reference data and DRAFT edits behind the routed operations). Human-readable copy: docs/integration/EVENT_CATALOGUE.md.",
  "source_system": "aleekhan-erp",
  "schema_migration_head": "platform_core.0043_phase04_engine_guards",
  "catalogue": {
@@ -701,6 +701,114 @@
       "version": {
        "type": "integer",
        "minimum": 0
+      }
+     }
+    }
+   }
+  },
+  "engineering.bom_attribute.changed": {
+   "event_type": "engineering.bom_attribute.changed",
+   "producer": "platform_core.engineering",
+   "aggregate_type": "engineering.bom_attribute",
+   "description": "colour / finish / print list value changed (DEC-031 (a) controlled lists)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "engineering.bom_attribute.created": {
+   "event_type": "engineering.bom_attribute.created",
+   "producer": "platform_core.engineering",
+   "aggregate_type": "engineering.bom_attribute",
+   "description": "colour / finish / print list value created (DEC-031 (a) controlled lists)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "engineering.bom_import.staged": {
+   "event_type": "engineering.bom_import.staged",
+   "producer": "platform_core.engineering",
+   "aggregate_type": "engineering.bom_import",
+   "description": "legacy BOM workbook staged (file + hash only; nothing read before the DEC-031 column map)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "source_sha256",
+      "state"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "source_sha256": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{64}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
       }
      }
     }
@@ -3173,6 +3281,68 @@
     }
    }
   },
+  "engineering.material_role.changed": {
+   "event_type": "engineering.material_role.changed",
+   "producer": "platform_core.engineering",
+   "aggregate_type": "engineering.material_role",
+   "description": "BOM material role changed (reference list, DEC-031 (a))",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "code",
+      "status"
+     ],
+     "properties": {
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "engineering.material_role.created": {
+   "event_type": "engineering.material_role.created",
+   "producer": "platform_core.engineering",
+   "aggregate_type": "engineering.material_role",
+   "description": "BOM material role created (reference list, DEC-031 (a))",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "code",
+      "status"
+     ],
+     "properties": {
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
   "engineering.opc_revision.approved": {
    "event_type": "engineering.opc_revision.approved",
    "producer": "platform_core.engineering",
@@ -3416,6 +3586,78 @@
       "opc_no": {
        "type": "string",
        "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+      },
+      "revision_no": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "engineering.operation_template.changed": {
+   "event_type": "engineering.operation_template.changed",
+   "producer": "platform_core.engineering",
+   "aggregate_type": "engineering.operation_template",
+   "description": "reference-route operation template revision changed (never approved generically, DEC-010 (a))",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "revision_no",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "revision_no": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "engineering.operation_template.created": {
+   "event_type": "engineering.operation_template.created",
+   "producer": "platform_core.engineering",
+   "aggregate_type": "engineering.operation_template",
+   "description": "reference-route operation template revision created (never approved generically, DEC-010 (a))",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "revision_no",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
       },
       "revision_no": {
        "type": "integer",
@@ -3800,6 +4042,42 @@
       "sheet_no": {
        "type": "string",
        "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "engineering.resource_class.changed": {
+   "event_type": "engineering.resource_class.changed",
+   "producer": "platform_core.engineering",
+   "aggregate_type": "engineering.resource_class",
+   "description": "OPC resource class label / status changed",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
       },
       "status": {
        "type": "string",
@@ -4814,6 +5092,42 @@
     }
    }
   },
+  "engineering.time_study.changed": {
+   "event_type": "engineering.time_study.changed",
+   "producer": "platform_core.engineering",
+   "aggregate_type": "engineering.time_study",
+   "description": "time study purpose / method / observer list changed (no operator identity, DEC-080)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "status",
+      "study_no"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "study_no": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+      }
+     }
+    }
+   }
+  },
   "engineering.time_study.closed": {
    "event_type": "engineering.time_study.closed",
    "producer": "platform_core.engineering",
@@ -5319,6 +5633,78 @@
        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
       },
       "tool_kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "engineering.waste_rule.created": {
+   "event_type": "engineering.waste_rule.created",
+   "producer": "platform_core.engineering",
+   "aggregate_type": "engineering.waste_rule",
+   "description": "waste-rule revision created (approval closed under DEC-031 (a))",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "revision_no",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "revision_no": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "engineering.waste_rule.submitted": {
+   "event_type": "engineering.waste_rule.submitted",
+   "producer": "platform_core.engineering",
+   "aggregate_type": "engineering.waste_rule",
+   "description": "waste-rule revision submitted (approval closed under DEC-031 (a))",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "revision_no",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "revision_no": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "status": {
        "type": "string",
        "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
       }

@@ -441,3 +441,6 @@ Asked 2026-12-17 05:24–05:30 UTC (packet `control/decisions/DEC-010_PACKET.md`
 
 ## 2026-12-17 10:56 UTC — employer confirms PHASE_04 decisions
 Employer answered «بله» to the coordinator's summary of the PHASE_04 decisions. DEC-010, DEC-011, DEC-031, DEC-074, DEC-075, DEC-076, DEC-077, DEC-078, DEC-079, DEC-080 move from PROVISIONAL (DEC-068 default, 07:28 UTC) to APPROVED with the recommended options of control/decisions/DEC-010_PACKET.md. No code change: the approved options themselves keep standard approval/publication closed until the DEC-011 method sheet is signed, keep generic templates and waste-rule approval closed (DEC-010 (a), DEC-031 (a)), and keep BOM/DXF reconciliation out of release until golden samples exist (DEC-077).
+
+## 2026-12-17 15:32 UTC — DEC-081 PROVISIONAL (DEC-068 default)
+Question (card 13:31 UTC): may an observation be excluded from a time study after the study is CLOSED? No answer in 2 h. Recommended option applied: no — exclusion requests / decisions after CLOSED are refused (`STUDY_CLOSED`); a correction needs a new study or standard revision. Implemented in 04.3 (`time_study.py`), reversible. Employer answer wins.

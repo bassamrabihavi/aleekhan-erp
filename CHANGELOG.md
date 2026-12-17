@@ -747,3 +747,26 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - Docs: `docs/engine/ERROR_CODES.md` (PHASE_04 reasons), `docs/db/ERD.md` §9.1, `PERMISSION_MATRIX_DRAFT.md` §12
   status; `backend/scripts/db_roundtrip.sh` rollback-to-0041 check.
 
+### 04.4 Backend / API (commit SHAs added by the orchestrator)
+- Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR`. Contract `0.12.0-draft` (`CONTRACT_VERSION`): the 100
+  PHASE_04 operations (79 paths) are implemented and routed (`platform_core/api/phase04/`: material, BOM, OPC, time,
+  sheet views; `bodies.py` generated from the contract; read models in `serializers.py`), with permission per action
+  (matrix v4.0), fresh MFA, GLOBAL record scope, ETag / If-Match, Idempotency-Key replay, cursor pagination, request
+  id, throttling and problem+json as in 03.4 (`docs/api/API_RUNTIME.md` §19).
+- Decisions applied: DEC-077 (reconciliation = comparator report, outside release), DEC-079 (sheet issue for a
+  RELEASED package only), DEC-075 (`releaseTechnicalPackage` routed to `release.release_technical_package`;
+  `PACKAGE_RELEASE_BLOCKED` refusal and the DEC-063 lock text removed from the API). Closed by the approved options
+  (409 `RULE_NOT_APPROVED` + engine reason): `approveTimePolicy`, `approveTimeStandard`, `publishTimeStandard`
+  (DEC-011), `approveOperationTemplate` (DEC-010 (a)), `approveWasteRule`, `applyBomImport` (DEC-031 (a)).
+- Engine additions for the routed reference / draft-edit operations: `engineering/phase04_reference.py`
+  (material roles, BOM attribute values, resource class edits, operation templates, waste rule drafts, BOM import
+  staging, DRAFT edits, time study edits) and `engineering/phase04_read.py`; 11 new event types (237 catalogued;
+  golden + `docs/integration/EVENT_CATALOGUE.md` regenerated). `time_standards` closes approval / publication until
+  the DEC-011 method sheet is signed (`TIME_METHOD_NOT_APPROVED`).
+- Contract changes: planned markers removed; `x-aleekhan-closed-by` on the six closed operations;
+  `implemented_phase04` + `phase04_refusal_reasons` conventions; schemas aligned with the engine (reconciliation,
+  production sheet, time study evaluation, observations, OPC operation children); `PackageReleaseLock` reason
+  `RELEASE_RULE_SET`. No migration.
+- Tests: `test_api_phase04_contract.py` (replaces `test_api_contract_planned_phase04.py`), `test_api_phase04_flows.py`,
+  release flow in `test_api_phase03_flows.py`, `test_api_phase03_contract.py` / `test_api_phase02_contract.py`
+  (version, `ts` / `map` body kinds), engine event test for the 04.4 services in `test_phase04_engine_services.py`.

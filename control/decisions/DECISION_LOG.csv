@@ -108,3 +108,5 @@ DEC-077,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (w
 DEC-078,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (was PROVISIONAL DEC-068)
 DEC-079,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (was PROVISIONAL DEC-068)
 DEC-080,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (was PROVISIONAL DEC-068)
+DEC-081,PROVISIONAL,DEC-068 default,2026-12-17,"Asked by card 2026-12-17 13:31 UTC, no answer by 15:31 UTC; recommended option applied: exclusion request/decision refused after CLOSED (STUDY_CLOSED). Reversible; employer answer wins."
+DEC-081,PROVISIONAL,DEC-068 default,2026-12-17T15:32Z,exclusions refused after study CLOSED (recommended option; card unanswered 2h)

@@ -18,7 +18,9 @@
 
 ## منتظر تصمیم شما (افق فعلی)
 
-تصمیم بازی در افق فعلی نیست.
+| شناسه | اولویت | موضوع | مالک | وضعیت |
+|---|---|---|---|---|
+| DEC-081 | P2 | ممنوع بودن درخواست/تصمیم حذف اندازه‌گیری پس از بسته شدن مطالعه زمان (REV-0422) | کارفرما | PROVISIONAL |
 
 ## گراف وابستگی فازها
 
@@ -110,6 +112,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-17T15:32:18+00:00` decision id=DEC-081 status=PROVISIONAL by=DEC-068 default note=Asked by card 2026-12-17 13:31 UTC, no answer by 15:31 UTC; recommended option applied: exclusion request/decision refused after CLOSED (STUDY_CLOSED). Reversible; employer answer wins.
+- `2026-12-17T15:32:18+00:00` decision_added id=DEC-081 status=OPEN
 - `2026-12-17T12:56:45+00:00` step phase=PHASE_04 step=04.3 state=IN_PROGRESS
 - `2026-12-17T12:56:45+00:00` step phase=PHASE_04 step=04.2 state=PASS
 - `2026-12-17T12:24:21+00:00` step phase=PHASE_04 step=04.2 state=IN_REVIEW commit=538826f
@@ -123,5 +127,3 @@ flowchart LR
 - `2026-12-17T11:40:07+00:00` decision id=DEC-031 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
 - `2026-12-17T11:40:07+00:00` decision id=DEC-011 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
 - `2026-12-17T11:40:07+00:00` decision id=DEC-010 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
-- `2026-12-17T07:28:05+00:00` decision id=DEC-080 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-17 05:30 UTC, no answer by 07:30 UTC): (b) no operator identity stored in time observations (count only) until HR rules exist
-- `2026-12-17T07:28:05+00:00` decision id=DEC-079 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-17 05:30 UTC, no answer by 07:30 UTC): (a) PRD.Form/listGH read-only, generated from serial snapshot + released package, issued by planning as immutable snapshot + PDF; no per-serial edits; print parity in UAT

@@ -2,9 +2,9 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API
-  version: 0.11.0-draft
+  version: 0.12.0-draft
   summary: PHASE_00 + PHASE_01 platform contract + PHASE_02 identity/commercial + PHASE_03 engineering/supply/toolroom
-    operations (all implemented; 03.4) + PHASE_04 materials/BOM/OPC/time/production-sheet operations (planned; 04.4).
+    operations (all implemented; 03.4) + PHASE_04 materials/BOM/OPC/time/production-sheet operations (all implemented; 04.4).
   description: |
     Status: DRAFT (PHASE_00 / 00.1 Discovery & Contract, implemented in 00.4). Not approved. This hand-written
     document is the contract (contract-first): the backend is tested against it (route parity, security
@@ -214,6 +214,25 @@ info:
     `x-aleekhan-conventions.planned_phase04.refusal_reasons` under existing top-level codes; `ErrorCode` is unchanged.
     No implemented operation changes; `releaseTechnicalPackage` stays refused (release rule set N-2). Rules pinned by
     `backend/platform_core/tests/test_api_contract_planned_phase04.py`.
+
+    0.12.0-draft (PHASE_04 / 04.4 Backend/API): every PHASE_04 operation is IMPLEMENTED and routed (100 operations;
+    the `x-aleekhan-status: planned` / `x-aleekhan-step` markers are removed). Permissions = matrix v4.0 (DEC-074,
+    migration 0042); decisions DEC-010 / DEC-011 / DEC-031 / DEC-074..DEC-080 APPROVED 2026-12-17. Operations the
+    approved option keeps closed carry `x-aleekhan-closed-by` and always answer 409 RULE_NOT_APPROVED with the engine
+    reason: `approveTimePolicy`, `approveTimeStandard`, `publishTimeStandard` (TIME_METHOD_NOT_APPROVED, DEC-011 (a):
+    method sheet not signed), `approveOperationTemplate` (TEMPLATE_APPROVAL_CLOSED, DEC-010 (a)), `approveWasteRule`
+    (WASTE_RULE_NOT_APPROVED) and `applyBomImport` (BOM_IMPORT_MAPPING_NOT_APPROVED, DEC-031 (a)). `approveOpcRevision`
+    is open (DEC-010 (a): routes approved per style revision). `getBomDxfReconciliation` is the DEC-077 comparator
+    report (outside release); `issueProductionSheet` needs a RELEASED package (DEC-079). `releaseTechnicalPackage`
+    (03.4) now runs the release rule set (DEC-075, N-2) instead of the PACKAGE_RELEASE_BLOCKED refusal;
+    `PackageReleaseLock` gains `locked: false` / `RELEASE_RULE_SET`. The planned PHASE_04 shapes were reshaped to the
+    04.3 engine before being served (no client existed): nested time-study resource configuration
+    (`TimeStudyResourceConfig`), observation kinds of the engine, derived `elapsed_seconds`, correction values
+    (`TimeObservationCorrectedValues`), evaluation statistics in minutes, sheet header / rows / aggregate as stored by
+    the engine, `form_code` in the sheet requests, `parallel_levels`, operation dependencies / requirements, the
+    approve / publish request bodies of a standard. Refusal reasons: `x-aleekhan-conventions.phase04_refusal_reasons`
+    (= the engine catalogue); `ErrorCode` unchanged. Rules pinned by
+    `backend/platform_core/tests/test_api_phase04_contract.py`.
 
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
@@ -12775,22 +12794,26 @@ paths:
       tags:
       - engineering
       operationId: releaseTechnicalPackage
-      summary: Release a package (locked until PHASE_04)
+      summary: Release an APPROVED package (release rule set, DEC-075)
       description: 'Requires permission `engineering.package.release` (deny by default; matrix v3.0, DEC-062 APPROVED - docs/security/PERMISSION_MATRIX_DRAFT.md
         section 9; record scope GLOBAL, otherwise 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the
         row version (ETag) of the resource. Audit + outbox in the same transaction (engine use case).
 
 
-        Always 409 RULE_NOT_APPROVED with errors[0].code `PACKAGE_RELEASE_BLOCKED`, decision DEC-063 and message_fa «در دست
-        ساخت — فاز ۴»: BOM / OPC revisions are PHASE_04 and DEC-063 REJECTED a tooling-only release.
+        04.4: runs the release rule set (DEC-075 (a), proposal N-2): an APPROVED package of a style revision with an
+        APPROVED BOM and an APPROVED OPC revision and no proposed time or consumption; the releaser is not the package
+        maker (APPROVER_IS_MAKER). Otherwise 409 STATE_TRANSITION_NOT_ALLOWED `RELEASE_HAS_PROBLEMS` with every problem
+        in errors[] (e.g. NO_APPROVED_BOM, NO_APPROVED_OPC, TIME_VALUE_NOT_PUBLISHED, WASTE_SOURCE_UNKNOWN). A previous
+        RELEASED package of the style revision is superseded.
 
 
-        Refusal reasons: errors[].code (x-aleekhan-conventions.phase03_refusal_reasons).
+        Refusal reasons: errors[].code (x-aleekhan-conventions.phase04_refusal_reasons).
 
         '
       x-aleekhan-permission: engineering.package.release
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by-dependency: PHASE_04
+      x-aleekhan-decided-by:
+      - DEC-075
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -13837,17 +13860,13 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /materials/items:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - materials
       operationId: listMaterials
       summary: List material master items (read-only import)
-      description: 'Requires permission `material.master.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `material.master.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: material.master.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -13890,8 +13909,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /materials/items/{material_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/MaterialId'
     get:
@@ -13899,10 +13916,8 @@ paths:
       - materials
       operationId: getMaterial
       summary: Get a material master item
-      description: 'Requires permission `material.master.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `material.master.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: material.master.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -13929,18 +13944,13 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /materials/items/match:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     post:
       tags:
       - materials
       operationId: suggestMaterialMatch
       summary: Suggest material matches for a raw / Finglish text (no write, C-144)
-      description: 'Requires permission `material.master.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Side-effect free (no write,
-        no outbox): no Idempotency-Key.
-
-        '
+      description: 'Requires permission `material.master.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Side-effect free (no write, no outbox): no Idempotency-Key. Suggestions only, never applied. '
       x-aleekhan-permission: material.master.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -13966,20 +13976,18 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': &id001
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
   /materials/aliases:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - materials
       operationId: listMaterialAliases
       summary: List material aliases
-      description: 'Requires permission `material.master.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `material.master.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: material.master.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14019,10 +14027,8 @@ paths:
       - materials
       operationId: proposeMaterialAlias
       summary: Propose an alias (raw text -> material)
-      description: 'Requires permission `material.alias.propose` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `material.alias.propose` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: material.alias.propose
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14051,6 +14057,7 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -14060,8 +14067,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /materials/aliases/{material_alias_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/MaterialAliasId'
     post:
@@ -14069,11 +14074,8 @@ paths:
       - materials
       operationId: approveMaterialAlias
       summary: Approve an alias (steward, decider != proposer)
-      description: 'Requires permission `material.alias.approve` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `material.alias.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: material.alias.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -14117,8 +14119,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /materials/aliases/{material_alias_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/MaterialAliasId'
     post:
@@ -14126,11 +14126,8 @@ paths:
       - materials
       operationId: rejectMaterialAlias
       summary: Reject an alias
-      description: 'Requires permission `material.alias.approve` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `material.alias.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: material.alias.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -14174,17 +14171,13 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /materials/uoms:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - materials
       operationId: listMaterialUoms
       summary: List material units with their unit group
-      description: 'Requires permission `material.master.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `material.master.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: material.master.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14207,17 +14200,13 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /materials/uom-conversions:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - materials
       operationId: listUomConversions
       summary: List unit conversions
-      description: 'Requires permission `material.master.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `material.master.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: material.master.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14257,10 +14246,8 @@ paths:
       - materials
       operationId: proposeUomConversion
       summary: Propose a unit conversion (cross-group only per material)
-      description: 'Requires permission `material.uom_conversion.propose` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `material.uom_conversion.propose` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: material.uom_conversion.propose
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14289,6 +14276,7 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -14298,8 +14286,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /materials/uom-conversions/{uom_conversion_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/UomConversionId'
     post:
@@ -14307,11 +14293,8 @@ paths:
       - materials
       operationId: approveUomConversion
       summary: Approve a unit conversion (decider != proposer)
-      description: 'Requires permission `material.uom_conversion.approve` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Fresh MFA step-up
-        (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `material.uom_conversion.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: material.uom_conversion.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -14355,17 +14338,13 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/material-roles:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - bom
       operationId: listMaterialRoles
       summary: List material role types
-      description: 'Requires permission `engineering.bom.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.bom.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14392,10 +14371,8 @@ paths:
       - bom
       operationId: createMaterialRole
       summary: Add a material role type
-      description: 'Requires permission `engineering.bom_reference.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom_reference.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.bom_reference.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14424,6 +14401,7 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -14433,8 +14411,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/material-roles/{material_role_code}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/MaterialRoleCode'
     patch:
@@ -14442,11 +14418,8 @@ paths:
       - bom
       operationId: updateMaterialRole
       summary: Update a material role type
-      description: 'Requires permission `engineering.bom_reference.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row
-        version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.bom_reference.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.bom_reference.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14489,17 +14462,13 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/bom-attributes:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - bom
       operationId: listBomAttributeValues
       summary: List colour / finish / print values
-      description: 'Requires permission `engineering.bom.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.bom.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14507,7 +14476,7 @@ paths:
       - $ref: '#/components/parameters/PageSize'
       - name: kind
         in: query
-        required: false
+        required: true
         schema:
           $ref: '#/components/schemas/BomAttributeKind'
       - name: q
@@ -14540,10 +14509,8 @@ paths:
       - bom
       operationId: createBomAttributeValue
       summary: Add a colour / finish / print value
-      description: 'Requires permission `engineering.bom_reference.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom_reference.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.bom_reference.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14572,6 +14539,7 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -14581,8 +14549,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/bom-attributes/{bom_attribute_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomAttributeId'
     patch:
@@ -14590,11 +14556,8 @@ paths:
       - bom
       operationId: updateBomAttributeValue
       summary: Update a colour / finish / print value
-      description: 'Requires permission `engineering.bom_reference.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row
-        version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.bom_reference.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.bom_reference.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14637,17 +14600,13 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/boms:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - bom
       operationId: listBomRevisions
       summary: List BOM revisions
-      description: 'Requires permission `engineering.bom.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.bom.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14693,10 +14652,8 @@ paths:
       - bom
       operationId: createBomRevision
       summary: Create a DRAFT BOM revision for a style revision (manual or copy with lineage)
-      description: 'Requires permission `engineering.bom.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). One open (DRAFT / SUBMITTED) revision per style revision; COPY keeps the lineage (DEC-078). '
       x-aleekhan-permission: engineering.bom.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14725,6 +14682,7 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -14733,9 +14691,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-078
   /engineering/boms/{bom_revision_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomRevisionId'
     get:
@@ -14743,10 +14701,8 @@ paths:
       - bom
       operationId: getBomRevision
       summary: Get a BOM revision
-      description: 'Requires permission `engineering.bom.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.bom.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14777,11 +14733,8 @@ paths:
       - bom
       operationId: updateBomRevision
       summary: Update the header of a DRAFT BOM revision
-      description: 'Requires permission `engineering.bom.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row version
-        (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.bom.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.bom.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14824,8 +14777,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/boms/{bom_revision_id}/nodes:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomRevisionId'
     get:
@@ -14833,10 +14784,8 @@ paths:
       - bom
       operationId: listBomNodes
       summary: List the node tree (product / assembly / part)
-      description: 'Requires permission `engineering.bom.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.bom.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14867,10 +14816,9 @@ paths:
       - bom
       operationId: createBomNode
       summary: Add a node to a DRAFT BOM revision
-      description: 'Requires permission `engineering.bom.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). The owning DRAFT revision is locked for the write (no If-Match); the response ETag is the revision''s
+        new version. '
       x-aleekhan-permission: engineering.bom.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14910,8 +14858,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/bom-nodes/{bom_node_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomNodeId'
     patch:
@@ -14919,11 +14865,9 @@ paths:
       - bom
       operationId: updateBomNode
       summary: Update a node of a DRAFT BOM revision
-      description: 'Requires permission `engineering.bom.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row version
-        (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.bom.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the owning DRAFT BOM / OPC revision (the optimistic lock of its
+        children); the response ETag is the revision''s new version. '
       x-aleekhan-permission: engineering.bom.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -14966,8 +14910,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/bom-nodes/{bom_node_id}/remove:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomNodeId'
     post:
@@ -14975,11 +14917,9 @@ paths:
       - bom
       operationId: removeBomNode
       summary: Remove a node (and its lines) from a DRAFT BOM revision
-      description: 'Requires permission `engineering.bom.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row version
-        (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.bom.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the owning DRAFT BOM / OPC revision (the optimistic lock of its
+        children); the response ETag is the revision''s new version. '
       x-aleekhan-permission: engineering.bom.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15022,8 +14962,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/boms/{bom_revision_id}/lines:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomRevisionId'
     get:
@@ -15031,10 +14969,8 @@ paths:
       - bom
       operationId: listBomLines
       summary: List material lines (unbounded per role)
-      description: 'Requires permission `engineering.bom.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.bom.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15071,10 +15007,9 @@ paths:
       - bom
       operationId: createBomLine
       summary: Add a material line (no fixed limit per role, BOM-01)
-      description: 'Requires permission `engineering.bom.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). The owning DRAFT revision is locked for the write (no If-Match); the response ETag is the revision''s
+        new version. '
       x-aleekhan-permission: engineering.bom.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15113,9 +15048,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-031
   /engineering/bom-lines/{bom_line_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomLineId'
     patch:
@@ -15123,11 +15058,9 @@ paths:
       - bom
       operationId: updateBomLine
       summary: Update a material line of a DRAFT revision
-      description: 'Requires permission `engineering.bom.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row version
-        (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.bom.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the owning DRAFT BOM / OPC revision (the optimistic lock of its
+        children); the response ETag is the revision''s new version. '
       x-aleekhan-permission: engineering.bom.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15169,9 +15102,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-031
   /engineering/bom-lines/{bom_line_id}/remove:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomLineId'
     post:
@@ -15179,11 +15112,9 @@ paths:
       - bom
       operationId: removeBomLine
       summary: Remove a material line of a DRAFT revision
-      description: 'Requires permission `engineering.bom.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row version
-        (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.bom.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the owning DRAFT BOM / OPC revision (the optimistic lock of its
+        children); the response ETag is the revision''s new version. '
       x-aleekhan-permission: engineering.bom.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15226,8 +15157,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/boms/{bom_revision_id}/line-order:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomRevisionId'
     post:
@@ -15235,11 +15164,8 @@ paths:
       - bom
       operationId: reorderBomLines
       summary: Change the display order of the lines of one (node, role)
-      description: 'Requires permission `engineering.bom.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row version
-        (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.bom.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.bom.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15282,8 +15208,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/boms/{bom_revision_id}/validate:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomRevisionId'
     post:
@@ -15291,11 +15215,8 @@ paths:
       - bom
       operationId: validateBomRevision
       summary: Run the BOM checks (no write)
-      description: 'Requires permission `engineering.bom.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Side-effect free (no write,
-        no outbox): no Idempotency-Key.
-
-        '
+      description: 'Requires permission `engineering.bom.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Side-effect free (no write, no outbox): no Idempotency-Key. '
       x-aleekhan-permission: engineering.bom.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15326,8 +15247,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/boms/{bom_revision_id}/submit:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomRevisionId'
     post:
@@ -15335,11 +15254,8 @@ paths:
       - bom
       operationId: submitBomRevision
       summary: Submit a DRAFT BOM revision for approval
-      description: 'Requires permission `engineering.bom.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row version
-        (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.bom.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.bom.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15382,8 +15298,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/boms/{bom_revision_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomRevisionId'
     post:
@@ -15391,11 +15305,8 @@ paths:
       - bom
       operationId: approveBomRevision
       summary: Approve a submitted BOM revision (approver != maker; supersedes the previous one)
-      description: 'Requires permission `engineering.bom.approve` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.bom.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.bom.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -15439,8 +15350,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/boms/{bom_revision_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomRevisionId'
     post:
@@ -15448,11 +15357,8 @@ paths:
       - bom
       operationId: rejectBomRevision
       summary: Reject a submitted BOM revision
-      description: 'Requires permission `engineering.bom.approve` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.bom.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.bom.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -15496,8 +15402,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/boms/{bom_revision_id}/aggregate:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomRevisionId'
     get:
@@ -15505,10 +15409,9 @@ paths:
       - bom
       operationId: getBomAggregate
       summary: Exploded (aggregate) BOM for a quantity, no double count
-      description: 'Requires permission `engineering.bom.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). `quantity` = output units (DecimalText, default 1). 409 while a line is unknown / unresolved (the engine
+        reasons in errors[]). '
       x-aleekhan-permission: engineering.bom.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15539,9 +15442,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /engineering/boms/{bom_revision_id}/comparison:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomRevisionId'
     get:
@@ -15549,10 +15452,8 @@ paths:
       - bom
       operationId: compareBomRevisions
       summary: Compare two BOM revisions
-      description: 'Requires permission `engineering.bom.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.bom.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15585,8 +15486,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/boms/{bom_revision_id}/dxf-reconciliation:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomRevisionId'
     get:
@@ -15594,14 +15493,10 @@ paths:
       - bom
       operationId: getBomDxfReconciliation
       summary: BOM <-> pattern DXF reconciliation facts (Gate b)
-      description: 'Requires permission `engineering.bom.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Rule pending the new decision
-        proposal N-4 (PHASE_04_DECISION_INPUTS section 5): until it is registered and approved the verdict / action answers
-        RULE_NOT_APPROVED.
-
-        '
+      description: 'Requires permission `engineering.bom.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). DEC-077 (a) APPROVED: a comparator report outside the release rule set (`part_of_release` false); NO_PATTERN_PIECES
+        when no extraction run of an approved pattern exists. '
       x-aleekhan-permission: engineering.bom.read
-      x-aleekhan-pending-proposal: N-4
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -15624,22 +15519,18 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-077
   /engineering/bom-imports:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - bom
       operationId: listBomImports
       summary: List legacy BOM workbook imports
-      description: 'Requires permission `engineering.bom.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.bom.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15673,10 +15564,9 @@ paths:
       - bom
       operationId: createBomImport
       summary: Stage a legacy BOM workbook (CLEAN document) as a dry run
-      description: 'Requires permission `engineering.bom.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). DEC-031 (a): stages the CLEAN xlsx document revision only (nothing is read before the column map is
+        confirmed). The same document again returns the existing import (200). '
       x-aleekhan-permission: engineering.bom.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15688,6 +15578,17 @@ paths:
             schema:
               $ref: '#/components/schemas/BomImportCreateRequest'
       responses:
+        '200':
+          description: The same document is already staged
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BomImport'
         '201':
           description: Success
           headers:
@@ -15705,6 +15606,7 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -15714,8 +15616,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/bom-imports/{bom_import_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomImportId'
     get:
@@ -15723,10 +15623,8 @@ paths:
       - bom
       operationId: getBomImport
       summary: Get an import with its unmapped cells
-      description: 'Requires permission `engineering.bom.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.bom.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15753,8 +15651,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/bom-imports/{bom_import_id}/apply:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/BomImportId'
     post:
@@ -15762,14 +15658,11 @@ paths:
       - bom
       operationId: applyBomImport
       summary: Apply a validated import as a DRAFT BOM revision with PROPOSED lines
-      description: 'Requires permission `engineering.bom.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row version
-        (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-031) until the decision is approved.
-
-        '
+      description: 'Requires permission `engineering.bom.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. CLOSED by the approved option: always 409 RULE_NOT_APPROVED
+        `BOM_IMPORT_MAPPING_NOT_APPROVED` (decision_id DEC-031; the legacy column map is not confirmed (DEC-031 (a))) after
+        the permission, record and If-Match checks. '
       x-aleekhan-permission: engineering.bom.manage
-      x-aleekhan-blocked-by:
-      - DEC-031
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -15810,18 +15703,19 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-closed-by:
+        decision_id: DEC-031
+        reason: BOM_IMPORT_MAPPING_NOT_APPROVED
+      x-aleekhan-decided-by:
+      - DEC-031
   /engineering/waste-rules:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - bom
       operationId: listWasteRules
       summary: List waste rules
-      description: 'Requires permission `engineering.bom.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.bom.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15861,10 +15755,8 @@ paths:
       - bom
       operationId: createWasteRule
       summary: Create a DRAFT waste rule revision
-      description: 'Requires permission `engineering.bom.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.bom.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15893,6 +15785,7 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -15902,8 +15795,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/waste-rules/{waste_rule_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/WasteRuleId'
     get:
@@ -15911,10 +15802,8 @@ paths:
       - bom
       operationId: getWasteRule
       summary: Get a waste rule with its current revision
-      description: 'Requires permission `engineering.bom.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.bom.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.bom.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15941,8 +15830,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/waste-rules/{waste_rule_id}/submit:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/WasteRuleId'
     post:
@@ -15950,11 +15837,8 @@ paths:
       - bom
       operationId: submitWasteRule
       summary: Submit a DRAFT waste rule revision
-      description: 'Requires permission `engineering.bom.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row version
-        (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.bom.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.bom.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -15997,8 +15881,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/waste-rules/{waste_rule_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/WasteRuleId'
     post:
@@ -16006,16 +15888,12 @@ paths:
       - bom
       operationId: approveWasteRule
       summary: Approve a waste rule revision
-      description: 'Requires permission `engineering.bom.approve` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-031)
-        until the decision is approved.
-
-        '
+      description: 'Requires permission `engineering.bom.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+        CLOSED by the approved option: always 409 RULE_NOT_APPROVED `WASTE_RULE_NOT_APPROVED` (decision_id DEC-031; no waste-rule
+        library is approved; waste is set per line (DEC-031 (a))) after the permission, record and If-Match checks. '
       x-aleekhan-permission: engineering.bom.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
-      - DEC-031
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -16056,18 +15934,19 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-closed-by:
+        decision_id: DEC-031
+        reason: WASTE_RULE_NOT_APPROVED
+      x-aleekhan-decided-by:
+      - DEC-031
   /engineering/resource-classes:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - opc
       operationId: listResourceClasses
       summary: List resource classes (skill / machine class / tool kind / rack)
-      description: 'Requires permission `engineering.opc.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.opc.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.opc.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16101,10 +15980,8 @@ paths:
       - opc
       operationId: createResourceClass
       summary: Add a resource class
-      description: 'Requires permission `engineering.opc_reference.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.opc_reference.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.opc_reference.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16116,6 +15993,17 @@ paths:
             schema:
               $ref: '#/components/schemas/ResourceClassCreateRequest'
       responses:
+        '200':
+          description: The same kind + code exists (returned unchanged)
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceClass'
         '201':
           description: Success
           headers:
@@ -16133,6 +16021,7 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -16142,8 +16031,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/resource-classes/{resource_class_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/ResourceClassId'
     patch:
@@ -16151,11 +16038,8 @@ paths:
       - opc
       operationId: updateResourceClass
       summary: Update a resource class
-      description: 'Requires permission `engineering.opc_reference.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row
-        version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.opc_reference.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.opc_reference.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16198,17 +16082,13 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/operation-templates:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - opc
       operationId: listOperationTemplates
       summary: List family operation templates
-      description: 'Requires permission `engineering.opc.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.opc.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.opc.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16253,10 +16133,8 @@ paths:
       - opc
       operationId: createOperationTemplate
       summary: Create a DRAFT operation template revision (with provenance)
-      description: 'Requires permission `engineering.opc_reference.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.opc_reference.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.opc_reference.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16285,6 +16163,7 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -16294,8 +16173,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/operation-templates/{operation_template_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/OperationTemplateId'
     get:
@@ -16303,10 +16180,8 @@ paths:
       - opc
       operationId: getOperationTemplate
       summary: Get an operation template
-      description: 'Requires permission `engineering.opc.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.opc.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.opc.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16337,11 +16212,8 @@ paths:
       - opc
       operationId: updateOperationTemplate
       summary: Update a DRAFT operation template
-      description: 'Requires permission `engineering.opc_reference.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row
-        version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.opc_reference.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.opc_reference.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16384,8 +16256,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/operation-templates/{operation_template_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/OperationTemplateId'
     post:
@@ -16393,16 +16263,13 @@ paths:
       - opc
       operationId: approveOperationTemplate
       summary: Approve an operation template revision as a family standard
-      description: 'Requires permission `engineering.opc.approve` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-010)
-        until the decision is approved.
-
-        '
+      description: 'Requires permission `engineering.opc.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+        CLOSED by the approved option: always 409 RULE_NOT_APPROVED `TEMPLATE_APPROVAL_CLOSED` (decision_id DEC-010; templates
+        are reference routes; routes are approved per style revision (DEC-010 (a))) after the permission, record and If-Match
+        checks. '
       x-aleekhan-permission: engineering.opc.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
-      - DEC-010
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -16443,18 +16310,19 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-closed-by:
+        decision_id: DEC-010
+        reason: TEMPLATE_APPROVAL_CLOSED
+      x-aleekhan-decided-by:
+      - DEC-010
   /engineering/opc:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - opc
       operationId: listOpcRevisions
       summary: List OPC revisions
-      description: 'Requires permission `engineering.opc.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.opc.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.opc.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16500,10 +16368,8 @@ paths:
       - opc
       operationId: createOpcRevision
       summary: Create a DRAFT OPC revision (from templates or a previous revision)
-      description: 'Requires permission `engineering.opc.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.opc.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). One open (DRAFT / SUBMITTED) revision per style revision (OPEN_REVISION_EXISTS). '
       x-aleekhan-permission: engineering.opc.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16532,6 +16398,7 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -16540,9 +16407,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-078
   /engineering/opc/{opc_revision_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/OpcRevisionId'
     get:
@@ -16550,10 +16417,8 @@ paths:
       - opc
       operationId: getOpcRevision
       summary: Get an OPC revision
-      description: 'Requires permission `engineering.opc.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.opc.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.opc.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16580,8 +16445,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/opc/{opc_revision_id}/operations:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/OpcRevisionId'
     get:
@@ -16589,10 +16452,8 @@ paths:
       - opc
       operationId: listOpcOperations
       summary: List operations with predecessors and the resolved standard status
-      description: 'Requires permission `engineering.opc.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.opc.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.opc.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16623,10 +16484,9 @@ paths:
       - opc
       operationId: createOpcOperation
       summary: Add an operation to a DRAFT OPC revision
-      description: 'Requires permission `engineering.opc.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.opc.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). The owning DRAFT revision is locked for the write (no If-Match); the response ETag is the revision''s
+        new version. '
       x-aleekhan-permission: engineering.opc.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16666,8 +16526,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/opc-operations/{opc_operation_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/OpcOperationId'
     patch:
@@ -16675,11 +16533,9 @@ paths:
       - opc
       operationId: updateOpcOperation
       summary: Update an operation of a DRAFT OPC revision
-      description: 'Requires permission `engineering.opc.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row version
-        (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.opc.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the owning DRAFT BOM / OPC revision (the optimistic lock of its
+        children); the response ETag is the revision''s new version. '
       x-aleekhan-permission: engineering.opc.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16722,8 +16578,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/opc-operations/{opc_operation_id}/remove:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/OpcOperationId'
     post:
@@ -16731,11 +16585,9 @@ paths:
       - opc
       operationId: removeOpcOperation
       summary: Remove an operation (and its edges / requirements) from a DRAFT revision
-      description: 'Requires permission `engineering.opc.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row version
-        (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.opc.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the owning DRAFT BOM / OPC revision (the optimistic lock of its
+        children); the response ETag is the revision''s new version. '
       x-aleekhan-permission: engineering.opc.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16778,8 +16630,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/opc/{opc_revision_id}/dependencies:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/OpcRevisionId'
     post:
@@ -16787,10 +16637,9 @@ paths:
       - opc
       operationId: createOpcDependency
       summary: Add a finish-to-start dependency
-      description: 'Requires permission `engineering.opc.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.opc.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). The owning DRAFT revision is locked for the write (no If-Match); the response ETag is the revision''s
+        new version. '
       x-aleekhan-permission: engineering.opc.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16830,8 +16679,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/opc-dependencies/{opc_dependency_id}/remove:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/OpcDependencyId'
     post:
@@ -16839,11 +16686,9 @@ paths:
       - opc
       operationId: removeOpcDependency
       summary: Remove a dependency
-      description: 'Requires permission `engineering.opc.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row version
-        (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.opc.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the owning DRAFT BOM / OPC revision (the optimistic lock of its
+        children); the response ETag is the revision''s new version. '
       x-aleekhan-permission: engineering.opc.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16886,8 +16731,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/opc-operations/{opc_operation_id}/resource-requirements:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/OpcOperationId'
     post:
@@ -16895,10 +16738,9 @@ paths:
       - opc
       operationId: addOperationResourceRequirement
       summary: Add a resource requirement (several at once allowed)
-      description: 'Requires permission `engineering.opc.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.opc.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). The owning DRAFT revision is locked for the write (no If-Match); the response ETag is the revision''s
+        new version. '
       x-aleekhan-permission: engineering.opc.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16938,8 +16780,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/opc-resource-requirements/{resource_requirement_id}/remove:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/ResourceRequirementId'
     post:
@@ -16947,11 +16787,9 @@ paths:
       - opc
       operationId: removeOperationResourceRequirement
       summary: Remove a resource requirement
-      description: 'Requires permission `engineering.opc.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row version
-        (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.opc.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the owning DRAFT BOM / OPC revision (the optimistic lock of its
+        children); the response ETag is the revision''s new version. '
       x-aleekhan-permission: engineering.opc.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -16994,8 +16832,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/opc/{opc_revision_id}/validate:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/OpcRevisionId'
     post:
@@ -17003,11 +16839,8 @@ paths:
       - opc
       operationId: validateOpcGraph
       summary: Validate the operation graph (DAG, OPC-01; no write)
-      description: 'Requires permission `engineering.opc.read` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Side-effect free (no write,
-        no outbox): no Idempotency-Key.
-
-        '
+      description: 'Requires permission `engineering.opc.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Side-effect free (no write, no outbox): no Idempotency-Key. '
       x-aleekhan-permission: engineering.opc.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17038,8 +16871,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/opc/{opc_revision_id}/submit:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/OpcRevisionId'
     post:
@@ -17047,11 +16878,8 @@ paths:
       - opc
       operationId: submitOpcRevision
       summary: Submit a DRAFT OPC revision (graph must be valid)
-      description: 'Requires permission `engineering.opc.manage` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row version
-        (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.opc.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.opc.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17094,8 +16922,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/opc/{opc_revision_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/OpcRevisionId'
     post:
@@ -17103,16 +16929,12 @@ paths:
       - opc
       operationId: approveOpcRevision
       summary: Approve a submitted OPC revision (approver != maker; cycle refused)
-      description: 'Requires permission `engineering.opc.approve` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-010)
-        until the decision is approved.
-
-        '
+      description: 'Requires permission `engineering.opc.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+        DEC-010 (a) APPROVED: a route is approved per style revision (approver != maker); a PAIR (shoe) route needs `shoe_route_confirmed`
+        true (SHOE_ROUTE_NOT_CONFIRMED). '
       x-aleekhan-permission: engineering.opc.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
-      - DEC-010
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -17153,9 +16975,10 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-010
+      - DEC-058
   /engineering/opc/{opc_revision_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/OpcRevisionId'
     post:
@@ -17163,11 +16986,8 @@ paths:
       - opc
       operationId: rejectOpcRevision
       summary: Reject a submitted OPC revision
-      description: 'Requires permission `engineering.opc.approve` (deny by default; no role holds it before the PHASE_04 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.opc.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.opc.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -17211,17 +17031,13 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-studies:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - time-study
       operationId: listTimeStudies
       summary: List time studies (own studies for observers)
-      description: 'Requires permission `engineering.time_study.read` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.time_study.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.time_study.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17261,10 +17077,8 @@ paths:
       - time-study
       operationId: createTimeStudy
       summary: Create a study card (STUDY_PLANNED)
-      description: 'Requires permission `engineering.time_study.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.time_study.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.time_study.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17293,6 +17107,7 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -17302,8 +17117,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-studies/{time_study_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimeStudyId'
     get:
@@ -17311,10 +17124,8 @@ paths:
       - time-study
       operationId: getTimeStudy
       summary: Get a time study
-      description: 'Requires permission `engineering.time_study.read` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.time_study.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.time_study.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17345,11 +17156,8 @@ paths:
       - time-study
       operationId: updateTimeStudy
       summary: Update a planned study
-      description: 'Requires permission `engineering.time_study.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row
-        version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.time_study.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.time_study.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17392,8 +17200,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-studies/{time_study_id}/start:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimeStudyId'
     post:
@@ -17401,11 +17207,8 @@ paths:
       - time-study
       operationId: startTimeStudy
       summary: Start collecting observations
-      description: 'Requires permission `engineering.time_study.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row
-        version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.time_study.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.time_study.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17448,8 +17251,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-studies/{time_study_id}/close:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimeStudyId'
     post:
@@ -17457,11 +17258,8 @@ paths:
       - time-study
       operationId: closeTimeStudy
       summary: Close a study (no more observations)
-      description: 'Requires permission `engineering.time_study.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row
-        version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.time_study.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.time_study.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17504,8 +17302,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-studies/{time_study_id}/cancel:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimeStudyId'
     post:
@@ -17513,11 +17309,8 @@ paths:
       - time-study
       operationId: cancelTimeStudy
       summary: Cancel a study (observations kept)
-      description: 'Requires permission `engineering.time_study.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row
-        version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.time_study.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.time_study.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17560,8 +17353,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-studies/{time_study_id}/observations:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimeStudyId'
     get:
@@ -17569,10 +17360,8 @@ paths:
       - time-study
       operationId: listTimeObservations
       summary: List raw observations (with effective corrections)
-      description: 'Requires permission `engineering.time_study.read` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.time_study.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.time_study.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17603,10 +17392,9 @@ paths:
       - time-study
       operationId: recordTimeObservation
       summary: Record a raw observation (append-only)
-      description: 'Requires permission `engineering.time_observation.record` (deny by default; no role holds it before the
-        PHASE_04 permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.time_observation.record` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). The HTTP Idempotency-Key is the engine observation key (append-only; DEC-080 no operator identity).
+        Only an observer of the study records (OBSERVER_NOT_OF_STUDY). '
       x-aleekhan-permission: engineering.time_observation.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17618,6 +17406,17 @@ paths:
             schema:
               $ref: '#/components/schemas/TimeObservationFields'
       responses:
+        '200':
+          description: Replay of the same observation key and values (stored row)
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeObservation'
         '201':
           description: Success
           headers:
@@ -17645,9 +17444,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-080
   /engineering/time-observations/{time_observation_id}/corrections:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimeObservationId'
     post:
@@ -17655,10 +17454,8 @@ paths:
       - time-study
       operationId: correctTimeObservation
       summary: Add a correction (the raw row never changes)
-      description: 'Requires permission `engineering.time_observation.record` (deny by default; no role holds it before the
-        PHASE_04 permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.time_observation.record` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). A numbered correction with the corrected values; the raw observation never changes (INV-04-11). '
       x-aleekhan-permission: engineering.time_observation.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17697,9 +17494,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-080
   /engineering/time-observations/{time_observation_id}/anomaly:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimeObservationId'
     post:
@@ -17707,11 +17504,8 @@ paths:
       - time-study
       operationId: flagTimeObservationAnomaly
       summary: Flag an anomaly and optionally request exclusion
-      description: 'Requires permission `engineering.time_observation.record` (deny by default; no role holds it before the
-        PHASE_04 permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match
-        = the row version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.time_observation.record` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.time_observation.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17754,8 +17548,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-observations/{time_observation_id}/exclusion-decision:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimeObservationId'
     post:
@@ -17763,11 +17555,9 @@ paths:
       - time-study
       operationId: decideObservationExclusion
       summary: Approve / reject the exclusion of an observation from analysis (decider != observer)
-      description: 'Requires permission `engineering.time_observation.review` (deny by default; no role holds it before the
-        PHASE_04 permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match
-        = the row version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.time_observation.review` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. SoD: the decider is neither the observer nor the
+        requester (DECIDER_IS_OBSERVER). '
       x-aleekhan-permission: engineering.time_observation.review
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17810,8 +17600,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-studies/{time_study_id}/evaluation:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimeStudyId'
     post:
@@ -17819,11 +17607,8 @@ paths:
       - time-study
       operationId: evaluateTimeStudy
       summary: Statistics over valid observations (no write)
-      description: 'Requires permission `engineering.time_study.read` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Side-effect free
-        (no write, no outbox): no Idempotency-Key.
-
-        '
+      description: 'Requires permission `engineering.time_study.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Side-effect free (no write, no outbox): no Idempotency-Key. '
       x-aleekhan-permission: engineering.time_study.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17854,17 +17639,13 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-standards:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - time-study
       operationId: listTimeStandards
       summary: List standard time revisions
-      description: 'Requires permission `engineering.time_standard.read` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.time_standard.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.time_standard.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17904,10 +17685,8 @@ paths:
       - time-study
       operationId: createTimeStandardDraft
       summary: Create a DRAFT standard from a closed study
-      description: 'Requires permission `engineering.time_standard.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.time_standard.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.time_standard.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17936,6 +17715,7 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -17945,8 +17725,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-standards/{time_standard_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimeStandardId'
     get:
@@ -17954,10 +17732,8 @@ paths:
       - time-study
       operationId: getTimeStandard
       summary: Get a standard time revision
-      description: 'Requires permission `engineering.time_standard.read` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.time_standard.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.time_standard.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -17984,8 +17760,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-standards/{time_standard_id}/submit:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimeStandardId'
     post:
@@ -17993,11 +17767,8 @@ paths:
       - time-study
       operationId: submitTimeStandard
       summary: Submit a DRAFT standard for review
-      description: 'Requires permission `engineering.time_standard.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). If-Match = the row
-        version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.time_standard.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.time_standard.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -18040,8 +17811,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-standards/{time_standard_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimeStandardId'
     post:
@@ -18049,16 +17818,12 @@ paths:
       - time-study
       operationId: approveTimeStandard
       summary: Approve a standard (data quality; approver != drafter / study owner)
-      description: 'Requires permission `engineering.time_standard.approve` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Fresh MFA step-up
-        (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id
-        DEC-011) until the decision is approved.
-
-        '
+      description: 'Requires permission `engineering.time_standard.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+        CLOSED by the approved option: always 409 RULE_NOT_APPROVED `TIME_METHOD_NOT_APPROVED` (decision_id DEC-011; the time-study
+        method sheet is not signed (DEC-011 (a))) after the permission, record and If-Match checks. '
       x-aleekhan-permission: engineering.time_standard.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
-      - DEC-011
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -18068,7 +17833,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/OptionalDecisionNoteRequest'
+              $ref: '#/components/schemas/TimeStandardApproveRequest'
       responses:
         '200':
           description: Success
@@ -18099,9 +17864,12 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-closed-by:
+        decision_id: DEC-011
+        reason: TIME_METHOD_NOT_APPROVED
+      x-aleekhan-decided-by:
+      - DEC-011
   /engineering/time-standards/{time_standard_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimeStandardId'
     post:
@@ -18109,11 +17877,8 @@ paths:
       - time-study
       operationId: rejectTimeStandard
       summary: Reject a standard under review
-      description: 'Requires permission `engineering.time_standard.approve` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Fresh MFA step-up
-        (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.time_standard.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.time_standard.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -18157,8 +17922,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-standards/{time_standard_id}/publish:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimeStandardId'
     post:
@@ -18166,16 +17929,12 @@ paths:
       - time-study
       operationId: publishTimeStandard
       summary: Publish an approved standard (publisher != approver; supersedes the previous one)
-      description: 'Requires permission `engineering.time_standard.publish` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Fresh MFA step-up
-        (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id
-        DEC-011) until the decision is approved.
-
-        '
+      description: 'Requires permission `engineering.time_standard.publish` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+        CLOSED by the approved option: always 409 RULE_NOT_APPROVED `TIME_METHOD_NOT_APPROVED` (decision_id DEC-011; the time-study
+        method sheet is not signed (DEC-011 (a))) after the permission, record and If-Match checks. '
       x-aleekhan-permission: engineering.time_standard.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
-      - DEC-011
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -18185,7 +17944,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/OptionalDecisionNoteRequest'
+              $ref: '#/components/schemas/TimeStandardPublishRequest'
       responses:
         '200':
           description: Success
@@ -18216,9 +17975,12 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-closed-by:
+        decision_id: DEC-011
+        reason: TIME_METHOD_NOT_APPROVED
+      x-aleekhan-decided-by:
+      - DEC-011
   /engineering/time-standards/{time_standard_id}/revalidation:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimeStandardId'
     post:
@@ -18226,11 +17988,8 @@ paths:
       - time-study
       operationId: markTimeStandardRevalidation
       summary: Flag a published standard as needing revalidation (values unchanged)
-      description: 'Requires permission `engineering.time_standard.approve` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Fresh MFA step-up
-        (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
-
-        '
+      description: 'Requires permission `engineering.time_standard.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. '
       x-aleekhan-permission: engineering.time_standard.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -18274,17 +18033,14 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-standard-resolution:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - time-study
       operationId: resolveTimeStandard
       summary: Resolve the published standard of an exact scope or NO_APPROVED_STANDARD
-      description: 'Requires permission `engineering.time_standard.read` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.time_standard.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). TIME-01: a value only from a PUBLISHED standard of the exact scope; otherwise `result` NO_APPROVED_STANDARD
+        (never 0, never a draft or a family average). '
       x-aleekhan-permission: engineering.time_standard.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -18306,6 +18062,12 @@ paths:
         schema:
           type: string
           maxLength: 64
+      - name: resource_config_hash
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[0-9a-f]{64}$
       responses:
         '200':
           description: Success
@@ -18325,17 +18087,13 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-policies:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - time-study
       operationId: listTimePolicies
       summary: List time policy revisions (DEC-011 method sheet)
-      description: 'Requires permission `engineering.time_standard.read` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.time_standard.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.time_standard.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -18375,10 +18133,8 @@ paths:
       - time-study
       operationId: createTimePolicy
       summary: Record a DRAFT time policy (the employer's DEC-011 answer)
-      description: 'Requires permission `engineering.time_policy.manage` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.time_policy.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.time_policy.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -18407,6 +18163,7 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -18416,8 +18173,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/time-policies/{time_policy_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/TimePolicyId'
     post:
@@ -18425,16 +18180,12 @@ paths:
       - time-study
       operationId: approveTimePolicy
       summary: Approve a time policy revision (approver != maker)
-      description: 'Requires permission `engineering.time_policy.approve` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Fresh MFA step-up
-        (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id
-        DEC-011) until the decision is approved.
-
-        '
+      description: 'Requires permission `engineering.time_policy.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+        CLOSED by the approved option: always 409 RULE_NOT_APPROVED `TIME_METHOD_NOT_APPROVED` (decision_id DEC-011; the time-study
+        method sheet is not signed (DEC-011 (a))) after the permission, record and If-Match checks. '
       x-aleekhan-permission: engineering.time_policy.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
-      - DEC-011
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -18475,18 +18226,19 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-closed-by:
+        decision_id: DEC-011
+        reason: TIME_METHOD_NOT_APPROVED
+      x-aleekhan-decided-by:
+      - DEC-011
   /engineering/production-sheets:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     get:
       tags:
       - production-sheet
       operationId: listProductionSheets
       summary: List issued production sheets
-      description: 'Requires permission `engineering.production_sheet.read` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.production_sheet.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.production_sheet.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -18526,14 +18278,11 @@ paths:
       - production-sheet
       operationId: issueProductionSheet
       summary: Issue an immutable production sheet snapshot for a serial (released package required)
-      description: 'Requires permission `engineering.production_sheet.issue` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Rule pending the
-        new decision proposal N-6 (PHASE_04_DECISION_INPUTS section 5): until it is registered and approved the verdict / action
-        answers RULE_NOT_APPROVED.
-
-        '
+      description: 'Requires permission `engineering.production_sheet.issue` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). DEC-079 (a) APPROVED: only for a serial whose style revision has a RELEASED technical package (409 STATE_TRANSITION_NOT_ALLOWED
+        PACKAGE_NOT_RELEASED otherwise). 201 = a new sheet; 200 = the current sheet already holds this content (no write).
+        Never names an operator (DEC-080). '
       x-aleekhan-permission: engineering.production_sheet.issue
-      x-aleekhan-pending-proposal: N-6
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -18544,6 +18293,17 @@ paths:
             schema:
               $ref: '#/components/schemas/ProductionSheetIssueRequest'
       responses:
+        '200':
+          description: The current sheet already holds this content (no write)
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductionSheet'
         '201':
           description: Success
           headers:
@@ -18561,6 +18321,7 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -18569,19 +18330,18 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-079
+      - DEC-080
   /engineering/production-sheets/preview:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     post:
       tags:
       - production-sheet
       operationId: previewProductionSheet
       summary: Generate PRD.Form + listGH for a serial without storing anything
-      description: 'Requires permission `engineering.production_sheet.read` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1). Side-effect free
-        (no write, no outbox): no Idempotency-Key.
-
-        '
+      description: 'Requires permission `engineering.production_sheet.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). Side-effect free (no write, no outbox): no Idempotency-Key. A sheet that cannot be issued is a preview
+        with `issuable` false and a BLOCKING warning (PACKAGE_NOT_RELEASED / OUTPUT_UNIT_MISMATCH). '
       x-aleekhan-permission: engineering.production_sheet.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -18607,11 +18367,12 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404': *id001
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-079
   /engineering/production-sheets/{production_sheet_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/ProductionSheetId'
     get:
@@ -18619,10 +18380,8 @@ paths:
       - production-sheet
       operationId: getProductionSheet
       summary: Get an issued sheet (PRD.Form)
-      description: 'Requires permission `engineering.production_sheet.read` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.production_sheet.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.production_sheet.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -18649,8 +18408,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/production-sheets/{production_sheet_id}/cut-list:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/ProductionSheetId'
     get:
@@ -18658,10 +18415,8 @@ paths:
       - production-sheet
       operationId: getProductionSheetCutList
       summary: Get the cut list of an issued sheet (listGH)
-      description: 'Requires permission `engineering.production_sheet.read` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.production_sheet.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). '
       x-aleekhan-permission: engineering.production_sheet.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -18688,8 +18443,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /engineering/production-sheets/{production_sheet_id}/pdf:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '04.4'
     parameters:
     - $ref: '#/components/parameters/ProductionSheetId'
     get:
@@ -18697,10 +18450,9 @@ paths:
       - production-sheet
       operationId: downloadProductionSheetPdf
       summary: Download the stored PDF of an issued sheet
-      description: 'Requires permission `engineering.production_sheet.read` (deny by default; no role holds it before the PHASE_04
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 12, proposal N-1).
-
-        '
+      description: 'Requires permission `engineering.production_sheet.read` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). No PDF renderer is wired yet: a sheet without a stored PDF answers 404 (the sheet content is served
+        by getProductionSheet / getProductionSheetCutList). '
       x-aleekhan-permission: engineering.production_sheet.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -28121,7 +27873,8 @@ components:
     PackageReleaseLock:
       type: object
       additionalProperties: false
-      description: Release waits for PHASE_04 (DEC-063 REJECTED a tooling-only release).
+      description: 0.12.0 (04.4) - the release follows the release rule set (DEC-075, `locked` false, reason RELEASE_RULE_SET);
+        PACKAGE_RELEASE_BLOCKED (DEC-063, PHASE_03) is no longer served.
       required:
       - locked
       - reason
@@ -28130,12 +27883,11 @@ components:
       properties:
         locked:
           type: boolean
-          enum:
-          - true
         reason:
           type: string
           enum:
           - PACKAGE_RELEASE_BLOCKED
+          - RELEASE_RULE_SET
         decision_id:
           type: string
           pattern: ^DEC-[0-9]{3}$
@@ -29560,23 +29312,6 @@ components:
             $ref: '#/components/schemas/ToolLocation'
         page:
           $ref: '#/components/schemas/PageMeta'
-    PendingDecisionMarker:
-      type: object
-      additionalProperties: false
-      description: 'PHASE_04 / 04.1: a result whose rule waits for a NEW decision proposal (PHASE_04_DECISION_INPUTS section 5)
-        that the orchestrator has not registered yet; replaced by RuleNotApprovedMarker with the registered DEC id in 04.2. Never
-        a number.'
-      required:
-      - status
-      - proposal_id
-      properties:
-        status:
-          type: string
-          enum:
-          - RULE_NOT_APPROVED
-        proposal_id:
-          type: string
-          pattern: ^N-[0-9]+$
     DurationSet:
       type: object
       additionalProperties: false
@@ -29639,6 +29374,8 @@ components:
         message_fa:
           type: string
           maxLength: 500
+      description: 'One problem of a validation / reconciliation / preview: `code` = the stable engine reason (R4 catalogue
+        or the DEC-077 comparator), `ref_kind` / `ref_id` = the row it is about.'
     MaterialUnitGroup:
       type: string
       enum:
@@ -29765,6 +29502,7 @@ components:
         limit:
           type: integer
           minimum: 1
+          maximum: 20
     MaterialMatchResult:
       type: object
       additionalProperties: false
@@ -29791,6 +29529,7 @@ components:
             - code
             - canonical_name_fa
             - basis
+            - score
             properties:
               material_id:
                 type: string
@@ -29807,6 +29546,12 @@ components:
                 - APPROVED_ALIAS
                 - FOLDED_NAME
                 - CODE_EXACT
+                - SIMILAR_ALIAS
+                - SIMILAR_NAME
+              score:
+                type: string
+                pattern: ^(0\.[0-9]{3}|1\.000)$
+            description: A ranked suggestion (score 0..1 as text, 3 decimals); never applied (C-127).
     MaterialAliasStatus:
       type: string
       enum:
@@ -29859,7 +29604,7 @@ components:
           format: date-time
         reason:
           type: string
-          maxLength: 500
+          maxLength: 1000
         row_version:
           type: integer
           minimum: 1
@@ -29887,14 +29632,14 @@ components:
       properties:
         alias_text_raw:
           type: string
-          maxLength: 300
+          maxLength: 200
           minLength: 1
         material_id:
           type: string
           format: uuid
         reason:
           type: string
-          maxLength: 500
+          maxLength: 1000
           minLength: 3
     UomConversionStatus:
       type: string
@@ -30015,13 +29760,14 @@ components:
           pattern: ^[A-Z][A-Z0-9_]{1,31}$
         label_fa:
           type: string
-          maxLength: 100
+          maxLength: 60
         display_prefix_fa:
           type: string
-          maxLength: 50
+          maxLength: 30
         sort_order:
           type: integer
           minimum: 0
+          maximum: 9999
         status:
           type: string
           enum:
@@ -30047,23 +29793,21 @@ components:
       required:
       - code
       - label_fa
-      - display_prefix_fa
-      - sort_order
       properties:
         code:
           type: string
           pattern: ^[A-Z][A-Z0-9_]{1,31}$
         label_fa:
           type: string
-          maxLength: 100
+          maxLength: 60
           minLength: 1
         display_prefix_fa:
           type: string
-          maxLength: 50
-          minLength: 1
+          maxLength: 30
         sort_order:
           type: integer
           minimum: 0
+          maximum: 9999
     MaterialRoleUpdateRequest:
       type: object
       additionalProperties: false
@@ -30071,15 +29815,15 @@ components:
       properties:
         label_fa:
           type: string
-          maxLength: 100
+          maxLength: 60
           minLength: 1
         display_prefix_fa:
           type: string
-          maxLength: 50
-          minLength: 1
+          maxLength: 30
         sort_order:
           type: integer
           minimum: 0
+          maximum: 9999
         status:
           type: string
           enum:
@@ -30109,7 +29853,7 @@ components:
           $ref: '#/components/schemas/BomAttributeKind'
         label_fa:
           type: string
-          maxLength: 200
+          maxLength: 100
         legacy_texts:
           type: array
           maxItems: 50
@@ -30149,7 +29893,7 @@ components:
           $ref: '#/components/schemas/BomAttributeKind'
         label_fa:
           type: string
-          maxLength: 200
+          maxLength: 100
           minLength: 1
         legacy_texts:
           type: array
@@ -30164,7 +29908,7 @@ components:
       properties:
         label_fa:
           type: string
-          maxLength: 200
+          maxLength: 100
           minLength: 1
         legacy_texts:
           type: array
@@ -30234,7 +29978,7 @@ components:
           format: uuid
         note:
           type: string
-          maxLength: 1000
+          maxLength: 2000
         line_count:
           type: integer
           minimum: 0
@@ -30306,7 +30050,6 @@ components:
       required:
       - style_revision_id
       - origin
-      - change_reason
       properties:
         style_revision_id:
           type: string
@@ -30324,10 +30067,9 @@ components:
         change_reason:
           type: string
           maxLength: 1000
-          minLength: 3
         note:
           type: string
-          maxLength: 1000
+          maxLength: 2000
     BomRevisionUpdateRequest:
       type: object
       additionalProperties: false
@@ -30335,7 +30077,7 @@ components:
       properties:
         note:
           type: string
-          maxLength: 1000
+          maxLength: 2000
         change_reason:
           type: string
           maxLength: 1000
@@ -30387,7 +30129,9 @@ components:
         qty_per_parent:
           $ref: '#/components/schemas/DecimalText'
         qty_uom:
-          type: string
+          type:
+          - string
+          - 'null'
           maxLength: 16
         sort_order:
           type: integer
@@ -30419,7 +30163,7 @@ components:
           - PAIR_LEFT_RIGHT
         crop_direction:
           type: string
-          maxLength: 64
+          maxLength: 60
         print_type_id:
           type:
           - string
@@ -30427,7 +30171,7 @@ components:
           format: uuid
         cut_mix_label:
           type: string
-          maxLength: 200
+          maxLength: 60
         row_version:
           type: integer
           minimum: 1
@@ -30446,18 +30190,20 @@ components:
       type: object
       additionalProperties: false
       required:
+      - parent_node_id
       - node_kind
       - name_fa
       - qty_per_parent
       - qty_uom
       properties:
         parent_node_id:
-          type:
-          - string
-          - 'null'
+          type: string
           format: uuid
         node_kind:
-          $ref: '#/components/schemas/BomNodeKind'
+          type: string
+          enum:
+          - ASSEMBLY
+          - PART
         name_fa:
           type: string
           maxLength: 200
@@ -30498,7 +30244,7 @@ components:
           - PAIR_LEFT_RIGHT
         crop_direction:
           type: string
-          maxLength: 64
+          maxLength: 60
         print_type_id:
           type:
           - string
@@ -30506,7 +30252,7 @@ components:
           format: uuid
         cut_mix_label:
           type: string
-          maxLength: 200
+          maxLength: 60
     BomNodeUpdateRequest:
       type: object
       additionalProperties: false
@@ -30552,7 +30298,7 @@ components:
           - PAIR_LEFT_RIGHT
         crop_direction:
           type: string
-          maxLength: 64
+          maxLength: 60
         print_type_id:
           type:
           - string
@@ -30560,7 +30306,7 @@ components:
           format: uuid
         cut_mix_label:
           type: string
-          maxLength: 200
+          maxLength: 60
     WasteSource:
       type: string
       enum:
@@ -30648,7 +30394,9 @@ components:
           - $ref: '#/components/schemas/DecimalText'
           - type: 'null'
         qty_uom:
-          type: string
+          type:
+          - string
+          - 'null'
           maxLength: 16
         waste_rate:
           oneOf:
@@ -30663,16 +30411,16 @@ components:
           format: uuid
         waste_reason:
           type: string
-          maxLength: 500
+          maxLength: 1000
         usage_location:
           type: string
           maxLength: 200
         required_grade_text:
           type: string
-          maxLength: 32
+          maxLength: 100
         alternative_set_label:
           type: string
-          maxLength: 64
+          maxLength: 60
         resolution:
           type: string
           enum:
@@ -30705,7 +30453,6 @@ components:
       required:
       - node_id
       - role_code
-      - qty_uom
       - waste_source
       properties:
         node_id:
@@ -30714,7 +30461,7 @@ components:
         role_code:
           type: string
           maxLength: 32
-          minLength: 1
+          pattern: ^[A-Z][A-Z0-9_]{1,31}$
         display_order:
           type: integer
           minimum: 1
@@ -30746,9 +30493,11 @@ components:
           - $ref: '#/components/schemas/DecimalText'
           - type: 'null'
         qty_uom:
-          type: string
-          maxLength: 16
+          type:
+          - string
+          - 'null'
           minLength: 1
+          maxLength: 16
         waste_rate:
           oneOf:
           - $ref: '#/components/schemas/DecimalText'
@@ -30762,16 +30511,20 @@ components:
           format: uuid
         waste_reason:
           type: string
-          maxLength: 500
+          maxLength: 1000
         usage_location:
           type: string
           maxLength: 200
         required_grade_text:
           type: string
-          maxLength: 32
+          maxLength: 100
         alternative_set_label:
           type: string
-          maxLength: 64
+          maxLength: 60
+      description: '`material_id` (a material of the master) or `material_text_raw` (the text as written) names the material;
+        the line is RESOLVED / UNRESOLVED / CONFLICT by the engine, never guessed. Waste: `waste_source` LINE needs `waste_rate`
+        + `waste_reason`, RULE an APPROVED rule revision (none exists while DEC-031 (a) keeps rule approval closed), UNKNOWN
+        no value (blocks submission).'
     BomLineUpdateRequest:
       type: object
       additionalProperties: false
@@ -30805,9 +30558,11 @@ components:
           - $ref: '#/components/schemas/DecimalText'
           - type: 'null'
         qty_uom:
-          type: string
-          maxLength: 16
+          type:
+          - string
+          - 'null'
           minLength: 1
+          maxLength: 16
         waste_rate:
           oneOf:
           - $ref: '#/components/schemas/DecimalText'
@@ -30821,16 +30576,19 @@ components:
           format: uuid
         waste_reason:
           type: string
-          maxLength: 500
+          maxLength: 1000
         usage_location:
           type: string
           maxLength: 200
         required_grade_text:
           type: string
-          maxLength: 32
+          maxLength: 100
         alternative_set_label:
           type: string
-          maxLength: 64
+          maxLength: 60
+      description: Partial update; the omitted fields keep their value. `waste_source`, `waste_rate`, `waste_rule_revision_id`
+        and `waste_reason` are checked together after the merge; a new `material_id` clears the stored text and a new `material_text_raw`
+        clears the stored material.
     BomLineOrderRequest:
       type: object
       additionalProperties: false
@@ -30846,13 +30604,14 @@ components:
         role_code:
           type: string
           maxLength: 32
-          minLength: 1
+          pattern: ^[A-Z][A-Z0-9_]{1,31}$
         bom_line_ids:
           type: array
           maxItems: 500
           items:
             type: string
             format: uuid
+          minItems: 1
     BomValidation:
       type: object
       additionalProperties: false
@@ -30874,8 +30633,9 @@ components:
     BomAggregate:
       type: object
       additionalProperties: false
-      description: 'Exploded BOM: sum over node paths of qty_per_parent x net x (1 + waste); each occurrence once (BOM-02). Read
-        model, not stored truth.'
+      description: 'Read model (never stored as truth): sum of path quantity x net (x (1 + waste)) per material, colour, finish
+        and unit for `quantity` output units (BOM-02). Refused (409) while any line is unknown / unresolved; every row is
+        therefore `complete`.'
       required:
       - bom_revision_id
       - quantity
@@ -31003,15 +30763,21 @@ components:
     BomDxfReconciliation:
       type: object
       additionalProperties: false
-      description: Gate (b) facts; the verdict rule is proposal N-4 (C-126) - a marker until decided.
+      description: 'DEC-077 (a) APPROVED: a comparator report of the BOM PART nodes against the pieces of the newest SUCCEEDED
+        extraction run of the style revision''s CURRENT_APPROVED pattern DXF (labels compared after Persian folding, never
+        fuzzily). Not part of the release rule set (`part_of_release` false); no automatic consumption.'
       required:
       - bom_revision_id
       - pattern_dxf_artifact_ids
+      - extraction_run_id
       - part_count
+      - piece_count
       - parts_without_pattern
       - cut_parts_without_approved_die
       - verdict
-      - differences
+      - discrepancies
+      - decision_id
+      - part_of_release
       properties:
         bom_revision_id:
           type: string
@@ -31022,8 +30788,18 @@ components:
           items:
             type: string
             format: uuid
+        extraction_run_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
         part_count:
           type: integer
+          minimum: 0
+        piece_count:
+          type:
+          - integer
+          - 'null'
           minimum: 0
         parts_without_pattern:
           type: integer
@@ -31032,17 +30808,49 @@ components:
           type: integer
           minimum: 0
         verdict:
-          oneOf:
-          - type: string
-            enum:
-            - RECONCILED
-            - DIFFERENCES
-          - $ref: '#/components/schemas/PendingDecisionMarker'
-        differences:
+          type: string
+          enum:
+          - MATCH
+          - MISMATCH
+          - NO_PATTERN_PIECES
+        discrepancies:
           type: array
           maxItems: 1000
           items:
-            $ref: '#/components/schemas/CheckProblem'
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - ref
+            - label
+            - detail
+            properties:
+              code:
+                type: string
+                enum:
+                - PIECE_COUNT_MISMATCH
+                - PART_NOT_IN_DXF
+                - DXF_PIECE_NOT_IN_BOM
+                - CUT_PART_WITHOUT_APPROVED_DIE
+                - DUPLICATE_LABEL
+                - PIECE_WITHOUT_LABEL
+              ref:
+                type: string
+                maxLength: 64
+              label:
+                type: string
+                maxLength: 300
+              detail:
+                type: string
+                maxLength: 500
+        decision_id:
+          type: string
+          enum:
+          - DEC-077
+        part_of_release:
+          type: boolean
+          enum:
+          - false
     BomImportState:
       type: string
       enum:
@@ -31131,6 +30939,9 @@ components:
         row_version:
           type: integer
           minimum: 1
+      description: 'DEC-031 (a) APPROVED: a legacy workbook is only STAGED (file + hash recorded); the dry-run reader waits
+        for the engineering-confirmed column map, so every count is 0 = "not read yet" (never a guess) and `applyBomImport`
+        answers 409 RULE_NOT_APPROVED BOM_IMPORT_MAPPING_NOT_APPROVED.'
     BomImportPage:
       type: object
       additionalProperties: false
@@ -31260,6 +31071,8 @@ components:
         row_version:
           type: integer
           minimum: 1
+      description: 'A waste-rule REVISION (fraction of net). DEC-031 (a): drafted and submitted only; approval stays closed
+        (409 RULE_NOT_APPROVED WASTE_RULE_NOT_APPROVED), so a BOM line takes its waste from the line (LINE).'
     WasteRulePage:
       type: object
       additionalProperties: false
@@ -31304,6 +31117,7 @@ components:
           type: string
           maxLength: 1000
           minLength: 3
+      description: '`waste_rule_id` names an earlier revision of the same rule (a new revision of it).'
     ResourceClassKind:
       type: string
       enum:
@@ -31329,10 +31143,11 @@ components:
           $ref: '#/components/schemas/ResourceClassKind'
         code:
           type: string
-          pattern: ^[A-Z][A-Z0-9_-]{1,31}$
+          maxLength: 32
+          pattern: ^[A-Z][A-Z0-9_]{1,31}$
         label_fa:
           type: string
-          maxLength: 200
+          maxLength: 100
         status:
           type: string
           enum:
@@ -31367,10 +31182,11 @@ components:
           $ref: '#/components/schemas/ResourceClassKind'
         code:
           type: string
-          pattern: ^[A-Z][A-Z0-9_-]{1,31}$
+          maxLength: 32
+          pattern: ^[A-Z][A-Z0-9_]{1,31}$
         label_fa:
           type: string
-          maxLength: 200
+          maxLength: 100
           minLength: 1
     ResourceClassUpdateRequest:
       type: object
@@ -31379,7 +31195,7 @@ components:
       properties:
         label_fa:
           type: string
-          maxLength: 200
+          maxLength: 100
           minLength: 1
         status:
           type: string
@@ -31433,13 +31249,14 @@ components:
           $ref: '#/components/schemas/ProductFamily'
         operation_code:
           type: string
-          pattern: ^[A-Z]{3,4}-[0-9]{3}$
+          maxLength: 16
+          pattern: ^[A-Z]{2,5}-[0-9]{3}$
         title_fa:
           type: string
           maxLength: 200
         route_stage:
           type: string
-          maxLength: 64
+          maxLength: 60
         output_uom:
           type: string
           enum:
@@ -31506,6 +31323,9 @@ components:
         row_version:
           type: integer
           minimum: 1
+      description: 'DEC-010 (a) APPROVED: a reference route step, drafted / edited, never approved generically (`approveOperationTemplate`
+        answers 409 RULE_NOT_APPROVED TEMPLATE_APPROVAL_CLOSED); the output unit is derived from the family (DEC-058: SHOE
+        = PAIR, else PIECE).'
     OperationTemplatePage:
       type: object
       additionalProperties: false
@@ -31527,7 +31347,6 @@ components:
       - family
       - operation_code
       - title_fa
-      - output_uom
       - op_kind
       - provenance
       - change_reason
@@ -31536,19 +31355,15 @@ components:
           $ref: '#/components/schemas/ProductFamily'
         operation_code:
           type: string
-          pattern: ^[A-Z]{3,4}-[0-9]{3}$
+          maxLength: 16
+          pattern: ^[A-Z]{2,5}-[0-9]{3}$
         title_fa:
           type: string
           maxLength: 200
           minLength: 1
         route_stage:
           type: string
-          maxLength: 64
-        output_uom:
-          type: string
-          enum:
-          - PIECE
-          - PAIR
+          maxLength: 60
         op_kind:
           $ref: '#/components/schemas/OperationKind'
         optional:
@@ -31580,7 +31395,7 @@ components:
           minLength: 1
         route_stage:
           type: string
-          maxLength: 64
+          maxLength: 60
         op_kind:
           $ref: '#/components/schemas/OperationKind'
         optional:
@@ -31639,6 +31454,7 @@ components:
           type:
           - boolean
           - 'null'
+          description: 'PAIR (shoe) revisions only: true once approved with the explicit shoe-route confirmation; null otherwise.'
         revision_no:
           type: integer
           minimum: 1
@@ -31703,7 +31519,6 @@ components:
       additionalProperties: false
       required:
       - style_revision_id
-      - change_reason
       properties:
         style_revision_id:
           type: string
@@ -31722,7 +31537,8 @@ components:
         change_reason:
           type: string
           maxLength: 1000
-          minLength: 3
+      description: '`operation_template_ids` adds one operation per template (sequence labels 10, 20, ...; title, kind and
+        unit from the template) in the same transaction.'
     OpcOperation:
       type: object
       additionalProperties: false
@@ -31744,6 +31560,8 @@ components:
       - predecessor_ids
       - standard
       - row_version
+      - dependencies
+      - resource_requirements
       properties:
         opc_operation_id:
           type: string
@@ -31806,11 +31624,21 @@ components:
           - type: string
             enum:
             - NO_APPROVED_STANDARD
-          description: Only a PUBLISHED standard of the exact scope; otherwise NO_APPROVED_STANDARD (TIME-01) - never a demo or
-            estimated value (C-112).
+          description: The PUBLISHED standard of this operation (exactly one, not flagged for revalidation), else NO_APPROVED_STANDARD
+            - never 0, never a draft or family value (TIME-01).
         row_version:
           type: integer
           minimum: 1
+        dependencies:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/OpcDependency'
+        resource_requirements:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/OpcResourceRequirement'
     OpcOperationList:
       type: object
       additionalProperties: false
@@ -31829,7 +31657,6 @@ components:
       - seq_label
       - title_fa
       - op_kind
-      - output_uom
       properties:
         seq_label:
           type: string
@@ -31851,6 +31678,7 @@ components:
           enum:
           - PIECE
           - PAIR
+          description: Optional; when given it must equal the revision output unit (OUTPUT_UNIT_MISMATCH).
         optional:
           type: boolean
         alternative_group:
@@ -32039,6 +31867,7 @@ components:
       - cycle_operation_ids
       - ready
       - problems
+      - parallel_levels
       properties:
         opc_revision_id:
           type: string
@@ -32058,6 +31887,16 @@ components:
           maxItems: 1000
           items:
             $ref: '#/components/schemas/CheckProblem'
+        parallel_levels:
+          type: array
+          maxItems: 500
+          items:
+            type: array
+            maxItems: 500
+            items:
+              type: string
+              format: uuid
+          description: Topological levels of an acyclic graph (operations of one level may run in parallel); empty when cyclic.
     OpcApproveRequest:
       type: object
       additionalProperties: false
@@ -32124,7 +31963,7 @@ components:
           format: uuid
         purpose:
           type: string
-          maxLength: 500
+          maxLength: 2000
         observation_type:
           $ref: '#/components/schemas/ObservationType'
         method_text:
@@ -32136,28 +31975,10 @@ components:
           - PIECE
           - PAIR
         resource_config:
-          type: object
-          additionalProperties: false
-          required:
-          - persons
-          properties:
-            persons:
-              type: integer
-              minimum: 0
-            machine_class_id:
-              type:
-              - string
-              - 'null'
-              format: uuid
-            tool_refs:
-              type: array
-              maxItems: 20
-              items:
-                type: string
-                format: uuid
+          $ref: '#/components/schemas/TimeStudyResourceConfig'
         planned_sample_note:
           type: string
-          maxLength: 500
+          maxLength: 1000
         observer_ids:
           type: array
           maxItems: 20
@@ -32199,8 +32020,6 @@ components:
       - opc_operation_id
       - purpose
       - observation_type
-      - method_text
-      - resource_config
       - observer_ids
       properties:
         opc_operation_id:
@@ -32217,25 +32036,7 @@ components:
           maxLength: 1000
           minLength: 3
         resource_config:
-          type: object
-          additionalProperties: false
-          required:
-          - persons
-          properties:
-            persons:
-              type: integer
-              minimum: 0
-            machine_class_id:
-              type:
-              - string
-              - 'null'
-              format: uuid
-            tool_refs:
-              type: array
-              maxItems: 20
-              items:
-                type: string
-                format: uuid
+          $ref: '#/components/schemas/TimeStudyResourceConfig'
         planned_sample_note:
           type: string
           maxLength: 500
@@ -32245,6 +32046,7 @@ components:
           items:
             type: string
             format: uuid
+          minItems: 1
     TimeStudyUpdateRequest:
       type: object
       additionalProperties: false
@@ -32270,7 +32072,12 @@ components:
     ObservationKind:
       type: string
       enum:
-      - CYCLE
+      - REPETITIVE_UNIT
+      - BATCH
+      - SETUP
+      - MANUAL
+      - MACHINE_ACTIVE
+      - WAIT
       - REWORK
       - SCRAP
       - DOWNTIME
@@ -32281,12 +32088,6 @@ components:
       - observation_kind
       - start_utc
       - end_utc
-      - quantity_input
-      - quantity_good
-      - quantity_scrap
-      - elapsed_seconds
-      - person_active_seconds
-      - skill_status
       properties:
         observation_kind:
           $ref: '#/components/schemas/ObservationKind'
@@ -32302,13 +32103,17 @@ components:
           type: string
           format: date-time
         quantity_input:
-          $ref: '#/components/schemas/DecimalText'
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
         quantity_good:
-          $ref: '#/components/schemas/DecimalText'
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
         quantity_scrap:
-          $ref: '#/components/schemas/DecimalText'
-        elapsed_seconds:
-          $ref: '#/components/schemas/DecimalText'
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
         person_active_seconds:
           type: array
           maxItems: 20
@@ -32355,6 +32160,8 @@ components:
           - string
           - 'null'
           pattern: ^[0-9a-f]{64}$
+      description: 'One raw observation (append-only). `elapsed_seconds` is derived from start / end; no operator identity
+        (DEC-080). The HTTP Idempotency-Key is the observation key: the same key and values return the stored row.'
     TimeObservation:
       type: object
       additionalProperties: false
@@ -32399,11 +32206,17 @@ components:
           type: string
           format: date-time
         quantity_input:
-          $ref: '#/components/schemas/DecimalText'
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
         quantity_good:
-          $ref: '#/components/schemas/DecimalText'
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
         quantity_scrap:
-          $ref: '#/components/schemas/DecimalText'
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
         elapsed_seconds:
           $ref: '#/components/schemas/DecimalText'
         person_active_seconds:
@@ -32459,7 +32272,7 @@ components:
           type: boolean
         anomaly_reason:
           type: string
-          maxLength: 500
+          maxLength: 1000
         exclusion:
           type: string
           enum:
@@ -32500,10 +32313,10 @@ components:
       - reason
       properties:
         corrected:
-          $ref: '#/components/schemas/TimeObservationFields'
+          $ref: '#/components/schemas/TimeObservationCorrectedValues'
         reason:
           type: string
-          maxLength: 500
+          maxLength: 1000
           minLength: 3
     TimeObservationCorrection:
       type: object
@@ -32511,6 +32324,7 @@ components:
       required:
       - correction_id
       - time_observation_id
+      - sequence_no
       - corrected
       - reason
       - actor
@@ -32522,11 +32336,14 @@ components:
         time_observation_id:
           type: string
           format: uuid
+        sequence_no:
+          type: integer
+          minimum: 1
         corrected:
-          $ref: '#/components/schemas/TimeObservationFields'
+          $ref: '#/components/schemas/TimeObservationCorrectedValues'
         reason:
           type: string
-          maxLength: 500
+          maxLength: 1000
         actor:
           type: string
           format: uuid
@@ -32542,7 +32359,7 @@ components:
       properties:
         reason:
           type: string
-          maxLength: 500
+          maxLength: 1000
           minLength: 3
         request_exclusion:
           type: boolean
@@ -32560,136 +32377,64 @@ components:
           - REJECTED
         reason:
           type: string
-          maxLength: 500
+          maxLength: 1000
           minLength: 3
     TimeStudyEvaluation:
       type: object
       additionalProperties: false
-      description: Pure statistics over valid observations (no write). No 'sufficient sample' verdict before DEC-011.
+      description: Side-effect free statistics of the included observations in minutes (median / min / max / range per duration;
+        durations never summed, TIME-02). `candidate` is a marker (DEC-011) until the method sheet is signed.
       required:
       - time_study_id
+      - status
+      - observation_count
       - valid_count
       - excluded_count
-      - person_seconds_per_unit
-      - machine_seconds_per_unit
-      - setup_seconds_per_batch
-      - wait_seconds
+      - sample_set_sha256
+      - statistics
       - candidate
       properties:
         time_study_id:
           type: string
           format: uuid
+        status:
+          $ref: '#/components/schemas/TimeStudyStatus'
+        observation_count:
+          type: integer
+          minimum: 0
         valid_count:
           type: integer
           minimum: 0
         excluded_count:
           type: integer
           minimum: 0
-        person_seconds_per_unit:
+        sample_set_sha256:
+          type: string
+          pattern: ^([0-9a-f]{64})?$
+        statistics:
           type: object
           additionalProperties: false
           required:
-          - median
-          - min
-          - max
-          - dispersion
+          - person_min_per_unit
+          - machine_min_per_unit
+          - setup_person_min_per_batch
+          - setup_machine_min_per_batch
+          - wait_calendar_min
           properties:
-            median:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
-            min:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
-            max:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
-            dispersion:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
-        machine_seconds_per_unit:
-          type: object
-          additionalProperties: false
-          required:
-          - median
-          - min
-          - max
-          - dispersion
-          properties:
-            median:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
-            min:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
-            max:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
-            dispersion:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
-        setup_seconds_per_batch:
-          type: object
-          additionalProperties: false
-          required:
-          - median
-          - min
-          - max
-          - dispersion
-          properties:
-            median:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
-            min:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
-            max:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
-            dispersion:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
-        wait_seconds:
-          type: object
-          additionalProperties: false
-          required:
-          - median
-          - min
-          - max
-          - dispersion
-          properties:
-            median:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
-            min:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
-            max:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
-            dispersion:
-              oneOf:
-              - $ref: '#/components/schemas/DecimalText'
-              - type: 'null'
+            person_min_per_unit:
+              $ref: '#/components/schemas/TimeStudyStatistic'
+            machine_min_per_unit:
+              $ref: '#/components/schemas/TimeStudyStatistic'
+            setup_person_min_per_batch:
+              $ref: '#/components/schemas/TimeStudyStatistic'
+            setup_machine_min_per_batch:
+              $ref: '#/components/schemas/TimeStudyStatistic'
+            wait_calendar_min:
+              $ref: '#/components/schemas/TimeStudyStatistic'
         candidate:
           oneOf:
           - $ref: '#/components/schemas/DurationSet'
           - $ref: '#/components/schemas/RuleNotApprovedMarker'
-          description: RuleNotApprovedMarker (DEC-011) until a time policy is APPROVED.
     TimeStandardStatus:
       type: string
       enum:
@@ -32766,14 +32511,14 @@ components:
           minimum: 0
         sample_set_hash:
           type: string
-          pattern: ^[0-9a-f]{64}$
+          pattern: ^([0-9a-f]{64})?$
         status:
           $ref: '#/components/schemas/TimeStandardStatus'
         revalidation_required:
           type: boolean
         revalidation_reason:
           type: string
-          maxLength: 500
+          maxLength: 1000
         submitted_at:
           type:
           - string
@@ -32911,6 +32656,7 @@ components:
       - created_at
       - created_by
       - row_version
+      - decision_id
       properties:
         time_policy_id:
           type: string
@@ -32918,33 +32664,29 @@ components:
         sampling_rule:
           type: object
         centre_method:
-          type: string
+          type:
+          - string
+          - 'null'
           enum:
           - MEDIAN
           - TRIMMED_MEAN
+          - null
         rating_method:
           type: string
           maxLength: 64
         allowance_basis:
-          type: string
+          type:
+          - string
+          - 'null'
           enum:
           - PCT_OF_BASIC
           - PCT_OF_STANDARD
+          - null
         allowance_rows:
           type: array
           maxItems: 100
           items:
-            type: object
-            additionalProperties: false
-            required:
-            - condition
-            - fraction
-            properties:
-              condition:
-                type: string
-                maxLength: 200
-              fraction:
-                $ref: '#/components/schemas/DecimalText'
+            $ref: '#/components/schemas/TimePolicyAllowanceRow'
         impact_rules:
           type: object
         revision_no:
@@ -32992,6 +32734,9 @@ components:
         row_version:
           type: integer
           minimum: 1
+        decision_id:
+          type: string
+          pattern: ^(DEC-[0-9]{3})?$
     TimePolicyPage:
       type: object
       additionalProperties: false
@@ -33006,231 +32751,322 @@ components:
             $ref: '#/components/schemas/TimePolicy'
         page:
           $ref: '#/components/schemas/PageMeta'
+    TimePolicyAllowanceRow:
+      type: object
+      additionalProperties: false
+      description: One allowance row of the method sheet (typed from the signed sheet, never invented; DEC-011).
+      required:
+      - condition
+      - fraction
+      properties:
+        condition:
+          type: string
+          minLength: 1
+          maxLength: 200
+        fraction:
+          $ref: '#/components/schemas/DecimalText'
     TimePolicyCreateRequest:
       type: object
       additionalProperties: false
-      description: Records the employer's DEC-011 answer; no default value exists in the system.
+      description: 'A DRAFT method sheet: the employer''s answer typed in, never invented. Its approval stays closed until
+        the sheet is signed (DEC-011 (a)).'
       required:
-      - sampling_rule
-      - centre_method
-      - rating_method
-      - allowance_basis
-      - allowance_rows
-      - impact_rules
       - change_reason
       properties:
         sampling_rule:
           type: object
+          maxProperties: 50
         centre_method:
-          type: string
+          type:
+          - string
+          - 'null'
           enum:
           - MEDIAN
           - TRIMMED_MEAN
+          - null
         rating_method:
           type: string
           maxLength: 64
           minLength: 1
         allowance_basis:
-          type: string
+          type:
+          - string
+          - 'null'
           enum:
           - PCT_OF_BASIC
           - PCT_OF_STANDARD
+          - null
         allowance_rows:
           type: array
           maxItems: 100
           items:
-            type: object
-            additionalProperties: false
-            required:
-            - condition
-            - fraction
-            properties:
-              condition:
-                type: string
-                maxLength: 200
-                minLength: 1
-              fraction:
-                $ref: '#/components/schemas/DecimalText'
+            $ref: '#/components/schemas/TimePolicyAllowanceRow'
         impact_rules:
           type: object
+          maxProperties: 50
         change_reason:
           type: string
           maxLength: 1000
           minLength: 3
+        decision_id:
+          type: string
+          pattern: ^DEC-[0-9]{3}$
     ProductionSheetMaterialRow:
       type: object
       additionalProperties: false
       required:
-      - display_label_fa
-      - role_code
+      - line_id
+      - node_id
+      - node_name
+      - label
+      - role
+      - material_id
       - material_code
-      - material_name_fa
-      - colour_label
-      - finish_label
-      - print_label
-      - qty_uom
+      - material_name
+      - colour_id
+      - finish_id
+      - print_type_id
       - net_qty
+      - qty_uom
       - waste_rate
-      - gross_qty_for_order
+      - waste_source
+      - usage_location
       properties:
-        display_label_fa:
+        line_id:
+          type: string
+          format: uuid
+        node_id:
+          type: string
+          format: uuid
+        node_name:
+          type: string
+          maxLength: 200
+        label:
           type: string
           maxLength: 100
-        role_code:
+        role:
           type: string
           maxLength: 32
+        material_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
         material_code:
           type:
           - string
           - 'null'
           maxLength: 32
-        material_name_fa:
+        material_name:
           type: string
           maxLength: 300
-        colour_label:
+        colour_id:
           type:
           - string
           - 'null'
-          maxLength: 200
-        finish_label:
+          format: uuid
+        finish_id:
           type:
           - string
           - 'null'
-          maxLength: 200
-        print_label:
+          format: uuid
+        print_type_id:
           type:
           - string
           - 'null'
-          maxLength: 200
-        qty_uom:
-          type: string
-          maxLength: 16
+          format: uuid
         net_qty:
           oneOf:
           - $ref: '#/components/schemas/DecimalText'
           - type: 'null'
+        qty_uom:
+          type:
+          - string
+          - 'null'
+          maxLength: 16
         waste_rate:
           oneOf:
           - $ref: '#/components/schemas/DecimalText'
           - type: 'null'
-        gross_qty_for_order:
-          oneOf:
-          - $ref: '#/components/schemas/DecimalText'
-          - type: 'null'
+        waste_source:
+          $ref: '#/components/schemas/WasteSource'
+        usage_location:
+          type: string
+          maxLength: 200
     ProductionSheetCutRow:
       type: object
       additionalProperties: false
-      description: listGH columns in source order (05_06 README finding 3); no source column dropped.
       required:
-      - row_no
-      - part_name_fa
-      - cut_qty
-      - die_code
-      - die_note
-      - print_label
+      - node_id
+      - name
+      - qty_per_parent
+      - pattern_dxf_artifact_id
+      - die_revision_id
+      - skiving_plan_id
+      - print_type_id
+      - cut_qty_per_unit
+      - mirror
       - crop_direction
       - cut_mix_label
-      - lining_material
-      - lining_parts
-      - note
       properties:
-        row_no:
-          type: integer
-          minimum: 1
-        part_name_fa:
+        node_id:
+          type: string
+          format: uuid
+        name:
           type: string
           maxLength: 200
-        cut_qty:
+        qty_per_parent:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
+        pattern_dxf_artifact_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        die_revision_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        skiving_plan_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        print_type_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        cut_qty_per_unit:
           type:
           - integer
           - 'null'
-          minimum: 0
-        die_code:
-          oneOf:
-          - $ref: '#/components/schemas/Code14'
-          - type: 'null'
-        die_note:
+          minimum: 1
+        mirror:
           type: string
-          maxLength: 500
-        print_label:
-          type:
-          - string
-          - 'null'
-          maxLength: 200
+          enum:
+          - NONE
+          - PAIR_LEFT_RIGHT
         crop_direction:
           type: string
-          maxLength: 64
+          maxLength: 60
         cut_mix_label:
           type: string
-          maxLength: 200
-        lining_material:
-          type:
-          - string
-          - 'null'
-          maxLength: 300
-        lining_parts:
-          type:
-          - string
-          - 'null'
-          maxLength: 500
-        note:
-          type: string
-          maxLength: 500
+          maxLength: 60
     ProductionSheetHeader:
       type: object
       additionalProperties: false
+      description: 'Header of a sheet: the serial snapshot (no personal data) + the released package and its BOM / OPC revisions.'
       required:
-      - serial_number
+      - order_id
+      - order_no
+      - order_version
+      - line_id
+      - line_no
       - product_code
-      - product_no
-      - style_no
-      - product_name_fa
-      - brand_label
-      - order_quantity
-      - output_uom
-      - order_date
+      - quantity
+      - uom
+      - requested_due_date
+      - serial_id
+      - serial_number
+      - serial_snapshot_version
       - form_code
-      - snapshot_id
+      - technical_package_id
+      - package_no
+      - bom_revision_id
+      - bom_no
+      - bom_revision_no
+      - opc_revision_id
+      - opc_no
+      - opc_revision_no
       properties:
-        serial_number:
-          type: string
-          pattern: ^[1-9][0-9]*$
-        product_code:
-          $ref: '#/components/schemas/Code14'
-        product_no:
-          type: string
-          pattern: ^[0-9]{4}$
-        style_no:
-          type: string
-          pattern: ^[0-9]{4}$
-        product_name_fa:
-          type: string
-          maxLength: 300
-        brand_label:
+        order_id:
           type:
           - string
           - 'null'
-          maxLength: 200
-        order_quantity:
-          $ref: '#/components/schemas/DecimalText'
-        output_uom:
-          type: string
-          enum:
-          - PIECE
-          - PAIR
-        order_date:
-          type:
-          - string
-          - 'null'
-          format: date
-        form_code:
+          format: uuid
+        order_no:
           type:
           - string
           - 'null'
           maxLength: 32
-        snapshot_id:
+        order_version:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+        line_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        line_no:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+        product_code:
+          oneOf:
+          - $ref: '#/components/schemas/Code14'
+          - type: 'null'
+        quantity:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+        uom:
+          type:
+          - string
+          - 'null'
+          enum:
+          - PIECE
+          - PAIR
+          - null
+        requested_due_date:
+          type:
+          - string
+          - 'null'
+          format: date
+        serial_id:
           type: string
           format: uuid
+        serial_number:
+          type: string
+          maxLength: 32
+          pattern: ^[1-9][0-9]*$
+        serial_snapshot_version:
+          type: integer
+          minimum: 1
+        form_code:
+          type: string
+          minLength: 1
+          maxLength: 32
+        technical_package_id:
+          type: string
+          format: uuid
+        package_no:
+          type: string
+          maxLength: 32
+        bom_revision_id:
+          type: string
+          format: uuid
+        bom_no:
+          type: string
+          maxLength: 32
+        bom_revision_no:
+          type: integer
+          minimum: 1
+        opc_revision_id:
+          type: string
+          format: uuid
+        opc_no:
+          type: string
+          maxLength: 32
+        opc_revision_no:
+          type: integer
+          minimum: 1
     ProductionSheetStatus:
       type: string
       enum:
@@ -33239,6 +33075,9 @@ components:
     ProductionSheet:
       type: object
       additionalProperties: false
+      description: 'DEC-079 (a) APPROVED: generated only from a RELEASED technical package (snapshot + content hash; `content_verified`
+        = the stored hash equals the hash of the stored content, INV-04-15). Re-issuing the same content returns the current
+        sheet; new content supersedes it.'
       required:
       - production_sheet_id
       - sheet_no
@@ -33247,13 +33086,18 @@ components:
       - technical_package_id
       - bom_revision_id
       - opc_revision_id
+      - form_code
       - header
       - material_rows
+      - cut_rows
+      - aggregate
       - content_sha256
+      - content_verified
       - pdf_document_revision_id
       - status
       - issued_by
       - issued_at
+      - superseded_at
       - row_version
       properties:
         production_sheet_id:
@@ -33277,6 +33121,9 @@ components:
         opc_revision_id:
           type: string
           format: uuid
+        form_code:
+          type: string
+          maxLength: 32
         header:
           $ref: '#/components/schemas/ProductionSheetHeader'
         material_rows:
@@ -33284,9 +33131,18 @@ components:
           maxItems: 2000
           items:
             $ref: '#/components/schemas/ProductionSheetMaterialRow'
+        cut_rows:
+          type: array
+          maxItems: 2000
+          items:
+            $ref: '#/components/schemas/ProductionSheetCutRow'
+        aggregate:
+          $ref: '#/components/schemas/ProductionSheetAggregate'
         content_sha256:
           type: string
           pattern: ^[0-9a-f]{64}$
+        content_verified:
+          type: boolean
         pdf_document_revision_id:
           type:
           - string
@@ -33299,6 +33155,11 @@ components:
           format: uuid
         issued_at:
           type: string
+          format: date-time
+        superseded_at:
+          type:
+          - string
+          - 'null'
           format: date-time
         row_version:
           type: integer
@@ -33322,20 +33183,27 @@ components:
       additionalProperties: false
       required:
       - serial_id
+      - form_code
       properties:
         serial_id:
           type: string
           format: uuid
+        form_code:
+          type: string
+          minLength: 1
+          maxLength: 32
     ProductionSheetPreview:
       type: object
       additionalProperties: false
-      description: Generated view (read-only, C-106); nothing is stored.
+      description: 'Side-effect free: what an issue would store now; not issuable = a BLOCKING warning names the reason.'
       required:
       - serial_id
       - issuable
       - header
       - material_rows
       - cut_rows
+      - aggregate
+      - content_sha256
       - warnings
       properties:
         serial_id:
@@ -33357,6 +33225,15 @@ components:
           maxItems: 2000
           items:
             $ref: '#/components/schemas/ProductionSheetCutRow'
+        aggregate:
+          oneOf:
+          - $ref: '#/components/schemas/ProductionSheetAggregate'
+          - type: 'null'
+        content_sha256:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9a-f]{64}$
         warnings:
           type: array
           maxItems: 500
@@ -33365,15 +33242,19 @@ components:
     ProductionSheetIssueRequest:
       type: object
       additionalProperties: false
+      description: '`form_code` = the PRD form code printed on the sheet (typed by the planner; no parameter source is decided
+        yet).'
       required:
       - serial_id
+      - form_code
       properties:
         serial_id:
           type: string
           format: uuid
-        note:
+        form_code:
           type: string
-          maxLength: 1000
+          minLength: 1
+          maxLength: 32
     ProductionSheetCutList:
       type: object
       additionalProperties: false
@@ -33392,6 +33273,179 @@ components:
           maxItems: 2000
           items:
             $ref: '#/components/schemas/ProductionSheetCutRow'
+    TimeStudyResourceConfig:
+      type: object
+      additionalProperties: false
+      description: Resource configuration of a study (no person identity, DEC-080).
+      required: []
+      properties:
+        persons:
+          type: integer
+          minimum: 0
+          maximum: 99
+        machine_class_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        tool_refs:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            format: uuid
+    TimeObservationCorrectedValues:
+      type: object
+      additionalProperties: false
+      description: The measured values a correction may change (the raw row never changes, INV-04-11).
+      required: []
+      properties:
+        start_utc:
+          type: string
+          format: date-time
+        end_utc:
+          type: string
+          format: date-time
+        quantity_input:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
+        quantity_good:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
+        quantity_scrap:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
+        person_active_seconds:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/DecimalText'
+        machine_busy_seconds:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
+        waiting_seconds:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
+        setup_seconds:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
+        batch_size:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
+    TimeStudyStatistic:
+      type: object
+      additionalProperties: false
+      required:
+      - count
+      - median
+      - min
+      - max
+      - range
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        median:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
+        min:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
+        max:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
+        range:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
+    TimeStandardApproveRequest:
+      type: object
+      additionalProperties: false
+      description: '`policy_revision_id` = the APPROVED time policy the standard follows (DEC-011).'
+      required: []
+      properties:
+        note:
+          type: string
+          maxLength: 1000
+        policy_revision_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+    TimeStandardPublishRequest:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        effective_from_utc:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    ProductionSheetAggregate:
+      type: object
+      additionalProperties: false
+      description: BOM-02 aggregate for the order quantity of the serial (stored with the sheet, part of its hash).
+      required:
+      - quantity
+      - rows
+      properties:
+        quantity:
+          $ref: '#/components/schemas/DecimalText'
+        rows:
+          type: array
+          maxItems: 2000
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - material_id
+            - colour_id
+            - finish_id
+            - unit
+            - net_total
+            - gross_total
+            - line_count
+            properties:
+              material_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+              colour_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+              finish_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+              unit:
+                type:
+                - string
+                - 'null'
+                maxLength: 16
+              net_total:
+                $ref: '#/components/schemas/DecimalText'
+              gross_total:
+                oneOf:
+                - $ref: '#/components/schemas/DecimalText'
+                - type: 'null'
+              line_count:
+                type: integer
+                minimum: 1
 x-aleekhan-conventions:
   status: DRAFT
   error_codes:
@@ -33648,7 +33702,7 @@ x-aleekhan-conventions:
   - bulk legacy order import (DEC-025/DEC-035, PHASE_12)
   - any write to Rahkaran (ADR-001)
   - customer contact persons (DEC-028)
-  planned_phase04:
+  implemented_phase04:
     step: '04.4'
     tags:
     - materials
@@ -33659,8 +33713,7 @@ x-aleekhan-conventions:
     permission_prefixes:
     - material.
     - engineering.
-    permissions_pending: 'PHASE_04 permission matrix v4.0 (proposal: docs/security/PERMISSION_MATRIX_DRAFT.md section 12; new
-      decision N-1). Until it is approved no role holds any PHASE_04 permission (deny by default, DEC-047).'
+    permissions: matrix v4.0 (DEC-074 APPROVED, migration 0042); employee holds none; management_viewer reads only.
     side_effect_free_operations:
     - suggestMaterialMatch
     - validateBomRevision
@@ -33675,52 +33728,75 @@ x-aleekhan-conventions:
     - resource-requirements
     - observations
     - corrections
-    pending_new_decisions:
-      getBomDxfReconciliation: N-4
-      issueProductionSheet: N-6
-    release_rule: releaseTechnicalPackage (implemented, 03.4) keeps answering 409 RULE_NOT_APPROVED (PACKAGE_RELEASE_BLOCKED)
-      until the release rule set (proposal N-2) is decided; 04.4 replaces the dependency marker by the N-2 checks (no proposed
-      time or consumption in a release).
+    child_rows: 'nodes / lines of a BOM revision and operations / dependencies / resource requirements of an OPC revision
+      are versioned by their revision: If-Match of a child update / removal = the revision row version; every child write
+      answers the revision''s new version in ETag.'
+    closed_operations:
+      approveTimePolicy: DEC-011
+      approveTimeStandard: DEC-011
+      publishTimeStandard: DEC-011
+      approveOperationTemplate: DEC-010
+      approveWasteRule: DEC-031
+      applyBomImport: DEC-031
+    release_rule: releaseTechnicalPackage (03.4 path) runs the DEC-075 release rule set (no proposed time or consumption in
+      a release); production sheets only from a RELEASED package (DEC-079).
     quantities: decimals as DecimalText; null = unknown, 0 = zero; every quantity with its unit; waste = fraction of net with
       an explicit source (RULE / LINE / UNKNOWN), no default (DEC-031).
     durations: person-min, machine-min, setup per batch and wait calendar-min are separate fields (DurationSet); never summed
       (TIME-02).
     code_namespaces: material codes are Rahkaran item codes as text (namespace rahkaran_item, format not assumed); product_code
       / die_code Code14 unchanged.
-    refusal_reasons:
-      BOM_MATERIAL_CODE_NAME_CONFLICT: STATE_TRANSITION_NOT_ALLOWED
-      BOM_LINE_UNRESOLVED: STATE_TRANSITION_NOT_ALLOWED
-      BOM_QUANTITY_UNKNOWN: STATE_TRANSITION_NOT_ALLOWED
-      WASTE_SOURCE_UNKNOWN: STATE_TRANSITION_NOT_ALLOWED
-      BOM_TREE_INVALID: VALIDATION_FAILED
-      UOM_CONVERSION_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
-      UOM_GROUP_MISMATCH: VALIDATION_FAILED
-      PART_DIE_NOT_USABLE: STATE_TRANSITION_NOT_ALLOWED
-      REVISION_IMMUTABLE: STATE_TRANSITION_NOT_ALLOWED
-      OPC_DEPENDENCY_CYCLE: STATE_TRANSITION_NOT_ALLOWED
-      OPC_EDGE_OUTSIDE_REVISION: VALIDATION_FAILED
-      OPC_OPERATION_UNREACHABLE: STATE_TRANSITION_NOT_ALLOWED
-      OPC_LINE_ASSIGNMENT_FORBIDDEN: VALIDATION_FAILED
-      SHOE_ROUTE_NOT_CONFIRMED: STATE_TRANSITION_NOT_ALLOWED
-      OBSERVATION_INVALID_INTERVAL: VALIDATION_FAILED
-      OBSERVATION_QUANTITY_INCONSISTENT: VALIDATION_FAILED
-      OBSERVATION_IMMUTABLE: STATE_TRANSITION_NOT_ALLOWED
-      OBSERVER_NOT_OF_STUDY: ACCESS_DENIED
-      STUDY_NOT_COLLECTING: STATE_TRANSITION_NOT_ALLOWED
-      STUDY_NOT_CLOSED: STATE_TRANSITION_NOT_ALLOWED
-      NO_APPROVED_STANDARD: STATE_TRANSITION_NOT_ALLOWED
-      PUBLISHER_IS_APPROVER: SELF_APPROVAL_FORBIDDEN
-      APPROVER_IS_MAKER: SELF_APPROVAL_FORBIDDEN
-      DECIDER_IS_PROPOSER: SELF_APPROVAL_FORBIDDEN
-      DECIDER_IS_OBSERVER: SELF_APPROVAL_FORBIDDEN
-      OPC_APPROVAL_RULE_NOT_APPROVED: RULE_NOT_APPROVED
-      TIME_METHOD_NOT_APPROVED: RULE_NOT_APPROVED
-      WASTE_RULE_NOT_APPROVED: RULE_NOT_APPROVED
-      BOM_IMPORT_MAPPING_NOT_APPROVED: RULE_NOT_APPROVED
-      RECONCILIATION_RULE_NOT_DECIDED: RULE_NOT_APPROVED
-      PRODUCTION_SHEET_RULE_NOT_DECIDED: RULE_NOT_APPROVED
-      PACKAGE_NOT_RELEASED: STATE_TRANSITION_NOT_ALLOWED
-      RELEASE_RULE_NOT_DECIDED: RULE_NOT_APPROVED
+    exports: no PHASE_04 operation exports CSV / XLSX (nothing to neutralise against formula injection).
+  phase04_refusal_reasons:
+    REQUIRED: VALIDATION_FAILED
+    INVALID: VALIDATION_FAILED
+    QUANTITY_FORMAT: VALIDATION_FAILED
+    BOM_TREE_INVALID: VALIDATION_FAILED
+    UOM_GROUP_MISMATCH: VALIDATION_FAILED
+    OPC_EDGE_OUTSIDE_REVISION: VALIDATION_FAILED
+    OBSERVATION_INVALID_INTERVAL: VALIDATION_FAILED
+    OBSERVATION_QUANTITY_INCONSISTENT: VALIDATION_FAILED
+    OBSERVATION_IDENTITY_FORBIDDEN: VALIDATION_FAILED
+    WAIT_HAS_PERSONS: VALIDATION_FAILED
+    STATE_NOT_ALLOWED: STATE_TRANSITION_NOT_ALLOWED
+    BOM_MATERIAL_CODE_NAME_CONFLICT: STATE_TRANSITION_NOT_ALLOWED
+    BOM_LINE_UNRESOLVED: STATE_TRANSITION_NOT_ALLOWED
+    BOM_QUANTITY_UNKNOWN: STATE_TRANSITION_NOT_ALLOWED
+    WASTE_SOURCE_UNKNOWN: STATE_TRANSITION_NOT_ALLOWED
+    WASTE_VALUE_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
+    BOM_EMPTY: STATE_TRANSITION_NOT_ALLOWED
+    PART_DIE_NOT_USABLE: STATE_TRANSITION_NOT_ALLOWED
+    UOM_CONVERSION_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
+    REVISION_IMMUTABLE: STATE_TRANSITION_NOT_ALLOWED
+    OPEN_REVISION_EXISTS: STATE_TRANSITION_NOT_ALLOWED
+    MATERIAL_NOT_LIVE: STATE_TRANSITION_NOT_ALLOWED
+    ALIAS_TAKEN: STATE_TRANSITION_NOT_ALLOWED
+    OPC_DEPENDENCY_CYCLE: STATE_TRANSITION_NOT_ALLOWED
+    OPC_EMPTY: STATE_TRANSITION_NOT_ALLOWED
+    SHOE_ROUTE_NOT_CONFIRMED: STATE_TRANSITION_NOT_ALLOWED
+    STUDY_NOT_COLLECTING: STATE_TRANSITION_NOT_ALLOWED
+    STUDY_NOT_CLOSED: STATE_TRANSITION_NOT_ALLOWED
+    STUDY_CLOSED: STATE_TRANSITION_NOT_ALLOWED
+    STUDY_HAS_NO_SAMPLE: STATE_TRANSITION_NOT_ALLOWED
+    OBSERVATION_IMMUTABLE: STATE_TRANSITION_NOT_ALLOWED
+    NO_APPROVED_STANDARD: STATE_TRANSITION_NOT_ALLOWED
+    STANDARD_SAMPLE_STALE: STATE_TRANSITION_NOT_ALLOWED
+    TIME_POLICY_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
+    OPC_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
+    RELEASE_HAS_PROBLEMS: STATE_TRANSITION_NOT_ALLOWED
+    PACKAGE_NOT_RELEASED: STATE_TRANSITION_NOT_ALLOWED
+    OUTPUT_UNIT_MISMATCH: STATE_TRANSITION_NOT_ALLOWED
+    APPROVER_IS_MAKER: SELF_APPROVAL_FORBIDDEN
+    PUBLISHER_IS_APPROVER: SELF_APPROVAL_FORBIDDEN
+    DECIDER_IS_PROPOSER: SELF_APPROVAL_FORBIDDEN
+    DECIDER_IS_OBSERVER: SELF_APPROVAL_FORBIDDEN
+    OBSERVER_NOT_OF_STUDY: ACCESS_DENIED
+    TEMPLATE_APPROVAL_CLOSED: RULE_NOT_APPROVED
+    TIME_METHOD_NOT_APPROVED: RULE_NOT_APPROVED
+    WASTE_RULE_NOT_APPROVED: RULE_NOT_APPROVED
+    BOM_IMPORT_MAPPING_NOT_APPROVED: RULE_NOT_APPROVED
+    RECONCILIATION_RULE_NOT_DECIDED: RULE_NOT_APPROVED
+    IDEMPOTENCY_PAYLOAD_MISMATCH: IDEMPOTENCY_KEY_REUSED
   out_of_scope_phase_04:
   - material stock, lots, grade eligibility, reservations, WH / Split DB import (PHASE_06)
   - capacity, calendars, shifts, SWU, solver, line assignment (PHASE_05; DEC-012 / DEC-013 / DEC-034)

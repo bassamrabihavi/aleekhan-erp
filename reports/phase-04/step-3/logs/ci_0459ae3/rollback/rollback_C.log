@@ -1,0 +1,4 @@
+Operations to perform:
+  Target specific migration: 0018_outbox_discard_and_orphan_job, from platform_core
+Running migrations:
+  Rendering model states...

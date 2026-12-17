@@ -2680,6 +2680,20 @@
       "resolution": "Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md",
       "decided_by": "Bassam (employer)",
       "decided_at": "2026-12-17T11:40:08+00:00"
+    },
+    {
+      "id": "DEC-081",
+      "priority": "P2",
+      "gate": "Phase-4",
+      "domain": "TimeStudy",
+      "issue": "ممنوع بودن درخواست/تصمیم حذف اندازه‌گیری پس از بسته شدن مطالعه زمان (REV-0422)",
+      "status": "PROVISIONAL",
+      "owner": "کارفرما",
+      "phase": "PHASE_04",
+      "source": "بازبینی 04.2 2026-12-17",
+      "resolution": "Asked by card 2026-12-17 13:31 UTC, no answer by 15:31 UTC; recommended option applied: exclusion request/decision refused after CLOSED (STUDY_CLOSED). Reversible; employer answer wins.",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-17T15:32:18+00:00"
     }
   ],
   "ready_for_test": [
@@ -4850,7 +4864,21 @@
       "state": "IN_PROGRESS",
       "note": null,
       "commit": null
+    },
+    {
+      "at": "2026-12-17T15:32:18+00:00",
+      "kind": "decision_added",
+      "id": "DEC-081",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-17T15:32:18+00:00",
+      "kind": "decision",
+      "id": "DEC-081",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "Asked by card 2026-12-17 13:31 UTC, no answer by 15:31 UTC; recommended option applied: exclusion request/decision refused after CLOSED (STUDY_CLOSED). Reversible; employer answer wins."
     }
   ],
-  "updated_at": "2026-12-17T12:56:45+00:00"
+  "updated_at": "2026-12-17T15:32:18+00:00"
 }

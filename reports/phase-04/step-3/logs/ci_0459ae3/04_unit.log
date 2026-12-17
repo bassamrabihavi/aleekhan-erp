@@ -1,0 +1,72 @@
+# stage unit | 2026-12-17T13:31:31Z | machine cloud-vm | Linux
+# command (bash tools/ci_local.sh <out> unit runs this function):
+#   stage_unit () 
+#   { 
+#       need_pg || return $?;
+#       ( cd backend && "$PYTHON" -m pytest -q --junitxml="$OUT/pytest-unit-integration.xml" --ignore=platform_core/tests/test_api_contract.py --ignore=platform_core/tests/test_authz_route_parity.py )
+#   }
+# ---- output
+........................................................................ [  2%]
+........................................................................ [  5%]
+........................................................................ [  8%]
+........................................................................ [ 11%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 20%]
+........................................................................ [ 23%]
+........................................................................ [ 26%]
+........................................................................ [ 29%]
+........................................................................ [ 32%]
+........................................................................ [ 34%]
+........................................................................ [ 37%]
+........................................................................ [ 40%]
+........................................................................ [ 43%]
+........................................................................ [ 46%]
+........................................................................ [ 49%]
+........................................................................ [ 52%]
+........................................................................ [ 55%]
+........................................................................ [ 58%]
+.......ss............................................................... [ 61%]
+........................................................................ [ 64%]
+........................................................................ [ 66%]
+........................................................................ [ 69%]
+........................................................................ [ 72%]
+........................................................................ [ 75%]
+...............................................F........................ [ 78%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+.....s.................................................................. [ 90%]
+.............s.......................................................... [ 93%]
+.................sss..................................s................. [ 96%]
+........................................................................ [ 98%]
+..........................                                               [100%]
+=================================== FAILURES ===================================
+__ test_blocked_operations_name_open_registered_decisions_and_the_guards_stay __
+
+    def test_blocked_operations_name_open_registered_decisions_and_the_guards_stay() -> None:
+        registered, status = _registered_decisions(), _decision_status()
+        blocked: dict[str, set[str]] = {}
+        for _path, _method, op in phase04_operations():
+            decisions = op.get("x-aleekhan-blocked-by")
+            if decisions is None:
+                continue
+            assert decisions, op["operationId"]
+            for d in decisions:
+                assert DEC.match(d), (op["operationId"], d)
+                assert d in registered, (op["operationId"], d)
+>               assert status.get(d) != "APPROVED", (op["operationId"], d)
+E               AssertionError: ('applyBomImport', 'DEC-031')
+E               assert 'APPROVED' != 'APPROVED'
+E                +  where 'APPROVED' = <built-in method get of dict object at 0x7fc7155dd640>('DEC-031')
+E                +    where <built-in method get of dict object at 0x7fc7155dd640> = {'DEC-001': 'APPROVED', 'DEC-039': 'CLOSED', 'DEC-002': 'APPROVED', 'DEC-041': 'APPROVED', ...}.get
+
+platform_core/tests/test_api_contract_planned_phase04.py:189: AssertionError
+=========================== short test summary info ============================
+SKIPPED [5] platform_core/tests/test_phase03_golden_harness.py:73: ALEEKHAN_PRIVATE_DIR is not set: the PHASE_03 golden harness runs only where the private sources are
+SKIPPED [1] platform_core/tests/test_phase01_documents_engine.py:276: clamd not configured/reachable (ALEEKHAN_CLAMD_HOST); real-scanner contract test skipped
+SKIPPED [1] platform_core/tests/test_phase02_golden_harness.py:323: ALEEKHAN_GOLDEN_FILE is not set: the real Planning golden file exists only on the work machine (R-38)
+SKIPPED [1] platform_core/tests/test_phase04_gate_b_golden.py:33: Gate (b) BOM/DXF golden needs the private PRD279 / BOM-0279 samples: ALEEKHAN_PRIVATE_DIR is not set on this machine (DEC-028; never faked)
+FAILED platform_core/tests/test_api_contract_planned_phase04.py::test_blocked_operations_name_open_registered_decisions_and_the_guards_stay
+1 failed, 2465 passed, 8 skipped, 16 deselected in 2011.49s (0:33:31)
+# exit code: 1

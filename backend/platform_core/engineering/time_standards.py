@@ -346,6 +346,27 @@ def _sample_still_current(s: TimeStandard) -> None:
         )
 
 
+def method_sheet_signed() -> bool:
+    """DEC-011 (a): standard time is approved / published only under a signed method sheet - the decision in
+    the reviewed rule registry or an APPROVED time policy (whose approval needs the same signature)."""
+    return is_rule_approved(DEC_011) or TimePolicy.objects.filter(status=RevisionStatus.APPROVED).exists()
+
+
+def _closed_until_signed(standard_id: uuid.UUID) -> None:
+    """04.4: approving / publishing a standard answers ``RULE_NOT_APPROVED`` (DEC-011) while no method
+    sheet is
+    signed - the same gate as the policy approval (permission first, then 404, then the gate)."""
+    if method_sheet_signed():
+        return
+    if not TimeStandard.objects.filter(pk=standard_id).exists():
+        raise NotFound()
+    refuse(
+        R4.TIME_METHOD_NOT_APPROVED,
+        field="standard",
+        detail="the time-study method sheet is not signed by the employer (DEC-011 (a))",
+    )
+
+
 def decide_standard(
     caller: Caller,
     standard_id: uuid.UUID,
@@ -357,6 +378,8 @@ def decide_standard(
     request_id: uuid.UUID | None = None,
 ) -> TimeStandard:
     decision = authorize(caller, STD_APPROVE)
+    if approve:
+        _closed_until_signed(standard_id)
     note = reason4(reason) if not approve else text(reason, field="reason", max_len=1000)
     target = StandardStatus.APPROVED if approve else StandardStatus.REJECTED
     with unit_of_work(caller.context(request_id)) as uow:
@@ -411,6 +434,7 @@ def publish_standard(
     """APPROVED -> PUBLISHED by a second person (publisher != approver, != maker); supersedes the previous
     published revision of the exact scope (one PUBLISHED per scope, DB UNIQUE)."""
     decision = authorize(caller, STD_PUBLISH)
+    _closed_until_signed(standard_id)
     if effective_from_utc is not None and effective_from_utc.tzinfo is None:
         refuse(R4.INVALID, field="effective_from_utc")
     with unit_of_work(caller.context(request_id)) as uow:

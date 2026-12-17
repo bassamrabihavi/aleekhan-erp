@@ -395,7 +395,8 @@ holds any PHASE_04 permission (deny by default, DEC-047): every PHASE_04 page an
 existing roles only) is listed after the table. Conventions as in §1, §7 and §9: `MFA` = fresh MFA step-up (DEC-051
 window), `BA` = business approval (owner column follows DEC-056), `SoD` = maker ≠ checker enforced by the engine
 (DEC-032). Scope GLOBAL, grant mode SCOPE. Operations and permissions: `docs/api/openapi-draft.yaml` 0.11.0-draft
-(planned, `x-aleekhan-step: '04.4'`); the MFA set is pinned by `test_api_contract_planned_phase04.py`.
+(planned, `x-aleekhan-step: '04.4'`); the MFA set is pinned by `test_api_contract_planned_phase04.py`
+(04.4: implemented in 0.12.0-draft, pinned by `test_api_phase04_contract.py`).
 
 New BUSINESS roles proposed (C-140):
 | Code | Meaning | Typical holder (employer decides) |

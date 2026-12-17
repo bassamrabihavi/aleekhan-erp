@@ -33,6 +33,7 @@ from platform_core.engineering import (
     bom,
     opc,
     packages,
+    phase04_reference,
     production_sheets,
     release,
     time_standards,
@@ -800,13 +801,19 @@ def test_time_standard_draft_approve_publish_and_resolution(ppl: dict[str, Who])
         ),
         code="ACCESS_DENIED",
     )
-    refused(
+    refused(  # 04.4: closed while no method sheet is signed (DEC-011 (a)) - RULE_NOT_APPROVED
+        lambda: time_standards.decide_standard(
+            enga.caller, s.pk, approve=True, expected_version=s.row_version
+        ),
+        "TIME_METHOD_NOT_APPROVED",
+    )
+    policy = _approved_policy(engo.user, ppl["enga2"].user)
+    refused(  # signed sheet, but the approval names no approved policy
         lambda: time_standards.decide_standard(
             enga.caller, s.pk, approve=True, expected_version=s.row_version
         ),
         "TIME_POLICY_NOT_APPROVED",
     )
-    policy = _approved_policy(engo.user, ppl["enga2"].user)
     s = time_standards.decide_standard(
         enga.caller, s.pk, approve=True, expected_version=s.row_version, policy_revision_id=policy.pk
     )
@@ -1385,11 +1392,64 @@ PHASE04_EVENT_PREFIXES = (
     "engineering.bom_revision.",
     "engineering.opc_revision.",
     "engineering.resource_class.",
+    "engineering.material_role.",
+    "engineering.bom_attribute.",
+    "engineering.operation_template.",
+    "engineering.waste_rule.",
+    "engineering.bom_import.",
     "engineering.time_",
     "engineering.package.released",
     "engineering.package.superseded",
     "engineering.production_sheet.",
 )
+
+
+def test_04_4_reference_and_draft_edit_events(ppl: dict[str, Who]) -> None:
+    """The services behind the 04.4 routed operations (phase04_reference) audit + emit their events."""
+    from platform_core.devtools.phase01_factories import document, revision, stored_object
+    from platform_core.documents.models import DocumentRevision
+
+    ref, pds, engo = phase04_reference, ppl["pds"], ppl["engo"]
+    role = ref.create_material_role(pds.caller, code="SYN_EVT_ROLE", label_fa="نقش رویداد")
+    emitted("engineering.material_role.created", role)
+    role = ref.update_material_role(pds.caller, role.code, expected_version=role.row_version, sort_order=3)
+    emitted("engineering.material_role.changed", role)
+    attr = ref.create_bom_attribute(pds.caller, kind="COLOUR", label_fa="رنگ رویداد ساختگی")
+    emitted("engineering.bom_attribute.created", attr)
+    _k, attr = ref.update_bom_attribute(
+        pds.caller, attr.pk, expected_version=attr.row_version, label_fa="رنگ رویداد ساختگی ۲"
+    )
+    emitted("engineering.bom_attribute.changed", attr)
+    rc = opc.create_resource_class(engo.caller, kind="MACHINE_CLASS", code="SYN_EVT_RC", label_fa="ماشین")
+    rc = ref.update_resource_class(engo.caller, rc.pk, expected_version=rc.row_version, label_fa="ماشین ۲")
+    emitted("engineering.resource_class.changed", rc)
+    tpl = ref.create_operation_template(
+        engo.caller,
+        family="SHOE",
+        operation_code="EVT-901",
+        title_fa="عملیات رویداد",
+        op_kind="MANUAL",
+        provenance="PROPOSED",
+    )
+    emitted("engineering.operation_template.created", tpl)
+    tpl = ref.update_operation_template(engo.caller, tpl.pk, expected_version=tpl.row_version, optional=True)
+    emitted("engineering.operation_template.changed", tpl)
+    w = ref.create_waste_rule_revision(
+        engo.caller, scope_kind="ROLE", scope_ref="EXTRA_LEATHER", waste_rate="0.05", reason="جدول ساختگی"
+    )
+    wrote("engineering.waste_rule.create", "engineering.waste_rule.created")
+    ref.submit_waste_rule_revision(engo.caller, w.pk, expected_version=w.row_version)
+    wrote("engineering.waste_rule.submit", "engineering.waste_rule.submitted")
+    doc = revision(document(engo.user), engo.user, obj=stored_object(), upload_type_id="xlsx")
+    DocumentRevision.objects.filter(pk=doc.pk).update(
+        scan_status="CLEAN", scanned_at=Now(), scanner_version="s"
+    )
+    imp, created = ref.stage_bom_import(engo.caller, document_revision_id=doc.pk)
+    assert created
+    emitted("engineering.bom_import.staged", imp)
+    _r, _op, st = _study(ppl)
+    st = ref.update_study(engo.caller, st.pk, expected_version=st.row_version, planned_sample_note="ده نمونه")
+    emitted("engineering.time_study.changed", st)
 
 
 def test_every_phase04_catalogued_event_has_a_service_test() -> None:
@@ -1401,7 +1461,7 @@ def test_every_phase04_catalogued_event_has_a_service_test() -> None:
 
     src = Path(__file__).read_text(encoding="utf-8")
     events = sorted(e for e in CATALOGUE.event_types if e.startswith(PHASE04_EVENT_PREFIXES))
-    assert len(events) == 45, events
+    assert len(events) == 56, events
     missing = [
         e
         for e in events
