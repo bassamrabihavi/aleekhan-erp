@@ -8,7 +8,7 @@
 - **گام جاری:** 04.2 Database (در حال انجام)
 - **پیشرفت:** 33/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
-- **تصمیم P0 باز (کل پروژه):** 15
+- **تصمیم P0 باز (کل پروژه):** 11
 - **شروع پایلوت (PHASE_13):** خوش‌بینانه ۲۷ بهمن ۱۴۰۵ · مبنا **۲۲ اسفند ۱۴۰۵** · بدبینانه ۳ اردیبهشت ۱۴۰۶
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
@@ -18,18 +18,7 @@
 
 ## منتظر تصمیم شما (افق فعلی)
 
-| شناسه | اولویت | موضوع | مالک | وضعیت |
-|---|---|---|---|---|
-| DEC-010 | P0 | تأیید مسیر تفصیلی کفش/عملیات و وابستگی‌ها | مهندسی کفش | PROVISIONAL |
-| DEC-011 | P0 | نحوه نمونه‌برداری زمان، allowance/rating، review authority | مهندسی + تولید | PROVISIONAL |
-| DEC-031 | P1 | تکلیف ستون‌های چندگانه متریال و رنگ/خررجکار/پرت | مهندسی | PROVISIONAL |
-| DEC-074 | P0 | ماتریس دسترسی نسخه ۴٫۰ برای فاز ۴ (نقش‌های جدید مشاهده‌گر زمان‌سنجی و مدیر تولید) | کارفرما | PROVISIONAL |
-| DEC-075 | P0 | قواعد انتشار بسته فنی وقتی BOM و OPC ساخته شد | مهندسی | PROVISIONAL |
-| DEC-076 | P1 | حداقل فهرست مواد و واحدها در فاز ۴ (منبع: فهرست کالای راهکاران) | مهندسی + انبار | PROVISIONAL |
-| DEC-077 | P1 | قاعده تطبیق BOM با DXF برای Gate | مهندسی | PROVISIONAL |
-| DEC-078 | P1 | BOM برای هر نسخه استایل با کپی از پایه محصول و ردیابی | مهندسی | PROVISIONAL |
-| DEC-079 | P1 | برگه تولید PRD.Form و listGH فقط‌خواندنی و صادرشده توسط برنامه‌ریزی | برنامه‌ریزی | PROVISIONAL |
-| DEC-080 | P1 | ذخیره نشدن هویت اپراتور در اندازه‌گیری زمان تا قواعد منابع انسانی | کارفرما | PROVISIONAL |
+تصمیم بازی در افق فعلی نیست.
 
 ## گراف وابستگی فازها
 
@@ -121,18 +110,18 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-17T11:40:08+00:00` decision id=DEC-080 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+- `2026-12-17T11:40:08+00:00` decision id=DEC-079 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+- `2026-12-17T11:40:08+00:00` decision id=DEC-078 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+- `2026-12-17T11:40:08+00:00` decision id=DEC-077 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+- `2026-12-17T11:40:08+00:00` decision id=DEC-076 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+- `2026-12-17T11:40:08+00:00` decision id=DEC-075 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+- `2026-12-17T11:40:07+00:00` decision id=DEC-074 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+- `2026-12-17T11:40:07+00:00` decision id=DEC-031 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+- `2026-12-17T11:40:07+00:00` decision id=DEC-011 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+- `2026-12-17T11:40:07+00:00` decision id=DEC-010 status=APPROVED by=Bassam (employer) note=Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
 - `2026-12-17T07:28:05+00:00` decision id=DEC-080 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-17 05:30 UTC, no answer by 07:30 UTC): (b) no operator identity stored in time observations (count only) until HR rules exist
 - `2026-12-17T07:28:05+00:00` decision id=DEC-079 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-17 05:30 UTC, no answer by 07:30 UTC): (a) PRD.Form/listGH read-only, generated from serial snapshot + released package, issued by planning as immutable snapshot + PDF; no per-serial edits; print parity in UAT
 - `2026-12-17T07:28:05+00:00` decision id=DEC-078 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-17 05:30 UTC, no answer by 07:30 UTC): (a) BOM per style revision, created by copying a product base / another style with lineage
 - `2026-12-17T07:28:05+00:00` decision id=DEC-077 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-17 05:30 UTC, no answer by 07:30 UTC): (a) BOM parts <-> closed pieces of the current approved pattern DXF (count + labels) and one approved die per cut part; area check later
 - `2026-12-17T07:28:05+00:00` decision id=DEC-076 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-17 05:30 UTC, no answer by 07:30 UTC): (a) read-only console import of the Rahkaran item list by the system operator; steward approves aliases and unit conversions
-- `2026-12-17T07:28:05+00:00` decision id=DEC-075 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-17 05:30 UTC, no answer by 07:30 UTC): (a) release needs APPROVED BOM (all lines resolved, approved waste source) + APPROVED OPC (valid DAG) + PHASE_03 items; no unpublished time; BOM/DXF check added once DEC-077 is signed
-- `2026-12-17T07:28:05+00:00` decision id=DEC-074 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-17 05:30 UTC, no answer by 07:30 UTC): (a) permission matrix v4.0 per PERMISSION_MATRIX_DRAFT §12 (new roles time_study_observer, production_manager); owner_admin does not hold engineering.time_standard.publish
-- `2026-12-17T07:28:05+00:00` decision id=DEC-031 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-17 05:30 UTC, no answer by 07:30 UTC): (a) one line per material (role + order), per-line colour/finish/print/unit/qty/waste; waste needs a source (approved rule or engineer value with reason); no default waste; old columns mapped only after a confirmed dry run
-- `2026-12-17T07:28:05+00:00` decision id=DEC-011 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-17 05:30 UTC, no answer by 07:30 UTC): (a) record raw observations now; approving/publishing standard time closed until Engineering + Production sign the method sheet; approver != owner, publisher != approver, fresh MFA
-- `2026-12-17T07:28:05+00:00` decision id=DEC-010 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-17 05:30 UTC, no answer by 07:30 UTC): (a) each style route approved on its own by head of engineering (not the builder), DAG checked, shoe route confirmation; reference routes stay proposed
-- `2026-12-17T05:30:46+00:00` step phase=PHASE_04 step=04.2 state=IN_PROGRESS
-- `2026-12-17T05:30:46+00:00` step phase=PHASE_04 step=04.1 state=PASS note=advisory reviewer PASS; REV-0401/0402 fixed (doc), REV-0403 P3, REV-0404 noted
-- `2026-12-17T05:24:27+00:00` step phase=PHASE_04 step=04.1 state=IN_REVIEW commit=04a77e6
-- `2026-12-17T05:24:10+00:00` decision_added id=DEC-080 status=OPEN
-- `2026-12-17T05:24:10+00:00` decision_added id=DEC-079 status=OPEN

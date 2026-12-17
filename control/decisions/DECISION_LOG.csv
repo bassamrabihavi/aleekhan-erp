@@ -88,3 +88,23 @@ DEC-077,PROVISIONAL,orchestrator — PROVISIONAL (DEC-068 default),2026-12-17,"P
 DEC-078,PROVISIONAL,orchestrator — PROVISIONAL (DEC-068 default),2026-12-17,"PROVISIONAL (DEC-068 default; asked 2026-12-17 05:30 UTC, no answer by 07:30 UTC): (a) BOM per style revision, created by copying a product base / another style with lineage"
 DEC-079,PROVISIONAL,orchestrator — PROVISIONAL (DEC-068 default),2026-12-17,"PROVISIONAL (DEC-068 default; asked 2026-12-17 05:30 UTC, no answer by 07:30 UTC): (a) PRD.Form/listGH read-only, generated from serial snapshot + released package, issued by planning as immutable snapshot + PDF; no per-serial edits; print parity in UAT"
 DEC-080,PROVISIONAL,orchestrator — PROVISIONAL (DEC-068 default),2026-12-17,"PROVISIONAL (DEC-068 default; asked 2026-12-17 05:30 UTC, no answer by 07:30 UTC): (b) no operator identity stored in time observations (count only) until HR rules exist"
+DEC-010,APPROVED,Bassam (employer),2026-12-17,Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+DEC-011,APPROVED,Bassam (employer),2026-12-17,Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+DEC-031,APPROVED,Bassam (employer),2026-12-17,Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+DEC-074,APPROVED,Bassam (employer),2026-12-17,Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+DEC-075,APPROVED,Bassam (employer),2026-12-17,Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+DEC-076,APPROVED,Bassam (employer),2026-12-17,Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+DEC-077,APPROVED,Bassam (employer),2026-12-17,Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+DEC-078,APPROVED,Bassam (employer),2026-12-17,Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+DEC-079,APPROVED,Bassam (employer),2026-12-17,Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+DEC-080,APPROVED,Bassam (employer),2026-12-17,Employer confirmed the recommended option (was PROVISIONAL DEC-068 default) in chat 2026-12-17 10:56 UTC («بله»); packet control/decisions/DEC-010_PACKET.md
+DEC-010,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (was PROVISIONAL DEC-068)
+DEC-011,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (was PROVISIONAL DEC-068)
+DEC-031,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (was PROVISIONAL DEC-068)
+DEC-074,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (was PROVISIONAL DEC-068)
+DEC-075,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (was PROVISIONAL DEC-068)
+DEC-076,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (was PROVISIONAL DEC-068)
+DEC-077,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (was PROVISIONAL DEC-068)
+DEC-078,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (was PROVISIONAL DEC-068)
+DEC-079,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (was PROVISIONAL DEC-068)
+DEC-080,APPROVED,Bassam (employer),2026-12-17T10:56Z,confirmed recommendation (was PROVISIONAL DEC-068)

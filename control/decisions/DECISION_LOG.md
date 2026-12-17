@@ -438,3 +438,6 @@ Asked 2026-12-17 05:24–05:30 UTC (packet `control/decisions/DEC-010_PACKET.md`
 - DEC-010 (a), DEC-011 (a), DEC-031 (a), DEC-074 (a, owner_admin without time_standard.publish), DEC-075 (a), DEC-076 (a), DEC-077 (a), DEC-078 (a), DEC-079 (a), DEC-080 (b: no operator identity).
 - None of these approves a route, a time or a waste value; they decide how such values are approved later.
 - **Decided by:** orchestrator, PROVISIONAL (DEC-068 default).
+
+## 2026-12-17 10:56 UTC — employer confirms PHASE_04 decisions
+Employer answered «بله» to the coordinator's summary of the PHASE_04 decisions. DEC-010, DEC-011, DEC-031, DEC-074, DEC-075, DEC-076, DEC-077, DEC-078, DEC-079, DEC-080 move from PROVISIONAL (DEC-068 default, 07:28 UTC) to APPROVED with the recommended options of control/decisions/DEC-010_PACKET.md. No code change needed beyond lifting engine-side "not yet approved" refusals tied to DEC-010/011/031/077 (tracked in 04.3/04.4).
