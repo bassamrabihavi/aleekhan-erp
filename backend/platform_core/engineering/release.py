@@ -16,8 +16,14 @@ The BOM / DXF reconciliation (DEC-077, N-4) joins the rule set once its golden c
 
 ``engineering.package.release`` (engineering_approver only, fresh MFA, BA, DEC-062); the releaser is not the
 package maker. Releasing supersedes the previous RELEASED package of the style revision. The DB guard (0043)
-holds the BOM / OPC part independently. The PHASE_03 use case ``packages.release_package`` (behind the 03.4
-endpoint) is unchanged until 04.4 routes this one.
+holds the BOM / OPC part independently.
+
+REV-0431 (migration 0044): the release locks the checked BOM / OPC revision rows and pins their ids on the
+package (``released_bom_revision`` / ``released_opc_revision``, write-once in the DB). A BOM / OPC revision
+approved after the release does not change the released package; production sheets keep using the pinned
+revisions until a new package revision is released (the employer's recommended option, DEC-068 default).
+The PHASE_03 use case ``packages.release_package`` (behind the 03.4 endpoint) is unchanged until 04.4 routes
+this one.
 """
 
 from __future__ import annotations
@@ -101,20 +107,25 @@ class ReleaseCheck:
     time_view: list[TimeEntry]
 
 
-def release_check(package: TechnicalPackage) -> ReleaseCheck:
+def release_check(package: TechnicalPackage, *, lock_rows: bool = False) -> ReleaseCheck:
+    """The N-2 rule set on the APPROVED BOM / OPC of the package's style revision. ``lock_rows`` (the release
+    itself) locks both revision rows FOR UPDATE until commit, so a concurrent approval / supersede cannot slip
+    between the check and the pin (REV-0431)."""
     problems: list[tuple[str, str]] = [
         (p.get("ref_id") or p.get("item_kind", ""), p["code"]) for p in package_problems(package)
     ]
-    bom = BomRevision.objects.filter(
+    boms = BomRevision.objects.filter(
         style_revision_id=package.style_revision_id, status=RevisionStatus.APPROVED
-    ).first()
+    )
+    bom = (boms.select_for_update() if lock_rows else boms).first()
     if bom is None:
         problems.append(("", P_NO_APPROVED_BOM))
     else:
         problems.extend((ref, code.value) for ref, code in bom_problems(bom))
-    opc = OpcRevision.objects.filter(
+    opcs = OpcRevision.objects.filter(
         style_revision_id=package.style_revision_id, status=RevisionStatus.APPROVED
-    ).first()
+    )
+    opc = (opcs.select_for_update() if lock_rows else opcs).first()
     view: list[TimeEntry] = []
     if opc is None:
         problems.append(("", P_NO_APPROVED_OPC))
@@ -125,8 +136,21 @@ def release_check(package: TechnicalPackage) -> ReleaseCheck:
     return ReleaseCheck(problems, bom, opc, view)
 
 
+def released_revisions(package: TechnicalPackage) -> dict[str, str | None]:
+    """Read model: the BOM / OPC revision a release pinned (``None`` before the release; REV-0431)."""
+    return {
+        "released_bom_revision_id": _sid(package.released_bom_revision_id),
+        "released_opc_revision_id": _sid(package.released_opc_revision_id),
+    }
+
+
+def _sid(value: uuid.UUID | None) -> str | None:
+    return None if value is None else str(value)
+
+
 def check_release(caller: Caller, package_id: uuid.UUID) -> dict[str, Any]:
-    """Side-effect free: problem codes, the BOM / OPC that would be released and the time view."""
+    """Side-effect free: problem codes, the BOM / OPC that would be released now, the time view and the
+    revisions an earlier release of this package pinned."""
     authorize(caller, READ)
     p = TechnicalPackage.objects.filter(pk=package_id).first()
     if p is None:
@@ -137,6 +161,7 @@ def check_release(caller: Caller, package_id: uuid.UUID) -> dict[str, Any]:
         "bom_revision_id": str(rc.bom.pk) if rc.bom else None,
         "opc_revision_id": str(rc.opc.pk) if rc.opc else None,
         "time_view": [e.as_dict() for e in rc.time_view],
+        **released_revisions(p),
     }
 
 
@@ -153,7 +178,7 @@ def release_technical_package(
         check_version(p, expected_version)
         not_same(caller, p.created_by_id, R4.APPROVER_IS_MAKER, field="package")
         edge4(machines.PACKAGE, p.status, PackageStatus.RELEASED)
-        rc = release_check(p)
+        rc = release_check(p, lock_rows=True)
         if rc.problems:
             refuse(
                 R4.RELEASE_HAS_PROBLEMS,
@@ -183,6 +208,8 @@ def release_technical_package(
             status=PackageStatus.RELEASED,
             released_by_id=caller.user_id,
             released_at=Now(),
+            released_bom_revision_id=rc.bom.pk,
+            released_opc_revision_id=rc.opc.pk,
             updated_by_id=caller.user_id,
         )
         p.refresh_from_db()

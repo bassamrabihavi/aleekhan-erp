@@ -27911,6 +27911,8 @@ components:
       - decision_reason
       - released_by
       - released_at
+      - released_bom_revision_id
+      - released_opc_revision_id
       - release_lock
       - created_by
       - created_at
@@ -27966,6 +27968,20 @@ components:
           oneOf:
           - $ref: '#/components/schemas/UtcTimestamp'
           - type: 'null'
+        released_bom_revision_id:
+          description: REV-0431 (04.3 rework) - the BOM revision this package's release pinned; null before the
+            release. Write-once; a newer approved BOM revision needs a new release (production sheets use this one).
+          type:
+          - string
+          - 'null'
+          format: uuid
+        released_opc_revision_id:
+          description: REV-0431 (04.3 rework) - the OPC revision this package's release pinned; null before the
+            release. Write-once; a newer approved OPC revision needs a new release.
+          type:
+          - string
+          - 'null'
+          format: uuid
         release_lock:
           $ref: '#/components/schemas/PackageReleaseLock'
         created_by:

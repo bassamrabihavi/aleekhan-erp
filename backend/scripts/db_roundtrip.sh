@@ -83,6 +83,15 @@ echo "== [3b] partial rollback to the PHASE_00 schema (0006) and forward again"
 manage migrate --noinput
 manage migrate platform_core 0006 --noinput
 echo "schema contract after partial rollback: $("$PSQL" -d "$DB" -Atc 'SELECT schema_contract FROM platform_schema_meta')"
+# PHASE_04 / 04.3 rework (REV-0431): rollback to 0043 removes the 0044 release pins and restores the 0043 guard
+manage migrate --noinput >/dev/null
+manage migrate platform_core 0043 --noinput
+pin_cols="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM information_schema.columns WHERE table_name = 'engineering_technical_package' AND column_name LIKE 'released\_%\_revision\_id'" | tr -d '\r\n')"
+pin_guard="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc WHERE proname IN ('engineering_package_guard', 'phase04_production_sheet_guard') AND prosrc LIKE '%released_bom_revision_id%'" | tr -d '\r\n')"
+echo "after rollback to 0043: release pin columns $pin_cols, guards naming the pins $pin_guard"
+if [ "$pin_cols" != "0" ] || [ "$pin_guard" != "0" ]; then
+  echo "FAIL: rollback to 0043 left 0044 objects" >&2; exit 1
+fi
 # PHASE_04 / 04.3: rollback to 0041 removes the matrix v4.0 (0042, DEC-074 (a) APPROVED) and the 0043 guards
 manage migrate --noinput >/dev/null
 manage migrate platform_core 0041 --noinput

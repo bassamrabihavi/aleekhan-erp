@@ -369,6 +369,9 @@ export interface TechnicalPackage {
   decision_reason: string | null;
   released_by: string | null;
   released_at: string | null;
+  /** REV-0431: the BOM / OPC revision the release pinned (null before the release; optional = additive). */
+  released_bom_revision_id?: string | null;
+  released_opc_revision_id?: string | null;
   release_lock: ReleaseLock;
   created_by: string | null;
   created_at: string;

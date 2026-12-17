@@ -747,6 +747,24 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - Docs: `docs/engine/ERROR_CODES.md` (PHASE_04 reasons), `docs/db/ERD.md` §9.1, `PERMISSION_MATRIX_DRAFT.md` §12
   status; `backend/scripts/db_roundtrip.sh` rollback-to-0041 check.
 
+### 04.3 rework 2 (REV-0431, REV-0434, REV-0435; commit SHAs added by the orchestrator)
+- REV-0431 [P1]: a RELEASED technical package pins the exact BOM / OPC revision its release check covered.
+  Migration `0044_package_release_pins` (columns `released_bom_revision` / `released_opc_revision`, three CHECKs,
+  write-once package guard, sheet guard on the pins, frozen trigger widened; backfill from the release event;
+  reversible). `release.release_technical_package` locks the checked BOM / OPC rows (FOR UPDATE) and sets the pins;
+  `production_sheets.build_sheet_content` uses exactly the pins (`PACKAGE_NOT_RELEASED` without them). A newer
+  approved BOM / OPC revision does not change the released package: the employer's recommended option (a new
+  revision requires a new release; DEC-068 default) - production sheets keep the pinned revisions until a new
+  package revision is released. `SCHEMA_MIGRATION_HEAD` -> `0044_package_release_pins` (event golden and
+  `docs/integration/EVENT_CATALOGUE.md` header updated; catalogue unchanged).
+- API (additive): `TechnicalPackage.released_bom_revision_id` / `released_opc_revision_id` (contract schema +
+  serializer); engine read model `release.check_release` / `released_revisions`.
+- Tests: reviewer scenario (release with b1 / o1, approve b2 / o2 -> package still pins b1 / o1, sheet from b1 / o1,
+  a new release moves to b2 / o2), DB guard tests, row-lock test, 0044 round trip + backfill
+  (`test_phase04_migrations.py`), leaf updates; `backend/scripts/db_roundtrip.sh` rollback-to-0043 check.
+- REV-0434: `frontend/src/phase02.test.tsx` code-preview test waits for the loaded style list (deterministic).
+- REV-0435: `PERMISSION_MATRIX_DRAFT.md` OPC approval note reflects DEC-010 (a) APPROVED.
+
 ### 04.4 Backend / API (commit SHAs added by the orchestrator)
 - Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR`. Contract `0.12.0-draft` (`CONTRACT_VERSION`): the 100
   PHASE_04 operations (79 paths) are implemented and routed (`platform_core/api/phase04/`: material, BOM, OPC, time,

@@ -208,4 +208,9 @@ exact scope exists: never 0, never a family average. DB guard names added in 04.
 `0043_phase04_engine_guards`): `ck_engineering_package_release_named` (a RELEASED package names its releaser) and
 `ck_engineering_package_release_bom_opc` (RELEASED needs an APPROVED BOM and OPC revision of the style revision,
 DEC-075 (a) APPROVED); 0042 refuses its own reverse with `PHASE04_MATRIX_ROLLBACK_REFUSED` while a user holds a
-v4.0 role.
+v4.0 role. 04.3 rework (REV-0431, migration `0044_package_release_pins`): `ck_engineering_package_released_pinned`
+(a release pins the BOM and OPC revision it covered), `ck_engineering_package_release_pin_pair`,
+`ck_engineering_package_release_pin_released`, `ck_engineering_package_release_pin_immutable` (the pins never change
+after the release; a newer approved revision needs a new release) and `ck_engineering_production_sheet_released`
+(now: the sheet's BOM / OPC = the pins of its RELEASED package). `PACKAGE_NOT_RELEASED` is also the engine answer for a
+RELEASED package without pins (never a fallback to the currently APPROVED revisions).

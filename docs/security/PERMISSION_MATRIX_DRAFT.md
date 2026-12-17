@@ -422,7 +422,7 @@ standards / templates; `product_data_steward` (PDS) extended to the material mas
 | engineering.opc.read | | ● | ● | ● | ● | ● | ● | — | ● | — | |
 | engineering.opc.manage | | — | — | ● | ● | — | — | — | — | — | maker |
 | engineering.opc_reference.manage | | — | — | ● | ● | — | — | — | — | — | resource classes, operation templates |
-| engineering.opc.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | BLOCKED (DEC-010) |
+| engineering.opc.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | open per style revision, DEC-010 (a) APPROVED (`approveOpcRevision`; approver ≠ maker; a PAIR / shoe route needs `shoe_route_confirmed`); generic operation-template approval stays closed (`approveOperationTemplate` → 409 RULE_NOT_APPROVED `TEMPLATE_APPROVAL_CLOSED`) |
 | engineering.time_study.read | | ● | ● | ● | ● | ● | ● | — | — | — | observations without operator identity (N-7) |
 | engineering.time_study.manage | | — | — | ● | ● | — | — | — | — | — | study plan, start / close / cancel |
 | engineering.time_observation.record | | — | — | ● | — | ● | — | — | — | — | named observers of the study only |

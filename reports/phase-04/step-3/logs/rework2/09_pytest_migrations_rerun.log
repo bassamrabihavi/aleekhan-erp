@@ -1,0 +1,4 @@
+$ pytest test_phase04_migrations.py (re-run after the lint-only decorator/comment change)
+......                                                                   [100%]
+6 passed in 173.95s (0:02:53)
+# exit code: 0

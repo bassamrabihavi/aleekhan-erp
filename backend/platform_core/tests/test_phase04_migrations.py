@@ -21,7 +21,7 @@ from platform_core.tests.test_phase03_migrations import _drop_synthetic_new_kind
 
 APP = "platform_core"
 BEFORE = (APP, "0038_dec073_dxf_run_retry")
-HEAD = (APP, "0043_phase04_engine_guards")
+HEAD = (APP, "0044_package_release_pins")
 P04_SEED = (APP, "0041_phase04_seed_catalogue")
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
 SEED = import_module("platform_core.migrations.0041_phase04_seed_catalogue")
@@ -215,3 +215,109 @@ def test_0042_reverse_is_refused_while_a_user_holds_a_v40_role() -> None:
     finally:
         _migrate(_leaf())
     assert _leaf() == HEAD
+
+
+# ------------------------------------------------------------------------------------- 04.3 rework: 0044
+P0043 = (APP, "0043_phase04_engine_guards")
+PINS = import_module("platform_core.migrations.0044_package_release_pins")
+G43 = import_module("platform_core.migrations.0043_phase04_engine_guards")
+
+
+def _package_columns() -> set[str]:
+    return {
+        r[0]
+        for r in _rows(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name = 'engineering_technical_package'"
+        )
+    }
+
+
+def _frozen_def() -> str:
+    return str(
+        _rows(
+            "SELECT pg_get_triggerdef(oid) FROM pg_trigger "
+            "WHERE tgname = 'trg_engineering_technical_package_d_frozen'"
+        )[0][0]
+    )
+
+
+def test_0044_reverse_to_0043_and_forward_restore_the_same_schema() -> None:
+    """REV-0431: the release pins (columns, CHECKs, indexes, ``fk_`` names), the write-once package guard, the
+    pinned-revision sheet guard and the widened frozen trigger are reversible: at 0043 the 0043 package guard,
+    the 0040 sheet guard and the 0031 frozen-trigger arguments are back byte-identically; forward restores the
+    identical schema."""
+    assert _leaf() == HEAD
+    schema_before = _snapshot()
+    assert {"released_bom_revision_id", "released_opc_revision_id"} <= _package_columns()
+    cons = {
+        r[0]
+        for r in _rows("SELECT conname FROM pg_constraint WHERE conname LIKE 'fk_engineering_technical%%'")
+    }
+    assert {
+        "fk_engineering_technical_package__released_bom_revision_id",
+        "fk_engineering_technical_package__released_opc_revision_id",
+    } <= cons
+    assert "released_bom_revision_id" in _frozen_def()
+    try:
+        _migrate(P0043)
+        assert "0044_package_release_pins" not in _applied()
+        assert not {"released_bom_revision_id", "released_opc_revision_id"} & _package_columns()
+        assert not _rows(
+            "SELECT 1 FROM pg_constraint WHERE conname LIKE 'ck_engineering_package_release_pin%%'"
+        )
+        assert not _rows(
+            "SELECT 1 FROM pg_class WHERE relname IN ('ix_etpk_released_bom', 'ix_etpk_released_opc')"
+        )
+        pkg_src = _rows("SELECT prosrc FROM pg_proc WHERE proname = 'engineering_package_guard'")[0][0]
+        assert "ck_engineering_package_release_bom_opc" in pkg_src and "release_pin_immutable" not in pkg_src
+        assert pkg_src.strip() in G43.FORWARD_SQL
+        sheet_src = _rows("SELECT prosrc FROM pg_proc WHERE proname = 'phase04_production_sheet_guard'")[0][0]
+        assert "b.status = 'APPROVED'" in sheet_src and "released_bom_revision_id" not in sheet_src
+        assert "released_bom_revision_id" not in _frozen_def()
+    finally:
+        _migrate(_leaf())
+    assert _snapshot() == schema_before
+
+
+# api_db: the transactional flush of an earlier test removed the DEC-053 upload types (re-seeded here)
+@pytest.mark.usefixtures("api_db")
+def test_0044_backfills_the_pins_of_a_package_released_before_it_from_its_release_event() -> None:
+    """A package RELEASED under 0043 (no pin columns yet) gets exactly the BOM / OPC its release event
+    named."""
+    from platform_core.devtools.phase02_engine import chain, holder
+    from platform_core.engineering import release
+    from platform_core.engineering.models import TechnicalPackage
+    from platform_core.tests.test_phase04_engine_services import (
+        _approve_opc,
+        _approved_bom,
+        _approved_package,
+        _opc_with_ops,
+    )
+
+    assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+    ppl = {
+        "engo": holder("engineering_officer"),
+        "enga": holder("engineering_approver"),
+        "enga2": holder("engineering_approver"),
+    }
+    _s, sr = chain()
+    pkg = _approved_package(ppl, sr)
+    b1 = _approved_bom(ppl, sr)
+    r, _ = _opc_with_ops(ppl, sr)
+    o1 = _approve_opc(ppl, r)
+    pkg = release.release_technical_package(
+        ppl["enga"].caller, pkg.pk, expected_version=TechnicalPackage.objects.get(pk=pkg.pk).row_version
+    )
+    try:
+        _migrate(P0043)  # the pins are dropped, the package stays RELEASED (the event keeps the ids)
+        assert _rows("SELECT status FROM engineering_technical_package WHERE id = %s", [pkg.pk]) == [
+            ("RELEASED",)
+        ]
+    finally:
+        _migrate(_leaf())
+    assert _rows(
+        "SELECT released_bom_revision_id, released_opc_revision_id FROM engineering_technical_package "
+        "WHERE id = %s",
+        [pkg.pk],
+    ) == [(b1.pk, o1.pk)]

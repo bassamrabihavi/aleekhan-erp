@@ -2,11 +2,14 @@
 
 Decision applied: DEC-079 (a) APPROVED (employer 2026-12-17): the sheet is a generated,
 read-only snapshot. Planning (``engineering.production_sheet.issue``) issues it for one serial, only when the
-serial's style revision has a RELEASED technical package with APPROVED BOM / OPC revisions
-(``PACKAGE_NOT_RELEASED``; the DB guard 0040 holds the same rule). Nothing on a sheet is edited:
+serial's style revision has a RELEASED technical package; the BOM / OPC revisions are exactly the ones that
+release pinned (REV-0431, migration 0044 - a newer approved revision needs a new release first;
+``PACKAGE_NOT_RELEASED`` without a pin; the DB guard 0040/0044 holds the same rule). Nothing on a sheet is
+edited:
 
 * header from the serial's **latest** snapshot (order, line, product code, quantity, unit, due date);
-* material rows from the released BOM (one per line, numbered label «خرجکار ۲» derived, never stored);
+* material rows from the pinned BOM of the released package (one per line, numbered label «خرجکار ۲» derived,
+  never stored);
 * cut rows from the PART nodes (pattern, die, skiving, print, cut quantity per unit, mirror, crop, mix);
 * aggregate = the BOM-02 aggregate x the serial quantity (exact Decimal text);
 * ``content_sha256`` = SHA-256 of the canonical JSON of all four (:func:`sheet_content_hash`), so the hash can
@@ -35,7 +38,7 @@ from platform_core.product_identity.models import Serial, SerialSnapshot, Serial
 from .bom import aggregate_rows, display_label
 from .bom_models import BomLine, BomNode, BomRevision, NodeKind
 from .common import authorize, lock, via_role
-from .models import PackageStatus, RevisionStatus, TechnicalPackage
+from .models import PackageStatus, TechnicalPackage
 from .opc_models import OpcRevision
 from .phase04_common import dec_text, decimal_text, next_number4, record4, sha256_of, text
 from .phase04_refusals import R4, refuse
@@ -122,20 +125,21 @@ def build_sheet_content(
     serial: Serial, *, form_code: str
 ) -> tuple[dict[str, Any], TechnicalPackage, BomRevision, OpcRevision, SerialSnapshot]:
     """The four parts of a sheet + its sources; refuses an unreleased package or a unit mismatch."""
-    package = TechnicalPackage.objects.filter(
-        style_revision_id=serial.style_revision_id, status=PackageStatus.RELEASED
-    ).first()
-    bom = BomRevision.objects.filter(
-        style_revision_id=serial.style_revision_id, status=RevisionStatus.APPROVED
-    ).first()
-    opc = OpcRevision.objects.filter(
-        style_revision_id=serial.style_revision_id, status=RevisionStatus.APPROVED
-    ).first()
+    package = (
+        TechnicalPackage.objects.filter(
+            style_revision_id=serial.style_revision_id, status=PackageStatus.RELEASED
+        )
+        .select_related("released_bom_revision", "released_opc_revision")
+        .first()
+    )
+    # REV-0431: exactly the revisions the release pinned - never "whatever is APPROVED now"
+    bom = package.released_bom_revision if package is not None else None
+    opc = package.released_opc_revision if package is not None else None
     if package is None or bom is None or opc is None:
         refuse(
             R4.PACKAGE_NOT_RELEASED,
             field="serial_id",
-            detail="a sheet needs a RELEASED package with APPROVED BOM / OPC revisions (DEC-079)",
+            detail="a sheet needs a RELEASED package that pinned its BOM / OPC revisions (DEC-079, REV-0431)",
         )
     snap = SerialSnapshot.objects.filter(serial=serial).order_by("-version").first()
     if snap is None:  # pragma: no cover - a serial always has snapshot v1 (DB)

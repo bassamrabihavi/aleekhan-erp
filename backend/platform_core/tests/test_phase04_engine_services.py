@@ -15,12 +15,13 @@ from __future__ import annotations
 import datetime as dt
 import threading
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from decimal import Decimal
 from typing import Any
 
 import pytest
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
 from django.db.models.functions import Now
 
 from platform_core.devtools import phase03_factories as f3
@@ -1016,6 +1017,255 @@ def test_production_sheet_only_for_a_released_package_hash_and_supersede(ppl: di
     assert _fresh(ProductionSheet, sheet).status == "SUPERSEDED"
     wrote("engineering.production_sheet.issue", "engineering.production_sheet.issued")
     wrote("engineering.production_sheet.supersede", "engineering.production_sheet.superseded")
+
+
+# ---------------------------------------------------------------------------------------------- REV-0431
+@contextmanager
+def db_refused(rule: str) -> Iterator[None]:
+    """The statement is refused by the database naming ``rule`` (CHECK or guard trigger)."""
+    with pytest.raises(IntegrityError) as exc, transaction.atomic():
+        yield
+        with connection.cursor() as cur:
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+    assert rule in str(exc.value), str(exc.value)
+
+
+def _new_bom_revision_from(p: dict[str, Who], b: BomRevision) -> BomRevision:
+    r = bom.create_bom_revision(
+        p["engo"].caller,
+        style_revision_id=b.style_revision_id,
+        copy_from_bom_revision_id=b.pk,
+        change_reason="synthetic change after release",
+    )
+    r = bom.submit_bom_revision(p["engo"].caller, r.pk, expected_version=_fresh(BomRevision, r).row_version)
+    return bom.decide_bom_revision(p["enga"].caller, r.pk, approve=True, expected_version=r.row_version)
+
+
+def _new_opc_revision_from(p: dict[str, Who], o: OpcRevision) -> OpcRevision:
+    r = opc.create_opc_revision(
+        p["engo"].caller,
+        style_revision_id=o.style_revision_id,
+        copy_from_opc_revision_id=o.pk,
+        change_reason="synthetic change after release",
+    )
+    return _approve_opc(p, r)
+
+
+def _released_serial_setup(
+    ppl: dict[str, Who],
+) -> tuple[Serial, TechnicalPackage, BomRevision, OpcRevision]:
+    order = confirmed_order(holder("commercial_officer"), holder("planning_officer"))
+    serial = Serial.objects.filter(customer_id=order.customer_id).order_by("serial_value").first()
+    assert serial is not None
+    sr = serial.style_revision
+    pkg = _approved_package(ppl, sr)
+    b1 = _approved_bom(ppl, sr)
+    r, _ = _opc_with_ops(ppl, sr)
+    o1 = _approve_opc(ppl, r)
+    pkg = release.release_technical_package(
+        ppl["enga"].caller, pkg.pk, expected_version=_fresh(TechnicalPackage, pkg).row_version
+    )
+    return serial, pkg, b1, o1
+
+
+def test_rev0431_release_pins_bom_opc_and_a_later_approval_does_not_reach_the_sheet(
+    ppl: dict[str, Who],
+) -> None:
+    """Reviewer scenario: release with b1 / o1, then approve b2 (copied from b1) and o2 (copied from o1). The
+    package still pins b1 / o1 and the next sheet is built from b1 / o1; only a new release moves to b2 / o2
+    (the recommended option: a new revision requires a new release)."""
+    po, enga = ppl["po"], ppl["enga"]
+    serial, pkg, b1, o1 = _released_serial_setup(ppl)
+    assert (pkg.status, pkg.released_bom_revision_id, pkg.released_opc_revision_id) == (
+        "RELEASED",
+        b1.pk,
+        o1.pk,
+    )
+    released_ev = OutboxEvent.objects.get(event_type="engineering.package.released", payload__id=str(pkg.pk))
+    assert released_ev.payload["bom_revision_id"] == str(b1.pk)  # the pin = what the event named
+    b2 = _new_bom_revision_from(ppl, b1)
+    o2 = _new_opc_revision_from(ppl, o1)
+    assert _fresh(BomRevision, b1).status == "SUPERSEDED" and b2.status == "APPROVED"
+    assert _fresh(OpcRevision, o1).status == "SUPERSEDED" and o2.status == "APPROVED"
+    pkg = _fresh(TechnicalPackage, pkg)
+    assert (pkg.status, pkg.released_bom_revision_id, pkg.released_opc_revision_id) == (
+        "RELEASED",
+        b1.pk,
+        o1.pk,
+    )
+    view = release.check_release(enga.caller, pkg.pk)  # engine read model: pinned vs would-be-released
+    assert (view["released_bom_revision_id"], view["released_opc_revision_id"]) == (str(b1.pk), str(o1.pk))
+    assert (view["bom_revision_id"], view["opc_revision_id"]) == (str(b2.pk), str(o2.pk))
+    preview = production_sheets.preview_production_sheet(po.caller, serial.pk, form_code="PRD-SYN")
+    assert preview["header"]["bom_revision_id"] == str(b1.pk)
+    sheet, created = production_sheets.issue_production_sheet(po.caller, serial.pk, form_code="PRD-SYN")
+    assert created
+    assert (sheet.technical_package_id, sheet.bom_revision_id, sheet.opc_revision_id) == (
+        pkg.pk,
+        b1.pk,
+        o1.pk,
+    )
+    assert sheet.header["bom_revision_id"] == str(b1.pk) and sheet.header["opc_revision_id"] == str(o1.pk)
+    assert {r["line_id"] for r in sheet.material_rows} == {
+        str(x) for x in BomLine.objects.filter(bom_revision=b1).values_list("pk", flat=True)
+    }
+    assert production_sheets.verify_production_sheet(sheet)
+    # a new release (new package revision) pins b2 / o2; the next sheet follows it and supersedes the old one
+    art = PackageItem.objects.get(package=pkg, item_kind="PATTERN_DXF").dxf_artifact
+    drev = PackageItem.objects.get(package=pkg, item_kind="DIE_REVISION").die_revision
+    p2 = _approved_package(ppl, serial.style_revision, items=(art, drev))
+    p2 = release.release_technical_package(
+        enga.caller, p2.pk, expected_version=_fresh(TechnicalPackage, p2).row_version
+    )
+    assert (p2.released_bom_revision_id, p2.released_opc_revision_id) == (b2.pk, o2.pk)
+    old = _fresh(TechnicalPackage, pkg)
+    assert (old.status, old.released_bom_revision_id) == ("SUPERSEDED", b1.pk)  # pins survive the supersede
+    sheet2, created2 = production_sheets.issue_production_sheet(po.caller, serial.pk, form_code="PRD-SYN")
+    assert created2 and (sheet2.technical_package_id, sheet2.bom_revision_id) == (p2.pk, b2.pk)
+    assert _fresh(ProductionSheet, sheet).status == "SUPERSEDED"
+
+
+def test_rev0431_issue_refuses_a_released_package_without_pins(ppl: dict[str, Who]) -> None:
+    """A RELEASED row without pins cannot exist (CHECK + guard); forced by the test DB owner (TEST-ONLY
+    bypass) the engine still refuses the sheet instead of falling back to the APPROVED revisions."""
+    po = ppl["po"]
+    serial, pkg, _b1, _o1 = _released_serial_setup(ppl)
+    with connection.cursor() as cur:
+        cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        cur.execute("ALTER TABLE engineering_technical_package DISABLE TRIGGER USER")
+        cur.execute(
+            "ALTER TABLE engineering_technical_package DROP CONSTRAINT ck_engineering_package_released_pinned"
+        )
+        try:
+            TechnicalPackage.objects.filter(pk=pkg.pk).update(
+                released_bom_revision=None, released_opc_revision=None
+            )
+        finally:
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            cur.execute("ALTER TABLE engineering_technical_package ENABLE TRIGGER USER")
+    refused(
+        lambda: production_sheets.issue_production_sheet(po.caller, serial.pk, form_code="PRD-SYN"),
+        "PACKAGE_NOT_RELEASED",
+    )
+    # the dropped CHECK is restored by the test transaction rollback
+
+
+def test_rev0431_db_guard_pins_are_set_on_release_approved_and_write_once(ppl: dict[str, Who]) -> None:
+    enga = ppl["enga"]
+    _s, sr = chain()
+    pkg = _approved_package(ppl, sr)
+    b1 = _approved_bom(ppl, sr)
+    r, _ = _opc_with_ops(ppl, sr)
+    o1 = _approve_opc(ppl, r)
+    b2 = _new_bom_revision_from(ppl, b1)  # b1 SUPERSEDED, b2 APPROVED
+    rows = TechnicalPackage.objects.filter(pk=pkg.pk)
+    named = {"status": "RELEASED", "released_by": enga.user, "released_at": Now()}
+    with db_refused("ck_engineering_package_release_pin_immutable"):  # no pin before the release
+        rows.update(released_bom_revision=b2, released_opc_revision=o1)
+    with db_refused("ck_engineering_package_released_pinned"):  # a release without pins
+        rows.update(**named)
+    with db_refused("ck_engineering_package_release_bom_opc"):  # a pin to a SUPERSEDED BOM revision
+        rows.update(**named, released_bom_revision=b1, released_opc_revision=o1)
+    other_sr = chain()[1]
+    ob = _approved_bom(ppl, other_sr)
+    with db_refused("ck_engineering_package_release_bom_opc"):  # an APPROVED BOM of another style revision
+        rows.update(**named, released_bom_revision=ob, released_opc_revision=o1)
+    with db_refused("ck_engineering_package_release_pin_pair"):  # both or none (CHECK, on insert)
+        TechnicalPackage.objects.create(
+            package_no="SYN-PKG-REV0431",
+            style_revision=sr,
+            revision_no=99,
+            created_by=ppl["engo"].user,
+            released_by=enga.user,
+            released_at=Now(),
+            released_bom_revision=b2,
+        )
+    with db_refused("ck_engineering_package_release_pin_released"):  # pins only on a released row
+        TechnicalPackage.objects.create(
+            package_no="SYN-PKG-REV0431",
+            style_revision=sr,
+            revision_no=99,
+            created_by=ppl["engo"].user,
+            released_bom_revision=b2,
+            released_opc_revision=o1,
+        )
+    rows.update(
+        **named, released_bom_revision=b2, released_opc_revision=o1
+    )  # the guard accepts the APPROVED pair
+    with db_refused("ck_engineering_package_release_pin_immutable"):
+        rows.update(released_bom_revision=b1)
+    with db_refused("ck_engineering_package_release_pin_immutable"):
+        rows.update(released_opc_revision=None, released_bom_revision=None)
+
+
+def test_rev0431_db_guard_sheet_uses_the_pinned_revisions(ppl: dict[str, Who]) -> None:
+    po = ppl["po"]
+    serial, _pkg, b1, o1 = _released_serial_setup(ppl)
+    b2 = _new_bom_revision_from(ppl, b1)
+    sheet, _ = production_sheets.issue_production_sheet(po.caller, serial.pk, form_code="PRD-SYN")
+    assert sheet.bom_revision_id == b1.pk  # SUPERSEDED but pinned: accepted by the DB guard
+    kw = {
+        "serial": serial,
+        "sheet_revision": 99,
+        "technical_package_id": sheet.technical_package_id,
+        "opc_revision": o1,
+        "serial_snapshot_id": sheet.serial_snapshot_id,
+        "form_code": "PRD-SYN",
+        "header": {},
+        "material_rows": [],
+        "cut_rows": [],
+        "aggregate": {},
+        "content_sha256": "0" * 64,
+        "issued_by": po.user,
+    }
+    with db_refused("ck_engineering_production_sheet_released"):  # the APPROVED b2 is not the pinned BOM
+        ProductionSheet.objects.create(sheet_no="SYN-PS-REV0431", bom_revision=b2, **kw)
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("api_db")  # transactional; re-seeds the DEC-053 upload types after an earlier flush
+def test_rev0431_release_check_locks_the_checked_bom_and_opc_rows() -> None:
+    """While a release holds its transaction, the checked BOM / OPC rows are locked: a concurrent supersede
+    (which updates that row) cannot slip between the check and the pin."""
+    ensure_catalogue()
+    ppl = {
+        "engo": holder("engineering_officer"),
+        "enga": holder("engineering_approver"),
+        "enga2": holder("engineering_approver"),
+    }
+    _s, sr = chain()
+    pkg = _approved_package(ppl, sr)
+    b1 = _approved_bom(ppl, sr)
+    r, _ = _opc_with_ops(ppl, sr)
+    o1 = _approve_opc(ppl, r)
+    seen: list[str] = []
+
+    def probe(table: str, pk: Any) -> None:
+        from django.db import OperationalError, connections
+
+        try:
+            with transaction.atomic(), connection.cursor() as cur:
+                cur.execute(f"SELECT 1 FROM {table} WHERE id = %s FOR UPDATE NOWAIT", [pk])  # noqa: S608 - fixed names
+            seen.append("free")
+        except OperationalError:
+            seen.append("locked")
+        finally:
+            connections.close_all()
+
+    with transaction.atomic():
+        rc = release.release_check(_fresh(TechnicalPackage, pkg), lock_rows=True)
+        assert rc.problems == [] and rc.bom is not None and rc.bom.pk == b1.pk
+        for table, pk in (("engineering_bom_revision", b1.pk), ("engineering_opc_revision", o1.pk)):
+            t = threading.Thread(target=probe, args=(table, pk))
+            t.start()
+            t.join()
+    assert seen == ["locked", "locked"]
+    with transaction.atomic():
+        release.release_check(_fresh(TechnicalPackage, pkg))  # the read-only check takes no lock
+        t = threading.Thread(target=probe, args=("engineering_bom_revision", b1.pk))
+        t.start()
+        t.join()
+    assert seen[-1] == "free"
 
 
 # ---------------------------------------------------------------------------------------------- race

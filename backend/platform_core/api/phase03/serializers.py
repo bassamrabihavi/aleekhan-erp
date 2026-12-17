@@ -701,6 +701,9 @@ def packages_many(rows: Sequence[TechnicalPackage]) -> list[dict[str, Any]]:
             "decision_reason": text_or_null(p.decision_reason),
             "released_by": sid(p.released_by_id),
             "released_at": utc(p.released_at),
+            # REV-0431 (04.3 rework): the BOM / OPC revision the release pinned (null before the release)
+            "released_bom_revision_id": sid(p.released_bom_revision_id),
+            "released_opc_revision_id": sid(p.released_opc_revision_id),
             "release_lock": PACKAGE_RELEASE_LOCK,
             "created_by": sid(p.created_by_id),
             "created_at": utc_req(p.created_at),
