@@ -428,8 +428,8 @@
         "PHASE_03"
       ],
       "est_weeks": 4,
-      "state": "NOT_STARTED",
-      "started_at": null,
+      "state": "ACTIVE",
+      "started_at": "2026-12-17T04:49:33+00:00",
       "gate_pending_at": null,
       "accepted_at": null,
       "accepted_by": null,
@@ -4481,7 +4481,13 @@
       "verdict": "ACCEPTED",
       "by": "بسام ربیهاوی",
       "note": "Employer in chat 2026-12-17 04:46 UTC («Gate فاز ۳ پذیرفته است انجام بده»). Accepted with open follow-ups to run on Aio-Prog: REV-0361 private golden run, REV-0382 Edge fidelity re-measure pages 10/12 @390, reconcile Aio-Prog unpushed work after e9479bd; checklist signature rows (employer + auditor) still blank"
+    },
+    {
+      "at": "2026-12-17T04:49:33+00:00",
+      "kind": "phase_started",
+      "phase": "PHASE_04",
+      "by": "بسام ربیهاوی"
     }
   ],
-  "updated_at": "2026-12-17T04:47:04+00:00"
+  "updated_at": "2026-12-17T04:49:33+00:00"
 }

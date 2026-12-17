@@ -4,8 +4,8 @@
 
 ## خلاصه
 
-- **فاز فعال:** ندارد — قابل شروع: PHASE_04
-- **گام جاری:** —
+- **فاز فعال:** PHASE_04 ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان (فعال)
+- **گام جاری:** 04.1 Discovery & Contract (در صف)
 - **پیشرفت:** 32/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
 - **تصمیم P0 باز (کل پروژه):** 13
@@ -32,7 +32,7 @@ flowchart LR
   P01["01 · هسته سازمانی، امنیت، اسناد و گردش کار<br/>3w · پذیرفته‌شده"]:::ok
   P02["02 · مشتری، محصول، استایل، ثبت سفارش و سریال<br/>3w · پذیرفته‌شده"]:::ok
   P03["03 · تیغه، کلیشه، مقر، لیویس و بسته فنی<br/>4w · پذیرفته‌شده"]:::ok
-  P04["04 · ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان<br/>4w · شروع‌نشده"]:::ns
+  P04["04 · ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان<br/>4w · فعال"]:::act
   P05["05 · تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی<br/>4w · شروع‌نشده"]:::ns
   P06["06 · انبار مواد، راهکاران، تفکیک و GAP<br/>4w · شروع‌نشده"]:::ns
   P07["07 · برش، خطوط، بچ، اپراتور و توقف‌ها<br/>5w · شروع‌نشده"]:::ns
@@ -100,7 +100,7 @@ flowchart LR
 | PHASE_01 | هسته سازمانی، امنیت، اسناد و گردش کار | 00 | پذیرفته‌شده | 8/8 | 3 | ۱۴۰۵/۰۸/۱۳ | ۱۴۰۵/۰۸/۲۰ |
 | PHASE_02 | مشتری، محصول، استایل، ثبت سفارش و سریال | 01 | پذیرفته‌شده | 8/8 | 3 | ۱۴۰۵/۰۸/۲۰ | ۱۴۰۵/۰۹/۱۲ |
 | PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۶ |
-| PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۰۹/۲۶ | ۱۴۰۵/۱۰/۱۱ |
+| PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | فعال | 0/8 | 4 | ۱۴۰۵/۰۹/۲۶ | ۱۴۰۵/۱۰/۱۱ |
 | PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۱ | ۱۴۰۵/۱۰/۲۶ |
 | PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۰/۱۱ | ۱۴۰۵/۱۰/۲۶ |
 | PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۲۶ | ۱۴۰۵/۱۱/۱۴ |
@@ -114,6 +114,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-17T04:49:33+00:00` phase_started phase=PHASE_04 by=بسام ربیهاوی
 - `2026-12-17T04:47:04+00:00` gate phase=PHASE_03 verdict=ACCEPTED by=بسام ربیهاوی note=Employer in chat 2026-12-17 04:46 UTC («Gate فاز ۳ پذیرفته است انجام بده»). Accepted with open follow-ups to run on Aio-Prog: REV-0361 private golden run, REV-0382 Edge fidelity re-measure pages 10/12 @390, reconcile Aio-Prog unpushed work after e9479bd; checklist signature rows (employer + auditor) still blank
 - `2026-12-17T04:45:17+00:00` decision id=DEC-073 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) engineering_approver may re-queue a FAILED DXF run (audited, max 3 attempts), without fresh MFA
 - `2026-12-17T04:45:17+00:00` decision id=DEC-072 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) tracker/cliche import console-only; page 11 button disabled with reason
@@ -128,4 +129,3 @@ flowchart LR
 - `2026-12-16T23:27:53+00:00` step phase=PHASE_03 step=03.7 state=IN_REVIEW commit=e0db294
 - `2026-12-16T19:50:12+00:00` step phase=PHASE_03 step=03.7 state=IN_PROGRESS
 - `2026-12-16T19:49:41+00:00` step phase=PHASE_03 step=03.6 state=PASS note=advisory reviewer PASS (DEC-036 open); employer confirmation by DEC-068 2h default if no objection; REV-0361..0364 open (P2/P3) for Gate
-- `2026-12-16T19:37:06+00:00` step phase=PHASE_03 step=03.6 state=IN_REVIEW commit=86bce2e
