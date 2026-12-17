@@ -447,3 +447,6 @@ Question (card 13:31 UTC): may an observation be excluded from a time study afte
 
 ## 2026-12-17 18:20 UTC — DEC-082 PROVISIONAL (DEC-068 default)
 Question (card 16:05 UTC): after a technical package is released, what happens when BOM / OPC get a new revision? No answer in 2 h. Recommended option applied: the released package stays pinned to the revisions its release check covered (0044); a newer revision is used only after a new release (new package revision). Alternative (ECR) remains possible later; pins stay valid. Employer answer wins.
+
+## 2026-12-17 19:41 UTC — DEC-083 APPROVED (employer, card)
+To go faster: each step runs the tests related to its change (plus lint/type and the independent review); the full `tools/ci_local.sh` (all 13 stages) runs once on a single commit before every Gate packet.

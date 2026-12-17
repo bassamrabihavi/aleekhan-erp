@@ -112,3 +112,5 @@ DEC-081,PROVISIONAL,DEC-068 default,2026-12-17,"Asked by card 2026-12-17 13:31 U
 DEC-081,PROVISIONAL,DEC-068 default,2026-12-17T15:32Z,exclusions refused after study CLOSED (recommended option; card unanswered 2h)
 DEC-082,PROVISIONAL,DEC-068 default,2026-12-17,"Asked by card 2026-12-17 16:05 UTC, no answer by 18:05 UTC; recommended option applied: released package pins BOM/OPC; a newer revision needs a new release. Implemented in 0044 (3c9cc9a). Reversible; employer answer wins."
 DEC-082,PROVISIONAL,DEC-068 default,2026-12-17T18:20Z,newer BOM/OPC revision needs a new release (recommended; card unanswered 2h)
+DEC-083,APPROVED,Bassam (employer),2026-12-17,Card 2026-12-17 19:41 UTC: per step only related tests + independent review; one full ci_local run on one commit before the Gate packet.
+DEC-083,APPROVED,Bassam (employer),2026-12-17T19:41Z,targeted tests per step; full CI once before Gate
