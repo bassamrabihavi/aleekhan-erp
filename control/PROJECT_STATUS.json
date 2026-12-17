@@ -2519,13 +2519,13 @@
       "gate": "Phase-3",
       "domain": "Engineering",
       "issue": "معنای «همه کدهای فرمولی» در اجرای طلایی قاعده کد تیغه (۱۰۴۹ معتبر، ۱۲ نامعتبر)",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "مهندسی",
       "phase": "PHASE_03",
       "source": "گام 03.6 2026-12-15",
-      "resolution": "PROVISIONAL (DEC-068 default; asked 2026-12-15 16:46 UTC, no answer by 18:46 UTC): option (a) golden run checks the 1049 valid formula codes; the 12 invalid rows keep their sequence place and are listed as tracker_code_invalid conflicts for engineering",
-      "decided_by": "orchestrator — PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-16T15:04:11+00:00"
+      "resolution": "Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) golden run checks the 1049 valid formula codes; 12 invalid rows stay as tracker_code_invalid conflicts",
+      "decided_by": "بسام ربیهاوی",
+      "decided_at": "2026-12-17T04:45:16+00:00"
     },
     {
       "id": "DEC-070",
@@ -2533,13 +2533,13 @@
       "gate": "Phase-3",
       "domain": "Engineering",
       "issue": "نگاشت نوع محصول ردیاب به رقم T (برچسب نرمال‌شده یا جدول صریح)",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "مهندسی",
       "phase": "PHASE_03",
       "source": "گام 03.6 2026-12-15",
-      "resolution": "PROVISIONAL (DEC-068 default; asked 2026-12-15 16:46 UTC): option (a) map tracker product type by normalised label; duplicate labels stay unmapped and activation is refused",
-      "decided_by": "orchestrator — PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-16T15:04:11+00:00"
+      "resolution": "Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) tracker product type by normalised label; shared labels unmapped, activation refused",
+      "decided_by": "بسام ربیهاوی",
+      "decided_at": "2026-12-17T04:45:16+00:00"
     },
     {
       "id": "DEC-071",
@@ -2547,13 +2547,13 @@
       "gate": "Phase-3",
       "domain": "Engineering",
       "issue": "مسیر اجرای ایجاد/اجرای طلایی/فعال‌سازی قاعده کد در محیط واقعی",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "مهندسی",
       "phase": "PHASE_03",
       "source": "گام 03.6 2026-12-15",
-      "resolution": "PROVISIONAL (DEC-068 default; asked 2026-12-15 16:46 UTC): option (b) MFA-protected API endpoints for engineering_approver (creator != activator), no new page for pilot; rule-admin page later in polish phase",
-      "decided_by": "orchestrator — PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-16T15:04:11+00:00"
+      "resolution": "Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (b) MFA-protected API for engineering_approver (creator != activator), no new page in the pilot",
+      "decided_by": "بسام ربیهاوی",
+      "decided_at": "2026-12-17T04:45:16+00:00"
     },
     {
       "id": "DEC-072",
@@ -2561,13 +2561,13 @@
       "gate": "Phase-3",
       "domain": "Engineering",
       "issue": "بارگذاری مرورگری فایل ردیاب و کلیشه یا فقط کنسول",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "مهندسی",
       "phase": "PHASE_03",
       "source": "گام 03.6 2026-12-15",
-      "resolution": "PROVISIONAL (DEC-068 default; asked 2026-12-15 16:46 UTC): option (a) tracker/cliche import stays console-only by system operator; page 11 button disabled with reason shown",
-      "decided_by": "orchestrator — PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-16T15:04:11+00:00"
+      "resolution": "Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) tracker/cliche import console-only; page 11 button disabled with reason",
+      "decided_by": "بسام ربیهاوی",
+      "decided_at": "2026-12-17T04:45:17+00:00"
     },
     {
       "id": "DEC-073",
@@ -2575,13 +2575,13 @@
       "gate": "Phase-3",
       "domain": "Engineering",
       "issue": "امکان صف‌گذاری دوباره اجرای ناموفق استخراج DXF",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "مهندسی",
       "phase": "PHASE_03",
       "source": "گام 03.6 2026-12-15",
-      "resolution": "PROVISIONAL (DEC-068 default; asked 2026-12-15 16:46 UTC): option (a) engineering_approver may re-queue a FAILED DXF extraction run (audited, new attempt number, max 3 attempts)",
-      "decided_by": "orchestrator — PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-16T15:04:11+00:00"
+      "resolution": "Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) engineering_approver may re-queue a FAILED DXF run (audited, max 3 attempts), without fresh MFA",
+      "decided_by": "بسام ربیهاوی",
+      "decided_at": "2026-12-17T04:45:17+00:00"
     }
   ],
   "ready_for_test": [
@@ -4433,7 +4433,47 @@
       "state": "PASS",
       "note": "advisory reviewer PASS (DEC-036 open); REV-0381/0383/0384 fixed in report text; REV-0382 Gate precondition",
       "commit": null
+    },
+    {
+      "at": "2026-12-17T04:45:16+00:00",
+      "kind": "decision",
+      "id": "DEC-069",
+      "status": "APPROVED",
+      "by": "بسام ربیهاوی",
+      "note": "Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) golden run checks the 1049 valid formula codes; 12 invalid rows stay as tracker_code_invalid conflicts"
+    },
+    {
+      "at": "2026-12-17T04:45:16+00:00",
+      "kind": "decision",
+      "id": "DEC-070",
+      "status": "APPROVED",
+      "by": "بسام ربیهاوی",
+      "note": "Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) tracker product type by normalised label; shared labels unmapped, activation refused"
+    },
+    {
+      "at": "2026-12-17T04:45:16+00:00",
+      "kind": "decision",
+      "id": "DEC-071",
+      "status": "APPROVED",
+      "by": "بسام ربیهاوی",
+      "note": "Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (b) MFA-protected API for engineering_approver (creator != activator), no new page in the pilot"
+    },
+    {
+      "at": "2026-12-17T04:45:17+00:00",
+      "kind": "decision",
+      "id": "DEC-072",
+      "status": "APPROVED",
+      "by": "بسام ربیهاوی",
+      "note": "Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) tracker/cliche import console-only; page 11 button disabled with reason"
+    },
+    {
+      "at": "2026-12-17T04:45:17+00:00",
+      "kind": "decision",
+      "id": "DEC-073",
+      "status": "APPROVED",
+      "by": "بسام ربیهاوی",
+      "note": "Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) engineering_approver may re-queue a FAILED DXF run (audited, max 3 attempts), without fresh MFA"
     }
   ],
-  "updated_at": "2026-12-17T02:59:37+00:00"
+  "updated_at": "2026-12-17T04:45:17+00:00"
 }

@@ -8,7 +8,7 @@
 - **گام جاری:** —
 - **پیشرفت:** 32/120 گام قبول‌شده
 - **آماده تست شما:** 0 مورد
-- **تصمیم P0 باز (کل پروژه):** 15
+- **تصمیم P0 باز (کل پروژه):** 13
 - **شروع پایلوت (PHASE_13):** خوش‌بینانه ۱ اسفند ۱۴۰۵ · مبنا **۲۷ اسفند ۱۴۰۵** · بدبینانه ۱۳ اردیبهشت ۱۴۰۶
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
@@ -18,13 +18,7 @@
 
 ## منتظر تصمیم شما (افق فعلی)
 
-| شناسه | اولویت | موضوع | مالک | وضعیت |
-|---|---|---|---|---|
-| DEC-069 | P0 | معنای «همه کدهای فرمولی» در اجرای طلایی قاعده کد تیغه (۱۰۴۹ معتبر، ۱۲ نامعتبر) | مهندسی | PROVISIONAL |
-| DEC-070 | P1 | نگاشت نوع محصول ردیاب به رقم T (برچسب نرمال‌شده یا جدول صریح) | مهندسی | PROVISIONAL |
-| DEC-071 | P0 | مسیر اجرای ایجاد/اجرای طلایی/فعال‌سازی قاعده کد در محیط واقعی | مهندسی | PROVISIONAL |
-| DEC-072 | P1 | بارگذاری مرورگری فایل ردیاب و کلیشه یا فقط کنسول | مهندسی | PROVISIONAL |
-| DEC-073 | P1 | امکان صف‌گذاری دوباره اجرای ناموفق استخراج DXF | مهندسی | PROVISIONAL |
+تصمیم بازی در افق فعلی نیست.
 
 ## گراف وابستگی فازها
 
@@ -116,6 +110,11 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-17T04:45:17+00:00` decision id=DEC-073 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) engineering_approver may re-queue a FAILED DXF run (audited, max 3 attempts), without fresh MFA
+- `2026-12-17T04:45:17+00:00` decision id=DEC-072 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) tracker/cliche import console-only; page 11 button disabled with reason
+- `2026-12-17T04:45:16+00:00` decision id=DEC-071 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (b) MFA-protected API for engineering_approver (creator != activator), no new page in the pilot
+- `2026-12-17T04:45:16+00:00` decision id=DEC-070 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) tracker product type by normalised label; shared labels unmapped, activation refused
+- `2026-12-17T04:45:16+00:00` decision id=DEC-069 status=APPROVED by=بسام ربیهاوی note=Employer confirmed the PROVISIONAL (DEC-068 default) choice in chat 2026-12-17 («طبق پیشنهادت تاییده»): (a) golden run checks the 1049 valid formula codes; 12 invalid rows stay as tracker_code_invalid conflicts
 - `2026-12-17T02:59:37+00:00` step phase=PHASE_03 step=03.8 state=PASS note=advisory reviewer PASS (DEC-036 open); REV-0381/0383/0384 fixed in report text; REV-0382 Gate precondition
 - `2026-12-17T02:59:37+00:00` gate_pending phase=PHASE_03
 - `2026-12-17T02:07:59+00:00` step phase=PHASE_03 step=03.8 state=IN_REVIEW commit=d04983b
@@ -126,8 +125,3 @@ flowchart LR
 - `2026-12-16T19:49:41+00:00` step phase=PHASE_03 step=03.6 state=PASS note=advisory reviewer PASS (DEC-036 open); employer confirmation by DEC-068 2h default if no objection; REV-0361..0364 open (P2/P3) for Gate
 - `2026-12-16T19:37:06+00:00` step phase=PHASE_03 step=03.6 state=IN_REVIEW commit=86bce2e
 - `2026-12-16T15:04:11+00:00` decision id=DEC-073 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-15 16:46 UTC): option (a) engineering_approver may re-queue a FAILED DXF extraction run (audited, new attempt number, max 3 attempts)
-- `2026-12-16T15:04:11+00:00` decision id=DEC-072 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-15 16:46 UTC): option (a) tracker/cliche import stays console-only by system operator; page 11 button disabled with reason shown
-- `2026-12-16T15:04:11+00:00` decision id=DEC-071 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-15 16:46 UTC): option (b) MFA-protected API endpoints for engineering_approver (creator != activator), no new page for pilot; rule-admin page later in polish phase
-- `2026-12-16T15:04:11+00:00` decision id=DEC-070 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-15 16:46 UTC): option (a) map tracker product type by normalised label; duplicate labels stay unmapped and activation is refused
-- `2026-12-16T15:04:11+00:00` decision id=DEC-069 status=PROVISIONAL by=orchestrator — PROVISIONAL (DEC-068 default) note=PROVISIONAL (DEC-068 default; asked 2026-12-15 16:46 UTC, no answer by 18:46 UTC): option (a) golden run checks the 1049 valid formula codes; the 12 invalid rows keep their sequence place and are listed as tracker_code_invalid conflicts for engineering
-- `2026-12-15T16:47:13+00:00` decision_added id=DEC-073 status=OPEN

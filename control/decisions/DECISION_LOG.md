@@ -419,3 +419,11 @@ Asked 2026-12-15 16:46 UTC (packet `control/decisions/DEC-069_PACKET.md`); no em
 - **DEC-073 (P1):** (a) `engineering_approver` may re-queue a FAILED DXF extraction run (audited, new attempt number, max 3).
 - Context: work moved to a cloud session because Aio-Prog went offline around 2026-12-15 16:58 UTC; the Aio-Prog lock (since 2026-12-15 14:49 UTC) had expired. Anything Aio-Prog did not push after commit e9479bd must be reconciled when it is back.
 - **Decided by:** orchestrator, PROVISIONAL (DEC-068 default).
+
+## 2026-12-17 — employer confirms the recommendations (DEC-069..073, DXF retry MFA, UIP-005)
+- In chat, after the PHASE_03 Gate packet («طبق پیشنهادت تاییده»), the employer confirmed the orchestrator's recommendations:
+  - **DEC-069 (a), DEC-070 (a), DEC-071 (b), DEC-072 (a), DEC-073 (a)**: PROVISIONAL → APPROVED, no rework.
+  - **DXF retry MFA (open question of 03.6/03.7):** no fresh MFA for `engineering.extraction_run.retry`; audited only (current build).
+  - **UIP-005 / DEC-061 exception:** page 08 at 390 px stays accepted at 90.0% until the UI polish phase (re-measured 2026-12-17 on 5cf5daa: still 90.0%).
+- Not covered (still the employer's own explicit word): PHASE_03 Gate acceptance; pages 10/12 @390 (REV-0382: Edge re-measure on Aio-Prog pending).
+- **Decided by:** بسام ربیهاوی (کارفرما), in chat 2026-12-17 04:44 UTC.
