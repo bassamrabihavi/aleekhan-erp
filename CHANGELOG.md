@@ -788,3 +788,12 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - Tests: `test_api_phase04_contract.py` (replaces `test_api_contract_planned_phase04.py`), `test_api_phase04_flows.py`,
   release flow in `test_api_phase03_flows.py`, `test_api_phase03_contract.py` / `test_api_phase02_contract.py`
   (version, `ts` / `map` body kinds), engine event test for the 04.4 services in `test_phase04_engine_services.py`.
+
+### PHASE_04 speed pass - migration layout (test/CI speed; commit SHAs added by the orchestrator)
+- Changed: `0004_integration`, `0007_phase01_platform_schema`, `0019_phase02_identity_commercial_schema`,
+  `0030_phase03_engineering_schema` restructured like `0039` in 04.2: indexes/constraints in `CreateModel.options`,
+  non-circular AddFields folded into their CreateModel; only circular FKs, ops on earlier tables and the items that
+  use those columns stay separate, right after the CreateModels they need. Operations 53/478/305/486 -> 9/46/21/52.
+- Same names, dependencies, column order and database schema (pg_dump diff empty at 0003/0004/0007/0019/0030/head,
+  reverse head -> 0003 and forward again identical; `makemigrations --check` clean): `reports/phase-04/speed/`.
+  Applied databases are unaffected (applied migrations are not re-run). No new migration.

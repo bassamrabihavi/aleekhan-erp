@@ -1,0 +1,28 @@
+# PHASE_04 speed pass - migration-reverse test timing (machine: cloud-vm, 2026-12-17)
+# Files: platform_core/tests/test_phase03_migrations.py test_phase02_migration_0029.py test_phase03_step7_ops.py
+# (the test files that migrate below 0030; the 0029 test reverses 0030..head too)
+# Command (backend/, sequential runs, nothing else running): ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_aleekhan_speed
+#   python -m pytest <files> --create-db -p no:cacheprovider --durations=0 -q
+# BEFORE = tree of commit af48e0c (git archive), AFTER = working tree with restructured 0004/0007/0019/0030
+
+BEFORE: 11 passed in 747.74s (0:12:27) | exit=0 wall_s=749
+AFTER:  11 passed in 326.19s (0:05:26) | exit=0 wall_s=327
+
+## per test (durations >= 1 s; 'setup' of the first test includes the test-DB creation = forward migrate to head)
+ before_s  after_s  phase  test
+   228.24    57.28  call   test_phase02_migration_0029.py::test_0029_reverse_and_forward_with_open_requests
+   223.53    53.69  call   test_phase03_migrations.py::test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix
+   113.89    28.64  setup  test_phase03_step7_ops.py::test_dxf_queue_health_is_ok_when_idle_and_lists_the_phase03_families
+    34.48    32.19  call   test_phase03_migrations.py::test_0036_adds_exactly_four_read_grants_and_reverses_cleanly
+    33.92    34.40  call   test_phase03_migrations.py::test_0035_reissue_columns_guard_and_reverse
+    33.86    34.08  call   test_phase03_migrations.py::test_0034_widens_the_counter_kinds_and_reverses_cleanly
+    23.66    24.82  call   test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly
+    23.28    24.99  call   test_phase03_step7_ops.py::test_rev0362_reversing_0038_succeeds_with_first_attempts_only_and_keeps_the_rows
+    21.87    23.27  call   test_phase03_step7_ops.py::test_rev0362_reversing_0038_is_refused_once_a_second_attempt_exists
+
+## manage.py migrate platform_core 0003_seed_schema_meta from head (schema_diff.txt [C]): OLD 240 s, NEW 52 s
+
+## not changed by this pass: test_0034/0035/0036/0038 (~22-34 s each) reverse 0034+ only, i.e. RunPython/RunSQL
+## migrations plus 0039; their cost is state rendering of the whole project, not per-index ops.
+
+## extra regression run (AFTER): test_phase04_migrations.py + test_phase03_schema.py: 38 passed in 86.33s (0:01:26)
