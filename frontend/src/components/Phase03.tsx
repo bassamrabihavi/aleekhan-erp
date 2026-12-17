@@ -124,13 +124,16 @@ export function DieTabs({ active, dieId }: { active: "dxf" | "registry" | "die" 
   );
 }
 
-/** Page chips 13-20 (catalogue «pagechips»); pages of later phases are visibly disabled with their reason. */
-export function EngineeringChips({ active }: { active: "13" | "14" | "17" }) {
+/** Page chips 13-20 (catalogue «pagechips»); pages of later phases are visibly disabled with their reason (15 and 16
+ * are built in PHASE_04 / 04.5). */
+export type EngChip = "13" | "14" | "15" | "16" | "17";
+
+export function EngineeringChips({ active }: { active: EngChip }) {
   const chips: { n: string; label: string; href: string | null; phase?: string }[] = [
     { n: "13", label: "مدیریت مقر و جیگ", href: "#/engineering/jigs" },
     { n: "14", label: "نقشه و عملیات لیویس", href: "#/engineering/skiving" },
-    { n: "15", label: "ویرایشگر BOM و کنترل معنایی", href: null, phase: "PHASE_04" },
-    { n: "16", label: "مسیر عملیات و OPC", href: null, phase: "PHASE_04" },
+    { n: "15", label: "ویرایشگر BOM و کنترل معنایی", href: "#/engineering/bom" },
+    { n: "16", label: "مسیر عملیات و OPC", href: "#/engineering/opc" },
     { n: "17", label: "بسته فنی و آزادسازی مهندسی", href: "#/engineering/packages" },
     { n: "18", label: "جداسازی و رزرو مواد", href: null, phase: "PHASE_05" },
     { n: "19", label: "کسری‌ها و پرونده GAP", href: null, phase: "PHASE_05" },

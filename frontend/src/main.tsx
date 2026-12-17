@@ -8,6 +8,7 @@ import "./styles/pages.css";
 import "./styles/phase03.css";
 import "./styles/phase03-fit.css";
 import "./styles/phase03-shell.css";
+import "./styles/phase04.css";
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
