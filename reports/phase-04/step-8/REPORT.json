@@ -1,0 +1,94 @@
+{
+ "phase": "PHASE_04",
+ "step": "04.8",
+ "commit_sha": "7df109b",
+ "status": "COMPLETE",
+ "scope": [
+  "PHASE_04 phase report over steps 04.1-04.8, Trace Map, Gate packet (Persian), UAT how-to",
+  "Pre-gate review fixes: REV-0452 (fidelity pages 5/6/15/16), REV-0461 (0045 reverse refused while dry-run job runs exist), REV-0462 (column-map MFA test), REV-0453/0454 (OPC 768 actions, no If-Match fallback), REV-0471 (race-safe stale dry-run sweep)",
+  "ERD 9.1 row 0045; CHANGELOG 04.5, 04.6, 04.8; ops notes JOB_MONITORING, BACKUP_RESTORE 9, ROLLBACK 3d; UI polish backlog UIP-008..010",
+  "Acceptance cases BOM-01, BOM-02, OPC-01, TIME-01, TIME-02; pages 5, 6, 15, 16 (+17)"
+ ],
+ "changes": [
+  "Step commits: 04.1 04a77e6, 04.2 538826f, 04.3 f19f40f, 04.4 15c1f6a + 4d18ecd, speed cd53bc0, 04.5 664b273, 04.6 ba8bf83, 04.7 8e0afd0, 04.8 85e5b6f / 715eb72 / 7df109b",
+  "backend/platform_core/engineering/bom_workbook_import.py, jobs/service.py (finish_stale, finish_if_open), management/commands/runserver_e2e.py, migrations/0045_phase04_integration.py (reverse guard only)",
+  "frontend fidelity specs page-05/06/15/16, src/styles/phase04.css, phase04-fit.css, pages BomPage/OpcPage/TimeStudyPage/ProductionSheetPage/ToolsPage",
+  "tests: test_phase04_step8_stale_sweep.py, test_runserver_e2e.py, test_phase04_migrations.py, test_phase04_integration.py, frontend/src/phase04.test.tsx",
+  "docs/db/ERD.md 9.1, CHANGELOG.md, docs/ops/JOB_MONITORING.md, BACKUP_RESTORE.md, ROLLBACK.md, control/UI_POLISH_BACKLOG.md",
+  "reports/phase-04/PHASE_REPORT.md, PHASE_REPORT.json, TRACE_MAP.md, GATE_PACKET_FA.md, UAT_HOWTO_FA.md, step-8/fidelity/"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "pytest targeted 15 files after 7df109b (156 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-04/step-8/logs/fix-pytest-related.log"
+  },
+  {
+   "command": "pytest PHASE_04 set a (212 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-04/step-8/logs/pytest-phase04-a.log"
+  },
+  {
+   "command": "pytest PHASE_04 set b (43 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-04/step-8/logs/pytest-phase04-b.log"
+  },
+  {
+   "command": "E2E phase03 + phase04 specs (15 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-04/step-8/logs/fix-e2e-phase03-phase04.log"
+  },
+  {
+   "command": "vitest 141 passed; lint, typecheck, build exit 0",
+   "outcome": "PASS",
+   "log_path": "reports/phase-04/step-8/logs/fix-vitest.log"
+  },
+  {
+   "command": "ruff, mypy (387 files), makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-04/step-8/logs/fix-mypy.log"
+  },
+  {
+   "command": "fidelity 18 pages x 4 widths (rc=0; below 95%: 05, 06, 15@1180, 16, 08@390, 10/12@390)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-04/step-8/fidelity/BASELINE.md"
+  },
+  {
+   "command": "TRACE_MAP path and file::test check by script (0 missing); REPORT_SCHEMA validation of PHASE_REPORT.json and REPORT.json",
+   "outcome": "PASS"
+  },
+  {
+   "command": "TODO (orchestrator): full tools/ci_local.sh 13 stages on one commit (DEC-083)",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "Gate (b) golden: skipped, ALEEKHAN_PRIVATE_DIR not set on cloud-vm (owed on Aio-Prog)",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "security_evidence": [
+  "no permission or matrix change in 04.8",
+  "REV-0461: 0045 reverse no longer deletes job history silently",
+  "logs redacted (715eb72); PGPASSWORD never printed",
+  "handoff/ and control/PROJECT_STATUS.json untouched by the report work"
+ ],
+ "decisions": [
+  "APPROVED: DEC-010/011/031/074-080 (2026-12-17 10:56 UTC), DEC-083 (19:41 UTC)",
+  "PROVISIONAL: DEC-081, DEC-082 (REV-0437 timing: code 16:47 UTC before the default; recorded 18:19 UTC)",
+  "Pending employer card: fidelity exceptions pages 5, 6, 16 (+15@1180, 08@390)"
+ ],
+ "risks": [
+  "full CI on one commit not yet run (TODO)",
+  "Gate (b) private golden owed on Aio-Prog",
+  "REV-0436 DEC-082 sheet behaviour; REV-0443 sheet PDF",
+  "REV-0472 REPORT.json missing for 04.3/04.5/04.7; REV-0473 'root' redaction"
+ ],
+ "evidence_paths": [
+  "reports/phase-04/step-8/logs/",
+  "reports/phase-04/step-8/fidelity/",
+  "reports/phase-04/TRACE_MAP.md"
+ ],
+ "rollback": "git revert 7df109b 715eb72 85e5b6f and the report/docs commit; no new migration",
+ "review_request": "PASS"
+}

@@ -145,3 +145,9 @@ archiving above and is not demonstrated by one dump. Repeat on staging with prod
 - Extra checks: migrations `0039`-`0045` recorded; `job_status` still sees the column map awaiting engineering's
   decision (`bom_dry_run.awaiting_decision = 1`).
 - Rollback rehearsal of the PHASE_04 migrations: docs/ops/ROLLBACK.md section 3d.
+- 04.8 (REV-0471): the invariant "every column map sits on a VALIDATED import ... with a SUCCEEDED dry-run job
+  run" also holds when a slow dry run is swept as stale by a second run: the swept run rolls back its own recording
+  (import stays STAGED, the run returns `failure_code` `RUN_STALE`, job run FAILED `RUN_STALE`); see
+  docs/ops/JOB_MONITORING.md "Slow run swept as stale". A restored database may therefore show a STAGED import
+  with a FAILED `RUN_STALE` job run and no map: run `bom_import_dry_run <id>` again (no data was lost).
+- 04.8 (REV-0461): the 0045 reverse is refused while any `bom_import_dry_run` job run exists (ROLLBACK.md 3d).

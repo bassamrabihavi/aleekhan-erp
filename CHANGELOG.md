@@ -798,6 +798,31 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   reverse head -> 0003 and forward again identical; `makemigrations --check` clean): `reports/phase-04/speed/`.
   Applied databases are unaffected (applied migrations are not re-run). No new migration.
 
+### 04.5 UI (added in 04.8 from `reports/phase-04/step-5/REPORT.md`; commits `3085eb0`, `664b273`)
+- Pages `BomPage` (15), `OpcPage` (16), `TimeStudyPage` (16 sub-view), `MaterialsPage`, `ProductionSheetPage` (5 / 6)
+  with PHASE_04 api / queries / labels; routes `#/engineering/{bom,opc,time-studies,materials,production-sheets}`; nav
+  gated by permissions. Page 17: the DEC-075 rule set replaces the old lock text; real release (If-Match + MFA); the
+  pinned BOM / OPC revisions are shown.
+- Closed actions show their reason, never a fake success: standard approve / publish and policy approve (DEC-011),
+  template approve (DEC-010), waste-rule approve and import apply (DEC-031); sheet PDF disabled («no PDF», REV-0443).
+- `664b273` E2E fixes (real UI bugs): wide tables scroll on phones, dialog Escape after a refused submit, resource
+  classes paged (page_size 200 refused), chip contrast, sheet header at 390, sheet totals show the material.
+- Tests: `frontend/e2e/phase04.spec.ts` (7 tests), `frontend/src/phase04.test.tsx`; 40 screenshots
+  (`reports/phase-04/step-5/screenshots/`). No migration.
+
+### 04.6 Integration (added in 04.8 from `reports/phase-04/step-6/REPORT.md`; commit `ba8bf83`)
+- `material/rahkaran_import.py` + command `import_rahkaran_items` (DEC-076 (a): read-only, hash-pinned file, operator
+  layout JSON outside the repository, never guessed; staging -> validation -> dry run / apply; transient DB errors
+  retried with backoff; failed apply compensated (`IMPORT_APPLY_FAILED`); freshness only on success; renamed code ->
+  DISPUTED, never merged; numeric code cells never padded; retirement of missing items deferred to DEC-016).
+- `engineering/bom_workbook_import.py` + command `bom_import_dry_run` (DEC-031 (a): staged rows, proposed column map
+  on exact label matches only, unmapped cells kept; `decide_column_map()` with MFA / SoD / If-Match, final; apply
+  stays `RULE_NOT_APPROVED` even after a CONFIRMED map).
+- `engineering/gate_b_extract.py` + `tests/test_phase04_gate_b_golden.py` (SKIPPED without `ALEEKHAN_PRIVATE_DIR`,
+  FAILS on an invalid extract) and `docs/integration/GATE_B_AIO_PROG.md`.
+- Migration `0045_phase04_integration` (column-map table, both sources enabled, job type; reverse refused while a
+  column map exists). 4 new events; `SCHEMA_MIGRATION_HEAD` -> 0045. `docs/integration/README.md` section 12.
+
 ### 04.7 Security & Ops (commit SHAs added by the orchestrator)
 - Added: `docs/security/PHASE_04_SECURITY_CHECKLIST.md` (threat table, evidence paths, sign-off rows blank).
 - Added: privacy / permission tests `test_phase04_step7_privacy.py` (matrix v4.0 == seed for 22 roles, HTTP grid
@@ -817,3 +842,23 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - Fixed: test-order fragility with `--reuse-db` after transactional flushes: `devtools.engine_fixtures
   .ensure_migration_seeds` re-creates the migration seed rows (identical to a fresh migrate) from a session fixture.
 - Changed: OpenAPI `BomImport` description text (counts filled after the dry run); contract version unchanged.
+
+### 04.8 Report & Review (commits `85e5b6f`, `715eb72`, `7df109b`; report / docs commit by the orchestrator)
+- REV-0452: DEC-061 fidelity specs and fit CSS for pages 5 / 6 / 15 / 16 (`frontend/e2e/fidelity/specs/page-0{5,6}.json`,
+  `page-1{5,6}.json`, `tools/p04_hand_specs.py`, `tools/p04_fit_css.py`, `src/styles/phase04.css`,
+  `src/styles/phase04-fit.css`; production sheet layout); final 18-page baseline
+  `reports/phase-04/step-8/fidelity/BASELINE.md` (05 / 06 / 16 and 15 @1180 below 95 %: PROPOSED exceptions
+  UIP-008..010, employer card pending; page 08 @390 87.7 % below the accepted 90.0 %).
+- REV-0461: the 0045 reverse is also refused while a `bom_import_dry_run` job run exists (job history never deleted);
+  `test_0045_reverse_is_refused_while_a_dry_run_job_run_exists`. Only the reverse function of 0045 changed.
+- REV-0462: `test_column_map_decision_is_refused_without_a_fresh_mfa`. REV-0453: OPC row actions at 768.
+  REV-0454: no If-Match fallback to 0 on pages 15 / 16 / time study / 17 (vitest).
+- REV-0471: race-safe stale dry-run sweep (`jobs.service.finish_stale` / `finish_if_open`); the VALIDATED edge and the
+  job run SUCCEEDED commit together; a slow run swept meanwhile returns STAGED / `RUN_STALE` without an error
+  (`tests/test_phase04_step8_stale_sweep.py`, 5 tests; docs/ops/JOB_MONITORING.md, BACKUP_RESTORE.md section 9).
+- E2E infrastructure: `runserver_e2e` closes the DB connection after every request (long fidelity runs exhausted
+  `max_connections`); `tests/test_runserver_e2e.py`. Page 17 mockup structure restored.
+- Docs: ERD 9.1 row 0045; ROLLBACK 3d (REV-0461); CHANGELOG 04.5 / 04.6 entries (missing before); phase report,
+  Trace Map, Gate packet and UAT how-to (`reports/phase-04/`).
+- Step commits: 04.1 `04a77e6`, 04.2 `538826f`, 04.3 `f19f40f`, 04.4 `15c1f6a` + `4d18ecd`, speed pass `cd53bc0`,
+  04.5 `664b273`, 04.6 `ba8bf83`, 04.7 `8e0afd0`, 04.8 `7df109b`.

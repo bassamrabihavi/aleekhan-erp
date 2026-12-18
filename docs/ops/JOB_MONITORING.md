@@ -203,10 +203,19 @@ include the `bom_import_dry_run` job runs).
 
 | Verdict | Reason code | Meaning / action |
 |---|---|---|
-| warn | `BOM_DRY_RUN_STALE` | a dry-run job run is RUNNING longer than the lease: the console process died mid-read; the import stays STAGED. Run `bom_import_dry_run <id>` again: it first finishes the stale job run FAILED `RUN_STALE` (04.7), then reads the workbook |
+| warn | `BOM_DRY_RUN_STALE` | a dry-run job run is RUNNING longer than the lease: the console process died mid-read (or is still reading a very large workbook); the import stays STAGED. Run `bom_import_dry_run <id>` again: it first finishes the stale job run FAILED `RUN_STALE` (04.7), then reads the workbook. 04.8 (REV-0471): the close is race-safe - a run is closed only if it is still RUNNING and older than the lease, re-checked under its row lock (`jobs.service.finish_stale`, `SKIP LOCKED`), so two concurrent runs close it once and neither fails |
 | warn | `BOM_DRY_RUN_RETRY_NEEDED` | a STAGED import's newest dry run FAILED with a transient error (I/O, DB connection): fix the cause and run `bom_import_dry_run <id>` again - the same import resumes; a second success returns the same map |
 
 Evidence: `backend/platform_core/tests/test_phase04_step7_ops.py`.
+
+**Slow run swept as stale (04.8, REV-0471).** If a dry run was legitimately slower than the lease and a second
+`bom_import_dry_run <id>` swept it meanwhile, the slow run does not record its result and does not raise: the
+import's STAGED -> VALIDATED edge and the job run SUCCEEDED commit in one unit of work, so a swept run rolls its
+recording back and returns `STAGED` with `failure_code` `RUN_STALE` (the console prints its JSON result with these values, no
+error; the job run stays FAILED `RUN_STALE`). Action: none needed if the second run succeeded (it recorded the map); otherwise run
+`bom_import_dry_run <id>` once more. If the slow run was overtaken by a second run that finished first, it returns
+the winner's map (`already`). Invariant kept: every VALIDATED import has a SUCCEEDED dry-run job run (checked by
+`ops/backup/drill_verify_phase04.py`). Evidence: `backend/platform_core/tests/test_phase04_step8_stale_sweep.py`.
 
 ### Runbook: PHASE_04 commands (TECHNICAL DEFAULT; IT confirms on staging)
 
