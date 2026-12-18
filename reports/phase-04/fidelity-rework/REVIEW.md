@@ -65,3 +65,53 @@ Reviewer: aleekhan-reviewer (independent, read-only on source), 2026-12-18
 - معیار ۹۵٪ اکنون در هر ۷۲ حالت برقرار است (اجرای مستقل بازبین: ۷۲ از ۷۲، کمترین ۹۵٫۰۲ در صفحه ۱۶ با عرض ۷۶۸). ابزار سنجش فقط برای صفحه‌هایی که به پهلو سرریز می‌شوند اصلاح شده و سخت‌گیری آن کم نشده است.
 - یک مورد مانع پذیرش است: برگه تولید صادرشده (که طبق DEC-079 باید ثابت بماند) اکنون برند، نماینده، تاریخ سفارش و کد قرارداد را از داده جاری می‌خواند. اگر سفارش بعداً تغییر کند، روی برگه صادرشده هم عوض می‌شود. پیشنهاد: این مقادیر از نسخه سفارشِ زمان صدور خوانده شوند و اگر داده جاری‌اند با برچسب «داده جاری» مشخص شوند. اگر می‌خواهید این فیلدها جزو خود تصویر ثابت برگه باشند، تصمیم شما لازم است.
 - این فیلدهای ماکاپ منبع داده ندارند و اضافه نشده‌اند: «شماره پیوست»، «فصل سفارش»، «وضعیت WBS02»، «جنس آستر» و … برای هر کدام باید روشن کنید از کجا بیاید یا حذف شود.
+
+---
+
+# Re-review R2 (after Rework 1)
+
+VERDICT: PASS
+PHASE/STEP: PHASE_04 / fidelity rework, Rework 1 (REV-0805..REV-0810)   COMMIT: 94f178d (parent ad26bd8), branch claude/project-thread-gezt1z
+Reviewer: aleekhan-reviewer (independent, read-only on source), 2026-12-18. Tree clean at 94f178d before and after my runs.
+
+## Verification re-run by the reviewer
+- `npm run lint` (PATH=/opt/node24/bin): exit 0, `--max-warnings=0`.
+- `npm run typecheck`: exit 0.
+- `npm test` (vitest): 13 files / **158 passed**, exit 0. This matches logs/vitest.log.
+- `npm run e2e` (E2E_DB=aleekhan_rev2_e2e1, outputs under /tmp/rev2-*): **47 passed (4.7m)**, backend-down 1 passed, RC=0. The new REV-0805 step (contract ref added after issue) and the REV-0807 phone step passed. The run2 flake in RESULT.md (BOM-01/02 Vite reconnects) did not reproduce.
+- `npm run fidelity` (E2E_DB=aleekhan_rev2_fid1, FIDELITY_OUT=/tmp/rev2-fid1): exit 0, `2 passed (7.1m)`, baseline commit `94f178d037b3`, tree `clean`, threshold 0.95. **72/72 cells >= 95**. Lowest: 16@768 95.05, 13@390 95.35, 12@390 95.37, 13@1180 95.37, 14@390 95.37, 05@390 95.42. Page 05: 96.53 / 96.61 / 96.00 / 95.42. Page 06: 97.37 / 97.04 / 96.89 / 96.08. These match run5 within 0.3 (05@390 run5 95.16, mine 95.42).
+- Out-of-scope check: `git diff --stat ad26bd8 94f178d -- backend handoff frontend/e2e/fidelity` is empty. No backend, migration, harness, threshold or handoff change.
+
+## REV verification
+- REV-0805 (P1) **fixed**. sheetContext.tsx reads brand_id, customer_id and order_date from `GET /commercial/customer-orders/{id}/versions/{order_version}`, whose `image` is the append-only version image (backend commercial/orders.py:182-198). The live order is fetched only for the representative name, and only when the version says one was recorded (`has_customer_representative`, DEC-058). Live values carry a visible «(فعلی)» marker: PrintHead rep, project and type (ProductionSheetPage.tsx:256-266), and the five order-card live fields. The «از تصویر سریال» pill now covers only the snapshot group (order no, due date, package/BOM/OPC). The confirmed-order freeze claim is real: migrations/0020_phase02_db_guards.py:505-516 `ck_commercial_order_frozen`. Tests: vitest «issued production sheet … (REV-0805)» shows the version-2 brand and date and not the live ones, and asserts the `/versions/2` call. E2E release test: the contract ref added after issue appears only in `sheet-order-live`, the hash is still valid, and the head date comes from the version (passed in my run).
+- REV-0806 (P2) **fixed**. DiesPage.tsx:919-925: the disabled branch renders `CodeWarnings`. The warnings are keyed by die id, so another die does not inherit them. Covered by vitest «panel-head die code reserve (REV-0806)».
+- REV-0807 (P2) **fixed, accepted as the second option of the R1 expected fix**. A value that does not fit gets `title` plus an in-place «نمایش کامل «label»» button (`aria-expanded`, accessible name, inside `<dd>` for valid dl semantics). The open state wraps and is not clipped (E2E at 390 checks `scrollWidth <= clientWidth` and `white-space != nowrap`). Readability on phones: I inspected run5/shots/page-05-390.jpg. The print head shows e.g. «نماینده مشتری: (فعلی) ن…», so at 390 three of the eight head values show almost nothing until tapped. The full text is one tap away on touch, keyboard and screen reader, and the «(فعلی)» marker is placed first, so it is never cut. Always-wrap was measured to drop 05/06 below 95 at narrow widths. Under the employer's binding 95% rule, this is an acceptable trade-off, not data hiding. The print-head button is 20x20 px (phase04.css:482-488), below 24 px, but the WCAG 2.5.8 spacing exception holds because neighbouring targets sit in other cells about 150 px away. The UX is flagged for employer UAT below.
+- REV-0808 (P3) **fixed**. `viaSerial`/`viaProduct` (sheetContext.tsx:145-170) return «بدون مجوز» without serial or product read, and «ثبت نشده», «یافت نشد» or «دریافت نشد» for a missing link or failed read. No path can stay at «…» after the queries settle: the refs query waits for `serialSettled`/`styleSettled`, and `refsPartial` (line 134) makes unreachable refs «بدون مجوز». Covered by four vitest cases (renderHook with the permission sets).
+- REV-0809 (P3) **fixed**. `localAgo` emits `YYYY-MM-DDTHH:mm` (phase04.spec.ts:51-54). logs e2e-run3 and e2e-run4 are two consecutive full passes, and my run also passed.
+- REV-0810 (P2) **fixed**. logs/lint.log, logs/typecheck.log, logs/vitest.log and logs/e2e-run1..4.log are attached (run2 failure documented honestly). New phase04.rework.test.tsx (13 tests) covers sheetContext states, versioned read, REV-0806, REV-0807, opc-op-state and the SerialFilter permission gate and filtering.
+
+## CHECKS
+- R01 ✔ Diff limited to sheetContext.tsx, ProductionSheetPage.tsx, DiesPage.tsx, phase04.css, phase04 e2e spec/helpers, a new vitest, and reports. backend/handoff/harness diff is empty.
+- R02 ✔ No invented rule or value. Missing data shows «ثبت نشده», «بدون مجوز», «دریافت نشد» or «یافت نشد», and live data is labelled «مقدار فعلی».
+- R03 n/a No schema or migration change.
+- R04 ✔ The issued sheet no longer presents live values as snapshot. Versioned facts are read from the append-only version image, and live ones are marked and grouped outside «از تصویر سریال» (vitest + E2E above).
+- R05 n/a No engine change.
+- R06 ✔ Every query is gated by can(PERM.*) (sheetContext.tsx:61-90). The version read needs commercial.order.read, and the representative stays server-masked through `Representative`.
+- R07 ✔ 72/72 >= 95 in my fidelity run. RTL layout holds at 390 (shot inspected). The full text is reachable at every width (REV-0807). axe passes in the E2E release test.
+- R08 ✔ Only synthetic seed values appear in tests, logs and shots. The grep of the committed logs finds only "PGPASSWORD set: no" and test names. The pre-existing synthetic `SYN_PW_P2` helper is not in this diff.
+- R09 ✔ Read-only GETs to PHASE_02 owners. The only write is the E2E seed helper using the PHASE_02 engine `create_external_ref` (test-only).
+- R10 n/a
+- R11 ✔/note: the version read adds one GET per sheet view, and the live order read happens only when a representative was recorded. Acceptable.
+- R12 ✔ The tests named in R1 exist and pass (vitest 158/158, e2e 47/47 in my runs).
+- R13 ✔ RESULT.md "Rework 1" records each fix, the always-wrap measurement and the rejected attempts, and every run.
+- R14 n/a Left to the employer at Gate time.
+
+## ISSUES (none blocking)
+- REV-0811 [P3] frontend/src/pages/ProductionSheetPage.tsx:274 — The `Val` useEffect has no dependency array, so it re-creates a ResizeObserver and re-measures on every render of every value. Expected fix: create the observer once (`[]` deps) and keep `open` in a ref. Regression test: the existing REV-0807 vitest.
+- REV-0812 [P3] frontend/src/pages/ProductionSheetPage.tsx:370 — «تعداد برش‌خورده» shows the placeholder «نامشخص» but carries the «(فعلی)» current-data marker, which suggests a live value exists. Expected fix: drop `live` on this field (it has no source in either group) or move it out of the live group. Regression test: adjust the count of 5 markers in vitest/E2E.
+- REV-0813 [P3] frontend/src/pages/sheetContext.tsx:182 — brand_id is versioned, but its display name is resolved from the current brands list, so a renamed brand shows its new name under the caption «برند … از نسخه N سفارش». Expected fix: none now (an id-to-label lookup, the same convention as other code labels). Record it as a note, or mark it if brand renaming becomes possible.
+- Carried over (R1 note, out of scope): built page 33 `#/changes` overflows about 11 px at 390.
+
+## EMPLOYER ATTENTION
+- مورد مانع قبلی رفع شد: در برگه تولید صادرشده، برند و تاریخ از «نسخه سفارش در زمان صدور» خوانده می‌شوند. نماینده، کد پروژه راهکاران، نوع و نام محصول، کد استایل و شماره قرارداد با برچسب «(فعلی)» یعنی داده جاری و خارج از تصویر ثابت مشخص شده‌اند. معیار ۹۵٪ در اجرای مستقل بازبین در هر ۷۲ حالت برقرار است (کمترین: ۹۵٫۰۵).
+- برای تست شما (UAT) روی گوشی: در سربرگ برگه تولید، مقدارهای بلند (مثلاً نماینده) یک‌خطی و کوتاه‌شده نمایش داده می‌شوند و با زدن دکمه «…» کامل باز می‌شوند. اگر می‌خواهید روی گوشی همیشه کامل و چندخطی دیده شوند، این با معیار ۹۵٪ در صفحه‌های ۰۵ و ۰۶ تعارض دارد و تصمیم شما لازم است.
