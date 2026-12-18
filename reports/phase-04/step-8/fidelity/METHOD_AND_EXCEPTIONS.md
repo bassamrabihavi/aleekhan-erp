@@ -1,85 +1,118 @@
-# 04.8 REV-0452 - DEC-061 fidelity of PHASE_04 pages 5, 6, 15, 16: method, final run and exception candidates
+# 04.8 - DEC-061 fidelity of the 18 measured pages: method, reproducibility, final runs and exception candidates
 
-Machine: cloud-vm (Linux, bundled Chromium 158.0.8127.88, PostgreSQL 16.15). Final run 2026-12-18 ~00:13-00:19 UTC,
-all 18 built pages in one `npm run fidelity` (`../logs/fix-fidelity-all18.log`, `rc=0`). The `commit` field of
-`baseline.json` / `BASELINE.md` is `715eb723be35` = the build commit printed by the harness; the run used the
-working tree that became `7df109b` (page 17 structure, `runserver_e2e` per-request DB connections). The heading of
-`BASELINE.md` still says "PHASE_02 UI fidelity baseline" (harness template text); the table covers all 18 pages.
+Rework 1 of 04.8 (REV-0481 / REV-0482 / REV-0486). Machine cloud-vm (Linux), node v24.22.3 (`/opt/node24`),
+Playwright 1.64.1 with bundled Chromium 158.0.8127.88 (`PLAYWRIGHT_BROWSERS_PATH=/tmp/pwb`), PostgreSQL 16.15, a real
+`frontend/node_modules` directory (not a symlink), one throw-away database per run (dropped by the harness).
 
-History of this file: the first version (2026-12-17, built on `d1bfb852a357`) recorded a 9-page batch only, because
-the long 18-page run exhausted PostgreSQL `max_connections` (the E2E dev server kept one connection per request
-thread, `CONN_MAX_AGE` 60) and later the shared PostgreSQL went down (`../logs/fidelity-run-batch-p02.log`,
-`../logs/fidelity-run-batch-p03a.log`). `7df109b` makes `runserver_e2e` close the DB connection after every request
-(`backend/platform_core/management/commands/runserver_e2e.py`, `backend/platform_core/tests/test_runserver_e2e.py`);
-during the final run the run's database never held more than 1 connection (`../logs/fix-e2e-db-connections.log`,
-sampled every 30 s).
+**Measured tree.** Commit `7df109b` plus the REV-0481 harness change (`frontend/e2e/fidelity/fidelity.spec.ts`,
+`score.ts`, `score.vitest.ts`, `README.md`; no app code, no score weight, no threshold changed). The frontend git tree
+id of the measured working tree is `bebaad01d1cedca5d96f2b63066503ad16727519`; the backend tree is the one of `7df109b`
+(`25bc6646…`). After the orchestrator commits the harness change, `git rev-parse <commit>:frontend` must give
+`bebaad01…`; the run logs print both ids and the `git status` of the tree. `BASELINE.md` therefore says
+`Working tree: modified (… the four harness files …)` and `Commit 7df109b27ebd`.
 
-## Method (unchanged PHASE_03 harness; `frontend/e2e/fidelity/README.md`, section "PHASE_04 pages")
+Files:
+- `run1/`, `run2/`: two consecutive 18-page runs (`BASELINE.md`, `baseline.json`, `fidelity-runN.log` with the
+  environment header). `BASELINE.md` / `baseline.json` / `shots/` in this folder are run1.
+- `../logs/fidelity_investigation/` (with `INDEX.txt`): the runs that found the drift.
+- `../logs/fidelity_compare_519913d/` (with `INDEX.txt`): pages 08 / 33 on the PHASE_03 Gate code.
+- Superseded: `../logs/fix-fidelity-all18.log` (the earlier baseline, measured on `715eb72` + uncommitted work with the
+  transition race below; kept as history only).
+
+## Why earlier numbers did not reproduce (REV-0481) - cause found
+
+1. **Layout transition (real nondeterminism in the harness).** The app shell animates its content padding
+   (`.shell--nav .app`, 230 ms) when the width class changes. The harness changes the viewport (1440 -> 1180 -> 768 ->
+   390) and could measure the region boxes inside that transition. Two runs of the same tree gave page 29 @390 = 93.5 %
+   and 97.6 %; the screenshots of both runs were byte-identical, only the layout IoU differed (investigation runs a / b).
+   Fix: the built page is scored with `prefers-reduced-motion: reduce` (the app's own switch in `tokens.css`, all
+   durations 0), and every width waits until the content box and the page size are equal in two samples 100 ms apart.
+   With the fix, runs c / d and run1 / run2 agree to within 0.22 points (residual: dynamic content of pages 05 / 06 in
+   the structure crops).
+2. **Brand font not loaded (environment).** With `frontend/node_modules` as a symlink to another checkout (a git
+   worktree sharing packages), Vite answers the Vazirmatn file with 403 ("outside of Vite serving allow list") and the
+   page silently falls back to a system font. Pages 05 / 06 @768 then score 83.3 / 80.3 instead of 92.4 / 92.5 (run e)
+   - the same values as the reviewer's runs (83.1 / 80.4). Fix: the harness now fails the run with «Vazirmatn font not
+   loaded» (run f) instead of scoring a page in the wrong font.
+
+The mockup side was not affected (its specs are stored; its structure crops were identical in every run).
+
+## Method (unchanged scoring; `frontend/e2e/fidelity/README.md`)
 
 - Score per page per width = 0.30 presence + 0.25 layout (IoU >= 0.5) + 0.20 form checks + 0.10 structure
   (blurred SSIM) + 0.15 style; extra sections above / between mockup regions cost 5 % each. Threshold 95 % at
   1440 / 1180 / 768 / 390 (`THRESHOLD`, unchanged, never loosened).
 - Pages 5 / 6: specs extracted from `05_06_prd_listgh/production_sheet.html` (sha256-pinned); page 6 is the same file
-  after a click on its listGH tab (`mockup_click`). Shell `SHELL_05_06`. Not-region list in each spec's `excluded`
-  (prototype captions, demo JSON / save buttons, the editable demo row controls - the built sheet is read-only,
-  DEC-079 (a), C-106).
-- Pages 15 / 16: hand specs from the 13_20 contact sheet (bottom row; `SHEET_FRAMES` "15" / "16",
-  `tools/p04_hand_specs.py`), exactly as pages 13 / 14 / 17 in 03.5.
-- Data: the fidelity seed only (synthetic, labelled SYN; a 10-line APPROVED BOM with the mockup's row mix
-  1 main + 5 extra + 2 lining, an APPROVED six-operation OPC, a released package, one issued production sheet for a
-  fresh confirmed-order serial).
-- Fit CSS: `src/styles/phase04.css` (block REV-0452, production sheet) and the generated
-  `src/styles/phase04-fit.css` (pages 15 / 16).
+  after a click on its listGH tab. Pages 15 / 16: hand specs from the 13_20 contact sheet, as pages 13 / 14 / 17.
+- Data: the fidelity seed only (synthetic, labelled SYN).
 
-## Final scores (18-page run, `BASELINE.md` / `baseline.json`)
-
-PHASE_04 pages:
+## Final scores (run1 / run2; one number = equal in both)
 
 | Page | 1440 | 1180 | 768 | 390 | min | >= 95 % everywhere? |
 |---|---|---|---|---|---|---|
-| 05 PRD.Form | 93.7 | 91.5 | 92.4 | 91.2 | 91.2 | no |
-| 06 listGH | 94.1 | 91.0 | 92.4 | 81.0 | 81.0 | no |
-| 15 BOM editor | 96.8 | 94.8 | 95.8 | 95.8 | 94.8 | no (1180 only) |
-| 16 OPC | 93.6 | 93.6 | 94.6 | 91.9 | 91.9 | no |
+| 01 | 95.9 | 95.7 | 95.8 | 95.7 | 95.7 | yes |
+| 02 | 96.2 | 96.0 | 95.7 | 95.8 / 95.9 | 95.7 | yes |
+| 04 | 96.6 | 96.7 | 95.1 | 95.9 | 95.1 | yes |
+| 29 | 98.2 | 98.4 | 97.9 | 97.6 | 97.6 | yes |
+| 33 | 98.0 | 95.7 | 98.8 | 98.2 | 95.7 | yes |
+| 07 | 97.7 | 97.2 | 97.5 | 96.1 | 96.1 | yes |
+| 08 | 96.8 | 96.8 | 96.1 / 96.2 | **87.7** | 87.7 | no |
+| 09 | 96.1 | 95.7 | 96.3 | 95.4 | 95.4 | yes |
+| 10 | 96.2 | 96.5 / 96.4 | 96.3 | **94.8** | 94.8 | no |
+| 11 | 97.2 | 97.0 | 96.9 | 96.9 | 96.9 | yes |
+| 12 | 96.8 | 96.6 | 96.3 | **94.8** | 94.8 | no |
+| 13 | 95.9 | 95.4 | 95.6 | 95.4 | 95.4 | yes |
+| 14 | 96.8 | 96.2 | 95.8 | 95.4 | 95.4 | yes |
+| 17 | 97.2 | 96.7 | 95.7 | 96.3 | 95.7 | yes |
+| 05 PRD.Form | **93.7** | **91.5** | **92.4** | **91.1 / 91.3** | 91.1 | no |
+| 06 listGH | **94.1 / 94.2** | **91.1 / 91.2** | **92.5** | **81.0** | 81.0 | no |
+| 15 BOM editor | 96.8 | **94.8** | 95.8 / 95.7 | 95.8 | 94.8 | no (1180 only) |
+| 16 OPC | **93.6** | **93.6** | **94.6** | **93.7** | 93.6 | no |
 
-Before the fit (first measurement, same harness): 05 61.8 / 56.6 / 55.5 / 60.3; 06 65.3 / 58.4 / 62.8 / 59.0;
-15 86.5 / 84.5 / 79.0 / 81.1; 16 84.0 / 80.0 / 76.0 / 83.9. The 9-page batch of 2026-12-17 had 16 @390 = 93.7 and
-05 @390 = 91.1, 06 @1440 / 1180 = 94.2 / 91.1 (same code for these pages; the difference is run-to-run).
+Every page x width below 95 % (16 cells, 7 pages), with what the scorer reports (run1):
 
-Pages of earlier phases in the same run (below 95 % or changed since `reports/phase-03/step-8/fidelity/BASELINE.md`):
+| Cell | Score | What is missing / misplaced |
+|---|---|---|
+| 05 @1440 / 1180 / 768 / 390 | 93.7 / 91.5 / 92.4 / 91.1 | presence 0.90-0.91 (snapshot fields, item 2); shell `topbar-date` (1440, 1180) and `topbar-user` (1180, 768, 390) misplaced |
+| 06 @1440 / 1180 / 768 / 390 | 94.1 / 91.1 / 92.5 / 81.0 | presence 0.92-0.94 (item 2); shell top bar as page 05; at 390 `cut-head` misplaced and structure 0 (item 3) |
+| 16 @1440 / 1180 / 768 / 390 | 93.6 / 93.6 / 94.6 / 93.7 | presence 0.97 (item 4); `topbar-date` misplaced (1440, 1180); `tasks` misplaced (390); structure 0.55-0.63 |
+| 15 @1180 | 94.8 | only the shell `topbar-date` misplaced (item 1) |
+| 08 @390 | 87.7 | `responsibilities` misplaced; structure 0 (UIP-005: the phone mockup is the desktop table overflowing the phone) |
+| 10 @390, 12 @390 | 94.8, 94.8 | structure sub-score 0.48 only; everything else 100 % (REV-0382: Edge re-measure on Aio-Prog) |
 
-| Page | This run | PHASE_03 Gate measure (5cf5daa) | Note |
-|---|---|---|---|
-| 08 @390 | **87.7** (presence 100, layout 90.9 - `responsibilities` misplaced, form checks 100, structure 0.0) | 90.0 (form 0.667, structure 0) | below the accepted UIP-005 exception (90.0). `DiesPage.tsx` unchanged since `519913d`. Orchestrator's reading: caused by the PHASE_04 fidelity seed (more dies / packages on the list); not proven by a log here |
-| 33 @390 | 95.7 (layout 90 - `revision-effectivity` misplaced; also @1180 95.7) | 98.2 @390, 95.7 @1180 | still >= 95 %; `ChangesPage.tsx` unchanged since `519913d`; same seed reading as page 08 |
-| 10 @390, 12 @390 | 94.8, 94.8 | 94.8, 94.8 | unchanged; REV-0382 (Edge re-measure on Aio-Prog or employer exception) still open |
-| 17 | 97.2 / 96.7 / 95.7 / 96.3 | 97.1 / 96.6 / 95.8 / 96.2 | 04.5 page-17 change had dropped it to 96.5 / 92.9 / 91.3 / 92.0 (9-page batch); the mockup structure was restored in `7df109b` |
+## PHASE_03 pages compared with the PHASE_03 Gate (REV-0482)
 
-All other pages (01, 02, 04, 07, 09, 11, 13, 14, 29) are >= 95 % at every width.
+Same environment as run1 / run2, a throw-away clone of `519913d` (PHASE_03 Gate code, its own harness and seed):
 
-## Exception candidates (numbers from the final run; not decided - employer card pending)
+| Run on 519913d | 08 @390 | 33 @390 |
+|---|---|---|
+| harness unchanged, run 1 / run 2 | 90.0 / 87.7 | 98.2 / 98.2 |
+| + reduced motion only, run 1 / run 2 | 90.0 / 90.0 | 98.2 / 98.2 |
+| + reduced motion + one extra approved die in the seed (what the PHASE_04 seed adds) | 87.7 | - |
 
-All content regions of 05 / 06 / 15 / 16 are in place (IoU >= 0.5) at every width except where listed. What is left:
+- The PHASE_03 Gate values (08 @390 90.0, 33 @390 98.2) reproduce on the PHASE_03 code in this environment; without
+  the fix page 08 alternated between 90.0 and 87.7 (the transition race).
+- Page 08 @390 on `7df109b` is 87.7 because the PHASE_04 part of the fidelity seed creates one more approved die
+  (`f3.approved_die`, for the released package): one more row in the die list moves `coding-steps` / `responsibilities`
+  down (`responsibilities` IoU 0.69 -> 0.48, below 0.5). The page code is unchanged. This is a measured cause, not a
+  reading: `../logs/fidelity_compare_519913d/p3die.log` and `p3die-harness-patch.diff`.
+- Page 33 @390 is 98.2 on both commits; the earlier 95.7 (and the reviewer's 93.2) were the transition race.
 
-1. **Shared shell top bar** (all four pages): the built top bar has its date chip / user at other positions than the
-   05_06 and 13_20 catalogue top bars (`topbar-date` IoU 0.00-0.36; page 16 `topbar-date` misplaced at 1440 / 1180;
-   pages 5 / 6 also `topbar-user` at 1180 / 768 / 390). One region of 13-15 = 1.7-1.9 points of layout. Changing the
-   shared shell would move every other page. **Page 15 at 1180 (94.8) misses only this region.**
-2. **Data the DEC-079 sheet snapshot does not hold** (presence: 05 0.90-0.91, 06 0.92-0.94): print header
-   «برند», «نماینده مشتری», «کد پروژه راهکاران», «نوع محصول»; order card «شماره پیوست», «کد استایل مشتری»,
-   «شماره قرارداد», «فصل سفارش», «دسته‌بندی», «وضعیت WBS02»; review «متریال‌های نمونه» (shown as «ردیف‌های
-   متریال»); listGH columns «توضیحات تیغه», «لیست قطعات آستر», «جنس آستر», «توضیحات». Showing them would need new
-   header / cut-row fields (a business decision); they are not invented.
-3. **Page 06 at 390: structure 0.00** (81.0) - the mockup's listGH table has an inline `min-width:1200px`, so the
-   mockup page is 1212 px wide at 390; the harness captures an overflowing RTL page from its left origin, so no
-   mockup region falls inside the captured viewport and every structure crop is missing (scored 0, never a free
-   pass). Without that the 390 score would be about 87 (structure ~0.6 like 768); the remaining gap is items 1-2
-   and `cut-head` misplaced at 390 (layout 77.8).
-4. **Page 16**: filter «شناسه محصول / سریال» (no such filter: an OPC belongs to a style revision) and the table
-   column «وضعیت» (operations have no own status) are absent (presence 0.97); at 390 `tasks` and `process` are
-   misplaced (layout 85.7, score 91.9); structure 0.55-0.63 of the contact-sheet picture.
-5. **Page 15 at 1180: 94.8** - the only miss is the shell `topbar-date` (item 1).
+## Exception candidates (not decided - employer card pending, GATE_PACKET_FA.md §4-د)
 
-Backlog entries: `control/UI_POLISH_BACKLOG.md` UIP-008 (page 05), UIP-009 (page 06), UIP-010 (page 16), status
-"PROPOSED exception, pending employer card". Page 15 @1180 and page 08 @390 (87.7 < accepted 90.0) are named in the
-PHASE_04 Gate packet for the same card.
+1. **Shared shell top bar** (05, 06, 15, 16): the built top bar has its date chip / user in other places than the 05_06
+   and 13_20 catalogue top bars. Changing the shared shell would move every other page. Page 15 @1180 misses only this.
+2. **Data the DEC-079 sheet snapshot does not hold** (05, 06): print header «برند», «نماینده مشتری», «کد پروژه
+   راهکاران», «نوع محصول»; order card «شماره پیوست», «کد استایل مشتری», «شماره قرارداد», «فصل سفارش», «دسته‌بندی»,
+   «وضعیت WBS02»; review «متریال‌های نمونه»; listGH columns «توضیحات تیغه», «لیست قطعات آستر», «جنس آستر»,
+   «توضیحات». Showing them needs new fields (a business decision); they are not invented.
+3. **Page 06 @390, structure 0**: the mockup listGH table has an inline `min-width:1200px`, so no mockup region falls
+   inside the captured phone viewport and every structure crop is missing (scored 0, never a free pass).
+4. **Page 16**: filter «شناسه محصول / سریال» (an OPC belongs to a style revision) and the column «وضعیت» (operations have
+   no own status) do not exist in the data model.
+5. **Page 08 @390**: the accepted UIP-005 exception (90.0) no longer covers the measured 87.7 (cause above).
+6. **Pages 10 / 12 @390**: 94.8, as at the PHASE_03 Gate (REV-0382 open).
+
+Backlog entries (`control/UI_POLISH_BACKLOG.md`), all "PROPOSED exception, pending employer card" unless accepted:
+UIP-005 (08, accepted at 90.0; update to 87.7 proposed), UIP-008 (05), UIP-009 (06), UIP-010 (16), UIP-011 (15 @1180),
+UIP-012 (10 @390), UIP-013 (12 @390).

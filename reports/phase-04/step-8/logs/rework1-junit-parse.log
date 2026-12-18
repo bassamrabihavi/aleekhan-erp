@@ -1,0 +1,6 @@
+reports/phase-04/step-8/logs/ci_7df109b/pytest-authz.xml PARSE OK hostname=host-redacted tests=3251 failures=0 skipped=0
+reports/phase-04/step-8/logs/ci_7df109b/pytest-contract.xml PARSE OK hostname=host-redacted tests=18 failures=0 skipped=0
+reports/phase-04/step-8/logs/ci_7df109b/pytest-unit-integration.xml PARSE OK hostname=host-redacted tests=2727 failures=0 skipped=8
+reports/phase-04/step-3/logs/ci_3c9cc9a/pytest-authz.xml PARSE OK hostname=host-redacted tests=3251 failures=0 skipped=0
+reports/phase-04/step-3/logs/ci_3c9cc9a/pytest-contract.xml PARSE OK hostname=host-redacted tests=18 failures=0 skipped=0
+reports/phase-04/step-3/logs/ci_3c9cc9a/pytest-unit-integration.xml PARSE OK hostname=host-redacted tests=2671 failures=1 skipped=8

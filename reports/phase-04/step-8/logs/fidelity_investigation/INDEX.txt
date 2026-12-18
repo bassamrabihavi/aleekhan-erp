@@ -1,0 +1,10 @@
+04.8 rework (REV-0481/0482): fidelity run-to-run investigation, machine cloud-vm, 2026-12-18 UTC.
+All runs: node v24.22.3 (/opt/node24), Playwright 1.64.1, bundled Chromium 158.0.8127.88 (PLAYWRIGHT_BROWSERS_PATH=/tmp/pwb),
+own throw-away DB per run (dropped by the harness), code commit 7df109b.
+a, b  harness of 7df109b unchanged, real node_modules, pages 05,29,33: page 29 @390 = 93.5 % (a) vs 97.6 % (b);
+      screenshots of a and b byte-identical, only the layout IoU differed -> measurement inside the 230 ms shell
+      padding transition after setViewportSize (cause 1).
+c, d  + prefers-reduced-motion only, pages 29,33,05,06,08: identical to +-0.1 point.
+e     as c/d but frontend/node_modules = symlink to another checkout: Vite 403 on the Vazirmatn file (log line
+      "outside of Vite serving allow list"); 05 @768 83.3 %, 06 @768 80.3 % (= the reviewer's 83.1 / 80.4) (cause 2).
+f     final harness (font guard) with the symlink: the run fails "Vazirmatn font not loaded" instead of scoring.

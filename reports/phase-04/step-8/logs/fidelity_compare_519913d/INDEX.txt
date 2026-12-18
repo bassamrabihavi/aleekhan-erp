@@ -1,0 +1,8 @@
+04.8 rework (REV-0482): pages 08 and 33 on 519913d (PHASE_03 Gate code, its own harness and seed), same env as
+fidelity/run1, run2 (node v24.22.3, Chromium 158.0.8127.88, real node_modules, own DB), throw-away clone, 2026-12-18 UTC.
+p3_1, p3_2      519913d harness unchanged: 08 @390 = 90.0 % then 87.7 % (the transition race); 33 @390 = 98.2 % both.
+p3rm_1, p3rm_2  + the reduced-motion line only: 08 @390 = 90.0 % both; 33 @390 = 98.2 % both.
+p3die           + reduced motion + ONE extra approved die in the seed (what the PHASE_04 seed adds via
+                f3.approved_die; patch in p3die-harness-patch.diff): 08 @390 = 87.7 % = the 7df109b value.
+Result: the PHASE_03 Gate values 90.0 / 98.2 reproduce on 519913d; the 08 @390 drop 90.0 -> 87.7 is the extra seeded
+die (one more row in the die list pushes the regions below it); 33 @390 has no drop (98.2 on both commits).

@@ -1,9 +1,11 @@
 {
   "schema": 1,
   "threshold": 0.95,
-  "commit": "715eb723be35",
+  "commit": "7df109b27ebd",
   "date": "2026-12-18",
   "channel": "chromium",
+  "tree": "modified (frontend/e2e/fidelity/README.md, frontend/e2e/fidelity/fidelity.spec.ts, frontend/e2e/fidelity/score.ts, frontend/e2e/fidelity/score.vitest.ts)",
+  "env": "node v24.22.3, browser 158.0.8127.88, reduced motion, Vazirmatn loaded",
   "results": [
     {
       "page": "01",
@@ -12,7 +14,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9586448717948718,
+          "score": 0.958751282051282,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -21,8 +23,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5864487179487179,
-          "form": 0.8621495726495727,
+          "structure": 0.5875128205128204,
+          "form": 0.8625042735042734,
           "regions": [
             {
               "id": "side-menu",
@@ -134,7 +136,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5027
+              "ssim": 0.5046
             },
             {
               "id": "header-actions",
@@ -334,7 +336,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.236
+              "ssim": 0.2424
             }
           ],
           "style_checks": [
@@ -377,7 +379,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9566256410256411,
+          "score": 0.9567346153846155,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -386,8 +388,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5662564102564103,
-          "form": 0.8554188034188034,
+          "structure": 0.5673461538461539,
+          "form": 0.8557820512820512,
           "regions": [
             {
               "id": "side-menu",
@@ -499,7 +501,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.502
+              "ssim": 0.5015
             },
             {
               "id": "header-actions",
@@ -699,7 +701,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2184
+              "ssim": 0.2274
             }
           ],
           "style_checks": [
@@ -742,7 +744,7 @@
         },
         {
           "width": 768,
-          "score": 0.9578966666666667,
+          "score": 0.9578433333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -751,8 +753,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5789666666666667,
-          "form": 0.8596555555555554,
+          "structure": 0.5784333333333334,
+          "form": 0.8594777777777778,
           "regions": [
             {
               "id": "topbar",
@@ -866,7 +868,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4223
+              "ssim": 0.4207
             },
             {
               "id": "stage-flow",
@@ -1029,7 +1031,7 @@
         },
         {
           "width": 390,
-          "score": 0.9572333333333334,
+          "score": 0.9571766666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1038,8 +1040,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5723333333333334,
-          "form": 0.8574444444444445,
+          "structure": 0.5717666666666668,
+          "form": 0.8572555555555557,
           "regions": [
             {
               "id": "topbar",
@@ -1161,7 +1163,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3316
+              "ssim": 0.3299
             },
             {
               "id": "stage-flow",
@@ -1323,7 +1325,7 @@
           ]
         }
       ],
-      "min": 0.9566256410256411,
+      "min": 0.9567346153846155,
       "passed": true
     },
     {
@@ -1333,7 +1335,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9621236111111111,
+          "score": 0.9621680555555555,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1342,8 +1344,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6212361111111111,
-          "form": 0.8737453703703704,
+          "structure": 0.6216805555555555,
+          "form": 0.8738935185185184,
           "regions": [
             {
               "id": "side-menu",
@@ -1455,7 +1457,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5027
+              "ssim": 0.5046
             },
             {
               "id": "header-actions",
@@ -1611,7 +1613,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2111
+              "ssim": 0.2124
             }
           ],
           "style_checks": [
@@ -1654,7 +1656,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9602638888888889,
+          "score": 0.9602708333333333,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1663,8 +1665,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.602638888888889,
-          "form": 0.8675462962962962,
+          "structure": 0.6027083333333333,
+          "form": 0.8675694444444444,
           "regions": [
             {
               "id": "side-menu",
@@ -1776,7 +1778,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.502
+              "ssim": 0.5015
             },
             {
               "id": "header-actions",
@@ -1932,7 +1934,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1937
+              "ssim": 0.1947
             }
           ],
           "style_checks": [
@@ -1975,7 +1977,7 @@
         },
         {
           "width": 768,
-          "score": 0.9575250000000001,
+          "score": 0.9574541666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1984,8 +1986,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.57525,
-          "form": 0.8584166666666666,
+          "structure": 0.5745416666666667,
+          "form": 0.8581805555555556,
           "regions": [
             {
               "id": "topbar",
@@ -2099,7 +2101,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4223
+              "ssim": 0.4207
             },
             {
               "id": "stage-flow",
@@ -2179,7 +2181,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1947
+              "ssim": 0.1946
             }
           ],
           "style_checks": [
@@ -2222,7 +2224,7 @@
         },
         {
           "width": 390,
-          "score": 0.9585333333333333,
+          "score": 0.9584541666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -2231,8 +2233,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5853333333333335,
-          "form": 0.8617777777777779,
+          "structure": 0.5845416666666667,
+          "form": 0.8615138888888889,
           "regions": [
             {
               "id": "topbar",
@@ -2354,7 +2356,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3316
+              "ssim": 0.3299
             },
             {
               "id": "stage-flow",
@@ -2434,7 +2436,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0882
+              "ssim": 0.088
             }
           ],
           "style_checks": [
@@ -2476,7 +2478,7 @@
           ]
         }
       ],
-      "min": 0.9575250000000001,
+      "min": 0.9574541666666667,
       "passed": true
     },
     {
@@ -2486,7 +2488,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9662452380952381,
+          "score": 0.9662916666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -2498,8 +2500,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6624523809523809,
-          "form": 0.8874841269841268,
+          "structure": 0.6629166666666666,
+          "form": 0.8876388888888889,
           "regions": [
             {
               "id": "side-menu",
@@ -2731,7 +2733,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1443
+              "ssim": 0.1482
             },
             {
               "id": "stage-distribution",
@@ -2822,7 +2824,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9674119047619048,
+          "score": 0.9673595238095238,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -2834,8 +2836,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6741190476190477,
-          "form": 0.8913730158730159,
+          "structure": 0.6735952380952382,
+          "form": 0.8911984126984126,
           "regions": [
             {
               "id": "side-menu",
@@ -3067,7 +3069,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1236
+              "ssim": 0.1192
             },
             {
               "id": "stage-distribution",
@@ -3158,7 +3160,7 @@
         },
         {
           "width": 768,
-          "score": 0.950873076923077,
+          "score": 0.9508641025641026,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -3170,8 +3172,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5087307692307692,
-          "form": 0.8362435897435896,
+          "structure": 0.5086410256410256,
+          "form": 0.8362136752136752,
           "regions": [
             {
               "id": "side-menu",
@@ -3391,7 +3393,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1833
+              "ssim": 0.1826
             },
             {
               "id": "stage-distribution",
@@ -3482,7 +3484,7 @@
         },
         {
           "width": 390,
-          "score": 0.9586681818181818,
+          "score": 0.9586712121212121,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -3494,8 +3496,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5866818181818182,
-          "form": 0.8622272727272727,
+          "structure": 0.5867121212121212,
+          "form": 0.8622373737373736,
           "regions": [
             {
               "id": "topbar",
@@ -3681,7 +3683,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2063
+              "ssim": 0.2065
             },
             {
               "id": "stage-distribution",
@@ -3771,7 +3773,7 @@
           ]
         }
       ],
-      "min": 0.950873076923077,
+      "min": 0.9508641025641026,
       "passed": true
     },
     {
@@ -3820,7 +3822,7 @@
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.961378110936981,
+              "iou": 0.9671421875468869,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -3843,7 +3845,7 @@
               "id": "topbar-search",
               "label_fa": "جستجوی سراسری",
               "presence": 1,
-              "iou": 0.6311326389899138,
+              "iou": 0.6422929655753032,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -3885,7 +3887,7 @@
               "id": "page-header",
               "label_fa": "سربرگ و عنوان صفحه",
               "presence": 1,
-              "iou": 0.8714701915620653,
+              "iou": 0.8632601934933947,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -3897,7 +3899,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام صفحه",
               "presence": 1,
-              "iou": 0.8743694540170188,
+              "iou": 0.8750851350598464,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -3915,7 +3917,7 @@
               "id": "kpis",
               "label_fa": "کارت‌های شاخص (KPI)",
               "presence": 1,
-              "iou": 0.9278577319617817,
+              "iou": 0.9015969898162681,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -3938,7 +3940,7 @@
               "id": "order-wizard",
               "label_fa": "فرم مرحله‌ای ثبت سفارش",
               "presence": 1,
-              "iou": 0.9577431880375257,
+              "iou": 0.9470716585255334,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -3961,7 +3963,7 @@
               "id": "wizard-steps",
               "label_fa": "مراحل فرم",
               "presence": 1,
-              "iou": 0.7310165857726022,
+              "iou": 0.6459621310711909,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -3984,7 +3986,7 @@
               "id": "coding-validation",
               "label_fa": "کدگذاری راهکاران و اعتبارسنجی",
               "presence": 1,
-              "iou": 0.9575185103896432,
+              "iou": 0.9469170550384813,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -4012,7 +4014,7 @@
               "id": "similar-styles",
               "label_fa": "بررسی استایل‌های موجود",
               "presence": 1,
-              "iou": 0.7296020853221254,
+              "iou": 0.6941821145148335,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -4035,7 +4037,7 @@
               "id": "pre-checks",
               "label_fa": "کنترل‌های داده پیش از ثبت",
               "presence": 1,
-              "iou": 0.7295116567635954,
+              "iou": 0.6941195773994439,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -4700,7 +4702,7 @@
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.9305657150155365,
+              "iou": 0.9433784268221352,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -4723,7 +4725,7 @@
               "id": "topbar-search",
               "label_fa": "جستجوی سراسری",
               "presence": 1,
-              "iou": 0.8582464187225581,
+              "iou": 0.856414184196073,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -4776,7 +4778,7 @@
               "id": "page-header",
               "label_fa": "سربرگ و عنوان صفحه",
               "presence": 1,
-              "iou": 0.877230084472953,
+              "iou": 0.8659602776821343,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -4788,7 +4790,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام صفحه",
               "presence": 1,
-              "iou": 0.7283427461968903,
+              "iou": 0.6526244842946439,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -4806,7 +4808,7 @@
               "id": "kpis",
               "label_fa": "کارت‌های شاخص (KPI)",
               "presence": 1,
-              "iou": 0.905679971375755,
+              "iou": 0.9187117144890364,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -4829,7 +4831,7 @@
               "id": "order-wizard",
               "label_fa": "فرم مرحله‌ای ثبت سفارش",
               "presence": 1,
-              "iou": 0.9366985730954821,
+              "iou": 0.9692563102000229,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -4852,7 +4854,7 @@
               "id": "wizard-steps",
               "label_fa": "مراحل فرم",
               "presence": 1,
-              "iou": 0.7127499264254081,
+              "iou": 0.8640304596769617,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -4875,7 +4877,7 @@
               "id": "coding-validation",
               "label_fa": "کدگذاری راهکاران و اعتبارسنجی",
               "presence": 1,
-              "iou": 0.8760287378699266,
+              "iou": 0.9597640723335789,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -4903,7 +4905,7 @@
               "id": "similar-styles",
               "label_fa": "بررسی استایل‌های موجود",
               "presence": 1,
-              "iou": 0.7614194482841474,
+              "iou": 0.761171598243159,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -4926,7 +4928,7 @@
               "id": "pre-checks",
               "label_fa": "کنترل‌های داده پیش از ثبت",
               "presence": 1,
-              "iou": 0.7233020468258939,
+              "iou": 0.7413623925973534,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -4990,7 +4992,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9795818181818182,
+          "score": 0.9795909090909091,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -4999,8 +5001,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.795818181818182,
-          "form": 0.9319393939393938,
+          "structure": 0.7959090909090908,
+          "form": 0.9319696969696969,
           "regions": [
             {
               "id": "side-menu",
@@ -5147,7 +5149,7 @@
               "id": "change-list",
               "label_fa": "فهرست درخواست‌ها",
               "presence": 1,
-              "iou": 0.9694898423922866,
+              "iou": 0.9391627768107933,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -5164,13 +5166,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5316
+              "ssim": 0.5318
             },
             {
               "id": "change-compare",
               "label_fa": "مقایسه قبل و بعد و گیت‌های تأیید",
               "presence": 1,
-              "iou": 0.9693302466265997,
+              "iou": 0.9390100355181386,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -5192,14 +5194,14 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4964
+              "ssim": 0.4968
             },
             {
               "id": "revision-effectivity",
               "label_fa": "قاعده اثرپذیری Revision بر مقدار",
               "later_phase": "PHASE_04 / PHASE_05",
               "presence": 1,
-              "iou": 0.8669464932875498,
+              "iou": 0.7127892687314614,
               "in_place": true,
               "missing_children": [],
               "note": "later phase: honest «در دست ساخت» in place",
@@ -5259,7 +5261,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9573850000000002,
+          "score": 0.9574250000000001,
           "presence": 1,
           "layout": 0.9,
           "layout_in_place": 0.9,
@@ -5268,8 +5270,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.82385,
-          "form": 0.9412833333333331,
+          "structure": 0.8242499999999999,
+          "form": 0.9414166666666667,
           "regions": [
             {
               "id": "side-menu",
@@ -5421,7 +5423,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.6015
+              "ssim": 0.6016
             },
             {
               "id": "change-compare",
@@ -5449,7 +5451,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4376
+              "ssim": 0.44
             },
             {
               "id": "revision-effectivity",
@@ -5516,7 +5518,7 @@
         },
         {
           "width": 768,
-          "score": 0.9878433333333333,
+          "score": 0.987835,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -5525,8 +5527,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8784333333333333,
-          "form": 0.9594777777777777,
+          "structure": 0.87835,
+          "form": 0.9594499999999999,
           "regions": [
             {
               "id": "topbar",
@@ -5678,7 +5680,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4417
+              "ssim": 0.441
             },
             {
               "id": "change-compare",
@@ -5706,7 +5708,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5564
+              "ssim": 0.5566
             },
             {
               "id": "revision-effectivity",
@@ -5773,23 +5775,23 @@
         },
         {
           "width": 390,
-          "score": 0.9568983333333334,
+          "score": 0.9819616666666667,
           "presence": 1,
-          "layout": 0.9,
-          "layout_in_place": 0.9,
+          "layout": 1,
+          "layout_in_place": 1,
           "extra_above": 0,
           "extra_sections": [],
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8189833333333333,
-          "form": 0.9396611111111111,
+          "structure": 0.8196166666666667,
+          "form": 0.9398722222222221,
           "regions": [
             {
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.9234223447162824,
+              "iou": 0.9433784268221352,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -5812,7 +5814,7 @@
               "id": "topbar-search",
               "label_fa": "جستجوی سراسری",
               "presence": 1,
-              "iou": 0.8479605638438535,
+              "iou": 0.856414184196073,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -5865,7 +5867,7 @@
               "id": "page-header",
               "label_fa": "سربرگ و عنوان صفحه",
               "presence": 1,
-              "iou": 0.8108365978777613,
+              "iou": 0.8428603911698092,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -5877,7 +5879,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام صفحه",
               "presence": 1,
-              "iou": 0.5167837565060092,
+              "iou": 0.6127882413942346,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -5895,7 +5897,7 @@
               "id": "kpis",
               "label_fa": "کارت‌های شاخص (KPI)",
               "presence": 1,
-              "iou": 0.7738224178685589,
+              "iou": 0.8350036551409366,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -5918,7 +5920,7 @@
               "id": "change-list",
               "label_fa": "فهرست درخواست‌ها",
               "presence": 1,
-              "iou": 0.7609718320926632,
+              "iou": 0.8386605419188791,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -5935,13 +5937,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1708
+              "ssim": 0.1723
             },
             {
               "id": "change-compare",
               "label_fa": "مقایسه قبل و بعد و گیت‌های تأیید",
               "presence": 1,
-              "iou": 0.8120923566609278,
+              "iou": 0.9014382708351097,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -5963,15 +5965,15 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4575
+              "ssim": 0.4598
             },
             {
               "id": "revision-effectivity",
               "label_fa": "قاعده اثرپذیری Revision بر مقدار",
               "later_phase": "PHASE_04 / PHASE_05",
               "presence": 1,
-              "iou": 0.41868372074962046,
-              "in_place": false,
+              "iou": 0.7005633417368352,
+              "in_place": true,
               "missing_children": [],
               "note": "later phase: honest «در دست ساخت» in place",
               "form_checks": [
@@ -6029,7 +6031,7 @@
           ]
         }
       ],
-      "min": 0.9568983333333334,
+      "min": 0.9574250000000001,
       "passed": true
     },
     {
@@ -6039,7 +6041,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9770179487179488,
+          "score": 0.9770012820512821,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6048,8 +6050,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7701794871794871,
-          "form": 0.9233931623931623,
+          "structure": 0.7700128205128205,
+          "form": 0.9233376068376067,
           "regions": [
             {
               "id": "side-menu",
@@ -6212,7 +6214,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3574
+              "ssim": 0.3583
             },
             {
               "id": "geometry-preview",
@@ -6294,7 +6296,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4891
+              "ssim": 0.4869
             }
           ],
           "style_checks": [
@@ -6337,7 +6339,7 @@
         },
         {
           "width": 1180,
-          "score": 0.972074358974359,
+          "score": 0.972025641025641,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6346,8 +6348,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7207435897435897,
-          "form": 0.9069145299145298,
+          "structure": 0.7202564102564103,
+          "form": 0.9067521367521366,
           "regions": [
             {
               "id": "side-menu",
@@ -6510,7 +6512,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3475
+              "ssim": 0.3487
             },
             {
               "id": "geometry-preview",
@@ -6592,7 +6594,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3608
+              "ssim": 0.3558
             }
           ],
           "style_checks": [
@@ -6635,7 +6637,7 @@
         },
         {
           "width": 768,
-          "score": 0.9747525641025642,
+          "score": 0.9746256410256411,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6644,8 +6646,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.747525641025641,
-          "form": 0.9158418803418802,
+          "structure": 0.7462564102564102,
+          "form": 0.9154188034188032,
           "regions": [
             {
               "id": "side-menu",
@@ -6808,7 +6810,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2437
+              "ssim": 0.2436
             },
             {
               "id": "geometry-preview",
@@ -6890,7 +6892,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1638
+              "ssim": 0.154
             }
           ],
           "style_checks": [
@@ -6933,7 +6935,7 @@
         },
         {
           "width": 390,
-          "score": 0.9595180555555556,
+          "score": 0.9613638888888889,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6942,14 +6944,14 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5951805555555555,
-          "form": 0.8650601851851851,
+          "structure": 0.6136388888888888,
+          "form": 0.8712129629629629,
           "regions": [
             {
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.9918272073569605,
+              "iou": 0.999838735687792,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -7001,13 +7003,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5663
+              "ssim": 0.5662
             },
             {
               "id": "page-header",
               "label_fa": "سربرگ و عنوان صفحه",
               "presence": 1,
-              "iou": 0.9599251448125993,
+              "iou": 0.9699701628616062,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -7019,7 +7021,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام صفحه",
               "presence": 1,
-              "iou": 0.7997116672888792,
+              "iou": 0.8458432022701644,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -7037,7 +7039,7 @@
               "id": "page-tabs",
               "label_fa": "زبانه‌های مدیریت تیغه",
               "presence": 1,
-              "iou": 0.871328624455637,
+              "iou": 0.9282327578685673,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -7055,7 +7057,7 @@
               "id": "kpis",
               "label_fa": "کارت‌های شاخص (KPI)",
               "presence": 1,
-              "iou": 0.9457918743662405,
+              "iou": 0.9337891384220008,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -7088,7 +7090,7 @@
               "id": "source-settings",
               "label_fa": "۱. منبع فایل و تنظیمات استخراج",
               "presence": 1,
-              "iou": 0.972585137142143,
+              "iou": 0.968802713498332,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -7105,13 +7107,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2815
+              "ssim": 0.3248
             },
             {
               "id": "geometry-preview",
               "label_fa": "۲. پیش‌نمایش هندسه DXF",
               "presence": 1,
-              "iou": 0.9082098784910737,
+              "iou": 0.8988960622164812,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -7129,7 +7131,7 @@
               "id": "candidates",
               "label_fa": "۳. موارد شناسایی‌شده برای بررسی مهندسی",
               "presence": 1,
-              "iou": 0.9427358437655666,
+              "iou": 0.9430691164463665,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -7157,7 +7159,7 @@
               "id": "control-steps",
               "label_fa": "۴. مراحل کنترل قبل از ثبت تیغه",
               "presence": 1,
-              "iou": 0.9968789767597029,
+              "iou": 0.9950786932892464,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -7175,7 +7177,7 @@
               "id": "run-warnings",
               "label_fa": "هشدارها و پوشش اجرای استخراج (جای §5)",
               "presence": 1,
-              "iou": 0.9384827273091356,
+              "iou": 0.9864177103283507,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -7187,7 +7189,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0449
+              "ssim": 0.1346
             }
           ],
           "style_checks": [
@@ -7229,7 +7231,7 @@
           ]
         }
       ],
-      "min": 0.9595180555555556,
+      "min": 0.9613638888888889,
       "passed": true
     },
     {
@@ -7239,7 +7241,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.968425,
+          "score": 0.9680416666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -7248,8 +7250,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6842499999999999,
-          "form": 0.8947499999999999,
+          "structure": 0.6804166666666666,
+          "form": 0.8934722222222221,
           "regions": [
             {
               "id": "side-menu",
@@ -7417,7 +7419,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1997
+              "ssim": 0.1834
             },
             {
               "id": "selected-die",
@@ -7450,7 +7452,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3424
+              "ssim": 0.3311
             },
             {
               "id": "coding-steps",
@@ -7529,7 +7531,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9681166666666667,
+          "score": 0.9680166666666666,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -7538,8 +7540,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6811666666666668,
-          "form": 0.8937222222222221,
+          "structure": 0.6801666666666667,
+          "form": 0.8933888888888888,
           "regions": [
             {
               "id": "side-menu",
@@ -7707,7 +7709,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1372
+              "ssim": 0.1333
             },
             {
               "id": "selected-die",
@@ -7740,7 +7742,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4038
+              "ssim": 0.4005
             },
             {
               "id": "coding-steps",
@@ -7819,7 +7821,7 @@
         },
         {
           "width": 768,
-          "score": 0.9616015151515152,
+          "score": 0.9614681818181818,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -7828,8 +7830,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6160151515151516,
-          "form": 0.8720050505050505,
+          "structure": 0.6146818181818182,
+          "form": 0.8715606060606059,
           "regions": [
             {
               "id": "side-menu",
@@ -7997,7 +7999,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0782
+              "ssim": 0.0687
             },
             {
               "id": "selected-die",
@@ -8030,7 +8032,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3276
+              "ssim": 0.3283
             },
             {
               "id": "coding-steps",
@@ -8125,7 +8127,7 @@
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.9918272073569605,
+              "iou": 0.999838735687792,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -8183,7 +8185,7 @@
               "id": "page-header",
               "label_fa": "سربرگ و عنوان صفحه",
               "presence": 1,
-              "iou": 0.9011023702584089,
+              "iou": 0.9106186094829639,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -8195,7 +8197,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام صفحه",
               "presence": 1,
-              "iou": 0.6201459590746643,
+              "iou": 0.6522045563578156,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -8213,7 +8215,7 @@
               "id": "page-tabs",
               "label_fa": "زبانه‌های مدیریت تیغه",
               "presence": 1,
-              "iou": 0.6975252896600798,
+              "iou": 0.7383474787530127,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -8231,7 +8233,7 @@
               "id": "kpis",
               "label_fa": "کارت‌های شاخص (KPI)",
               "presence": 1,
-              "iou": 0.9843066290356777,
+              "iou": 0.9727820060738341,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -8264,7 +8266,7 @@
               "id": "die-list",
               "label_fa": "۱. فهرست و کدگذاری تیغه‌ها",
               "presence": 1,
-              "iou": 0.9288295512558387,
+              "iou": 0.928971283063529,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -8287,7 +8289,7 @@
               "id": "selected-die",
               "label_fa": "۲. پرونده تیغه انتخاب‌شده",
               "presence": 1,
-              "iou": 0.8814666968715016,
+              "iou": 0.8933730268212947,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -8320,7 +8322,7 @@
               "id": "coding-steps",
               "label_fa": "۳. مراحل ایجاد و اختصاص کد",
               "presence": 1,
-              "iou": 0.5517560111129858,
+              "iou": 0.596684402001077,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -8338,7 +8340,7 @@
               "id": "responsibilities",
               "label_fa": "۴. مسئولیت واحدها",
               "presence": 1,
-              "iou": 0.43531289151568375,
+              "iou": 0.4820279795309869,
               "in_place": false,
               "missing_children": [],
               "note": "",
@@ -8402,7 +8404,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9609282051282052,
+          "score": 0.9609333333333333,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -8411,8 +8413,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6092820512820514,
-          "form": 0.8697606837606837,
+          "structure": 0.6093333333333334,
+          "form": 0.8697777777777778,
           "regions": [
             {
               "id": "side-menu",
@@ -8603,7 +8605,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2484
+              "ssim": 0.2488
             },
             {
               "id": "relations",
@@ -8720,7 +8722,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9570615384615385,
+          "score": 0.957074358974359,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -8729,8 +8731,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5706153846153846,
-          "form": 0.8568717948717948,
+          "structure": 0.5707435897435897,
+          "form": 0.8569145299145299,
           "regions": [
             {
               "id": "side-menu",
@@ -8921,7 +8923,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2345
+              "ssim": 0.2355
             },
             {
               "id": "relations",
@@ -9038,7 +9040,7 @@
         },
         {
           "width": 768,
-          "score": 0.9631527777777779,
+          "score": 0.9631777777777778,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9047,8 +9049,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6315277777777778,
-          "form": 0.8771759259259259,
+          "structure": 0.6317777777777778,
+          "form": 0.8772592592592592,
           "regions": [
             {
               "id": "side-menu",
@@ -9227,7 +9229,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2443
+              "ssim": 0.2461
             },
             {
               "id": "relations",
@@ -9344,7 +9346,7 @@
         },
         {
           "width": 390,
-          "score": 0.9540683333333334,
+          "score": 0.954235,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9353,14 +9355,14 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5406833333333334,
-          "form": 0.8468944444444444,
+          "structure": 0.5423500000000001,
+          "form": 0.84745,
           "regions": [
             {
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.9787705706265439,
+              "iou": 0.9998793103448278,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -9377,7 +9379,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.371
+              "ssim": 0.3711
             },
             {
               "id": "menu-toggle",
@@ -9400,13 +9402,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.8861
+              "ssim": 0.8862
             },
             {
               "id": "page-header",
               "label_fa": "سربرگ و عنوان صفحه",
               "presence": 1,
-              "iou": 0.9546470671511494,
+              "iou": 0.9797920182677656,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -9418,7 +9420,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام صفحه",
               "presence": 1,
-              "iou": 0.9593850951228431,
+              "iou": 0.9836352659804147,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -9436,7 +9438,7 @@
               "id": "kpis",
               "label_fa": "کارت‌های شاخص (KPI)",
               "presence": 1,
-              "iou": 0.9756053161705335,
+              "iou": 0.9878335595829509,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -9469,7 +9471,7 @@
               "id": "technical-view",
               "label_fa": "نمای فنی و فایل‌های تیغه",
               "presence": 1,
-              "iou": 0.9837088032485716,
+              "iou": 0.9815378649067932,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -9482,7 +9484,7 @@
                 {
                   "feature": "image",
                   "ok": true,
-                  "detail": "image slot 0.564x0.445 (mockup 0.750x0.503)"
+                  "detail": "image slot 0.567x0.436 (mockup 0.750x0.503)"
                 }
               ],
               "form": 1,
@@ -9492,7 +9494,7 @@
               "id": "identity-card",
               "label_fa": "شناسنامه فنی و تطبیق کد راهکاران",
               "presence": 1,
-              "iou": 0.9808543613323589,
+              "iou": 0.9818339934751649,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -9514,13 +9516,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1801
+              "ssim": 0.19
             },
             {
               "id": "relations",
               "label_fa": "ارتباط تیغه با محصولات، استایل‌ها و سریال‌ها",
               "presence": 1,
-              "iou": 0.9152405878555676,
+              "iou": 0.9361148747470679,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -9548,7 +9550,7 @@
               "id": "physical-copies",
               "label_fa": "نسخه‌های فیزیکی و نگهداری در انبارک",
               "presence": 1,
-              "iou": 0.9328091449953466,
+              "iou": 0.956006384757156,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -9576,7 +9578,7 @@
               "id": "history",
               "label_fa": "Revision، سوابق تصمیم و رخدادها",
               "presence": 1,
-              "iou": 0.9231105203255535,
+              "iou": 0.9516427818921925,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -9635,7 +9637,7 @@
           ]
         }
       ],
-      "min": 0.9540683333333334,
+      "min": 0.954235,
       "passed": true
     },
     {
@@ -9645,7 +9647,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9619346153846154,
+          "score": 0.9619525641025641,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9654,8 +9656,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6193461538461539,
-          "form": 0.8731153846153845,
+          "structure": 0.619525641025641,
+          "form": 0.8731752136752137,
           "regions": [
             {
               "id": "side-menu",
@@ -9921,7 +9923,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0586
+              "ssim": 0.06
             }
           ],
           "style_checks": [
@@ -9964,7 +9966,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9645461538461538,
+          "score": 0.9645089743589744,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9973,8 +9975,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6454615384615384,
-          "form": 0.8818205128205128,
+          "structure": 0.6450897435897436,
+          "form": 0.881696581196581,
           "regions": [
             {
               "id": "side-menu",
@@ -10240,7 +10242,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2251
+              "ssim": 0.2222
             }
           ],
           "style_checks": [
@@ -10283,7 +10285,7 @@
         },
         {
           "width": 768,
-          "score": 0.9629722222222222,
+          "score": 0.9630666666666666,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -10292,8 +10294,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6297222222222222,
-          "form": 0.876574074074074,
+          "structure": 0.6306666666666666,
+          "form": 0.8768888888888887,
           "regions": [
             {
               "id": "side-menu",
@@ -10547,7 +10549,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1646
+              "ssim": 0.1714
             }
           ],
           "style_checks": [
@@ -10590,7 +10592,7 @@
         },
         {
           "width": 390,
-          "score": 0.947955,
+          "score": 0.9479433333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -10599,14 +10601,14 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.47955000000000003,
-          "form": 0.8265166666666666,
+          "structure": 0.47943333333333343,
+          "form": 0.8264777777777778,
           "regions": [
             {
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.9918684160973298,
+              "iou": 0.9998793103448278,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -10652,7 +10654,7 @@
               "id": "page-header",
               "label_fa": "سربرگ و عنوان صفحه",
               "presence": 1,
-              "iou": 0.8533487449855699,
+              "iou": 0.8685772152707163,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -10664,7 +10666,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام صفحه",
               "presence": 1,
-              "iou": 0.7253982937884387,
+              "iou": 0.7490422305704572,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -10682,7 +10684,7 @@
               "id": "kpis",
               "label_fa": "کارت‌های شاخص (KPI)",
               "presence": 1,
-              "iou": 0.8897881587042017,
+              "iou": 0.9000603980034483,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -10715,7 +10717,7 @@
               "id": "stage-flow",
               "label_fa": "جریان شش‌مرحله‌ای ساخت تیغه",
               "presence": 1,
-              "iou": 0.8848681071466916,
+              "iou": 0.8976494614554781,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -10743,7 +10745,7 @@
               "id": "requests",
               "label_fa": "لیست درخواست‌های ساخت و تعمیر",
               "presence": 1,
-              "iou": 0.9564085940924067,
+              "iou": 0.9607953765101922,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -10772,7 +10774,7 @@
               "label_fa": "تطبیق با اسناد رسمی راهکاران",
               "later_phase": "PHASE_06",
               "presence": 1,
-              "iou": 0.9569903452522449,
+              "iou": 0.9614851791365264,
               "in_place": true,
               "missing_children": [],
               "note": "later phase: honest «در دست ساخت» in place",
@@ -10795,7 +10797,7 @@
               "id": "request-detail",
               "label_fa": "جزئیات درخواست انتخاب‌شده و ثبت پیگیری",
               "presence": 1,
-              "iou": 0.9682494929944777,
+              "iou": 0.9712208364758026,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -10818,7 +10820,7 @@
               "id": "promise-history",
               "label_fa": "تاریخچه وعده و تحویل",
               "presence": 1,
-              "iou": 0.9033157939035011,
+              "iou": 0.9130977853082961,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -10835,7 +10837,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0829
+              "ssim": 0.0822
             }
           ],
           "style_checks": [
@@ -10877,7 +10879,7 @@
           ]
         }
       ],
-      "min": 0.947955,
+      "min": 0.9479433333333334,
       "passed": false
     },
     {
@@ -11614,7 +11616,7 @@
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.9982364300216261,
+              "iou": 0.999838735687792,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -11660,7 +11662,7 @@
               "id": "page-header",
               "label_fa": "سربرگ و عنوان صفحه",
               "presence": 1,
-              "iou": 0.8679496133890658,
+              "iou": 0.8709847866218062,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -11672,7 +11674,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام صفحه",
               "presence": 1,
-              "iou": 0.7783210076540735,
+              "iou": 0.7823803994586189,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -11690,7 +11692,7 @@
               "id": "kpis",
               "label_fa": "کارت‌های شاخص (KPI)",
               "presence": 1,
-              "iou": 0.9070288714874855,
+              "iou": 0.9089534729480332,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -11713,7 +11715,7 @@
               "id": "cliche-list",
               "label_fa": "فهرست کلیشه‌ها",
               "presence": 1,
-              "iou": 0.9901779857574579,
+              "iou": 0.9903381395006313,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -11736,7 +11738,7 @@
               "id": "conflict-centre",
               "label_fa": "مرکز مغایرت داده",
               "presence": 1,
-              "iou": 0.963071746273748,
+              "iou": 0.9626434902174097,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -11759,7 +11761,7 @@
               "id": "process-relations",
               "label_fa": "ارتباط با فرآیندها",
               "presence": 1,
-              "iou": 0.9582061472495179,
+              "iou": 0.9575641917417381,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -11953,7 +11955,7 @@
                 {
                   "feature": "circles",
                   "ok": true,
-                  "detail": "circles 1 (mockup 1; need 1+)"
+                  "detail": "circles 2 (mockup 1; need 1+)"
                 },
                 {
                   "feature": "cards",
@@ -11963,7 +11965,7 @@
                 {
                   "feature": "icons",
                   "ok": true,
-                  "detail": "icons 1 (mockup 1; need 1+)"
+                  "detail": "icons 2 (mockup 1; need 1+)"
                 }
               ],
               "form": 1,
@@ -12696,7 +12698,7 @@
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.9685937751975486,
+              "iou": 0.999838735687792,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -12742,7 +12744,7 @@
               "id": "page-header",
               "label_fa": "سربرگ و عنوان صفحه",
               "presence": 1,
-              "iou": 0.8560161237384125,
+              "iou": 0.9180543356276104,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -12760,7 +12762,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام صفحه",
               "presence": 1,
-              "iou": 0.7817801105286343,
+              "iou": 0.8654606859013951,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -12778,7 +12780,7 @@
               "id": "approval-flow",
               "label_fa": "نوار هویت و گردش شش‌مرحله‌ای",
               "presence": 1,
-              "iou": 0.8630676741077977,
+              "iou": 0.9184155804121461,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -12806,7 +12808,7 @@
               "id": "preview",
               "label_fa": "نمای کلیشه و فایل فنی",
               "presence": 1,
-              "iou": 0.8985954433766302,
+              "iou": 0.9470886546949524,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -12824,7 +12826,7 @@
                 {
                   "feature": "image",
                   "ok": true,
-                  "detail": "image slot 0.852x0.701 (mockup 0.775x0.427)"
+                  "detail": "image slot 0.856x0.679 (mockup 0.775x0.427)"
                 }
               ],
               "form": 1,
@@ -12834,7 +12836,7 @@
               "id": "specs",
               "label_fa": "مشخصات اصلی و کد کلیشه",
               "presence": 1,
-              "iou": 0.8530085882110928,
+              "iou": 0.9237366777692416,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -12852,7 +12854,7 @@
               "id": "checklist",
               "label_fa": "الزامات فنی و کنترل تأیید",
               "presence": 1,
-              "iou": 0.8406977801470682,
+              "iou": 0.9158358119605229,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -12870,7 +12872,7 @@
               "id": "history",
               "label_fa": "سوابق و تأییدهای کلیشه",
               "presence": 1,
-              "iou": 0.7674911184223489,
+              "iou": 0.8801517636511582,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -12888,7 +12890,7 @@
               "id": "physical-copies",
               "label_fa": "نسخه‌های فیزیکی در انبارک",
               "presence": 1,
-              "iou": 0.7876114074597315,
+              "iou": 0.8901380415380588,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -12962,7 +12964,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9592522222222223,
+          "score": 0.9592511111111112,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -12971,8 +12973,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5925222222222223,
-          "form": 0.864174074074074,
+          "structure": 0.5925111111111112,
+          "form": 0.8641703703703704,
           "regions": [
             {
               "id": "side-menu",
@@ -12996,7 +12998,7 @@
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.9251549828679358,
+              "iou": 0.9250709466264185,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -13056,7 +13058,7 @@
               "id": "page-header",
               "label_fa": "سربرگ و عنوان صفحه",
               "presence": 1,
-              "iou": 0.9270497965838844,
+              "iou": 0.9269059607561486,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -13068,7 +13070,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام صفحه",
               "presence": 1,
-              "iou": 0.8668785169211116,
+              "iou": 0.8665215124903889,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -13091,7 +13093,7 @@
               "id": "page-chips",
               "label_fa": "نوار صفحات ۱۳ تا ۲۰",
               "presence": 1,
-              "iou": 0.8190739679355007,
+              "iou": 0.8183652560752491,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -13109,7 +13111,7 @@
               "id": "kpis",
               "label_fa": "کارت‌های شاخص (KPI)",
               "presence": 1,
-              "iou": 0.7957987542458793,
+              "iou": 0.7960970529765075,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -13132,19 +13134,19 @@
               "id": "filters",
               "label_fa": "نوار فیلتر",
               "presence": 1,
-              "iou": 0.7461459784046857,
+              "iou": 0.7468471753871387,
               "in_place": true,
               "missing_children": [],
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.5026
+              "ssim": 0.5025
             },
             {
               "id": "qa-gate",
               "label_fa": "کنترل‌های پیش از تأیید (QA Gate)",
               "presence": 1,
-              "iou": 0.913291880763271,
+              "iou": 0.9131689372525448,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -13172,7 +13174,7 @@
               "id": "visual",
               "label_fa": "شماتیک و مشخصات مقر",
               "presence": 1,
-              "iou": 0.9219931726750895,
+              "iou": 0.9219026169852115,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -13195,7 +13197,7 @@
               "id": "table",
               "label_fa": "جدول مقرها و نسخه‌ها",
               "presence": 1,
-              "iou": 0.9099185648661066,
+              "iou": 0.9094668935174005,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -13218,7 +13220,7 @@
               "id": "tasks",
               "label_fa": "تسک‌ها و هشدارهای مرتبط",
               "presence": 1,
-              "iou": 0.8714264322500802,
+              "iou": 0.870300398379739,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -13236,7 +13238,7 @@
               "id": "process",
               "label_fa": "مسیر فرآیند و مالکیت",
               "presence": 1,
-              "iou": 0.867513632114989,
+              "iou": 0.8663730197602398,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -13963,7 +13965,7 @@
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.9919684631010834,
+              "iou": 0.9999811324314636,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -14039,7 +14041,7 @@
               "id": "page-header",
               "label_fa": "سربرگ و عنوان صفحه",
               "presence": 1,
-              "iou": 0.99080810147006,
+              "iou": 0.992664528723766,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -14051,7 +14053,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام صفحه",
               "presence": 1,
-              "iou": 0.9632942437524509,
+              "iou": 0.9709742134665142,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -14074,7 +14076,7 @@
               "id": "page-chips",
               "label_fa": "نوار صفحات ۱۳ تا ۲۰",
               "presence": 1,
-              "iou": 0.9316168249752856,
+              "iou": 0.9321744552681164,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -14092,7 +14094,7 @@
               "id": "kpis",
               "label_fa": "کارت‌های شاخص (KPI)",
               "presence": 1,
-              "iou": 0.9435566506213374,
+              "iou": 0.9415261094827352,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -14115,7 +14117,7 @@
               "id": "filters",
               "label_fa": "نوار فیلتر",
               "presence": 1,
-              "iou": 0.905508168759012,
+              "iou": 0.9036530227334968,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -14127,7 +14129,7 @@
               "id": "qa-gate",
               "label_fa": "کنترل‌های پیش از تأیید (QA Gate)",
               "presence": 1,
-              "iou": 0.9037001341244264,
+              "iou": 0.9028986100488727,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -14155,7 +14157,7 @@
               "id": "visual",
               "label_fa": "شماتیک و مشخصات مقر",
               "presence": 1,
-              "iou": 0.9064628441634107,
+              "iou": 0.9063366360798639,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -14168,7 +14170,7 @@
                 {
                   "feature": "image",
                   "ok": true,
-                  "detail": "image slot 0.613x0.362 (mockup 0.244x0.141)"
+                  "detail": "image slot 0.614x0.359 (mockup 0.244x0.141)"
                 }
               ],
               "form": 1,
@@ -14178,7 +14180,7 @@
               "id": "table",
               "label_fa": "جدول مقرها و نسخه‌ها",
               "presence": 1,
-              "iou": 0.8547054899609496,
+              "iou": 0.8551535769962045,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -14201,7 +14203,7 @@
               "id": "tasks",
               "label_fa": "تسک‌ها و هشدارهای مرتبط",
               "presence": 1,
-              "iou": 0.7138531689631828,
+              "iou": 0.7149023483263777,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -14219,7 +14221,7 @@
               "id": "process",
               "label_fa": "مسیر فرآیند و مالکیت",
               "presence": 1,
-              "iou": 0.6821730200766936,
+              "iou": 0.6831720092475505,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -15284,7 +15286,7 @@
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.986399657916469,
+              "iou": 0.9999811324314636,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -15360,7 +15362,7 @@
               "id": "page-header",
               "label_fa": "سربرگ و عنوان صفحه",
               "presence": 1,
-              "iou": 0.9895243073142896,
+              "iou": 0.992664528723766,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -15372,7 +15374,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام صفحه",
               "presence": 1,
-              "iou": 0.9583500543589665,
+              "iou": 0.9709742134665142,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -15395,7 +15397,7 @@
               "id": "page-chips",
               "label_fa": "نوار صفحات ۱۳ تا ۲۰",
               "presence": 1,
-              "iou": 0.9313307107398077,
+              "iou": 0.9321744552681164,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -15413,7 +15415,7 @@
               "id": "kpis",
               "label_fa": "کارت‌های شاخص (KPI)",
               "presence": 1,
-              "iou": 0.9449457568886248,
+              "iou": 0.9415261094827352,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -15436,7 +15438,7 @@
               "id": "filters",
               "label_fa": "نوار فیلتر",
               "presence": 1,
-              "iou": 0.9068547748865241,
+              "iou": 0.9036530227334968,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -15448,7 +15450,7 @@
               "id": "qa-gate",
               "label_fa": "کنترل‌های پیش از تأیید (QA Gate)",
               "presence": 1,
-              "iou": 0.9043111806595509,
+              "iou": 0.9028986100488727,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -15476,7 +15478,7 @@
               "id": "visual",
               "label_fa": "نواحی لیویس روی قطعه",
               "presence": 1,
-              "iou": 0.8556534230729108,
+              "iou": 0.8673702352659048,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -15489,7 +15491,7 @@
                 {
                   "feature": "image",
                   "ok": true,
-                  "detail": "image slot 0.580x0.390 (mockup 0.306x0.131)"
+                  "detail": "image slot 0.582x0.385 (mockup 0.306x0.131)"
                 }
               ],
               "form": 1,
@@ -15499,7 +15501,7 @@
               "id": "table",
               "label_fa": "جدول نواحی لیویس",
               "presence": 1,
-              "iou": 0.7372110877714423,
+              "iou": 0.7719208365334636,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -15522,7 +15524,7 @@
               "id": "tasks",
               "label_fa": "تسک‌ها و هشدارهای مرتبط",
               "presence": 1,
-              "iou": 0.5892730710742462,
+              "iou": 0.6434539050965944,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -15540,7 +15542,7 @@
               "id": "process",
               "label_fa": "مسیر فرآیند و مالکیت",
               "presence": 1,
-              "iou": 0.6175712191378965,
+              "iou": 0.6736909690280155,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -16574,7 +16576,7 @@
         },
         {
           "width": 390,
-          "score": 0.9632692307692308,
+          "score": 0.9632679487179487,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -16583,14 +16585,14 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6326923076923077,
-          "form": 0.8775641025641026,
+          "structure": 0.6326794871794872,
+          "form": 0.877559829059829,
           "regions": [
             {
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.9788276853992595,
+              "iou": 0.9999811324314636,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -16666,7 +16668,7 @@
               "id": "page-header",
               "label_fa": "سربرگ و عنوان صفحه",
               "presence": 1,
-              "iou": 0.9874845111690691,
+              "iou": 0.992664528723766,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -16678,7 +16680,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام صفحه",
               "presence": 1,
-              "iou": 0.9505202187440958,
+              "iou": 0.9709742134665142,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -16701,7 +16703,7 @@
               "id": "page-chips",
               "label_fa": "نوار صفحات ۱۳ تا ۲۰",
               "presence": 1,
-              "iou": 0.930608122804442,
+              "iou": 0.9321744552681164,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -16713,13 +16715,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5312
+              "ssim": 0.5311
             },
             {
               "id": "kpis",
               "label_fa": "کارت‌های شاخص (KPI)",
               "presence": 1,
-              "iou": 0.9468638887410523,
+              "iou": 0.9415261094827352,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -16742,7 +16744,7 @@
               "id": "filters",
               "label_fa": "نوار فیلتر",
               "presence": 1,
-              "iou": 0.9085975747015176,
+              "iou": 0.9036530227334968,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -16754,7 +16756,7 @@
               "id": "qa-gate",
               "label_fa": "کنترل‌های پیش از تأیید (QA Gate)",
               "presence": 1,
-              "iou": 0.9049937991308474,
+              "iou": 0.9028986100488727,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -16782,7 +16784,7 @@
               "id": "visual",
               "label_fa": "Manifest بسته فنی",
               "presence": 1,
-              "iou": 0.8737850892128703,
+              "iou": 0.8926731531389142,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -16800,7 +16802,7 @@
               "id": "table",
               "label_fa": "نسخه‌های داخل بسته",
               "presence": 1,
-              "iou": 0.8591795755812262,
+              "iou": 0.8975751380813364,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -16823,7 +16825,7 @@
               "id": "tasks",
               "label_fa": "تسک‌ها و هشدارهای مرتبط",
               "presence": 1,
-              "iou": 0.6733084786743133,
+              "iou": 0.7643164321313713,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -16841,7 +16843,7 @@
               "id": "process",
               "label_fa": "مسیر فرآیند و مالکیت",
               "presence": 1,
-              "iou": 0.7046877201007323,
+              "iou": 0.799211620260304,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -17139,7 +17141,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.7591
+              "ssim": 0.7696
             },
             {
               "id": "materials",
@@ -17162,7 +17164,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.0275
+              "ssim": -0.0346
             }
           ],
           "style_checks": [
@@ -17427,7 +17429,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.6721
+              "ssim": 0.71
             },
             {
               "id": "materials",
@@ -17450,7 +17452,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.0204
+              "ssim": -0.0275
             }
           ],
           "style_checks": [
@@ -17493,7 +17495,7 @@
         },
         {
           "width": 768,
-          "score": 0.9242055555555556,
+          "score": 0.9241194444444445,
           "presence": 0.9,
           "layout": 0.9166666666666666,
           "layout_in_place": 0.9166666666666666,
@@ -17505,8 +17507,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7503888888888891,
-          "form": 0.9167962962962963,
+          "structure": 0.7495277777777778,
+          "form": 0.9165092592592593,
           "regions": [
             {
               "id": "topbar",
@@ -17714,7 +17716,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.4564
+              "ssim": 0.4421
             },
             {
               "id": "materials",
@@ -17737,7 +17739,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0972
+              "ssim": 0.1053
             }
           ],
           "style_checks": [
@@ -17780,7 +17782,7 @@
         },
         {
           "width": 390,
-          "score": 0.9115448412698413,
+          "score": 0.9110753968253968,
           "presence": 0.9,
           "layout": 0.9166666666666666,
           "layout_in_place": 0.9166666666666666,
@@ -17792,14 +17794,14 @@
           ],
           "style": 0.9714285714285714,
           "form_checks": 1,
-          "structure": 0.6666388888888889,
-          "form": 0.8888796296296296,
+          "structure": 0.6619444444444444,
+          "form": 0.8873148148148147,
           "regions": [
             {
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.790563941760655,
+              "iou": 0.7938398031277288,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -17857,7 +17859,7 @@
               "id": "page-header",
               "label_fa": "سربرگ و عنوان برگه",
               "presence": 1,
-              "iou": 0.981608497213881,
+              "iou": 0.9875682884310583,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -17869,7 +17871,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام برگه",
               "presence": 1,
-              "iou": 0.922511399759596,
+              "iou": 0.9496147916666667,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -17887,7 +17889,7 @@
               "id": "sheet-tabs",
               "label_fa": "زبانه‌های برگه (Prd.Form، listGH، WH، تیغه‌ها)",
               "presence": 1,
-              "iou": 0.8381014273719569,
+              "iou": 0.8927954139523725,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -17915,7 +17917,7 @@
               "id": "print-header",
               "label_fa": "سربرگ چاپی برگه تولید",
               "presence": 0.6,
-              "iou": 0.9496927941352968,
+              "iou": 0.9456108005824875,
               "in_place": true,
               "missing_children": [
                 "برند",
@@ -17938,7 +17940,7 @@
               "id": "order-card",
               "label_fa": "مشخصات سفارش و شناسنامه تولید",
               "presence": 0.4,
-              "iou": 0.9282821465086499,
+              "iou": 0.9047543045819454,
               "in_place": true,
               "missing_children": [
                 "شماره پیوست",
@@ -17963,7 +17965,7 @@
               "id": "review-card",
               "label_fa": "وضعیت بازبینی و چاپ",
               "presence": 0.8,
-              "iou": 0.9271359486595293,
+              "iou": 0.8904620822550822,
               "in_place": true,
               "missing_children": [
                 "متریال‌های نمونه"
@@ -17983,7 +17985,7 @@
               "id": "materials-head",
               "label_fa": "عنوان جدول متریال‌ها",
               "presence": 1,
-              "iou": 0.7702258446958906,
+              "iou": 0.6523678027956911,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -17995,19 +17997,19 @@
               "id": "materials-summary",
               "label_fa": "خلاصه نقش‌های متریال",
               "presence": 1,
-              "iou": 0.7898601971055997,
+              "iou": 0.6427153023660207,
               "in_place": true,
               "missing_children": [],
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.3215
+              "ssim": 0.2886
             },
             {
               "id": "materials",
               "label_fa": "جدول متریال‌ها",
               "presence": 1,
-              "iou": 0.7058775403087537,
+              "iou": 0.7086437261282951,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -18019,7 +18021,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1237
+              "ssim": 0.1228
             }
           ],
           "style_checks": [
@@ -18061,7 +18063,7 @@
           ]
         }
       ],
-      "min": 0.9115448412698413,
+      "min": 0.9110753968253968,
       "passed": false
     },
     {
@@ -18071,7 +18073,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9412765734265733,
+          "score": 0.940762937062937,
           "presence": 0.9356643356643356,
           "layout": 0.9090909090909091,
           "layout_in_place": 0.9090909090909091,
@@ -18082,8 +18084,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8330454545454544,
-          "form": 0.9443484848484848,
+          "structure": 0.8279090909090908,
+          "form": 0.9426363636363635,
           "regions": [
             {
               "id": "side-menu",
@@ -18275,7 +18277,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4071
+              "ssim": 0.3732
             }
           ],
           "style_checks": [
@@ -18318,7 +18320,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9104675641025641,
+          "score": 0.9105758974358975,
           "presence": 0.9292307692307691,
           "layout": 0.8,
           "layout_in_place": 0.8,
@@ -18329,8 +18331,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8169833333333333,
-          "form": 0.9389944444444442,
+          "structure": 0.8180666666666667,
+          "form": 0.9393555555555555,
           "regions": [
             {
               "id": "side-menu",
@@ -18510,7 +18512,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3862
+              "ssim": 0.3927
             }
           ],
           "style_checks": [
@@ -18553,7 +18555,7 @@
         },
         {
           "width": 768,
-          "score": 0.9237972934472934,
+          "score": 0.9250713675213674,
           "presence": 0.9213675213675212,
           "layout": 0.8888888888888888,
           "layout_in_place": 0.8888888888888888,
@@ -18564,8 +18566,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7516481481481482,
-          "form": 0.9172160493827158,
+          "structure": 0.7643888888888889,
+          "form": 0.9214629629629628,
           "regions": [
             {
               "id": "topbar",
@@ -18744,7 +18746,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3079
+              "ssim": 0.3767
             }
           ],
           "style_checks": [
@@ -19025,7 +19027,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9680088888888889,
+          "score": 0.968048888888889,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -19036,8 +19038,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.680088888888889,
-          "form": 0.8933629629629629,
+          "structure": 0.6804888888888889,
+          "form": 0.8934962962962961,
           "regions": [
             {
               "id": "side-menu",
@@ -19249,7 +19251,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1709
+              "ssim": 0.1745
             },
             {
               "id": "table",
@@ -19272,7 +19274,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.1027
+              "ssim": -0.1354
             },
             {
               "id": "tasks",
@@ -19351,7 +19353,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9482255555555557,
+          "score": 0.9482566666666667,
           "presence": 1,
           "layout": 0.9333333333333333,
           "layout_in_place": 0.9333333333333333,
@@ -19362,8 +19364,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6489222222222222,
-          "form": 0.882974074074074,
+          "structure": 0.6492333333333332,
+          "form": 0.8830777777777776,
           "regions": [
             {
               "id": "side-menu",
@@ -19575,7 +19577,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2123
+              "ssim": 0.2151
             },
             {
               "id": "table",
@@ -19598,7 +19600,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.1583
+              "ssim": -0.1779
             },
             {
               "id": "tasks",
@@ -19677,7 +19679,7 @@
         },
         {
           "width": 768,
-          "score": 0.9578078754578755,
+          "score": 0.9578565934065935,
           "presence": 0.9982142857142857,
           "layout": 1,
           "layout_in_place": 1,
@@ -19688,8 +19690,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5834358974358975,
-          "form": 0.8611452991452991,
+          "structure": 0.583923076923077,
+          "form": 0.8613076923076922,
           "regions": [
             {
               "id": "topbar",
@@ -19899,7 +19901,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1512
+              "ssim": 0.152
             },
             {
               "id": "table",
@@ -19922,7 +19924,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1975
+              "ssim": 0.2005
             },
             {
               "id": "tasks",
@@ -20001,7 +20003,7 @@
         },
         {
           "width": 390,
-          "score": 0.9581038461538461,
+          "score": 0.9580705128205128,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -20012,14 +20014,14 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5810384615384614,
-          "form": 0.8603461538461539,
+          "structure": 0.5807051282051282,
+          "form": 0.8602350427350427,
           "regions": [
             {
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.9431138575517926,
+              "iou": 0.9433784268221352,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -20042,7 +20044,7 @@
               "id": "topbar-search",
               "label_fa": "جستجوی سراسری",
               "presence": 1,
-              "iou": 0.8567655857480859,
+              "iou": 0.856414184196073,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -20095,7 +20097,7 @@
               "id": "page-header",
               "label_fa": "سربرگ و عنوان صفحه",
               "presence": 1,
-              "iou": 0.9926982077753619,
+              "iou": 0.992664528723766,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -20107,7 +20109,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام صفحه",
               "presence": 1,
-              "iou": 0.9707759360335477,
+              "iou": 0.9709742134665142,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -20130,7 +20132,7 @@
               "id": "page-chips",
               "label_fa": "نوار صفحات ۱۳ تا ۲۰",
               "presence": 1,
-              "iou": 0.9320714407420134,
+              "iou": 0.9321744552681164,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -20142,13 +20144,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3429
+              "ssim": 0.343
             },
             {
               "id": "kpis",
               "label_fa": "کارت‌های شاخص (KPI)",
               "presence": 1,
-              "iou": 0.9415956574206951,
+              "iou": 0.9415261094827352,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -20171,7 +20173,7 @@
               "id": "filters",
               "label_fa": "نوار فیلتر",
               "presence": 1,
-              "iou": 0.9037193199331875,
+              "iou": 0.9036530227334968,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -20183,7 +20185,7 @@
               "id": "qa-gate",
               "label_fa": "کنترل‌های پیش از تأیید (QA Gate)",
               "presence": 1,
-              "iou": 0.9363197441820743,
+              "iou": 0.9359862179619917,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -20211,7 +20213,7 @@
               "id": "visual",
               "label_fa": "شماتیک و مشخصات مقر",
               "presence": 1,
-              "iou": 0.9582733027803955,
+              "iou": 0.9577911011495367,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -20223,13 +20225,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1459
+              "ssim": 0.1432
             },
             {
               "id": "table",
               "label_fa": "جدول مقرها و نسخه‌ها",
               "presence": 1,
-              "iou": 0.8714401148595342,
+              "iou": 0.8714479064218922,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -20246,13 +20248,13 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.0488
+              "ssim": -0.0622
             },
             {
               "id": "tasks",
               "label_fa": "تسک‌ها و هشدارهای مرتبط",
               "presence": 1,
-              "iou": 0.6396566364904706,
+              "iou": 0.6405604858262081,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -20270,7 +20272,7 @@
               "id": "process",
               "label_fa": "مسیر فرآیند و مالکیت",
               "presence": 1,
-              "iou": 0.6697322920782685,
+              "iou": 0.6706901984545157,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -20324,7 +20326,7 @@
           ]
         }
       ],
-      "min": 0.9482255555555557,
+      "min": 0.9482566666666667,
       "passed": false
     },
     {
@@ -20334,7 +20336,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9359733333333333,
+          "score": 0.9359855555555555,
           "presence": 0.975,
           "layout": 0.9333333333333333,
           "layout_in_place": 0.9333333333333333,
@@ -20343,8 +20345,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6013999999999999,
-          "form": 0.8671333333333333,
+          "structure": 0.6015222222222222,
+          "form": 0.867174074074074,
           "regions": [
             {
               "id": "side-menu",
@@ -20558,7 +20560,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2568
+              "ssim": 0.2579
             },
             {
               "id": "table",
@@ -20662,7 +20664,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9363788888888889,
+          "score": 0.9364577777777778,
           "presence": 0.975,
           "layout": 0.9333333333333333,
           "layout_in_place": 0.9333333333333333,
@@ -20671,8 +20673,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6054555555555556,
-          "form": 0.8684851851851851,
+          "structure": 0.6062444444444445,
+          "form": 0.868748148148148,
           "regions": [
             {
               "id": "side-menu",
@@ -20886,7 +20888,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2828
+              "ssim": 0.2899
             },
             {
               "id": "table",
@@ -20990,7 +20992,7 @@
         },
         {
           "width": 768,
-          "score": 0.9461375457875457,
+          "score": 0.9461606227106226,
           "presence": 0.9714285714285714,
           "layout": 1,
           "layout_in_place": 1,
@@ -20999,8 +21001,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5470897435897436,
-          "form": 0.8490299145299145,
+          "structure": 0.5473205128205129,
+          "form": 0.8491068376068375,
           "regions": [
             {
               "id": "topbar",
@@ -21212,7 +21214,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1826
+              "ssim": 0.1844
             },
             {
               "id": "table",
@@ -21316,23 +21318,23 @@
         },
         {
           "width": 390,
-          "score": 0.9191,
+          "score": 0.9370071428571428,
           "presence": 0.9732142857142857,
-          "layout": 0.8571428571428571,
-          "layout_in_place": 0.8571428571428571,
+          "layout": 0.9285714285714286,
+          "layout_in_place": 0.9285714285714286,
           "extra_above": 0,
           "extra_sections": [],
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6285000000000001,
-          "form": 0.8761666666666666,
+          "structure": 0.6290000000000001,
+          "form": 0.8763333333333333,
           "regions": [
             {
               "id": "topbar",
               "label_fa": "نوار بالا",
               "presence": 1,
-              "iou": 0.9358193048123429,
+              "iou": 0.9433784268221352,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -21355,7 +21357,7 @@
               "id": "topbar-search",
               "label_fa": "جستجوی سراسری",
               "presence": 1,
-              "iou": 0.8658046217383016,
+              "iou": 0.856414184196073,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -21408,7 +21410,7 @@
               "id": "page-header",
               "label_fa": "سربرگ و عنوان صفحه",
               "presence": 1,
-              "iou": 0.99080810147006,
+              "iou": 0.992664528723766,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -21420,7 +21422,7 @@
               "id": "header-actions",
               "label_fa": "دکمه‌های اقدام صفحه",
               "presence": 1,
-              "iou": 0.9632942437524509,
+              "iou": 0.9709742134665142,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -21443,7 +21445,7 @@
               "id": "page-chips",
               "label_fa": "نوار صفحات ۱۳ تا ۲۰",
               "presence": 1,
-              "iou": 0.9316168249752856,
+              "iou": 0.9321744552681164,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -21455,13 +21457,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4469
+              "ssim": 0.4468
             },
             {
               "id": "kpis",
               "label_fa": "کارت‌های شاخص (KPI)",
               "presence": 1,
-              "iou": 0.9435566506213374,
+              "iou": 0.9415261094827352,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -21484,7 +21486,7 @@
               "id": "filters",
               "label_fa": "نوار فیلتر",
               "presence": 0.75,
-              "iou": 0.905508168759012,
+              "iou": 0.9036530227334968,
               "in_place": true,
               "missing_children": [
                 "شناسه محصول / سریال"
@@ -21498,7 +21500,7 @@
               "id": "qa-gate",
               "label_fa": "کنترل‌های پیش از تأیید (QA Gate)",
               "presence": 1,
-              "iou": 0.9394659447172029,
+              "iou": 0.9301846684331739,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -21526,7 +21528,7 @@
               "id": "visual",
               "label_fa": "Manifest بسته فنی",
               "presence": 1,
-              "iou": 0.8537361074494526,
+              "iou": 0.8605942249450436,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -21538,13 +21540,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1146
+              "ssim": 0.1186
             },
             {
               "id": "table",
               "label_fa": "نسخه‌های داخل بسته",
               "presence": 0.875,
-              "iou": 0.7679147109671751,
+              "iou": 0.7908363018791082,
               "in_place": true,
               "missing_children": [
                 "وضعیت"
@@ -21569,7 +21571,7 @@
               "id": "tasks",
               "label_fa": "تسک‌ها و هشدارهای مرتبط",
               "presence": 1,
-              "iou": 0.44611293619541037,
+              "iou": 0.49148173659020633,
               "in_place": false,
               "missing_children": [],
               "note": "",
@@ -21587,8 +21589,8 @@
               "id": "process",
               "label_fa": "مسیر فرآیند و مالکیت",
               "presence": 1,
-              "iou": 0.46946385960974424,
-              "in_place": false,
+              "iou": 0.5163429425683206,
+              "in_place": true,
               "missing_children": [],
               "note": "",
               "form_checks": [
@@ -21641,7 +21643,7 @@
           ]
         }
       ],
-      "min": 0.9191,
+      "min": 0.9359855555555555,
       "passed": false
     }
   ]

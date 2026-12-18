@@ -1,8 +1,10 @@
-"""Unit tests for tools/redact_paths.py (REV-0502). Synthetic account names only."""
+"""Unit tests for tools/redact_paths.py (REV-0502, REV-0485, REV-0473). Synthetic account names only."""
 
 import sys
 import tempfile
 import unittest
+import unittest.mock
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -38,7 +40,7 @@ class RedactTests(unittest.TestCase):
         """REV-0103: pytest junit xml records the workstation host name; evidence is public (DEC-046)."""
         xml = '<testsuite name="pytest" errors="0" hostname="ANY-OTHER-HOST" tests="3">'
         self.assertEqual(
-            rp.redact(xml, [], []), '<testsuite name="pytest" errors="0" hostname="<host>" tests="3">'
+            rp.redact(xml, [], []), '<testsuite name="pytest" errors="0" hostname="host-redacted" tests="3">'
         )
 
     def test_host_name_is_redacted_as_a_whole_word_only(self) -> None:
@@ -52,8 +54,55 @@ class RedactTests(unittest.TestCase):
             self.assertEqual(rp.main(["--in-place", str(p), str(Path(tmp) / "missing.xml")]), 0)
             self.assertEqual(
                 p.read_text(encoding="utf-8"),
-                '<testsuite hostname="<host>" timestamp="2026-11-04T00:00:00"/>',
+                '<testsuite hostname="host-redacted" timestamp="2026-11-04T00:00:00"/>',
             )
+
+    def test_in_place_junit_xml_stays_well_formed(self) -> None:
+        """REV-0485: host / account names in a junit file become XML-safe tokens; the file parses."""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "pytest-unit.xml"
+            p.write_text(
+                '<?xml version="1.0" encoding="utf-8"?><testsuites><testsuite name="pytest" '
+                f'hostname="{HOST}" tests="1"><testcase classname="t" name="x" file="/home/synuser/r/t.py">'
+                f"<system-out>run by {NAME} on {HOST} in C:\\Users\\{NAME}\\repo</system-out>"
+                "</testcase></testsuite></testsuites>",
+                encoding="utf-8",
+            )
+            with (
+                unittest.mock.patch.object(rp, "_account_names", return_value=[NAME]),
+                unittest.mock.patch.object(rp, "_host_names", return_value=[HOST]),
+            ):
+                self.assertEqual(rp.main(["--in-place", str(p)]), 0)
+            out = p.read_text(encoding="utf-8")
+            root = ET.fromstring(out.encode("utf-8"))  # noqa: S314 - own test file; ParseError if not well-formed
+            suite = root.find("testsuite")
+            assert suite is not None
+            self.assertEqual(suite.get("hostname"), "host-redacted")
+            self.assertNotIn(HOST.lower(), out.lower())
+            self.assertNotIn(NAME.lower(), out.lower())
+            self.assertNotIn("synuser", out)
+            self.assertIn("user-redacted", out)
+
+    def test_plain_text_keeps_angle_tokens(self) -> None:
+        self.assertEqual(rp.redact(f"on {HOST}", [NAME], [HOST]), "on <host>")
+
+    def test_generic_account_root_is_not_rewritten_in_words(self) -> None:
+        """REV-0473: running as "root" must not rewrite evidence keys; only the home path is replaced."""
+        raw = '{"storage_root": "/root/.cache/x", "root_node": 1, "api": "/api/v1/bom/root/", "word": "root"}'
+        self.assertEqual(
+            rp.redact(raw, ["root"], []),
+            '{"storage_root": "~/.cache/x", "root_node": 1, "api": "/api/v1/bom/root/", "word": "root"}',
+        )
+        with (
+            unittest.mock.patch.dict("os.environ", {"USER": "root", "USERNAME": ""}),
+            unittest.mock.patch.object(rp.getpass, "getuser", return_value="root"),
+        ):
+            self.assertEqual(rp._account_names(), [])
+
+    def test_account_name_is_a_whole_word_only(self) -> None:
+        self.assertEqual(
+            rp.redact("synuser synuser_cache xsynuser", ["synuser"], []), "<user> synuser_cache xsynuser"
+        )
 
 
 if __name__ == "__main__":

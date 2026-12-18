@@ -1,0 +1,20 @@
+diff --git a/frontend/e2e/fidelity/fidelity.spec.ts b/frontend/e2e/fidelity/fidelity.spec.ts
+index f38d47c..d700c63 100644
+--- a/frontend/e2e/fidelity/fidelity.spec.ts
++++ b/frontend/e2e/fidelity/fidelity.spec.ts
+@@ -114,6 +114,7 @@ dies = [f3.die(eng, die_name=f"تیغه ساختگی {i} {SYN}", product=prod, m
+ d9 = f3.die(eng, die_name=f"تیغه پرونده ساختگی {SYN}", product=prod)
+ drev = f3.approve_revision(DieRevision, f3.die_revision(d9, eng, f3.dxf_artifact(eng, purpose="DIE"), length_mm=Decimal("120.5"), width_mm=Decimal("45")), eng, enga)
+ Die.objects.filter(pk=d9.pk).update(current_revision=drev, status="ACTIVE")
++_dx, _drx = f3.approved_die(eng, enga)  # comparison only: the extra die the PHASE_04 seed adds
+ fr, _ = fabrication.create_fabrication_request(ce, tool_kind="die", revision_id=drev.pk, need_type="NEW", quantity=2, idempotency_key=uuid.uuid4(), similar_check_note=f"مشابه ندارد {SYN}")
+ fr = fabrication.approve_fabrication_request(ca, fr.pk, expected_version=fr.row_version)
+ fr = fabrication.accept_fabrication_request(cs, fr.pk, expected_version=fr.row_version, supplier_ref=f"تأمین‌کننده ساختگی {SYN}")
+@@ -422,6 +423,7 @@ test("@fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against
+ test("@fidelity built pages: score per page per width, baseline + side-by-side screenshots", async ({ browser }) => {
+   const sd = seed();
+   const s = await login(browser, sd.person);
++  await s.page.emulateMedia({ reducedMotion: "reduce" }); // comparison run only (04.8 REV-0481 harness fix)
+   const vars: Record<string, string> = {
+     product_id: sd.product_id,
+     style_id: sd.style_id,

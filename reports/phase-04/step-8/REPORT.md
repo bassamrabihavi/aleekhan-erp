@@ -4,9 +4,9 @@
 PROJECT: Aleekhan
 PHASE: PHASE_04
 STEP: 04.8
-COMMIT SHA: 7df109b (pre-gate fixes 85e5b6f, 715eb72, 7df109b); report/docs commit by the orchestrator
+COMMIT SHA: 7df109b (pre-gate fixes 85e5b6f, 715eb72, 7df109b); rework REV-0481..0486: harness + redactor commit by the orchestrator (frontend tree bebaad01 measured); report/docs commit by the orchestrator
 BRANCH/PR: claude/project-thread-gezt1z
-STATUS: COMPLETE (Gate preconditions open: full CI on one commit, Gate (b) on Aio-Prog, fidelity exception card)
+STATUS: COMPLETE after rework 1 (REV-0481..0486). Full CI on one commit: PASS 13/13 on 7df109b (closed). Gate preconditions still open: Gate (b) on Aio-Prog, the DEC-061 fidelity exception card, employer decisions of GATE_PACKET_FA.md §4
 TIME OF REPORT (UTC): 2026-12-18
 IMPLEMENTER: Claude Code (aleekhan-implementer; code commits 85e5b6f / 715eb72 / 7df109b, then the phase reports, ERD row, CHANGELOG and ops notes without code); verification by the orchestrator; machine cloud-vm (ALEEKHAN_PRIVATE_DIR not set)
 SOURCE BASELINE: handoff v1.0; 04.7 PASS (8e0afd0, review 7766847); DECISION_LOG 2026-12-17 19:41 UTC
@@ -57,7 +57,13 @@ REV-0471 keeps the invariant "a VALIDATED legacy BOM import always has a SUCCEED
 | pytest PHASE_04 sets a / b (before `7df109b`) | `212 passed` / `43 passed` (file lists not recorded) | `logs/pytest-phase04-a.log`, `logs/pytest-phase04-b.log` |
 | E2E phase03 + phase04 specs | `15 passed` (backend-down pass: "No tests found", expected for these specs) | `logs/fix-e2e-phase03-phase04.log` |
 | E2E phase04 spec (85e5b6f) | `7 passed` | `logs/e2e-phase04.log` |
-| fidelity, 18 pages | `rc=0`; scores in `fidelity/BASELINE.md` | `logs/fix-fidelity-all18.log` |
+| fidelity, 18 pages (superseded, REV-0481: measured on 715eb72 + uncommitted work, with the transition race) | `rc=0` | `logs/fix-fidelity-all18.log` |
+| **fidelity, 18 pages, run1 / run2 (rework)** on 7df109b + harness fix (frontend tree `bebaad01`, node v24.22.3, Chromium 158.0.8127.88, real node_modules, own DB per run) | both `2 passed`, rc=0; max delta 0.22 points; below 95 %: 05, 06, 16 (all widths), 15 @1180, 08 / 10 / 12 @390 | `fidelity/run1/fidelity-run1.log`, `fidelity/run2/fidelity-run2.log`; `fidelity/BASELINE.md` = run1 |
+| drift investigation (REV-0481) | transition race (29 @390 93.5 vs 97.6, identical screenshots); font blocked with symlinked node_modules (05 / 06 @768 83.3 / 80.3); fixed harness stable; font guard fails the run | `logs/fidelity_investigation/INDEX.txt` |
+| PHASE_03 comparison (REV-0482), pages 08 / 33 on 519913d | unchanged harness 08 @390 90.0 then 87.7; + reduced motion 90.0 twice; + one extra seeded die 87.7; 33 @390 98.2 in all | `logs/fidelity_compare_519913d/INDEX.txt` |
+| fidelity vitest / lint / typecheck (harness change) | `23 passed` / exit 0 / exit 0 | `logs/rework1-vitest-fidelity.log`, `logs/rework1-lint-typecheck.log` |
+| redactor unit tests (REV-0485 / REV-0473) | `tools/tests` 46 passed (incl. 10 redactor tests); ruff `All checks passed!` | `logs/rework1-tools-pytest.log`, `logs/rework1-ruff.log` |
+| junit XML of `ci_7df109b` and `step-3/logs/ci_3c9cc9a` | all 6 parse with `xml.etree` | `logs/rework1-junit-parse.log` |
 | DB connections during that run | max 1 | `logs/fix-e2e-db-connections.log` |
 | vitest / lint / typecheck / build | `141 passed` / exit 0 / exit 0 / exit 0 (main chunk 935.29 kB) | `logs/fix-vitest.log`, `fix-lint.log`, `fix-typecheck.log`, `fix-build.log` |
 | ruff / mypy / makemigrations | exit 0 / `no issues found in 387 source files` / `No changes detected` | `logs/fix-ruff.log`, `fix-mypy.log`, `fix-makemigrations.log` |
@@ -72,23 +78,22 @@ UAT how-to `reports/phase-04/UAT_HOWTO_FA.md`, added with `status.py test-add` a
 Employer items at the Gate (`GATE_PACKET_FA.md`):
 - Gate acceptance (never defaulted);
 - DEC-081 / DEC-082 PROVISIONAL — confirm or change; REV-0436 (sheets from superseded pins until re-release); REV-0437 timing disclosed;
-- DEC-061 fidelity exceptions for pages 5 / 6 / 16 (+ 15 @1180, 08 @390 87.7 %);
+- DEC-061 fidelity exceptions for pages 5 / 6 / 16 / 15 @1180 (UIP-008..011), 08 @390 87.7 % (UIP-005 update), 10 / 12 @390 94.8 % (UIP-012 / 013, REV-0382);
 - security checklist signatures (employer, auditor, IT);
 - Gate (b) on Aio-Prog (engineering-signed extract);
 - REV-0443 sheet PDF: implement or record a deferral.
 
 Found while writing the reports (not fixed here):
 - `REPORT.json` is missing for 04.3, 04.5 and 04.7 (REV-0472; REV-0441 / REV-0464 are closed).
-- `reports/phase-04/step-8/fidelity/BASELINE.md` is headed "PHASE_02 UI fidelity baseline" (harness template text) although it covers 18 pages of PHASE_02–04.
-- Page 08 @390 dropped from 90.0 % (PHASE_03 Gate) to 87.7 % and page 33 @390 from 98.2 % to 95.7 % with unchanged page code; cause not proven (orchestrator: fidelity seed).
+- Fixed in the rework: `BASELINE.md` heading (now "UI fidelity baseline (DEC-061) — PHASE_02/03/04 pages", with the measured tree and runtime, REV-0486); page 08 @390 87.7 % is caused by the one extra approved die of the PHASE_04 seed (measured on 519913d), page 33 @390 is 98.2 % (the earlier 95.7 % was the transition race) (REV-0482).
 - PHASE_03's UAT (proposed T-005) was never added with `status.py test-add` (only T-001..T-004 exist); the PHASE_04 how-to therefore names no test id.
 - `docs/integration/README.md` §12 says "A re-run returns the same map"; since REV-0471 a run swept as stale returns STAGED / `RUN_STALE` (documented in JOB_MONITORING; README not changed).
 
 ## 8. Rollback
-`git revert 7df109b 715eb72 85e5b6f` (stale sweep, e2e server, page 17, fidelity, 0045 reverse guard, tests) and revert the report/docs commit. No new migration.
+`git revert 7df109b 715eb72 85e5b6f` (stale sweep, e2e server, page 17, fidelity, 0045 reverse guard, tests), revert the rework commit (fidelity harness, redactor) and the report/docs commit. No new migration.
 
 ## 9. Review request
 PASS requested, against R01–R14.
 
 ## 10. Next step
-**STOP:** full CI on one commit (orchestrator), then the employer's Gate decision for PHASE_04 with the preconditions of `GATE_PACKET_FA.md`.
+**STOP:** reviewer re-review of the rework, then the employer's Gate decision for PHASE_04 with the preconditions of `GATE_PACKET_FA.md`.

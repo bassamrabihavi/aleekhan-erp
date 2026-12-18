@@ -325,6 +325,22 @@ issue and revisions) only **below all mockup content**, or in a separate tab or 
    of the offending sections (`tag.class[testid] «heading»`) in `BASELINE.md` / `baseline.json`. The free extra
    sections (below all mockup regions) are listed too (`extra_free`), so that a reader can see the scan found them.
 
+## Reproducibility (04.8 rework, REV-0481)
+
+Two causes made the same commit score differently between runs:
+1. **Layout transition.** The shell animates its content padding for 230 ms when the width class changes (for
+   example 768 -> 390). A measurement taken inside that transition gave different region boxes (page 29 at 390:
+   93.5 % and 97.6 % in two runs of the same tree; the screenshots were identical). The built page is now scored
+   with `prefers-reduced-motion: reduce` (the app's own switch, `tokens.css`, durations 0), and every width waits
+   until the content box and page height are equal in two samples 100 ms apart.
+2. **Brand font not loaded.** If `frontend/node_modules` is a symlink to a folder outside the Vite root (a git
+   worktree sharing another checkout's packages), Vite answers the Vazirmatn file with 403 (outside the serving
+   allow list) and the page falls back to a system font. Pages 05 / 06 at 768 then drop by 9-12 points. The run
+   now fails with «Vazirmatn font not loaded» instead of scoring that page. Use a real `node_modules` (npm ci).
+
+`BASELINE.md` records the measured tree (`clean`, or the modified files; `reports/` excluded) and the runtime
+(node, browser version). A Gate baseline must say `Working tree: clean`.
+
 ## Built-page markers
 
 The scorer finds a built region by `data-fid="<region id>"`, using the first visible match. Repeated items are

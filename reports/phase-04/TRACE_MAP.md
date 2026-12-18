@@ -27,7 +27,7 @@ Counts are copied from the cited logs; nothing is estimated. Test paths are unde
 - **E8** = 04.8 E2E: `reports/phase-04/step-8/logs/e2e-phase04.log` (`7 passed`, phase04 spec) and `reports/phase-04/step-8/logs/fix-e2e-phase03-phase04.log` (`15 passed`, phase03 + phase04 specs, after `7df109b`).
 - **T8** = 04.8 targeted pytest: `reports/phase-04/step-8/logs/fix-pytest-related.log` (`156 passed`, 15 files listed in the log), `pytest-phase04-a.log` (`212 passed`), `pytest-phase04-b.log` (`43 passed`; the file lists of a / b are not recorded in the logs); vitest `141 passed` (`fix-vitest.log`); lint / typecheck / build / ruff / mypy / makemigrations exit 0 (`fix-*.log`).
 - **S5** = screenshots of 04.5: `reports/phase-04/step-5/screenshots/` (40 PNG, 10 views × 1440 / 1180 / 768 / 390).
-- **F8** = fidelity, 18 pages in one run: `reports/phase-04/step-8/fidelity/BASELINE.md`, `METHOD_AND_EXCEPTIONS.md`, log `reports/phase-04/step-8/logs/fix-fidelity-all18.log`.
+- **F8** = fidelity, 18 pages, two consecutive runs on 7df109b + the REV-0481 harness fix (max delta 0.22 points): `reports/phase-04/step-8/fidelity/BASELINE.md` (= run1), `run1/`, `run2/` (logs `fidelity-run1.log`, `fidelity-run2.log`), `METHOD_AND_EXCEPTIONS.md`; drift investigation `step-8/logs/fidelity_investigation/`, PHASE_03 comparison `step-8/logs/fidelity_compare_519913d/`.
 - **SP** = speed pass (migration layout of 0004 / 0007 / 0019 / 0030): `reports/phase-04/speed/schema_diff.txt` (pg_dump byte-identical at 0003 / 0004 / 0007 / 0019 / 0030 / head and after reverse), `timing.txt` (747.74 s → 326.19 s).
 - **Rn** = the reviewer re-runs in `reports/phase-04/step-n/REVIEW.md`.
 
@@ -158,15 +158,15 @@ All reviewer verdicts are advisory until DEC-036 is approved. `REPORT.json` is m
 ## 6. UI pages
 | Page | Implementation (route) | Screenshots (S5) | Fidelity F8 (1440 / 1180 / 768 / 390) | Status |
 |---|---|---|---|---|
-| 5 Production sheet PRD.Form | `ProductionSheetPage.tsx` (`#/engineering/production-sheets`) | `phase04-page05-prd-form-*` | 93.7 / 91.5 / 92.4 / 91.2 | PARTIAL: below 95 % (UIP-008, **EMPLOYER** card); PDF disabled with reason (REV-0443) |
-| 6 listGH cut list | same page, tab «لیست قطعات برش (listGH)» | `phase04-page06-listgh-*` | 94.1 / 91.0 / 92.4 / 81.0 | PARTIAL: UIP-009 |
+| 5 Production sheet PRD.Form | `ProductionSheetPage.tsx` (`#/engineering/production-sheets`) | `phase04-page05-prd-form-*` | 93.7 / 91.5 / 92.4 / 91.1 | PARTIAL: below 95 % (UIP-008, **EMPLOYER** card); PDF disabled with reason (REV-0443) |
+| 6 listGH cut list | same page, tab «لیست قطعات برش (listGH)» | `phase04-page06-listgh-*` | 94.1 / 91.1 / 92.5 / 81.0 | PARTIAL: UIP-009 |
 | 15 BOM editor | `BomPage.tsx` (`#/engineering/bom`) | `phase04-page15-bom-viewer-*`, `phase04-page15-bom-draft-*`, `phase04-page15-bom-copy-compare-*` | 96.8 / 94.8 / 95.8 / 95.8 | PARTIAL: 1180 only (shell top bar) |
-| 16 OPC + time study | `OpcPage.tsx` (`#/engineering/opc`), `TimeStudyPage.tsx` (`#/engineering/time-studies`) | `phase04-page16-opc-draft-*`, `phase04-page16-time-study-*` | 93.6 / 93.6 / 94.6 / 91.9 (OPC) | PARTIAL: UIP-010 |
+| 16 OPC + time study | `OpcPage.tsx` (`#/engineering/opc`), `TimeStudyPage.tsx` (`#/engineering/time-studies`) | `phase04-page16-opc-draft-*`, `phase04-page16-time-study-*` | 93.6 / 93.6 / 94.6 / 93.7 (OPC) | PARTIAL: UIP-010 |
 | Materials (no catalogue page number) | `MaterialsPage.tsx` (`#/engineering/materials`) | `phase04-materials-aliases-*` | not measured (no mockup) | DONE |
 | 17 Technical package release | `ToolsPage.tsx` `PackagesPage` (`#/engineering/packages`) | `phase04-page17-package-released-*` | 97.2 / 96.7 / 95.7 / 96.3 | DONE (DEC-075; pins shown) |
 | Denied roles | nav + server 403 | `phase04-forbidden-employee-bom-*` | — | DONE |
 
-Screenshots S5 were taken on a worktree whose backend tree was `af48e0c` (REV-0451); CF must produce E2E + screenshots from a clean checkout of the Gate commit. Earlier-phase pages in F8: 08 @390 87.7 % (accepted exception was 90.0 %), 10 / 12 @390 94.8 % (REV-0382), 33 @390 95.7 % (98.2 % at the PHASE_03 Gate).
+Screenshots S5 were taken on a worktree whose backend tree was `af48e0c` (REV-0451); CF must produce E2E + screenshots from a clean checkout of the Gate commit. Earlier-phase pages in F8: 08 @390 87.7 % (accepted exception was 90.0 %; measured cause: the extra die of the PHASE_04 seed, `step-8/logs/fidelity_compare_519913d/`), 10 / 12 @390 94.8 % (REV-0382), 33 @390 98.2 % (as at the PHASE_03 Gate).
 
 ## 7. Decisions relevant to PHASE_04
 - APPROVED (employer 2026-12-17 10:56 UTC, after PROVISIONAL 07:28 UTC): DEC-010 (a), DEC-011 (a), DEC-031 (a), DEC-074 (a), DEC-075 (a), DEC-076 (a), DEC-077 (a), DEC-078 (a), DEC-079 (a), DEC-080 (b) — packet `control/decisions/DEC-010_PACKET.md`.

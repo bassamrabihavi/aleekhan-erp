@@ -73,39 +73,39 @@ Per step (every number from the cited log):
 | 04.8 | pytest PHASE_04 sets a / b | 212 passed; 43 passed (file lists not recorded) | `step-8/logs/pytest-phase04-a.log`, `pytest-phase04-b.log` |
 | 04.8 | E2E phase03 + phase04 specs / phase04 spec | 15 passed / 7 passed | `step-8/logs/fix-e2e-phase03-phase04.log`, `e2e-phase04.log` |
 | 04.8 | vitest / lint / typecheck / build / ruff / mypy / makemigrations | 141 passed; all exit 0 | `step-8/logs/fix-*.log` |
-| 04.8 | fidelity, 18 pages in one run | rc=0; 11 pages ≥ 95 % at every width; below: 05, 06, 15 @1180, 16, 08 @390 (87.7), 10 / 12 @390 (94.8) | `step-8/logs/fix-fidelity-all18.log`, `step-8/fidelity/BASELINE.md` |
+| 04.8 | fidelity, 18 pages, two consecutive runs on 7df109b + the REV-0481 harness fix (frontend tree `bebaad01`) | both rc=0, max delta 0.22 points; 11 pages ≥ 95 % at every width; below: 05 (all widths), 06 (all), 16 (all), 15 @1180 (94.8), 08 @390 (87.7), 10 / 12 @390 (94.8) | `step-8/fidelity/run1/`, `run2/` (`fidelity-run*.log`), `step-8/fidelity/BASELINE.md` (= run1) |
 
 The skipped tests are the private golden tests (no `ALEEKHAN_PRIVATE_DIR` on cloud-vm), the clamd scanner test and the Gate (b) golden. They are never faked.
 
 **Environment:** cloud-vm, PostgreSQL 16.15 (CI: 17), Chromium 158.0.8127.88 (bundled), node 22 / 24, Python 3.12.
 
-### 5a. Full CI on <sha>
+### 5a. Full CI on 7df109b
 **Done:** commit 7df109b, clean detached worktree, `reports/phase-04/step-8/logs/ci_7df109b/` — all 13 stages PASS: unit 2719 passed / 8 skipped (with reasons) in 14.6 min, e2e 47 + 1 passed, migration ROUNDTRIP OK, ops (roles, drill, rehearsal A–H) PASS, security (secret scan, pip-audit, npm audit) PASS. Closes REV-0423, REV-0438, REV-0451 (clean checkout of one commit).
-- commit: `<sha>`; machine; PostgreSQL version; worktree "0/0 = exactly the commit".
-- log folder: `reports/phase-04/step-8/logs/ci/` (`summary.md`).
-- results per stage (lint, type, tools, unit, migration, contract, authz, frontend, e2e, perf, security, ops, artifacts) with counts copied from the logs.
-- GitHub CI on PostgreSQL 17 (link), if run.
+- commit `7df109b27ebd58890552e53fbd02f0577e75e31b`; machine cloud-vm; PostgreSQL 16.15; worktree 0 modified tracked files (`summary.md`: "0/0 = exactly the commit"); tree ids per directory in `summary.md`.
+- log folder: `reports/phase-04/step-8/logs/ci_7df109b/` (`summary.md`, `summary.tsv`, one log per stage, junit XML — redacted with XML-safe tokens and parseable since the 04.8 rework, REV-0485).
+- GitHub CI on PostgreSQL 17: not run for this commit.
 
 The mapping is in `TRACE_MAP.md`.
 
 ## 6. Demo / UI snapshots
-- Screenshots of the PHASE_04 views at 1440 / 1180 / 768 / 390 from the real-backend E2E: `reports/phase-04/step-5/screenshots/` (40 PNG: pages 5, 6, 15 ×3 views, 16 ×2 views, materials, 17 release, employee "forbidden"). Taken with the backend tree of `af48e0c` (REV-0451); the CF run of §5a re-takes them from the Gate commit.
-- Fidelity shots and scores (18 pages, 1440 / 390 side by side): `reports/phase-04/step-8/fidelity/` (`BASELINE.md`, `METHOD_AND_EXCEPTIONS.md`, `shots/`).
+- Screenshots of the PHASE_04 views at 1440 / 1180 / 768 / 390 from the real-backend E2E: `reports/phase-04/step-5/screenshots/` (40 PNG: pages 5, 6, 15 ×3 views, 16 ×2 views, materials, 17 release, employee "forbidden"). Taken with the backend tree of `af48e0c` (REV-0451). The §5a CI run wrote its E2E screenshots into its throw-away worktree only; they are not committed, so no screenshot set of the Gate commit is claimed here.
+- Fidelity shots and scores (18 pages, 1440 / 390 side by side): `reports/phase-04/step-8/fidelity/` (`BASELINE.md`, `METHOD_AND_EXCEPTIONS.md`, `shots/` from run1, `run1/`, `run2/`).
 - The employer's hands-on UAT is described in `reports/phase-04/UAT_HOWTO_FA.md` (added with `status.py test-add` after the 04.8 PASS).
 
 ## 7. Issues / decisions
 - **Gate preconditions (open):**
   - **Full CI (§5a)** on one commit (DEC-083) — PASS 13/13 on 7df109b.
   - **Gate (b) on Aio-Prog:** engineering prepares and signs the PRD279 / BOM-0279 extract; `test_phase04_gate_b_golden.py` runs with `ALEEKHAN_PRIVATE_DIR` (0 skipped), log committed (`docs/integration/GATE_B_AIO_PROG.md`).
-  - **DEC-061 fidelity exceptions (employer card pending):** page 05 (93.7 / 91.5 / 92.4 / 91.2), page 06 (94.1 / 91.0 / 92.4 / 81.0), page 16 (93.6 / 93.6 / 94.6 / 91.9) — UIP-008..010, "PROPOSED exception"; page 15 @1180 94.8 (shell top bar only).
-  - **Page 08 @390 = 87.7 %** in the 18-page run, below the accepted UIP-005 exception (90.0 %); page 33 @390 98.2 → 95.7 % (still ≥ 95). `DiesPage.tsx` and `ChangesPage.tsx` are unchanged since `519913d`; the orchestrator attributes both drops to the PHASE_04 fidelity seed (more synthetic dies / packages and a fresh serial on the shared database) — not proven by a log. Employer: keep the exception at the new number or fix before the Gate.
+  - **DEC-061 fidelity exceptions (employer card pending; two 18-page runs, run1 / run2):** page 05 93.7 / 91.5 / 92.4 / 91.1–91.3; page 06 94.1–94.2 / 91.1–91.2 / 92.5 / 81.0; page 16 93.6 / 93.6 / 94.6 / 93.7 (1440 / 1180 / 768 / 390); page 15 @1180 94.8 (shell top bar only) — UIP-008..011, "PROPOSED exception". PHASE_03 pages: 08 @390 87.7 (UIP-005 accepted at 90.0, proposed update), 10 / 12 @390 94.8 (REV-0382, UIP-012 / UIP-013).
+  - **Run-to-run drift (REV-0481), cause found and fixed in the harness only:** (1) the built page was sometimes measured inside the shell's 230 ms padding transition after a viewport change (page 29 @390: 93.5 vs 97.6 % on one tree, identical screenshots) — the harness now emulates `prefers-reduced-motion` and waits for a stable layout; (2) with `frontend/node_modules` symlinked outside the Vite root, Vazirmatn is refused (403) and the page falls back to a system font (05 / 06 @768 ≈ 83 / 80 instead of 92.4 / 92.5, the reviewer's values) — the harness now fails instead of scoring. Score weights and threshold unchanged. Evidence: `step-8/logs/fidelity_investigation/`.
+  - **Page 08 @390 (REV-0482), measured:** on `519913d` (PHASE_03 Gate code and seed) with the same environment and the reduced-motion fix it scores 90.0 % (twice); adding the one approved die the PHASE_04 seed creates makes it 87.7 % (the 7df109b value) — one more list row moves the regions below it. Page 33 @390 is 98.2 % on both commits (the earlier 95.7 % was the transition race). Without the fix, 519913d gave 90.0 then 87.7 % for page 08. Evidence: `step-8/logs/fidelity_compare_519913d/`. Employer: keep the exception at 87.7 % or fix before the Gate.
 - **PROVISIONAL (DEC-068 default), employer to confirm or change:**
   - DEC-081: exclusions refused after a study is CLOSED (asked 13:31 UTC, applied 15:32 UTC).
   - DEC-082: released package pinned to its BOM / OPC revisions; a newer revision needs a new release. **Timing (REV-0437):** asked 16:05 UTC, the implementing code `3c9cc9a` was committed 16:47 UTC, the PROVISIONAL record `6a29e9d` 18:19 UTC — the code anticipated the 2-hour default (reversible).
   - **REV-0436 (part of DEC-082):** after a newer BOM / OPC revision is APPROVED, the released package keeps issuing production sheets from the now SUPERSEDED pinned revisions until it is released again. Reviewer recommendation: block sheet issue until re-release (one-line engine + guard change). Employer chooses.
 - **REV-0443 (DEC-079 (a)):** the approved option asks for an immutable snapshot **+ PDF**; no PDF renderer exists (`/production-sheets/{id}/pdf` → 404; UI disabled with the reason). Employer: implement before the Gate, or record an explicit deferral (recommendation: defer to the print-parity UAT, C-134, with a decision record).
 - **Closed by the approved options (refused explicitly, not gaps):** time policy approve, standard approve / publish (until the DEC-011 method sheet is signed — employer's signature), generic operation template approval (DEC-010 (a)), waste-rule approval and legacy BOM apply (DEC-031 (a)).
-- **Open:** no HTTP operation for the column-map decision (engine entry point `decide_column_map` only; contract item, REV-0463); DEC-016 (retirement of Rahkaran items missing from a newer file: counted only); BOM node edit / OPC operation edit / observer picker / attribute pickers not built (04.5 §4); production line «نامشخص (فاز ۵)»; main JS bundle 935.29 kB (REV-0455); `REPORT.json` missing for 04.3 / 04.5 / 04.7 (REV-0472); `tools/redact_paths.py` replaces the account name "root" inside evidence keys (REV-0473); stale `0.10.0-draft` in a vitest mock (REV-0403).
+- **Open:** no HTTP operation for the column-map decision (engine entry point `decide_column_map` only; contract item, REV-0463); DEC-016 (retirement of Rahkaran items missing from a newer file: counted only); BOM node edit / OPC operation edit / observer picker / attribute pickers not built (04.5 §4); production line «نامشخص (فاز ۵)»; main JS bundle 935.29 kB (REV-0455); `REPORT.json` missing for 04.3 / 04.5 / 04.7 (REV-0472); `tools/redact_paths.py` no longer replaces generic account names such as "root" inside evidence keys (REV-0473, fixed in the 04.8 rework; older logs not rewritten); stale `0.10.0-draft` in a vitest mock (REV-0403).
 - **Carried to staging/production:** break-glass, TLS / CSP / encrypted backups, artifact signing, scheduler and worker isolation, RPO / RTO.
 - **Private-source facts (§7 A–G of `docs/discovery/PHASE_04_DECISION_INPUTS.md`):** Rahkaran export headers / units / kinds (needed for the layout JSON), real BOM / consumption workbook structure, PSD.py (DEC-037 names it; not in the registry) — on Aio-Prog.
 
@@ -123,4 +123,4 @@ The mapping is in `TRACE_MAP.md`.
 The 04.8 review covers this report, `TRACE_MAP.md`, `UAT_HOWTO_FA.md`, the Gate packet and commits `85e5b6f`, `715eb72`, `7df109b`. Gate decision: employer (never defaulted, DEC-068).
 
 ## 10. Next step (proposal only)
-After the full CI (§5a), the Gate preconditions and Gate acceptance: PHASE_05, as the employer starts it.
+After the open Gate preconditions (§7) and Gate acceptance: PHASE_05, as the employer starts it.

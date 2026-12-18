@@ -316,6 +316,33 @@ function readSpec(page: string): PageSpec {
 }
 
 // --------------------------------------------------------------------------------------------- built
+/** REV-0481: the built page must be scored in its real brand font. With a symlinked node_modules outside the Vite
+ * root, Vite refuses the Vazirmatn file (403, outside the serving allow list) and the page silently falls back to
+ * a system font, which changed the 768 scores of pages 05/06 by about 9-12 points. Fail instead of scoring that. */
+async function expectBrandFont(page: Page): Promise<void> {
+  await expect
+    .poll(
+      () => page.evaluate(() => Array.from(document.fonts).filter((f) => f.family.replace(/["']/g, "") === "Vazirmatn").map((f) => f.status).join(",")),
+      { message: "Vazirmatn font not loaded (node_modules outside the Vite root? see e2e/fidelity/README.md)", timeout: 10_000 },
+    )
+    .toMatch(/^loaded(,loaded)*$/);
+}
+
+/** REV-0481: wait until the layout is settled (the content box and page height are equal in two samples 100 ms apart). */
+async function waitLayoutStable(page: Page): Promise<void> {
+  let last = "";
+  for (let i = 0; i < 30; i++) {
+    const now = await page.evaluate(() => {
+      const r = document.querySelector("main#main")?.getBoundingClientRect();
+      return JSON.stringify([r?.x, r?.y, r?.width, r?.height, document.documentElement.scrollHeight, document.documentElement.scrollWidth]);
+    });
+    if (now === last) return;
+    last = now;
+    await page.waitForTimeout(100);
+  }
+  throw new Error("layout did not settle within 3 s");
+}
+
 async function loadOnce(s: Session, spec: PageSpec, route: string): Promise<boolean> {
   await s.page.goto("/#/"); // leave the page first: a same-hash goto keeps the old view state (open tab)
   await expect(s.page.getByTestId("page-home")).toBeVisible();
@@ -330,6 +357,7 @@ async function loadOnce(s: Session, spec: PageSpec, route: string): Promise<bool
   }
   await expect(s.page.getByTestId(spec.ready_testid)).toBeVisible();
   await s.page.evaluate(() => document.fonts.ready);
+  await expectBrandFont(s.page);
   await s.page.waitForLoadState("networkidle");
   await expect(s.page.locator(".state--loading")).toHaveCount(0); // every DataView has its data
   // a transient dev-server refusal (Vite proxy ECONNREFUSED under load) shows an error / stale state: never score it
@@ -345,6 +373,7 @@ async function openBuilt(s: Session, spec: PageSpec, route: string, w: Width): P
   }
   expect(clean, `page ${spec.page} at ${w}: an error / stale state stayed after 3 loads`).toBe(true);
   await s.page.evaluate(() => { window.scrollTo(0, 0); });
+  await waitLayoutStable(s.page);
 }
 
 function builtProbes(spec: PageSpec): Probe[] {
@@ -500,6 +529,10 @@ test("@fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against
 test("@fidelity built pages: score per page per width, baseline + side-by-side screenshots", async ({ browser }) => {
   const sd = seed();
   const s = await login(browser, sd.person);
+  // REV-0481: score the settled layout. The shell animates its content padding (230 ms) when the width class changes
+  // (setViewportSize 768 -> 390); a measurement taken inside that transition gave run-to-run score differences.
+  // prefers-reduced-motion is the app's own switch that sets every transition duration to 0 (tokens.css).
+  await s.page.emulateMedia({ reducedMotion: "reduce" });
   const vars: Record<string, string> = {
     product_id: sd.product_id,
     style_id: sd.style_id,
@@ -542,7 +575,12 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   await helper.close();
   await s.ctx.close();
   const commit = process.env.ALEEKHAN_BUILD_COMMIT ?? "unknown";
-  const meta = { commit: commit.slice(0, 12), date: new Date().toISOString().slice(0, 10), channel: process.env.E2E_BROWSER_CHANNEL ?? "chromium" };
+  // REV-0481: record whether the measured tree is the commit (reports/ excluded: the run writes there) and the runtime
+  const st = spawnSync("git", ["status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)reports"], { cwd: REPO, encoding: "utf8" });
+  const dirty = st.status === 0 ? st.stdout.split(/\r?\n/).filter(Boolean).map((l) => l.slice(3)) : ["(git status failed)"];
+  const tree = dirty.length === 0 ? "clean" : `modified (${dirty.join(", ")})`;
+  const env = `node ${process.version}, browser ${browser.version()}, reduced motion, Vazirmatn loaded`;
+  const meta = { commit: commit.slice(0, 12), date: new Date().toISOString().slice(0, 10), channel: process.env.E2E_BROWSER_CHANNEL ?? "chromium", tree, env };
   fs.writeFileSync(
     path.join(OUT_DIR, "baseline.json"),
     JSON.stringify({ schema: 1, threshold: THRESHOLD, ...meta, results }, null, 2) + "\n",
