@@ -27,6 +27,7 @@ import { useRoles } from "../lib/queries04";
 import { useAction } from "../lib/useAction";
 import { P3Head } from "./phase03Shared";
 import { P4Tabs, ProblemList, Qty, Rate, Sid, UNKNOWN_FA } from "./phase04Shared";
+import { NOT_RECORDED, useSheetContext, type SheetContext } from "./sheetContext";
 
 const READ_ONLY = "برگه از بسته فنی آزادشده و تصویر سریال ساخته می‌شود و فقط‌خواندنی است؛ تغییر محتوا در BOM (صفحه ۱۵) انجام می‌شود.";
 const NO_PDF = "خروجی PDF هنوز ساخته نمی‌شود: سازنده PDF سمت سرور وصل نشده است؛ محتوای برگه همین صفحه است.";
@@ -207,20 +208,22 @@ function SheetTabs({ tab, onTab }: { tab: string; onTab: (t: string) => void }) 
   return <Tabs label="نماهای برگه تولید" active={tab} onChange={onTab} tabs={SHEET_TABS} fid="sheet-tabs" />;
 }
 
-/** The printed head of the sheet (05_06 «printhead»): form code, title, serial and the header facts of the snapshot. */
-function PrintHead({ h, title, issued }: { h: SheetHeader; title: string; issued: ProductionSheet | null }) {
+/** The printed head of the sheet (05_06 «printhead»): form code, title, serial and the eight header facts of the
+ * mockup in its order. Order / quantity / code come from the immutable snapshot; brand, order date, representative,
+ * Rahkaran project code and product type are read live from their PHASE_02 owners (sheetContext.tsx). */
+function PrintHead({ h, title, issued, ctx, cut = false }: { h: SheetHeader; title: string; issued: ProductionSheet | null; ctx: SheetContext; cut?: boolean }) {
   const cells: [string, ReactNode][] = [
-    ["سفارش", h.order_no ? <><bdi dir="ltr">{h.order_no}</bdi>{h.line_no ? ` · ردیف ${toFaDigits(h.line_no)}` : ""}</> : "ثبت نشده"],
-    ["تاریخ تحویل درخواستی", formatJalaliDate(h.requested_due_date)],
+    ["برند", ctx.brand],
+    ["تاریخ سفارش", ctx.orderDate],
     ["تعداد سفارش", h.quantity === null ? UNKNOWN_FA : `${toFaDigits(h.quantity)} ${h.uom ? (OUTPUT_UOM[h.uom] ?? h.uom) : ""}`],
     ["کد محصول / استایل", <Code14 key="c" code={h.product_code} />],
-    ["بسته فنی", <a key="p" href={`#/engineering/packages/${h.technical_package_id}`}><bdi dir="ltr">{h.package_no}</bdi></a>],
-    ["BOM", <a key="b" href={`#/engineering/bom/${h.bom_revision_id}`} data-testid="sheet-bom-link"><bdi dir="ltr">{h.bom_no}</bdi> · نسخه {toFaDigits(h.bom_revision_no)}</a>],
-    ["OPC", <a key="o" href={`#/engineering/opc/${h.opc_revision_id}`}><bdi dir="ltr">{h.opc_no}</bdi> · نسخه {toFaDigits(h.opc_revision_no)}</a>],
+    ["نماینده مشتری", ctx.representative],
+    ["کد پروژه راهکاران", ctx.rahkaranProject],
+    ["نوع محصول", ctx.productType],
     ["خط تولید", <span key="l" className="muted">{UNKNOWN_FA} (تخصیص با برنامه‌ریزی، فاز ۵)</span>],
   ];
   return (
-    <section className="p4print" aria-label={title} data-fid="print-header" data-testid="sheet-header">
+    <section className={cut ? "p4print p4print--cut" : "p4print"} aria-label={title} data-fid="print-header" data-testid="sheet-header">
       <div className="p4print__top">
         <span>
           Form Code: <bdi dir="ltr">{h.form_code}</bdi>
@@ -244,9 +247,10 @@ function PrintHead({ h, title, issued }: { h: SheetHeader; title: string; issued
   );
 }
 
-function Field4({ label, children }: { label: string; children: ReactNode }) {
+function Field4({ label, title, children }: { label: string; title?: string; children: ReactNode }) {
+  // the value is one line like the 05_06 field cells; a value that may be cut carries its full text as the title
   return (
-    <div className="p4field">
+    <div className="p4field" title={title}>
       <span className="p4field__lab">{label}</span>
       <span className="p4field__val">{children}</span>
     </div>
@@ -258,12 +262,13 @@ function SheetBody({ s, tab }: { s: ProductionSheet | SheetPreview; tab: string 
   const roles = useRoles();
   const issued = isIssued(s) ? s : null;
   const roleLabel = (c: string) => roles.data?.find((x) => x.code === c)?.label_fa ?? c;
+  const ctx = useSheetContext(h.serial_id, h.order_id, h.line_id);
   const perRole = s.material_rows.reduce<Record<string, number>>((m, r) => ({ ...m, [r.role]: (m[r.role] ?? 0) + 1 }), {});
   return (
     <>
       {tab === "prd" ? (
         <TabPanel id="prd">
-          <PrintHead h={h} title="برگه تولید" issued={issued} />
+          <PrintHead h={h} title="برگه تولید" issued={issued} ctx={ctx} />
           <div className="p4sheet__grid">
             <section className="panel p3panel" aria-labelledby="sheet-order-title" data-fid="order-card" data-testid="sheet-order">
               <div className="p3panel__head">
@@ -271,14 +276,23 @@ function SheetBody({ s, tab }: { s: ProductionSheet | SheetPreview; tab: string 
                 <span className="p3pill">از تصویر سریال</span>
               </div>
               <div className="p4fields">
-                <Field4 label="شماره سفارش">{h.order_no ? <bdi dir="ltr">{h.order_no}</bdi> : "ثبت نشده"}</Field4>
-                <Field4 label="ردیف سفارش">{h.line_no ? toFaDigits(h.line_no) : "ثبت نشده"}</Field4>
-                <Field4 label="نسخه سفارش">{h.order_version === null ? "ثبت نشده" : toFaDigits(h.order_version)}</Field4>
-                <Field4 label="نسخه تصویر سریال">{toFaDigits(h.serial_snapshot_version)}</Field4>
-                <Field4 label="کد محصول"><Code14 code={h.product_code} /></Field4>
-                <Field4 label="بسته فنی"><bdi dir="ltr">{h.package_no}</bdi></Field4>
-                <Field4 label="تعداد برش‌خورده">{UNKNOWN_FA}</Field4>
+                <Field4 label="شماره سفارش" title={`${h.order_no ?? NOT_RECORDED}${h.line_no ? ` · ردیف ${toFaDigits(h.line_no)}` : ""}${h.order_version === null ? "" : ` · نسخه ${toFaDigits(h.order_version)}`}`}>
+                  {h.order_no ? <bdi dir="ltr">{h.order_no}</bdi> : NOT_RECORDED}
+                  <small className="muted">{h.line_no ? ` · ردیف ${toFaDigits(h.line_no)}` : ""}{h.order_version === null ? "" : ` · نسخه ${toFaDigits(h.order_version)}`}</small>
+                </Field4>
+                <Field4 label="کد استایل مشتری">{ctx.customerStyleCode}</Field4>
+                <Field4 label="شماره قرارداد">{ctx.contractNo}</Field4>
                 <Field4 label="تاریخ تحویل درخواستی">{formatJalaliDate(h.requested_due_date)}</Field4>
+                <Field4 label="دسته‌بندی">{ctx.category}</Field4>
+                <Field4 label="نام محصول">{ctx.productName}</Field4>
+                <Field4 label="تعداد برش‌خورده">{UNKNOWN_FA}</Field4>
+                <Field4 label="بسته فنی / BOM / OPC" title={`${h.package_no} · ${h.bom_no} R${String(h.bom_revision_no)} · ${h.opc_no} R${String(h.opc_revision_no)}`}>
+                  <a href={`#/engineering/packages/${h.technical_package_id}`}><bdi dir="ltr">{h.package_no}</bdi></a>
+                  {" · "}
+                  <a href={`#/engineering/bom/${h.bom_revision_id}`} data-testid="sheet-bom-link"><bdi dir="ltr">{h.bom_no} R{h.bom_revision_no}</bdi></a>
+                  {" · "}
+                  <a href={`#/engineering/opc/${h.opc_revision_id}`}><bdi dir="ltr">{h.opc_no} R{h.opc_revision_no}</bdi></a>
+                </Field4>
               </div>
             </section>
             <section className="panel p3panel" aria-labelledby="sheet-review-title" data-fid="review-card" data-testid="sheet-review">
@@ -287,7 +301,10 @@ function SheetBody({ s, tab }: { s: ProductionSheet | SheetPreview; tab: string 
                 {issued ? <StatusChip {...toneLabel(SHEET_STATUS, issued.status)} testId="sheet-status" /> : <span className="p3tag">پیش‌نمایش (صادر نشده)</span>}
               </div>
               <div className="p4fields p4fields--3">
-                <Field4 label="نسخه برگه">{issued ? <span title={`صدور ${formatJalaliDateTime(issued.issued_at)}`}>{toFaDigits(issued.sheet_revision)}</span> : "—"}</Field4>
+                <Field4 label="نسخه برگه">
+                  {issued ? <span title={`صدور ${formatJalaliDateTime(issued.issued_at)}`}>{toFaDigits(issued.sheet_revision)}</span> : "—"}
+                  <small className="muted" title="نسخه تصویر سریال (Snapshot) که برگه از آن ساخته شد"> · تصویر سریال {toFaDigits(h.serial_snapshot_version)}</small>
+                </Field4>
                 <Field4 label="ردیف‌های متریال">{toFaDigits(s.material_rows.length)}</Field4>
                 <Field4 label="وضعیت داده">{issued ? (issued.content_verified ? <span data-testid="sheet-verified" title={`SHA-256 ${s.content_sha256 ?? ""}`}>هش محتوا معتبر است</span> : <span className="p3bad" data-testid="sheet-verified" title={`SHA-256 ${s.content_sha256 ?? ""}`}>هش محتوا نمی‌خواند</span>) : "—"}</Field4>
               </div>
@@ -337,7 +354,7 @@ function SheetBody({ s, tab }: { s: ProductionSheet | SheetPreview; tab: string 
         </TabPanel>
       ) : tab === "cut" ? (
         <TabPanel id="cut">
-          <PrintHead h={h} title="لیست قطعات برش — listGH" issued={issued} />
+          <PrintHead h={h} title="لیست قطعات برش — listGH" issued={issued} ctx={ctx} cut />
           <div className="p4sectionbar" data-fid="cut-head">
             <h2>ردیف‌های قطعات و عملیات برش</h2>
           </div>

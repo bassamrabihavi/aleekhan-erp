@@ -344,6 +344,14 @@
   gap: 6px;
   align-items: center;
 }
+/* the die-list toolbar (07_08 .table-toolbar): search across the row, then the filter and the submit button */
+.p3filters--bar {
+  margin-block-end: 10px;
+}
+.p3filters--bar .input:first-of-type {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .p3filters .input {
   min-height: 34px;
   padding-block: 3px;
@@ -352,6 +360,9 @@
 
 /* ------------------------------------------------------------------ tables (centred, G-1) */
 .p3tablewrap {
+  /* the containing block of the absolutely positioned helpers inside the table (sr-only texts): without it they
+     escaped the scroller and widened the whole page on phones (page 08 at 390 / 768, DEC-061 rework) */
+  position: relative;
   overflow-x: auto;
   scrollbar-width: thin;
   max-width: 100%;
@@ -1437,9 +1448,34 @@
     grid-column: 2;
     grid-row: 2;
   }
+  /* DEC-061 rework (2026-12-18), the phone sheets of 09_10 / 11_12: page 10 puts its secondary action at the end
+     side and the primary one below it at the start side; page 12 puts three actions on one row and the primary one below,
+     across the whole row */
   .p3page--p10 .p3head__actions {
-    align-content: flex-end;
-    align-items: flex-end;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: end;
+  }
+  .p3page--p10 .p3head__actions > * {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .p3page--p10 .p3head__actions > .btn--primary {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .p3page--p12 .p3head__actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* page 10's phone KPI cards: title, value and note on the start side (the icon stays on the end side) */
+  .p3page--p10 .p3kpi {
+    align-items: flex-start;
+    justify-content: flex-start;
+    text-align: start;
+  }
+  .p3page--p12 .p3head__actions > .btn--primary {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
   /* KPI icon on the end side (the phone sheets of pages 9 and 10) */
   .p3page--p9 .p3kpi__icon,
@@ -1605,6 +1641,9 @@
   .p3page--p8 [data-fid="coding-steps"] li {
     margin-block: 0;
   }
+  .p3page--p8 [data-fid="coding-steps"] {
+    line-height: 1.35;
+  }
 }
 /* WCAG AA: the neutral chip text on its tint is 4.42:1 at the 11 px chip size of these pages; one step darker */
 .p3page .chip--neutral {
@@ -1615,5 +1654,24 @@
   .p3page--p11 .p3conflicts__scroll {
     max-height: max(150px, calc(29.4cqw - 92px));
     overflow: auto;
+  }
+}
+
+/* DEC-061 rework (2026-12-18): page 8's die list has the 07_08 toolbar row under its head, so its table scrolls inside
+   a box lower by that row (the list keeps the sheet's height) */
+@media (min-width: 601px) and (max-width: 900px) {
+  .p3page.p3page--p8 [data-fid="die-list"] .p3tablewrap {
+    max-height: max(150px, calc(56.4cqw - 142px));
+  }
+}
+@media (max-width: 600px) {
+  /* the selected die's name on one line (the full name is its title and the «شرح عالیخان» fact below) */
+  .p3page--p8 [data-fid="selected-die"] .p3hero__name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .p3page--p8 [data-fid="selected-die"] .p3hero > div {
+    min-width: 0;
   }
 }

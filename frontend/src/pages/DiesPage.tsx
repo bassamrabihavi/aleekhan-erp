@@ -734,34 +734,34 @@ function DieRegistry({ similar }: { similar: boolean }) {
           title="۱. فهرست و کدگذاری تیغه‌ها"
           titleId="p8-list"
           testId="die-list"
-          actions={
-            <form
-              className="p3filters"
-              role="search"
-              onSubmit={(e) => {
-                e.preventDefault();
-                cursor.reset();
-                setTerm(q.trim());
-              }}
-            >
-              <label className="sr-only" htmlFor="die-q">
-                جستجوی نام تیغه
-              </label>
-              <input id="die-q" ref={search} className="input" value={q} placeholder="نام یا شرح تیغه…" onChange={(e) => { setQ(e.target.value); }} data-testid="die-search" />
-              <label className="sr-only" htmlFor="die-has-code">
-                کد
-              </label>
-              <select id="die-has-code" className="input" value={hasCode} onChange={(e) => { cursor.reset(); setHasCode(e.target.value); }} data-testid="die-code-filter">
-                <option value="">همه</option>
-                <option value="true">دارای کد</option>
-                <option value="false">بدون کد</option>
-              </select>
-              <button type="submit" className="btn btn--outline btn--compact">
-                جستجو
-              </button>
-            </form>
-          }
+          actions={<HeadReserve die={selected} rule={c?.die_code_rule.active ?? null} />}
         >
+          {/* 07_08: the search / filter toolbar sits under the panel head; the head carries «+ درخواست کد جدید» */}
+          <form
+            className="p3filters p3filters--bar"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              cursor.reset();
+              setTerm(q.trim());
+            }}
+          >
+            <label className="sr-only" htmlFor="die-q">
+              جستجوی نام تیغه
+            </label>
+            <input id="die-q" ref={search} className="input" value={q} placeholder="نام یا شرح تیغه…" onChange={(e) => { setQ(e.target.value); }} data-testid="die-search" />
+            <label className="sr-only" htmlFor="die-has-code">
+              کد
+            </label>
+            <select id="die-has-code" className="input" value={hasCode} onChange={(e) => { cursor.reset(); setHasCode(e.target.value); }} data-testid="die-code-filter">
+              <option value="">همه</option>
+              <option value="true">دارای کد</option>
+              <option value="false">بدون کد</option>
+            </select>
+            <button type="submit" className="btn btn--outline btn--compact">
+              جستجو
+            </button>
+          </form>
           <DataView query={dies} loading="در حال دریافت تیغه‌ها…" errorTitle="فهرست تیغه‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: term ? "تیغه‌ای با این نام پیدا نشد." : "بانک تیغه هنوز خالی است.", hint: "تیغه‌ها از بررسی موارد DXF (صفحه ۷) یا ورود فایل پیگیری می‌آیند." }}>
             {(d) => (
               <TableWrap>
@@ -897,6 +897,45 @@ export function ReserveButton({ die, rule }: { die: Die; rule: boolean | null })
   );
 }
 
+/** Panel-head action of the die list (07_08 «+ درخواست کد جدید»): reserves the 14-digit code of the SELECTED die,
+ * with the same rules as the row action (engineering_approver, active code rule, a die without a live code). */
+function HeadReserve({ die, rule }: { die: Die | null; rule: boolean | null }) {
+  const { can } = useAuth();
+  const action = useAction();
+  const [warnings, setWarnings] = useState<DieCodeWarning[]>([]);
+  const label = "درخواست کد جدید";
+  const reason = !die
+    ? "تیغه‌ای انتخاب نشده است."
+    : die.code_status !== "NONE"
+      ? `تیغه انتخاب‌شده کد دارد (${CODE_STATUS3[die.code_status]?.label ?? die.code_status}).`
+      : !can(PERM3.codeIssue)
+        ? "رزرو کد تیغه فقط با نقش engineering_approver است."
+        : rule === false
+          ? "قاعده کد تیغه هنوز فعال نیست (DEC-008)."
+          : null;
+  if (reason || !die) return <DisabledAction label={label} reason={reason ?? ""} primary icon="plus" testId="die-reserve-head" />;
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn--primary btn--compact"
+        disabled={action.pending}
+        onClick={() =>
+          void action.run((key) => send3(`/engineering/dies/${die.die_id}/die-codes`, g3.dieCodeIssue, {}, key), [K3.dies, K3.codes, K3.dxf]).then((r) => {
+            if (r) setWarnings(r.data.warnings);
+          })
+        }
+        data-testid="die-reserve-head"
+      >
+        <Icon name="plus" size={16} />
+        {label}
+      </button>
+      <ActionError error={action.error} />
+      <CodeWarnings warnings={warnings} />
+    </>
+  );
+}
+
 export function CodeWarnings({ warnings }: { warnings: DieCodeWarning[] }) {
   if (warnings.length === 0) return null;
   return (
@@ -925,7 +964,7 @@ function SelectedDie({ die }: { die: Die | null }) {
               <Icon name="scissors" size={20} />
             </span>
             <div>
-              <p className="p3hero__name" data-testid="selected-die-name">{die.die_name}</p>
+              <p className="p3hero__name" title={die.die_name} data-testid="selected-die-name">{die.die_name}</p>
               <p className="p3hero__code">
                 <DieCode14 code={die.die_code} status={die.code_status} />
               </p>

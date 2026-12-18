@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { CLOSED, g4, get4, K4, NO_APPROVED_STANDARD, PERM4, read4, send4, type OpcOperation, type OpcRevision, type OpcValidation, type ResourceClass } from "../api/phase04";
+import { g, get, PERM } from "../api/phase02";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView } from "../components/DataView";
@@ -50,12 +51,16 @@ function OpcView({ revisionId }: { revisionId: string | null }) {
   const action = useAction();
   const [status, setStatus] = useState("");
   const [term, setTerm] = useState("");
+  // MOCK_UI_BINDING §9.4 filter «شناسه محصول / سریال»: an OPC belongs to a style revision; the picked serial gives its
+  // style revision and the OPC list is filtered by it (listOpcRevisions?style_revision_id=)
+  const [serialSel, setSerialSel] = useState("");
+  const [srFilter, setSrFilter] = useState("");
   const [dialog, setDialog] = useState<OpcDialog>(null);
   const [depFor, setDepFor] = useState<OpcOperation | null>(null);
   const [resFor, setResFor] = useState<OpcOperation | null>(null);
   const newest = useQuery({
-    queryKey: [...K4.opc, "newest", status],
-    queryFn: async ({ signal }) => (await get4("/engineering/opc", g4.opcRevPage, { status: status || undefined, page_size: 1 }, signal)).data,
+    queryKey: [...K4.opc, "newest", status, srFilter],
+    queryFn: async ({ signal }) => (await get4("/engineering/opc", g4.opcRevPage, { status: status || undefined, style_revision_id: srFilter || undefined, page_size: 1 }, signal)).data,
   });
   const selId = revisionId ?? newest.data?.items[0]?.opc_revision_id ?? null;
   const one = useQuery({
@@ -130,17 +135,25 @@ function OpcView({ revisionId }: { revisionId: string | null }) {
       }
       filters={
         <>
+          <SerialFilter
+            value={serialSel}
+            onChange={(serialId, styleRevisionId) => {
+              setSerialSel(serialId);
+              setSrFilter(styleRevisionId);
+              if (revisionId) navigate("/engineering/opc");
+            }}
+          />
           <SearchPicker
             label="OPC (شماره / نسخه)"
             testId="opc-select"
             value={selId ?? ""}
             onChange={(id) => { if (id) navigate(`/engineering/opc/${id}`); }}
-            queryKey={[...K4.opc, "pick", status]}
+            queryKey={[...K4.opc, "pick", status, srFilter]}
             emptyLabel={null}
             searchable={false}
             current={r ? opcOption(r) : null}
             fetchPage={async (_q, cursor, signal) => {
-              const d = (await get4("/engineering/opc", g4.opcRevPage, { status: status || undefined, cursor, page_size: PICK_PAGE }, signal)).data;
+              const d = (await get4("/engineering/opc", g4.opcRevPage, { status: status || undefined, style_revision_id: srFilter || undefined, cursor, page_size: PICK_PAGE }, signal)).data;
               return { options: d.items.map(opcOption), next: d.page.next_cursor };
             }}
           />
@@ -233,6 +246,29 @@ function OpcView({ revisionId }: { revisionId: string | null }) {
   );
 }
 
+/** «شناسه محصول / سریال»: a serial (searched by its number) whose style revision filters the OPC list. */
+function SerialFilter({ value, onChange }: { value: string; onChange: (serialId: string, styleRevisionId: string) => void }) {
+  const { can } = useAuth();
+  const [revOf] = useState(() => new Map<string, string>());
+  if (!can(PERM.serialRead)) return null;
+  return (
+    <SearchPicker
+      label="شناسه محصول / سریال"
+      testId="opc-serial"
+      value={value}
+      onChange={(id) => { onChange(id, id ? (revOf.get(id) ?? "") : ""); }}
+      queryKey={["p2", "serials", "for-p16"]}
+      emptyLabel="— همه —"
+      placeholder="شماره سریال…"
+      fetchPage={async (q, cursor, signal) => {
+        const d = (await get("/identity/serials", g.serialPage, { q: q || undefined, cursor, page_size: PICK_PAGE }, signal)).data;
+        for (const x of d.items) revOf.set(x.serial_id, x.style_revision_id);
+        return { options: d.items.map((x) => ({ id: x.serial_id, label: `${x.serial_number}${x.product_code ? ` · ${x.product_code}` : ""}` })), next: d.page.next_cursor };
+      }}
+    />
+  );
+}
+
 function opcOption(r: OpcRevision): PickOption {
   return { id: r.opc_revision_id, label: `${r.opc_no} · نسخه ${toFaDigits(r.revision_no)} · ${REVISION4[r.status]?.label ?? r.status}` };
 }
@@ -293,6 +329,7 @@ function OpsTable({ ops, all, classes, editable, version, onDep, onRes, canPlan 
               <th scope="col">منبع موردنیاز</th>
               <th scope="col">پیش‌نیاز</th>
               <th scope="col">زمان (منتشرشده)</th>
+              <th scope="col">وضعیت زمان</th>
               <th scope="col">عملیات</th>
             </tr>
           </thead>
@@ -337,6 +374,10 @@ function OpsTable({ ops, all, classes, editable, version, onDep, onRes, canPlan 
                   )}
                 </td>
                 <td><Durations value={o.standard} compact testId="opc-op-std" /></td>
+                <td>
+                  {/* MOCK_UI_BINDING §9.4 «وضعیت» = the state of the operation's time standard (operations have no own state) */}
+                  {o.standard === NO_APPROVED_STANDARD ? <StatusChip tone="warning" label="بدون استاندارد منتشرشده" testId="opc-op-state" /> : <StatusChip tone="success" label="استاندارد منتشرشده" testId="opc-op-state" />}
+                </td>
                 <td>
                   <span className="p4rowactions">
                     {editable ? (

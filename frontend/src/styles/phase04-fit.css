@@ -387,6 +387,17 @@
     margin-block-start: 0px;
   }
 }
+/* DEC-061 rework (2026-12-18): page 16 has four filters (the bound «شناسه محصول / سریال» added): on tablets and
+   phones two per row, so the filter block keeps the template height */
+@media (max-width: 900px) {
+  .p3page--p16 [data-fid="filters"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    column-gap: 10px;
+    row-gap: 8px;
+  }
+}
 @media (min-width: 901px) {
   .p3page--p16 .p3head__intro {
     width: 19.6cqw;
@@ -421,5 +432,12 @@
   }
   .p3page--p15 .p4treewrap {
     max-height: 120px;
+  }
+  /* DEC-061 rework (2026-12-18): the visual's fact cards keep one line per value (full text in the DOM) */
+  .p3page--p16 .p3cards .p3card strong {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }

@@ -485,7 +485,12 @@
   font-size: 11px;
 }
 .p4field__val {
+  display: block;
   font-weight: var(--font-weight-bold);
+  /* one line like the 05_06 field cells; the full value stays in the DOM and in the title of the field */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .p4callout {
   margin: 13px 0 0;
@@ -635,8 +640,9 @@
   }
 }
 @media (max-width: 600px) {
+  /* the table becomes cards; the frame of the table region stays (a framed panel, as on the wider widths) */
   .p4sheet__table {
-    border: 0;
+    padding-inline: 8px;
     background: transparent;
     overflow: visible;
   }
@@ -686,6 +692,10 @@
   }
   .p4print {
     min-height: 300px;
+  }
+  /* the listGH print head of 05_06 is lower than the Prd.Form one on phones (shorter header values) */
+  .p4print--cut {
+    min-height: 288px;
   }
   .p4sheet__grid > [data-fid="order-card"] {
     min-height: 334px;
