@@ -455,3 +455,7 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 - Employer (chat 09:46 UTC): «Gate فاز ۴ پذیرفته است — نه، حتماً به بالاتر از ۹۵ درصد برسد».
 - PHASE_04 Gate ACCEPTED (status.py gate).
 - Proposed DEC-061 exceptions UIP-005 (87.7%), UIP-008..013 are **rejected**: every page/width must reach >= 95%. Fidelity rework is now required follow-up work before further UI phases close.
+
+## 2026-12-18 — PR 3 merge (PROVISIONAL, DEC-068 default)
+- Card «PR 3 در main ادغام شود؟» asked 15:32 UTC, recommendation «بله، ادغام کن»; no answer after 2 h.
+- Applied as PROVISIONAL (DEC-068 default) at 22:52 UTC: PR 3 (fidelity rework, 72/72 cells >= 95 %, review R2 PASS, CI green) merged into main. Reversible by a revert commit; a later employer answer wins.
