@@ -536,7 +536,9 @@ function PackagesView({ packageId }: { packageId: string | null }) {
     queryFn: ({ signal }) => get3(`/engineering/technical-packages/${selId ?? ""}`, g3.pkg, undefined, signal),
   });
   const p: TechnicalPackage | null = one.data?.data ?? null;
-  const version = one.data?.version ?? p?.row_version ?? 0;
+  // If-Match is the loaded row version; no fallback (04.8): every write is disabled until it is known
+  const version: number | null = one.data?.version ?? p?.row_version ?? null;
+  const ready = version !== null;
   const base = p ? `/engineering/technical-packages/${p.technical_package_id}` : "";
   const inv = [K3.packages];
   const items = (p?.items ?? []).filter((i) => !term.trim() || (ITEM_KIND[i.item_kind] ?? i.item_kind).includes(term.trim()));
@@ -570,7 +572,7 @@ function PackagesView({ packageId }: { packageId: string | null }) {
           <IconKpi icon="check" label="اجزای تأییدشده" value={p ? toFaDigits(referenced.length) : countText(undefined, one.isError)} note="نسخه‌های ارجاع‌شده در بسته" tone="good" testId="kpi-pkg-items" />
           <IconKpi icon="alertCircle" label="کنترل سازگاری" value={check ? (check.ready ? "سازگار" : `${toFaDigits(check.problems.length)} مشکل`) : "اجرا نشده"} note="نتیجه آخرین بررسی همین صفحه" tone={check ? (check.ready ? "good" : "critical") : undefined} testId="kpi-pkg-check" />
           <IconKpi icon="clipboard" label="پیش‌نویس بسته" value={p ? <bdi dir="ltr">{p.package_no}</bdi> : "—"} note={p ? (PACKAGE_STATUS[p.status]?.label ?? p.status) : "بسته‌ای نیست"} testId="kpi-pkg-no" />
-          <IconKpi icon="layers" label="BOM / OPC آزادشده" value={p?.released_bom_revision_id ? "ثابت شده" : "—"} note={p?.status === "RELEASED" || p?.status === "SUPERSEDED" ? "نسخه‌های ثابت‌شده هنگام آزادسازی" : "پیش از آزادسازی"} tone={p?.released_bom_revision_id ? "good" : undefined} testId="kpi-pkg-pinned" />
+          <IconKpi icon="serial" label="سریال هدف" value={<span className="kpi__value--later">{LATER_TEXT}</span>} note="اتصال بسته به سریال در این صفحه نیست" tone="later" testId="kpi-pkg-serial" />
         </Kpis>
       }
       filters={
@@ -596,9 +598,8 @@ function PackagesView({ packageId }: { packageId: string | null }) {
       gate={
         <Gate
           items={[
-            { label: "BOM تأییدشده همین استایل: همه ردیف‌ها شناخته‌شده، مقدار معلوم و پرت از منبع تأییدشده.", ok: null },
-            { label: "OPC تأییدشده همین استایل، بدون حلقه وابستگی.", ok: null },
-            { label: "زمان فقط از استاندارد منتشرشده؛ عملیات بدون استاندارد «استاندارد منتشرشده ندارد» می‌ماند.", ok: null },
+            { label: "BOM و OPC تأییدشده همین استایل (DEC-075).", ok: null },
+            { label: "زمان فقط از استاندارد منتشرشده.", ok: null },
             { label: "Release Package بعد از آزادسازی تغییرناپذیر است.", ok: p ? p.status === "RELEASED" || p.status === "SUPERSEDED" : null },
           ]}
           note={releaseNote(p)}
@@ -622,8 +623,7 @@ function PackagesView({ packageId }: { packageId: string | null }) {
             items={[
               { label: "محصول / استایل", value: p ? "نسخه استایل متصل" : "—" },
               { label: "بسته فنی", value: p ? <bdi dir="ltr">{p.package_no}</bdi> : "—" },
-              { label: "BOM آزادشده", value: <PinnedRevision kind="bom" id={p?.released_bom_revision_id ?? null} /> },
-              { label: "OPC آزادشده", value: <PinnedRevision kind="opc" id={p?.released_opc_revision_id ?? null} /> },
+              { label: "سریال هدف", value: <span className="muted">{LATER_TEXT}</span> },
               { label: "گرید موردنیاز", value: <span className="muted">{LATER_TEXT}</span> },
               { label: "وضعیت", value: p ? <StatusChip {...toneLabel(PACKAGE_STATUS, p.status)} testId="pkg-status" /> : "—" },
               { label: "تأیید نهایی", value: p?.decided_at ? formatJalaliDateTime(p.decided_at) : "—" },
@@ -638,12 +638,12 @@ function PackagesView({ packageId }: { packageId: string | null }) {
           actions={
             p ? (
               <>
-                {p.status === "DRAFT" && can(PERM3.packageManage) ? <button type="button" className="btn btn--outline btn--compact" onClick={() => { setDialog("item"); }} data-testid="pkg-add-item"><Icon name="plus" size={16} />افزودن نسخه</button> : null}
-                {p.status === "DRAFT" && can(PERM3.packageManage) ? <button type="button" className="btn btn--primary btn--compact" disabled={action.pending} onClick={() => void action.run((key) => send3(`${base}/submit`, g3.pkg, {}, key, version), inv)} data-testid="pkg-submit">ارسال برای تأیید</button> : null}
+                {p.status === "DRAFT" && can(PERM3.packageManage) ? <button type="button" className="btn btn--outline btn--compact" disabled={!ready} onClick={() => { setDialog("item"); }} data-testid="pkg-add-item"><Icon name="plus" size={16} />افزودن نسخه</button> : null}
+                {p.status === "DRAFT" && can(PERM3.packageManage) ? <button type="button" className="btn btn--primary btn--compact" disabled={action.pending || !ready} onClick={() => void action.run((key) => send3(`${base}/submit`, g3.pkg, {}, key, version), inv)} data-testid="pkg-submit">ارسال برای تأیید</button> : null}
                 {p.status === "UNDER_REVIEW" && can(PERM3.packageApprove) && p.created_by !== me?.user.user_id ? (
                   <>
-                    <button type="button" className="btn btn--primary btn--compact" onClick={() => void action.run((key) => send3(`${base}/approve`, g3.pkg, {}, key, version), inv)} data-testid="pkg-approve">تأیید بسته</button>
-                    <button type="button" className="btn btn--danger-outline btn--compact" onClick={() => { setDialog("reject"); }}>رد</button>
+                    <button type="button" className="btn btn--primary btn--compact" disabled={action.pending || !ready} onClick={() => void action.run((key) => send3(`${base}/approve`, g3.pkg, {}, key, version), inv)} data-testid="pkg-approve">تأیید بسته</button>
+                    <button type="button" className="btn btn--danger-outline btn--compact" disabled={!ready} onClick={() => { setDialog("reject"); }}>رد</button>
                   </>
                 ) : null}
                 {can(PERM3.packageManage) ? <button type="button" className="btn btn--outline btn--compact" onClick={() => { setDialog("new"); }} data-testid="pkg-new">بسته جدید</button> : null}
@@ -698,18 +698,18 @@ function PackagesView({ packageId }: { packageId: string | null }) {
       tasks={<Tasks items={[...(check && !check.ready ? [`کنترل سازگاری ${toFaDigits(check.problems.length)} مشکل دارد.`] : []), "همه Revisionها باید با هم سازگار باشند.", "بسته آزادشده قابل ویرایش نیست."]} />}
       process={<Process steps={["انتخاب Revision", "کنترل", "تأیید", "Release"]} current={p && (p.status === "RELEASED" || p.status === "SUPERSEDED") ? 5 : step} />}
     >
-      {dialog === "item" && p ? <AddItem base={base} version={version} onClose={() => { setDialog(null); setCheck(null); }} /> : null}
+      {dialog === "item" && p && version !== null ? <AddItem base={base} version={version} onClose={() => { setDialog(null); setCheck(null); }} /> : null}
       {dialog === "new" ? <NewPackage onClose={() => { setDialog(null); }} /> : null}
-      {dialog === "reject" && p ? <ReasonDialog title="رد بسته فنی" submitLabel="رد" danger action={action} onClose={() => { setDialog(null); }} onSubmit={async (reason) => !!(await action.run((key) => send3(`${base}/reject`, g3.pkg, { reason }, key, version), inv))} /> : null}
+      {dialog === "reject" && p && version !== null ? <ReasonDialog title="رد بسته فنی" submitLabel="رد" danger action={action} onClose={() => { setDialog(null); }} onSubmit={async (reason) => !!(await action.run((key) => send3(`${base}/reject`, g3.pkg, { reason }, key, version), inv))} /> : null}
     </Shell>
   );
 }
 
-function RemoveItem({ base, itemId, version }: { base: string; itemId: string; version: number }) {
+function RemoveItem({ base, itemId, version }: { base: string; itemId: string; version: number | null }) {
   const action = useAction();
   return (
     <>
-      <button type="button" className="btn btn--danger-outline btn--small" disabled={action.pending} onClick={() => void action.run((key) => send3(`${base}/items/${itemId}/remove`, g3.pkg, {}, key, version), [K3.packages])} data-testid="pkg-remove">حذف از بسته</button>
+      <button type="button" className="btn btn--danger-outline btn--small" disabled={action.pending || version === null} onClick={() => void action.run((key) => send3(`${base}/items/${itemId}/remove`, g3.pkg, {}, key, version), [K3.packages])} data-testid="pkg-remove">حذف از بسته</button>
       <ActionError error={action.error} />
     </>
   );
@@ -787,11 +787,13 @@ function releaseNote(p: TechnicalPackage | null): string {
 
 /** Release button: real for an APPROVED package and an engineering approver who did not make it; otherwise disabled
  * with the reason. A refused release (RELEASE_HAS_PROBLEMS) lists the server's reasons. */
-function ReleaseAction({ p, version }: { p: TechnicalPackage | null; version: number }) {
+function ReleaseAction({ p, version }: { p: TechnicalPackage | null; version: number | null }) {
   const { can, me } = useAuth();
   const action = useAction();
   if (!p) return <div className="actions"><DisabledAction label="Release" reason="بسته‌ای انتخاب نشده است." primary testId="pkg-release" /></div>;
-  const reason = p.release_lock.locked
+  const reason = version === null
+    ? "نسخه بسته هنوز دریافت نشده است."
+    : p.release_lock.locked
     ? `${p.release_lock.message_fa} · ${p.release_lock.decision_id}`
     : p.status === "RELEASED"
       ? "این بسته آزاد شده است."

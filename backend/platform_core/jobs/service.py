@@ -15,8 +15,10 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Callable
+from datetime import datetime
 from typing import Final
 
 from django.db import IntegrityError, transaction
@@ -32,7 +34,7 @@ from platform_core.engine.errors import (
     ValidationFailed,
 )
 from platform_core.engine.state import StateMachine
-from platform_core.engine.uow import UnitOfWork, unit_of_work
+from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work, unit_of_work_or_nothing
 from platform_core.schema_common import ERROR_CODE_PATTERN
 
 from .models import JobDefinition, JobRun, JobState
@@ -155,8 +157,6 @@ def checkpoint(run_id: uuid.UUID, *, progress: int | None = None) -> bool:
 
 
 def finish(run_id: uuid.UUID, *, ok: bool, error_code: str = "") -> JobRun:
-    import re
-
     if not ok and not re.fullmatch(ERROR_CODE_PATTERN, error_code):
         raise ValidationFailed(errors=[FieldError("error_code", "INVALID")])
     with unit_of_work(_system()) as uow:
@@ -172,6 +172,52 @@ def finish(run_id: uuid.UUID, *, ok: bool, error_code: str = "") -> JobRun:
             progress=100 if ok and run.progress is not None else run.progress,
         )
     return run
+
+
+def finish_if_open(run_id: uuid.UUID, *, ok: bool, error_code: str = "") -> JobRun | None:
+    """:func:`finish`, but a run that is already final (closed by a sweep, cancelled) is left as it is and
+    ``None`` is returned instead of a state-machine error (04.8 / REV-0471). Inside an enclosing unit of work
+    the finish commits or rolls back with it."""
+    if not ok and not re.fullmatch(ERROR_CODE_PATTERN, error_code):
+        raise ValidationFailed(errors=[FieldError("error_code", "INVALID")])
+    done: JobRun | None = None
+    with unit_of_work_or_nothing(_system()) as uow:
+        run = _lock(run_id)
+        if run.state not in (J.RUNNING, J.CANCEL_REQUESTED):
+            raise NothingToDo()
+        too_late = run.state == J.CANCEL_REQUESTED
+        _set(
+            uow,
+            run,
+            J.SUCCEEDED if ok else J.FAILED,
+            "finish",
+            error_code="" if ok else error_code,
+            cancel_too_late=too_late,
+            progress=100 if ok and run.progress is not None else run.progress,
+        )
+        done = run
+    return done
+
+
+def finish_stale(run_id: uuid.UUID, *, started_before: datetime, error_code: str) -> bool:
+    """Close one RUNNING run FAILED ``error_code`` if it is *still* RUNNING and started before
+    ``started_before`` - re-checked under the row lock; a row locked by its own (late) finisher is skipped
+    (``SKIP LOCKED``). Two concurrent sweeps close it once; returns whether this call closed it (REV-0471)."""
+    if not re.fullmatch(ERROR_CODE_PATTERN, error_code):
+        raise ValidationFailed(errors=[FieldError("error_code", "INVALID")])
+    closed = False
+    with unit_of_work_or_nothing(_system()) as uow:
+        run = (
+            JobRun.objects.select_for_update(of=("self",), skip_locked=True)
+            .select_related("job_type")
+            .filter(pk=run_id, state=J.RUNNING, started_at__lt=started_before)
+            .first()
+        )
+        if run is None:
+            raise NothingToDo()
+        _set(uow, run, J.FAILED, "finish", error_code=error_code, cancel_too_late=False)
+        closed = True
+    return closed
 
 
 def request_cancel(
