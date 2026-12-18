@@ -18,7 +18,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { answerStepUp, expectNoAxeViolations, SYN_LABEL } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
-import { seedPhase04, shots4, type Seed4, type Who4 } from "./phase04-helpers";
+import { addContractRefAfterIssue, seedPhase04, shots4, type Seed4, type Who4 } from "./phase04-helpers";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(300_000);
@@ -45,10 +45,12 @@ async function go(page: Page, hash: string, testId: string): Promise<void> {
 
 const hashOf = (url: string) => `/${url.split("#/")[1] ?? ""}`;
 
-/** A datetime-local value (seconds) `minutesAgo` minutes before now, in the browser's zone (Asia/Tehran context). */
-function localAgo(minutesAgo: number): string {
-  const d = new Date(Date.now() - minutesAgo * 60_000 + 3.5 * 3_600_000); // Asia/Tehran = UTC+03:30 (no DST)
-  return d.toISOString().slice(0, 19);
+/** A datetime-local value `minutesAgo` minutes before now, in the browser's zone (Asia/Tehran context), to the
+ * minute. REV-0809: with seconds, a value at :00 was normalised by Chromium to `HH:mm` and `fill` failed with
+ * "Malformed value" (~1/60); `YYYY-MM-DDTHH:mm` is the canonical form at every time. */
+function localAgo(minutesAgo: number, now = Date.now()): string {
+  const d = new Date(now - minutesAgo * 60_000 + 3.5 * 3_600_000); // Asia/Tehran = UTC+03:30 (no DST)
+  return d.toISOString().slice(0, 16);
 }
 
 async function pickStyle(dlg: ReturnType<Page["getByTestId"]>): Promise<void> {
@@ -364,7 +366,47 @@ test("release (page 17, DEC-075) by an approver who is not the maker; production
   await expect(q.getByTestId("sheet-status")).toContainText("صادرشده");
   await expect(q.getByTestId("sheet-verified")).toContainText("معتبر");
   await expect(q.getByTestId("sheet-mat-row")).toHaveCount(1);
+  // REV-0805: the issued sheet is a snapshot. A live change after issue (a new contract-number reference of the order)
+  // shows only in the «مقدار فعلی» group, never under «از تصویر سریال»; the head's brand / order date come from the
+  // snapshot's order version and the representative is marked as current data
+  const contractNo = addContractRefAfterIssue(seed.release_serial_id, RUN);
+  await q.reload();
+  await expect(q.getByTestId("sheet-order-live")).toContainText(contractNo, { timeout: 15_000 });
+  await expect(q.getByTestId("sheet-order-snapshot")).not.toContainText(contractNo);
+  await expect(q.getByTestId("sheet-order-snapshot")).not.toContainText("شماره قرارداد");
+  await expect(q.getByTestId("sheet-order-live-head")).toContainText("خارج از تصویر سریال و هش");
+  await expect(q.getByTestId("sheet-order-live").getByTestId("sheet-live")).toHaveCount(5);
+  await expect(q.getByTestId("sheet-order-snapshot-head")).toContainText("از تصویر سریال");
+  await expect(q.getByTestId("sheet-head-order-date")).toContainText(/۱۴۰۸|1408/); // ORDER_DATE of the synthetic order version
+  await expect(q.getByTestId("sheet-head-order-date").getByTestId("sheet-live")).toHaveCount(0);
+  const rep = q.getByTestId("sheet-head-rep");
+  await expect(rep.getByTestId("sheet-live")).toContainText("فعلی");
+  await expect(rep.getByTestId("sheet-live")).toHaveAttribute("title", /مقدار فعلی/);
+  await expect(rep).toContainText(/نماینده ساختگی|پنهان/); // the live name (or the server mask for viewers)
+  await expect(q.getByTestId("sheet-head-source")).toContainText("از نسخه");
+  await expect(q.getByTestId("sheet-verified")).toContainText("معتبر");
   await expectNoAxeViolations(q);
+  // REV-0807: on a phone every sheet value is readable in full: it fits, or it has its full text as title and a
+  // «نمایش کامل» button that opens it in place (the opened value is not clipped)
+  // (after the axe check: the viewport switch must not overlap it)
+  await q.setViewportSize({ width: 390, height: 844 });
+  await expect(rep).toBeVisible();
+  const valueStates = () =>
+    q.locator(".p4val").evaluateAll((els) =>
+      els.map((e) => ({ text: e.textContent, cut: e.scrollWidth > e.clientWidth + 1, title: !!e.getAttribute("title"), more: !!e.parentElement?.querySelector('[data-testid="sheet-val-more"]') })),
+    );
+  await expect.poll(async () => (await valueStates()).filter((v) => v.cut && (!v.title || !v.more))).toEqual([]);
+  const more = q.getByTestId("sheet-val-more");
+  expect(await more.count()).toBeGreaterThan(0);
+  const opened = more.first();
+  await opened.click();
+  await expect(opened).toHaveAttribute("aria-expanded", "true");
+  const openVal = q.locator(".p4val--open").first();
+  await expect(openVal).toBeVisible();
+  expect(await openVal.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && getComputedStyle(e).whiteSpace !== "nowrap")).toBe(true);
+  await opened.click();
+  await expect(opened).toHaveAttribute("aria-expanded", "false");
+  await q.setViewportSize({ width: 1440, height: 900 });
   await shots4(q, "page05-prd-form", async () => {
     await expect(q.getByTestId("sheet-materials")).toBeVisible();
   });

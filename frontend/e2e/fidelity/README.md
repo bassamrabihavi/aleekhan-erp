@@ -148,7 +148,8 @@ with these differences (`source_note` of each spec says this):
 die-list / selected-die tables are wider than the screen, so their extracted boxes started left of the content area
 (x < 0, w > 1) and could never reach IoU 0.5. They are clamped to the content area: x' = max(0, x),
 w' = min(1, x + w) - x'. The structure crop of a rendered mockup region is its rectangle intersected with the
-viewport (`mockupCrops`); for every region inside the viewport this changes nothing.
+visible viewport (`mockupCrops`, `clampToView`; see "Structure", RTL crop fix); for every region inside the viewport this
+changes nothing.
 
 **Seed.** The fidelity seed adds synthetic PHASE_03 data through the 03.3 engine and the PHASE_03 builders: a generated
 three-shape DXF (ezdxf) registered and extracted, three dies plus one approved die with its revision, one fabrication
@@ -286,13 +287,30 @@ A blurred-grayscale structural similarity per region (`structure.ts`, no new dep
    concept PNG; a spec box is mapped into it with `HAND_FRAMES` (`config.ts`: desktop content x 20, y 90, width 1490,
    page width 1586; mobile content x 90, y 150, width 760, no viewport mapping). At 768 the hand-page shell regions
    have no image (their targets are not from the concept) and are left out of the structure mean.
-   **Horizontal overflow (fix of 2026-11-19).** Chromium captures a page that overflows sideways from the
-   document's left origin, while an RTL page starts scrolled to its right edge: the capture was offset by
-   `scrollWidth − clientWidth` against the measured rectangles (page-4 mockup at 768: 942 − 768 = 174 px, every
-   crop misregistered). Before measuring and capturing, the page is now scrolled to its left origin
-   (`originScrollLeft` in `structure.ts`), so screenshot and rectangles share one origin; fixed elements (side
-   menu) keep their viewport position. The same rule runs for every page and width; without overflow it does
-   nothing (pages 1, 2, 29, 33 and the built pages score exactly as before).
+   **Horizontal overflow (fix of 2026-11-19, superseded 2026-12-18).** Chromium captures a page that overflows
+   sideways from the document's left origin, while an RTL page starts scrolled to its right edge: the capture was
+   offset by `scrollWidth − clientWidth` against the measured rectangles (page-4 mockup at 768: 942 − 768 = 174 px,
+   every crop misregistered). The 2026-11-19 fix scrolled the page to its left origin before measuring; that aligned
+   the origins but moved the viewport to the far (left) end of the document, so every region of the visible (right)
+   part was measured as off-screen and had no crop.
+   **RTL crop fix (2026-12-18).** Found on page 6 at 390: the mockup's listGH table has an inline `min-width:1200px`,
+   the document is 1200 px wide in a 390 px viewport, and at the left origin all of its regions were outside the
+   capture (structure null for every region, the cell capped at about 90). Now (`tallShot` in `fidelity.spec.ts`,
+   `capturePlan` / `clampToView` in `structure.ts`, unit tests in `score.vitest.ts`):
+   - the page is measured and captured at its **start scroll position** (scrollX 0), the position at which the spec
+     boxes were extracted and at which the page is scored;
+   - if the document overflows sideways (`scrollWidth − clientWidth` ≥ 1 px after rounding), the **whole scroll
+     width** is captured (Playwright `fullPage` with a clip of scroll width × the tall viewport height, which uses the
+     document's left-origin coordinates) and every measured rectangle is translated into those coordinates:
+     screenshot x = page x − minScrollX, minScrollX = −(scrollWidth − clientWidth) in RTL, 0 in LTR;
+   - the clamp of a mockup region wider than the screen (page 8 tables) is the **visible viewport** in screenshot
+     coordinates (x = scrollX − minScrollX, width = the viewport width), no longer the document's left end;
+   - without overflow nothing changes: the plain viewport capture, translation 0, clamp window [0, width], i.e. the
+     same pixels and crops as before;
+   - the same code runs for the mockup and the built page, at every page and width (no per-page case). Every
+     full-width capture is logged in `run.log` as `fidelity capture: full width …`.
+   Pages whose mockup overflows (4 at 768, 6 at 390, 8 at 768 / 390) are now cropped from what the user sees; their
+   scores changed accordingly (`reports/phase-04/fidelity-rework/RESULT.md`, "Harness RTL crop fix").
 2. In a blank browser page each region crop is drawn (canvas) at 4 × a grid 64 wide (height from the **mockup** box
    aspect, 6..192), converted to grayscale; both crops use the mockup's grid.
 3. Area-average to the grid, Gaussian blur σ = 1.5 grid px (text becomes grey bands: text content does not matter,

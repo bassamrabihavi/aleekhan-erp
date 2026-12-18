@@ -446,13 +446,15 @@ function BottomNav({ route, canNewOrder, onMore }: { route: string; canNewOrder:
 
 /** Top bar variant of the PHASE_03 catalogue sheets: a = 07/08 (DXF, die bank), b = 09/10 (die file, supply),
  *  c = 11/12 (cliches), t = 13/14/17 (jig, skiving, technical package). */
-function p3ShellGroup(route: string): "a" | "b" | "c" | "t" | null {
+function p3ShellGroup(route: string): "a" | "b" | "c" | "t" | "s" | null {
   if (route.startsWith("/supply/")) return "b";
   if (!route.startsWith("/engineering/")) return null;
   const [section, id] = route.slice("/engineering/".length).split("/");
   if (section === "dies") return id ? "b" : "a";
   if (section === "dxf" || section === "similar") return "a";
   if (section === "cliches") return "c";
-  if (section === "jigs" || section === "skiving" || section === "packages") return "t";
+  // PHASE_04 (DEC-061 rework): BOM / OPC share the 13_20 bar; the production sheet has the 05_06 bar
+  if (section === "jigs" || section === "skiving" || section === "packages" || section === "bom" || section === "opc") return "t";
+  if (section === "production-sheets") return "s";
   return null;
 }

@@ -24,7 +24,18 @@ HEAD = """/* Region geometry of the PHASE_04 template pages 15 / 16 (04.8, DEC-0
 # Page 16's title block is narrower than page 17's (its hand spec: 0.189 of the content width at 1440 / 1180, i.e.
 # 19.6cqw by 17's ratio 27.8cqw / 0.268). The visuals of 15 / 16 are content-sized (the template's drawing box is fixed): the BOM tree scrolls inside a
 # shorter box, and the OPC parallel levels stay on one row (scrolling sideways on phones), so that the visual keeps the template height.
-TAIL = """@media (min-width: 901px) {
+TAIL = """/* DEC-061 rework (2026-12-18): page 16 has four filters (the bound «شناسه محصول / سریال» added): on tablets and
+   phones two per row, so the filter block keeps the template height */
+@media (max-width: 900px) {
+  .p3page--p16 [data-fid="filters"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    column-gap: 10px;
+    row-gap: 8px;
+  }
+}
+@media (min-width: 901px) {
   .p3page--p16 .p3head__intro {
     width: 19.6cqw;
   }
@@ -58,6 +69,13 @@ TAIL = """@media (min-width: 901px) {
   }
   .p3page--p15 .p4treewrap {
     max-height: 120px;
+  }
+  /* DEC-061 rework (2026-12-18): the visual's fact cards keep one line per value (full text in the DOM) */
+  .p3page--p16 .p3cards .p3card strong {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 """

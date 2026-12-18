@@ -497,3 +497,145 @@
     height: 33px;
   }
 }
+
+/* PHASE_04 production sheet (pages 5 / 6, 05_06_prd_listgh, DEC-061 rework 2026-12-18): the 05_06 top bar is 63 px
+   high at every width; 1440: user at the left edge, date chip next to it, search in the middle; 1180: user and date
+   chip in the middle of the bar; 768 / 390: user in the middle, no date chip (the mockup hides it). The elements keep
+   their function; only their place follows the approved sheet (shell--p3s, AppShell p3ShellGroup). */
+.shell--p3s .topbar {
+  height: 63px;
+}
+@media (min-width: 1201px) {
+  .shell--p3s .topsearch-wrap {
+    position: absolute;
+    left: 34.9vw;
+    top: 12px;
+    width: 33vw;
+    height: 37px;
+    margin: 0;
+  }
+  .shell--p3s .usermenu {
+    position: absolute;
+    left: 1.7vw;
+    top: 14px;
+    width: 26px;
+    height: 33px;
+    margin: 0;
+  }
+  .shell--p3s .topbar__date {
+    position: absolute;
+    left: 12.7vw;
+    top: 16px;
+    width: 7vw;
+    height: 29px;
+    margin: 0;
+  }
+  .shell--p3s .topbar__inbox {
+    position: absolute;
+    left: 4.6vw;
+    top: 15px;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+  }
+}
+@media (min-width: 901px) and (max-width: 1200px) {
+  .shell--p3s .topsearch-wrap {
+    position: absolute;
+    left: 2vw;
+    top: 13px;
+    width: 50vw;
+    height: 37px;
+    margin: 0;
+  }
+  .shell--p3s .usermenu {
+    position: absolute;
+    left: 55.9vw;
+    top: 14px;
+    width: 26px;
+    height: 33px;
+    margin: 0;
+  }
+  .shell--p3s .topbar__date {
+    position: absolute;
+    left: 69.5vw;
+    top: 17px;
+    width: 8.5vw;
+    height: 29px;
+    margin: 0;
+  }
+  .shell--p3s .topbar__inbox {
+    position: absolute;
+    left: calc(55.9vw + 36px);
+    top: 15px;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+  }
+  .shell--p3s .topbar__brand {
+    max-width: calc(100vw - 78vw - 90px);
+  }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .shell--p3s .topsearch-wrap {
+    position: absolute;
+    left: 2vw;
+    top: 13px;
+    width: 40vw;
+    height: 37px;
+    margin: 0;
+  }
+  .shell--p3s .usermenu {
+    position: absolute;
+    left: 71vw;
+    top: 15px;
+    width: 26px;
+    height: 33px;
+    margin: 0;
+  }
+  .shell--p3s .topbar__date {
+    display: none;
+  }
+  .shell--p3s .topbar__inbox {
+    position: absolute;
+    left: calc(71vw - 40px);
+    top: 16px;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+  }
+  .shell--p3s .topbar__brand {
+    max-width: calc(29vw - 110px);
+  }
+  .shell--p3s .topsearch {
+    height: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .shell--p3s .usermenu {
+    position: absolute;
+    left: 48vw;
+    top: 15px;
+    width: 26px;
+    height: 33px;
+  }
+  .shell--p3s .topbar__inbox {
+    position: absolute;
+    left: calc(48vw + 36px);
+    top: 16px;
+    width: 30px;
+    height: 30px;
+  }
+  .shell--nav.shell--p3s .topsearch-wrap {
+    position: absolute;
+    left: 12px;
+    top: 14px;
+    width: calc(48vw - 22px);
+  }
+  .shell--nav.shell--p3s .nav-toggle {
+    top: 14px;
+    right: 15px;
+    width: 31px;
+    height: 34px;
+  }
+}
