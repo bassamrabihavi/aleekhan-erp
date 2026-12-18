@@ -188,7 +188,7 @@ export function useSheetContext(serialId: string | null, orderId: string | null,
   return {
     orderVersion,
     brand,
-    brandNameLive: brandName !== null,
+    brandNameLive: brandName !== null && !brands.isError,
     orderDate: fromVersion(() => formatJalaliDate(str(image?.order_date))),
     representative: fromVersion(() => {
       if (!hadRepresentative) return NOT_RECORDED;
