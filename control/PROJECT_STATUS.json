@@ -506,11 +506,11 @@
         },
         "04.8": {
           "name": "Report & Review",
-          "state": "IN_REVIEW",
+          "state": "REWORK",
           "commit": "7df109b",
           "report": "reports/phase-04/step-8/REPORT.md",
-          "review": null,
-          "rework_cycles": 0,
+          "review": "reports/phase-04/step-8/REVIEW.md",
+          "rework_cycles": 1,
           "started_at": "2026-12-17T23:55:57+00:00",
           "done_at": null
         }
@@ -5105,7 +5105,16 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "7df109b"
+    },
+    {
+      "at": "2026-12-18T01:29:35+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.8",
+      "state": "REWORK",
+      "note": null,
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-18T01:08:02+00:00"
+  "updated_at": "2026-12-18T01:29:35+00:00"
 }
