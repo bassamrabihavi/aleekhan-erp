@@ -380,7 +380,7 @@ Migration `0045_phase04_integration` enables `rahkaran_item_list_xlsx` and `lega
   `legacy_bom_xlsx`, batch stays VALIDATED - no apply policy, `apply_batch` answers `RULE_NOT_APPROVED`
   DEC-031); cells above the header and of unmapped columns go to `unmapped_cells` (≤ 5000, rest counted). One unit
   of work: PROPOSED `engineering_bom_import_column_map` + import STAGED -> VALIDATED + `engineering.bom_import.validated`.
-  A re-run returns the same map.
+  A re-run returns the same map; a slow run swept as stale (REV-0471) returns STAGED / RUN_STALE and records nothing.
 - Decision: `bom_workbook_import.decide_column_map` (engineering.bom.approve, fresh MFA, not the person who staged the
   import, reason, If-Match) -> CONFIRMED / REJECTED (final; DB triggers) + `engineering.bom_column_map.confirmed|rejected`.
   **No HTTP operation exists for it in the contract** (contract item for a later step); a confirmation applies
