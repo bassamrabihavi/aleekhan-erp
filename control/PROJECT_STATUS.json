@@ -428,9 +428,9 @@
         "PHASE_03"
       ],
       "est_weeks": 4,
-      "state": "ACTIVE",
+      "state": "GATE_PENDING",
       "started_at": "2026-12-17T04:49:33+00:00",
-      "gate_pending_at": null,
+      "gate_pending_at": "2026-12-18T02:36:45+00:00",
       "accepted_at": null,
       "accepted_by": null,
       "steps": {
@@ -506,13 +506,13 @@
         },
         "04.8": {
           "name": "Report & Review",
-          "state": "IN_REVIEW",
+          "state": "PASS",
           "commit": "e3930d1",
           "report": "reports/phase-04/step-8/REPORT.md",
           "review": "reports/phase-04/step-8/REVIEW.md",
           "rework_cycles": 1,
           "started_at": "2026-12-17T23:55:57+00:00",
-          "done_at": null
+          "done_at": "2026-12-18T02:36:45+00:00"
         }
       }
     },
@@ -2760,6 +2760,15 @@
       "since": "2026-11-16T06:37:42+00:00",
       "result": "PASS",
       "note": "اجرا توسط هماهنگ‌کننده با کاتالوگ واقعی؛ سریال 63001"
+    },
+    {
+      "id": "T-005",
+      "phase": "PHASE_04",
+      "what": "صفحه‌های فاز ۴: مواد، BOM، مسیر عملیات، مطالعه زمان، آزادسازی بسته و برگه تولید",
+      "how": "روی Aio-Prog: git pull، سپس طبق reports/phase-04/UAT_HOWTO_FA.md (ساخت کاربران ساختگی، مراحل هر صفحه، کارهایی که باید رد شوند، آزمون طلایی Gate (b))",
+      "since": "2026-12-18T02:36:51+00:00",
+      "result": null,
+      "note": null
     }
   ],
   "events": [
@@ -5132,7 +5141,27 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "e3930d1"
+    },
+    {
+      "at": "2026-12-18T02:36:45+00:00",
+      "kind": "gate_pending",
+      "phase": "PHASE_04"
+    },
+    {
+      "at": "2026-12-18T02:36:45+00:00",
+      "kind": "step",
+      "phase": "PHASE_04",
+      "step": "04.8",
+      "state": "PASS",
+      "note": "gate candidate 56d73f8 (code = 7df109b + harness/redactor/docs)",
+      "commit": null
+    },
+    {
+      "at": "2026-12-18T02:36:51+00:00",
+      "kind": "test_ready",
+      "id": "T-005",
+      "phase": "PHASE_04"
     }
   ],
-  "updated_at": "2026-12-18T02:20:56+00:00"
+  "updated_at": "2026-12-18T02:36:51+00:00"
 }
