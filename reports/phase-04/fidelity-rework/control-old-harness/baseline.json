@@ -1,0 +1,2079 @@
+{
+  "schema": 1,
+  "threshold": 0.95,
+  "commit": "d8f1656ab9ad",
+  "date": "2026-12-18",
+  "channel": "chromium",
+  "tree": "clean",
+  "env": "node v24.22.3, browser 158.0.8127.88, reduced motion, Vazirmatn loaded",
+  "results": [
+    {
+      "page": "05",
+      "title_fa": "برگه تولید پویا PRD.Form",
+      "authored": "extracted",
+      "widths": [
+        {
+          "width": 1440,
+          "score": 0.9678583333333334,
+          "presence": 0.9642857142857143,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [
+            "section.panel[sheet-aggregate] «جمع مواد برای ۱۰ واحد»",
+            "div.p3grid «پیش‌نمایش و صدور»"
+          ],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.7857261904761905,
+          "form": 0.9285753968253968,
+          "regions": [
+            {
+              "id": "side-menu",
+              "label_fa": "منوی کناری (آیکون‌دار)",
+              "presence": 1,
+              "iou": 0.9144947416552337,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 25 (mockup 10; need 8+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7535
+            },
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9945195119238807,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.7889
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.9713355368257106,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.7818
+            },
+            {
+              "id": "topbar-date",
+              "label_fa": "تاریخ امروز",
+              "presence": 1,
+              "iou": 0.9585516586279292,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": -0.0993
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9298020118609399,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.6415
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان برگه",
+              "presence": 1,
+              "iou": 0.7898095463651985,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.6397
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام برگه",
+              "presence": 1,
+              "iou": 0.7323962356192515,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 4; need 3+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.0821
+            },
+            {
+              "id": "sheet-tabs",
+              "label_fa": "زبانه‌های برگه (Prd.Form، listGH، WH، تیغه‌ها)",
+              "presence": 1,
+              "iou": 0.9154505997891758,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 4 (mockup 4; need 3+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8479
+            },
+            {
+              "id": "print-header",
+              "label_fa": "سربرگ چاپی برگه تولید",
+              "presence": 1,
+              "iou": 0.9476943685437546,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8044
+            },
+            {
+              "id": "order-card",
+              "label_fa": "مشخصات سفارش و شناسنامه تولید",
+              "presence": 0.7,
+              "iou": 0.9508422555885182,
+              "in_place": true,
+              "missing_children": [
+                "شماره پیوست",
+                "فصل سفارش",
+                "وضعیت WBS02"
+              ],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 9 (mockup 9; need 7+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.518
+            },
+            {
+              "id": "review-card",
+              "label_fa": "وضعیت بازبینی و چاپ",
+              "presence": 0.8,
+              "iou": 0.9492077244432795,
+              "in_place": true,
+              "missing_children": [
+                "متریال‌های نمونه"
+              ],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 5 (mockup 5; need 4+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8092
+            },
+            {
+              "id": "materials-head",
+              "label_fa": "عنوان جدول متریال‌ها",
+              "presence": 1,
+              "iou": 0.7971230475389606,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.6766
+            },
+            {
+              "id": "materials-summary",
+              "label_fa": "خلاصه نقش‌های متریال",
+              "presence": 1,
+              "iou": 0.7228088896426392,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.7563
+            },
+            {
+              "id": "materials",
+              "label_fa": "جدول متریال‌ها",
+              "presence": 1,
+              "iou": 0.9757634030181892,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": -0.0257
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "side-menu-icons",
+              "ok": 1,
+              "detail": "menu visible, 25 icons"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 9px vs mockup 10px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "5/5 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 22px vs mockup 22px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 43px vs mockup 45px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 1180,
+          "score": 0.9653025641025642,
+          "presence": 0.9615384615384616,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [
+            "section.panel[sheet-aggregate] «جمع مواد برای ۱۰ واحد»",
+            "div.p3grid «پیش‌نمایش و صدور»"
+          ],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.7684102564102565,
+          "form": 0.9228034188034187,
+          "regions": [
+            {
+              "id": "side-menu",
+              "label_fa": "منوی کناری (آیکون‌دار)",
+              "presence": 1,
+              "iou": 0.9146070692028365,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 25 (mockup 10; need 8+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7867
+            },
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.994458546707157,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.3501
+            },
+            {
+              "id": "topbar-date",
+              "label_fa": "تاریخ امروز",
+              "presence": 1,
+              "iou": 0.956268088049552,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": -0.0977
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9346703982895708,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.6475
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان برگه",
+              "presence": 1,
+              "iou": 0.8712394389049939,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.5276
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام برگه",
+              "presence": 1,
+              "iou": 0.8058773708785267,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 4; need 3+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3977
+            },
+            {
+              "id": "sheet-tabs",
+              "label_fa": "زبانه‌های برگه (Prd.Form، listGH، WH، تیغه‌ها)",
+              "presence": 1,
+              "iou": 0.8036728346297848,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 4 (mockup 4; need 3+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8119
+            },
+            {
+              "id": "print-header",
+              "label_fa": "سربرگ چاپی برگه تولید",
+              "presence": 1,
+              "iou": 0.9036139768436802,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7629
+            },
+            {
+              "id": "order-card",
+              "label_fa": "مشخصات سفارش و شناسنامه تولید",
+              "presence": 0.7,
+              "iou": 0.9513453340069735,
+              "in_place": true,
+              "missing_children": [
+                "شماره پیوست",
+                "فصل سفارش",
+                "وضعیت WBS02"
+              ],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 9 (mockup 9; need 7+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5182
+            },
+            {
+              "id": "review-card",
+              "label_fa": "وضعیت بازبینی و چاپ",
+              "presence": 0.8,
+              "iou": 0.9427229349607289,
+              "in_place": true,
+              "missing_children": [
+                "متریال‌های نمونه"
+              ],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 5 (mockup 4; need 3+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.902
+            },
+            {
+              "id": "materials-head",
+              "label_fa": "عنوان جدول متریال‌ها",
+              "presence": 1,
+              "iou": 0.8658653645260792,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.6126
+            },
+            {
+              "id": "materials-summary",
+              "label_fa": "خلاصه نقش‌های متریال",
+              "presence": 1,
+              "iou": 0.7976479083600256,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.6754
+            },
+            {
+              "id": "materials",
+              "label_fa": "جدول متریال‌ها",
+              "presence": 1,
+              "iou": 0.9793754061242046,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": -0.0256
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "side-menu-icons",
+              "ok": 1,
+              "detail": "menu visible, 25 icons"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 9px vs mockup 10px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "5/5 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 22px vs mockup 22px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 41px vs mockup 45px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 768,
+          "score": 0.961376388888889,
+          "presence": 0.9583333333333334,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [
+            "section.panel[sheet-aggregate] «جمع مواد برای ۱۰ واحد»",
+            "div.p3grid «پیش‌نمایش و صدور»"
+          ],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.7387638888888889,
+          "form": 0.9129212962962961,
+          "regions": [
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9163465506841487,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4526
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9617398824433786,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.5211
+            },
+            {
+              "id": "menu-toggle",
+              "label_fa": "دکمه باز کردن منو (موبایل)",
+              "presence": 1,
+              "iou": 0.748438559110321,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8408
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان برگه",
+              "presence": 1,
+              "iou": 0.8074514521508274,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.8629
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام برگه",
+              "presence": 1,
+              "iou": 0.8859731132715986,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 4; need 3+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2876
+            },
+            {
+              "id": "sheet-tabs",
+              "label_fa": "زبانه‌های برگه (Prd.Form، listGH، WH، تیغه‌ها)",
+              "presence": 1,
+              "iou": 0.7861252769699193,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 4 (mockup 4; need 3+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.544
+            },
+            {
+              "id": "print-header",
+              "label_fa": "سربرگ چاپی برگه تولید",
+              "presence": 1,
+              "iou": 0.9467205614915232,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3026
+            },
+            {
+              "id": "order-card",
+              "label_fa": "مشخصات سفارش و شناسنامه تولید",
+              "presence": 0.7,
+              "iou": 0.940234133932741,
+              "in_place": true,
+              "missing_children": [
+                "شماره پیوست",
+                "فصل سفارش",
+                "وضعیت WBS02"
+              ],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 9 (mockup 9; need 7+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4225
+            },
+            {
+              "id": "review-card",
+              "label_fa": "وضعیت بازبینی و چاپ",
+              "presence": 0.8,
+              "iou": 0.9409042840025752,
+              "in_place": true,
+              "missing_children": [
+                "متریال‌های نمونه"
+              ],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 5 (mockup 5; need 4+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8339
+            },
+            {
+              "id": "materials-head",
+              "label_fa": "عنوان جدول متریال‌ها",
+              "presence": 1,
+              "iou": 0.9114159958039384,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4454
+            },
+            {
+              "id": "materials-summary",
+              "label_fa": "خلاصه نقش‌های متریال",
+              "presence": 1,
+              "iou": 0.6962857353358561,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4552
+            },
+            {
+              "id": "materials",
+              "label_fa": "جدول متریال‌ها",
+              "presence": 1,
+              "iou": 0.9332706888697687,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.0881
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "menu-toggle",
+              "ok": 1,
+              "detail": "toggle visible"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 9px vs mockup 10px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "5/5 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 18px vs mockup 18px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 37px vs mockup 35px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 390,
+          "score": 0.9524055555555556,
+          "presence": 0.9583333333333334,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [
+            "section.panel[sheet-aggregate] «جمع مواد برای ۱۰ واحد»",
+            "div.p3grid «پیش‌نمایش و صدور»"
+          ],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.6490555555555556,
+          "form": 0.8830185185185184,
+          "regions": [
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9997619047619047,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 3 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2373
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9623121160058854,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.6504
+            },
+            {
+              "id": "menu-toggle",
+              "label_fa": "دکمه باز کردن منو (موبایل)",
+              "presence": 1,
+              "iou": 0.930140799388781,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8565
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان برگه",
+              "presence": 1,
+              "iou": 0.9875682884310583,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.3808
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام برگه",
+              "presence": 1,
+              "iou": 0.9496147916666667,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 4; need 3+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2685
+            },
+            {
+              "id": "sheet-tabs",
+              "label_fa": "زبانه‌های برگه (Prd.Form، listGH، WH، تیغه‌ها)",
+              "presence": 1,
+              "iou": 0.8927954139523725,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7862
+            },
+            {
+              "id": "print-header",
+              "label_fa": "سربرگ چاپی برگه تولید",
+              "presence": 1,
+              "iou": 0.9456108005824875,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5979
+            },
+            {
+              "id": "order-card",
+              "label_fa": "مشخصات سفارش و شناسنامه تولید",
+              "presence": 0.7,
+              "iou": 0.9047543045819454,
+              "in_place": true,
+              "missing_children": [
+                "شماره پیوست",
+                "فصل سفارش",
+                "وضعیت WBS02"
+              ],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 9 (mockup 9; need 7+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.394
+            },
+            {
+              "id": "review-card",
+              "label_fa": "وضعیت بازبینی و چاپ",
+              "presence": 0.8,
+              "iou": 0.8904620822550822,
+              "in_place": true,
+              "missing_children": [
+                "متریال‌های نمونه"
+              ],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 5 (mockup 5; need 4+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7042
+            },
+            {
+              "id": "materials-head",
+              "label_fa": "عنوان جدول متریال‌ها",
+              "presence": 1,
+              "iou": 0.6523678027956911,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": -0.0853
+            },
+            {
+              "id": "materials-summary",
+              "label_fa": "خلاصه نقش‌های متریال",
+              "presence": 1,
+              "iou": 0.6427153023660207,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.2789
+            },
+            {
+              "id": "materials",
+              "label_fa": "جدول متریال‌ها",
+              "presence": 1,
+              "iou": 0.7083813383744756,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1158
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "menu-toggle",
+              "ok": 1,
+              "detail": "toggle visible"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 9px vs mockup 10px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "5/5 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 18px vs mockup 16px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 33px vs mockup 35px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        }
+      ],
+      "min": 0.9524055555555556,
+      "passed": true
+    },
+    {
+      "page": "06",
+      "title_fa": "فهرست قطعات برش listGH",
+      "authored": "extracted",
+      "widths": [
+        {
+          "width": 1440,
+          "score": 0.9728099067599068,
+          "presence": 0.972027972027972,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [
+            "div.p3grid «پیش‌نمایش و صدور»"
+          ],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.8120151515151516,
+          "form": 0.9373383838383836,
+          "regions": [
+            {
+              "id": "side-menu",
+              "label_fa": "منوی کناری (آیکون‌دار)",
+              "presence": 1,
+              "iou": 0.9144947416552337,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 25 (mockup 10; need 8+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6048
+            },
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9945195119238807,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.7889
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.9713355368257106,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.7818
+            },
+            {
+              "id": "topbar-date",
+              "label_fa": "تاریخ امروز",
+              "presence": 1,
+              "iou": 0.9585516586279292,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": -0.0993
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9298020118609399,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.6415
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان برگه",
+              "presence": 1,
+              "iou": 0.7898095463651985,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.6397
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام برگه",
+              "presence": 1,
+              "iou": 0.7323962356192515,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 4; need 3+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1361
+            },
+            {
+              "id": "sheet-tabs",
+              "label_fa": "زبانه‌های برگه (Prd.Form، listGH، WH، تیغه‌ها)",
+              "presence": 1,
+              "iou": 0.9154505997891758,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 4 (mockup 4; need 3+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8977
+            },
+            {
+              "id": "print-header",
+              "label_fa": "سربرگ چاپی فهرست قطعات برش",
+              "presence": 1,
+              "iou": 0.9476943685437546,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8465
+            },
+            {
+              "id": "cut-head",
+              "label_fa": "عنوان ردیف‌های قطعات و عملیات برش",
+              "presence": 1,
+              "iou": 0.7906958818338408,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.726
+            },
+            {
+              "id": "cut-list",
+              "label_fa": "جدول قطعات برش (ستون‌های listGH)",
+              "presence": 0.6923076923076923,
+              "iou": 0.892326248791744,
+              "in_place": true,
+              "missing_children": [
+                "توضیحات تیغه",
+                "لیست قطعات آستر",
+                "جنس آستر",
+                "توضیحات"
+              ],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4232
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "side-menu-icons",
+              "ok": 1,
+              "detail": "menu visible, 25 icons"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 9px vs mockup 10px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "2/2 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 22px vs mockup 22px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 43px vs mockup 45px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 1180,
+          "score": 0.9689258974358973,
+          "presence": 0.9692307692307691,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [
+            "div.p3grid «پیش‌نمایش و صدور»"
+          ],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.7815666666666666,
+          "form": 0.9271888888888887,
+          "regions": [
+            {
+              "id": "side-menu",
+              "label_fa": "منوی کناری (آیکون‌دار)",
+              "presence": 1,
+              "iou": 0.9146070692028365,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 25 (mockup 10; need 8+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6168
+            },
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.994458546707157,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.3501
+            },
+            {
+              "id": "topbar-date",
+              "label_fa": "تاریخ امروز",
+              "presence": 1,
+              "iou": 0.956268088049552,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": -0.0977
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9346703982895708,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.6475
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان برگه",
+              "presence": 1,
+              "iou": 0.8712394389049939,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.5276
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام برگه",
+              "presence": 1,
+              "iou": 0.8058773708785267,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 4; need 3+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4159
+            },
+            {
+              "id": "sheet-tabs",
+              "label_fa": "زبانه‌های برگه (Prd.Form، listGH، WH، تیغه‌ها)",
+              "presence": 1,
+              "iou": 0.8036728346297848,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 4 (mockup 4; need 3+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8562
+            },
+            {
+              "id": "print-header",
+              "label_fa": "سربرگ چاپی فهرست قطعات برش",
+              "presence": 1,
+              "iou": 0.9036139768436802,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8049
+            },
+            {
+              "id": "cut-head",
+              "label_fa": "عنوان ردیف‌های قطعات و عملیات برش",
+              "presence": 1,
+              "iou": 0.6556562452506083,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.6635
+            },
+            {
+              "id": "cut-list",
+              "label_fa": "جدول قطعات برش (ستون‌های listGH)",
+              "presence": 0.6923076923076923,
+              "iou": 0.8886754330403587,
+              "in_place": true,
+              "missing_children": [
+                "توضیحات تیغه",
+                "لیست قطعات آستر",
+                "جنس آستر",
+                "توضیحات"
+              ],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3958
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "side-menu-icons",
+              "ok": 1,
+              "detail": "menu visible, 25 icons"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 9px vs mockup 10px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "2/2 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 22px vs mockup 22px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 41px vs mockup 45px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 768,
+          "score": 0.9667639601139602,
+          "presence": 0.9658119658119657,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [
+            "div.p3grid «پیش‌نمایش و صدور»"
+          ],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.7702037037037037,
+          "form": 0.9234012345679012,
+          "regions": [
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9163465506841487,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4526
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9617398824433786,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.5211
+            },
+            {
+              "id": "menu-toggle",
+              "label_fa": "دکمه باز کردن منو (موبایل)",
+              "presence": 1,
+              "iou": 0.748438559110321,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8408
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان برگه",
+              "presence": 1,
+              "iou": 0.8074514521508274,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.8629
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام برگه",
+              "presence": 1,
+              "iou": 0.8859731132715986,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 4; need 3+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3386
+            },
+            {
+              "id": "sheet-tabs",
+              "label_fa": "زبانه‌های برگه (Prd.Form، listGH، WH، تیغه‌ها)",
+              "presence": 1,
+              "iou": 0.7861252769699193,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 4 (mockup 4; need 3+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5614
+            },
+            {
+              "id": "print-header",
+              "label_fa": "سربرگ چاپی فهرست قطعات برش",
+              "presence": 1,
+              "iou": 0.9467205614915232,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2881
+            },
+            {
+              "id": "cut-head",
+              "label_fa": "عنوان ردیف‌های قطعات و عملیات برش",
+              "presence": 1,
+              "iou": 0.7356069586558941,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4924
+            },
+            {
+              "id": "cut-list",
+              "label_fa": "جدول قطعات برش (ستون‌های listGH)",
+              "presence": 0.6923076923076923,
+              "iou": 0.7476482956365342,
+              "in_place": true,
+              "missing_children": [
+                "توضیحات تیغه",
+                "لیست قطعات آستر",
+                "جنس آستر",
+                "توضیحات"
+              ],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3049
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "menu-toggle",
+              "ok": 1,
+              "detail": "toggle visible"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 9px vs mockup 10px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "2/2 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 18px vs mockup 18px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 37px vs mockup 35px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 390,
+          "score": 0.8897435897435898,
+          "presence": 0.9658119658119657,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [
+            "div.p3grid «پیش‌نمایش و صدور»"
+          ],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0,
+          "form": 0.6666666666666666,
+          "regions": [
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9997619047619047,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 3 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": null
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9623121160058854,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": null
+            },
+            {
+              "id": "menu-toggle",
+              "label_fa": "دکمه باز کردن منو (موبایل)",
+              "presence": 1,
+              "iou": 0.930140799388781,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": null
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان برگه",
+              "presence": 1,
+              "iou": 0.9875682884310583,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": null
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام برگه",
+              "presence": 1,
+              "iou": 0.9496147916666667,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 4; need 3+)"
+                }
+              ],
+              "form": 1,
+              "ssim": null
+            },
+            {
+              "id": "sheet-tabs",
+              "label_fa": "زبانه‌های برگه (Prd.Form، listGH، WH، تیغه‌ها)",
+              "presence": 1,
+              "iou": 0.8927954139523725,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": null
+            },
+            {
+              "id": "print-header",
+              "label_fa": "سربرگ چاپی فهرست قطعات برش",
+              "presence": 1,
+              "iou": 0.9757088222209983,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": null
+            },
+            {
+              "id": "cut-head",
+              "label_fa": "عنوان ردیف‌های قطعات و عملیات برش",
+              "presence": 1,
+              "iou": 0.9341734610363429,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": null
+            },
+            {
+              "id": "cut-list",
+              "label_fa": "جدول قطعات برش (ستون‌های listGH)",
+              "presence": 0.6923076923076923,
+              "iou": 0.9097492157909952,
+              "in_place": true,
+              "missing_children": [
+                "توضیحات تیغه",
+                "لیست قطعات آستر",
+                "جنس آستر",
+                "توضیحات"
+              ],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": null
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "menu-toggle",
+              "ok": 1,
+              "detail": "toggle visible"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 9px vs mockup 10px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "2/2 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 18px vs mockup 16px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 33px vs mockup 35px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        }
+      ],
+      "min": 0.8897435897435898,
+      "passed": false
+    }
+  ]
+}

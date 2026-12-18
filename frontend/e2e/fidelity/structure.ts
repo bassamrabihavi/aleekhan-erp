@@ -118,16 +118,37 @@ export function gridFor(box: { w: number; h: number }): { w: number; h: number }
   return { w, h };
 }
 
+/** How a region rectangle of a page at its start scroll position maps into the structure screenshot. */
+export interface CapturePlan {
+  /** true: capture the whole scroll width (Playwright `fullPage` + clip); false: the plain viewport capture. */
+  fullWidth: boolean;
+  /** Added to a measured page x (`getBoundingClientRect().left + scrollX`) to get the screenshot x. */
+  dx: number;
+  /** The viewport the user sees, in screenshot x (the clamp window of a mockup region wider than the screen). */
+  view: { x: number; w: number };
+}
+
 /**
- * Horizontal scroll position at which a viewport screenshot and getBoundingClientRect() share one origin. Chromium
- * captures a horizontally overflowing page from the document's left origin; in RTL the initial scroll position is
- * the right edge (scrollX 0), so the capture is offset by scrollWidth - clientWidth against the rectangles (page 4
- * mockup at 768: 942 - 768 = 174 px). Scrolling to the left origin (scrollX = -(overflow) in RTL) aligns both;
- * fixed elements (side menu) keep their viewport position and stay in the capture. No overflow / LTR: 0.
+ * README "Structure", RTL crop fix (2026-12-18). The page is measured and captured at its start scroll position
+ * (scrollX 0: the right edge of an RTL document, the position the spec boxes were extracted at and the built page is
+ * scored at). Chromium's capture coordinates start at the document's LEFT edge, so a viewport capture of an RTL page
+ * that overflows sideways shows the wrong part of the document. With horizontal overflow the whole scroll width is
+ * captured instead and every rectangle is translated by the RTL scroll origin: screenshot x = page x - minScrollX,
+ * minScrollX = -(scrollWidth - clientWidth) in RTL, 0 in LTR. Without overflow nothing changes (viewport capture,
+ * dx = -scrollX = 0), so pages that fit their viewport are captured and cropped exactly as before.
  */
-export function originScrollLeft(direction: string, scrollWidth: number, clientWidth: number): number {
+export function capturePlan(direction: string, scrollWidth: number, clientWidth: number, scrollX: number, viewportW: number): CapturePlan {
   const overflow = Math.max(0, Math.round(scrollWidth - clientWidth));
-  return direction === "rtl" && overflow > 0 ? -overflow : 0;
+  if (overflow === 0) return { fullWidth: false, dx: 0 - scrollX, view: { x: 0, w: viewportW } };
+  const minScrollX = direction === "rtl" ? -overflow : 0;
+  return { fullWidth: true, dx: 0 - minScrollX, view: { x: scrollX - minScrollX, w: viewportW } };
+}
+
+/** A region rectangle (screenshot px) intersected with the visible viewport window; null when nothing is visible. */
+export function clampToView<R extends { x: number; w: number }>(rect: R, view: { x: number; w: number }): R | null {
+  const x0 = Math.max(view.x, rect.x);
+  const w = Math.min(view.x + view.w, rect.x + rect.w) - x0;
+  return w > 0 ? { ...rect, x: x0, w } : null;
 }
 
 /** Region structure score: SSIM at or above STRUCTURE.full counts as 1, below that linearly (negative = 0). */

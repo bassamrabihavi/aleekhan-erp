@@ -19,7 +19,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { CATALOG, DATA_ROW_KINDS, HAND_FRAMES, HAND_PAGES, HEIGHTS, MOCKUPS, OUT_DIR, REPO, SHEET_FRAMES, SHOT_WIDTHS, SPEC_DIR, STRUCTURE, THRESHOLD, WIDTHS, type MockupDef, type Width } from "./config";
 import { asBuiltPage, grayCrops, measure, type CropReq, type PageMeasure, type Probe } from "./measure";
 import { pageResult, renderMarkdown, scoreWidth, type PageResult, type PageSpec, type SpecRegion, type WidthResult } from "./score";
-import { gridFor, originScrollLeft, structureSimilarity } from "./structure";
+import { capturePlan, clampToView, gridFor, structureSimilarity, type CapturePlan } from "./structure";
 import { login, SYN_PW_P2, type Person, type Session } from "../phase02-helpers";
 
 test.describe.configure({ mode: "serial" });
@@ -417,24 +417,27 @@ async function mockupShot(browser: Browser, spec: PageSpec, w: Width): Promise<B
 // ------------------------------------------------------------------------------------------ structure
 type Crops = Record<string, { w: number; h: number; px: number[] }>;
 
-/** Render the page at its full content height (same width), measure the region rectangles and screenshot it. */
-async function tallShot(page: Page, w: Width, probes: Probe[], content: string, primary: string, built: boolean): Promise<{ png: Buffer; m: PageMeasure }> {
+/** Render the page at its full content height (same width), measure the region rectangles and screenshot it. The
+ * rectangles come back in screenshot px; `view` is the visible viewport in screenshot px (README "Structure"). */
+async function tallShot(page: Page, w: Width, probes: Probe[], content: string, primary: string, built: boolean): Promise<{ png: Buffer; m: PageMeasure; view: CapturePlan["view"] }> {
   const full = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body.scrollHeight));
-  await page.setViewportSize({ width: w, height: Math.min(STRUCTURE.maxShotH, Math.max(HEIGHTS[w], full)) });
+  const height = Math.min(STRUCTURE.maxShotH, Math.max(HEIGHTS[w], full));
+  await page.setViewportSize({ width: w, height });
   await page.waitForTimeout(400);
-  // README "Structure": a horizontally overflowing RTL page is captured from the document's left origin; scroll
-  // there first so that the screenshot and the measured rectangles share one origin (no-op without overflow)
-  const doc = await page.evaluate(() => ({ dir: getComputedStyle(document.documentElement).direction, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
-  const left = originScrollLeft(doc.dir, doc.sw, doc.cw);
-  await page.evaluate((x) => { window.scrollTo(x, 0); }, left);
+  // README "Structure" (RTL crop fix): measure at the start scroll position (where the spec boxes were extracted and
+  // the page is scored); an overflowing page is captured over its whole scroll width and the rectangles translated
+  // by the RTL scroll origin. The same rule for the mockup and the built page, every page and width.
+  await page.evaluate(() => { window.scrollTo(0, 0); });
   const m = await measure(page, probes, content, primary, built);
-  // crop boxes are page coordinates (+ scrollX); the viewport capture starts at the scrolled origin (no-op at 0)
-  const sx = await page.evaluate(() => window.scrollX);
-  for (const reg of Object.values(m.regions)) if (reg?.px) reg.px = { ...reg.px, x: reg.px.x - sx };
-  const png = await page.screenshot({ fullPage: false });
+  const doc = await page.evaluate(() => ({ dir: getComputedStyle(document.documentElement).direction, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, sx: window.scrollX }));
+  const plan = capturePlan(doc.dir, doc.sw, doc.cw, doc.sx, w);
+  for (const reg of Object.values(m.regions)) if (reg?.px) reg.px = { ...reg.px, x: reg.px.x + plan.dx };
+  // audit trail in run.log: which captures used the full-width path (only overflowing pages)
+  if (plan.fullWidth) console.log(`fidelity capture: full width ${doc.sw} (viewport ${w}, ${doc.dir}, dx ${plan.dx}) ${built ? "built" : "mockup"} ${page.url().replace(/^.*\/(handoff|#)/, "$1")}`);
+  const png = plan.fullWidth ? await page.screenshot({ fullPage: true, clip: { x: 0, y: 0, width: doc.sw, height } }) : await page.screenshot({ fullPage: false });
   await page.setViewportSize({ width: w, height: HEIGHTS[w] });
   await page.waitForTimeout(200);
-  return { png, m };
+  return { png, m, view: plan.view };
 }
 
 /** The mockup's region crops at one width (HTML mockup: rendered; hand pages: the concept PNG) and their grids. */
@@ -451,10 +454,9 @@ async function mockupCrops(browser: Browser, helper: Page, spec: PageSpec, w: Wi
     for (const r of spec.regions) {
       const px = shot.m.regions[r.id]?.px;
       // a mockup element wider than the screen (page 08 tables at 768 / 390): crop its intersection with the
-      // viewport, like the clamped spec box (README "PHASE_03 pages"); a no-op for every region inside the viewport
-      const x0 = px ? Math.max(0, px.x) : 0;
-      const rect = px ? { ...px, x: x0, w: Math.min(w, px.x + px.w) - x0 } : undefined;
-      if (r.widths[key] && rect && rect.w > 0) reqs.push({ id: r.id, rect, grid: gridFor(rect) });
+      // visible viewport, like the clamped spec box (README "PHASE_03 pages"); a no-op for every region inside it
+      const rect = px ? clampToView(px, shot.view) : null;
+      if (r.widths[key] && rect) reqs.push({ id: r.id, rect, grid: gridFor(rect) });
     }
   } else if (SHEET_FRAMES[spec.page]) {
     // PHASE_03 hand pages (README.md "PHASE_03 hand pages"): the region's 1440 box mapped into the contact sheet, at

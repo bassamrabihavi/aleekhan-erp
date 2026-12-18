@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { EXTRA_PENALTY, FORM_TOL, STRUCTURE, THRESHOLD, WEIGHTS } from "./config";
 import { extraAbove, formChecks, iou, labelPresent, normalize, pageResult, renderMarkdown, rgb, scoreRegion, scoreWidth, type BuiltPage, type BuiltRegion, type FormFeatures, type PageSpec } from "./score";
-import { downsample, gaussianBlur, gridFor, normaliseContrast, originScrollLeft, ssim, structureScore, structureSimilarity, type Gray } from "./structure";
+import { capturePlan, clampToView, downsample, gaussianBlur, gridFor, normaliseContrast, ssim, structureScore, structureSimilarity, type Gray } from "./structure";
 
 const box = { x: 0.1, y: 0.1, w: 0.5, h: 0.2 };
 const built = (over: Partial<BuiltRegion> = {}): BuiltRegion => ({ visible: true, box, text: "", items: 0, radius: 11, border: 1, shadow: true, heading_px: 21, icons: 0, ...over });
@@ -276,12 +276,46 @@ describe("structure similarity (blurred grayscale SSIM)", () => {
   });
 });
 
-describe("screenshot origin of a horizontally overflowing page", () => {
-  it("scrolls an overflowing RTL page to its left origin and leaves every other page alone", () => {
-    expect(originScrollLeft("rtl", 942, 768)).toBe(-174); // page-4 mockup at 768
-    expect(originScrollLeft("rtl", 768, 768)).toBe(0); // no overflow: nothing changes
-    expect(originScrollLeft("rtl", 767.6, 768)).toBe(0);
-    expect(originScrollLeft("ltr", 942, 768)).toBe(0); // LTR is already captured from its scroll origin
+describe("structure crop coordinates of a horizontally overflowing RTL page (RTL crop fix)", () => {
+  // A synthetic RTL document 1200 px wide in a 390 px viewport (page 6 at 390: the listGH table has min-width 1200).
+  // Chromium lays it out from the right: at scrollX 0 the viewport shows document x 810..1200 (left-origin capture
+  // coordinates). The header is the viewport-wide block at viewport x 0..390; the table spans the full 1200 px.
+  const W = 390;
+  const SW = 1200;
+  const docStrip = (x: number) => (x >= SW - W ? 1 : 0.2); // the full-width capture: 1 = the visible part, 0.2 = off-screen
+  const header = { x: 0, y: 0, w: 390, h: 50 }; // measured page rectangle (getBoundingClientRect().left + scrollX)
+  const table = { x: -(SW - W), y: 50, w: SW, h: 200 };
+
+  it("captures the whole scroll width and translates every rectangle by the RTL scroll origin", () => {
+    const plan = capturePlan("rtl", SW, W, 0, W);
+    expect(plan).toEqual({ fullWidth: true, dx: 810, view: { x: 810, w: W } });
+    const hx = header.x + plan.dx;
+    expect(hx).toBe(810);
+    // every pixel of the translated header crop lies in the visible part of the document (before the fix: none)
+    for (let x = hx; x < hx + header.w; x++) expect(docStrip(x)).toBe(1);
+    for (let x = header.x; x < header.x + header.w; x++) expect(docStrip(x)).toBe(0.2); // the old left-origin crop
+    // a region wider than the screen is cropped to the visible viewport, not to the document's left end
+    expect(clampToView({ ...table, x: table.x + plan.dx }, plan.view)).toEqual({ x: 810, y: 50, w: W, h: 200 });
+    // a region entirely off-screen to the left has nothing to crop
+    expect(clampToView({ x: 0, y: 0, w: 300, h: 10 }, plan.view)).toBeNull();
+    // page-4 mockup at 768 (942 wide): the same rule
+    expect(capturePlan("rtl", 942, 768, 0, 768).dx).toBe(174);
+  });
+
+  it("changes nothing for a page that fits its viewport (no overflow), in RTL and LTR", () => {
+    for (const dir of ["rtl", "ltr"]) {
+      expect(capturePlan(dir, W, W, 0, W)).toEqual({ fullWidth: false, dx: 0, view: { x: 0, w: W } });
+      expect(capturePlan(dir, 767.6, 768, 0, 768).fullWidth).toBe(false); // sub-pixel: no overflow
+    }
+    const plan = capturePlan("rtl", 1440, 1440, 0, 1440);
+    const r = { x: 64, y: 120, w: 1376, h: 300 };
+    expect(clampToView({ ...r, x: r.x + plan.dx }, plan.view)).toEqual(r); // identical crop to the old harness
+    // the old clamp was [0, viewport width]: a region overhanging the right edge is still clipped the same way
+    expect(clampToView({ x: 1000, y: 0, w: 600, h: 10 }, plan.view)).toEqual({ x: 1000, y: 0, w: 440, h: 10 });
+  });
+
+  it("an LTR page that overflows is captured from its own (left) origin: no translation", () => {
+    expect(capturePlan("ltr", 1200, 390, 0, 390)).toEqual({ fullWidth: true, dx: 0, view: { x: 0, w: 390 } });
   });
 });
 
