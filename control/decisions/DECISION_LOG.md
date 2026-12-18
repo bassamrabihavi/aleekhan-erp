@@ -450,3 +450,8 @@ Question (card 16:05 UTC): after a technical package is released, what happens w
 
 ## 2026-12-17 19:41 UTC — DEC-083 APPROVED (employer, card)
 To go faster: each step runs the tests related to its change (plus lint/type and the independent review); the full `tools/ci_local.sh` (all 13 stages) runs once on a single commit before every Gate packet.
+
+## 2026-12-18 — PHASE_04 Gate ACCEPTED; fidelity exceptions rejected
+- Employer (chat 09:46 UTC): «Gate فاز ۴ پذیرفته است — نه، حتماً به بالاتر از ۹۵ درصد برسد».
+- PHASE_04 Gate ACCEPTED (status.py gate).
+- Proposed DEC-061 exceptions UIP-005 (87.7%), UIP-008..013 are **rejected**: every page/width must reach >= 95%. Fidelity rework is now required follow-up work before further UI phases close.

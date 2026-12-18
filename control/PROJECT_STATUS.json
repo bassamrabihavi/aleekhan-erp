@@ -428,11 +428,11 @@
         "PHASE_03"
       ],
       "est_weeks": 4,
-      "state": "GATE_PENDING",
+      "state": "ACCEPTED",
       "started_at": "2026-12-17T04:49:33+00:00",
       "gate_pending_at": "2026-12-18T02:36:45+00:00",
-      "accepted_at": null,
-      "accepted_by": null,
+      "accepted_at": "2026-12-18T09:47:19+00:00",
+      "accepted_by": "Bassam (employer)",
       "steps": {
         "04.1": {
           "name": "Discovery & Contract",
@@ -5161,7 +5161,15 @@
       "kind": "test_ready",
       "id": "T-005",
       "phase": "PHASE_04"
+    },
+    {
+      "at": "2026-12-18T09:47:19+00:00",
+      "kind": "gate",
+      "phase": "PHASE_04",
+      "verdict": "ACCEPTED",
+      "by": "Bassam (employer)",
+      "note": "Employer accepted PHASE_04 Gate in chat 2026-12-18 09:46 UTC. Fidelity exceptions (UIP-005, UIP-008..013) NOT accepted: employer requires every page >= 95% (follow-up work). DEC-081/082 remain PROVISIONAL. Follow-ups on Aio-Prog: Gate (b) golden BOM/DXF, REV-0361, T-005 UAT."
     }
   ],
-  "updated_at": "2026-12-18T02:36:51+00:00"
+  "updated_at": "2026-12-18T09:47:19+00:00"
 }
