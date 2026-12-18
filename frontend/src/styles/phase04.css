@@ -417,7 +417,8 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  margin: 13px 0 0;
+  /* 8 (was 13): the title column carries the provenance line of the head (REV-0805) */
+  margin: 8px 0 0;
 }
 .p4print__meta > div {
   display: flex;
@@ -426,18 +427,95 @@
   padding: 7px 8px;
   border: 1px solid var(--color-line);
   font-size: var(--font-size-xs);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .p4print__meta dt {
+  flex: none;
+  white-space: nowrap;
   font-weight: var(--font-weight-bold);
 }
 .p4print__meta dd {
   min-width: 0;
   margin: 0;
+}
+/* REV-0807: a sheet value is one line (05_06 cells); a value that does not fit has its full text as title and a
+   «نمایش کامل» button (.p4more) that opens it in place - nothing of a production document stays unreadable */
+.p4val {
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.p4val--open {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.p4field {
+  position: relative;
+}
+.p4more {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  cursor: pointer;
+}
+.p4more:hover,
+.p4more[aria-expanded="true"] {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+.p4field .p4more {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+}
+.p4print__meta > div {
+  position: relative;
+}
+.p4print__meta .p4more {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 3px;
+  min-width: 20px;
+  min-height: 20px;
+  transform: translateY(-50%);
+}
+.p4print__meta .p4val {
+  display: block;
+}
+.p4print__meta .p4val--cut {
+  padding-inline-end: 20px;
+}
+.p4print__top small.p4print__src {
+  font-size: 10px;
+  line-height: 1.2;
+}
+/* REV-0805: current data (not in the serial snapshot / content hash) */
+.p4field__lab .p4live__chip {
+  margin-inline-start: 6px;
+}
+.p4live__chip {
+  color: var(--color-muted);
+  font-size: 10px;
+  font-weight: var(--font-weight-regular);
+  white-space: nowrap;
+}
+.p4legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.p4legend__live {
+  color: var(--color-muted);
+  font-size: 11px;
 }
 .p4sheet__grid {
   display: grid;
@@ -468,6 +546,14 @@
 .p4fields--3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+/* REV-0805: the snapshot group (3 facts) and the current-data group (5) keep the row count of the 05_06 card */
+.p4fields--snap {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+}
+.p4fields--live {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-block-start: 8px;
+}
 .p4field {
   min-width: 0;
   min-height: 60px;
@@ -487,10 +573,6 @@
 .p4field__val {
   display: block;
   font-weight: var(--font-weight-bold);
-  /* one line like the 05_06 field cells; the full value stays in the DOM and in the title of the field */
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .p4callout {
   margin: 13px 0 0;
@@ -564,7 +646,8 @@
   .p4sheet__grid > [data-fid="review-card"] {
     min-height: 184px;
   }
-  .p4fields {
+  .p4fields,
+  .p4fields--live {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -620,8 +703,19 @@
     padding-block: 8px;
   }
   .p4print__meta,
-  .p4fields {
+  .p4fields,
+  .p4fields--live {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* one grid for both groups (the 05_06 row count); every current-data cell keeps its «فعلی» marker */
+  .p4fieldgroups {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .p4fields--snap,
+  .p4fields--live {
+    display: contents;
   }
   .p4fields--3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -699,6 +793,14 @@
   }
   .p4sheet__grid > [data-fid="order-card"] {
     min-height: 334px;
+  }
+  /* the order-card head carries the snapshot / current-data legend (REV-0805): a tighter head keeps the card height */
+  .p4sheet__grid > [data-fid="order-card"] .p3panel__head {
+    margin-block-end: 6px;
+    row-gap: 4px;
+  }
+  .p4legend__live {
+    font-size: 10px;
   }
   .p4sheet__grid > [data-fid="review-card"] {
     min-height: 277px;

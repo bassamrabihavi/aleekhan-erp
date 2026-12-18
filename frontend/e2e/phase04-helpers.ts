@@ -142,6 +142,27 @@ export function seedPhase04(run: string): Seed4 {
   return JSON.parse(py(SEED(run, productNo), "P4SEED")) as Seed4;
 }
 
+/** REV-0805: a LIVE change after the sheet was issued. The order header (brand, date, representative) is frozen
+ * once confirmed (DB guard ck_commercial_order_frozen, DEC-059), so the change is a new external reference
+ * (contract number) recorded on the order through the PHASE_02 engine by a commercial officer. Returns its value. */
+export function addContractRefAfterIssue(serialId: string, run: string): string {
+  return JSON.parse(
+    py(
+      `
+import json
+from platform_core.commercial.models import CustomerOrderLine
+from platform_core.devtools.phase02_engine import holder
+from platform_core.product_identity.external import create_external_ref
+ln = CustomerOrderLine.objects.get(serial_id="${serialId}")
+value = "SYN-CN-${run.toUpperCase()}"
+create_external_ref(holder("commercial_officer").caller, target_type="customer_order", target_id=ln.order_id, system="RAHKARAN", namespace="contract_no", value=value, reason="مرجع ساختگی پس از صدور برگه (محیط آزمایشی — داده ساختگی)")
+print("P4CHANGE:" + json.dumps(value))
+`,
+      "P4CHANGE",
+    ),
+  ) as string;
+}
+
 /** Full-page screenshots at 1440/1180/768/390 (phase04-<name>-<size>.png), then back to 1440. */
 export async function shots4(page: Page, name: string, ready: () => Promise<void>): Promise<void> {
   for (const vp of VIEWPORTS) {

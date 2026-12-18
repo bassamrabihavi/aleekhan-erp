@@ -5,7 +5,7 @@
 // content hash (re-issuing the same content returns the current sheet). No PDF renderer is wired: «چاپ برگه» says so,
 // never a fake print. The production line is Planning (PHASE_05) - shown «نامشخص». No operator name (DEC-080).
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { g, get, PERM } from "../api/phase02";
 import { g4, get4, K4, PERM4, read4, send4, type ProductionSheet, type SheetCutRow, type SheetHeader, type SheetMaterialRow, type SheetPreview } from "../api/phase04";
@@ -27,7 +27,7 @@ import { useRoles } from "../lib/queries04";
 import { useAction } from "../lib/useAction";
 import { P3Head } from "./phase03Shared";
 import { P4Tabs, ProblemList, Qty, Rate, Sid, UNKNOWN_FA } from "./phase04Shared";
-import { NOT_RECORDED, useSheetContext, type SheetContext } from "./sheetContext";
+import { LIVE_LABEL, LIVE_NOTE, NOT_RECORDED, useSheetContext, versionCaption, type SheetContext } from "./sheetContext";
 
 const READ_ONLY = "برگه از بسته فنی آزادشده و تصویر سریال ساخته می‌شود و فقط‌خواندنی است؛ تغییر محتوا در BOM (صفحه ۱۵) انجام می‌شود.";
 const NO_PDF = "خروجی PDF هنوز ساخته نمی‌شود: سازنده PDF سمت سرور وصل نشده است؛ محتوای برگه همین صفحه است.";
@@ -209,18 +209,19 @@ function SheetTabs({ tab, onTab }: { tab: string; onTab: (t: string) => void }) 
 }
 
 /** The printed head of the sheet (05_06 «printhead»): form code, title, serial and the eight header facts of the
- * mockup in its order. Order / quantity / code come from the immutable snapshot; brand, order date, representative,
- * Rahkaran project code and product type are read live from their PHASE_02 owners (sheetContext.tsx). */
+ * mockup in its order. Quantity / code come from the immutable snapshot; brand and order date from the order at the
+ * snapshot's order version; representative, Rahkaran project code and product type are current data (REV-0805),
+ * each marked «مقدار فعلی» (not part of the snapshot or its content hash; sheetContext.tsx). */
 function PrintHead({ h, title, issued, ctx, cut = false }: { h: SheetHeader; title: string; issued: ProductionSheet | null; ctx: SheetContext; cut?: boolean }) {
-  const cells: [string, ReactNode][] = [
-    ["برند", ctx.brand],
-    ["تاریخ سفارش", ctx.orderDate],
-    ["تعداد سفارش", h.quantity === null ? UNKNOWN_FA : `${toFaDigits(h.quantity)} ${h.uom ? (OUTPUT_UOM[h.uom] ?? h.uom) : ""}`],
-    ["کد محصول / استایل", <Code14 key="c" code={h.product_code} />],
-    ["نماینده مشتری", ctx.representative],
-    ["کد پروژه راهکاران", ctx.rahkaranProject],
-    ["نوع محصول", ctx.productType],
-    ["خط تولید", <span key="l" className="muted">{UNKNOWN_FA} (تخصیص با برنامه‌ریزی، فاز ۵)</span>],
+  const cells: [string, ReactNode, string][] = [
+    ["برند", ctx.brand, "brand"],
+    ["تاریخ سفارش", ctx.orderDate, "order-date"],
+    ["تعداد سفارش", h.quantity === null ? UNKNOWN_FA : `${toFaDigits(h.quantity)} ${h.uom ? (OUTPUT_UOM[h.uom] ?? h.uom) : ""}`, "qty"],
+    ["کد محصول / استایل", <Code14 key="c" code={h.product_code} />, "code"],
+    ["نماینده مشتری", <Live key="r">{ctx.representative}</Live>, "rep"],
+    ["کد پروژه راهکاران", <Live key="p">{ctx.rahkaranProject}</Live>, "project"],
+    ["نوع محصول", <Live key="t">{ctx.productType}</Live>, "type"],
+    ["خط تولید", <span key="l" className="muted">{UNKNOWN_FA} (تخصیص با برنامه‌ریزی، فاز ۵)</span>, "line"],
   ];
   return (
     <section className={cut ? "p4print p4print--cut" : "p4print"} aria-label={title} data-fid="print-header" data-testid="sheet-header">
@@ -229,17 +230,20 @@ function PrintHead({ h, title, issued, ctx, cut = false }: { h: SheetHeader; tit
           Form Code: <bdi dir="ltr">{h.form_code}</bdi>
           <small>{issued ? <>شماره برگه <bdi dir="ltr">{issued.sheet_no}</bdi></> : "پیش‌نمایش (صادر نشده)"}</small>
         </span>
-        <strong>{title}</strong>
+        <span>
+          <strong>{title}</strong>
+          <small className="p4print__src" data-testid="sheet-head-source" title={`«${LIVE_LABEL}» = ${LIVE_NOTE}`}>برند و تاریخ {versionCaption(ctx.orderVersion)}؛ (فعلی) = {LIVE_LABEL}، داده جاری</small>
+        </span>
         <span>
           سریال: <bdi dir="ltr" data-testid="sheet-serial-no">{h.serial_number}</bdi>
           <small>سراجی سنتی عالیخان</small>
         </span>
       </div>
       <dl className="p4print__meta">
-        {cells.map(([label, value]) => (
-          <div key={label}>
+        {cells.map(([label, value, key]) => (
+          <div key={key} data-testid={`sheet-head-${key}`}>
             <dt>{label}:</dt>
-            <dd>{value}</dd>
+            <Val as="dd" label={label}>{value}</Val>
           </div>
         ))}
       </dl>
@@ -247,12 +251,75 @@ function PrintHead({ h, title, issued, ctx, cut = false }: { h: SheetHeader; tit
   );
 }
 
-function Field4({ label, title, children }: { label: string; title?: string; children: ReactNode }) {
-  // the value is one line like the 05_06 field cells; a value that may be cut carries its full text as the title
+/** REV-0805: a current (live) value - not part of the serial snapshot or its content hash - always carries the
+ * visible «فعلی» marker (= «مقدار فعلی», full note in its title), FIRST so that a one-line value never hides it. */
+function Live({ children }: { children: ReactNode }) {
   return (
-    <div className="p4field" title={title}>
-      <span className="p4field__lab">{label}</span>
-      <span className="p4field__val">{children}</span>
+    <span className="p4live">
+      <small className="p4live__chip" title={`${LIVE_LABEL}: ${LIVE_NOTE}`} data-testid="sheet-live">
+        (فعلی)
+      </small>{" "}
+      {children}
+    </span>
+  );
+}
+
+/** REV-0807: the full text of every value is reachable at every width. A value is one line like the 05_06 cells; a
+ * value that does not fit carries its full text as the title (pointer) and gets a «نمایش کامل» button (touch,
+ * keyboard, screen reader) that opens it in place (wraps) and closes it again. */
+function Val({ as, label, children }: { as: "dd" | "span"; label: string; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  const [cut, setCut] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const sync = () => {
+      if (open) return;
+      const over = el.scrollWidth > el.clientWidth + 1;
+      setCut(over);
+      if (over) el.title = el.textContent.replace(/\s+/g, " ").trim();
+      else el.removeAttribute("title");
+    };
+    sync();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => { ro.disconnect(); };
+  });
+  const cls = `${as === "span" ? "p4field__val " : ""}p4val${cut ? " p4val--cut" : ""}${open ? " p4val--open" : ""}`;
+  const more =
+    cut || open ? (
+      <button type="button" className="p4more" aria-expanded={open} aria-label={open ? `بستن مقدار کامل «${label}»` : `نمایش کامل «${label}»`} onClick={() => { setOpen(!open); }} data-testid="sheet-val-more">
+        {open ? "−" : "…"}
+      </button>
+    ) : null;
+  // in a <dl> the button stays inside the <dd> (a dl group holds only dt / dd)
+  if (as === "dd") {
+    return (
+      <dd>
+        <span ref={ref} className={cls}>{children}</span>
+        {more}
+      </dd>
+    );
+  }
+  return (
+    <>
+      <span ref={ref} className={cls}>{children}</span>
+      {more}
+    </>
+  );
+}
+
+function Field4({ label, live = false, children }: { label: string; live?: boolean; children: ReactNode }) {
+  // a current value is marked on its label line (never cut, whatever the width of the value)
+  return (
+    <div className={live ? "p4field p4field--live" : "p4field"}>
+      <span className="p4field__lab">
+        {label}
+        {live ? <small className="p4live__chip" title={`${LIVE_LABEL}: ${LIVE_NOTE}`} data-testid="sheet-live">(فعلی)</small> : null}
+      </span>
+      <Val as="span" label={label}>{children}</Val>
     </div>
   );
 }
@@ -262,7 +329,7 @@ function SheetBody({ s, tab }: { s: ProductionSheet | SheetPreview; tab: string 
   const roles = useRoles();
   const issued = isIssued(s) ? s : null;
   const roleLabel = (c: string) => roles.data?.find((x) => x.code === c)?.label_fa ?? c;
-  const ctx = useSheetContext(h.serial_id, h.order_id, h.line_id);
+  const ctx = useSheetContext(h.serial_id, h.order_id, h.line_id, h.order_version);
   const perRole = s.material_rows.reduce<Record<string, number>>((m, r) => ({ ...m, [r.role]: (m[r.role] ?? 0) + 1 }), {});
   return (
     <>
@@ -273,26 +340,35 @@ function SheetBody({ s, tab }: { s: ProductionSheet | SheetPreview; tab: string 
             <section className="panel p3panel" aria-labelledby="sheet-order-title" data-fid="order-card" data-testid="sheet-order">
               <div className="p3panel__head">
                 <h2 id="sheet-order-title">مشخصات سفارش و شناسنامه تولید</h2>
-                <span className="p3pill">از تصویر سریال</span>
+                {/* REV-0805: «از تصویر سریال» covers the first group only; the second group is current data, every value
+                    marked «مقدار فعلی» (dashed cells), outside the snapshot and its content hash */}
+                <span className="p4legend" data-testid="sheet-order-legend">
+                  <span className="p3pill" data-testid="sheet-order-snapshot-head">از تصویر سریال</span>
+                  <span className="p4legend__live" title={LIVE_NOTE} data-testid="sheet-order-live-head">(فعلی) = {LIVE_LABEL}، خارج از تصویر سریال و هش</span>
+                </span>
               </div>
-              <div className="p4fields">
-                <Field4 label="شماره سفارش" title={`${h.order_no ?? NOT_RECORDED}${h.line_no ? ` · ردیف ${toFaDigits(h.line_no)}` : ""}${h.order_version === null ? "" : ` · نسخه ${toFaDigits(h.order_version)}`}`}>
-                  {h.order_no ? <bdi dir="ltr">{h.order_no}</bdi> : NOT_RECORDED}
-                  <small className="muted">{h.line_no ? ` · ردیف ${toFaDigits(h.line_no)}` : ""}{h.order_version === null ? "" : ` · نسخه ${toFaDigits(h.order_version)}`}</small>
-                </Field4>
-                <Field4 label="کد استایل مشتری">{ctx.customerStyleCode}</Field4>
-                <Field4 label="شماره قرارداد">{ctx.contractNo}</Field4>
-                <Field4 label="تاریخ تحویل درخواستی">{formatJalaliDate(h.requested_due_date)}</Field4>
-                <Field4 label="دسته‌بندی">{ctx.category}</Field4>
-                <Field4 label="نام محصول">{ctx.productName}</Field4>
-                <Field4 label="تعداد برش‌خورده">{UNKNOWN_FA}</Field4>
-                <Field4 label="بسته فنی / BOM / OPC" title={`${h.package_no} · ${h.bom_no} R${String(h.bom_revision_no)} · ${h.opc_no} R${String(h.opc_revision_no)}`}>
-                  <a href={`#/engineering/packages/${h.technical_package_id}`}><bdi dir="ltr">{h.package_no}</bdi></a>
-                  {" · "}
-                  <a href={`#/engineering/bom/${h.bom_revision_id}`} data-testid="sheet-bom-link"><bdi dir="ltr">{h.bom_no} R{h.bom_revision_no}</bdi></a>
-                  {" · "}
-                  <a href={`#/engineering/opc/${h.opc_revision_id}`}><bdi dir="ltr">{h.opc_no} R{h.opc_revision_no}</bdi></a>
-                </Field4>
+              <div className="p4fieldgroups">
+                <div className="p4fields p4fields--snap" data-testid="sheet-order-snapshot">
+                  <Field4 label="شماره سفارش">
+                    {h.order_no ? <bdi dir="ltr">{h.order_no}</bdi> : NOT_RECORDED}
+                    <small className="muted">{h.line_no ? ` · ردیف ${toFaDigits(h.line_no)}` : ""}{h.order_version === null ? "" : ` · نسخه ${toFaDigits(h.order_version)}`}</small>
+                  </Field4>
+                  <Field4 label="تاریخ تحویل درخواستی">{formatJalaliDate(h.requested_due_date)}</Field4>
+                  <Field4 label="بسته فنی / BOM / OPC">
+                    <a href={`#/engineering/packages/${h.technical_package_id}`}><bdi dir="ltr">{h.package_no}</bdi></a>
+                    {" · "}
+                    <a href={`#/engineering/bom/${h.bom_revision_id}`} data-testid="sheet-bom-link"><bdi dir="ltr">{h.bom_no} R{h.bom_revision_no}</bdi></a>
+                    {" · "}
+                    <a href={`#/engineering/opc/${h.opc_revision_id}`}><bdi dir="ltr">{h.opc_no} R{h.opc_revision_no}</bdi></a>
+                  </Field4>
+                </div>
+                <div className="p4fields p4fields--live" data-testid="sheet-order-live">
+                  <Field4 label="کد استایل مشتری" live>{ctx.customerStyleCode}</Field4>
+                  <Field4 label="شماره قرارداد" live>{ctx.contractNo}</Field4>
+                  <Field4 label="دسته‌بندی" live>{ctx.category}</Field4>
+                  <Field4 label="نام محصول" live>{ctx.productName}</Field4>
+                  <Field4 label="تعداد برش‌خورده" live>{UNKNOWN_FA}</Field4>
+                </div>
               </div>
             </section>
             <section className="panel p3panel" aria-labelledby="sheet-review-title" data-fid="review-card" data-testid="sheet-review">

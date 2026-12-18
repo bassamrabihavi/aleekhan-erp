@@ -1,27 +1,42 @@
-// DEC-061 rework (2026-12-18): the 05_06 print header / order card name facts that the DEC-079 sheet snapshot does not
-// copy (brand, customer representative, Rahkaran project code, product type, customer style code, contract number,
-// category, product name). They are read LIVE and read-only from their PHASE_02 owners through the existing APIs and
-// permissions (order: commercial.order.read, representative masked by the server for viewers; external references:
-// identity.external_ref.read; product / style / classes: identity.product.read; brands: identity.customer.read). A
-// value that is not recorded shows «ثبت نشده», a value the user may not read «بدون مجوز» - never a guess.
+// DEC-061 rework (2026-12-18), REV-0805 (2026-12-18): the 05_06 print header / order card name facts that the DEC-079
+// sheet snapshot does not copy. The issued sheet is immutable (DEC-079), so every value says where it comes from:
+//  - VERSIONED: brand and order date are read from the order AT the snapshot's order version
+//    (GET /commercial/customer-orders/{id}/versions/{n}, commercial.order.read; the append-only version image).
+//    The image records only WHETHER a representative was recorded (the name stays in one place, DEC-058).
+//  - LIVE («مقدار فعلی»): the representative name (masked by the server for viewers), the external references
+//    (Rahkaran project code, customer style code, contract number: identity.external_ref.read) and the product /
+//    style / class data (identity.product.read via the serial: identity.serial.read) have no versioned read API; they
+//    are current data, NOT part of the serial snapshot or the content hash, and the page marks them as such.
+// A value that is not recorded shows «ثبت نشده», a value the user may not read «بدون مجوز», a failed read
+// «دریافت نشد» - never a guess and never an endless «…».
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
+import { ApiError } from "../api/client";
 import { g, get, PERM, type ExternalRef } from "../api/phase02";
 import { useAuth } from "../auth/context";
 import { Representative } from "../components/Phase02";
 import { formatJalaliDate } from "../lib/jalali";
 import { fetchAllOptions } from "../lib/paging";
+import { toFaDigits } from "../lib/format";
 
 const KEY = ["p4", "sheet-context"] as const;
 export const NOT_RECORDED = "ثبت نشده";
-const NO_ACCESS = "بدون مجوز";
-const LOADING = "…";
+export const NO_ACCESS = "بدون مجوز";
+export const NOT_RECEIVED = "دریافت نشد";
+export const NOT_FOUND = "یافت نشد";
+export const LOADING = "…";
+export const LIVE_LABEL = "مقدار فعلی";
+export const LIVE_NOTE = "داده جاری، خارج از تصویر سریال و هش محتوا";
 
 export interface SheetContext {
+  /** Order version the versioned values were read at (null: the snapshot has no order version). */
+  orderVersion: number | null;
+  /** Versioned (order at the snapshot's order version). */
   brand: ReactNode;
-  representative: ReactNode;
   orderDate: ReactNode;
+  /** Live values (render them inside <Live> or in an area labelled as current data). */
+  representative: ReactNode;
   rahkaranProject: ReactNode;
   customerStyleCode: ReactNode;
   contractNo: ReactNode;
@@ -30,27 +45,48 @@ export interface SheetContext {
   productName: ReactNode;
 }
 
-/** Live values of one sheet header (serial -> order / style -> product / classes / external references). */
-export function useSheetContext(serialId: string | null, orderId: string | null, lineId: string | null): SheetContext {
+function failText(e: unknown): string {
+  if (e instanceof ApiError && e.status === 403) return NO_ACCESS;
+  if (e instanceof ApiError && e.status === 404) return NOT_FOUND;
+  return NOT_RECEIVED;
+}
+
+const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+
+/** Values of one sheet header: versioned order facts and live master data (serial -> style -> product / classes,
+ * external references). `orderVersion` is the order version of the serial snapshot the sheet was built from. */
+export function useSheetContext(serialId: string | null, orderId: string | null, lineId: string | null, orderVersion: number | null): SheetContext {
   const { can } = useAuth();
   const canOrder = can(PERM.orderRead);
   const canProduct = can(PERM.productRead);
   const canRefs = can(PERM.refRead);
   const canCustomer = can(PERM.customerRead);
+  const canSerial = can(PERM.serialRead);
   const serial = useQuery({
     queryKey: [...KEY, "serial", serialId],
-    enabled: !!serialId && can(PERM.serialRead),
+    enabled: !!serialId && canSerial,
     queryFn: async ({ signal }) => (await get(`/identity/serials/${serialId ?? ""}`, g.serial, undefined, signal)).data,
   });
+  // the order as it was at the snapshot (append-only version image)
+  const version = useQuery({
+    queryKey: [...KEY, "order-version", orderId, orderVersion],
+    enabled: !!orderId && orderVersion !== null && canOrder,
+    queryFn: async ({ signal }) => (await get(`/commercial/customer-orders/${orderId ?? ""}/versions/${String(orderVersion ?? "")}`, g.version, undefined, signal)).data,
+  });
+  const image = version.data?.image ?? null;
+  const hadRepresentative = image ? image.has_customer_representative === true : null;
+  // the live order only for the representative name (not in the version image, DEC-058), and only when one was recorded
   const order = useQuery({
     queryKey: [...KEY, "order", orderId],
-    enabled: !!orderId && canOrder,
+    enabled: !!orderId && canOrder && hadRepresentative === true,
     queryFn: async ({ signal }) => (await get(`/commercial/customer-orders/${orderId ?? ""}`, g.order, undefined, signal)).data,
   });
+  const customerId = str(image?.customer_id);
+  const brandId = str(image?.brand_id);
   const brands = useQuery({
-    queryKey: [...KEY, "brands", order.data?.customer_id],
-    enabled: !!order.data?.brand_id && canCustomer,
-    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get(`/identity/customers/${order.data?.customer_id ?? ""}/brands`, g.brandPage, p, signal)).data),
+    queryKey: [...KEY, "brands", customerId],
+    enabled: !!brandId && !!customerId && canCustomer,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get(`/identity/customers/${customerId ?? ""}/brands`, g.brandPage, p, signal)).data),
   });
   const styleId = serial.data?.style_id ?? null;
   const style = useQuery({
@@ -66,10 +102,13 @@ export function useSheetContext(serialId: string | null, orderId: string | null,
   });
   const classes = useQuery({
     queryKey: [...KEY, "classes"],
-    enabled: canProduct && !!(product.data || style.data),
+    enabled: canProduct && !!(product.data?.product_class_id || style.data?.category_id),
     staleTime: 60_000,
     queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get("/identity/product-classes", g.classPage, p, signal)).data),
   });
+  // the serial resolves the style / product targets: wait for it (data or failure) when it can be read
+  const serialSettled = !canSerial || !serialId || serial.isError || !!serial.data;
+  const styleSettled = !canProduct || !styleId || style.isError || !!style.data;
   // external references of every target the sheet belongs to (live ones only, valid_to = null)
   const targets: [string, string | null | undefined][] = [
     ["serial", serialId],
@@ -80,7 +119,7 @@ export function useSheetContext(serialId: string | null, orderId: string | null,
   ];
   const refs = useQuery({
     queryKey: [...KEY, "refs", ...targets.map(([, id]) => id ?? "")],
-    enabled: canRefs && !!serialId,
+    enabled: canRefs && !!serialId && serialSettled && styleSettled,
     queryFn: async ({ signal }) => {
       const out: ExternalRef[] = [];
       for (const [targetType, targetId] of targets) {
@@ -91,33 +130,74 @@ export function useSheetContext(serialId: string | null, orderId: string | null,
       return out;
     },
   });
+  // the style / product targets are unreachable without the serial: an absent value is then «بدون مجوز», not «ثبت نشده»
+  const refsPartial = !canSerial || !canProduct;
   const ref = (ns: string): ReactNode => {
     if (!canRefs) return NO_ACCESS;
-    if (refs.isError) return "دریافت نشد";
+    if (!serialId) return NOT_RECORDED;
+    if (refs.isError) return failText(refs.error);
     if (!refs.data) return LOADING;
     const values = [...new Set(refs.data.filter((r) => r.namespace === ns && !r.valid_to).map((r) => r.value))];
-    return values.length ? <bdi dir="ltr">{values.join("، ")}</bdi> : NOT_RECORDED;
+    if (values.length) return <bdi dir="ltr">{values.join("، ")}</bdi>;
+    return refsPartial ? NO_ACCESS : NOT_RECORDED;
   };
-  const classLabel = (id: string | undefined): ReactNode => {
-    if (!canProduct) return NO_ACCESS;
-    if (!id || !classes.data) return classes.isError || product.isError || style.isError ? "دریافت نشد" : LOADING;
+  // product / style values: serial -> style -> product (-> classes); every missing link ends in an honest state
+  const viaSerial = (f: () => ReactNode): ReactNode => {
+    if (!canProduct || !canSerial) return NO_ACCESS;
+    if (!serialId) return NOT_RECORDED;
+    if (serial.isError) return failText(serial.error);
+    if (!serial.data) return LOADING;
+    if (!styleId) return NOT_RECORDED;
+    if (style.isError) return failText(style.error);
+    if (!style.data) return LOADING;
+    return f();
+  };
+  const classLabel = (id: string | null | undefined): ReactNode => {
+    if (!id) return NOT_RECORDED;
+    if (classes.isError) return failText(classes.error);
+    if (!classes.data) return LOADING;
     return classes.data.items.find((c) => c.product_class_id === id)?.label_fa ?? NOT_RECORDED;
   };
-  const o = order.data;
-  const fromOrder = (f: () => ReactNode): ReactNode => (!orderId ? NOT_RECORDED : !canOrder ? NO_ACCESS : order.isError ? "دریافت نشد" : !o ? LOADING : f());
+  const viaProduct = (f: () => ReactNode): ReactNode =>
+    viaSerial(() => {
+      if (!productId) return NOT_RECORDED;
+      if (product.isError) return failText(product.error);
+      if (!product.data) return LOADING;
+      return f();
+    });
+  const fromVersion = (f: () => ReactNode): ReactNode => {
+    if (!orderId || orderVersion === null) return NOT_RECORDED;
+    if (!canOrder) return NO_ACCESS;
+    if (version.isError) return failText(version.error);
+    if (!image) return LOADING;
+    return f();
+  };
   return {
-    brand: fromOrder(() => {
-      if (!o?.brand_id) return NOT_RECORDED;
+    orderVersion,
+    brand: fromVersion(() => {
+      if (!brandId) return NOT_RECORDED;
       if (!canCustomer) return NO_ACCESS;
-      return brands.data?.items.find((b) => b.brand_id === o.brand_id)?.brand_name_fa ?? (brands.isError ? "دریافت نشد" : LOADING);
+      if (brands.isError) return failText(brands.error);
+      if (!brands.data) return LOADING;
+      return brands.data.items.find((b) => b.brand_id === brandId)?.brand_name_fa ?? NOT_FOUND;
     }),
-    representative: fromOrder(() => (o?.customer_representative_name ? <Representative value={o.customer_representative_name} /> : NOT_RECORDED)),
-    orderDate: fromOrder(() => formatJalaliDate(o?.order_date ?? null)),
+    orderDate: fromVersion(() => formatJalaliDate(str(image?.order_date))),
+    representative: fromVersion(() => {
+      if (!hadRepresentative) return NOT_RECORDED;
+      if (order.isError) return failText(order.error);
+      if (!order.data) return LOADING;
+      return order.data.customer_representative_name ? <Representative value={order.data.customer_representative_name} /> : NOT_RECORDED;
+    }),
     rahkaranProject: ref("rahkaran_project_code"),
     customerStyleCode: ref("customer_style_code"),
     contractNo: ref("contract_no"),
-    productType: classLabel(product.data?.product_class_id),
-    category: classLabel(style.data?.category_id),
-    productName: !canProduct ? NO_ACCESS : product.data ? product.data.name_fa : product.isError || style.isError ? "دریافت نشد" : LOADING,
+    productType: viaProduct(() => classLabel(product.data?.product_class_id)),
+    category: viaSerial(() => classLabel(style.data?.category_id)),
+    productName: viaProduct(() => product.data?.name_fa ?? NOT_RECORDED),
   };
+}
+
+/** «از نسخه N سفارش» caption of the versioned values. */
+export function versionCaption(v: number | null): string {
+  return v === null ? "سفارش بدون نسخه ثبت‌شده" : `از نسخه ${toFaDigits(v)} سفارش`;
 }

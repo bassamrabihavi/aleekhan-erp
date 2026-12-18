@@ -899,10 +899,13 @@ export function ReserveButton({ die, rule }: { die: Die; rule: boolean | null })
 
 /** Panel-head action of the die list (07_08 «+ درخواست کد جدید»): reserves the 14-digit code of the SELECTED die,
  * with the same rules as the row action (engineering_approver, active code rule, a die without a live code). */
-function HeadReserve({ die, rule }: { die: Die | null; rule: boolean | null }) {
+export function HeadReserve({ die, rule }: { die: Die | null; rule: boolean | null }) {
   const { can } = useAuth();
   const action = useAction();
-  const [warnings, setWarnings] = useState<DieCodeWarning[]>([]);
+  // REV-0806: the REV-0339 near-duplicate hint of the reservation stays visible after the list refetch (the selected
+  // die then has a code and the action turns disabled), like the row action; it belongs to the die it was issued for
+  const [issued, setIssued] = useState<{ dieId: string; warnings: DieCodeWarning[] } | null>(null);
+  const warnings = issued && die && issued.dieId === die.die_id ? issued.warnings : [];
   const label = "درخواست کد جدید";
   const reason = !die
     ? "تیغه‌ای انتخاب نشده است."
@@ -913,7 +916,14 @@ function HeadReserve({ die, rule }: { die: Die | null; rule: boolean | null }) {
         : rule === false
           ? "قاعده کد تیغه هنوز فعال نیست (DEC-008)."
           : null;
-  if (reason || !die) return <DisabledAction label={label} reason={reason ?? ""} primary icon="plus" testId="die-reserve-head" />;
+  if (reason || !die) {
+    return (
+      <>
+        <DisabledAction label={label} reason={reason ?? ""} primary icon="plus" testId="die-reserve-head" />
+        <CodeWarnings warnings={warnings} />
+      </>
+    );
+  }
   return (
     <>
       <button
@@ -922,7 +932,7 @@ function HeadReserve({ die, rule }: { die: Die | null; rule: boolean | null }) {
         disabled={action.pending}
         onClick={() =>
           void action.run((key) => send3(`/engineering/dies/${die.die_id}/die-codes`, g3.dieCodeIssue, {}, key), [K3.dies, K3.codes, K3.dxf]).then((r) => {
-            if (r) setWarnings(r.data.warnings);
+            if (r) setIssued({ dieId: die.die_id, warnings: r.data.warnings });
           })
         }
         data-testid="die-reserve-head"
