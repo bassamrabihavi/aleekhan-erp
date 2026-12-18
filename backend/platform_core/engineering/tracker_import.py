@@ -691,9 +691,11 @@ def run_pipeline(
     dry_run: bool,
     retry: im.ApplyRetryPolicy,
     max_bytes: int,
+    validators: Sequence[im.RowValidator] = (),
 ) -> ImportReport:
     """receive -> stage -> validate -> dry run | apply (resumes a batch left at an earlier state; a no-op
-    for an APPLIED one). Shared by the tracker and cliche importers."""
+    for an APPLIED one). Shared by the tracker and cliche importers (and the PHASE_04 Rahkaran item list,
+    which passes its row ``validators``)."""
     source = IntegrationSource.objects.filter(code=source_code).first()
     if source is None:
         raise li.refuse("SOURCE_NOT_SEEDED", "source")
@@ -721,7 +723,7 @@ def run_pipeline(
         assert rows is not None
         batch = im.stage_rows(ctx, batch.id, rows)
     if batch.status == BatchStatus.STAGED:
-        batch = im.validate_batch(ctx, batch.id)
+        batch = im.validate_batch(ctx, batch.id, validators=validators)
     base = {"row_count": batch.row_count, "error_row_count": batch.error_row_count, **dict(extra)}
     if dry_run:
         outcome = dry_run_apply(batch.id, applier)

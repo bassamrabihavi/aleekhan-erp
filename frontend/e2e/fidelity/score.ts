@@ -88,7 +88,7 @@ export interface PageSpec {
   title_fa: string;
   route: string;
   ready_testid: string;
-  after_load?: "open-order-tab";
+  after_load?: "open-order-tab" | "open-cut-tab";
   authored: "extracted" | "hand";
   source_note: string;
   mockup: { html?: string; query?: string; files: { path: string; sha256: string }[] };
@@ -443,11 +443,15 @@ export function pageResult(spec: PageSpec, widths: WidthResult[]): PageResult {
 // -------------------------------------------------------------------------------------------- report
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
-export function renderMarkdown(results: PageResult[], meta: { commit: string; date: string; channel: string }): string {
+export function renderMarkdown(results: PageResult[], meta: { commit: string; date: string; channel: string; tree?: string; env?: string }): string {
   const lines: string[] = [];
-  lines.push("# PHASE_02 UI fidelity baseline (DEC-061)", "");
+  lines.push("# UI fidelity baseline (DEC-061) — PHASE_02/03/04 pages", "");
   lines.push(`Measured by \`frontend/e2e/fidelity/fidelity.spec.ts\` (method: \`frontend/e2e/fidelity/README.md\`).`);
-  lines.push(`Commit \`${meta.commit}\` · ${meta.date} · browser channel ${meta.channel} · threshold ${pct(THRESHOLD)} at every width.`, "");
+  lines.push(`Commit \`${meta.commit}\` · ${meta.date} · browser channel ${meta.channel} · threshold ${pct(THRESHOLD)} at every width.`);
+  // REV-0481: the measured tree (clean or the modified files) and the runtime, so a baseline can be tied to its commit
+  if (meta.tree) lines.push(`Working tree: ${meta.tree}.`);
+  if (meta.env) lines.push(`Environment: ${meta.env}.`);
+  lines.push("");
   lines.push(`Score per width = ${WEIGHTS.presence} × presence + ${WEIGHTS.layout} × layout (IoU ≥ ${IOU_MIN}) + ${WEIGHTS.form_checks} × form checks + ${WEIGHTS.structure} × structure (blurred SSIM) + ${WEIGHTS.style} × style. Colours are checked against the approved brand tokens, not the mockup colours.`);
   lines.push(`Each extra (non-mockup) section above or between the mockup regions (\`extra_above\`) removes ${pct(EXTRA_PENALTY)} of the total from the layout part (DEC-061 amendment).`, "");
   lines.push(`| Page | ${WIDTHS.join(" | ")} | min | ≥ 95%? |`, `|---|${WIDTHS.map(() => "---").join("|")}|---|---|`);

@@ -2,22 +2,25 @@
 // MOCK_UI_BINDING §8, catalogue 13_20 template: page chips, four KPI cards, filters, QA gate | drawing / manifest,
 // table, tasks | process path). Jig and skiving revisions: draft -> submitted -> approved by a second person; the
 // F-label -> thickness table is not decided (DEC-065), so only the F label is shown. Package: items are approved
-// revisions; BOM / OPC are PHASE_04 (honest «در دست ساخت — فاز ۴» rows); release is locked until PHASE_04
-// (DEC-063): the button shows the lock, never a fake release. No numbers of the mockup are shown.
+// revisions of PHASE_03; the BOM / OPC of a release are the APPROVED revisions of the style revision (04.5: rows read
+// from the PHASE_04 API, the released package shows the revisions it pinned, REV-0431). Release follows the DEC-075
+// rule set (engineering approver, fresh MFA, never the package maker); a refusal lists the server's reasons, never a
+// fake release. No numbers of the mockup are shown.
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
+import { g4, get4, K4, PERM4 } from "../api/phase04";
 import { g3, get3, K3, PERM3, send3, type Jig, type JigRevision, type PackageCheck, type SkivingPlan, type SkivingRevision, type TechnicalPackage } from "../api/phase03";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
-import { DataView, ForbiddenState } from "../components/DataView";
+import { DataView } from "../components/DataView";
 import { EmptyState } from "../components/States";
 import { Dialog } from "../components/Dialog";
 import { Field, ReasonDialog } from "../components/Form";
-import { SEARCH_DEBOUNCE_MS, SearchPicker, type PickOption } from "../components/SearchPicker";
-import { Icon, type IconName } from "../components/Icon";
+import { SearchPicker, type PickOption } from "../components/SearchPicker";
+import { Icon } from "../components/Icon";
 import { DisabledAction, LATER_TEXT } from "../components/Phase02";
-import { EngineeringChips, GateList, IconKpi, NotDecided, StepRail, TableWrap } from "../components/Phase03";
+import { IconKpi, NotDecided, TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { countText } from "../lib/p3format";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
@@ -27,156 +30,10 @@ import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { useCursor } from "../lib/queries";
 import { packageItemOptions, PICK_PAGE } from "../lib/p3pickers";
-import { ArtifactPicker, HelpButton, P3Head, PartialNote, StyleRevisionField } from "./phase03Shared";
+import { ArtifactPicker, P3Head, PartialNote, StyleRevisionField } from "./phase03Shared";
 import { Pager } from "./SecurityPage";
-
-// ------------------------------------------------------------------------------------- shared template
-function InfoButtons({ owner, rules }: { owner: ReactNode; rules: ReactNode }) {
-  return (
-    <>
-      <HelpButton label="منبع و مالک داده" text={owner} />
-      <HelpButton label="قواعد و کنترل‌ها" text={rules} />
-    </>
-  );
-}
-
-function Gate({ title = "کنترل‌های پیش از تأیید", items, note, extra }: { title?: string; items: { label: string; ok: boolean | null }[]; note: string; extra?: ReactNode }) {
-  return (
-    <section className="panel p3panel p3qa" aria-labelledby="qa-title" data-fid="qa-gate" data-testid="qa-gate">
-      <div className="p3panel__head">
-        <h2 id="qa-title">{title}</h2>
-        <span className="p3pill">QA Gate</span>
-      </div>
-      <GateList items={items} />
-      <p className="p3qa__note">{note}</p>
-      {extra}
-    </section>
-  );
-}
-
-function Tasks({ items }: { items: string[] }) {
-  return (
-    <section className="panel p3panel" aria-labelledby="tasks-title" data-fid="tasks" data-testid="tasks">
-      <div className="p3panel__head">
-        <h2 id="tasks-title">تسک‌ها و هشدارهای مرتبط</h2>
-      </div>
-      <ul className="p3tasks">
-        {items.length === 0 ? (
-          <li className="p3tasks__item">
-            <span className="p3tasks__dot p3tasks__dot--ok" aria-hidden="true" />
-            هشدار باز ثبت نشده است.
-          </li>
-        ) : null}
-        {items.map((t) => (
-          <li key={t} className="p3tasks__item">
-            <span className="p3tasks__dot" aria-hidden="true" />
-            {t}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function Process({ steps, current }: { steps: string[]; current: number | null }) {
-  return (
-    <section className="panel p3panel" aria-labelledby="proc-title" data-fid="process" data-testid="process">
-      <div className="p3panel__head">
-        <h2 id="proc-title">مسیر فرآیند و مالکیت</h2>
-      </div>
-      <StepRail steps={steps} current={current} label="مسیر فرآیند و مالکیت" />
-    </section>
-  );
-}
-
-function Kpis({ children, label }: { children: ReactNode; label: string }) {
-  return (
-    <ul className="p3kpis p3kpis--t" data-fid="kpis" aria-label={label}>
-      {children}
-    </ul>
-  );
-}
-
-function Shell({ testId, page, chip, head, kpis, filters, gate, visual, table, tasks, process, children }: { testId: string; page: string; chip: "13" | "14" | "17"; head: ReactNode; kpis: ReactNode; filters: ReactNode; gate: ReactNode; visual: ReactNode; table: ReactNode; tasks: ReactNode; process: ReactNode; children?: ReactNode }) {
-  return (
-    <div className={`page p3page p3page--t p3page--p${chip}`} data-testid={testId}>
-      {head}
-      <EngineeringChips active={chip} />
-      {kpis}
-      <div className="p3filterbar" data-fid="filters">
-        {filters}
-      </div>
-      <div className="p3grid p3grid--ta">
-        {gate}
-        {visual}
-      </div>
-      {table}
-      <div className="p3grid p3grid--tb">
-        {tasks}
-        {process}
-      </div>
-      {children}
-      <span className="sr-only">{page}</span>
-    </div>
-  );
-}
-
-function Visual({ title, id, children }: { title: string; id: string; children: ReactNode }) {
-  return (
-    <section className="panel p3panel p3visual" aria-labelledby={id} data-fid="visual" data-testid="visual">
-      <div className="p3panel__head">
-        <h2 id={id}>{title}</h2>
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Cards({ items }: { items: { label: string; value: ReactNode; icon?: IconName }[] }) {
-  return (
-    <ul className="p3cards p3cards--3">
-      {items.map((x) => (
-        <li key={x.label} className="p3card">
-          <span>{x.label}</span>
-          <strong>{x.value}</strong>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function TablePanel({ title, id, actions, children }: { title: string; id: string; actions?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="panel p3panel" aria-labelledby={id} data-fid="table" data-testid="tool-table">
-      <div className="p3panel__head">
-        <h2 id={id}>{title}</h2>
-        {actions ? <div className="p3panel__actions">{actions}</div> : null}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function SearchField({ value, onChange, label = "جستجو در جدول" }: { value: string; onChange: (v: string) => void; label?: string }) {
-  return (
-    <Field label={label}>
-      {(id) => <input id={id} className="input" value={value} placeholder="نام، کد، Revision…" onChange={(e) => { onChange(e.target.value); }} data-testid="table-search" />}
-    </Field>
-  );
-}
-
-function StatusFilter({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: Record<string, { label: string }> }) {
-  return (
-    <Field label="وضعیت اطلاعات">
-      {(id) => (
-        <select id={id} className="input" value={value} onChange={(e) => { onChange(e.target.value); }} data-testid="status-filter">
-          <option value="">همه وضعیت‌ها</option>
-          {Object.entries(options).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-        </select>
-      )}
-    </Field>
-  );
-}
+import { Cards, Denied, Gate, InfoButtons, Kpis, Process, SearchField, Shell, StatusFilter, TablePanel, Tasks, Visual } from "./engTemplate";
+import { useDebounced } from "../lib/useDebounced";
 
 /** Revision workflow buttons of a jig / skiving revision (submit by the maker, approve / reject by another person). */
 function RevisionActions({ kind, id, r, maker }: { kind: "jig" | "skiving"; id: string; r: { status: string; row_version: number; submitted_by: string | null }; maker: boolean }) {
@@ -203,14 +60,6 @@ function RevisionActions({ kind, id, r, maker }: { kind: "jig" | "skiving"; id: 
   );
 }
 
-function Denied({ testId, page, title }: { testId: string; page: string; title: string }) {
-  return (
-    <div className="page p3page p3page--t" data-testid={testId}>
-      <P3Head page={page} title={title} />
-      <ForbiddenState />
-    </div>
-  );
-}
 
 /** Style revisions the user may pick for a new jig / skiving plan / package (current revision of each style). */
 // ================================================================================================ page 13
@@ -667,7 +516,6 @@ export function PackagesPage({ packageId }: { packageId: string | null }) {
   return <PackagesView packageId={packageId} />;
 }
 
-const LATER_KINDS = ["BOM", "OPC"];
 
 function PackagesView({ packageId }: { packageId: string | null }) {
   const { can, me } = useAuth();
@@ -688,12 +536,13 @@ function PackagesView({ packageId }: { packageId: string | null }) {
     queryFn: ({ signal }) => get3(`/engineering/technical-packages/${selId ?? ""}`, g3.pkg, undefined, signal),
   });
   const p: TechnicalPackage | null = one.data?.data ?? null;
-  const version = one.data?.version ?? p?.row_version ?? 0;
+  // If-Match is the loaded row version; no fallback (04.8): every write is disabled until it is known
+  const version: number | null = one.data?.version ?? p?.row_version ?? null;
+  const ready = version !== null;
   const base = p ? `/engineering/technical-packages/${p.technical_package_id}` : "";
   const inv = [K3.packages];
   const items = (p?.items ?? []).filter((i) => !term.trim() || (ITEM_KIND[i.item_kind] ?? i.item_kind).includes(term.trim()));
   const referenced = (p?.items ?? []).filter((i) => i.availability === "REFERENCED");
-  const later = LATER_KINDS.filter((k) => !(p?.items ?? []).some((i) => i.item_kind === k));
   const problemOf = (refId: string | null, kind: string) => check?.problems.find((x) => (refId && x.ref_id === refId) || x.item_kind === kind);
   const runCheck = () => {
     if (!p) return;
@@ -709,10 +558,10 @@ function PackagesView({ packageId }: { packageId: string | null }) {
         <P3Head
           page="صفحه ۱۷ · فاز ۳"
           title="بسته فنی و آزادسازی مهندسی"
-          lead="بسته فنی نسخه‌های تأییدشده یک استایل را کنار هم می‌گذارد؛ BOM و OPC در فاز ۴ می‌آیند و آزادسازی تا آن زمان قفل است."
+          lead="بسته فنی نسخه‌های تأییدشده یک استایل را کنار هم می‌گذارد؛ آزادسازی BOM و OPC تأییدشده همین استایل را در بسته ثابت می‌کند."
           actions={
             <>
-              <InfoButtons owner="مالک: مهندسی. منبع: نسخه‌های تأییدشده تیغه، کلیشه، مقر، لیویس و الگوی DXF همین سامانه." rules="ارسال برای تأیید فقط پس از کنترل سازگاری بدون مشکل؛ تأیید با نفر دوم؛ آزادسازی (Release) تا فاز ۴ قفل است (DEC-063)." />
+              <InfoButtons owner="مالک: مهندسی. منبع: نسخه‌های تأییدشده تیغه، کلیشه، مقر، لیویس و الگوی DXF همین سامانه." rules={RELEASE_RULES} />
               <button type="button" className="btn btn--primary btn--compact" disabled={!p || action.pending} onClick={runCheck} data-testid="pkg-check">بررسی سازگاری</button>
             </>
           }
@@ -723,7 +572,7 @@ function PackagesView({ packageId }: { packageId: string | null }) {
           <IconKpi icon="check" label="اجزای تأییدشده" value={p ? toFaDigits(referenced.length) : countText(undefined, one.isError)} note="نسخه‌های ارجاع‌شده در بسته" tone="good" testId="kpi-pkg-items" />
           <IconKpi icon="alertCircle" label="کنترل سازگاری" value={check ? (check.ready ? "سازگار" : `${toFaDigits(check.problems.length)} مشکل`) : "اجرا نشده"} note="نتیجه آخرین بررسی همین صفحه" tone={check ? (check.ready ? "good" : "critical") : undefined} testId="kpi-pkg-check" />
           <IconKpi icon="clipboard" label="پیش‌نویس بسته" value={p ? <bdi dir="ltr">{p.package_no}</bdi> : "—"} note={p ? (PACKAGE_STATUS[p.status]?.label ?? p.status) : "بسته‌ای نیست"} testId="kpi-pkg-no" />
-          <IconKpi icon="serial" label="سریال هدف" value={<span className="kpi__value--later">{LATER_TEXT}</span>} note="اتصال بسته به سریال با فاز ۴" tone="later" testId="kpi-pkg-serial" />
+          <IconKpi icon="serial" label="سریال هدف" value={<span className="kpi__value--later">{LATER_TEXT}</span>} note="اتصال بسته به سریال در این صفحه نیست" tone="later" testId="kpi-pkg-serial" />
         </Kpis>
       }
       filters={
@@ -749,16 +598,12 @@ function PackagesView({ packageId }: { packageId: string | null }) {
       gate={
         <Gate
           items={[
-            { label: "Release Package بعد از آزادسازی تغییرناپذیر است.", ok: null },
-            { label: "تغییر در تولید با Effectivity و Batch Scope ثبت می‌شود.", ok: null },
-            { label: "انبار فقط بسته Release شده را دریافت می‌کند.", ok: p ? p.status === "RELEASED" : null },
+            { label: "BOM و OPC تأییدشده همین استایل (DEC-075).", ok: null },
+            { label: "زمان فقط از استاندارد منتشرشده.", ok: null },
+            { label: "Release Package بعد از آزادسازی تغییرناپذیر است.", ok: p ? p.status === "RELEASED" || p.status === "SUPERSEDED" : null },
           ]}
-          note={p?.release_lock.message_fa ? `آزادسازی قفل است: ${p.release_lock.message_fa} (${p.release_lock.decision_id})` : "آزادسازی تا فاز ۴ قفل است."}
-          extra={
-            <div className="actions">
-              <DisabledAction label="Release" reason={p ? `${p.release_lock.message_fa} · ${p.release_lock.decision_id}` : "بسته‌ای انتخاب نشده"} primary testId="pkg-release" />
-            </div>
-          }
+          note={releaseNote(p)}
+          extra={<ReleaseAction p={p} version={version} />}
         />
       }
       visual={
@@ -793,12 +638,12 @@ function PackagesView({ packageId }: { packageId: string | null }) {
           actions={
             p ? (
               <>
-                {p.status === "DRAFT" && can(PERM3.packageManage) ? <button type="button" className="btn btn--outline btn--compact" onClick={() => { setDialog("item"); }} data-testid="pkg-add-item"><Icon name="plus" size={16} />افزودن نسخه</button> : null}
-                {p.status === "DRAFT" && can(PERM3.packageManage) ? <button type="button" className="btn btn--primary btn--compact" disabled={action.pending} onClick={() => void action.run((key) => send3(`${base}/submit`, g3.pkg, {}, key, version), inv)} data-testid="pkg-submit">ارسال برای تأیید</button> : null}
+                {p.status === "DRAFT" && can(PERM3.packageManage) ? <button type="button" className="btn btn--outline btn--compact" disabled={!ready} onClick={() => { setDialog("item"); }} data-testid="pkg-add-item"><Icon name="plus" size={16} />افزودن نسخه</button> : null}
+                {p.status === "DRAFT" && can(PERM3.packageManage) ? <button type="button" className="btn btn--primary btn--compact" disabled={action.pending || !ready} onClick={() => void action.run((key) => send3(`${base}/submit`, g3.pkg, {}, key, version), inv)} data-testid="pkg-submit">ارسال برای تأیید</button> : null}
                 {p.status === "UNDER_REVIEW" && can(PERM3.packageApprove) && p.created_by !== me?.user.user_id ? (
                   <>
-                    <button type="button" className="btn btn--primary btn--compact" onClick={() => void action.run((key) => send3(`${base}/approve`, g3.pkg, {}, key, version), inv)} data-testid="pkg-approve">تأیید بسته</button>
-                    <button type="button" className="btn btn--danger-outline btn--compact" onClick={() => { setDialog("reject"); }}>رد</button>
+                    <button type="button" className="btn btn--primary btn--compact" disabled={action.pending || !ready} onClick={() => void action.run((key) => send3(`${base}/approve`, g3.pkg, {}, key, version), inv)} data-testid="pkg-approve">تأیید بسته</button>
+                    <button type="button" className="btn btn--danger-outline btn--compact" disabled={!ready} onClick={() => { setDialog("reject"); }}>رد</button>
                   </>
                 ) : null}
                 {can(PERM3.packageManage) ? <button type="button" className="btn btn--outline btn--compact" onClick={() => { setDialog("new"); }} data-testid="pkg-new">بسته جدید</button> : null}
@@ -837,15 +682,7 @@ function PackagesView({ packageId }: { packageId: string | null }) {
                         </tr>
                       );
                     })}
-                    {later.map((k) => (
-                      <tr key={k} data-testid="pkg-later-row">
-                        <td>{k}</td>
-                        <td>—</td>
-                        <td><span className="p3later-inline">{LATER_TEXT} — فاز ۴</span></td>
-                        <td>—</td>
-                        <td>—</td>
-                      </tr>
-                    ))}
+                    {p ? <ReleaseRevisionRows p={p} /> : null}
                   </tbody>
                 </table>
               </TableWrap>
@@ -859,20 +696,20 @@ function PackagesView({ packageId }: { packageId: string | null }) {
         </TablePanel>
       }
       tasks={<Tasks items={[...(check && !check.ready ? [`کنترل سازگاری ${toFaDigits(check.problems.length)} مشکل دارد.`] : []), "همه Revisionها باید با هم سازگار باشند.", "بسته آزادشده قابل ویرایش نیست."]} />}
-      process={<Process steps={["انتخاب Revision", "کنترل", "تأیید", "Release"]} current={step} />}
+      process={<Process steps={["انتخاب Revision", "کنترل", "تأیید", "Release"]} current={p && (p.status === "RELEASED" || p.status === "SUPERSEDED") ? 5 : step} />}
     >
-      {dialog === "item" && p ? <AddItem base={base} version={version} onClose={() => { setDialog(null); setCheck(null); }} /> : null}
+      {dialog === "item" && p && version !== null ? <AddItem base={base} version={version} onClose={() => { setDialog(null); setCheck(null); }} /> : null}
       {dialog === "new" ? <NewPackage onClose={() => { setDialog(null); }} /> : null}
-      {dialog === "reject" && p ? <ReasonDialog title="رد بسته فنی" submitLabel="رد" danger action={action} onClose={() => { setDialog(null); }} onSubmit={async (reason) => !!(await action.run((key) => send3(`${base}/reject`, g3.pkg, { reason }, key, version), inv))} /> : null}
+      {dialog === "reject" && p && version !== null ? <ReasonDialog title="رد بسته فنی" submitLabel="رد" danger action={action} onClose={() => { setDialog(null); }} onSubmit={async (reason) => !!(await action.run((key) => send3(`${base}/reject`, g3.pkg, { reason }, key, version), inv))} /> : null}
     </Shell>
   );
 }
 
-function RemoveItem({ base, itemId, version }: { base: string; itemId: string; version: number }) {
+function RemoveItem({ base, itemId, version }: { base: string; itemId: string; version: number | null }) {
   const action = useAction();
   return (
     <>
-      <button type="button" className="btn btn--danger-outline btn--small" disabled={action.pending} onClick={() => void action.run((key) => send3(`${base}/items/${itemId}/remove`, g3.pkg, {}, key, version), [K3.packages])} data-testid="pkg-remove">حذف از بسته</button>
+      <button type="button" className="btn btn--danger-outline btn--small" disabled={action.pending || version === null} onClick={() => void action.run((key) => send3(`${base}/items/${itemId}/remove`, g3.pkg, {}, key, version), [K3.packages])} data-testid="pkg-remove">حذف از بسته</button>
       <ActionError error={action.error} />
     </>
   );
@@ -935,12 +772,120 @@ function packageOption(x: TechnicalPackage): PickOption {
   return { id: x.technical_package_id, label: `${x.package_no} · نسخه ${toFaDigits(x.revision_no)}` };
 }
 
-/** The value after `ms` without change (server search while typing, one request per pause). */
-function useDebounced(value: string, ms = SEARCH_DEBOUNCE_MS): string {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => { setV(value); }, ms);
-    return () => { clearTimeout(t); };
-  }, [value, ms]);
-  return v;
+// ------------------------------------------------------------------------------- release (DEC-075, 04.5)
+const RELEASE_RULES =
+  "آزادسازی (Release) طبق مجموعه قواعد DEC-075: بسته تأییدشده؛ BOM تأییدشده همین استایل با همه ردیف‌های شناخته‌شده، مقدار معلوم و پرت از منبع تأییدشده؛ OPC تأییدشده بدون حلقه؛ زمان فقط از استاندارد منتشرشده (نبودِ استاندارد مجاز است). آزادسازی با تأییدکننده مهندسی و MFA تازه است و سازنده بسته نمی‌تواند آن را آزاد کند. نسخه‌های BOM و OPC هنگام آزادسازی در بسته ثابت می‌شوند.";
+
+function releaseNote(p: TechnicalPackage | null): string {
+  if (!p) return "بسته‌ای انتخاب نشده است.";
+  const rule = `${p.release_lock.message_fa} (${p.release_lock.decision_id})`;
+  if (p.release_lock.locked) return `آزادسازی بسته است: ${rule}`;
+  if (p.status === "RELEASED") return `این بسته آزاد شده است؛ نسخه‌های BOM و OPC آن ثابت است. قاعده: ${rule}`;
+  if (p.status === "SUPERSEDED") return "این بسته با آزادسازی بسته جدیدتر جایگزین شده است.";
+  return `آزادسازی فقط برای بسته تأییدشده؛ قاعده: ${rule}`;
+}
+
+/** Release button: real for an APPROVED package and an engineering approver who did not make it; otherwise disabled
+ * with the reason. A refused release (RELEASE_HAS_PROBLEMS) lists the server's reasons. */
+function ReleaseAction({ p, version }: { p: TechnicalPackage | null; version: number | null }) {
+  const { can, me } = useAuth();
+  const action = useAction();
+  if (!p) return <div className="actions"><DisabledAction label="Release" reason="بسته‌ای انتخاب نشده است." primary testId="pkg-release" /></div>;
+  const reason = version === null
+    ? "نسخه بسته هنوز دریافت نشده است."
+    : p.release_lock.locked
+    ? `${p.release_lock.message_fa} · ${p.release_lock.decision_id}`
+    : p.status === "RELEASED"
+      ? "این بسته آزاد شده است."
+      : p.status !== "APPROVED"
+        ? "فقط بسته تأییدشده آزاد می‌شود."
+        : !can(PERM3.packageRelease)
+          ? "آزادسازی با نقش تأییدکننده مهندسی است."
+          : p.created_by === me?.user.user_id
+            ? "سازنده بسته نمی‌تواند آن را آزاد کند."
+            : null;
+  return (
+    <div className="actions">
+      {reason ? (
+        <DisabledAction label="Release" reason={reason} primary testId="pkg-release" />
+      ) : (
+        <button type="button" className="btn btn--primary btn--compact" disabled={action.pending} onClick={() => void action.run((key) => send3(`/engineering/technical-packages/${p.technical_package_id}/release`, g3.pkg, {}, key, version), [K3.packages])} data-testid="pkg-release">
+          {action.pending ? "در حال آزادسازی…" : "Release"}
+        </button>
+      )}
+      <ActionError error={action.error} />
+    </div>
+  );
+}
+
+/** A pinned BOM / OPC revision of a released package (link to its page 15 / 16), or an honest dash. */
+function PinnedRevision({ kind, id }: { kind: "bom" | "opc"; id: string | null }) {
+  if (!id) return <span className="muted">پیش از آزادسازی</span>;
+  return (
+    <a href={`#/engineering/${kind}/${id}`} data-testid={`pkg-pinned-${kind}`}>
+      <code dir="ltr" className="code-id">{id.slice(0, 8)}</code>
+    </a>
+  );
+}
+
+/** BOM / OPC rows of the package table: the pinned revision after a release, else the APPROVED revision of the
+ * style revision that a release would pin now (read through the PHASE_04 API; without the read right: say so). */
+function ReleaseRevisionRows({ p }: { p: TechnicalPackage }) {
+  return (
+    <>
+      <ReleaseRevisionRow kind="bom" p={p} />
+      <ReleaseRevisionRow kind="opc" p={p} />
+    </>
+  );
+}
+
+function ReleaseRevisionRow({ kind, p }: { kind: "bom" | "opc"; p: TechnicalPackage }) {
+  const { can } = useAuth();
+  const pinned = kind === "bom" ? p.released_bom_revision_id ?? null : p.released_opc_revision_id ?? null;
+  const allowed = can(kind === "bom" ? PERM4.bomRead : PERM4.opcRead);
+  const q = useQuery({
+    queryKey: [...(kind === "bom" ? K4.bom : K4.opc), "approved-of-style", p.style_revision_id],
+    enabled: allowed && !pinned,
+    queryFn: async ({ signal }) => {
+      if (kind === "bom") {
+        const d = (await get4("/engineering/boms", g4.bomRevPage, { style_revision_id: p.style_revision_id, status: "APPROVED", page_size: 1 }, signal)).data;
+        const r = d.items[0];
+        return r ? { id: r.bom_revision_id, no: r.bom_no, rev: r.revision_no } : null;
+      }
+      const d = (await get4("/engineering/opc", g4.opcRevPage, { style_revision_id: p.style_revision_id, status: "APPROVED", page_size: 1 }, signal)).data;
+      const r = d.items[0];
+      return r ? { id: r.opc_revision_id, no: r.opc_no, rev: r.revision_no } : null;
+    },
+  });
+  const label = kind === "bom" ? "BOM" : "OPC";
+  let ref: ReactNode;
+  let state: ReactNode;
+  if (pinned) {
+    ref = <PinnedRevision kind={kind} id={pinned} />;
+    state = "ثابت‌شده در آزادسازی";
+  } else if (!allowed) {
+    ref = "—";
+    state = <span className="muted">دسترسی خواندن {label} ندارید</span>;
+  } else if (q.isPending) {
+    ref = "…";
+    state = "در حال دریافت…";
+  } else if (q.isError) {
+    ref = "—";
+    state = <span className="p3bad">دریافت نشد</span>;
+  } else if (q.data) {
+    ref = <a href={`#/engineering/${kind}/${q.data.id}`}><bdi dir="ltr">{q.data.no}</bdi> · نسخه {toFaDigits(q.data.rev)}</a>;
+    state = "تأییدشده (هنگام آزادسازی ثابت می‌شود)";
+  } else {
+    ref = "—";
+    state = <span className="p3bad">{label} تأییدشده برای این استایل نیست</span>;
+  }
+  return (
+    <tr data-testid={`pkg-${kind}-row`}>
+      <td>{label}</td>
+      <td>{ref}</td>
+      <td>{state}</td>
+      <td>—</td>
+      <td>—</td>
+    </tr>
+  );
 }

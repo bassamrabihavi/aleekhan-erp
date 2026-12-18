@@ -22,6 +22,12 @@
 # chain / all-or-nothing publication / golden-batch / cliche-conflict invariants hold; migrations 0029-0038 are
 # recorded; job_status still sees the queued attempt 2 (dxf_extraction).
 #
+# PHASE_04 / 04.7: the seed also writes PHASE_04 rows through the engine (an APPLIED Rahkaran item import, an
+# APPROVED multilevel BOM, an APPROVED OPC DAG, a time study with raw observations + a correction, a legacy BOM
+# dry run with a PROPOSED column map); ops/backup/drill_verify_phase04.py runs before the dump and after the
+# restore - same counts, and the read-only source / tree / DAG / append-only / dry-run-only / matrix v4.0
+# invariants hold; migrations 0039-0045 are recorded; job_status still sees the column map awaiting decision.
+#
 # Connection: libpq env (PGHOST/PGPORT/PGUSER/PGPASSWORD or ~/.pgpass); the password is never printed. The
 # dump holds only synthetic rows and is written to a temporary work dir that is deleted at the end (it is
 # never placed in the repository); only its sha256 and size are reported.
@@ -110,6 +116,10 @@ echo "== [1c] PHASE_03 invariants before the dump"
 (cd "$ROOT" && PGDATABASE="$SRC" "$PYTHON" ops/backup/drill_verify_phase03.py) > "$OUT/phase03_before.json" 2>"$WORK/verify03_before.err"   || { echo "FAIL: PHASE_03 invariants of the source"; cat "$OUT/phase03_before.json"; }
 cat "$OUT/phase03_before.json"
 
+echo "== [1d] PHASE_04 invariants before the dump"
+(cd "$ROOT" && PGDATABASE="$SRC" "$PYTHON" ops/backup/drill_verify_phase04.py) > "$OUT/phase04_before.json" 2>"$WORK/verify04_before.err"   || { echo "FAIL: PHASE_04 invariants of the source"; cat "$OUT/phase04_before.json"; }
+cat "$OUT/phase04_before.json"
+
 echo "== [2] fingerprint before"
 fingerprint "$SRC" > "$OUT/fingerprint_before.txt" || { echo "FAIL: fingerprint of $SRC" >&2; exit 1; }
 cat "$OUT/fingerprint_before.txt"
@@ -196,6 +206,20 @@ m03="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'p
 if [ "$m03" = "10" ]; then check "migrations 0029-0038 recorded in the restored DB" PASS; else check "migrations 0029-0038 recorded in the restored DB" FAIL "found $m03"; fi
 q03="$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["dxf_extraction"]["queued"])' "$WORK/jobs.json" 2>/dev/null)"
 if [ "$q03" = "1" ]; then check "re-queued DXF attempt still visible to job_status after restore (dxf_extraction.queued=1)" PASS; else check "re-queued DXF attempt visible to job_status after restore" FAIL "queued=$q03"; fi
+# PHASE_04 / 04.7: material master, BOM / OPC revisions, time study evidence and the BOM dry run survive dump +
+# restore
+if (cd "$ROOT" && PGDATABASE="$DST" "$PYTHON" ops/backup/drill_verify_phase04.py) > "$OUT/phase04_after.json" 2>"$WORK/verify04_after.err"; then
+  check "PHASE_04 invariants after restore (Rahkaran source read-only + applied, BOM tree and lines, OPC DAG, append-only observations, dry run only, matrix v4.0)" PASS
+else
+  check "PHASE_04 invariants after restore" FAIL "see phase04_after.json"
+fi
+b04="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase04_before.json" 2>/dev/null)"
+a04="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase04_after.json" 2>/dev/null)"
+if [ -n "$b04" ] && [ "$b04" = "$a04" ]; then check "PHASE_04 row counts identical before dump / after restore" PASS; else check "PHASE_04 counts identical" FAIL; fi
+m04="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^00(39|4[0-5])_'")"
+if [ "$m04" = "7" ]; then check "migrations 0039-0045 recorded in the restored DB" PASS; else check "migrations 0039-0045 recorded in the restored DB" FAIL "found $m04"; fi
+d04="$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["bom_dry_run"]["awaiting_decision"])' "$WORK/jobs.json" 2>/dev/null)"
+if [ "$d04" = "1" ]; then check "column map awaiting engineering's decision still visible to job_status after restore (bom_dry_run.awaiting_decision=1)" PASS; else check "column map awaiting decision visible to job_status after restore" FAIL "awaiting_decision=$d04"; fi
 T5="$(ms)"
 
 [ "$FAILS" -eq 0 ] && STATUS="PASS"

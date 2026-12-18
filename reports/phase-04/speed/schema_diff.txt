@@ -1,0 +1,88 @@
+# PHASE_04 speed pass - schema identity evidence (machine: cloud-vm, 2026-12-17T20:34:24Z)
+# OLD = migrations from commit af48e0c (git archive to a temp dir), NEW = restructured 0004/0007/0019/0030 in the working tree
+# PostgreSQL: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1); Django 5.2.20
+# Procedure: fresh DB (template0) -> manage.py migrate [platform_core <target>] -> pg_dump --schema-only --no-owner --no-privileges
+# (\restrict tokens dropped, as scripts/db_roundtrip.sh); nothing else ignored. diff exit=0 means byte-identical.
+
+## [A] forward to each intermediate target, fresh DB each (OLD vs NEW)
+old_0003.sql vs new_0003.sql: lines 385/385 sha256 b2da9973b2415cec09a307f10e9ef7edb56ada18edf498d18615cbefe62ffb30 / b2da9973b2415cec09a307f10e9ef7edb56ada18edf498d18615cbefe62ffb30 diff exit=0
+old_0004.sql vs new_0004.sql: lines 848/848 sha256 62bbf1bb00c33b316447181a6a6f4d463858c94417f3b688db05e9dfbedab939 / 62bbf1bb00c33b316447181a6a6f4d463858c94417f3b688db05e9dfbedab939 diff exit=0
+old_0007.sql vs new_0007.sql: lines 3881/3881 sha256 452e1a0f91475f332507bc660177b2cf85ce0e9c9bb19cfb0c733809fdc94b68 / 452e1a0f91475f332507bc660177b2cf85ce0e9c9bb19cfb0c733809fdc94b68 diff exit=0
+old_0019.sql vs new_0019.sql: lines 8507/8507 sha256 9f54b35a2796d1bc0c137445737c7af9b0f8625dd379d50131e6c1d4305634c1 / 9f54b35a2796d1bc0c137445737c7af9b0f8625dd379d50131e6c1d4305634c1 diff exit=0
+old_0030.sql vs new_0030.sql: lines 14736/14736 sha256 908a0651126ed7fd439c59a0c6a259aa550b995afcc4a0bdf10a32fbb7b68266 / 908a0651126ed7fd439c59a0c6a259aa550b995afcc4a0bdf10a32fbb7b68266 diff exit=0
+## [B] head (all apps): fresh DB migrate (OLD vs NEW)
+old_head.sql vs new_head.sql: lines 24048/24048 sha256 862abda088fa32bb390befdd9b165bb89b703ec23bccd99a4c14cba90e45ae9e / 862abda088fa32bb390befdd9b165bb89b703ec23bccd99a4c14cba90e45ae9e diff exit=0
+## [C] reverse head -> 0003 (manage.py migrate platform_core 0003_seed_schema_meta), each side with its own code
+old reverse wall_s=240
+new reverse wall_s=52
+old_rev0003.sql vs new_rev0003.sql: lines 385/385 sha256 b2da9973b2415cec09a307f10e9ef7edb56ada18edf498d18615cbefe62ffb30 / b2da9973b2415cec09a307f10e9ef7edb56ada18edf498d18615cbefe62ffb30 diff exit=0
+new_0003.sql vs new_rev0003.sql: lines 385/385 sha256 b2da9973b2415cec09a307f10e9ef7edb56ada18edf498d18615cbefe62ffb30 / b2da9973b2415cec09a307f10e9ef7edb56ada18edf498d18615cbefe62ffb30 diff exit=0
+## [D] forward again to head on the reversed NEW DB
+new_head.sql vs new_again.sql: lines 24048/24048 sha256 862abda088fa32bb390befdd9b165bb89b703ec23bccd99a4c14cba90e45ae9e / 862abda088fa32bb390befdd9b165bb89b703ec23bccd99a4c14cba90e45ae9e diff exit=0
+## [E] makemigrations --check --dry-run (NEW)
+No changes detected
+makemigrations exit=0
+
+## operation counts (OLD -> NEW)
+0004_integration before {'CreateModel': 6, 'AddField': 1, 'AddConstraint': 41, 'AddIndex': 5} 53
+0004_integration after  {'CreateModel': 6, 'AddField': 1, 'AddIndex': 1, 'AddConstraint': 1} 9 (in options: 4 indexes, 40 constraints)
+0007_phase01_platform_schema before {'CreateModel': 33, 'AddField': 91, 'AddIndex': 102, 'AddConstraint': 252} 478
+0007_phase01_platform_schema after  {'AddField': 6, 'AddIndex': 2, 'AddConstraint': 5, 'CreateModel': 33} 46 (in options: 100 indexes, 247 constraints)
+0019_phase02_identity_commercial_schema before {'CreateModel': 21, 'AddField': 5, 'AddIndex': 92, 'AddConstraint': 187} 305
+0019_phase02_identity_commercial_schema after  {'CreateModel': 21} 21 (in options: 92 indexes, 187 constraints)
+0030_phase03_engineering_schema before {'CreateModel': 33, 'AddField': 13, 'AddIndex': 165, 'AddConstraint': 275} 486
+0030_phase03_engineering_schema after  {'CreateModel': 33, 'AddField': 7, 'AddIndex': 7, 'AddConstraint': 5} 52 (in options: 158 indexes, 270 constraints)
+
+## ops kept separate (NEW), each placed right after the CreateModels it needs, original relative order kept
+0004_integration tail   [('AddField', 'importbatch', 'source'), ('AddIndex', 'importbatch', 'ix_import_batch_source_recv'), ('AddConstraint', 'importbatch', 'uq_import_batch_source_sha256')]
+0007_phase01_platform_schema tail   [('AddField', 'auditevent', 'chain_seq'), ('AddField', 'auditevent', 'event_hash'), ('AddField', 'auditevent', 'network_zone'), ('AddField', 'auditevent', 'prev_hash'), ('AddField', 'auditevent', 'session_id'), ('AddIndex', 'auditevent', 'ix_audit_event_session'), ('AddConstraint', 'auditevent', 'ck_audit_event_network_zone'), ('AddConstraint', 'auditevent', 'ck_audit_event_prev_hash_fmt'), ('AddConstraint', 'auditevent', 'ck_audit_event_event_hash_fmt'), ('AddConstraint', 'auditevent', 'ck_audit_event_chain_consistent'), ('AddConstraint', 'auditevent', 'uq_audit_event_chain_seq'), ('AddField', 'document', 'current_approved_revision'), ('AddIndex', 'document', 'ix_document_current_rev')]
+0019_phase02_identity_commercial_schema tail   []
+0030_phase03_engineering_schema tail   [('AddField', 'cliche', 'current_revision'), ('AddField', 'die', 'current_revision'), ('AddField', 'jig', 'current_revision'), ('AddField', 'skivingplan', 'current_revision'), ('AddField', 'toolinstance', 'last_movement'), ('AddField', 'toolinstance', 'receipt'), ('AddField', 'toolinstance', 'location'), ('AddIndex', 'cliche', 'ix_ecli_current_rev'), ('AddConstraint', 'cliche', 'ck_engineering_cliche_active_has_revision'), ('AddIndex', 'die', 'ix_edie_current_rev'), ('AddConstraint', 'die', 'ck_engineering_die_active_has_revision'), ('AddIndex', 'jig', 'ix_ejig_current_rev'), ('AddConstraint', 'jig', 'ck_engineering_jig_active_has_revision'), ('AddIndex', 'skivingplan', 'ix_eskp_current_rev'), ('AddConstraint', 'skivingplan', 'ck_engineering_skiving_plan_active_has_revision'), ('AddIndex', 'toolinstance', 'ix_tins_receipt'), ('AddIndex', 'toolinstance', 'ix_tins_location'), ('AddIndex', 'toolinstance', 'ix_tins_last_movement'), ('AddConstraint', 'toolinstance', 'ck_toolroom_instance_one_place')]
+
+## rendered-state check (Django backward state rendering, as MigrationExecutor._migrate_all_backwards: render at 0004,
+## then mutate_state(preserve=True) per migration). Count of related-field references to a stale model class per migration.
+## NEW must not be worse than OLD: a stale rolepermission.role after 0007 (first NEW layout, all separate ops at the end)
+## broke 'migrate platform_core 0003' in 0010's reverse RunPython (ValueError: Cannot use QuerySet for "Role");
+## placing separate ops right after their CreateModels fixed it (section [C] above).
+migration OLD NEW
+0004_integration 0 0
+0005_integration_triggers 0 0
+0006_seed_integration_sources 0 0
+0007_phase01_platform_schema 1 0
+0008_phase01_db_guards 1 0
+0009_phase01_constraint_names 1 0
+0010_seed_phase01_catalogue 1 0
+0011_phase01_engine 5 5
+0012_phase01_engine_rework 5 5
+0013_dec055_bootstrap_self_approval 3 3
+0014_dec056_owner_approval_rights 3 3
+0015_dec056_matrix_v12 3 3
+0016_outbox_provenance_and_order 3 3
+0017_dec056_matrix_v13 3 3
+0018_outbox_discard_and_orphan_job 3 3
+0019_phase02_identity_commercial_schema 5 0
+0020_phase02_db_guards 5 0
+0021_phase02_seed_catalogue 5 0
+0022_dec057_matrix_v20 5 0
+0023_phase02_engine 6 6
+0024_dec057_dec059_matrix_v21 6 6
+0025_phase02_api_numbers 3 3
+0026_phase02_planning_catalogue_source 3 3
+0027_dec057_matrix_v22 3 3
+0028_phase02_golden_summary 6 6
+0029_dec059_cr_open_expiry 6 6
+0030_phase03_engineering_schema 6 4
+0031_phase03_db_guards 6 4
+0032_phase03_seed_sources 6 4
+0033_dec062_matrix_v30 6 4
+0034_phase03_engine_numbers 6 4
+0035_dec008_die_code_reissue 4 4
+0036_dec062_engineering_read_rights 4 4
+0037_phase03_integration 4 4
+0038_dec073_dxf_run_retry 3 3
+0039_phase04_schema 4 4
+0040_phase04_db_guards 4 4
+0041_phase04_seed_catalogue 4 4
+0042_dec074_matrix_v40 4 4
+0043_phase04_engine_guards 4 4
+0044_package_release_pins 4 4

@@ -195,6 +195,8 @@ def ensure_parameters() -> None:
             status="PUBLISHED",
             effective_from=now,
             decision_id=dec,
+            reason=seed.EMPLOYER_ANSWERS.get(key, f"{dec} APPROVED 2026-11-04")
+            + " (seeded by migration 0010)",
             provenance="MIGRATION_SEED",
             published_at=now,
         )

@@ -157,3 +157,10 @@ copied into this register (public repository, DEC-046; see C-72).
 C-77 … C-103 (engineering tools and DXF) are recorded with sources and resolutions in
 `docs/discovery/PHASE_03_DISCOVERY.md` §3, with the same status words (RESOLVED / PROPOSED / OPEN / NOTED). Open items
 are owned by DEC-007, DEC-008, DEC-009, DEC-029 and DEC-060 (inputs: `docs/discovery/PHASE_03_DECISION_INPUTS.md`).
+
+## PHASE_04 (04.1)
+C-104 … C-145 (BOM, OPC, time study, PRD.Form / listGH) are recorded with sources and resolutions in
+`docs/discovery/PHASE_04_DISCOVERY.md` §3, with the same status words. Open items are owned by DEC-010, DEC-011,
+DEC-031 and the new proposals N-1 … N-7 (inputs: `docs/discovery/PHASE_04_DECISION_INPUTS.md`; draft packet text:
+`docs/discovery/PHASE_04_DECISION_PACKET_DRAFT.md`). Written on `cloud-vm` without the private sources; the facts to
+read on the work machine are listed in DECISION_INPUTS §7.

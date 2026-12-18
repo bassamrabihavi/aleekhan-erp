@@ -155,14 +155,15 @@ def _ops() -> dict[str, dict[str, Any]]:
 def test_every_phase03_operation_is_implemented_and_nothing_is_planned() -> None:
     ops = phase03_operations()
     assert len(ops) == 112
-    assert oc.planned_paths() == set()
+    # 04.1 adds PLANNED PHASE_04 paths (other tags); no PHASE_03 path may be planned.
+    assert not {path for path, _m, _op in ops} & oc.planned_paths()
     for path, _m, _op in ops:
         item = oc.spec()["paths"][path]
         assert path.startswith(PREFIXES), path  # owning-module prefix
         assert "x-aleekhan-step" not in item and oc.PLANNED_MARKER not in item, path
     ids = set(_ops())
     assert ADDED_IN_03_4 <= ids and ADDED_IN_03_6 <= ids and not REMOVED & ids
-    assert oc.spec()["info"]["version"] == "0.10.0-draft"
+    assert oc.spec()["info"]["version"] == "0.12.0-draft"
 
 
 def test_contract_conventions_name_the_phase03_rules() -> None:
@@ -209,9 +210,10 @@ def test_every_phase03_operation_needs_session_and_a_decided_permission() -> Non
         for k, v in ops.items()
         if "x-aleekhan-blocked-by-dependency" in v
     }
-    assert deps == {"releaseTechnicalPackage": "PHASE_04"}
+    assert deps == {}  # 04.4: the release runs the PHASE_04 release rule set (DEC-075)
+    assert ops["releaseTechnicalPackage"]["x-aleekhan-decided-by"] == ["DEC-075"]
     for op_id, words in (
-        ("releaseTechnicalPackage", ("RULE_NOT_APPROVED", "PACKAGE_RELEASE_BLOCKED", "DEC-063")),
+        ("releaseTechnicalPackage", ("STATE_TRANSITION_NOT_ALLOWED", "RELEASE_HAS_PROBLEMS", "DEC-075")),
         ("reserveDieCode", ("RULE_NOT_APPROVED", "NO_ACTIVE_DIE_CODE_RULE", "NEAR_DUPLICATE_DIE_NAME")),
     ):
         assert "409" in ops[op_id]["responses"]

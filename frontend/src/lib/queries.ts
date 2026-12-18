@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { guards, orgGuards, read } from "../api/phase01";
+import { fetchAllOptions } from "./paging";
 
 export const QK = {
   users: ["admin", "users"] as const,
@@ -41,12 +42,12 @@ export function useCursor(): {
   };
 }
 
-/** First 100 users (for pickers); enabled only for holders of user.read. */
+/** Every user (all pages, for pickers); enabled only for holders of user.read. */
 export function useUserOptions(enabled: boolean) {
   return useQuery({
     queryKey: [...QK.users, "options"],
     enabled,
-    queryFn: async ({ signal }) => (await read("/admin/users", guards.userPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await read("/admin/users", guards.userPage, p, signal)).data),
   });
 }
 
@@ -54,7 +55,7 @@ export function useRoleOptions(enabled: boolean) {
   return useQuery({
     queryKey: [...QK.roles, "options"],
     enabled,
-    queryFn: async ({ signal }) => (await read("/admin/roles", guards.rolePage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await read("/admin/roles", guards.rolePage, p, signal)).data),
   });
 }
 
@@ -62,8 +63,8 @@ export function usePermissionCatalogue(enabled: boolean) {
   return useQuery({
     queryKey: QK.permissions,
     enabled,
-    queryFn: async ({ signal }) =>
-      (await read("/admin/permissions", guards.permissionPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) =>
+      fetchAllOptions(async (p) => (await read("/admin/permissions", guards.permissionPage, p, signal)).data),
   });
 }
 
@@ -71,8 +72,8 @@ export function useUnitOptions(enabled: boolean) {
   return useQuery({
     queryKey: [...QK.org, "units", "options"],
     enabled,
-    queryFn: async ({ signal }) =>
-      (await read("/org/units", orgGuards.unitPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) =>
+      fetchAllOptions(async (p) => (await read("/org/units", orgGuards.unitPage, p, signal)).data),
   });
 }
 

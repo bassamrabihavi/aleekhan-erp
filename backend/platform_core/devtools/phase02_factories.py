@@ -182,7 +182,12 @@ def _seed_matrix_v20(matrix: Any) -> None:
         )
     roles = {
         code: Role.objects.create(
-            code=code, name_fa=name, kind="BUSINESS", status="DRAFT", provenance="MIGRATION_SEED"
+            code=code,
+            name_fa=name,
+            kind="BUSINESS",
+            status="DRAFT",
+            decision_id=matrix.DECISION,
+            provenance="MIGRATION_SEED",
         )
         for code, name in matrix.ROLES.items()
     }

@@ -13,6 +13,7 @@ import { formatJalaliDateTime } from "../lib/format";
 import { ASSIGNMENT_STATUS, NETWORK_ZONE, SCOPE_KIND, SESSION_STATE, toneLabel } from "../lib/labels";
 import { QK } from "../lib/queries";
 import { useAction } from "../lib/useAction";
+import { fetchAllOptions } from "../lib/paging";
 
 export function HomePage() {
   const { me, canAny, permissions } = useAuth();
@@ -59,7 +60,7 @@ function MyRoles() {
   const roles = useQuery({
     queryKey: [...QK.roles, "options"],
     enabled: can("platform.identity.role.read"),
-    queryFn: async ({ signal }) => (await read("/admin/roles", guards.rolePage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await read("/admin/roles", guards.rolePage, p, signal)).data),
   });
   const name = new Map((roles.data?.items ?? []).map((r) => [r.role_id, `${r.name_fa} (${r.code})`]));
   return (

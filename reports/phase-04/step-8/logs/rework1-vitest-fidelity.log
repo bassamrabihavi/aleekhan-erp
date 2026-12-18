@@ -1,0 +1,10 @@
+
+ RUN  v5.0.5 ~/aleekhan-erp/frontend
+
+
+ Test Files  1 passed (1)
+      Tests  23 passed (23)
+   Start at  02:18:57
+   Duration  1.41s (environment 76%, transform 10%, setup 7%, tests 5%, import 1%)
+
+exit=0

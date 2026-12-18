@@ -1,0 +1,49 @@
+{
+  "phase": "PHASE_04",
+  "step": "04.1",
+  "commit_sha": "04a77e6",
+  "status": "COMPLETE",
+  "scope": [
+    "machine cloud-vm without ALEEKHAN_PRIVATE_DIR: no private source read; questions for Aio-Prog in PHASE_04_DECISION_INPUTS.md section 7 (A-G)",
+    "conflicts C-104..C-145 (42)",
+    "PHASE_04 data table INV-04-01..16, ERD section 9 (DRAFT), state transitions section 7",
+    "OpenAPI 0.11.0-draft: 100 planned operations on 79 paths (step 04.4, not routed), additive only",
+    "mock/UI binding pages 5, 6, 15, 16 (section 9)",
+    "risks R-61..R-76 (16), permission matrix draft section 12 (PROPOSED v4.0, not seeded)",
+    "decision inputs DEC-010, DEC-011 (P0), DEC-031 (P1); proposals N-1..N-7; packet draft text"
+  ],
+  "changes": [
+    "docs/discovery/PHASE_04_DISCOVERY.md, PHASE_04_DECISION_INPUTS.md, PHASE_04_DECISION_PACKET_DRAFT.md (new)",
+    "docs/discovery/CONFLICTS.md, DATA_TABLE.md, STATE_TRANSITIONS.md, MOCK_UI_BINDING.md, RISKS.md; docs/db/ERD.md; docs/security/PERMISSION_MATRIX_DRAFT.md; docs/api/API_RUNTIME.md; CHANGELOG.md",
+    "docs/api/openapi-draft.yaml 0.10.0-draft -> 0.11.0-draft (additive)",
+    "backend/platform_core/api/views.py CONTRACT_VERSION 0.11.0-draft",
+    "backend/platform_core/tests/test_api_contract_planned_phase04.py (new, 9 tests); test_api_phase03_contract.py (no PHASE_03 path planned; version)"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {"command": "ruff check . && ruff format --check .", "outcome": "PASS", "log_path": "reports/phase-04/step-1/logs/ruff.txt"},
+    {"command": "mypy . (backend, strict)", "outcome": "PASS", "log_path": "reports/phase-04/step-1/logs/mypy.txt"},
+    {"command": "manage.py makemigrations --check --dry-run (settings_test)", "outcome": "PASS", "log_path": "reports/phase-04/step-1/logs/makemigrations-check.txt"},
+    {"command": "openapi-spec-validator (ci_local contract stage)", "outcome": "PASS", "log_path": "reports/phase-04/step-1/logs/openapi-validate.txt"},
+    {"command": "pytest -q platform_core/tests/test_api_contract_planned_phase04.py (9 passed)", "outcome": "PASS", "log_path": "reports/phase-04/step-1/logs/pytest-contract-planned-phase04.txt"},
+    {"command": "pytest -q platform_core/tests/test_api_contract*.py (36 passed)", "outcome": "PASS", "log_path": "reports/phase-04/step-1/logs/pytest-contract-all.txt"},
+    {"command": "pytest -q platform_core/tests/test_api_phase03_contract.py (357 passed)", "outcome": "PASS", "log_path": "reports/phase-04/step-1/logs/pytest-phase03-contract.txt"},
+    {"command": "golden BOM/DXF reconciliation (private sources)", "outcome": "SKIPPED", "log_path": "reports/phase-04/step-1/REPORT.md"}
+  ],
+  "security_evidence": [
+    "secret scan working tree (tracked + untracked): 0 findings (reports/phase-04/step-1/logs/secret_scan.txt)",
+    "logs redacted with tools/redact_paths.py",
+    "contract test: every PHASE_04 operation needs session + permission; MFA set pinned; no cost/price/salary field; durations separate"
+  ],
+  "decisions": [
+    "DEC-010 (P0), DEC-011 (P0), DEC-031 (P1) OPEN: packet draft with recommendation (a) each, approval-gated and reversible",
+    "N-1..N-7 proposed (ids to be assigned by the orchestrator)"
+  ],
+  "risks": [
+    "R-61: Gate item (b) BOM/DXF reconciliation needs the private sources (Aio-Prog); not evidenced on cloud-vm",
+    "R-63/R-64: DEC-011 / DEC-010 open block standard publication and OPC approval"
+  ],
+  "evidence_paths": ["reports/phase-04/step-1/logs/"],
+  "rollback": "Docs/contract/tests only; revert the step commit. No migration, no data.",
+  "review_request": "PASS"
+}

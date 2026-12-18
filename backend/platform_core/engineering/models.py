@@ -1776,7 +1776,8 @@ class PackageStatus(models.TextChoices):
 
 
 class TechnicalPackage(AuditColumns):
-    """Package per style revision (C-91). RELEASED is refused by the DB guard until PHASE_04 (DEC-063)."""
+    """Package per style revision (C-91). RELEASED under the DEC-075 rule set (0043) pins the released BOM /
+    OPC revisions (0044, REV-0431)."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     package_no = models.CharField(max_length=32)
@@ -1790,6 +1791,10 @@ class TechnicalPackage(AuditColumns):
     decision_reason = models.TextField(blank=True, db_default="")
     released_by = _user_fk()
     released_at = models.DateTimeField(null=True, blank=True)
+    # REV-0431 (04.3 rework, migration 0044): the exact BOM / OPC revision the release check covered; set on
+    # release, never changed afterwards (DB guard). A newer approved BOM / OPC needs a new release.
+    released_bom_revision = _fk("platform_core.BomRevision", null=True)
+    released_opc_revision = _fk("platform_core.OpcRevision", null=True)
 
     class Meta:
         db_table = "engineering_technical_package"
@@ -1832,12 +1837,27 @@ class TechnicalPackage(AuditColumns):
                 | Q(released_by__isnull=False, released_at__isnull=False),
                 name="ck_engineering_package_released_pair",
             ),
+            CheckConstraint(
+                condition=Q(released_bom_revision__isnull=True, released_opc_revision__isnull=True)
+                | Q(released_bom_revision__isnull=False, released_opc_revision__isnull=False),
+                name="ck_engineering_package_release_pin_pair",
+            ),
+            CheckConstraint(
+                condition=Q(released_bom_revision__isnull=True) | Q(released_at__isnull=False),
+                name="ck_engineering_package_release_pin_released",
+            ),
+            CheckConstraint(
+                condition=~Q(status="RELEASED") | Q(released_bom_revision__isnull=False),
+                name="ck_engineering_package_released_pinned",
+            ),
             _row_version("engineering_package"),
         ]
         indexes = [
             models.Index(fields=["parent_package"], name="ix_etpk_parent"),
             models.Index(fields=["decided_by"], name="ix_etpk_decided_by"),
             models.Index(fields=["released_by"], name="ix_etpk_released_by"),
+            models.Index(fields=["released_bom_revision"], name="ix_etpk_released_bom"),
+            models.Index(fields=["released_opc_revision"], name="ix_etpk_released_opc"),
             *_audit_indexes("etpk"),
         ]
 

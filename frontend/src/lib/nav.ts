@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { DECIDE_PERMS, PERM } from "../api/phase02";
 import { PERM3 } from "../api/phase03";
+import { PERM4 } from "../api/phase04";
 import type { IconName } from "../components/Icon";
 import { fetchVersion } from "../api/platform";
 
@@ -44,6 +45,12 @@ export const NAV: readonly NavItem[] = [
   { path: "/engineering/jigs", label: "مقر و جیگ", icon: "cube", page: 13, anyOf: [PERM3.jigRead] },
   { path: "/engineering/skiving", label: "لیویس", icon: "needle", page: 14, anyOf: [PERM3.skivingRead] },
   { path: "/engineering/packages", label: "بسته فنی", icon: "clipboard", page: 17, anyOf: [PERM3.packageRead] },
+  // PHASE_04 (04.5)
+  { path: "/engineering/bom", label: "ساختار مواد (BOM)", icon: "chart", page: 15, anyOf: [PERM4.bomRead] },
+  { path: "/engineering/opc", label: "مسیر عملیات (OPC)", icon: "history", page: 16, anyOf: [PERM4.opcRead] },
+  { path: "/engineering/time-studies", label: "زمان‌سنجی", icon: "clock", anyOf: [PERM4.studyRead] },
+  { path: "/engineering/materials", label: "مواد و واحدها", icon: "product", anyOf: [PERM4.materialRead] },
+  { path: "/engineering/production-sheets", label: "برگه تولید و لیست برش", icon: "documents", page: 5, anyOf: [PERM4.sheetRead] },
   { path: "/documents", label: "اسناد", icon: "documents", page: 40, anyOf: ["platform.document.read"] },
   { path: "/org", label: "درخت سازمانی", icon: "org", anyOf: ["platform.org.read"] },
   {

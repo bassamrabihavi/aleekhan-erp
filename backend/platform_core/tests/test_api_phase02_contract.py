@@ -243,14 +243,19 @@ def _check_field(where: str, spec: F, schema: dict[str, Any]) -> None:
     assert spec.nullable == (one_of_null or (isinstance(types, list) and "null" in types)), where
     base = next(t for t in types if t != "null") if isinstance(types, list) else types
     kinds = {
-        "string": {"str", "uuid", "date"},
+        "string": {"str", "uuid", "date", "ts"},
         "boolean": {"bool"},
         "integer": {"int"},
         "array": {"strlist", "objlist"},
+        "object": {"map"},  # 04.4: a free, bounded JSON object (method sheet)
     }
     assert spec.kind in kinds[str(base)], (where, spec.kind, base)
     if spec.kind == "uuid":
         assert schema.get("format") == "uuid", where
+    if spec.kind == "ts":
+        assert schema.get("format") == "date-time", where
+    if spec.kind == "map":
+        assert schema.get("maxProperties") == 50, where
     if spec.kind == "date":
         assert schema.get("format") == "date", where
     if spec.kind == "str":
@@ -266,6 +271,7 @@ def _check_field(where: str, spec: F, schema: dict[str, Any]) -> None:
         if spec.kind == "objlist":
             assert items["$ref"].rsplit("/", 1)[-1] == spec.nested, where
         else:
+            items = _resolve(items)  # 04.4: a list of DecimalText (person_active_seconds)
             assert spec.item_pattern == items.get("pattern") and spec.item_max_len == items.get(
                 "maxLength"
             ), where

@@ -1,0 +1,50 @@
+{
+  "phase": "PHASE_04",
+  "step": "04.4",
+  "commit_sha": "4d18ecd",
+  "status": "COMPLETE",
+  "scope": [
+    "100 PHASE_04 operations on 79 paths, OpenAPI 0.12.0-draft"
+  ],
+  "changes": [
+    "backend/platform_core/api/phase04/*",
+    "engineering/phase04_reference.py, phase04_read.py",
+    "docs/api/openapi-draft.yaml, API_RUNTIME.md §19",
+    "tests test_api_phase04_contract.py (188), test_api_phase04_flows.py (10)",
+    "04.4 modified files landed in 15c1f6a (REV-0433/REV-0442)"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "pytest contract/parity/flows (3974 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-4/logs/05_pytest.log"
+    },
+    {
+      "command": "full ci_local at 3c9cc9a (12/13 stages PASS; unit isolation failure fixed f19f40f)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-3/logs/ci_3c9cc9a/summary.tsv"
+    },
+    {
+      "command": "openapi validation",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-4/logs/03_openapi.log"
+    }
+  ],
+  "security_evidence": [
+    "role x operation HTTP grid incl. time_study_observer, production_manager",
+    "secret scan: reports/phase-04/step-3/logs/ci_3c9cc9a/11_security.log"
+  ],
+  "decisions": [
+    "closed by approved options: DEC-011, DEC-010 (a) templates, DEC-031 (a)",
+    "DEC-082 PROVISIONAL"
+  ],
+  "risks": [
+    "production sheet PDF not implemented (REV-0443)"
+  ],
+  "evidence_paths": [
+    "reports/phase-04/step-4/logs/"
+  ],
+  "rollback": "revert 4d18ecd and 04.4 parts of 15c1f6a",
+  "review_request": "PASS"
+}

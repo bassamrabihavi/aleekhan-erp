@@ -432,3 +432,26 @@ Asked 2026-12-15 16:46 UTC (packet `control/decisions/DEC-069_PACKET.md`); no em
 - The employer accepted the PHASE_03 Gate in chat 2026-12-17 04:46 UTC («Gate فاز ۳ پذیرفته است انجام بده»), after the Gate packet `reports/phase-03/GATE_PACKET_FA.md`.
 - Accepted with follow-ups that stay open and run on Aio-Prog (they need the private sources / Edge): REV-0361 private golden run (counts-only log), REV-0382 Edge re-measure of pages 10/12 at 390 px, reconcile any Aio-Prog work not pushed after `e9479bd`. Security checklist signature rows (employer + auditor) are still blank; the handoff names an auditor, none was named in chat.
 - **Decided by:** بسام ربیهاوی (کارفرما).
+
+## 2026-12-17 — DEC-010, DEC-011, DEC-031, DEC-074..DEC-080 applied as PROVISIONAL (DEC-068 default)
+Asked 2026-12-17 05:24–05:30 UTC (packet `control/decisions/DEC-010_PACKET.md`, decision card in chat); no employer answer. Recorded at 07:28 UTC, two minutes before the 07:30 deadline (orchestrator clock slip, noted for honesty; no answer had arrived and none arrived by 07:30). Recommendations applied, reversible, listed in every report and in the PHASE_04 Gate packet; a later employer answer wins.
+- DEC-010 (a), DEC-011 (a), DEC-031 (a), DEC-074 (a, owner_admin without time_standard.publish), DEC-075 (a), DEC-076 (a), DEC-077 (a), DEC-078 (a), DEC-079 (a), DEC-080 (b: no operator identity).
+- None of these approves a route, a time or a waste value; they decide how such values are approved later.
+- **Decided by:** orchestrator, PROVISIONAL (DEC-068 default).
+
+## 2026-12-17 10:56 UTC — employer confirms PHASE_04 decisions
+Employer answered «بله» to the coordinator's summary of the PHASE_04 decisions. DEC-010, DEC-011, DEC-031, DEC-074, DEC-075, DEC-076, DEC-077, DEC-078, DEC-079, DEC-080 move from PROVISIONAL (DEC-068 default, 07:28 UTC) to APPROVED with the recommended options of control/decisions/DEC-010_PACKET.md. No code change: the approved options themselves keep standard approval/publication closed until the DEC-011 method sheet is signed, keep generic templates and waste-rule approval closed (DEC-010 (a), DEC-031 (a)), and keep BOM/DXF reconciliation out of release until golden samples exist (DEC-077).
+
+## 2026-12-17 15:32 UTC — DEC-081 PROVISIONAL (DEC-068 default)
+Question (card 13:31 UTC): may an observation be excluded from a time study after the study is CLOSED? No answer in 2 h. Recommended option applied: no — exclusion requests / decisions after CLOSED are refused (`STUDY_CLOSED`); a correction needs a new study or standard revision. Implemented in 04.3 (`time_study.py`), reversible. Employer answer wins.
+
+## 2026-12-17 18:20 UTC — DEC-082 PROVISIONAL (DEC-068 default)
+Question (card 16:05 UTC): after a technical package is released, what happens when BOM / OPC get a new revision? No answer in 2 h. Recommended option applied: the released package stays pinned to the revisions its release check covered (0044); a newer revision is used only after a new release (new package revision). Alternative (ECR) remains possible later; pins stay valid. Employer answer wins.
+
+## 2026-12-17 19:41 UTC — DEC-083 APPROVED (employer, card)
+To go faster: each step runs the tests related to its change (plus lint/type and the independent review); the full `tools/ci_local.sh` (all 13 stages) runs once on a single commit before every Gate packet.
+
+## 2026-12-18 — PHASE_04 Gate ACCEPTED; fidelity exceptions rejected
+- Employer (chat 09:46 UTC): «Gate فاز ۴ پذیرفته است — نه، حتماً به بالاتر از ۹۵ درصد برسد».
+- PHASE_04 Gate ACCEPTED (status.py gate).
+- Proposed DEC-061 exceptions UIP-005 (87.7%), UIP-008..013 are **rejected**: every page/width must reach >= 95%. Fidelity rework is now required follow-up work before further UI phases close.

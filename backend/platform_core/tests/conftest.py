@@ -61,22 +61,27 @@ def clear_cache() -> Iterator[None]:
 def api_db(audit_cleanup: None) -> Iterator[None]:
     """01.4 HTTP tests: writes go through ``run_idempotent``, which refuses an outer transaction, so the API
     tests run on a transactional test database (committed rows, cleaned up afterwards). The seeded catalogue
-    (permissions, roles, parameters, job types) is re-created after the previous test's flush."""
-    from importlib import import_module
-
-    from platform_core.devtools.engine_fixtures import ensure_catalogue
-    from platform_core.documents.models import UploadType
+    (permissions, roles, parameters, job types, upload types) is re-created after the previous test's flush.
+    """
+    from platform_core.devtools.engine_fixtures import ensure_catalogue, ensure_upload_types
 
     ensure_catalogue()
-    seed = import_module("platform_core.migrations.0010_seed_phase01_catalogue")
-    for ext, media, label, check in seed.UPLOAD_TYPES:  # DEC-053 allow-list, same values as migration 0010
-        UploadType.objects.get_or_create(
-            extension=ext,
-            defaults={
-                "media_type": media,
-                "label_fa": label,
-                "content_check": check,
-                "decision_id": "DEC-053",
-            },
-        )
+    ensure_upload_types()  # DEC-053 allow-list, same values as migration 0010
     yield
+
+
+@pytest.fixture(scope="session")
+def django_db_setup(django_db_setup: None, django_db_blocker: Any) -> None:
+    """04.7 (04.6 test-order fragility): with ``--reuse-db`` the test database of an earlier session may have
+    been flushed by its transactional tests (pytest-django runs them last and TRUNCATEs every table), so the
+    rows the data migrations seed are gone and non-transactional tests that read them fail. A migrated
+    database always holds the 0003 schema-meta singleton: when it is missing, every migration seed is
+    re-created once (``ensure_migration_seeds``, same frozen values). A freshly created test database is not
+    touched."""
+    from platform_core.devtools.engine_fixtures import ensure_migration_seeds
+    from platform_core.models import SchemaMeta
+
+    with django_db_blocker.unblock():
+        assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+        if not SchemaMeta.objects.filter(pk=1).exists():
+            ensure_migration_seeds()

@@ -1,0 +1,147 @@
+== e2e environment
+PGHOST=127.0.0.1 PGPORT=5432 PGPASSWORD set: no (value never printed)
+PG_BIN set: yes | E2E_DB=aleekhan_e2e_fx_f | E2E_PYTHON: python
+E2E_BROWSER_CHANNEL=(unset: bundled chromium)
+E2E_SCREENSHOT_DIR set: no | E2E_HTML_REPORT set: yes | E2E_OUTPUT_DIR set: yes
+playwright: 1.64.1
+node: v24.22.3 (linux/x64)
+browser channel: (bundled chromium)
+PLAYWRIGHT_BROWSERS_PATH set: yes
+browser version: 158.0.8127.88
+== server: 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+== create throw-away database aleekhan_e2e_fx_f
+NOTICE:  database "aleekhan_e2e_fx_f" does not exist, skipping
+== migrate (ALEEKHAN_ENV=dev, db=aleekhan_e2e_fx_f)
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+  Applying platform_core.0001_initial... OK
+  Applying platform_core.0002_db_triggers... OK
+  Applying platform_core.0003_seed_schema_meta... OK
+  Applying platform_core.0004_integration... OK
+  Applying platform_core.0005_integration_triggers... OK
+  Applying platform_core.0006_seed_integration_sources... OK
+  Applying platform_core.0007_phase01_platform_schema... OK
+  Applying platform_core.0008_phase01_db_guards... OK
+  Applying platform_core.0009_phase01_constraint_names... OK
+  Applying platform_core.0010_seed_phase01_catalogue... OK
+  Applying platform_core.0011_phase01_engine... OK
+  Applying platform_core.0012_phase01_engine_rework... OK
+  Applying platform_core.0013_dec055_bootstrap_self_approval... OK
+  Applying platform_core.0014_dec056_owner_approval_rights... OK
+  Applying platform_core.0015_dec056_matrix_v12... OK
+  Applying platform_core.0016_outbox_provenance_and_order... OK
+  Applying platform_core.0017_dec056_matrix_v13... OK
+  Applying platform_core.0018_outbox_discard_and_orphan_job... OK
+  Applying platform_core.0019_phase02_identity_commercial_schema... OK
+  Applying platform_core.0020_phase02_db_guards... OK
+  Applying platform_core.0021_phase02_seed_catalogue... OK
+  Applying platform_core.0022_dec057_matrix_v20... OK
+  Applying platform_core.0023_phase02_engine... OK
+  Applying platform_core.0024_dec057_dec059_matrix_v21... OK
+  Applying platform_core.0025_phase02_api_numbers... OK
+  Applying platform_core.0026_phase02_planning_catalogue_source... OK
+  Applying platform_core.0027_dec057_matrix_v22... OK
+  Applying platform_core.0028_phase02_golden_summary... OK
+  Applying platform_core.0029_dec059_cr_open_expiry... OK
+  Applying platform_core.0030_phase03_engineering_schema... OK
+  Applying platform_core.0031_phase03_db_guards... OK
+  Applying platform_core.0032_phase03_seed_sources... OK
+  Applying platform_core.0033_dec062_matrix_v30... OK
+  Applying platform_core.0034_phase03_engine_numbers... OK
+  Applying platform_core.0035_dec008_die_code_reissue... OK
+  Applying platform_core.0036_dec062_engineering_read_rights... OK
+  Applying platform_core.0037_phase03_integration... OK
+  Applying platform_core.0038_dec073_dxf_run_retry... OK
+  Applying platform_core.0039_phase04_schema... OK
+  Applying platform_core.0040_phase04_db_guards... OK
+  Applying platform_core.0041_phase04_seed_catalogue... OK
+  Applying platform_core.0042_dec074_matrix_v40... OK
+  Applying platform_core.0043_phase04_engine_guards... OK
+  Applying platform_core.0044_package_release_pins... OK
+  Applying platform_core.0045_phase04_integration... OK
+== playwright: fidelity harness (build commit 7df109b27ebd)
+[WebServer] {"ts": "2026-12-18T01:44:31.314+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c7e8e9b8-26c5-4cd5-8bbf-6b4ca3f7c5b9", "event": "http_request", "method": "GET", "path": "/api/v1/health/live", "status": 200, "duration_ms": 1.1}
+[WebServer] [18/Dec/2026 01:44:31] "GET /api/v1/health/live HTTP/1.1" 200 15
+
+Running 2 tests using 1 worker
+
+  ✓  1 [chromium] › e2e/fidelity/fidelity.spec.ts:512:1 › @fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against the mockup sha256 (88ms)
+[WebServer] The request id "~/aleekhan-erp/frontend/node_modules/vazirmatn/fonts/webfonts/Vazirmatn[wght].woff2" is outside of Vite serving allow list.
+[WebServer] 
+[WebServer] - /tmp/wt043fix/frontend
+[WebServer] - ~/aleekhan-erp/frontend/node_modules/vite/dist/client
+[WebServer] 
+[WebServer] Refer to docs https://vite.dev/config/server-options.html#server-fs-allow for configurations and more details.
+[WebServer] 
+[WebServer] {"ts": "2026-12-18T01:44:37.977+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "608b9d56-4dc1-459b-bcc7-c1a2b74cca9b", "event": "http_request", "method": "GET", "path": "/api/v1/version", "status": 200, "duration_ms": 0.6}
+[WebServer] [18/Dec/2026 01:44:37] "GET /api/v1/version HTTP/1.1" 200 104
+[WebServer] {"ts": "2026-12-18T01:44:37.979+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8c8666bf-82fd-4e7a-a314-ae69eb20a2b4", "event": "http_request", "method": "GET", "path": "/api/v1/version", "status": 200, "duration_ms": 0.3}
+[WebServer] [18/Dec/2026 01:44:37] "GET /api/v1/version HTTP/1.1" 200 104
+[WebServer] {"ts": "2026-12-18T01:44:37.985+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f4c1e07b-120b-4d01-ba28-8b6aafc98e8d", "event": "http_request", "method": "GET", "path": "/api/v1/auth/session", "status": 401, "duration_ms": 0.9, "error_code": "AUTHENTICATION_REQUIRED"}
+[WebServer] {"ts": "2026-12-18T01:44:37.985+00:00", "level": "WARNING", "logger": "django.request", "msg": "Unauthorized: /api/v1/auth/session", "request_id": "f4c1e07b-120b-4d01-ba28-8b6aafc98e8d"}
+[WebServer] [18/Dec/2026 01:44:37] "GET /api/v1/auth/session HTTP/1.1" 401 277
+[WebServer] {"ts": "2026-12-18T01:44:38.013+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0aeaf80e-e0fd-46ca-8ea3-b1f83d00ecd2", "event": "http_request", "method": "GET", "path": "/api/v1/auth/login", "status": 200, "duration_ms": 0.8}
+[WebServer] [18/Dec/2026 01:44:38] "GET /api/v1/auth/login HTTP/1.1" 200 15
+[WebServer] {"ts": "2026-12-18T01:44:38.014+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bc0446bb-e2b8-4ad8-88a8-99c42469a2a8", "event": "http_request", "method": "GET", "path": "/api/v1/auth/login", "status": 200, "duration_ms": 0.6}
+[WebServer] [18/Dec/2026 01:44:38] "GET /api/v1/auth/login HTTP/1.1" 200 15
+[WebServer] {"ts": "2026-12-18T01:44:38.307+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "74e0e033-b2d2-42ce-8ebe-213c83db33aa", "event": "http_request", "method": "POST", "path": "/api/v1/auth/login", "status": 200, "duration_ms": 237.2}
+[WebServer] [18/Dec/2026 01:44:38] "POST /api/v1/auth/login HTTP/1.1" 200 390
+[WebServer] {"ts": "2026-12-18T01:44:38.318+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "54146970-a379-418d-9bc3-ff94bcb4232a", "event": "http_request", "method": "GET", "path": "/api/v1/auth/session", "status": 401, "duration_ms": 6.9, "error_code": "MFA_REQUIRED"}
+[WebServer] {"ts": "2026-12-18T01:44:38.318+00:00", "level": "WARNING", "logger": "django.request", "msg": "Unauthorized: /api/v1/auth/session", "request_id": "54146970-a379-418d-9bc3-ff94bcb4232a"}
+[WebServer] [18/Dec/2026 01:44:38] "GET /api/v1/auth/session HTTP/1.1" 401 309
+[WebServer] {"ts": "2026-12-18T01:44:38.453+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e8f77a2c-be7e-4bc4-a6e8-da734df7d1c4", "event": "http_request", "method": "POST", "path": "/api/v1/auth/mfa/verify", "status": 200, "duration_ms": 35.2}
+[WebServer] [18/Dec/2026 01:44:38] "POST /api/v1/auth/mfa/verify HTTP/1.1" 200 379
+[WebServer] {"ts": "2026-12-18T01:44:38.469+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1c5d101a-f27c-43a6-8377-2af55c8bf873", "event": "http_request", "method": "GET", "path": "/api/v1/auth/session", "status": 200, "duration_ms": 9.9}
+[WebServer] [18/Dec/2026 01:44:38] "GET /api/v1/auth/session HTTP/1.1" 200 346
+[WebServer] {"ts": "2026-12-18T01:44:38.490+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "634b6b60-b7c2-4296-beb4-6f7b07928551", "event": "http_request", "method": "GET", "path": "/api/v1/me", "status": 200, "duration_ms": 16.4}
+[WebServer] [18/Dec/2026 01:44:38] "GET /api/v1/me HTTP/1.1" 200 2567
+[WebServer] {"ts": "2026-12-18T01:44:38.515+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "32a22bbb-c8c9-4c74-bd94-b7a82d490b1b", "event": "http_request", "method": "GET", "path": "/api/v1/me/permissions", "status": 200, "duration_ms": 21.2}
+[WebServer] [18/Dec/2026 01:44:38] "GET /api/v1/me/permissions HTTP/1.1" 200 17002
+[WebServer] {"ts": "2026-12-18T01:44:38.786+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4b31cf99-ffe3-47cc-99da-e43abbeb490b", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 47.9}
+[WebServer] {"ts": "2026-12-18T01:44:38.796+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2400c787-204d-457a-a373-6ccd0908a32e", "event": "http_request", "method": "GET", "path": "/api/v1/identity/customers", "status": 200, "duration_ms": 43.8}
+[WebServer] [18/Dec/2026 01:44:38] "GET /api/v1/identity/customers?status=ACTIVE&page_size=50 HTTP/1.1" 200 3526
+  ✘  2 [chromium] › e2e/fidelity/fidelity.spec.ts:529:1 › @fidelity built pages: score per page per width, baseline + side-by-side screenshots (14.9s)
+
+
+  1) [chromium] › e2e/fidelity/fidelity.spec.ts:529:1 › @fidelity built pages: score per page per width, baseline + side-by-side screenshots 
+
+    Error: Vazirmatn font not loaded (node_modules outside the Vite root? see e2e/fidelity/README.md)
+
+    Vazirmatn font not loaded (node_modules outside the Vite root? see e2e/fidelity/README.md)
+
+    expect(received).toMatch(expected)
+
+    Expected pattern: /^loaded(,loaded)*$/
+    Received string:  "error"
+
+    Call Log:
+    - Timeout 10000ms exceeded while waiting on the predicate
+
+      326 |       { message: "Vazirmatn font not loaded (node_modules outside the Vite root? see e2e/fidelity/README.md)", timeout: 10_000 },
+      327 |     )
+    > 328 |     .toMatch(/^loaded(,loaded)*$/);
+          |      ^
+      329 | }
+      330 |
+      331 | /** REV-0481: wait until the layout is settled (the content box and page height are equal in two samples 100 ms apart). */
+        at expectBrandFont (/tmp/wt043fix/frontend/e2e/fidelity/fidelity.spec.ts:328:6)
+        at loadOnce (/tmp/wt043fix/frontend/e2e/fidelity/fidelity.spec.ts:360:9)
+        at openBuilt (/tmp/wt043fix/frontend/e2e/fidelity/fidelity.spec.ts:371:13)
+        at /tmp/wt043fix/frontend/e2e/fidelity/fidelity.spec.ts:563:7
+
+    Error Context: ../../fidexp/tr_f/fidelity-fidelity--fidelit-ff685-ne-side-by-side-screenshots-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../fidexp/tr_f/fidelity-fidelity--fidelit-ff685-ne-side-by-side-screenshots-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../fidexp/tr_f/fidelity-fidelity--fidelit-ff685-ne-side-by-side-screenshots-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › e2e/fidelity/fidelity.spec.ts:529:1 › @fidelity built pages: score per page per width, baseline + side-by-side screenshots 
+  1 passed (18.6s)
+== results: fidelity rc=1
+== drop throw-away database aleekhan_e2e_fx_f

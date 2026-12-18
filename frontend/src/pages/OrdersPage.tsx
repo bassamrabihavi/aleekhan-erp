@@ -25,6 +25,7 @@ import { hasReason, useCustomerNames } from "../lib/queries02";
 import { navigate, segments, useRoute } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { Pager } from "./SecurityPage";
+import { fetchAllOptions } from "../lib/paging";
 
 export function OrdersPage() {
   const { can } = useAuth();
@@ -212,7 +213,7 @@ function NewOrder() {
   const brands = useQuery({
     queryKey: [...K2.customers, "brands", customer],
     enabled: customer !== "",
-    queryFn: async ({ signal }) => (await get(`/identity/customers/${customer}/brands`, g.brandPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get(`/identity/customers/${customer}/brands`, g.brandPage, p, signal)).data),
   });
   const touch = <T,>(set: (v: T) => void) => (v: T) => {
     key.current = newIdempotencyKey(); // a different body is a different submission
@@ -709,13 +710,13 @@ function AddLine({ o, version }: { o: CustomerOrder; version: number }) {
   const styles = useQuery({
     queryKey: [...K2.styles, "of", productId],
     enabled: productId !== "",
-    queryFn: async ({ signal }) => (await get(`/identity/products/${productId}/styles`, g.stylePage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get(`/identity/products/${productId}/styles`, g.stylePage, p, signal)).data),
   });
   const style: Style | undefined = styles.data?.items.find((s) => s.style_id === styleId);
   const revisions = useQuery({
     queryKey: [...K2.styles, "revisions", styleId],
     enabled: styleId !== "",
-    queryFn: async ({ signal }) => (await get(`/identity/styles/${styleId}/revisions`, g.revisionPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get(`/identity/styles/${styleId}/revisions`, g.revisionPage, p, signal)).data),
   });
   const codes = useQuery({
     queryKey: [...K2.codes, "of", styleId],
@@ -811,7 +812,7 @@ function AddLine({ o, version }: { o: CustomerOrder; version: number }) {
 function Versions({ o }: { o: CustomerOrder }) {
   const list = useQuery({
     queryKey: [...K2.orders, "versions", o.order_id, o.current_version],
-    queryFn: async ({ signal }) => (await get(`/commercial/customer-orders/${o.order_id}/versions`, g.versionPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get(`/commercial/customer-orders/${o.order_id}/versions`, g.versionPage, p, signal)).data),
   });
   return (
     <section className="panel panel--wide" aria-labelledby="versions-title">

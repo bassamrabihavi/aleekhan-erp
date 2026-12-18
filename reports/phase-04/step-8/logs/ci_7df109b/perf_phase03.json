@@ -1,0 +1,136 @@
+{
+  "tracker_import_large": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "file_bytes": 265669,
+    "register_rows": 5000,
+    "supply_rows": 1200,
+    "rahkaran_rows": 2000,
+    "entries": 8200,
+    "dry_run_seconds": 15.12,
+    "apply_seconds": 10.6,
+    "report_counts": {
+      "applied": 13200,
+      "codes_legacy": 5000,
+      "codes_registered": 5000,
+      "conflicts": 0,
+      "duplicate_register_codes": 0,
+      "error_row_count": 0,
+      "rahkaran_entries": 2000,
+      "register_entries": 5000,
+      "row_count": 8200,
+      "supply_entries": 1200
+    },
+    "die_counts_view": {
+      "n": 15.0,
+      "p50_ms": 83.4,
+      "p95_ms": 153.8,
+      "max_ms": 155.3
+    },
+    "budget_s": 300.0,
+    "budget_p95_ms": 5000.0
+  },
+  "die_list_search_similar": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "dies": 5000,
+    "same_name_dies": 20,
+    "page_size": 100,
+    "results": {
+      "die_list": {
+        "n": 15.0,
+        "p50_ms": 20.8,
+        "p95_ms": 21.7,
+        "max_ms": 22.0,
+        "five_pages_ms": 110.5
+      },
+      "die_search": {
+        "n": 15.0,
+        "p50_ms": 18.1,
+        "p95_ms": 19.5,
+        "max_ms": 27.2
+      },
+      "similar_dies_scan": {
+        "n": 15.0,
+        "p50_ms": 50.5,
+        "p95_ms": 139.2,
+        "max_ms": 141.7
+      },
+      "die_counts": {
+        "n": 15.0,
+        "p50_ms": 18.7,
+        "p95_ms": 23.2,
+        "max_ms": 24.3
+      }
+    },
+    "budget_list_p95_ms": 5000.0,
+    "budget_scan_p95_ms": 5000.0
+  },
+  "cliche_import_list_conflicts": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "rows": 3000,
+    "conflicts": 120,
+    "import_seconds": 4.09,
+    "results": {
+      "cliche_list": {
+        "n": 15.0,
+        "p50_ms": 17.1,
+        "p95_ms": 19.0,
+        "max_ms": 20.0
+      },
+      "cliche_search": {
+        "n": 15.0,
+        "p50_ms": 24.9,
+        "p95_ms": 30.6,
+        "max_ms": 35.0
+      },
+      "cliche_conflicts": {
+        "n": 15.0,
+        "p50_ms": 126.4,
+        "p95_ms": 156.7,
+        "max_ms": 260.2
+      },
+      "cliche_counts": {
+        "n": 15.0,
+        "p50_ms": 23.3,
+        "p95_ms": 26.0,
+        "max_ms": 29.3
+      }
+    },
+    "budget_s": 300.0,
+    "budget_p95_ms": 5000.0
+  },
+  "dxf_extraction_throughput": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "runs": 20,
+    "groups_per_drawing": 25,
+    "drawing_bytes": 26704,
+    "candidates": 500,
+    "seconds": 0.99,
+    "runs_per_s": 20.23,
+    "candidates_per_s": 505.6,
+    "min_runs_per_s": 0.2
+  },
+  "outbox_dispatcher_drain": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "events": 2000,
+    "projection_consumer_events": 1000,
+    "unsubscribed_events": 1000,
+    "seconds": 4.01,
+    "events_per_s": 499.1,
+    "min_events_per_s": 50.0
+  }
+}

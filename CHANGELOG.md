@@ -672,3 +672,193 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - `d04983b`: fidelity re-measure on `5cf5daa` (`reports/phase-03/step-8/fidelity/`; page 08 @390 90.0%, pages 10/12 @390 94.8% on Linux Chromium); PHASE_00 `e2e/system-status.spec.ts` request-id race fixed (GitHub CI flake).
 - Step commits: 03.1 `82d991b`, 03.2 `ab40ec3`, 03.3 `24746aa`, 03.4 `a93ae95`, 03.5 `40db586`, 03.6 `86bce2e`,
   03.7 `e0db294`, 03.8 `519913d`.
+
+## PHASE_04 - BOM, OPC & Time Study (started by the employer 2026-12-17)
+
+### 04.1 Discovery & Contract (commit SHAs added by the orchestrator)
+- Written on machine `cloud-vm` without `ALEEKHAN_PRIVATE_DIR`: no private source (BOM / consumption workbooks,
+  Planning PRD.Form / listGH, AutoJ-BoM.py, PSD.py, time-study sheets) was read; the questions that need them are in
+  `PHASE_04_DECISION_INPUTS.md` §7 for the work machine.
+- Discovery: `docs/discovery/PHASE_04_DISCOVERY.md` (scope per entity, C-104 … C-145, decided vs open, ownership per
+  unit, interfaces to PHASE_02 / PHASE_03, Gate trace), `PHASE_04_DECISION_INPUTS.md` (DEC-010 / DEC-011 / DEC-031 +
+  new proposals N-1 … N-7, private-source questions), `PHASE_04_DECISION_PACKET_DRAFT.md` (packet text for the
+  orchestrator), DATA_TABLE (INV-04-01 … INV-04-16) / STATE_TRANSITIONS §7 / ERD §9 / MOCK_UI_BINDING §9 (pages 5, 6,
+  15, 16) / RISKS R-61 … R-76, PERMISSION_MATRIX_DRAFT §12 (PROPOSED v4.0), API_RUNTIME §18.
+- Contract 0.11.0-draft: 100 planned PHASE_04 operations on 79 paths (tags materials / bom / opc / time-study /
+  production-sheet, step 04.4), additive only; `CONTRACT_VERSION` bumped; new contract test
+  `test_api_contract_planned_phase04.py`; `test_api_phase03_contract.py` now asserts that no PHASE_03 path is planned
+  (instead of "nothing is planned") and the new version. No migration, no engine code.
+
+### 04.2 Database (commit SHAs added by the orchestrator)
+- Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (no private source read; nothing real seeded). All PHASE_04
+  decisions still OPEN; the schema follows the packet recommendations DEC-011 (a), DEC-031 (a), DEC-076 (a),
+  DEC-078, DEC-079, DEC-080 (reversible).
+- Added: modules `platform_core/material/` and `platform_core/engineering/{bom,opc,time,sheet}_models.py`; migrations
+  `0039_phase04_schema` (26 tables: material master / UOM / conversions / aliases, material roles, colour / finish /
+  print lists, waste rules + revisions, BOM import / revision / node / line, resource classes, operation templates,
+  OPC revision / operation / dependency / resource requirement, time policy / study / observation / correction /
+  standard, production sheet), `0040_phase04_db_guards` (`phase04_*` triggers: draft-only children, BOM tree,
+  OPC self-loop + cycle guard with advisory lock, output unit = product-type unit, unit-group copy, observation
+  append-only + exclusion lifecycle, corrections contiguous, standards only from CLOSED studies and approved only
+  under an APPROVED time policy, publish needs an APPROVED OPC, production sheet frozen + needs a RELEASED package;
+  `fk_` / `uq_` / `ix_` renaming), `0041_phase04_seed_catalogue` (seven handoff role codes, two disabled read-only
+  sources; reverse refused while PHASE_04 rows exist). No PHASE_04 permission / role (DEC-074).
+- Tests: `test_phase04_schema.py`, `test_phase04_migrations.py`; factories `devtools/phase04_factories.py`;
+  `ensure_catalogue()` re-creates the 0041 seed.
+- Changed: `SCHEMA_MIGRATION_HEAD` -> `0041_phase04_seed_catalogue` (+ event catalogue golden);
+  `test_phase03_migrations.py` leaf; `ops/db/grants.sql` + `ops/db/roles_check.sh` PHASE_04 sections (PHASE_03
+  consistency queries exclude PHASE_04 tables); `backend/scripts/db_roundtrip.sh` counts `phase04_%` /
+  `material_%` functions; `ruff.toml` per-file ignores for the new model files.
+- Docs: `docs/db/ERD.md` §9 (built schema, migrations, guards, privileges, not-in-04.2), `DATA_TABLE.md` "04.2
+  result" + invariant trace.
+
+### 04.3 Domain Engine (commit SHAs added by the orchestrator)
+- Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (no private source read). Decisions applied (first as
+  DEC-068 defaults, APPROVED by the employer 2026-12-17 10:56 UTC; cited in code): DEC-010 (a), DEC-011 (a),
+  DEC-031 (a), DEC-074 (a), DEC-075 (a), DEC-076 (a), DEC-077 (a, comparator only), DEC-078 (a), DEC-079 (a),
+  DEC-080 (b). The approved options keep standard / policy approval and publication closed until the DEC-011 method
+  sheet is signed, template and waste-rule approval and BOM-import apply closed, reconciliation outside release.
+- Review follow-up: REV-0421 (wording "OPEN" / "PROVISIONAL" -> APPROVED; refusal reason
+  `TEMPLATE_APPROVAL_NOT_DECIDED` renamed `TEMPLATE_APPROVAL_CLOSED`, refusal details state why the action is
+  closed); REV-0422 (exclusion request / decision refused after the study is CLOSED: `STUDY_CLOSED`; standard
+  approval refused when the live included sample set no longer matches `sample_set_hash`: `STANDARD_SAMPLE_STALE`;
+  STATE_TRANSITIONS §7.5 note); service tests for every catalogued PHASE_04 event; PHASE_04 role x permission grid
+  (`test_phase04_privacy_grid.py`) and the two new roles in the PHASE_03 HTTP grid; DATA_TABLE INV-04 04.3 trace.
+- Added (engine, no HTTP): `material/units.py` (unit groups, approved factors only, no inverse / chain, PIECE vs
+  PAIR), `material/aliases.py` (fold, deterministic resolution, CONFLICT never auto-resolved, steward aliases),
+  `material/items.py`; `engineering/bom.py` + `bom_aggregate.py` (BOM-01 / BOM-02, waste source RULE / LINE /
+  UNKNOWN, SoD, copy lineage), `opc.py` + `opc_graph.py` (DAG, parallel levels, wait without persons, resource
+  requirements, shoe route confirmation), `time_study.py` + `time_standards.py` (append-only observations,
+  corrections, exclusions, five separate durations, draft -> approve -> publish, `NO_APPROVED_STANDARD`),
+  `release.py` (N-2 release rule set, Gate a), `production_sheets.py` (RELEASED package only, snapshot + hash,
+  supersede), `reconciliation.py` (BOM / DXF comparator), `phase04_refusals.py` / `phase04_common.py` /
+  `phase04_machines.py`.
+- Migrations: `0042_dec074_matrix_v40` (25 permissions, two roles, owner exception 13 -> 19 pairs; reverse refused
+  while a v4.0 role is assigned), `0043_phase04_engine_guards` (package release guard: APPROVED BOM + OPC and a
+  named releaser; counter kinds BM / OP / TS / ST / PS).
+- Events: 45 PHASE_04 event types (`material.*`, `engineering.bom_revision.*`, `opc_revision.*`,
+  `resource_class.created`, `time_study.*`, `time_observation.*`, `time_policy.*`, `time_standard.*`,
+  `package.released` / `superseded`, `production_sheet.*`); `SCHEMA_MIGRATION_HEAD` ->
+  `0043_phase04_engine_guards`; golden + `docs/integration/EVENT_CATALOGUE.md` regenerated.
+- Tests: `test_phase04_engine_pure.py` (hypothesis properties: OPC cycle vs transitive closure, aggregate vs
+  occurrence walk), `test_phase04_engine_services.py` (incl. a race test), `test_phase04_gate_b_golden.py` (SKIPPED
+  without private sources), `test_phase04_migrations.py` (0042 / 0043 round trip, refusal); matrix-version pins of
+  earlier phases moved to v4.0.
+- Docs: `docs/engine/ERROR_CODES.md` (PHASE_04 reasons), `docs/db/ERD.md` §9.1, `PERMISSION_MATRIX_DRAFT.md` §12
+  status; `backend/scripts/db_roundtrip.sh` rollback-to-0041 check.
+
+### 04.3 rework 2 (REV-0431, REV-0434, REV-0435; commit SHAs added by the orchestrator)
+- REV-0431 [P1]: a RELEASED technical package pins the exact BOM / OPC revision its release check covered.
+  Migration `0044_package_release_pins` (columns `released_bom_revision` / `released_opc_revision`, three CHECKs,
+  write-once package guard, sheet guard on the pins, frozen trigger widened; backfill from the release event;
+  reversible). `release.release_technical_package` locks the checked BOM / OPC rows (FOR UPDATE) and sets the pins;
+  `production_sheets.build_sheet_content` uses exactly the pins (`PACKAGE_NOT_RELEASED` without them). A newer
+  approved BOM / OPC revision does not change the released package: the employer's recommended option (a new
+  revision requires a new release; DEC-068 default) - production sheets keep the pinned revisions until a new
+  package revision is released. `SCHEMA_MIGRATION_HEAD` -> `0044_package_release_pins` (event golden and
+  `docs/integration/EVENT_CATALOGUE.md` header updated; catalogue unchanged).
+- API (additive): `TechnicalPackage.released_bom_revision_id` / `released_opc_revision_id` (contract schema +
+  serializer); engine read model `release.check_release` / `released_revisions`.
+- Tests: reviewer scenario (release with b1 / o1, approve b2 / o2 -> package still pins b1 / o1, sheet from b1 / o1,
+  a new release moves to b2 / o2), DB guard tests, row-lock test, 0044 round trip + backfill
+  (`test_phase04_migrations.py`), leaf updates; `backend/scripts/db_roundtrip.sh` rollback-to-0043 check.
+- REV-0434: `frontend/src/phase02.test.tsx` code-preview test waits for the loaded style list (deterministic).
+- REV-0435: `PERMISSION_MATRIX_DRAFT.md` OPC approval note reflects DEC-010 (a) APPROVED.
+
+### 04.4 Backend / API (commit SHAs added by the orchestrator)
+- Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR`. Contract `0.12.0-draft` (`CONTRACT_VERSION`): the 100
+  PHASE_04 operations (79 paths) are implemented and routed (`platform_core/api/phase04/`: material, BOM, OPC, time,
+  sheet views; `bodies.py` generated from the contract; read models in `serializers.py`), with permission per action
+  (matrix v4.0), fresh MFA, GLOBAL record scope, ETag / If-Match, Idempotency-Key replay, cursor pagination, request
+  id, throttling and problem+json as in 03.4 (`docs/api/API_RUNTIME.md` §19).
+- Decisions applied: DEC-077 (reconciliation = comparator report, outside release), DEC-079 (sheet issue for a
+  RELEASED package only), DEC-075 (`releaseTechnicalPackage` routed to `release.release_technical_package`;
+  `PACKAGE_RELEASE_BLOCKED` refusal and the DEC-063 lock text removed from the API). Closed by the approved options
+  (409 `RULE_NOT_APPROVED` + engine reason): `approveTimePolicy`, `approveTimeStandard`, `publishTimeStandard`
+  (DEC-011), `approveOperationTemplate` (DEC-010 (a)), `approveWasteRule`, `applyBomImport` (DEC-031 (a)).
+- Engine additions for the routed reference / draft-edit operations: `engineering/phase04_reference.py`
+  (material roles, BOM attribute values, resource class edits, operation templates, waste rule drafts, BOM import
+  staging, DRAFT edits, time study edits) and `engineering/phase04_read.py`; 11 new event types (237 catalogued;
+  golden + `docs/integration/EVENT_CATALOGUE.md` regenerated). `time_standards` closes approval / publication until
+  the DEC-011 method sheet is signed (`TIME_METHOD_NOT_APPROVED`).
+- Contract changes: planned markers removed; `x-aleekhan-closed-by` on the six closed operations;
+  `implemented_phase04` + `phase04_refusal_reasons` conventions; schemas aligned with the engine (reconciliation,
+  production sheet, time study evaluation, observations, OPC operation children); `PackageReleaseLock` reason
+  `RELEASE_RULE_SET`. No migration.
+- Tests: `test_api_phase04_contract.py` (replaces `test_api_contract_planned_phase04.py`), `test_api_phase04_flows.py`,
+  release flow in `test_api_phase03_flows.py`, `test_api_phase03_contract.py` / `test_api_phase02_contract.py`
+  (version, `ts` / `map` body kinds), engine event test for the 04.4 services in `test_phase04_engine_services.py`.
+
+### PHASE_04 speed pass - migration layout (test/CI speed; commit SHAs added by the orchestrator)
+- Changed: `0004_integration`, `0007_phase01_platform_schema`, `0019_phase02_identity_commercial_schema`,
+  `0030_phase03_engineering_schema` restructured like `0039` in 04.2: indexes/constraints in `CreateModel.options`,
+  non-circular AddFields folded into their CreateModel; only circular FKs, ops on earlier tables and the items that
+  use those columns stay separate, right after the CreateModels they need. Operations 53/478/305/486 -> 9/46/21/52.
+- Same names, dependencies, column order and database schema (pg_dump diff empty at 0003/0004/0007/0019/0030/head,
+  reverse head -> 0003 and forward again identical; `makemigrations --check` clean): `reports/phase-04/speed/`.
+  Applied databases are unaffected (applied migrations are not re-run). No new migration.
+
+### 04.5 UI (added in 04.8 from `reports/phase-04/step-5/REPORT.md`; commits `3085eb0`, `664b273`)
+- Pages `BomPage` (15), `OpcPage` (16), `TimeStudyPage` (16 sub-view), `MaterialsPage`, `ProductionSheetPage` (5 / 6)
+  with PHASE_04 api / queries / labels; routes `#/engineering/{bom,opc,time-studies,materials,production-sheets}`; nav
+  gated by permissions. Page 17: the DEC-075 rule set replaces the old lock text; real release (If-Match + MFA); the
+  pinned BOM / OPC revisions are shown.
+- Closed actions show their reason, never a fake success: standard approve / publish and policy approve (DEC-011),
+  template approve (DEC-010), waste-rule approve and import apply (DEC-031); sheet PDF disabled («no PDF», REV-0443).
+- `664b273` E2E fixes (real UI bugs): wide tables scroll on phones, dialog Escape after a refused submit, resource
+  classes paged (page_size 200 refused), chip contrast, sheet header at 390, sheet totals show the material.
+- Tests: `frontend/e2e/phase04.spec.ts` (7 tests), `frontend/src/phase04.test.tsx`; 40 screenshots
+  (`reports/phase-04/step-5/screenshots/`). No migration.
+
+### 04.6 Integration (added in 04.8 from `reports/phase-04/step-6/REPORT.md`; commit `ba8bf83`)
+- `material/rahkaran_import.py` + command `import_rahkaran_items` (DEC-076 (a): read-only, hash-pinned file, operator
+  layout JSON outside the repository, never guessed; staging -> validation -> dry run / apply; transient DB errors
+  retried with backoff; failed apply compensated (`IMPORT_APPLY_FAILED`); freshness only on success; renamed code ->
+  DISPUTED, never merged; numeric code cells never padded; retirement of missing items deferred to DEC-016).
+- `engineering/bom_workbook_import.py` + command `bom_import_dry_run` (DEC-031 (a): staged rows, proposed column map
+  on exact label matches only, unmapped cells kept; `decide_column_map()` with MFA / SoD / If-Match, final; apply
+  stays `RULE_NOT_APPROVED` even after a CONFIRMED map).
+- `engineering/gate_b_extract.py` + `tests/test_phase04_gate_b_golden.py` (SKIPPED without `ALEEKHAN_PRIVATE_DIR`,
+  FAILS on an invalid extract) and `docs/integration/GATE_B_AIO_PROG.md`.
+- Migration `0045_phase04_integration` (column-map table, both sources enabled, job type; reverse refused while a
+  column map exists). 4 new events; `SCHEMA_MIGRATION_HEAD` -> 0045. `docs/integration/README.md` section 12.
+
+### 04.7 Security & Ops (commit SHAs added by the orchestrator)
+- Added: `docs/security/PHASE_04_SECURITY_CHECKLIST.md` (threat table, evidence paths, sign-off rows blank).
+- Added: privacy / permission tests `test_phase04_step7_privacy.py` (matrix v4.0 == seed for 22 roles, HTTP grid
+  for the 12 roles the 04.4 grid does not walk, fresh MFA over HTTP, observer A vs B, append-only observations /
+  corrections / audit, no cost / salary column or property, no export), `test_phase04_step7_pii.py` (encrypted
+  synthetic Rahkaran export + BOM dry run: raw content only in its evidence columns, never in logs / audit /
+  outbox / console).
+- Added: `test_perf_phase04.py` (BOM aggregate on 521 nodes / 1000 lines, OPC validation on 300 ops / 580 edges,
+  material / observation lists, Rahkaran import 5000 rows; TECHNICAL DEFAULT budgets); ci_local perf stage writes
+  `perf_phase04.json`.
+- Added: `ops.monitoring.bom_dry_run_health` in `job_status` / `outbox_status` (reasons `BOM_DRY_RUN_STALE`,
+  `BOM_DRY_RUN_RETRY_NEEDED`); `dry_run_bom_import` finishes stale RUNNING dry-run job runs of the import FAILED
+  `RUN_STALE` before a new run.
+- Added: roles check for the 0042-0045 objects and the PHASE_04 runtime as the app role; `grants.sql` revokes
+  DELETE on `engineering_bom_import_column_map` (04.6 gap); drill PHASE_04 seed + `drill_verify_phase04.py`;
+  rollback rehearsal scenarios G / H.
+- Fixed: test-order fragility with `--reuse-db` after transactional flushes: `devtools.engine_fixtures
+  .ensure_migration_seeds` re-creates the migration seed rows (identical to a fresh migrate) from a session fixture.
+- Changed: OpenAPI `BomImport` description text (counts filled after the dry run); contract version unchanged.
+
+### 04.8 Report & Review (commits `85e5b6f`, `715eb72`, `7df109b`; report / docs commit by the orchestrator)
+- REV-0452: DEC-061 fidelity specs and fit CSS for pages 5 / 6 / 15 / 16 (`frontend/e2e/fidelity/specs/page-0{5,6}.json`,
+  `page-1{5,6}.json`, `tools/p04_hand_specs.py`, `tools/p04_fit_css.py`, `src/styles/phase04.css`,
+  `src/styles/phase04-fit.css`; production sheet layout); final 18-page baseline
+  `reports/phase-04/step-8/fidelity/BASELINE.md` (05 / 06 / 16 and 15 @1180 below 95 %: PROPOSED exceptions
+  UIP-008..010, employer card pending; page 08 @390 87.7 % below the accepted 90.0 %).
+- REV-0461: the 0045 reverse is also refused while a `bom_import_dry_run` job run exists (job history never deleted);
+  `test_0045_reverse_is_refused_while_a_dry_run_job_run_exists`. Only the reverse function of 0045 changed.
+- REV-0462: `test_column_map_decision_is_refused_without_a_fresh_mfa`. REV-0453: OPC row actions at 768.
+  REV-0454: no If-Match fallback to 0 on pages 15 / 16 / time study / 17 (vitest).
+- REV-0471: race-safe stale dry-run sweep (`jobs.service.finish_stale` / `finish_if_open`); the VALIDATED edge and the
+  job run SUCCEEDED commit together; a slow run swept meanwhile returns STAGED / `RUN_STALE` without an error
+  (`tests/test_phase04_step8_stale_sweep.py`, 5 tests; docs/ops/JOB_MONITORING.md, BACKUP_RESTORE.md section 9).
+- E2E infrastructure: `runserver_e2e` closes the DB connection after every request (long fidelity runs exhausted
+  `max_connections`); `tests/test_runserver_e2e.py`. Page 17 mockup structure restored.
+- Docs: ERD 9.1 row 0045; ROLLBACK 3d (REV-0461); CHANGELOG 04.5 / 04.6 entries (missing before); phase report,
+  Trace Map, Gate packet and UAT how-to (`reports/phase-04/`).
+- Step commits: 04.1 `04a77e6`, 04.2 `538826f`, 04.3 `f19f40f`, 04.4 `15c1f6a` + `4d18ecd`, speed pass `cd53bc0`,
+  04.5 `664b273`, 04.6 `ba8bf83`, 04.7 `8e0afd0`, 04.8 `7df109b`.

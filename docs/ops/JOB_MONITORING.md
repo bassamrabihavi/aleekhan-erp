@@ -180,3 +180,49 @@ codes only; the exit code is for the timer / monitoring agent.
 Operator rule (unchanged since 02.7): the console imports run under the operator's own server account; the file
 hash comes from the intake record (DEC-037) and the batch id printed by `import_die_tracker` is what an engineering
 approver gives to the die-code rule golden run.
+
+## 04.7 additions (PHASE_04 jobs, imports and runbook)
+
+Command output only again; `GET /admin/health` and its contract are unchanged (its generic `jobs` counts already
+include the `bom_import_dry_run` job runs).
+
+- **Legacy BOM dry run** (`ops.monitoring.bom_dry_run_health`; `outbox_status` and `job_status` block
+  `bom_dry_run`, text line `bom_dry_run: ...`): `staged` (STAGED imports not read yet) and
+  `oldest_staged_age_seconds`, `running`, `stale_running` (a RUNNING `bom_import_dry_run` job run older than the
+  runner lease, `dxf_jobs.RUNNER_POLICY.lease`, TECHNICAL DEFAULT 30 min), `retry_needed` (STAGED imports whose
+  newest finished dry-run job run FAILED - a transient read error), `failed_24h` (imports FAILED in the last 24 h,
+  by `failure_code`; permanent, not an alarm), `awaiting_decision` (PROPOSED column maps waiting for an
+  engineering approver), `last_succeeded_at`, `lease_seconds`. Counts, ages and codes only - never a cell value,
+  a file name or a hash.
+- **Rahkaran item list** (`rahkaran_item_list_xlsx`, DEC-076): an applied source since 04.6
+  (`SOURCE_APPLY_POLICIES`), so `import_health` lists it (apply failed / awaiting apply / open conflicts / last
+  applied); a failed apply is the 02.7 reason `IMPORT_APPLY_FAILED` (`imports.rahkaran_item_list_xlsx`). The
+  legacy BOM source (`legacy_bom_xlsx`) has no apply policy (apply closed, DEC-031) and is shown by `bom_dry_run`
+  only.
+- **PHASE_04 events**: `material` and `engineering` are families of `event_families` (zero when idle).
+
+| Verdict | Reason code | Meaning / action |
+|---|---|---|
+| warn | `BOM_DRY_RUN_STALE` | a dry-run job run is RUNNING longer than the lease: the console process died mid-read (or is still reading a very large workbook); the import stays STAGED. Run `bom_import_dry_run <id>` again: it first finishes the stale job run FAILED `RUN_STALE` (04.7), then reads the workbook. 04.8 (REV-0471): the close is race-safe - a run is closed only if it is still RUNNING and older than the lease, re-checked under its row lock (`jobs.service.finish_stale`, `SKIP LOCKED`), so two concurrent runs close it once and neither fails |
+| warn | `BOM_DRY_RUN_RETRY_NEEDED` | a STAGED import's newest dry run FAILED with a transient error (I/O, DB connection): fix the cause and run `bom_import_dry_run <id>` again - the same import resumes; a second success returns the same map |
+
+Evidence: `backend/platform_core/tests/test_phase04_step7_ops.py`.
+
+**Slow run swept as stale (04.8, REV-0471).** If a dry run was legitimately slower than the lease and a second
+`bom_import_dry_run <id>` swept it meanwhile, the slow run does not record its result and does not raise: the
+import's STAGED -> VALIDATED edge and the job run SUCCEEDED commit in one unit of work, so a swept run rolls its
+recording back and returns `STAGED` with `failure_code` `RUN_STALE` (the console prints its JSON result with these values, no
+error; the job run stays FAILED `RUN_STALE`). Action: none needed if the second run succeeded (it recorded the map); otherwise run
+`bom_import_dry_run <id>` once more. If the slow run was overtaken by a second run that finished first, it returns
+the winner's map (`already`). Invariant kept: every VALIDATED import has a SUCCEEDED dry-run job run (checked by
+`ops/backup/drill_verify_phase04.py`). Evidence: `backend/platform_core/tests/test_phase04_step8_stale_sweep.py`.
+
+### Runbook: PHASE_04 commands (TECHNICAL DEFAULT; IT confirms on staging)
+
+| Command | Schedule | Retry | Failure handling |
+|---|---|---|---|
+| `manage.py import_rahkaran_items <path> --expected-sha256 <hash> --layout <layout.json> [--dry-run]` | on demand only (console, DEC-076 (a)): when the steward delivers a new Rahkaran item export; never on a timer | the apply retries transient DB failures (`APPLY_RETRY_POLICY`); the same file again is a no-op | the file **and the layout JSON** must be outside the repository (`PATH_INSIDE_REPOSITORY`), the file must match the intake hash, the layout is strict (`LAYOUT_INVALID`, never guessed); an encrypted export needs `ALEEKHAN_SRC_PASSWORD` in the environment (never an argument, never printed). Only the layout's columns are read (no price / supplier / stock column). A failed apply rolls back (`IMPORT_APPLY_FAILED`); run the same command again. A renamed code becomes a dispute, never an overwrite. Rahkaran stays read-only (source direction `READ_ONLY`, DB CHECK) |
+| `manage.py bom_import_dry_run <bom_import_id>` | on demand (console) after a legacy BOM workbook was uploaded and scanned CLEAN | transient read errors: run again (`BOM_DRY_RUN_RETRY_NEEDED`); permanent errors FAIL the import with a stable `failure_code` | the dry run stages rows and proposes a column map; nothing is applied (`applyBomImport` stays `RULE_NOT_APPROVED`, DEC-031). An engineering approver confirms or rejects the map (maker != checker); the decided map is final |
+
+Operator rule (unchanged): console imports run under the operator's own server account and as the runtime DB role
+(`ops/db/roles_check.sh` runs a Rahkaran import, BOM / OPC approval, observations and a BOM dry run as that role).

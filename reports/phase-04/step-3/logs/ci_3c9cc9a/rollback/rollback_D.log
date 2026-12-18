@@ -1,0 +1,93 @@
+Operations to perform:
+  Target specific migration: 0018_outbox_discard_and_orphan_job, from platform_core
+Running migrations:
+  Rendering model states... DONE
+  Unapplying platform_core.0044_package_release_pins... OK
+  Unapplying platform_core.0043_phase04_engine_guards... OK
+  Unapplying platform_core.0042_dec074_matrix_v40... OK
+  Unapplying platform_core.0041_phase04_seed_catalogue... OK
+  Unapplying platform_core.0040_phase04_db_guards... OK
+  Unapplying platform_core.0039_phase04_schema... OK
+  Unapplying platform_core.0038_dec073_dxf_run_retry... OK
+  Unapplying platform_core.0037_phase03_integration... OK
+  Unapplying platform_core.0036_dec062_engineering_read_rights... OK
+  Unapplying platform_core.0035_dec008_die_code_reissue... OK
+  Unapplying platform_core.0034_phase03_engine_numbers... OK
+  Unapplying platform_core.0033_dec062_matrix_v30... OK
+  Unapplying platform_core.0032_phase03_seed_sources... OK
+  Unapplying platform_core.0031_phase03_db_guards... OK
+  Unapplying platform_core.0030_phase03_engineering_schema... OK
+  Unapplying platform_core.0029_dec059_cr_open_expiry... OK
+  Unapplying platform_core.0028_phase02_golden_summary... OK
+  Unapplying platform_core.0027_dec057_matrix_v22... OK
+  Unapplying platform_core.0026_phase02_planning_catalogue_source... OK
+  Unapplying platform_core.0025_phase02_api_numbers... OK
+  Unapplying platform_core.0024_dec057_dec059_matrix_v21... OK
+  Unapplying platform_core.0023_phase02_engine... OK
+  Unapplying platform_core.0022_dec057_matrix_v20...Traceback (most recent call last):
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 103, in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: update or delete on table "platform_role" violates foreign key constraint "fk_role_assignment__role_id" on table "platform_role_assignment"
+DETAIL:  Key (id)=(2d3eb5af-04a9-45a7-9785-d1f6375d8059) is still referenced from table "platform_role_assignment".
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<worktree>/backend/manage.py", line 16, in <module>
+    main()
+  File "<worktree>/backend/manage.py", line 12, in main
+    execute_from_command_line(sys.argv)
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/core/management/__init__.py", line 442, in execute_from_command_line
+    utility.execute()
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/core/management/__init__.py", line 436, in execute
+    self.fetch_command(subcommand).run_from_argv(self.argv)
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/core/management/base.py", line 420, in run_from_argv
+    self.execute(*args, **cmd_options)
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/core/management/base.py", line 464, in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/core/management/base.py", line 111, in wrapper
+    res = handle_func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/core/management/commands/migrate.py", line 353, in handle
+    post_migrate_state = executor.migrate(
+                         ^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/migrations/executor.py", line 141, in migrate
+    state = self._migrate_all_backwards(plan, full_plan, fake=fake)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/migrations/executor.py", line 219, in _migrate_all_backwards
+    self.unapply_migration(states[migration], migration, fake=fake)
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/migrations/executor.py", line 282, in unapply_migration
+    state = migration.unapply(state, schema_editor)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/migrations/migration.py", line 193, in unapply
+    operation.database_backwards(
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/migrations/operations/special.py", line 204, in database_backwards
+    self.reverse_code(from_state.apps, schema_editor)
+  File "<worktree>/backend/platform_core/migrations/0022_dec057_matrix_v20.py", line 200, in unseed
+    schema_editor.execute(
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/backends/postgresql/schema.py", line 48, in execute
+    return super().execute(sql, None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/backends/base/schema.py", line 204, in execute
+    cursor.execute(sql, params)
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 103, in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+django.db.utils.IntegrityError: update or delete on table "platform_role" violates foreign key constraint "fk_role_assignment__role_id" on table "platform_role_assignment"
+DETAIL:  Key (id)=(2d3eb5af-04a9-45a7-9785-d1f6375d8059) is still referenced from table "platform_role_assignment".

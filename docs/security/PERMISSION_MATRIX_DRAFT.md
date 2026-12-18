@@ -1,4 +1,4 @@
-# Permission matrix — PHASE_01 platform actions + PHASE_02 order & product identity (APPROVED v2.0, amended v2.1, v2.2) + PHASE_03 engineering tools (APPROVED v3.0, section 9; v3.1, section 10; v3.2 PROVISIONAL, section 11)
+# Permission matrix — PHASE_01 platform actions + PHASE_02 order & product identity (APPROVED v2.0, amended v2.1, v2.2) + PHASE_03 engineering tools (APPROVED v3.0, section 9; v3.1, section 10; v3.2 PROVISIONAL, section 11; PHASE_04 APPROVED v4.0 (DEC-074 (a), employer 2026-12-17), section 12 — seeded by migration 0042)
 
 **Status: APPROVED v2.0 — DEC-049 (v1.0, employer بسام ربیهاوی, 2026-11-04) + DEC-056 (v1.1, 2026-11-06) + DEC-056
 extensions (v1.2 and v1.3, 2026-11-10) + DEC-057 (v2.0, PHASE_02, 2026-11-12; section 7, migration
@@ -377,3 +377,70 @@ and 10 is unchanged. Grant mode SCOPE (GLOBAL).
 DEC-071 (b) PROVISIONAL needs **no** matrix change: rule create / golden run / activate use the existing
 `engineering.die_code.issue` cell (engineering_approver only, MFA + BA + SoD, section 9); the two-person rule is the
 engine's maker != checker (`ACTIVATOR_IS_MAKER`) and the DB CHECK `ck_engineering_die_rule_activation`.
+
+## 12. Matrix v4.0 — PHASE_04 actions (PROPOSED 04.1; DEC-074 (a) APPROVED 2026-12-17, seeded in 04.3 by 0042)
+**Status: APPROVED v4.0** — DEC-074 option (a), applied 2026-12-17 07:28 UTC as a DEC-068 default and confirmed
+by the employer 2026-12-17 10:56 UTC (DECISION_LOG "employer confirms PHASE_04 decisions"):
+the table below is seeded cell by cell by migration `0042_dec074_matrix_v40` (25 permissions, roles
+`time_study_observer` and `production_manager` ACTIVE at 4.0 with no user, re-used roles moved to 4.0), and the former
+open owner cell is answered by option (a): `owner_admin` does **not** hold `engineering.time_standard.publish`.
+The owner's business-approval exception grows from 13 to 19 pairs (aliases, unit conversions, BOM, OPC, standard
+approval, time policy). Reverse is refused while a user holds a v4.0 role. A later change needs a new decision and a new
+migration. Pinned by `test_phase04_schema.py::test_dec074_matrix_v40_is_seeded_as_approved`.
+The original 04.1 status text follows.
+
+Status: **PROPOSED v4.0 — draft of PHASE_04 / 04.1 for the employer (proposal N-1 in
+`docs/discovery/PHASE_04_DECISION_INPUTS.md` §5; the orchestrator assigns the DEC id).** Until it is approved no role
+holds any PHASE_04 permission (deny by default, DEC-047): every PHASE_04 page answers 403. Option B of N-1 (re-use the
+existing roles only) is listed after the table. Conventions as in §1, §7 and §9: `MFA` = fresh MFA step-up (DEC-051
+window), `BA` = business approval (owner column follows DEC-056), `SoD` = maker ≠ checker enforced by the engine
+(DEC-032). Scope GLOBAL, grant mode SCOPE. Operations and permissions: `docs/api/openapi-draft.yaml` 0.11.0-draft
+(planned, `x-aleekhan-step: '04.4'`); the MFA set is pinned by `test_api_contract_planned_phase04.py`
+(04.4: implemented in 0.12.0-draft, pinned by `test_api_phase04_contract.py`).
+
+New BUSINESS roles proposed (C-140):
+| Code | Meaning | Typical holder (employer decides) |
+|---|---|---|
+| `time_study_observer` (TSO) | records raw observations, corrections and anomaly flags for the studies he is named on (object scope = study observer list, `OBSERVER_NOT_OF_STUDY`) | time-study / industrial-engineering staff |
+| `production_manager` (PM) | publishes an APPROVED standard time (second person after the engineering approver, DEC-011 recommendation (a)); reads BOM / OPC / standards | head of production |
+Re-used roles: `engineering_officer` (ENG) maker of BOM / OPC / studies; `engineering_approver` (ENGA) approves BOM / OPC /
+standards / templates; `product_data_steward` (PDS) extended to the material master (aliases, unit conversions: proposes);
+`planning_officer` (PO) reads and issues the production sheet (N-6); `supply_officer` (SUPO), `management_viewer` (MGT) and
+`owner_admin` (OA) read.
+
+| Permission (`x-aleekhan-permission`) | Flags | OA | MGT | ENG | ENGA | TSO | PM | PDS | PO | SUPO | Note |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| material.master.read | | ● | ● | ● | ● | — | ● | ● | ● | ● | identity only, no stock (N-3) |
+| material.alias.propose | | — | — | ● | ● | — | — | ● | — | — | free-text → Rahkaran item |
+| material.alias.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | proposer ≠ decider (`DECIDER_IS_PROPOSER`); PDS approves? (question) |
+| material.uom_conversion.propose | | — | — | ● | ● | — | — | ● | — | — | |
+| material.uom_conversion.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | per material, within / across unit groups (R-67) |
+| engineering.bom.read | | ● | ● | ● | ● | — | ● | ● | ● | ● | supply reads to prepare purchasing (no cost field) |
+| engineering.bom.manage | | — | — | ● | ● | — | — | — | — | — | maker: revisions, nodes, lines, imports, waste-rule drafts |
+| engineering.bom_reference.manage | | — | — | ● | ● | — | — | ● | — | — | material roles, colours / finishes / prints |
+| engineering.bom.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | BOM revisions and waste rules (waste-rule approval BLOCKED, DEC-031) |
+| engineering.opc.read | | ● | ● | ● | ● | ● | ● | — | ● | — | |
+| engineering.opc.manage | | — | — | ● | ● | — | — | — | — | — | maker |
+| engineering.opc_reference.manage | | — | — | ● | ● | — | — | — | — | — | resource classes, operation templates |
+| engineering.opc.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | open per style revision, DEC-010 (a) APPROVED (`approveOpcRevision`; approver ≠ maker; a PAIR / shoe route needs `shoe_route_confirmed`); generic operation-template approval stays closed (`approveOperationTemplate` → 409 RULE_NOT_APPROVED `TEMPLATE_APPROVAL_CLOSED`) |
+| engineering.time_study.read | | ● | ● | ● | ● | ● | ● | — | — | — | observations without operator identity (N-7) |
+| engineering.time_study.manage | | — | — | ● | ● | — | — | — | — | — | study plan, start / close / cancel |
+| engineering.time_observation.record | | — | — | ● | — | ● | — | — | — | — | named observers of the study only |
+| engineering.time_observation.review | | — | — | — | ● | — | ● | — | — | — | exclusion decision; decider ≠ observer (`DECIDER_IS_OBSERVER`); no MFA (data hygiene, not a business approval) |
+| engineering.time_standard.read | | ● | ● | ● | ● | ● | ● | — | ● | — | published standards; drafts to ENG / ENGA / PM only (field / state filter) |
+| engineering.time_standard.manage | | — | — | ● | ● | — | — | — | — | — | standard draft from a closed study |
+| engineering.time_standard.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | approve / reject / revalidation; BLOCKED (DEC-011) for approve |
+| engineering.time_standard.publish | MFA, BA, SoD | — | — | — | — | — | ● | — | — | — | publisher ≠ approver (`PUBLISHER_IS_APPROVER`); BLOCKED (DEC-011) |
+| engineering.time_policy.manage | | — | — | ● | ● | — | — | — | — | — | method sheet draft (sampling, allowance, rating) |
+| engineering.time_policy.approve | MFA, BA, SoD | ● | — | — | ● | — | ● | — | — | — | BLOCKED (DEC-011); who signs (Engineering + Production?) is part of DEC-011 |
+| engineering.production_sheet.read | | ● | ● | ● | ● | — | ● | — | ● | ● | |
+| engineering.production_sheet.issue | | — | — | — | — | — | — | — | ● | — | PENDING (N-6); planning issues an immutable snapshot |
+
+Owner column: as DEC-056 / DEC-062 the owner may decide BA rows directly (never his own request); the cells above are a
+proposal — the employer confirms whether the owner also publishes standards (left empty: publication is a production
+act). `it_ops`, `security_auditor`, `employee` and the roles not listed hold no PHASE_04 permission. No user is assigned
+by a migration (DEC-003). The seed migration (04.2) is written only after the decision and is reversible.
+
+Option B of N-1 (no new roles): `engineering_officer` records observations, `engineering_approver` approves and
+publishes standards — this merges approve and publish in one role, so the two-person rule of DEC-011 (a) is kept only
+by the engine (`PUBLISHER_IS_APPROVER`), and the people pool may be too small; hence A is recommended.

@@ -6,6 +6,12 @@ Filter (stdin -> stdout), used by tools/ci_local.sh for every stage log, so comm
 short names such as ``ABCDEF~1.XYZ``) or the bare account name.
 
     some_command 2>&1 | python tools/redact_paths.py > log.txt
+
+REV-0485: ``--in-place`` on ``*.xml`` (pytest junit) writes XML-safe tokens (``host-redacted`` /
+``user-redacted``), so the redacted file still parses; plain logs keep ``<host>`` / ``<user>``.
+REV-0473: the account name is replaced only as a whole word, and generic system accounts (``root``,
+``runner``, ...) are not personal identifiers, so words such as ``storage_root`` or ``root`` in evidence
+keys are kept. Home paths (including ``/root/``) are still replaced by ``~``.
 """
 
 from __future__ import annotations
@@ -25,6 +31,14 @@ HOME_RES = (
     re.compile(r"(?i)(?:/mnt)?/[a-z]/users/[^/\s\"'`:;,|<>]+"),
     # Linux / macOS homes
     re.compile(r"/(?:home|Users)/[^/\s\"'`:;,|<>]+"),
+    # the root account's home, only as the start of a path (not "/api/.../root/")
+    re.compile(r"(?<![\w.~-])/root(?=/)"),
+)
+
+# REV-0473: service / system accounts (CI runners, containers) are not personal names;
+# never redacted as a bare word
+GENERIC_ACCOUNTS = frozenset(
+    {"root", "runner", "admin", "administrator", "user", "ubuntu", "postgres", "vscode", "node"}
 )
 
 
@@ -32,7 +46,9 @@ def _account_names() -> list[str]:
     names = {os.environ.get("USERNAME", ""), os.environ.get("USER", "")}
     with contextlib.suppress(Exception):  # no account info available
         names.add(getpass.getuser())
-    return sorted((n for n in names if len(n) >= 3), key=len, reverse=True)
+    return sorted(
+        (n for n in names if len(n) >= 3 and n.lower() not in GENERIC_ACCOUNTS), key=len, reverse=True
+    )
 
 
 # junit xml (pytest --junitxml): <testsuite ... hostname="WORKSTATION-01" ...>
@@ -47,14 +63,20 @@ def _host_names() -> list[str]:
     return sorted((n for n in names if len(n) >= 3), key=len, reverse=True)
 
 
-def redact(text: str, names: list[str] | None = None, hosts: list[str] | None = None) -> str:
+def redact(
+    text: str, names: list[str] | None = None, hosts: list[str] | None = None, *, xml: bool = False
+) -> str:
+    """Redact home paths, host names and the account name. ``xml=True``: XML-safe tokens."""
+    host_tok, user_tok = ("host-redacted", "user-redacted") if xml else ("<host>", "<user>")
     for rx in HOME_RES:
         text = rx.sub("~", text)
-    text = JUNIT_HOSTNAME_RE.sub('hostname="<host>"', text)
+    text = JUNIT_HOSTNAME_RE.sub('hostname="host-redacted"', text)
     for host in _host_names() if hosts is None else hosts:
-        text = re.sub(rf"(?<![\w-]){re.escape(host)}(?![\w-])", "<host>", text, flags=re.I)
+        text = re.sub(rf"(?<![\w-]){re.escape(host)}(?![\w-])", host_tok, text, flags=re.I)
     for name in _account_names() if names is None else names:
-        text = re.sub(re.escape(name), "<user>", text, flags=re.I)
+        if name.lower() in GENERIC_ACCOUNTS:
+            continue
+        text = re.sub(rf"(?<![\w]){re.escape(name)}(?![\w])", user_tok, text, flags=re.I)
     return text
 
 
@@ -65,7 +87,7 @@ def redact_files(paths: list[str]) -> int:
         if not path.is_file():
             continue  # a stage that did not run leaves no junit file; nothing to redact
         raw = path.read_bytes().decode("utf-8", errors="replace")
-        path.write_bytes(redact(raw, names, hosts).encode("utf-8"))
+        path.write_bytes(redact(raw, names, hosts, xml=path.suffix.lower() == ".xml").encode("utf-8"))
     return 0
 
 

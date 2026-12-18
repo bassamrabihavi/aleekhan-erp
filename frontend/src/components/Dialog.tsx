@@ -41,9 +41,27 @@ export function Dialog({ title, onClose, children, testId, closeOnEscape = true 
         onCloseRef.current();
       });
     };
+    // 04.5: a submit button that becomes disabled while its request runs drops the focus to <body> (the browser
+    // does not move it anywhere else). The modal must still answer the keyboard: while nothing has focus and this
+    // is the topmost modal, Escape closes it and Tab brings the focus back inside.
+    const orphan = (e: KeyboardEvent): void => {
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement) return;
+      const modals = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (modals[modals.length - 1] !== box) return;
+      if (e.key === "Escape" && closeOnEscape) {
+        e.preventDefault();
+        onCloseRef.current();
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        (box.querySelector<HTMLElement>(FOCUSABLE) ?? box).focus();
+      }
+    };
     box.addEventListener("keydown", handler);
+    document.addEventListener("keydown", orphan);
     return () => {
       box.removeEventListener("keydown", handler);
+      document.removeEventListener("keydown", orphan);
     };
   }, [closeOnEscape]);
 

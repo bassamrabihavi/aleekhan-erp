@@ -5,7 +5,7 @@ DEC-060). Same shape as the PHASE_02 test (``test_phase02_step7_privacy``).
 1. The matrix is the seed: on the migrated database (non-transactional test), the grants of every PHASE_03
    action (``engineering.*`` / ``supply.*`` / ``toolroom.*`` / ``commercial.cliche_artwork.approve``), for
    every seeded role, equal the frozen migration constants 0033 (v3.0, DEC-062) + 0038 (v3.2, DEC-073 (a)
-   PROVISIONAL); 0036 (v3.1) adds only two read grants outside this scope and is pinned separately; every
+   APPROVED); 0036 (v3.1) adds only two read grants outside this scope and is pinned separately; every
    role carries the matrix version of the last migration that touched it. The HTTP walk below uses exactly
    that union - no hand-written role or permission list.
 2. Allow / deny exactly per matrix, every seeded role x every PHASE_03 operation (112): a holder of only that
@@ -43,6 +43,7 @@ _V20 = import_module("platform_core.migrations.0022_dec057_matrix_v20")
 _V30 = import_module("platform_core.migrations.0033_dec062_matrix_v30")
 _V31 = import_module("platform_core.migrations.0036_dec062_engineering_read_rights")
 _V32 = import_module("platform_core.migrations.0038_dec073_dxf_run_retry")
+_V40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")  # PHASE_04 (DEC-074 (a) APPROVED)
 
 # every seeded role: PHASE_01 (0010) + PHASE_02 business roles (0022) + PHASE_03 business roles (0033)
 ROLES: tuple[str, ...] = tuple(sorted({*_SEED.ROLES, *_V20.ROLES, *_V30.ROLES}))
@@ -60,16 +61,22 @@ def seeded_phase03_matrix() -> dict[str, frozenset[str]]:
 
 
 MATRIX = seeded_phase03_matrix()
+# the HTTP grid also walks the two PHASE_04 business roles of 0042 (04.3 gap 8); they hold no PHASE_03 grant
+GRID_ROLES: tuple[str, ...] = (*ROLES, *sorted(_V40.ROLES))
+GRID_MATRIX: dict[str, frozenset[str]] = {**MATRIX, **{r: frozenset() for r in _V40.ROLES}}
 MFA_ACTIONS = frozenset(a for a, (_d, mfa, *_rest) in _V30.PERMISSIONS.items() if mfa)
 OPS = [(p, m, op) for p, m, op in phase03_operations() if op.get("x-aleekhan-permission")]
 
 
 def expected_matrix_versions() -> dict[str, str]:
-    """The ``matrix_version`` each role carries after 0038 (only roles touched by a PHASE_03 migration)."""
+    """The ``matrix_version`` each role carries after 0042 (roles touched by a PHASE_03 / 04 matrix)."""
     out = dict.fromkeys(_V30.ROLES, _V30.MATRIX_VERSION)
     out.update(dict.fromkeys(_V30.PREVIOUS_VERSIONS, _V30.MATRIX_VERSION))
     out.update(dict.fromkeys(_V31.ROLES, _V31.MATRIX_VERSION))
     out[_V32.ROLE] = _V32.MATRIX_VERSION
+    # 0042 (04.3, DEC-074 (a) APPROVED) moved the PHASE_04 re-used roles on to 4.0 and added two roles
+    out.update(dict.fromkeys(_V40.PREVIOUS_VERSIONS, _V40.MATRIX_VERSION))
+    out.update(dict.fromkeys(_V40.ROLES, _V40.MATRIX_VERSION))
     return out
 
 
@@ -92,6 +99,7 @@ def _call(c: Client, method: str, path: str) -> Any:
 # ------------------------------------------------------------------------------- 1. matrix == the seed
 def test_scope_covers_every_phase03_operation() -> None:
     assert len(ROLES) == 20, ROLES  # 11 PHASE_01 + 5 PHASE_02 + 4 PHASE_03 roles
+    assert set(GRID_ROLES) - set(ROLES) == {"time_study_observer", "production_manager"}
     assert len(OPS) == 112
     perms = {op["x-aleekhan-permission"] for _p, _m, op in OPS}
     assert perms == PHASE03_ACTIONS  # every seeded PHASE_03 permission has an operation, and only those
@@ -107,7 +115,7 @@ def test_scope_covers_every_phase03_operation() -> None:
 
 @pytest.mark.django_db
 def test_migrated_grants_equal_the_seed_constants() -> None:
-    """Non-transactional: the database as the migrations left it (0001-0038), not a test re-creation."""
+    """Non-transactional: the database as the migrations left it (0001-0043), not a test re-creation."""
     rows = RolePermission.objects.filter(permission__action__in=PHASE03_ACTIONS).values_list(
         "role__code", "permission__action"
     )
@@ -115,7 +123,11 @@ def test_migrated_grants_equal_the_seed_constants() -> None:
     for role, action in rows:
         db[role].add(action)
     assert {r: frozenset(a) for r, a in db.items()} == MATRIX
-    assert set(Role.objects.values_list("code", flat=True)) == set(ROLES)
+    # the two PHASE_04 roles of 0042 hold no PHASE_03 permission (checked by the matrix above)
+    assert set(Role.objects.values_list("code", flat=True)) == set(ROLES) | set(_V40.ROLES)
+    assert not RolePermission.objects.filter(
+        role__code__in=list(_V40.ROLES), permission__action__in=PHASE03_ACTIONS
+    ).exists()
     flagged = set(
         Permission.objects.filter(action__in=PHASE03_ACTIONS, mfa_step_up=True).values_list(
             "action", flat=True
@@ -152,10 +164,10 @@ def test_migrated_grants_equal_the_seed_constants() -> None:
 # --------------------------------------------------------------------- 2. allow / deny, every role x op
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.usefixtures("api_db", "clear_cache")
-@pytest.mark.parametrize("role", ROLES)
+@pytest.mark.parametrize("role", GRID_ROLES)
 def test_every_role_gets_exactly_the_operations_the_matrix_grants(role: str) -> None:
     c = session_client(with_roles(role))
-    held = MATRIX[role]
+    held = GRID_MATRIX[role]
     refused = allowed = 0
     for path, method, op in OPS:
         perm = op["x-aleekhan-permission"]

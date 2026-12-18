@@ -46,7 +46,12 @@ const TITLES: Record<string, string> = {
   "/products": "ردیابی محصولات و استایل‌ها",
   "/customers": "مشتریان و برندها",
   "/code-rules": "قاعده کد ۱۴رقمی",
-  "/engineering": "مهندسی ابزار",
+  "/engineering": "مهندسی ابزار و محصول",
+  "/engineering/bom": "ویرایشگر BOM",
+  "/engineering/opc": "مسیر عملیات و OPC",
+  "/engineering/time-studies": "زمان‌سنجی",
+  "/engineering/materials": "مواد و واحدها",
+  "/engineering/production-sheets": "برگه تولید و لیست برش",
   "/supply": "ساخت و تأمین ابزار",
 };
 
@@ -101,7 +106,8 @@ function Routed() {
   const mainRef = useRef(route);
   useEffect(() => {
     const base = `/${route.split("/")[1] ?? ""}`;
-    document.title = `${TITLES[route] ?? TITLES[base] ?? "سامانه"} — سراجی سنتی عالیخان`;
+    const two = `/${route.split("/").slice(1, 3).join("/")}`;
+    document.title = `${TITLES[route] ?? TITLES[two] ?? TITLES[base] ?? "سامانه"} — سراجی سنتی عالیخان`;
     if (mainRef.current !== route) {
       mainRef.current = route;
       document.getElementById("main")?.focus(); // keyboard / screen reader users land on the new page

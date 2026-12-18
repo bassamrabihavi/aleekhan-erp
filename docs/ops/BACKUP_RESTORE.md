@@ -124,3 +124,30 @@ archiving above and is not demonstrated by one dump. Repeat on staging with prod
 - Extra checks: migrations `0029`-`0038` recorded; `job_status` still sees the re-queued attempt
   (`dxf_extraction.queued = 1`).
 - Rollback rehearsal of the PHASE_03 integration migrations: docs/ops/ROLLBACK.md section 3c.
+
+## 9. PHASE_04 / 04.7 drill additions
+
+- The seed also writes a labelled PHASE_04 row set through the PHASE_04 engine and the server-side readers
+  (`platform_core.devtools.phase04_engine.seed_phase04`; synthetic workbooks written to a temporary directory
+  outside the repository and deleted at once): an APPLIED Rahkaran item import (DEC-076, items with provenance),
+  an APPROVED BOM (one root, lines resolved, maker != checker) and an APPROVED OPC (acyclic, shoe route
+  confirmed), a COLLECTING time study with two observations and one correction (no operator identity, DEC-080),
+  and a legacy BOM workbook read by the `bom_import_dry_run` job run (VALIDATED, one PROPOSED column map; never
+  applied, DEC-031). `DRILL_SKIP_PHASE04=1` leaves the set out; `DRILL_SKIP_PHASE04_MAP=1` leaves the import
+  STAGED (no dry run, no map); `DRILL_SKIP_PHASE04_V40_ROLES=1` assigns no v4.0 role.
+- `ops/backup/drill_verify_phase04.py` (read-only, `[test_]aleekhan_drill_*` only, counts and booleans only) runs
+  before the dump and after the restore: the Rahkaran source is read-only and applied, items have provenance, the
+  APPROVED BOM has one root and complete lines, the APPROVED OPC is acyclic (recursive CTE), observations belong
+  to their study and have no operator column, corrections are gapless, the legacy BOM source was never applied,
+  every column map sits on a VALIDATED import whose staging batch has the import's SHA-256 and a SUCCEEDED
+  dry-run job run, matrix v4.0 has 25 permissions and only `production_manager` publishes. The counts must be
+  identical before and after (`VERIFY_EXPECT_MAP=0` when the seed has no map).
+- Extra checks: migrations `0039`-`0045` recorded; `job_status` still sees the column map awaiting engineering's
+  decision (`bom_dry_run.awaiting_decision = 1`).
+- Rollback rehearsal of the PHASE_04 migrations: docs/ops/ROLLBACK.md section 3d.
+- 04.8 (REV-0471): the invariant "every column map sits on a VALIDATED import ... with a SUCCEEDED dry-run job
+  run" also holds when a slow dry run is swept as stale by a second run: the swept run rolls back its own recording
+  (import stays STAGED, the run returns `failure_code` `RUN_STALE`, job run FAILED `RUN_STALE`); see
+  docs/ops/JOB_MONITORING.md "Slow run swept as stale". A restored database may therefore show a STAGED import
+  with a FAILED `RUN_STALE` job run and no map: run `bom_import_dry_run <id>` again (no data was lost).
+- 04.8 (REV-0461): the 0045 reverse is refused while any `bom_import_dry_run` job run exists (ROLLBACK.md 3d).

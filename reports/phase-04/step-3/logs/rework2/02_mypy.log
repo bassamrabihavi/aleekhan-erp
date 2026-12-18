@@ -1,0 +1,3 @@
+$ cd backend && mypy .
+Success: no issues found in 372 source files
+# exit code: 0

@@ -1,0 +1,40 @@
+VERDICT: PASS
+PHASE/STEP: PHASE_04 / 04.8 Report & Review (re-review after rework 1)   COMMIT: e3930d1f63a3969c24029b4ebaef4b89c6c75bdd (rework: fidelity harness + redactor + reports); application code = 7df109b27ebd (unchanged since)
+REVIEWER: aleekhan-reviewer (fresh context), clean detached worktree of e3930d1 with a real copied `frontend/node_modules` (+ a throw-away worktree of 519913d for the REV-0482 comparison), machine cloud-vm, 2026-12-18 ~02:15-02:40 UTC. Advisory while DEC-036 is open. Gate acceptance is NOT given here (employer only, R14).
+
+HISTORY:
+- 2026-12-18 ~01:30 UTC, review of 8858dac (code 7df109b): REWORK — REV-0481 [P1] fidelity baseline not reproducible, REV-0482 [P1] page 08/33 cause contradicted, REV-0483/0484 [P2] stale Gate packet / phase report text, REV-0485/0486 [P3] junit XML not well-formed, wording/title.
+- 2026-12-18 ~02:40 UTC, this re-review of e3930d1: PASS (all six closed, see below); new REV-0487 [P2], REV-0488 [P3], REV-0489 [P3].
+
+CHECKS:
+- R01 Scope ✔ — `git diff --stat 7df109b e3930d1 -- . ':!reports'`: only `frontend/e2e/fidelity/{README.md,fidelity.spec.ts,score.ts,score.vitest.ts}`, `tools/redact_paths.py` + its test, `control/UI_POLISH_BACKLOG.md`, and the status files written by status.py; no app code (`git rev-parse e3930d1:frontend` = bebaad01d1ce… = the measured tree; backend tree unchanged from 7df109b). Committed junit XML edits (step-3 and step-8 CI folders) are token-only: diff vs parent after normalising `<host>/<worktree>` → `host-redacted/[worktree]` is empty.
+- R02 Source of truth ✔ — no threshold or score weight changed (`config.ts` untouched); missing sheet/OPC fields listed as "not invented" and left as a business decision (`fidelity/METHOD_AND_EXCEPTIONS.md` exception items 2 and 4); all exceptions are "PROPOSED, pending employer card" (`control/UI_POLISH_BACKLOG.md` UIP-005, UIP-008..013).
+- R03 Database ✔ — no migration in the rework; CI `ci_7df109b/05_migration.log` ROUNDTRIP OK still applies (same backend tree).
+- R04 Transactions ✔ — unchanged since the previous review (REV-0471 code, 5 race tests).
+- R05 Engine ✔ — unchanged; Gate (b) golden still SKIPPED with its reason, never faked.
+- R06 API ✔ — no contract change.
+- R07 UI ✔ — Reviewer's own full 18-page fidelity run on the clean e3930d1 worktree (`FIDELITY_OUT=/tmp/rv048r_out bash scripts/fidelity.sh`, node v24.22.3, Chromium 158.0.8127.88, own DB aleekhan_e2e_rv048r1, dropped): `2 passed (7.1m)`, rc=0, header "Working tree: clean". All 72 page×width scores vs committed run1 / run2: max delta 0.13 / 0.23 points; the set of cells below 95 % is identical (16 cells: 05 ×4, 06 ×4, 16 ×4, 15@1180 94.8, 08@390 87.7, 10@390 94.8, 12@390 94.8). Committed `fidelity/baseline.json` == `run1/baseline.json` (scripted compare, 72 cells); run1↔run2 max delta 0.22 as reported. Gate packet §4-د table matches these numbers.
+- R08 Security / privacy ✔ (with REV-0487) — `tools/secret_scan.py` on the worktree: `findings=0 -> PASS`; grep of the reworked reports, fidelity docs, investigation/compare logs and backlog for passwords, home paths, e-mails: none; logs show `PGPASSWORD set: no`. Redactor regression found in the new whole-word rule (REV-0487); no committed file is affected today (`grep -rl pytest-of- reports/` = empty).
+- R09 Module ownership ✔ — harness changes stay in `frontend/e2e/fidelity`, redactor in `tools/`.
+- R10 Integration ✔ — unchanged (REV-0471 documented).
+- R11 Perf/Ops ✔ — unchanged (CI `10_perf.log`, `12_ops.log`).
+- R12 Tests/evidence ✔ — re-run myself on e3930d1: `vitest run e2e/fidelity` 23 passed; `eslint --max-warnings=0` exit 0; `tsc` (typecheck) exit 0; `pytest tools/tests` 46 passed; `ruff check tools backend` All checks passed; all 6 junit XMLs (`ci_7df109b/*.xml`, `step-3/logs/ci_3c9cc9a/*.xml`) parse with ElementTree. REV-0482 reproduced independently on a throw-away 519913d worktree: + reduced-motion line only → 08@390 90.0 %, 33@390 98.2 %; + the committed `p3die-harness-patch.diff` (one extra approved die, = `f3.approved_die` that the PHASE_04 seed calls at `fidelity.spec.ts:165`) → 08@390 87.7 %. My earlier 519913d value (85.5) is explained by the font-symlink cause (investigation run e/f: Vite 403 on Vazirmatn; font guard now fails the run, `fidelity_investigation/f.log:109`).
+- R13 Docs ✔ (with REV-0488) — REV-0483: Gate packet §3 rows now cite `ci_7df109b/summary.md`, §4-الف closed, cross-refs §4-ز (rollback) / §4-و (signatures) correct. REV-0484: PHASE_REPORT §5a template lines removed, real folder cited, §6 no longer claims CI screenshots; REPORT.md STATUS aligned. REV-0486: header «۸ مورد اجرا نشده با دلیل»; BASELINE title "UI fidelity baseline (DEC-061) — PHASE_02/03/04 pages". REV-0482 seed attribution now measured, page 33 drop withdrawn (98.2).
+- R14 Owner acceptance n/a — left to the employer at Gate time.
+
+PREVIOUS ISSUES:
+- REV-0481 [P1] CLOSED — cause found (shell padding transition + font refused with symlinked node_modules), harness made deterministic (reduced motion, layout-stable wait, font guard), two committed runs + reviewer run agree within 0.23 points.
+- REV-0482 [P1] CLOSED — reproduced by the reviewer as above.
+- REV-0483 / REV-0484 [P2] CLOSED. REV-0485 [P3] CLOSED (XML-safe tokens + `test_in_place_junit_xml_stays_well_formed`). REV-0486 [P3] CLOSED.
+
+ISSUES:
+- REV-0487 [P2] tools/redact_paths.py:79 (account-name loop, new lookbehind `(?<![\w-])`) — privacy regression introduced by the REV-0473 change: an account name preceded by "-" is no longer redacted, notably pytest temp dirs. Repro: `python3 -I -c "import sys;sys.path.insert(0,'tools');import redact_paths as rp;print(rp.redact('/tmp/pytest-of-synuser/pytest-3/x',['synuser'],[]))"` → `/tmp/pytest-of-synuser/pytest-3/x` (7df109b version gave `/tmp/pytest-of-<user>/…`); same for `…\Temp\pytest-of-<name>\…` on Windows, where the account name is personal. Expected fix: keep the whole-word rule for letters/digits/underscore but do not treat "-" as a word character on the left (or add an explicit `pytest-of-` rule); keep GENERIC_ACCOUNTS. Regression test required: `pytest-of-<name>` (POSIX and Windows temp path) is redacted in plain text and in `--in-place` XML. Must be fixed before the next CI log is committed from the Windows machine.
+- REV-0488 [P3] reports/phase-04/PHASE_REPORT.md header "COMMIT SHA … Gate tag only after the full CI of section 5a" (CI is done) and §9 lists only 85e5b6f/715eb72/7df109b (not the rework commit e3930d1); GATE_PACKET_FA.md header names candidate `7df109b` while the measured harness (frontend tree bebaad01) exists only from e3930d1. Expected fix: say the tag `phase-04-rc1` goes on e3930d1 or a later report-only commit (app code = 7df109b), update §9. No test.
+- REV-0489 [P3] reports/phase-04/step-8/fidelity/BASELINE.md line 5 "Working tree: modified (…)" while `frontend/e2e/fidelity/README.md` (new section) says "A Gate baseline must say `Working tree: clean`". The modified files are exactly the four harness files later committed in e3930d1 (tree id matches), and the reviewer's clean run reproduces it, so this is a wording/consistency item. Expected fix: either commit a clean-tree run on the Gate commit as BASELINE, or add one line in METHOD_AND_EXCEPTIONS/README that the committed baseline's modified files equal e3930d1 and cite this review's clean re-run. No test.
+
+Reviewer runs (outputs in /tmp only, not committed; worktrees removed; DBs aleekhan_e2e_rv048r1, aleekhan_e2e_rv048p3, aleekhan_e2e_rv048p3b dropped by the harness).
+
+EMPLOYER ATTENTION:
+- اندازه‌گیری شباهت ظاهری حالا تکرارپذیر است: اجرای مستقل بازبین روی همان کد همان عددها را داد (اختلاف حداکثر ۰٫۲ امتیاز). ۷ صفحه در بعضی اندازه‌ها زیر ۹۵٪اند (۵، ۶، ۱۶ در همه اندازه‌ها؛ ۱۵ در ۱۱۸۰؛ ۸ و ۱۰ و ۱۲ در گوشی). قبول یا رد این استثناها تصمیم شماست (بسته Gate بند ۴-د).
+- افت صفحه ۸ در گوشی (۹۰٫۰ به ۸۷٫۷) را بازبین هم تکرار کرد: علتش یک تیغه اضافه در داده آزمون است، نه تغییر کد صفحه.
+- تصمیم‌های باز Gate بدون تغییر: DEC-081/082 (موقت)، REV-0436، PDF برگه تولید (REV-0443)، امضای چک‌لیست امنیتی، Gate (ب) روی Aio-Prog. پذیرش Gate فقط با شماست.

@@ -1,0 +1,5 @@
+# command: ruff check . && ruff format --check . (repo <user>)
+All checks passed!
+# ruff check exit: 0
+560 files already formatted
+# ruff format exit: 0

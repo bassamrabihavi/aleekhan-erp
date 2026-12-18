@@ -124,13 +124,16 @@ export function DieTabs({ active, dieId }: { active: "dxf" | "registry" | "die" 
   );
 }
 
-/** Page chips 13-20 (catalogue «pagechips»); pages of later phases are visibly disabled with their reason. */
-export function EngineeringChips({ active }: { active: "13" | "14" | "17" }) {
+/** Page chips 13-20 (catalogue «pagechips»); pages of later phases are visibly disabled with their reason (15 and 16
+ * are built in PHASE_04 / 04.5). */
+export type EngChip = "13" | "14" | "15" | "16" | "17";
+
+export function EngineeringChips({ active }: { active: EngChip }) {
   const chips: { n: string; label: string; href: string | null; phase?: string }[] = [
     { n: "13", label: "مدیریت مقر و جیگ", href: "#/engineering/jigs" },
     { n: "14", label: "نقشه و عملیات لیویس", href: "#/engineering/skiving" },
-    { n: "15", label: "ویرایشگر BOM و کنترل معنایی", href: null, phase: "PHASE_04" },
-    { n: "16", label: "مسیر عملیات و OPC", href: null, phase: "PHASE_04" },
+    { n: "15", label: "ویرایشگر BOM و کنترل معنایی", href: "#/engineering/bom" },
+    { n: "16", label: "مسیر عملیات و OPC", href: "#/engineering/opc" },
     { n: "17", label: "بسته فنی و آزادسازی مهندسی", href: "#/engineering/packages" },
     { n: "18", label: "جداسازی و رزرو مواد", href: null, phase: "PHASE_05" },
     { n: "19", label: "کسری‌ها و پرونده GAP", href: null, phase: "PHASE_05" },
@@ -192,10 +195,13 @@ export function GateList({ items }: { items: { label: string; ok: boolean | null
 }
 
 /** A table that may scroll inside its panel: focusable so keyboard users can scroll it (WCAG 2.1.1). */
-export function TableWrap({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+/** `wide`: no wrapping below 900px and hidden on phones (the page shows a card list instead). `phoneScroll`
+ *  (PHASE_04 pages without a card list): the wide table stays visible on phones and scrolls horizontally. */
+export function TableWrap({ children, wide = false, phoneScroll = false }: { children: ReactNode; wide?: boolean; phoneScroll?: boolean }) {
+  const cls = ["p3tablewrap", wide ? "p3tablewrap--wide" : "", phoneScroll ? "p3tablewrap--phonescroll" : ""].filter(Boolean).join(" ");
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be reachable by keyboard
-    <div className={wide ? "p3tablewrap p3tablewrap--wide" : "p3tablewrap"} tabIndex={0}>
+    <div className={cls} tabIndex={0}>
       {children}
     </div>
   );

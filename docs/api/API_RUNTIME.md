@@ -455,3 +455,62 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
 - **Not in 03.4**: die-code rule activation / golden run (03.6, above), the extraction job runner (03.6), toolroom
   location master data maintenance, `updateDie` / `updateCliche` (removed: a change is a new revision), the
   watched DXF folder (DEC-066).
+
+## 18. PHASE_04 / 04.1 (contract 0.11.0-draft, planned only)
+- 100 PLANNED operations on 79 paths (tags `materials` 11, `bom` 35, `opc` 23, `time-study` 25, `production-sheet` 6;
+  `x-aleekhan-step: '04.4'`); none is routed (route parity covers implemented paths only;
+  `test_api_contract_planned_phase04.py` pins the rules for 04.4). Prefixes `/materials/` (minimal material master,
+  N-3) and `/engineering/`. Permission ids are proposals (PERMISSION_MATRIX_DRAFT §12, v4.0, N-1): no role holds them
+  before the PHASE_04 matrix decision.
+- Blocked → 409 `RULE_NOT_APPROVED` with `decision_id`: `approveOperationTemplate`, `approveOpcRevision` (DEC-010);
+  `approveTimeStandard`, `publishTimeStandard`, `approveTimePolicy` (DEC-011); `applyBomImport`, `approveWasteRule`
+  (DEC-031). Waiting for a NEW proposal (`x-aleekhan-pending-proposal`, also 409 `RULE_NOT_APPROVED` until the
+  orchestrator registers and the employer decides it): `getBomDxfReconciliation` verdict (N-4), `issueProductionSheet`
+  (N-6).
+- `releaseTechnicalPackage` (implemented, 03.4) is unchanged and keeps answering 409 `PACKAGE_RELEASE_BLOCKED` until the
+  release rule set (N-2) is decided; 04.4 replaces the dependency marker by the N-2 checks (no proposed time or
+  consumption in a release, Gate item a).
+- Side-effect free POSTs (no Idempotency-Key, no write, no outbox): `suggestMaterialMatch`, `validateBomRevision`,
+  `validateOpcGraph`, `evaluateTimeStudy`, `previewProductionSheet`. Removal is an explicit audited action
+  (`POST .../remove`); there is no DELETE.
+- Quantities are `DecimalText` with their unit (`null` = unknown); waste carries a mandatory source; durations are the
+  separate fields of `DurationSet` (person / machine / setup per batch / wait calendar minutes), never a total (TIME-02);
+  no cost, price or pay field exists (contract test). Raw observations are append-only; corrections are separate records.
+- Refusal reasons proposed for 04.3 are listed in `x-aleekhan-conventions.planned_phase04.refusal_reasons` under
+  existing top-level codes; `ErrorCode` and `planned_error_codes` are unchanged. `CONTRACT_VERSION` = `0.11.0-draft`
+  (`GET /version`); no implemented operation changed.
+
+## 19. PHASE_04 implemented (contract 0.12.0-draft, step 04.4)
+- All 100 PHASE_04 operations on 79 paths are routed (`platform_core/api/phase04/`, tags `materials` 11, `bom` 35,
+  `opc` 23, `time-study` 25, `production-sheet` 6); the planned markers are gone and
+  `x-aleekhan-conventions.implemented_phase04` replaces `planned_phase04`. `CONTRACT_VERSION` = `0.12.0-draft`
+  (additive / compatible: no implemented PHASE_01..03 operation removed or narrowed except the 03.4 release, below).
+- Same runtime as 03.4: `ScopedPermission` per action (matrix v4.0, DEC-074, migration 0042; fresh MFA on the 14
+  `x-aleekhan-mfa-step-up` operations), GLOBAL record scope (out-of-scope record -> 404, lists empty), problem+json,
+  request id, per-principal throttling, cursor pagination (`page_size` <= 100), `ETag` = `row_version` on every
+  versioned read, `If-Match` mandatory on state changes (428 missing / 412 stale / 400 malformed). Child rows (BOM
+  nodes / lines, OPC operations / dependencies / resource requirements) carry the parent revision version: their edits
+  and removals send the revision ETag; creating a child locks the revision row instead (no If-Match).
+- Creating POSTs require `Idempotency-Key` (PHASE_02/03 store: same key + same body -> stored response with
+  `Idempotent-Replayed: true`, another body -> 422 `IDEMPOTENCY_KEY_REUSED`); a time observation uses the HTTP key as
+  its engine observation key (one effect). Side-effect-free POSTs (`suggestMaterialMatch`, `validateBomRevision`,
+  `validateOpcGraph`, `evaluateTimeStudy`, `previewProductionSheet`) take no key, write nothing, emit nothing.
+- Closed by the approved options -> 409 `RULE_NOT_APPROVED` with the engine reason (`x-aleekhan-closed-by`):
+  `approveTimePolicy`, `approveTimeStandard`, `publishTimeStandard` (DEC-011, method sheet not signed),
+  `approveOperationTemplate` (DEC-010 (a)), `approveWasteRule`, `applyBomImport` (DEC-031 (a)). The permission check
+  still runs first (403 for a role without it).
+- Decided: `getBomDxfReconciliation` = DEC-077 comparator report (`part_of_release: false`, verdict MATCH / MISMATCH /
+  NO_PATTERN_PIECES, never blocks a release); `issueProductionSheet` = DEC-079 (RELEASED package only, snapshot +
+  hash, supersede); `releaseTechnicalPackage` (03.4 endpoint) now runs the DEC-075 release rule set
+  (`release.release_technical_package`) instead of answering `PACKAGE_RELEASE_BLOCKED`; problems -> 409
+  `RELEASE_HAS_PROBLEMS` with the reasons (`NO_APPROVED_BOM`, `NO_APPROVED_OPC`, ...). `PackageReleaseLock` reports
+  `locked: false`, `reason: RELEASE_RULE_SET`.
+- Not provided: production sheet PDF (`format=pdf` -> 404, no renderer decided); BOM import dry-run reader (stage only,
+  DEC-031 (a)); no CSV / XLSX export exists in PHASE_04 (`implemented_phase04.exports` says so; nothing to
+  neutralise against formula injection).
+- Body validation: `PHASE04_BODIES` (generated from the contract, parity test) with the new `map` kind (<= 50 keys,
+  <= 10 000 bytes JSON) for `sampling_rule` / `impact_rules`.
+- Tests: `test_api_phase04_contract.py` (static rules, body parity, routing, seeded permissions and holders = matrix,
+  Idempotency-Key / If-Match per write, unknown record 400/404, role x operation HTTP grid incl.
+  `time_study_observer` and `production_manager`), `test_api_phase04_flows.py` (DB-backed flows per page),
+  `test_api_phase03_flows.py` (release through the 03.4 endpoint); successor of `test_api_contract_planned_phase04.py`.

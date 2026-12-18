@@ -276,7 +276,10 @@ def test_matrix_v30_seed_equals_section_9_of_the_matrix_document_cell_by_cell() 
     roles = {r.code: r for r in Role.objects.filter(code__in=list(V30_COLUMNS.values()))}
     # 0036, DEC-062 amendment 2026-12-15 (section 10): both engineering roles 3.1; 0038, DEC-073 PROVISIONAL
     # (section 11): engineering_approver 3.2
+    # 0042, DEC-074 (a) APPROVED (section 12): every role re-used by PHASE_04 moved to 4.0
+    v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
     later = {"engineering_officer": "3.1", "engineering_approver": "3.2"}
+    later.update({c: v40.MATRIX_VERSION for c in v40.PREVIOUS_VERSIONS})
     assert {c: (r.status, r.matrix_version) for c, r in roles.items()} == {
         c: ("ACTIVE", later.get(c, "3.0")) for c in V30_COLUMNS.values()
     }
@@ -310,8 +313,10 @@ def test_dec062_amendment_engineering_roles_read_documents_and_products_only() -
     doc = _matrix_v30_doc()
     reads = {("platform.document.read", "SCOPE", "S2"), ("identity.product.read", "SCOPE", "")}
     v32 = {"engineering_approver": {("engineering.extraction_run.retry", "SCOPE", "")}}
+    v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")  # section 12, DEC-074 (a)
     for code in ("engineering_officer", "engineering_approver"):
-        extra = reads | v32.get(code, set())
+        p04 = {(a, "SCOPE", "") for a, holders in v40.GRANTS.items() if code in holders}
+        extra = reads | v32.get(code, set()) | p04
         held = set(
             RolePermission.objects.filter(role__code=code).values_list(
                 "permission_id", "grant_mode", "max_sensitivity"
@@ -323,6 +328,7 @@ def test_dec062_amendment_engineering_roles_read_documents_and_products_only() -
         assert outside == {a for a, _m, _c in extra}, code
         assert (
             not Permission.objects.filter(action__in=outside)
+            .exclude(action__in=list(v40.PERMISSIONS))
             .exclude(mfa_step_up=False, business_approval=False, maker_checker=False)
             .exists()
         )
@@ -341,7 +347,7 @@ def test_owner_decides_engineering_directly_but_no_other_technical_role_can() ->
         )
     )
     assert ba_technical == {("owner_admin", a) for a in P.OWNER_BA_ACTIONS}
-    assert len(P.OWNER_BA_ACTIONS) == 13
+    assert len(P.OWNER_BA_ACTIONS) == 19  # 13 of v3.0 (0033) + 6 of v4.0 (0042, DEC-074 (a) APPROVED)
     tech = Role.objects.create(code="syn_tech_role3", name_fa=f"نقش فنی ساختگی {SYN}", kind="TECHNICAL")
     for action in ("engineering.die.approve", "engineering.package.approve", "engineering.die_code.issue"):
         with refused("ck_role_technical_no_business_approval"):

@@ -11,12 +11,11 @@ from importlib import import_module
 from typing import Any
 
 import pytest
-from django.conf import settings
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
 from platform_core.devtools.engine_fixtures import ensure_catalogue
-from platform_core.tests.conftest import assert_throwaway_test_db
+from platform_core.tests.migration_helpers import ALL_ADDED_COUNTER_KINDS, drop_all_added_kind_counters
 
 APP = "platform_core"
 BEFORE = (APP, "0029_dec059_cr_open_expiry")
@@ -101,23 +100,15 @@ def _matrix() -> dict[str, Any]:
     }
 
 
-NEW_COUNTER_KINDS = ["eng_change", "tech_package", "fab_request"]
-COUNTER_GUARD = "platform_number_counter DISABLE TRIGGER trg_platform_number_counter_guard"
+# 0034 (03.3) + 0043 (04.3) kinds: reversing either CHECK is refused while a row of its kinds exists
+NEW_COUNTER_KINDS = ALL_ADDED_COUNTER_KINDS
 
 
 def _drop_synthetic_new_kind_counters() -> None:
-    """TEST-ONLY: earlier engine tests of this run committed EC- / TP- / TF- counter rows (the counter
-    refuses DELETE and TRUNCATE, so the transactional flush keeps them). Reversing 0034 is refused while
-    such a row exists (by design), so the throw-away test database owner removes those rows first."""
-    assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
-    with connection.cursor() as cur:
-        cur.execute(f"ALTER TABLE {COUNTER_GUARD}")
-        try:
-            cur.execute("DELETE FROM platform_number_counter WHERE kind = ANY(%s)", [NEW_COUNTER_KINDS])
-        finally:
-            cur.execute(
-                "ALTER TABLE platform_number_counter ENABLE TRIGGER trg_platform_number_counter_guard"
-            )
+    """TEST-ONLY: earlier engine tests of this run committed EC- / TP- / TF- (and 04.3 BM- / OP- / TS- / ST- /
+    PS-) counter rows; reversing 0034 / 0043 is refused while such a row exists (by design), so the throw-away
+    test database owner removes those rows first (shared helper, ``migration_helpers``)."""
+    drop_all_added_kind_counters()
 
 
 def _function_source(name: str) -> str:
@@ -127,7 +118,7 @@ def _function_source(name: str) -> str:
 
 def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix() -> None:
     leaf = _leaf()
-    assert leaf == (APP, "0038_dec073_dxf_run_retry")
+    assert leaf == (APP, "0045_phase04_integration")  # PHASE_04 0039-0045 (04.2 / 04.3 / 04.6) sit on top
     _drop_synthetic_new_kind_counters()
     schema_before, matrix_before = _snapshot(), _matrix()
     try:
@@ -305,7 +296,9 @@ def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
     assert "attempt_no" in cons["uq_engineering_dxf_run_input"]
     assert {"ck_engineering_dxf_run_attempt_range", "ck_engineering_dxf_run_attempt_chain"} <= set(cons)
     assert "fk_engineering_dxf_extraction_run__retry_of_id" in cons
-    assert _versions([V32.ROLE]) == {V32.ROLE: "3.2"}
+    v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")  # 04.3, on top of 0038
+    assert _versions([V32.ROLE]) == {V32.ROLE: v40.MATRIX_VERSION}
+    v40_grants = {(role, a, "SCOPE", "") for a, roles in v40.GRANTS.items() for role in roles}
     try:
         _migrate((APP, "0037_phase03_integration"))
         cons = _run_constraints()
@@ -321,7 +314,7 @@ def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
         assert not cols & {"attempt_no", "retry_of_id"}
         assert not _rows("SELECT 1 FROM pg_proc WHERE proname = 'engineering_dxf_run_attempt_guard'")
         assert not _rows("SELECT 1 FROM platform_permission WHERE action = %s", [V32.ACTION])
-        assert grants_leaf - _grants_with_cap() == {(V32.ROLE, V32.ACTION, "SCOPE", "")}
+        assert grants_leaf - _grants_with_cap() == {(V32.ROLE, V32.ACTION, "SCOPE", "")} | v40_grants
         assert _grants_with_cap() - grants_leaf == set()
         assert _versions([V32.ROLE]) == {V32.ROLE: "3.1"}
         _migrate(leaf)

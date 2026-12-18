@@ -1,0 +1,34 @@
+........................................................................ [ 17%]
+........................................................................ [ 34%]
+........................................................................ [ 52%]
+........................................................................ [ 69%]
+.................................F.............................s........ [ 86%]
+......................................................                   [100%]
+=================================== FAILURES ===================================
+________ test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly ________
+
+    def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
+        """03.6 / DEC-073 (a) PROVISIONAL: attempt number + predecessor, the four-column input key, the attempt
+        guard and exactly one new grant (engineering_approver, no MFA / BA / SoD flag); reverse restores the
+        three-column key, drops the guard and the columns, removes the permission and puts the role back to
+        3.1."""
+        leaf = _leaf()
+        _drop_synthetic_new_kind_counters()
+        schema_before, matrix_before, grants_leaf = _snapshot(), _matrix(), _grants_with_cap()
+        cons = _run_constraints()
+        assert "attempt_no" in cons["uq_engineering_dxf_run_input"]
+        assert {"ck_engineering_dxf_run_attempt_range", "ck_engineering_dxf_run_attempt_chain"} <= set(cons)
+        assert "fk_engineering_dxf_extraction_run__retry_of_id" in cons
+>       v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")  # 04.3, on top of 0038
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert {'engineering...rover': '4.0'} == {'engineering...rover': '3.2'}
+E         
+E         Differing items:
+E         {'engineering_approver': '4.0'} != {'engineering_approver': '3.2'}
+E         Use -v to get more diff
+
+platform_core/tests/test_phase03_migrations.py:319: AssertionError
+=========================== short test summary info ============================
+SKIPPED [1] platform_core/tests/test_phase04_gate_b_golden.py:33: Gate (b) BOM/DXF golden needs the private PRD279 / BOM-0279 samples: ALEEKHAN_PRIVATE_DIR is not set on this machine (DEC-028; never faked)
+1 failed, 412 passed, 1 skipped in 687.59s (0:11:27)
+EXIT 1

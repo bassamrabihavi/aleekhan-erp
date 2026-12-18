@@ -1,0 +1,59 @@
+{
+  "phase": "PHASE_04",
+  "step": "04.6",
+  "commit_sha": "ba8bf83",
+  "status": "COMPLETE",
+  "scope": [
+    "Rahkaran item list import (read-only)",
+    "BOM workbook dry run + column map decision (apply closed)",
+    "Gate (b) extract checker"
+  ],
+  "changes": [
+    "material/rahkaran_import.py",
+    "engineering/bom_workbook_import.py, gate_b_extract.py",
+    "migration 0045_phase04_integration",
+    "commands import_rahkaran_items, bom_import_dry_run",
+    "docs/integration/GATE_B_AIO_PROG.md, README §12"
+  ],
+  "migrations": [
+    "0045_phase04_integration"
+  ],
+  "test_evidence": [
+    {
+      "command": "pytest related (test_phase04_integration, events, schema, phase04 schema/engine services/gate b, phase03 imports, phase02 planning import, phase03 migrations head): 139 passed, 1 skipped",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-6/logs/impl_pytest_related.log"
+    },
+    {
+      "command": "pytest test_phase04_migrations.py: 8 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-6/logs/impl_pytest_migrations.log"
+    },
+    {
+      "command": "pytest ops/integration set (fresh DB): 84 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-6/logs/impl_pytest_ops_integration.log"
+    },
+    {
+      "command": "Gate (b) golden",
+      "outcome": "SKIPPED",
+      "log_path": "reports/phase-04/step-6/REPORT.md"
+    }
+  ],
+  "security_evidence": [
+    "no values in conflict keys or console output (reviewer check)",
+    "layout JSON outside repo"
+  ],
+  "decisions": [
+    "DEC-076 (a)",
+    "DEC-031 (a) apply closed"
+  ],
+  "risks": [
+    "REV-0461 0045 reverse deletes bom_import_dry_run job runs"
+  ],
+  "evidence_paths": [
+    "reports/phase-04/step-6/logs/"
+  ],
+  "rollback": "migrate platform_core 0044 (refused while a column map exists); revert ba8bf83",
+  "review_request": "PASS"
+}

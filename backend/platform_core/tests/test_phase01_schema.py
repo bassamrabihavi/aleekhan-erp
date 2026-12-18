@@ -262,7 +262,11 @@ def test_matrix_document_is_approved_v2_0() -> None:
 def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() -> None:
     roles = {r.code: r for r in Role.objects.all()}
     phase03_roles = {"engineering_officer", "engineering_approver", "supply_officer", "toolroom_keeper"}
-    assert set(roles) == set(ROLE_COLUMNS.values()) | set(PHASE02_ROLE_COLUMNS.values()) | phase03_roles
+    phase04_roles = {"time_study_observer", "production_manager"}
+    assert (
+        set(roles)
+        == set(ROLE_COLUMNS.values()) | set(PHASE02_ROLE_COLUMNS.values()) | phase03_roles | phase04_roles
+    )
     assert {r.status for r in roles.values()} == {"ACTIVE"}
     # DEC-056 (+ extensions): owner_admin moved v1.1 -> v1.2 -> v1.3; DEC-057 (matrix v2.0, 0022) moved
     # owner_admin and management_viewer to 2.0 and added five BUSINESS roles at 2.0; the rest keep v1.0;
@@ -272,22 +276,27 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
     # four BUSINESS roles at 3.0 and moved owner_admin, management_viewer, commercial_manager,
     # planning_officer and product_data_steward to 3.0; matrix v3.1 (0036, DEC-062 amendment 2026-12-15) moved
     # engineering_officer and engineering_approver to 3.1 (document and product reads); matrix v3.2 (0038,
-    # DEC-073 PROVISIONAL) moved engineering_approver to 3.2 (re-queue of a FAILED DXF extraction run)
+    # DEC-073 PROVISIONAL) moved engineering_approver to 3.2 (re-queue of a FAILED DXF extraction run);
+    # matrix v4.0 (0042, DEC-074 (a) APPROVED) added two BUSINESS roles at 4.0 and moved owner_admin,
+    # management_viewer, engineering_officer, engineering_approver, product_data_steward, planning_officer and
+    # supply_officer to 4.0 (PHASE_04 section 12)
     changed = {c: r.matrix_version for c, r in roles.items() if r.matrix_version != "1.0"}
     assert changed == {
         **{code: "2.0" for code in PHASE02_ROLE_COLUMNS.values()},
         **{code: "3.0" for code in phase03_roles},
-        "engineering_officer": "3.1",
-        "engineering_approver": "3.2",
-        "planning_officer": "3.0",
-        "owner_admin": "3.0",
-        "management_viewer": "3.0",
-        "product_data_steward": "3.0",
+        **{code: "4.0" for code in phase04_roles},
+        "engineering_officer": "4.0",
+        "engineering_approver": "4.0",
+        "supply_officer": "4.0",
+        "planning_officer": "4.0",
+        "owner_admin": "4.0",
+        "management_viewer": "4.0",
+        "product_data_steward": "4.0",
         "commercial_manager": "3.0",
     }
     technical = {c for c, r in roles.items() if r.kind == "TECHNICAL"}
     assert technical == {"owner_admin", "it_ops", "security_auditor"}
-    # the explicit exception of DEC-003 (DEC-056 v1.2 + DEC-057 v2.0 + DEC-062 v3.0): owner_admin + exactly 13
+    # the explicit exception of DEC-003 (DEC-056, 057, 062, 074): owner_admin + exactly 19
     ba_technical = set(
         RolePermission.objects.filter(role__kind="TECHNICAL", permission__business_approval=True).values_list(
             "role__code", "permission_id"
@@ -312,6 +321,13 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
                 "tool_fabrication.approve",
             )
         ),
+        # DEC-074 (a) APPROVED, matrix v4.0 (0042): six PHASE_04 decisions, never time_standard.publish
+        ("owner_admin", "material.alias.approve"),
+        ("owner_admin", "material.uom_conversion.approve"),
+        ("owner_admin", "engineering.bom.approve"),
+        ("owner_admin", "engineering.opc.approve"),
+        ("owner_admin", "engineering.time_standard.approve"),
+        ("owner_admin", "engineering.time_policy.approve"),
     }
 
 

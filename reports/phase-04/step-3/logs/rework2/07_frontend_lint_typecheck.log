@@ -1,0 +1,12 @@
+$ npm run lint
+
+> aleekhan-frontend@0.0.0 lint
+> eslint --max-warnings=0 .
+
+# exit code: 0
+$ npm run typecheck
+
+> aleekhan-frontend@0.0.0 typecheck
+> tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json
+
+# exit code: 0

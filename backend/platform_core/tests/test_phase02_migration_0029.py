@@ -14,6 +14,7 @@ from django.db.migrations.executor import MigrationExecutor
 from platform_core.commercial import changes
 from platform_core.devtools import phase02_engine as e
 from platform_core.devtools.engine_fixtures import ensure_catalogue
+from platform_core.tests.migration_helpers import drop_counter_rows_unknown_to
 
 APP = "platform_core"
 BEFORE = (APP, "0028_phase02_golden_summary")
@@ -64,6 +65,9 @@ def test_0029_reverse_and_forward_with_open_requests() -> None:
     draft = changes.create_change_request(
         p.co2.caller, o.pk, kind="HOLD", items=[], reason="synthetic", expected_version=o.row_version
     )
+    # earlier transactional tests of this run may have left 0034 / 0043 kind counter rows (never deleted by
+    # the flush); reversing those CHECKs on the way down to 0028 is refused while such a row exists
+    drop_counter_rows_unknown_to(BEFORE)
     try:
         _migrate(BEFORE)
         assert "expires_at" not in _cols()

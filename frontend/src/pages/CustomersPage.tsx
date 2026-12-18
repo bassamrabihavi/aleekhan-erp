@@ -20,6 +20,7 @@ import { hasReason } from "../lib/queries02";
 import { navigate, segments, useRoute } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { Pager } from "./SecurityPage";
+import { fetchAllOptions } from "../lib/paging";
 
 export function CustomersPage() {
   const { can } = useAuth();
@@ -203,8 +204,8 @@ function Brands({ customer }: { customer: Customer }) {
   const [name, setName] = useState("");
   const list = useQuery({
     queryKey: [...K2.customers, "brands", customer.customer_id],
-    queryFn: async ({ signal }) =>
-      (await get(`/identity/customers/${customer.customer_id}/brands`, g.brandPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) =>
+      fetchAllOptions(async (p) => (await get(`/identity/customers/${customer.customer_id}/brands`, g.brandPage, p, signal)).data),
   });
   return (
     <section aria-labelledby="brands-title">

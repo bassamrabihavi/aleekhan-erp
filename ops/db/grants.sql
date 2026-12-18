@@ -76,6 +76,23 @@ REVOKE UPDATE, DELETE ON engineering_cliche_conflict_variant, supply_fabrication
     supply_supplier_promise, toolroom_tool_receipt, toolroom_tool_movement, toolroom_tool_inspection,
     commercial_cliche_artwork_approval FROM :"app";
 
+-- PHASE_04 / 04.2 (docs/db/ERD.md section 9). Defence in depth on top of the 0040 triggers.
+-- no hard delete of any material master, catalogue, revision, import, study, observation, standard, policy or
+-- production sheet row (status ends instead). The children of a BOM / OPC revision (nodes, lines, operations,
+-- dependencies, resource requirements) keep DELETE: they are edited while the revision is DRAFT and the 0040
+-- trigger refuses every change after that.
+REVOKE DELETE ON material_uom, material_uom_conversion, material_item, material_alias,
+    engineering_material_role, engineering_colour, engineering_finish, engineering_print_type,
+    engineering_waste_rule, engineering_waste_rule_revision, engineering_bom_import, engineering_bom_revision,
+    engineering_resource_class, engineering_operation_template, engineering_opc_revision,
+    engineering_time_policy, engineering_time_study, engineering_time_observation, engineering_time_standard,
+    engineering_production_sheet FROM :"app";
+-- PHASE_04 / 04.6 (migration 0045, checked in 04.7): an engineering decision on a legacy BOM column map is never
+-- hard-deleted (no-delete trigger; PROPOSED -> CONFIRMED | REJECTED is final)
+REVOKE DELETE ON engineering_bom_import_column_map FROM :"app";
+-- append-only evidence: corrections of raw time observations (TC/02 "no tampering with raw data", INV-04-11)
+REVOKE UPDATE, DELETE ON engineering_time_observation_correction FROM :"app";
+
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";
 REVOKE INSERT, UPDATE, DELETE ON platform_schema_meta FROM :"app";

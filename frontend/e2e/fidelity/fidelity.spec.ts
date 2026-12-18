@@ -136,10 +136,73 @@ plan = tools.create_skiving_plan(ce, style_revision_id=rev.pk, piece_label=f"ق�
 regions = [{"region_label": f"ناحیه {k}", "edge_ref": f"لبه {k}", "skiving_kind": "ساده", "target_f_label": f"F{k + 6}", "width_mm": str(6 + 2 * k)} for k in range(3)]
 tools.create_revision("skiving", ce, plan.pk, change_reason="نسخه ساختگی", content={"regions": regions})
 pkg = packages.create_package(ce, style_revision_id=rev.pk)
+# ---- PHASE_04 (04.8): pages 5 / 6 (an issued production sheet), 15 (an APPROVED BOM tree with ten lines of five roles) and
+# 16 (an APPROVED OPC of six operations with dependencies; times stay «استاندارد منتشرشده ندارد": no study is
+# invented). Synthetic only: SYN-* material codes (never a Rahkaran code), synthetic people, a fresh confirmed order
+# serial whose style revision gets its own released technical package (maker eng != approver enga).
+from platform_core.devtools import phase04_factories as f4
+from platform_core.devtools.phase02_engine import confirmed_order, holder as h2
+from platform_core.engineering import bom, opc, production_sheets, release
+from platform_core.engineering.bom_models import BomNode, BomRevision
+from platform_core.engineering.models import DxfArtifact, TechnicalPackage
+from platform_core.engineering.opc_models import OpcRevision
+from platform_core.material.models import MaterialItem
+from platform_core.product_identity.models import Serial
+from django.db.models.functions import Now as Now4
+f4.ensure_phase04_catalogue()
+po4 = person(username="syn.fid.po4.${RUN}")
+give_role(po4, "planning_officer")
+o4 = confirmed_order(h2("commercial_officer"), h2("planning_officer"))
+serial4 = Serial.objects.filter(customer_id=o4.customer_id).order_by("serial_value").first()
+sr4 = serial4.style_revision
+area = f4.uom("AREA", code="SYN_FT2_${RUN.toUpperCase()}", label_fa=f"فوت مربع ساختگی {SYN}")
+cnt = f4.uom("COUNT", code="SYN_PC_${RUN.toUpperCase()}", label_fa=f"عدد ساختگی {SYN}")
+mats = {k: f4.material(u4, code=f"SYN-{k}-${RUN.toUpperCase()}", canonical_name_fa=f"{n} ساختگی {SYN}") for k, n, u4 in (("ML", "چرم اصلی", area), ("EX", "خرجکار", area), ("LN", "آستر", area), ("BK", "لایی", area), ("HW", "سرزیپ", cnt))}
+MaterialItem.objects.filter(pk__in=[m.pk for m in mats.values()]).update(status="ACTIVE")
+for m in mats.values(): m.refresh_from_db()
+art4 = f3.dxf_artifact(eng, purpose="PATTERN", style_revision=sr4)
+DxfArtifact.objects.filter(pk=art4.pk).update(status="CURRENT_APPROVED", approved_by=enga, approved_at=Now4())
+_d4, drev4 = f3.approved_die(eng, enga)
+pkg4 = packages.create_package(ce, style_revision_id=sr4.pk)
+for kind, ref in (("PATTERN_DXF", art4.pk), ("DIE_REVISION", drev4.pk)):
+    pkg4 = TechnicalPackage.objects.get(pk=pkg4.pk)
+    packages.add_package_item(ce, pkg4.pk, item_kind=kind, ref_id=ref, expected_version=pkg4.row_version)
+pkg4 = packages.submit_package(ce, pkg4.pk, expected_version=TechnicalPackage.objects.get(pk=pkg4.pk).row_version)
+pkg4 = packages.decide_package(ca, pkg4.pk, approve=True, expected_version=pkg4.row_version)
+b4 = bom.create_bom_revision(ce, style_revision_id=sr4.pk)
+root4 = BomNode.objects.get(bom_revision=b4, parent_node__isnull=True).pk
+def bv(): return BomRevision.objects.get(pk=b4.pk).row_version
+asm_body = bom.add_node(ce, b4.pk, expected_version=bv(), parent_node_id=root4, node_kind="ASSEMBLY", name_fa=f"مجموعه بدنه {SYN}", qty_per_parent="1", qty_uom=cnt.code)
+asm_strap = bom.add_node(ce, b4.pk, expected_version=bv(), parent_node_id=root4, node_kind="ASSEMBLY", name_fa=f"مجموعه بند {SYN}", qty_per_parent="1", qty_uom=cnt.code)
+p_body = bom.add_node(ce, b4.pk, expected_version=bv(), parent_node_id=asm_body.pk, node_kind="PART", name_fa=f"بدنه {SYN}", qty_per_parent="1", qty_uom=cnt.code, cut_qty_per_unit=2, die_revision_id=drev4.pk, pattern_dxf_artifact_id=art4.pk)
+p_pocket = bom.add_node(ce, b4.pk, expected_version=bv(), parent_node_id=asm_body.pk, node_kind="PART", name_fa=f"جیب {SYN}", qty_per_parent="1", qty_uom=cnt.code, cut_qty_per_unit=1)
+p_strap = bom.add_node(ce, b4.pk, expected_version=bv(), parent_node_id=asm_strap.pk, node_kind="PART", name_fa=f"بند {SYN}", qty_per_parent="1", qty_uom=cnt.code, cut_qty_per_unit=2)
+# the mockup's material table holds 1 main leather + 5 extra leathers + 2 linings (its «بدون محدودیت تعداد» demo);
+# the synthetic BOM has the same row mix plus a backing and a hardware row (synthetic quantities, labelled SYN)
+LINES4 = [(p_body, "MAIN_LEATHER", "ML", "4.2", area, "0.12")]
+LINES4 += [(n4, "EXTRA_LEATHER", "EX", q4, area, "0.08") for n4, q4 in ((p_pocket, "0.6"), (p_body, "0.5"), (p_strap, "0.4"), (p_pocket, "0.3"), (p_body, "0.2"))]
+LINES4 += [(p_body, "LINING", "LN", "0.3", area, "0.05"), (p_pocket, "LINING", "LN", "0.2", area, "0.05")]
+LINES4 += [(p_pocket, "BACKING", "BK", "0.4", area, "0.03"), (p_strap, "HARDWARE", "HW", "2", cnt, "0")]
+for node, role, key, qty, unit, rate in LINES4:
+    bom.add_line(ce, b4.pk, expected_version=bv(), node_id=node.pk, role_code=role, material_code=mats[key].code, material_text=mats[key].canonical_name_fa, net_qty=qty, qty_uom=unit.code, waste_source="LINE", waste_rate=rate, waste_reason=f"مقدار ساختگی مهندس {SYN}")
+bom.submit_bom_revision(ce, b4.pk, expected_version=bv())
+bom.decide_bom_revision(ca, b4.pk, approve=True, expected_version=bv())
+o4r = opc.create_opc_revision(ce, style_revision_id=sr4.pk)
+def ov(): return OpcRevision.objects.get(pk=o4r.pk).row_version
+ops4 = {}
+for seq, title, kind in (("10", "لمینت", "MANUAL"), ("20", "داغی", "MANUAL"), ("30", "رنگ", "MANUAL"), ("40", "خشک‌شدن", "WAIT"), ("50", "قطعه‌سازی", "MANUAL"), ("60", "کلاف", "MANUAL")):
+    ops4[seq] = opc.add_operation(ce, o4r.pk, expected_version=ov(), seq_label=seq, title_fa=f"{title} ساختگی", op_kind=kind, max_persons=0 if kind == "WAIT" else 1)
+for a4, b4s in (("10", "20"), ("10", "30"), ("30", "40"), ("20", "50"), ("40", "50"), ("50", "60")):
+    opc.add_dependency(ce, o4r.pk, predecessor_id=ops4[a4].pk, successor_id=ops4[b4s].pk, expected_version=ov())
+opc.submit_opc_revision(ce, o4r.pk, expected_version=ov())
+opc.decide_opc_revision(ca, o4r.pk, approve=True, expected_version=ov())
+release.release_technical_package(ca, pkg4.pk, expected_version=TechnicalPackage.objects.get(pk=pkg4.pk).row_version)
+sheet4, _ = production_sheets.issue_production_sheet(ecaller(po4), serial4.pk, form_code="PRD-SYN-FID")
 print("FIDSEED:" + json.dumps({"person": {"username": u.username, "secret": b32, "user_id": str(u.pk)},
       "product_id": str(prod.pk), "style_id": str(sty.pk), "serial_id": str(serial_id), "order_id": str(o.pk),
       "dxf_artifact_id": str(art.pk), "die_id": str(d9.pk), "fabrication_request_id": str(fr.pk),
-      "cliche_id": str(c12.pk), "skiving_plan_id": str(plan.pk), "technical_package_id": str(pkg.pk)}))
+      "cliche_id": str(c12.pk), "skiving_plan_id": str(plan.pk), "technical_package_id": str(pkg.pk),
+      "bom_revision_id": str(b4.pk), "opc_revision_id": str(o4r.pk), "production_sheet_id": str(sheet4.pk)}))
 `;
 
 interface FidSeed {
@@ -154,6 +217,9 @@ interface FidSeed {
   cliche_id: string;
   skiving_plan_id: string;
   technical_package_id: string;
+  bom_revision_id: string;
+  opc_revision_id: string;
+  production_sheet_id: string;
 }
 
 function seed(): FidSeed {
@@ -178,7 +244,14 @@ function mockupUrl(def: MockupDef): string {
 async function openMockup(browser: Browser, def: MockupDef, w: Width, height: number = HEIGHTS[w]): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: w, height }, locale: "fa-IR" });
   await page.goto(mockupUrl(def));
+  if (def.mockup_click) await page.click(def.mockup_click); // page 6: the listGH view of 05_06_prd_listgh
   await page.waitForTimeout(400); // the catalogue renders with JS and short CSS transitions
+  if (def.mockup_click) {
+    // its switchTab scrolls smoothly to the top: let that finish, then pin the origin
+    await page.waitForTimeout(600);
+    await page.evaluate(() => { window.scrollTo({ top: 0, left: 0, behavior: "instant" }); });
+    await page.waitForFunction(() => window.scrollY === 0);
+  }
   return page;
 }
 
@@ -223,6 +296,7 @@ async function extract(browser: Browser, def: MockupDef): Promise<PageSpec> {
     title_fa: def.title_fa,
     route: def.route,
     ready_testid: def.ready_testid,
+    ...(def.after_load ? { after_load: def.after_load } : {}),
     authored: "extracted",
     source_note: `Extracted by fidelity.spec.ts (FIDELITY_EXTRACT=1) from ${def.html}${def.query ?? ""} rendered at ${WIDTHS.join("/")} (Playwright, channel ${process.env.E2E_BROWSER_CHANNEL ?? "chromium"}). Region selectors: config.ts.`,
     mockup: { html: def.html, ...(def.query ? { query: def.query } : {}), files: def.files.map((f) => ({ path: f, sha256: sha256(f) })) },
@@ -242,6 +316,33 @@ function readSpec(page: string): PageSpec {
 }
 
 // --------------------------------------------------------------------------------------------- built
+/** REV-0481: the built page must be scored in its real brand font. With a symlinked node_modules outside the Vite
+ * root, Vite refuses the Vazirmatn file (403, outside the serving allow list) and the page silently falls back to
+ * a system font, which changed the 768 scores of pages 05/06 by about 9-12 points. Fail instead of scoring that. */
+async function expectBrandFont(page: Page): Promise<void> {
+  await expect
+    .poll(
+      () => page.evaluate(() => Array.from(document.fonts).filter((f) => f.family.replace(/["']/g, "") === "Vazirmatn").map((f) => f.status).join(",")),
+      { message: "Vazirmatn font not loaded (node_modules outside the Vite root? see e2e/fidelity/README.md)", timeout: 10_000 },
+    )
+    .toMatch(/^loaded(,loaded)*$/);
+}
+
+/** REV-0481: wait until the layout is settled (the content box and page height are equal in two samples 100 ms apart). */
+async function waitLayoutStable(page: Page): Promise<void> {
+  let last = "";
+  for (let i = 0; i < 30; i++) {
+    const now = await page.evaluate(() => {
+      const r = document.querySelector("main#main")?.getBoundingClientRect();
+      return JSON.stringify([r?.x, r?.y, r?.width, r?.height, document.documentElement.scrollHeight, document.documentElement.scrollWidth]);
+    });
+    if (now === last) return;
+    last = now;
+    await page.waitForTimeout(100);
+  }
+  throw new Error("layout did not settle within 3 s");
+}
+
 async function loadOnce(s: Session, spec: PageSpec, route: string): Promise<boolean> {
   await s.page.goto("/#/"); // leave the page first: a same-hash goto keeps the old view state (open tab)
   await expect(s.page.getByTestId("page-home")).toBeVisible();
@@ -250,8 +351,13 @@ async function loadOnce(s: Session, spec: PageSpec, route: string): Promise<bool
     await expect(s.page.getByTestId("serial-summary")).toBeVisible();
     await s.page.getByRole("tab", { name: "سفارش" }).click();
   }
+  if (spec.after_load === "open-cut-tab") {
+    await expect(s.page.getByTestId("sheet-materials")).toBeVisible();
+    await s.page.getByRole("tab", { name: "لیست قطعات برش (listGH)" }).click();
+  }
   await expect(s.page.getByTestId(spec.ready_testid)).toBeVisible();
   await s.page.evaluate(() => document.fonts.ready);
+  await expectBrandFont(s.page);
   await s.page.waitForLoadState("networkidle");
   await expect(s.page.locator(".state--loading")).toHaveCount(0); // every DataView has its data
   // a transient dev-server refusal (Vite proxy ECONNREFUSED under load) shows an error / stale state: never score it
@@ -267,6 +373,7 @@ async function openBuilt(s: Session, spec: PageSpec, route: string, w: Width): P
   }
   expect(clean, `page ${spec.page} at ${w}: an error / stale state stayed after 3 loads`).toBe(true);
   await s.page.evaluate(() => { window.scrollTo(0, 0); });
+  await waitLayoutStable(s.page);
 }
 
 function builtProbes(spec: PageSpec): Probe[] {
@@ -422,6 +529,10 @@ test("@fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against
 test("@fidelity built pages: score per page per width, baseline + side-by-side screenshots", async ({ browser }) => {
   const sd = seed();
   const s = await login(browser, sd.person);
+  // REV-0481: score the settled layout. The shell animates its content padding (230 ms) when the width class changes
+  // (setViewportSize 768 -> 390); a measurement taken inside that transition gave run-to-run score differences.
+  // prefers-reduced-motion is the app's own switch that sets every transition duration to 0 (tokens.css).
+  await s.page.emulateMedia({ reducedMotion: "reduce" });
   const vars: Record<string, string> = {
     product_id: sd.product_id,
     style_id: sd.style_id,
@@ -433,6 +544,9 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
     cliche_id: sd.cliche_id,
     skiving_plan_id: sd.skiving_plan_id,
     technical_package_id: sd.technical_package_id,
+    bom_revision_id: sd.bom_revision_id,
+    opc_revision_id: sd.opc_revision_id,
+    production_sheet_id: sd.production_sheet_id,
   };
   const shots = path.join(OUT_DIR, "shots");
   fs.mkdirSync(shots, { recursive: true });
@@ -440,7 +554,7 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   const helper = await browser.newPage();
   await helper.setContent("<!doctype html><html><body></body></html>");
   const only = (process.env.FIDELITY_PAGES ?? "").split(",").filter(Boolean);
-  const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17"].filter((p) => only.length === 0 || only.includes(p));
+  const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17", "05", "06", "15", "16"].filter((p) => only.length === 0 || only.includes(p));
   for (const page of pages) {
     const spec = readSpec(page);
     const route = spec.route.replace(/\{(\w+)\}/g, (_m, k: string) => vars[k] ?? `{${k}}`);
@@ -461,7 +575,12 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   await helper.close();
   await s.ctx.close();
   const commit = process.env.ALEEKHAN_BUILD_COMMIT ?? "unknown";
-  const meta = { commit: commit.slice(0, 12), date: new Date().toISOString().slice(0, 10), channel: process.env.E2E_BROWSER_CHANNEL ?? "chromium" };
+  // REV-0481: record whether the measured tree is the commit (reports/ excluded: the run writes there) and the runtime
+  const st = spawnSync("git", ["status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)reports"], { cwd: REPO, encoding: "utf8" });
+  const dirty = st.status === 0 ? st.stdout.split(/\r?\n/).filter(Boolean).map((l) => l.slice(3)) : ["(git status failed)"];
+  const tree = dirty.length === 0 ? "clean" : `modified (${dirty.join(", ")})`;
+  const env = `node ${process.version}, browser ${browser.version()}, reduced motion, Vazirmatn loaded`;
+  const meta = { commit: commit.slice(0, 12), date: new Date().toISOString().slice(0, 10), channel: process.env.E2E_BROWSER_CHANNEL ?? "chromium", tree, env };
   fs.writeFileSync(
     path.join(OUT_DIR, "baseline.json"),
     JSON.stringify({ schema: 1, threshold: THRESHOLD, ...meta, results }, null, 2) + "\n",
@@ -469,6 +588,6 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   );
   fs.writeFileSync(path.join(OUT_DIR, "BASELINE.md"), renderMarkdown(results, meta), "utf8");
   for (const r of results) expect(r.widths).toHaveLength(WIDTHS.length);
-  if (only.length === 0) expect(results).toHaveLength(14); // the gate run scores every page
+  if (only.length === 0) expect(results).toHaveLength(18); // the gate run scores every page
   if (process.env.FIDELITY_ENFORCE === "1") for (const r of results) expect(r.min, `page ${r.page}`).toBeGreaterThanOrEqual(THRESHOLD);
 });

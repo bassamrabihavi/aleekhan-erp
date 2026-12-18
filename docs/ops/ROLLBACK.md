@@ -87,6 +87,28 @@ kept, schema identical to a fresh 0037) and stops at 0037 (`IntegrityError` on `
 has an empty schema diff and the PHASE_03 invariants pass with every run at attempt 1. Pytest twin:
 `test_phase03_step7_ops.py::test_rev0362_*`.
 
+## 3d. PHASE_04 migrations 0039-0045 (04.7 rehearsal)
+
+| Migration | Reverse | Data note |
+|---|---|---|
+| 0045 integration (Rahkaran item list + legacy BOM sources enabled, column-map table, `bom_import_dry_run` job type) | yes without a column map and without dry-run job runs; **refused while a legacy BOM column map exists** (`PHASE04_ROLLBACK_REFUSED`, by design: a decided / proposed map is engineering evidence) and, since 04.8 (REV-0461), **refused while any `bom_import_dry_run` job run exists** (also FAILED runs that left no map: the operator's dry-run history is never deleted silently) | both PHASE_04 sources are disabled again (rows kept), the job type (without runs) is removed, the column-map table is dropped |
+| 0044 release pins (DEC-082 PROVISIONAL) | yes | pin columns dropped; packages keep their release events (0044 backfills from them on the way forward) |
+| 0043 numbering of BOM / OPC / study | **refused once BOM / OPC / study numbers were drawn** (`ck_number_counter_kind`, `IntegrityError`) - by design | a used number series is never removed silently |
+| 0042 matrix v4.0 (DEC-074) | **refused while a user holds a v4.0 role** (`PHASE04_MATRIX_ROLLBACK_REFUSED`) | a used matrix needs a compensation plan |
+| 0039-0041 PHASE_04 tables + seed catalogue | **the 0041 reverse is refused while PHASE_04 rows exist** (`PHASE04_ROLLBACK_REFUSED` + table name) | on a running system = restore from backup (section 3 step 4) |
+
+Rehearsal: `ops/backup/rollback_rehearsal.sh` scenarios G and H (PHASE_04 data from `drill_seed.py`). G (full
+PHASE_04 set with a PROPOSED column map): `migrate platform_core 0038` is refused (`PHASE04_ROLLBACK_REFUSED`), the
+seven PHASE_04 migrations stay applied, the schema equals a fresh head (nothing half-reversed), every row is kept,
+forward is clean and `ops/backup/drill_verify_phase04.py` passes. H (no column map, no v4.0 role holder):
+`migrate platform_core 0041` reverses 0045 and 0044 (both sources disabled, rows kept, schema identical to a fresh
+0043) and stops at 0043 (`IntegrityError`, `ck_number_counter_kind`); forward to head has an empty schema diff and
+the PHASE_04 invariants pass with the sources enabled again. Pytest twins: `test_phase04_migrations.py`
+(`test_0045_reverse_is_refused_while_a_column_map_exists`,
+`test_0045_reverse_is_refused_while_a_dry_run_job_run_exists` (04.8),
+`test_reverse_is_refused_while_phase04_rows_exist_and_the_database_stays_at_the_head`,
+`test_0042_reverse_is_refused_while_a_user_holds_a_v40_role`).
+
 ## 4. Frontend rollback
 
 The UI is a static bundle served by the reverse proxy: redeploy the previous `frontend/dist` (its file hashes

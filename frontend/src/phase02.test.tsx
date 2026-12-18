@@ -386,7 +386,14 @@ describe("page 4 products and styles", () => {
       },
     }));
     renderAt(`#/products/${PRODUCT}/${STYLE}`);
-    await userEvent.click(await screen.findByTestId("code-preview"));
+    // REV-0434: the preview button appears only after a cascade of dependent requests (session, me, the paged
+    // product list, the product, the style, the style's codes). One findBy across the whole cascade raced the
+    // default wait under machine load; wait for each stage of the cascade in order instead (each wait covers
+    // one request -> render step).
+    expect(await screen.findByTestId("style-detail")).toBeInTheDocument(); // product loaded
+    expect(await screen.findByTestId("style-status")).toBeInTheDocument(); // style loaded
+    await waitFor(() => { expect(calls.some((c) => c.path === "/identity/product-codes")).toBe(true); });
+    await userEvent.click(await screen.findByTestId("code-preview")); // codes loaded (empty list)
     expect(await screen.findByTestId("code-preview-value")).toHaveTextContent(CODE);
     await userEvent.click(screen.getByTestId("code-issue"));
     expect(await screen.findByTestId("issued-code")).toHaveTextContent(CODE);

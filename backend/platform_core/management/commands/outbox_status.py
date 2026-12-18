@@ -91,6 +91,22 @@ class Command(BaseCommand):
                     )
                 )
             )
+            bom_dry = d.get("bom_dry_run") or {}  # 04.7: the legacy BOM dry-run reader (counts and ages only)
+            self.stdout.write(
+                "bom_dry_run: "
+                + " ".join(
+                    f"{k}={bom_dry.get(k)}"
+                    for k in (
+                        "staged",
+                        "oldest_staged_age_seconds",
+                        "running",
+                        "stale_running",
+                        "retry_needed",
+                        "awaiting_decision",
+                        "last_succeeded_at",
+                    )
+                )
+            )
             self.stdout.write(f"verdict: {d['verdict']} {' '.join(d['reasons'])}".rstrip())
         fail_on = options["fail_on"]
         if fail_on is not None and VERDICTS.index(snap.verdict) >= VERDICTS.index(fail_on):

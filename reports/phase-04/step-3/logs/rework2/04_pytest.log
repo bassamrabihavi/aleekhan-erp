@@ -1,0 +1,11 @@
+$ pytest (ALEEKHAN_TEST_DB_NAME=test_aleekhan_rw0431 --create-db) test_phase04_*.py test_api_phase04_*.py test_api_phase03_flows.py test_phase03_migrations.py test_phase03_step7_ops.py test_integration_events.py test_schema.py -rs
+........................................................................ [ 19%]
+........................................................................ [ 38%]
+........................................................................ [ 58%]
+........................................................................ [ 77%]
+...................................................................s.... [ 96%]
+............                                                             [100%]
+=========================== short test summary info ============================
+SKIPPED [1] platform_core/tests/test_phase04_gate_b_golden.py:33: Gate (b) BOM/DXF golden needs the private PRD279 / BOM-0279 samples: ALEEKHAN_PRIVATE_DIR is not set on this machine (DEC-028; never faked)
+371 passed, 1 skipped in 860.60s (0:14:20)
+# exit code: 0

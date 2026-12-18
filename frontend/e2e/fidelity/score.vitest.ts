@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { EXTRA_PENALTY, FORM_TOL, STRUCTURE, THRESHOLD, WEIGHTS } from "./config";
-import { extraAbove, formChecks, iou, labelPresent, normalize, pageResult, rgb, scoreRegion, scoreWidth, type BuiltPage, type BuiltRegion, type FormFeatures, type PageSpec } from "./score";
+import { extraAbove, formChecks, iou, labelPresent, normalize, pageResult, renderMarkdown, rgb, scoreRegion, scoreWidth, type BuiltPage, type BuiltRegion, type FormFeatures, type PageSpec } from "./score";
 import { downsample, gaussianBlur, gridFor, normaliseContrast, originScrollLeft, ssim, structureScore, structureSimilarity, type Gray } from "./structure";
 
 const box = { x: 0.1, y: 0.1, w: 0.5, h: 0.2 };
@@ -282,5 +282,20 @@ describe("screenshot origin of a horizontally overflowing page", () => {
     expect(originScrollLeft("rtl", 768, 768)).toBe(0); // no overflow: nothing changes
     expect(originScrollLeft("rtl", 767.6, 768)).toBe(0);
     expect(originScrollLeft("ltr", 942, 768)).toBe(0); // LTR is already captured from its scroll origin
+  });
+});
+
+describe("baseline header (REV-0481)", () => {
+  it("names all three phases and records the measured tree and runtime", () => {
+    const md = renderMarkdown([], { commit: "abc123def456", date: "2026-12-18", channel: "chromium", tree: "clean", env: "node v24.0.0, browser 1.0" });
+    expect(md.split("\n")[0]).toBe("# UI fidelity baseline (DEC-061) — PHASE_02/03/04 pages");
+    expect(md).toContain("Commit `abc123def456`");
+    expect(md).toContain("Working tree: clean.");
+    expect(md).toContain("Environment: node v24.0.0, browser 1.0.");
+  });
+  it("omits the tree / environment lines when not given", () => {
+    const md = renderMarkdown([], { commit: "x", date: "d", channel: "c" });
+    expect(md).not.toContain("Working tree:");
+    expect(md).not.toContain("Environment:");
   });
 });

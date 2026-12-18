@@ -327,7 +327,7 @@ test("ENG-05: die revision -> fabrication request through six stages, toolroom r
   });
 });
 
-test("pages 13, 14, 17: jigs, skiving plan, technical package (release locked, DEC-063) with honest later states", async ({ browser }) => {
+test("pages 13, 14, 17: jigs, skiving plan, technical package (DEC-075 release rule set; BOM / OPC rows read from PHASE_04)", async ({ browser }) => {
   const p = (await who("eng", browser)).page;
   await go(p, "/engineering/jigs", "jig-page");
   await expect(p.getByTestId("jig-row").filter({ hasText: RUN })).toHaveCount(1);
@@ -340,15 +340,15 @@ test("pages 13, 14, 17: jigs, skiving plan, technical package (release locked, D
     await expect(p.getByTestId("skiving-table")).toBeVisible();
   });
   await go(p, `/engineering/packages/${seed.technical_package_id}`, "package-page");
-  await expect(p.getByTestId("pkg-release")).toBeDisabled();
-  // BOM / OPC (PHASE_04) are listed honestly as «در دست ساخت», never as data
-  await expect(p.getByTestId("pkg-table").locator("tr", { hasText: "BOM" })).toContainText("در دست ساخت");
-  await expect(p.getByTestId("pkg-table").locator("tr", { hasText: "OPC" })).toContainText("در دست ساخت");
+  await expect(p.getByTestId("pkg-release")).toBeDisabled(); // a DRAFT package is never released
+  // 04.5: BOM / OPC rows are real PHASE_04 reads (no approved revision for this synthetic style yet), never «در دست ساخت»
+  await expect(p.getByTestId("pkg-bom-row")).toContainText("BOM تأییدشده برای این استایل نیست");
+  await expect(p.getByTestId("pkg-opc-row")).toContainText("OPC تأییدشده برای این استایل نیست");
   await expectNoAxeViolations(p);
   await shots3(p, "page17-package", async () => {
     await expect(p.getByTestId("pkg-manifest")).toBeVisible();
   });
-  // even the approver cannot release: DEC-063 keeps the release locked
+  // the approver cannot release a DRAFT package either (DEC-075: only an APPROVED package; the reason is shown)
   const a = (await who("enga", browser)).page;
   await go(a, `/engineering/packages/${seed.technical_package_id}`, "package-page");
   await expect(a.getByTestId("pkg-release")).toBeDisabled();

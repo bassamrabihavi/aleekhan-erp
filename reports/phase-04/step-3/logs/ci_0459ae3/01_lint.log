@@ -1,0 +1,11 @@
+# stage lint | 2026-12-17T13:31:06Z | machine cloud-vm | Linux
+# command (bash tools/ci_local.sh <out> lint runs this function):
+#   stage_lint () 
+#   { 
+#       "$PYTHON" -m ruff --version && "$PYTHON" -m ruff check . && "$PYTHON" -m ruff format --check .
+#   }
+# ---- output
+ruff 0.17.1
+All checks passed!
+547 files already formatted
+# exit code: 0

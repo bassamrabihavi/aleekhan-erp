@@ -1,0 +1,236 @@
+......................FF................................................ [ 64%]
+.......................................                                  [100%]
+=================================== FAILURES ===================================
+_______________________ test_bom_and_opc_revision_events _______________________
+
+ppl = {'engo': Who(user=<User: syn.user.c6d5ce9d [ACTIVE]>, caller=Caller(user_id=UUID('b7133b07-7432-406c-bbbe-5890d3f3c713...one='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 17, 13, 7, 44, 40141, tzinfo=datetime.timezone.utc))), ...}
+
+    def test_bom_and_opc_revision_events(ppl: dict[str, Who]) -> None:
+        engo, enga = ppl["engo"], ppl["enga"]
+        _s, sr = chain()
+        area, _ = _units()
+        m = f.material(area)
+        b = bom.create_bom_revision(engo.caller, style_revision_id=sr.pk)
+        emitted("engineering.bom_revision.created", b)
+        <user> = BomNode.objects.get(bom_revision=b, parent_node__isnull=True)
+        bom.add_line(
+            engo.caller,
+            b.pk,
+            expected_version=b.row_version,
+            node_id=<user>.pk,
+            role_code="LINING",
+            **_line_kw(m, area),
+        )
+        emitted("engineering.bom_revision.content_changed", b)
+        b = bom.submit_bom_revision(engo.caller, b.pk, expected_version=_fresh(BomRevision, b).row_version)
+        emitted("engineering.bom_revision.submitted", b)
+        b = bom.decide_bom_revision(
+            enga.caller, b.pk, approve=False, expected_version=b.row_version, reason="synthetic reject"
+        )
+        assert b.status == "REJECTED"
+        emitted("engineering.bom_revision.rejected", b)
+>       v1 = _approved_bom(ppl, sr)
+             ^^^^^^^^^^^^^^^^^^^^^^
+
+platform_core/tests/test_phase04_engine_services.py:1235: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/tests/test_phase04_engine_services.py:122: in _approved_bom
+    r = bom.create_bom_revision(p["engo"].caller, style_revision_id=sr.pk)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+platform_core/engineering/bom.py:197: in create_bom_revision
+    reason4(change_reason, field="change_reason")
+platform_core/engineering/phase04_common.py:104: in reason4
+    return text(value, field=field, max_len=1000, required=True, min_len=3)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+platform_core/engineering/phase04_common.py:97: in text
+    refuse(R4.REQUIRED, field=field)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+reason = <R4.REQUIRED: 'REQUIRED'>, field = 'change_reason', detail = ''
+extra = ()
+
+    def refuse(reason: R4, *, field: str = "", detail: str = "", extra: tuple[FieldError, ...] = ()) -> NoReturn:
+>       raise error(reason, field=field, detail=detail, extra=extra)
+E       platform_core.engine.errors.ValidationFailed: Validation failed
+
+platform_core/engineering/phase04_refusals.py:198: ValidationFailed
+__________________ test_time_study_policy_and_standard_events __________________
+
+self = <django.db.backends.utils.CursorWrapper object at 0x7f99af62e3c0>
+sql = 'INSERT INTO "engineering_time_policy" ("created_at", "updated_at", "created_by_id", "updated_by_id", "row_version", "...neering_time_policy"."policy_code", "engineering_time_policy"."decision_id", "engineering_time_policy"."rating_method"'
+params = (UUID('68363868-bd03-4d31-a141-1ca8dbed3337'), None, UUID('a057cdcc-2805-43eb-99bb-20a337c03f16'), Int4(2), None, None, ...)
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='postgresql' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x7f99af62e3c0>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+                return self.cursor.execute(sql)
+            else:
+>               return self.cursor.execute(sql, params)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.postgresql.base.Cursor [closed] [INERROR] (host=127.0.0.1 user=postgres database=test_aleekhan_impl043b) at 0x7f99af5f13d0>
+query = 'INSERT INTO "engineering_time_policy" ("created_at", "updated_at", "created_by_id", "updated_by_id", "row_version", "...neering_time_policy"."policy_code", "engineering_time_policy"."decision_id", "engineering_time_policy"."rating_method"'
+params = (UUID('68363868-bd03-4d31-a141-1ca8dbed3337'), None, UUID('a057cdcc-2805-43eb-99bb-20a337c03f16'), Int4(2), None, None, ...)
+prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -> Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           psycopg.errors.CheckViolation: new row for relation "engineering_time_policy" violates check constraint "ck_engineering_time_policy_change_reason"
+E           DETAIL:  Failing row contains (2026-12-17 13:07:45.195392+00, 2026-12-17 13:07:45.195392+00, 1, a057cdcc-2805-43eb-99bb-20a337c03f16, 2, , DRAFT, null, null, , TIME_STUDY, DEC-011, {}, MEDIAN, UNRATED, PCT_OF_BASIC, [], {}, 68363868-bd03-4d31-a141-1ca8dbed3337, null, null, null, null).
+
+../.venv/lib/python3.12/site-packages/psycopg/cursor.py:117: CheckViolation
+
+The above exception was the direct cause of the following exception:
+
+ppl = {'engo': Who(user=<User: syn.user.7bd2390e [ACTIVE]>, caller=Caller(user_id=UUID('68363868-bd03-4d31-a141-1ca8dbed3337...ne='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 17, 13, 7, 44, 492086, tzinfo=datetime.timezone.utc))), ...}
+
+    def test_time_study_policy_and_standard_events(ppl: dict[str, Who]) -> None:
+        engo, enga, enga2, pm, tso = ppl["engo"], ppl["enga"], ppl["enga2"], ppl["pm"], ppl["tso"]
+        _s, sr = chain()
+        r, op, st = _study(ppl, sr)
+        emitted("engineering.time_study.created", st)
+        emitted("engineering.time_study.started", st)
+        o1, _ = _rec(tso, st, minutes=0)
+        emitted("engineering.time_observation.recorded", o1)
+        o2, _ = _rec(tso, st, minutes=1, person_active_seconds=["30"])
+        _rec(tso, st, minutes=2, person_active_seconds=["20"])
+        o1 = _fresh(TimeObservation, o1)
+        time_study.flag_anomaly(tso.caller, o1.pk, reason="synthetic note", expected_version=o1.row_version)
+        emitted("engineering.time_observation.anomaly_flagged", o1)
+        _request_excl(tso, o2)
+        emitted("engineering.time_observation.exclusion_requested", o2)
+        _decide_excl(enga, o2, approve=False)
+        emitted("engineering.time_observation.exclusion_decided", o2)
+        st = time_study.close_study(engo.caller, st.pk, expected_version=_fresh(TimeStudy, st).row_version)
+        emitted("engineering.time_study.closed", st)
+        _r2, _op2, st2 = _study(ppl)
+        st2 = time_study.cancel_study(
+            engo.caller, st2.pk, expected_version=_fresh(TimeStudy, st2).row_version, reason="synthetic cancel"
+        )
+        emitted("engineering.time_study.cancelled", st2)
+    
+        if not TimePolicy.objects.filter(status__in=("DRAFT", "SUBMITTED")).exists():
+            p = time_standards.create_time_policy(
+                engo.caller,
+                decision_id="DEC-011",
+                centre_method="MEDIAN",
+                rating_method="UNRATED",
+                allowance_basis="PCT_OF_BASIC",
+            )
+            emitted("engineering.time_policy.created", p)
+            p = time_standards.submit_time_policy(engo.caller, p.pk, expected_version=p.row_version)
+            emitted("engineering.time_policy.submitted", p)
+            refused(
+                lambda: time_standards.decide_time_policy(
+                    enga.caller, p.pk, approve=True, expected_version=p.row_version
+                ),
+                "TIME_METHOD_NOT_APPROVED",
+            )
+            # DEC-011 (a): the approved option keeps policy approval closed -> the approved event is never written
+            assert not OutboxEvent.objects.filter(
+                event_type="engineering.time_policy.approved", aggregate_id=str(p.pk)
+            ).exists()
+            p = time_standards.decide_time_policy(
+                enga.caller, p.pk, approve=False, expected_version=p.row_version, reason="synthetic reject"
+            )
+            emitted("engineering.time_policy.rejected", p)
+    
+>       policy = _approved_policy(engo.user, enga2.user)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+platform_core/tests/test_phase04_engine_services.py:1320: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/tests/test_phase04_engine_services.py:761: in _approved_policy
+    p = TimePolicy.objects.create(
+../.venv/lib/python3.12/site-packages/django/db/models/manager.py:87: in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/models/query.py:665: in create
+    obj.save(force_insert=True, using=self.db)
+../.venv/lib/python3.12/site-packages/django/db/models/base.py:902: in save
+    self.save_base(
+../.venv/lib/python3.12/site-packages/django/db/models/base.py:1008: in save_base
+    updated = self._save_table(
+../.venv/lib/python3.12/site-packages/django/db/models/base.py:1169: in _save_table
+    results = self._do_insert(
+../.venv/lib/python3.12/site-packages/django/db/models/base.py:1210: in _do_insert
+    return manager._insert(
+../.venv/lib/python3.12/site-packages/django/db/models/manager.py:87: in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/models/query.py:1873: in _insert
+    return query.get_compiler(using=using).execute_sql(returning_fields)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/models/sql/compiler.py:1882: in execute_sql
+    cursor.execute(sql, params)
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+../.venv/lib/python3.12/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.postgresql.base.Cursor [closed] [INERROR] (host=127.0.0.1 user=postgres database=test_aleekhan_impl043b) at 0x7f99af5f13d0>
+query = 'INSERT INTO "engineering_time_policy" ("created_at", "updated_at", "created_by_id", "updated_by_id", "row_version", "...neering_time_policy"."policy_code", "engineering_time_policy"."decision_id", "engineering_time_policy"."rating_method"'
+params = (UUID('68363868-bd03-4d31-a141-1ca8dbed3337'), None, UUID('a057cdcc-2805-43eb-99bb-20a337c03f16'), Int4(2), None, None, ...)
+prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -> Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           django.db.utils.IntegrityError: new row for relation "engineering_time_policy" violates check constraint "ck_engineering_time_policy_change_reason"
+E           DETAIL:  Failing row contains (2026-12-17 13:07:45.195392+00, 2026-12-17 13:07:45.195392+00, 1, a057cdcc-2805-43eb-99bb-20a337c03f16, 2, , DRAFT, null, null, , TIME_STUDY, DEC-011, {}, MEDIAN, UNRATED, PCT_OF_BASIC, [], {}, 68363868-bd03-4d31-a141-1ca8dbed3337, null, null, null, null).
+
+../.venv/lib/python3.12/site-packages/psycopg/cursor.py:117: IntegrityError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase04_engine_services.py::test_bom_and_opc_revision_events
+FAILED platform_core/tests/test_phase04_engine_services.py::test_time_study_policy_and_standard_events
+2 failed, 109 passed in 173.91s (0:02:53)

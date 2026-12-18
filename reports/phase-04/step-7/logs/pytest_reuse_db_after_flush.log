@@ -1,0 +1,6 @@
+# precondition: test DB created by a run of test_phase04_step7_ops.py, then 'manage.py flush --no-input' (platform_schema_meta=0, platform_role=0); this run uses --reuse-db on that flushed DB (04.6 test-order fragility fix)
+........................................................................ [ 28%]
+........................................................................ [ 56%]
+........................................................................ [ 84%]
+.........................................                                [100%]
+257 passed in 90.86s (0:01:30)

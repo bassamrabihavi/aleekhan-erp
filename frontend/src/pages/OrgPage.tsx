@@ -15,6 +15,7 @@ import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { localInputToUtc, nowUtc, QK, useUnitOptions, useUserOptions } from "../lib/queries";
 import { useAction } from "../lib/useAction";
+import { fetchAllOptions } from "../lib/paging";
 
 const MANAGE = "platform.org.manage";
 const UNIT_TYPES: Record<string, string> = { COMPANY: "شرکت", DEPARTMENT: "معاونت/اداره", SECTION: "بخش", LINE: "خط" };
@@ -319,7 +320,7 @@ function UnitDialog({ onClose }: { onClose: () => void }) {
 function usePositions() {
   return useQuery({
     queryKey: [...QK.org, "positions", "options"],
-    queryFn: async ({ signal }) => (await read("/org/positions", orgGuards.positionPage, { page_size: 100 }, signal)).data,
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await read("/org/positions", orgGuards.positionPage, p, signal)).data),
   });
 }
 
