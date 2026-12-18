@@ -209,12 +209,12 @@ function SheetTabs({ tab, onTab }: { tab: string; onTab: (t: string) => void }) 
 }
 
 /** The printed head of the sheet (05_06 «printhead»): form code, title, serial and the eight header facts of the
- * mockup in its order. Quantity / code come from the immutable snapshot; brand and order date from the order at the
- * snapshot's order version; representative, Rahkaran project code and product type are current data (REV-0805),
+ * mockup in its order. Quantity / code come from the immutable snapshot; brand ID and order date from the order at the
+ * snapshot's order version (the brand NAME is its current name, marked «مقدار فعلی», REV-0813); representative, Rahkaran project code and product type are current data (REV-0805),
  * each marked «مقدار فعلی» (not part of the snapshot or its content hash; sheetContext.tsx). */
 function PrintHead({ h, title, issued, ctx, cut = false }: { h: SheetHeader; title: string; issued: ProductionSheet | null; ctx: SheetContext; cut?: boolean }) {
   const cells: [string, ReactNode, string][] = [
-    ["برند", ctx.brand, "brand"],
+    ["برند", ctx.brandNameLive ? <Live key="b">{ctx.brand}</Live> : ctx.brand, "brand"],
     ["تاریخ سفارش", ctx.orderDate, "order-date"],
     ["تعداد سفارش", h.quantity === null ? UNKNOWN_FA : `${toFaDigits(h.quantity)} ${h.uom ? (OUTPUT_UOM[h.uom] ?? h.uom) : ""}`, "qty"],
     ["کد محصول / استایل", <Code14 key="c" code={h.product_code} />, "code"],
@@ -232,7 +232,7 @@ function PrintHead({ h, title, issued, ctx, cut = false }: { h: SheetHeader; tit
         </span>
         <span>
           <strong>{title}</strong>
-          <small className="p4print__src" data-testid="sheet-head-source" title={`«${LIVE_LABEL}» = ${LIVE_NOTE}`}>برند و تاریخ {versionCaption(ctx.orderVersion)}؛ (فعلی) = {LIVE_LABEL}، داده جاری</small>
+          <small className="p4print__src" data-testid="sheet-head-source" title={`«${LIVE_LABEL}» = ${LIVE_NOTE}`}>تاریخ و شناسه برند {versionCaption(ctx.orderVersion)}؛ (فعلی) = {LIVE_LABEL}، داده جاری</small>
         </span>
         <span>
           سریال: <bdi dir="ltr" data-testid="sheet-serial-no">{h.serial_number}</bdi>
@@ -271,22 +271,36 @@ function Val({ as, label, children }: { as: "dd" | "span"; label: string; childr
   const ref = useRef<HTMLElement>(null);
   const [cut, setCut] = useState(false);
   const [open, setOpen] = useState(false);
+  // REV-0811: one ResizeObserver (box size) + one MutationObserver (late-loading content) per value, created once;
+  // `open` is read through a ref so toggling it does not re-create them
+  const openRef = useRef(false);
+  const syncRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const sync = () => {
-      if (open) return;
+      if (openRef.current) return;
       const over = el.scrollWidth > el.clientWidth + 1;
       setCut(over);
       if (over) el.title = el.textContent.replace(/\s+/g, " ").trim();
       else el.removeAttribute("title");
     };
+    syncRef.current = sync;
     sync();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(sync);
-    ro.observe(el);
-    return () => { ro.disconnect(); };
-  });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(sync);
+    ro?.observe(el);
+    const mo = typeof MutationObserver === "undefined" ? null : new MutationObserver(sync);
+    mo?.observe(el, { childList: true, characterData: true, subtree: true });
+    return () => {
+      ro?.disconnect();
+      mo?.disconnect();
+    };
+  }, []);
+  // closing a value re-measures it (it may no longer be cut after a resize while it was open)
+  useEffect(() => {
+    openRef.current = open;
+    if (!open) syncRef.current();
+  }, [open]);
   const cls = `${as === "span" ? "p4field__val " : ""}p4val${cut ? " p4val--cut" : ""}${open ? " p4val--open" : ""}`;
   const more =
     cut || open ? (
@@ -367,7 +381,8 @@ function SheetBody({ s, tab }: { s: ProductionSheet | SheetPreview; tab: string 
                   <Field4 label="شماره قرارداد" live>{ctx.contractNo}</Field4>
                   <Field4 label="دسته‌بندی" live>{ctx.category}</Field4>
                   <Field4 label="نام محصول" live>{ctx.productName}</Field4>
-                  <Field4 label="تعداد برش‌خورده" live>{UNKNOWN_FA}</Field4>
+                  {/* REV-0812: no source in either group (cutting is recorded from PHASE_05): an honest placeholder, no «(فعلی)» */}
+                  <Field4 label="تعداد برش‌خورده"><span className="muted" data-testid="sheet-cut-qty">{UNKNOWN_FA} (ثبت برش، فاز ۵)</span></Field4>
                 </div>
               </div>
             </section>

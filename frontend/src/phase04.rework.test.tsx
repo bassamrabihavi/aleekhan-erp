@@ -193,7 +193,9 @@ describe("issued production sheet: versioned order facts, live values marked (RE
     const brand = await screen.findByTestId("sheet-head-brand");
     await waitFor(() => { expect(brand).toHaveTextContent("برند نسخه ساختگی"); });
     expect(brand).not.toHaveTextContent("برند جدید ساختگی");
-    expect(within(brand).queryByTestId("sheet-live")).not.toBeInTheDocument();
+    // REV-0813: the version image holds the brand ID only; the name shown is its CURRENT name, marked «(فعلی)»
+    await waitFor(() => { expect(within(brand).getByTestId("sheet-live")).toHaveTextContent("فعلی"); });
+    expect(within(screen.getByTestId("sheet-head-order-date")).queryByTestId("sheet-live")).not.toBeInTheDocument();
     const date = screen.getByTestId("sheet-head-order-date");
     expect(date).toHaveTextContent("۱۴۰۸"); // 2030-01-10 of version 2, not the live 2020-03-01 (۱۳۹۸)
     expect(date).not.toHaveTextContent("۱۳۹۸");
@@ -205,7 +207,7 @@ describe("issued production sheet: versioned order facts, live values marked (RE
     expect(within(screen.getByTestId("sheet-head-project")).getByTestId("sheet-live")).toBeInTheDocument();
     await waitFor(() => { expect(screen.getByTestId("sheet-head-type")).toHaveTextContent("نوع ساختگی"); });
     expect(within(screen.getByTestId("sheet-head-type")).getByTestId("sheet-live")).toBeInTheDocument();
-    expect(screen.getByTestId("sheet-head-source")).toHaveTextContent("از نسخه ۲ سفارش");
+    expect(screen.getByTestId("sheet-head-source")).toHaveTextContent("تاریخ و شناسه برند از نسخه ۲ سفارش");
     // order card: «از تصویر سریال» covers the snapshot group only; live values are a separate, labelled group
     const snap = screen.getByTestId("sheet-order-snapshot");
     expect(snap).toHaveTextContent("SO-SYN-0001");
@@ -216,7 +218,11 @@ describe("issued production sheet: versioned order facts, live values marked (RE
     expect(screen.getByTestId("sheet-order-live-head")).toHaveTextContent("خارج از تصویر سریال و هش");
     expect(screen.getByTestId("sheet-order-live-head")).toHaveAttribute("title", "داده جاری، خارج از تصویر سریال و هش محتوا");
     const live = screen.getByTestId("sheet-order-live");
-    expect(within(live).getAllByTestId("sheet-live")).toHaveLength(5); // every current value carries the marker
+    expect(within(live).getAllByTestId("sheet-live")).toHaveLength(4); // every current value carries the marker
+    // REV-0812: the cut quantity has no source yet (PHASE_05): an honest placeholder WITHOUT the «(فعلی)» marker
+    const cutQty = screen.getByTestId("sheet-cut-qty");
+    expect(cutQty).toHaveTextContent("نامشخص");
+    expect(cutQty.closest(".p4field")?.querySelector('[data-testid="sheet-live"]')).toBeNull();
     await waitFor(() => { expect(live).toHaveTextContent("SYN-C-77"); });
     await waitFor(() => { expect(live).toHaveTextContent("کیف ساختگی"); });
     expect(live).toHaveTextContent("دسته ساختگی");
@@ -255,6 +261,47 @@ describe("sheet values that do not fit (REV-0807)", () => {
     // the order-card fields have the same button
     expect(within(screen.getByTestId("sheet-order-live")).getAllByTestId("sheet-val-more").length).toBe(5);
   });
+
+  it("REV-0811: one ResizeObserver and one MutationObserver per value, created once, not on every render", async () => {
+    let created = 0;
+    let disconnected = 0;
+    class FakeRO {
+      constructor() { created += 1; }
+      observe() { /* jsdom has no layout */ }
+      unobserve() { /* noop */ }
+      disconnect() { disconnected += 1; }
+    }
+    vi.stubGlobal("ResizeObserver", FakeRO);
+    const moCtor = vi.spyOn(globalThis, "MutationObserver");
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) { return this.classList.contains("p4val") ? 400 : 0; });
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) { return this.classList.contains("p4val") ? 100 : 0; });
+    stub(signedIn(["engineering.production_sheet.read", ...ALL_READ], {
+      "GET /engineering/production-sheets": () => page([sheet]),
+      [`GET /engineering/production-sheets/${SHEET}`]: () => json(sheet),
+      "GET /engineering/material-roles": () => json({ items: [] }),
+      ...contextRoutes(),
+    }));
+    renderAt(`#/engineering/production-sheets/${SHEET}`);
+    const rep = await screen.findByTestId("sheet-head-rep");
+    // the context values arrive after the first render: the content observer re-measures them (title = full text)
+    await waitFor(() => { expect(rep).toHaveTextContent("نماینده جدید ساختگی"); });
+    await waitFor(() => { expect(rep.querySelector(".p4val")?.getAttribute("title")).toContain("نماینده جدید ساختگی"); });
+    await waitFor(() => { expect(within(screen.getByTestId("sheet-order-live")).getByText("کیف ساختگی")).toBeInTheDocument(); });
+    const values = document.querySelectorAll(".p4val").length;
+    expect(values).toBeGreaterThan(0);
+    // StrictMode may mount effects twice; never more than that, however many renders the loading values caused
+    expect(created - disconnected).toBe(values);
+    const before = created;
+    const moBefore = moCtor.mock.calls.length;
+    const user = userEvent.setup();
+    const more = within(rep).getByTestId("sheet-val-more");
+    await user.click(more); // re-renders the value (open)
+    await user.click(more); // and again (closed: re-measured, still cut)
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(rep.querySelector(".p4val")).toHaveClass("p4val--cut");
+    expect(created).toBe(before);
+    expect(moCtor.mock.calls.length).toBe(moBefore);
+  });
 });
 
 // ------------------------------------------------------------------------------------------ sheet context states
@@ -276,6 +323,8 @@ describe("sheet context states (REV-0805 / REV-0808)", () => {
     await waitFor(() => { expect(text(result.current.contractNo)).toBe("SYN-C-77"); });
     expect(text(result.current.customerStyleCode)).toBe(NOT_RECORDED);
     expect(result.current.orderVersion).toBe(2);
+    // REV-0813: a resolved brand name is the brand's CURRENT name (the version image holds its ID only)
+    expect(result.current.brandNameLive).toBe(true);
   });
 
   it("REV-0808: product read without serial read shows «بدون مجوز», never an endless «…»", async () => {
@@ -288,6 +337,7 @@ describe("sheet context states (REV-0805 / REV-0808)", () => {
     await waitFor(() => { expect(result.current.customerStyleCode).toBe(NO_ACCESS); });
     expect(text(result.current.contractNo)).toBe("SYN-C-77");
     expect(result.current.brand).toBe(NO_ACCESS); // no identity.customer.read
+    expect(result.current.brandNameLive).toBe(false); // a placeholder is not current data
   });
 
   it("no order read: versioned facts and the representative are «بدون مجوز»", () => {
@@ -301,6 +351,7 @@ describe("sheet context states (REV-0805 / REV-0808)", () => {
   it("a missing order version is «یافت نشد», a failed read «دریافت نشد»", async () => {
     const missing = ctxOf(ALL_READ, { [`GET /commercial/customer-orders/${ORDER}/versions/2`]: () => problem(404, "NOT_FOUND") });
     await waitFor(() => { expect(missing.result.current.brand).toBe(NOT_FOUND); });
+    expect(missing.result.current.brandNameLive).toBe(false);
     expect(missing.result.current.orderDate).toBe(NOT_FOUND);
     missing.unmount();
     vi.unstubAllGlobals();
@@ -325,6 +376,7 @@ describe("sheet context states (REV-0805 / REV-0808)", () => {
     });
     await waitFor(() => { expect(noRep.result.current.representative).toBe(NOT_RECORDED); });
     expect(noRep.result.current.brand).toBe(NOT_RECORDED);
+    expect(noRep.result.current.brandNameLive).toBe(false);
     await waitFor(() => { expect(text(noRep.result.current.productName)).toBe("کیف ساختگی"); });
     expect(noRep.result.current.productType).toBe(NOT_RECORDED);
     expect(noRep.result.current.productType).not.toBe(LOADING);
