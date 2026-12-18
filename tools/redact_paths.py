@@ -76,7 +76,7 @@ def redact(
     for name in _account_names() if names is None else names:
         if name.lower() in GENERIC_ACCOUNTS:
             continue
-        text = re.sub(rf"(?<![\w-]){re.escape(name)}(?![\w-])", user_tok, text, flags=re.I)
+        text = re.sub(rf"(?<![\w]){re.escape(name)}(?![\w])", user_tok, text, flags=re.I)
     return text
 
 

@@ -15,6 +15,13 @@ HOST = "SYN-WORKSTATION-07"
 
 
 class RedactTests(unittest.TestCase):
+    def test_account_after_hyphen_in_temp_paths_is_redacted(self) -> None:  # REV-0487
+        posix = rp.redact("/tmp/pytest-of-synuser/pytest-3/x", ["synuser"], [])  # noqa: S108 (evidence text, not a file)
+        self.assertNotIn("synuser", posix)
+        self.assertIn("pytest-of-<user>", posix)
+        win = rp.redact(r"C:\\Temp\\pytest-of-synuser\\pytest-1", ["synuser"], [])
+        self.assertNotIn("synuser", win)
+
     def test_home_paths_are_replaced(self) -> None:
         cases = {
             r"C:\Users\Syn.User\AppData\Local\x.log": r"~\AppData\Local\x.log",

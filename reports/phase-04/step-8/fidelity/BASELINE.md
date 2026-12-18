@@ -2,7 +2,7 @@
 
 Measured by `frontend/e2e/fidelity/fidelity.spec.ts` (method: `frontend/e2e/fidelity/README.md`).
 Commit `7df109b27ebd` · 2026-12-18 · browser channel chromium · threshold 95.0% at every width.
-Working tree: modified (frontend/e2e/fidelity/README.md, frontend/e2e/fidelity/fidelity.spec.ts, frontend/e2e/fidelity/score.ts, frontend/e2e/fidelity/score.vitest.ts).
+Working tree: modified (frontend/e2e/fidelity/README.md, frontend/e2e/fidelity/fidelity.spec.ts, frontend/e2e/fidelity/score.ts, frontend/e2e/fidelity/score.vitest.ts). These four files were committed unchanged in e3930d1 (frontend tree bebaad01 = measured tree); the 04.8 re-review ran the full 18 pages on a clean checkout of e3930d1 and got the same cells within 0.23 points (REV-0489).
 Environment: node v24.22.3, browser 158.0.8127.88, reduced motion, Vazirmatn loaded.
 
 Score per width = 0.3 × presence + 0.25 × layout (IoU ≥ 0.5) + 0.2 × form checks + 0.1 × structure (blurred SSIM) + 0.15 × style. Colours are checked against the approved brand tokens, not the mockup colours.

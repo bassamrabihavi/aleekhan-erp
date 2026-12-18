@@ -3,7 +3,7 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_04 (ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان)
-COMMIT SHA: 7df109b27ebd58890552e53fbd02f0577e75e31b (candidate code; report/docs commit by the orchestrator; Gate tag only after the full CI of section 5a)
+COMMIT SHA: 7df109b27ebd58890552e53fbd02f0577e75e31b (application code under the full CI of §5a). Gate candidate = the final 04.8 commit recorded in `control/PROJECT_STATUS.json` (adds only the fidelity harness, the redactor and docs after 7df109b; `frontend/src`, `backend` unchanged)
 BRANCH/PR: claude/project-thread-gezt1z
 STATUS: COMPLETE — GATE PENDING (employer), with Gate preconditions open (section 7)
 TIME OF REPORT (UTC): 2026-12-18
@@ -120,7 +120,7 @@ The mapping is in `TRACE_MAP.md`.
 - **04.8 fixes only:** `git revert 7df109b 715eb72 85e5b6f` (the REV-0461 change touches only the reverse function of 0045; no new migration).
 
 ## 9. Review request
-The 04.8 review covers this report, `TRACE_MAP.md`, `UAT_HOWTO_FA.md`, the Gate packet and commits `85e5b6f`, `715eb72`, `7df109b`. Gate decision: employer (never defaulted, DEC-068).
+The 04.8 review covers this report, `TRACE_MAP.md`, `UAT_HOWTO_FA.md`, the Gate packet and commits `85e5b6f`, `715eb72`, `7df109b`, rework `e3930d1` (fidelity harness determinism, redactor) and the REV-0487/0488/0489 fix commit. Gate decision: employer (never defaulted, DEC-068).
 
 ## 10. Next step (proposal only)
 After the open Gate preconditions (§7) and Gate acceptance: PHASE_05, as the employer starts it.
