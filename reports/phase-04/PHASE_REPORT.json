@@ -1,146 +1,147 @@
 {
- "phase": "PHASE_04",
- "step": "04.8",
- "commit_sha": "7df109b",
- "status": "COMPLETE",
- "scope": [
-  "PHASE_04 BOM, OPC & Time Study, steps 04.1-04.8",
-  "Material master (items, aliases, unit groups, conversions), BOM per style revision (tree, lines per role, waste source, lineage), OPC DAG, time study (append-only observations, corrections, exclusions), time standards, technical package release with BOM/OPC pins, production sheet / cut list (PRD.Form / listGH), Rahkaran item list import, legacy BOM dry run",
-  "Acceptance cases BOM-01, BOM-02, OPC-01, TIME-01, TIME-02; TC01-TC07, TC18, TC19, TC21; 05_06 QA 1-16; 13_20 QA 15-16; Security 1-4, 6; pages 5, 6, 15, 16 (+ page 17 release)",
-  "Gate: (a) no proposed time/consumption in a release, (b) BOM/DXF sample reconciliation (PARTIAL: Aio-Prog), (c) DAG cycle, (d) unit group and shoe pair, (e) immutable lineage"
- ],
- "changes": [
-  "Step commits: 04.1 04a77e6, 04.2 538826f, 04.3 f19f40f, 04.4 15c1f6a + 4d18ecd (REV-0442), speed pass cd53bc0, 04.5 664b273, 04.6 ba8bf83, 04.7 8e0afd0, 04.8 85e5b6f / 715eb72 / 7df109b",
-  "backend/platform_core/material/, engineering/ (bom, bom_aggregate, opc, opc_graph, time_study, time_standards, release, production_sheets, reconciliation, bom_workbook_import, gate_b_extract, phase04_*), api/phase04/",
-  "frontend pages BomPage, OpcPage, TimeStudyPage, MaterialsPage, ProductionSheetPage, ToolsPage (page 17 release); frontend/e2e/phase04.spec.ts; fidelity specs pages 5/6/15/16",
-  "docs/api/openapi-draft.yaml 0.12.0-draft (not purely additive vs 0.11.0: tightened request schemas, listBomAttributeValues requires kind), docs/db/ERD.md section 9, docs/security/PHASE_04_SECURITY_CHECKLIST.md, docs/ops (JOB_MONITORING, BACKUP_RESTORE 9, ROLLBACK 3d, DB_ROLES, CI), docs/integration (README 12, GATE_B_AIO_PROG)",
-  "migrations 0004/0007/0019/0030 restructured with identical schema (reports/phase-04/speed)",
-  "CHANGELOG.md PHASE_04 section"
- ],
- "migrations": [
-  "platform_core.0039_phase04_schema",
-  "platform_core.0040_phase04_db_guards",
-  "platform_core.0041_phase04_seed_catalogue",
-  "platform_core.0042_dec074_matrix_v40",
-  "platform_core.0043_phase04_engine_guards",
-  "platform_core.0044_package_release_pins",
-  "platform_core.0045_phase04_integration (reverse guard widened in 04.8, REV-0461)",
-  "restructured, identical schema: 0004_integration, 0007_phase01_platform_schema, 0019_phase02_identity_commercial_schema, 0030_phase03_engineering_schema"
- ],
- "test_evidence": [
-  {
-   "command": "04.1 contract tests (36 passed)",
-   "outcome": "PASS",
-   "log_path": "reports/phase-04/step-1/logs/pytest-contract-all.txt"
-  },
-  {
-   "command": "04.2 unit on a clean worktree of 538826f (2384 passed, 7 skipped)",
-   "outcome": "PASS",
-   "log_path": "reports/phase-04/step-2/logs/rerun_538826f/04_unit.log"
-  },
-  {
-   "command": "04.2 migration round trip (ROUNDTRIP OK, schema diff EMPTY)",
-   "outcome": "PASS",
-   "log_path": "reports/phase-04/step-2/logs/05_migration.log"
-  },
-  {
-   "command": "04.3 tools/ci_local.sh on 3c9cc9a: 12 stages PASS, unit 1 failed (test isolation, fixed in f19f40f) / 2662 passed / 8 skipped",
-   "outcome": "FAIL",
-   "log_path": "reports/phase-04/step-3/logs/ci_3c9cc9a/summary.md"
-  },
-  {
-   "command": "04.3 ordered re-run of the isolation fix (50 passed)",
-   "outcome": "PASS",
-   "log_path": "reports/phase-04/step-3/logs/rework3_pytest.log"
-  },
-  {
-   "command": "04.4 contract, parity and flow files (3974 passed)",
-   "outcome": "PASS",
-   "log_path": "reports/phase-04/step-4/logs/05_pytest.log"
-  },
-  {
-   "command": "04.5 E2E real backend (47 passed + backend-down 1)",
-   "outcome": "PASS",
-   "log_path": "reports/phase-04/step-5/logs/e2e_run/09_e2e.log"
-  },
-  {
-   "command": "04.6 related tests (139 passed, 1 skipped: Gate b)",
-   "outcome": "PASS",
-   "log_path": "reports/phase-04/step-6/logs/impl_pytest_related.log"
-  },
-  {
-   "command": "04.7 ci_local security + ops stages (roles 180/0, drill PASS, rehearsal A-H 0 failures)",
-   "outcome": "PASS",
-   "log_path": "reports/phase-04/step-7/logs/ci/summary.md"
-  },
-  {
-   "command": "04.7 related tests fresh DB (285 passed)",
-   "outcome": "PASS",
-   "log_path": "reports/phase-04/step-7/logs/pytest_step7_related.log"
-  },
-  {
-   "command": "04.8 targeted pytest, 15 files (156 passed)",
-   "outcome": "PASS",
-   "log_path": "reports/phase-04/step-8/logs/fix-pytest-related.log"
-  },
-  {
-   "command": "04.8 E2E phase03 + phase04 specs (15 passed)",
-   "outcome": "PASS",
-   "log_path": "reports/phase-04/step-8/logs/fix-e2e-phase03-phase04.log"
-  },
-  {
-   "command": "04.8 vitest (141 passed), lint, typecheck, build, ruff, mypy, makemigrations exit 0",
-   "outcome": "PASS",
-   "log_path": "reports/phase-04/step-8/logs/fix-vitest.log"
-  },
-  {
-   "command": "04.8 fidelity 18 pages x 4 widths (rc=0; below 95%: 05, 06, 15@1180, 16, 08@390 87.7, 10/12@390 94.8)",
-   "outcome": "FAIL",
-   "log_path": "reports/phase-04/step-8/fidelity/BASELINE.md"
-  },
-  {
-   "command": "Gate (b) golden test_phase04_gate_b_golden.py on cloud-vm: skipped, ALEEKHAN_PRIVATE_DIR not set (run owed on Aio-Prog)",
-   "outcome": "SKIPPED"
-  },
-  {
-   "command": "TODO (orchestrator): full tools/ci_local.sh (13 stages) on one commit before the Gate packet (DEC-083)",
-   "outcome": "SKIPPED"
-  }
- ],
- "security_evidence": [
-  "matrix v4.0 (DEC-074 APPROVED) = seed for 22 roles x 25 permissions; every role x 100 PHASE_04 operations over HTTP; fresh MFA on 7 business approvals; maker != checker",
-  "observer A vs B object scope; no operator identity (DEC-080 b); no cost/price/salary column or property; no export (CSV injection N/A)",
-  "PII test: raw private content only in its evidence columns, never in logs / audit / outbox / console",
-  "observations, corrections, audit append-only at the DB; decided column map final; DELETE revoked from the app role",
-  "secret scan 0 findings, pip-audit runtime no known vulnerabilities, npm audit 0 (04.7)",
-  "roles_check 180/0 incl. 0042-0045 objects (04.7)",
-  "security checklist PHASE_04, sign-off blank for employer, auditor and IT"
- ],
- "decisions": [
-  "APPROVED: DEC-010 (a), DEC-011 (a), DEC-031 (a), DEC-074 (a), DEC-075 (a), DEC-076 (a), DEC-077 (a), DEC-078 (a), DEC-079 (a), DEC-080 (b) (employer 2026-12-17 10:56 UTC); DEC-083 (2026-12-17 19:41 UTC)",
-  "PROVISIONAL (DEC-068 default): DEC-081 (exclusions refused after CLOSED); DEC-082 (release pins; code 3c9cc9a 16:47 UTC committed before the 2-hour default of the 16:05 UTC question, recorded 18:19 UTC - REV-0437)",
-  "Pending employer card: DEC-061 fidelity exceptions pages 5, 6, 16 (+ 15@1180, 08@390)",
-  "OPEN, refused/counted in code: DEC-016 (retirement of Rahkaran items missing from a newer file)"
- ],
- "risks": [
-  "Gate preconditions: full CI on one commit (DEC-083); Gate (b) private golden on Aio-Prog with an engineering-signed extract",
-  "REV-0436: under DEC-082 a released package keeps issuing sheets from superseded pinned revisions until re-release (employer choice)",
-  "REV-0443: production sheet PDF of DEC-079 (a) not built (implement or record a deferral)",
-  "fidelity below 95%: pages 05, 06, 16, 15@1180; page 08@390 87.7% below the accepted 90.0%; pages 10/12@390 94.8% (REV-0382)",
-  "no HTTP operation for the column-map decision (REV-0463)",
-  "contract 0.12.0 not purely additive vs 0.11.0 (tightened request schemas)",
-  "REPORT.json missing for 04.3/04.5/04.7 (REV-0472); redact_paths replaces 'root' in evidence keys (REV-0473)",
-  "carried to staging: break-glass, TLS/CSP/encrypted backups, artifact signing, scheduler/worker isolation, RPO/RTO"
- ],
- "evidence_paths": [
-  "reports/phase-04/TRACE_MAP.md",
-  "reports/phase-04/step-3/logs/ci_3c9cc9a/",
-  "reports/phase-04/step-5/screenshots/",
-  "reports/phase-04/step-7/logs/ci/",
-  "reports/phase-04/step-8/logs/",
-  "reports/phase-04/step-8/fidelity/",
-  "reports/phase-04/speed/"
- ],
- "rollback": "migrate platform_core 0038_dec073_dxf_run_retry before production data (round trips, rehearsal H); with PHASE_04 data the reverses of 0041/0042/0043/0045 are refused by design (0045 also while a bom_import_dry_run job run exists, REV-0461) -> restore from backup (docs/ops/ROLLBACK.md 3d); git revert the PHASE_04 commits",
- "review_request": "PASS"
+  "phase": "PHASE_04",
+  "step": "04.8",
+  "commit_sha": "7df109b",
+  "status": "COMPLETE",
+  "scope": [
+    "PHASE_04 BOM, OPC & Time Study, steps 04.1-04.8",
+    "Material master (items, aliases, unit groups, conversions), BOM per style revision (tree, lines per role, waste source, lineage), OPC DAG, time study (append-only observations, corrections, exclusions), time standards, technical package release with BOM/OPC pins, production sheet / cut list (PRD.Form / listGH), Rahkaran item list import, legacy BOM dry run",
+    "Acceptance cases BOM-01, BOM-02, OPC-01, TIME-01, TIME-02; TC01-TC07, TC18, TC19, TC21; 05_06 QA 1-16; 13_20 QA 15-16; Security 1-4, 6; pages 5, 6, 15, 16 (+ page 17 release)",
+    "Gate: (a) no proposed time/consumption in a release, (b) BOM/DXF sample reconciliation (PARTIAL: Aio-Prog), (c) DAG cycle, (d) unit group and shoe pair, (e) immutable lineage"
+  ],
+  "changes": [
+    "Step commits: 04.1 04a77e6, 04.2 538826f, 04.3 f19f40f, 04.4 15c1f6a + 4d18ecd (REV-0442), speed pass cd53bc0, 04.5 664b273, 04.6 ba8bf83, 04.7 8e0afd0, 04.8 85e5b6f / 715eb72 / 7df109b",
+    "backend/platform_core/material/, engineering/ (bom, bom_aggregate, opc, opc_graph, time_study, time_standards, release, production_sheets, reconciliation, bom_workbook_import, gate_b_extract, phase04_*), api/phase04/",
+    "frontend pages BomPage, OpcPage, TimeStudyPage, MaterialsPage, ProductionSheetPage, ToolsPage (page 17 release); frontend/e2e/phase04.spec.ts; fidelity specs pages 5/6/15/16",
+    "docs/api/openapi-draft.yaml 0.12.0-draft (not purely additive vs 0.11.0: tightened request schemas, listBomAttributeValues requires kind), docs/db/ERD.md section 9, docs/security/PHASE_04_SECURITY_CHECKLIST.md, docs/ops (JOB_MONITORING, BACKUP_RESTORE 9, ROLLBACK 3d, DB_ROLES, CI), docs/integration (README 12, GATE_B_AIO_PROG)",
+    "migrations 0004/0007/0019/0030 restructured with identical schema (reports/phase-04/speed)",
+    "CHANGELOG.md PHASE_04 section"
+  ],
+  "migrations": [
+    "platform_core.0039_phase04_schema",
+    "platform_core.0040_phase04_db_guards",
+    "platform_core.0041_phase04_seed_catalogue",
+    "platform_core.0042_dec074_matrix_v40",
+    "platform_core.0043_phase04_engine_guards",
+    "platform_core.0044_package_release_pins",
+    "platform_core.0045_phase04_integration (reverse guard widened in 04.8, REV-0461)",
+    "restructured, identical schema: 0004_integration, 0007_phase01_platform_schema, 0019_phase02_identity_commercial_schema, 0030_phase03_engineering_schema"
+  ],
+  "test_evidence": [
+    {
+      "command": "04.1 contract tests (36 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-1/logs/pytest-contract-all.txt"
+    },
+    {
+      "command": "04.2 unit on a clean worktree of 538826f (2384 passed, 7 skipped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-2/logs/rerun_538826f/04_unit.log"
+    },
+    {
+      "command": "04.2 migration round trip (ROUNDTRIP OK, schema diff EMPTY)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-2/logs/05_migration.log"
+    },
+    {
+      "command": "04.3 tools/ci_local.sh on 3c9cc9a: 12 stages PASS, unit 1 failed (test isolation, fixed in f19f40f) / 2662 passed / 8 skipped",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-04/step-3/logs/ci_3c9cc9a/summary.md"
+    },
+    {
+      "command": "04.3 ordered re-run of the isolation fix (50 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-3/logs/rework3_pytest.log"
+    },
+    {
+      "command": "04.4 contract, parity and flow files (3974 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-4/logs/05_pytest.log"
+    },
+    {
+      "command": "04.5 E2E real backend (47 passed + backend-down 1)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-5/logs/e2e_run/09_e2e.log"
+    },
+    {
+      "command": "04.6 related tests (139 passed, 1 skipped: Gate b)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-6/logs/impl_pytest_related.log"
+    },
+    {
+      "command": "04.7 ci_local security + ops stages (roles 180/0, drill PASS, rehearsal A-H 0 failures)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-7/logs/ci/summary.md"
+    },
+    {
+      "command": "04.7 related tests fresh DB (285 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-7/logs/pytest_step7_related.log"
+    },
+    {
+      "command": "04.8 targeted pytest, 15 files (156 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-8/logs/fix-pytest-related.log"
+    },
+    {
+      "command": "04.8 E2E phase03 + phase04 specs (15 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-8/logs/fix-e2e-phase03-phase04.log"
+    },
+    {
+      "command": "04.8 vitest (141 passed), lint, typecheck, build, ruff, mypy, makemigrations exit 0",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-8/logs/fix-vitest.log"
+    },
+    {
+      "command": "04.8 fidelity 18 pages x 4 widths (rc=0; below 95%: 05, 06, 15@1180, 16, 08@390 87.7, 10/12@390 94.8)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-04/step-8/fidelity/BASELINE.md"
+    },
+    {
+      "command": "Gate (b) golden test_phase04_gate_b_golden.py on cloud-vm: skipped, ALEEKHAN_PRIVATE_DIR not set (run owed on Aio-Prog)",
+      "outcome": "SKIPPED"
+    },
+    {
+      "command": "full tools/ci_local.sh 13 stages on 7df109b (DEC-083): all PASS",
+      "outcome": "PASS",
+      "log_path": "reports/phase-04/step-8/logs/ci_7df109b/summary.tsv"
+    }
+  ],
+  "security_evidence": [
+    "matrix v4.0 (DEC-074 APPROVED) = seed for 22 roles x 25 permissions; every role x 100 PHASE_04 operations over HTTP; fresh MFA on 7 business approvals; maker != checker",
+    "observer A vs B object scope; no operator identity (DEC-080 b); no cost/price/salary column or property; no export (CSV injection N/A)",
+    "PII test: raw private content only in its evidence columns, never in logs / audit / outbox / console",
+    "observations, corrections, audit append-only at the DB; decided column map final; DELETE revoked from the app role",
+    "secret scan 0 findings, pip-audit runtime no known vulnerabilities, npm audit 0 (04.7)",
+    "roles_check 180/0 incl. 0042-0045 objects (04.7)",
+    "security checklist PHASE_04, sign-off blank for employer, auditor and IT"
+  ],
+  "decisions": [
+    "APPROVED: DEC-010 (a), DEC-011 (a), DEC-031 (a), DEC-074 (a), DEC-075 (a), DEC-076 (a), DEC-077 (a), DEC-078 (a), DEC-079 (a), DEC-080 (b) (employer 2026-12-17 10:56 UTC); DEC-083 (2026-12-17 19:41 UTC)",
+    "PROVISIONAL (DEC-068 default): DEC-081 (exclusions refused after CLOSED); DEC-082 (release pins; code 3c9cc9a 16:47 UTC committed before the 2-hour default of the 16:05 UTC question, recorded 18:19 UTC - REV-0437)",
+    "Pending employer card: DEC-061 fidelity exceptions pages 5, 6, 16 (+ 15@1180, 08@390)",
+    "OPEN, refused/counted in code: DEC-016 (retirement of Rahkaran items missing from a newer file)"
+  ],
+  "risks": [
+    "Gate preconditions: full CI on one commit (DEC-083); Gate (b) private golden on Aio-Prog with an engineering-signed extract",
+    "REV-0436: under DEC-082 a released package keeps issuing sheets from superseded pinned revisions until re-release (employer choice)",
+    "REV-0443: production sheet PDF of DEC-079 (a) not built (implement or record a deferral)",
+    "fidelity below 95%: pages 05, 06, 16, 15@1180; page 08@390 87.7% below the accepted 90.0%; pages 10/12@390 94.8% (REV-0382)",
+    "no HTTP operation for the column-map decision (REV-0463)",
+    "contract 0.12.0 not purely additive vs 0.11.0 (tightened request schemas)",
+    "REPORT.json missing for 04.3/04.5/04.7 (REV-0472); redact_paths replaces 'root' in evidence keys (REV-0473)",
+    "carried to staging: break-glass, TLS/CSP/encrypted backups, artifact signing, scheduler/worker isolation, RPO/RTO"
+  ],
+  "evidence_paths": [
+    "reports/phase-04/TRACE_MAP.md",
+    "reports/phase-04/step-3/logs/ci_3c9cc9a/",
+    "reports/phase-04/step-5/screenshots/",
+    "reports/phase-04/step-7/logs/ci/",
+    "reports/phase-04/step-8/logs/",
+    "reports/phase-04/step-8/fidelity/",
+    "reports/phase-04/speed/"
+  ],
+  "rollback": "migrate platform_core 0038_dec073_dxf_run_retry before production data (round trips, rehearsal H); with PHASE_04 data the reverses of 0041/0042/0043/0045 are refused by design (0045 also while a bom_import_dry_run job run exists, REV-0461) -> restore from backup (docs/ops/ROLLBACK.md 3d); git revert the PHASE_04 commits",
+  "review_request": "PASS"
 }

@@ -61,7 +61,7 @@ REV-0471 keeps the invariant "a VALIDATED legacy BOM import always has a SUCCEED
 | DB connections during that run | max 1 | `logs/fix-e2e-db-connections.log` |
 | vitest / lint / typecheck / build | `141 passed` / exit 0 / exit 0 / exit 0 (main chunk 935.29 kB) | `logs/fix-vitest.log`, `fix-lint.log`, `fix-typecheck.log`, `fix-build.log` |
 | ruff / mypy / makemigrations | exit 0 / `no issues found in 387 source files` / `No changes detected` | `logs/fix-ruff.log`, `fix-mypy.log`, `fix-makemigrations.log` |
-| **Full CI on one commit (DEC-083)** | **TODO (orchestrator)** | `logs/ci/` (to be written) |
+| **Full CI on one commit (DEC-083)** | **PASS (13/13)** | `logs/ci_7df109b/` |
 
 The implementer of the report work ran no DB test and no Playwright run (a full CI run on `7df109b` was in progress in another worktree). It checked: every backticked path and `file::test` of `TRACE_MAP.md` by a script (0 missing); `PHASE_REPORT.json` and this `REPORT.json` against `handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json` (valid).
 

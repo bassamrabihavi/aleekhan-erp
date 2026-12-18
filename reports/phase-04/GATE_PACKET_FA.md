@@ -5,7 +5,7 @@
 - **سیستم:** cloud-vm (بدون فایل‌های خصوصی کارخانه)
 - **تهیه‌کننده:** هماهنگ‌کننده (Claude Code). **پذیرش Gate فقط با شماست و هرگز با پیش‌فرض دوساعته (DEC-068) انجام نمی‌شود.**
 - **نسخه کاندید:** commit `7df109b`. تگ `phase-04-rc1` فقط بعد از بند «الف» زده می‌شود.
-  - بررسی خودکار کامل (۱۳ مرحله) روی یک commit: **TODO (هماهنگ‌کننده): commit، نتیجه و مسیر `reports/phase-04/step-8/logs/ci/summary.md` اینجا نوشته می‌شود.**
+  - بررسی خودکار کامل (۱۳ مرحله) روی یک commit: **commit 7df109b، هر ۱۳ مرحله قبول (`reports/phase-04/step-8/logs/ci_7df109b/summary.tsv`): ۲۷۱۹ تست واحد قبول، ۸ رد با دلیل؛ E2E ۴۷+۱ قبول**
 
 ## ۱. خلاصه
 ساختار فنی محصول و پایه زمان‌سنجی آماده است:
@@ -125,7 +125,7 @@
 - گزارش فاز: `reports/phase-04/PHASE_REPORT.md`
 - جدول ردیابی: `reports/phase-04/TRACE_MAP.md`
 - راهنمای آزمون شما: `reports/phase-04/UAT_HOWTO_FA.md`
-- بررسی خودکار: `reports/phase-04/step-8/logs/ci/summary.md` (**TODO**)؛ قبلی: `reports/phase-04/step-3/logs/ci_3c9cc9a/summary.md`
+- بررسی خودکار: `reports/phase-04/step-8/logs/ci_7df109b/summary.md`؛ قبلی: `reports/phase-04/step-3/logs/ci_3c9cc9a/summary.md`
 - عکس صفحه‌ها در ۴ اندازه: `reports/phase-04/step-5/screenshots/`
 - شباهت ظاهری: `reports/phase-04/step-8/fidelity/`
 - چک‌لیست امنیتی: `docs/security/PHASE_04_SECURITY_CHECKLIST.md`

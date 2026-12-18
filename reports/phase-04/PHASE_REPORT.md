@@ -20,7 +20,7 @@ PHASE_04 builds the engineering product structure and the time-study base:
 - the technical package release (DEC-075 rule set) that pins the checked BOM / OPC revisions, and the read-only production sheet / cut list (PRD.Form / listGH) built from those pins;
 - the legacy BOM workbook dry run with a proposed column map (apply closed) and the Gate (b) harness.
 
-Acceptance: BOM-01, BOM-02, OPC-01, TIME-01, TIME-02 are DONE (`TRACE_MAP.md` §5.1). Pages 5, 6, 15, 16 and the page-17 release are built (§6). Gate item (b) "BOM/DXF sample reconciliation" is **PARTIAL** (owed on Aio-Prog, §7). The single full CI on one commit (DEC-083) is **TODO** (§5a).
+Acceptance: BOM-01, BOM-02, OPC-01, TIME-01, TIME-02 are DONE (`TRACE_MAP.md` §5.1). Pages 5, 6, 15, 16 and the page-17 release are built (§6). Gate item (b) "BOM/DXF sample reconciliation" is **PARTIAL** (owed on Aio-Prog, §7). The single full CI on one commit (DEC-083) is **PASS 13/13 on 7df109b** (§5a).
 
 ## 2. Actual changes (whole phase)
 - **DB:** migrations 0039–0045, all reversible (several reverses are refused by design once business rows exist — §8).
@@ -80,7 +80,7 @@ The skipped tests are the private golden tests (no `ALEEKHAN_PRIVATE_DIR` on clo
 **Environment:** cloud-vm, PostgreSQL 16.15 (CI: 17), Chromium 158.0.8127.88 (bundled), node 22 / 24, Python 3.12.
 
 ### 5a. Full CI on <sha>
-**TODO (orchestrator):** one `bash tools/ci_local.sh` run (13 stages) on a clean checkout of a single commit (DEC-083; closes REV-0423, REV-0438, REV-0451, REV-0473 if the worktree is clean), E2E + screenshots from that checkout. Fill in:
+**Done:** commit 7df109b, clean detached worktree, `reports/phase-04/step-8/logs/ci_7df109b/` — all 13 stages PASS: unit 2719 passed / 8 skipped (with reasons) in 14.6 min, e2e 47 + 1 passed, migration ROUNDTRIP OK, ops (roles, drill, rehearsal A–H) PASS, security (secret scan, pip-audit, npm audit) PASS. Closes REV-0423, REV-0438, REV-0451 (clean checkout of one commit).
 - commit: `<sha>`; machine; PostgreSQL version; worktree "0/0 = exactly the commit".
 - log folder: `reports/phase-04/step-8/logs/ci/` (`summary.md`).
 - results per stage (lint, type, tools, unit, migration, contract, authz, frontend, e2e, perf, security, ops, artifacts) with counts copied from the logs.
@@ -95,7 +95,7 @@ The mapping is in `TRACE_MAP.md`.
 
 ## 7. Issues / decisions
 - **Gate preconditions (open):**
-  - **Full CI (§5a)** on one commit (DEC-083) — TODO.
+  - **Full CI (§5a)** on one commit (DEC-083) — PASS 13/13 on 7df109b.
   - **Gate (b) on Aio-Prog:** engineering prepares and signs the PRD279 / BOM-0279 extract; `test_phase04_gate_b_golden.py` runs with `ALEEKHAN_PRIVATE_DIR` (0 skipped), log committed (`docs/integration/GATE_B_AIO_PROG.md`).
   - **DEC-061 fidelity exceptions (employer card pending):** page 05 (93.7 / 91.5 / 92.4 / 91.2), page 06 (94.1 / 91.0 / 92.4 / 81.0), page 16 (93.6 / 93.6 / 94.6 / 91.9) — UIP-008..010, "PROPOSED exception"; page 15 @1180 94.8 (shell top bar only).
   - **Page 08 @390 = 87.7 %** in the 18-page run, below the accepted UIP-005 exception (90.0 %); page 33 @390 98.2 → 95.7 % (still ≥ 95). `DiesPage.tsx` and `ChangesPage.tsx` are unchanged since `519913d`; the orchestrator attributes both drops to the PHASE_04 fidelity seed (more synthetic dies / packages and a fresh serial on the shared database) — not proven by a log. Employer: keep the exception at the new number or fix before the Gate.
