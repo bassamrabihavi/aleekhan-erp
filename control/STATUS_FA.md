@@ -5,8 +5,8 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_05 تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی (فعال)
-- **گام جاری:** 05.4 Backend/API (در ممیزی)
-- **پیشرفت:** 43/120 گام قبول‌شده
+- **گام جاری:** 05.5 UI (در حال انجام)
+- **پیشرفت:** 44/120 گام قبول‌شده
 - **آماده تست شما:** 1 مورد
 - **تصمیم P0 باز (کل پروژه):** 15
 - **شروع پایلوت (PHASE_13):** خوش‌بینانه ۸ بهمن ۱۴۰۵ · مبنا **۲۳ بهمن ۱۴۰۵** · بدبینانه ۲۳ اسفند ۱۴۰۵
@@ -118,7 +118,7 @@ flowchart LR
 | PHASE_02 | مشتری، محصول، استایل، ثبت سفارش و سریال | 01 | پذیرفته‌شده | 8/8 | 3 | ۱۴۰۵/۰۸/۲۰ | ۱۴۰۵/۰۹/۱۲ |
 | PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۶ |
 | PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۲۶ | ۱۴۰۵/۰۹/۲۷ |
-| PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | فعال | 3/8 | 4 | ۱۴۰۵/۰۹/۲۸ | ۱۴۰۵/۱۰/۰۵ |
+| PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | فعال | 4/8 | 4 | ۱۴۰۵/۰۹/۲۸ | ۱۴۰۵/۱۰/۰۴ |
 | PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۰۹/۲۸ | ۱۴۰۵/۱۰/۰۹ |
 | PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۰۹ | ۱۴۰۵/۱۰/۲۳ |
 | PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۲۳ | ۱۴۰۵/۱۱/۰۱ |
@@ -131,6 +131,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-19T18:29:37+00:00` step phase=PHASE_05 step=05.5 state=IN_PROGRESS
+- `2026-12-19T18:29:37+00:00` step phase=PHASE_05 step=05.4 state=PASS
 - `2026-12-19T18:19:48+00:00` step phase=PHASE_05 step=05.4 state=IN_REVIEW commit=0a0b87a
 - `2026-12-19T17:07:17+00:00` step phase=PHASE_05 step=05.4 state=IN_PROGRESS
 - `2026-12-19T17:07:17+00:00` step phase=PHASE_05 step=05.3 state=PASS
@@ -144,5 +146,3 @@ flowchart LR
 - `2026-12-19T15:25:50+00:00` step phase=PHASE_05 step=05.2 state=IN_PROGRESS
 - `2026-12-19T15:25:50+00:00` step phase=PHASE_05 step=05.2 state=REWORK
 - `2026-12-19T15:13:59+00:00` step phase=PHASE_05 step=05.2 state=IN_REVIEW commit=8b3beb5
-- `2026-12-19T13:42:47+00:00` step phase=PHASE_05 step=05.2 state=IN_PROGRESS
-- `2026-12-19T13:42:44+00:00` decision id=DEC-012 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (b) (SWU not fixed to a value; 60 person-minutes stays a proposal until the production manager confirms). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
