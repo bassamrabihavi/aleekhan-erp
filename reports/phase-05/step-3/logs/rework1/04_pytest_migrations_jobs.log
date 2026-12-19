@@ -1,0 +1,4 @@
+ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_rw0531b_21485
+..............................                                           [100%]
+30 passed in 96.73s (0:01:36)
+rc=0

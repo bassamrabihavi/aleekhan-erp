@@ -921,3 +921,9 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   `tests/phase05_world.py`; `docs/engine/ERROR_CODES.md` PHASE_05 section.
 - Dependency: `ortools==9.15.6755` (ADR-001 solver; transitive absl-py, immutabledict, pandas, protobuf,
   python-dateutil pinned in `requirements.lock`; `tzdata` now unconditional).
+- Rework 1 (REV-0531..0534): forecast lines of a program version may not overlap (same product / unit,
+  overlapping period, overlapping style / customer scope, NULL = every one) - refused `FORECAST_LINE_OVERLAP`
+  on add / change / submit / preview, so an order line matches one line and its excess counts once as firm
+  (PLAN-01, no double count); apply of a scoped committable run refused `APPLY_SCOPE_INCOMPLETE` while an order
+  line outside the scope holds a current commitment; a cancel between the job start and QUEUED -> RUNNING now
+  closes the `capacity_solve` job; refusal golden 40 reasons. No migration.

@@ -17,11 +17,17 @@ STATE_TRANSITIONS 8.1; PLAN-01; INV-05-01, -12, -13; DEC-089 (a) / DEC-090 (a) P
   the 05.2 "period match" gap), and - when the forecast line names them - the same style / customer (a
   customer-specific forecast is consumed only by that customer). Oldest open forecast first (period start,
   creation, id); an order line consumes at most once per version (one ledger row), at most the remaining
-  forecast; beyond it the order counts as firm only. :func:`preview_consumption` returns the rows and a
-  ``preview_hash``; :func:`apply_consumption` recomputes and refuses a different hash
+  forecast; beyond it the order counts as firm only. **One forecast line per order (REV-0531):** the lines of
+  a version never overlap - same product and unit, overlapping periods and overlapping style / customer scopes
+  (an empty style / customer overlaps every style / customer) are refused (``FORECAST_LINE_OVERLAP``) when a
+  line is added / changed, when a version is submitted and when consumption is previewed, so an order line
+  can match at most one forecast line and its excess over that line is counted once, as firm.
+  :func:`preview_consumption` returns the rows and a ``preview_hash``; :func:`apply_consumption` recomputes
+  and refuses a different hash
   (``CONSUMPTION_PREVIEW_STALE``). Each row records the rule version.
 * :func:`demand_buckets`: per forecast line ``total = firm + max(0, forecast - consumed)`` (INV-05-01;
-  QA 30: forecast 10000 + order 2000 -> 10000).
+  QA 30: forecast 10000 + order 2000 -> 10000); with non-overlapping lines this equals
+  ``max(firm, forecast)`` per line (:func:`bucket_total`).
 """
 
 from __future__ import annotations
@@ -247,6 +253,74 @@ def _line_values(
     }
 
 
+def _scope_overlaps(a: Any, b: Any) -> bool:
+    return a is None or b is None or str(a) == str(b)
+
+
+def lines_overlap(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Pure (REV-0531): two forecast lines could be matched by the same order line - same product and unit,
+    overlapping periods (inclusive dates), overlapping style and customer scopes (``None`` = every one)."""
+    return (
+        str(a["product_id"]) == str(b["product_id"])
+        and a["uom"] == b["uom"]
+        and a["period_start"] <= b["period_end"]
+        and b["period_start"] <= a["period_end"]
+        and _scope_overlaps(a["style_id"], b["style_id"])
+        and _scope_overlaps(a["customer_id"], b["customer_id"])
+    )
+
+
+def first_overlap(lines: list[dict[str, Any]]) -> tuple[str, str] | None:
+    """Pure: the ids of the first pair of overlapping lines (stable order), else ``None``."""
+    ordered = sorted(lines, key=lambda f: (f["period_start"], str(f["id"])))
+    for i, a in enumerate(ordered):
+        for b in ordered[i + 1 :]:
+            if b["period_start"] > a["period_end"]:
+                break
+            if lines_overlap(a, b):
+                return str(a["id"]), str(b["id"])
+    return None
+
+
+def _line_dict(ln: ForecastLine) -> dict[str, Any]:
+    return {
+        "id": str(ln.pk),
+        "product_id": ln.product_id,
+        "style_id": ln.style_id,
+        "customer_id": ln.customer_id,
+        "uom": ln.uom_id,
+        "period_start": ln.period_start,
+        "period_end": ln.period_end,
+        "quantity": ln.quantity,
+        "created_at": ln.created_at,
+    }
+
+
+def _refuse_overlap(v: ProgramVersion, values: dict[str, Any], *, exclude: uuid.UUID | None = None) -> None:
+    """REV-0531: a new / changed line must not overlap another line of the same version (the version row is
+    locked by the caller, so two concurrent edits are serialised)."""
+    me = {**values, "uom": values["uom_id"], "id": str(exclude or "")}
+    others = ForecastLine.objects.filter(program_version=v, product_id=values["product_id"])
+    if exclude is not None:
+        others = others.exclude(pk=exclude)
+    for ln in others:
+        if lines_overlap(me, _line_dict(ln)):
+            refuse(
+                R5.FORECAST_LINE_OVERLAP,
+                field="period_start",
+                detail="another forecast line of this version covers the same product, period and scope",
+            )
+
+
+def _refuse_overlapping_version(v: ProgramVersion) -> None:
+    if first_overlap([_line_dict(ln) for ln in ForecastLine.objects.filter(program_version=v)]) is not None:
+        refuse(
+            R5.FORECAST_LINE_OVERLAP,
+            field="lines",
+            detail="two forecast lines of this version cover the same product, period and scope",
+        )
+
+
 def add_forecast_line(
     caller: Caller,
     version_id: uuid.UUID,
@@ -273,6 +347,7 @@ def add_forecast_line(
             period_start=period_start,
             period_end=period_end,
         )
+        _refuse_overlap(v, values)
         ln = ForecastLine.objects.create(
             program_version=v,
             note=text5(note, field="note", max_len=500),
@@ -319,6 +394,7 @@ def update_forecast_line(
             period_start=period_start or ln.period_start,
             period_end=period_end or ln.period_end,
         )
+        _refuse_overlap(v, values, exclude=ln.pk)
         ForecastLine.objects.filter(pk=ln.pk).update(updated_by_id=caller.user_id, updated_at=Now(), **values)
         _bump(v, caller)
         v.refresh_from_db()
@@ -367,6 +443,7 @@ def submit_program_version(
         edge5(PROGRAM_VERSION, v.status, ProgramVersionStatus.SUBMITTED)
         if not ForecastLine.objects.filter(program_version=v).exists():
             refuse(R5.PROGRAM_VERSION_EMPTY, field="lines")
+        _refuse_overlapping_version(v)  # e.g. lines copied from a version written before REV-0531
         ProgramVersion.objects.filter(pk=v.pk).update(
             status=ProgramVersionStatus.SUBMITTED,
             submitted_by_id=caller.user_id,
@@ -459,7 +536,12 @@ def match_consumption(
     """Pure DEC-089 (a) matcher. ``forecast`` rows: id, product_id, style_id, customer_id, uom, period_start,
     period_end, quantity (Decimal), created_at; ``consumed``: forecast id -> already consumed;
     ``orders``: firm
-    order lines in processing order; ``done``: order lines that already consumed in this version."""
+    order lines in processing order; ``done``: order lines that already consumed in this version.
+
+    The lines must not overlap (:func:`first_overlap` is ``None``, REV-0531): then an order line matches at
+    most one forecast line and consumes ``min(order, remaining)`` of it - the excess is firm demand only."""
+    if first_overlap(forecast) is not None:
+        raise ValueError("overlapping forecast lines (REV-0531): refuse before matching")
     remaining = {f["id"]: f["quantity"] - consumed.get(f["id"], Decimal(0)) for f in forecast}
     ordered = sorted(forecast, key=lambda f: (f["period_start"], f["created_at"], f["id"]))
     rows = []
@@ -495,21 +577,13 @@ def match_consumption(
 
 
 def _preview(v: ProgramVersion) -> dict[str, Any]:
-    lines = list(ForecastLine.objects.filter(program_version=v))
-    forecast = [
-        {
-            "id": str(ln.pk),
-            "product_id": ln.product_id,
-            "style_id": ln.style_id,
-            "customer_id": ln.customer_id,
-            "uom": ln.uom_id,
-            "period_start": ln.period_start,
-            "period_end": ln.period_end,
-            "quantity": ln.quantity,
-            "created_at": ln.created_at,
-        }
-        for ln in lines
-    ]
+    forecast = [_line_dict(ln) for ln in ForecastLine.objects.filter(program_version=v)]
+    if first_overlap(forecast) is not None:  # never split / double count an order (REV-0531)
+        refuse(
+            R5.FORECAST_LINE_OVERLAP,
+            field="lines",
+            detail="two forecast lines of this version cover the same product, period and scope",
+        )
     consumed = {
         str(k): Decimal(s)
         for k, s in ForecastConsumption.objects.filter(program_version=v)
@@ -582,6 +656,12 @@ def apply_consumption(
     return pv
 
 
+def bucket_total(forecast: Decimal, consumed: Decimal, firm: Decimal) -> Decimal:
+    """Pure INV-05-01: ``firm + max(0, forecast - consumed)``. With non-overlapping lines ``consumed`` =
+    ``min(firm, forecast)``, so the total is ``max(firm, forecast)`` (never a double count)."""
+    return firm + max(Decimal(0), forecast - consumed)
+
+
 def demand_buckets(caller: Caller, version_id: uuid.UUID) -> list[dict[str, Any]]:
     """INV-05-01 per forecast line: total = firm + max(0, forecast - consumed) (quantities as text, one
     unit)."""
@@ -603,6 +683,7 @@ def demand_buckets(caller: Caller, version_id: uuid.UUID) -> list[dict[str, Any]
             Decimal(0),
         )
         remaining = max(Decimal(0), ln.quantity - consumed)
+        total = bucket_total(ln.quantity, consumed, firm)
         out.append(
             {
                 "forecast_line_id": str(ln.pk),
@@ -611,7 +692,7 @@ def demand_buckets(caller: Caller, version_id: uuid.UUID) -> list[dict[str, Any]
                 "consumed": dec_text(consumed),
                 "firm": dec_text(firm),
                 "remaining_forecast": dec_text(remaining),
-                "total_demand": dec_text(firm + remaining),
+                "total_demand": dec_text(total),
             }
         )
     return out

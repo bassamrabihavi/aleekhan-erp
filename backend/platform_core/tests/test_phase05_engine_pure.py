@@ -23,7 +23,7 @@ from hypothesis import strategies as st
 from platform_core.engine.errors import AleekhanError, RuleNotApproved
 from platform_core.planning import calendar_windows as cw
 from platform_core.planning import machines, refusals, solver
-from platform_core.planning.programs import match_consumption
+from platform_core.planning.programs import bucket_total, first_overlap, lines_overlap, match_consumption
 from platform_core.planning.refusals import R5, REASON_CODE, Violation
 from platform_core.planning.runs import firm_blockers
 from platform_core.planning.snapshot import TECHNICAL_DEFAULT_RULE_SET, snapshot_hash
@@ -236,7 +236,7 @@ def test_consumption_matches_period_product_unit_style_customer_and_never_exceed
     f = [
         _fc("F-MAR", "100", dt.date(2030, 3, 1), dt.date(2030, 3, 31)),
         _fc("F-APR", "100", dt.date(2030, 4, 1), dt.date(2030, 4, 30)),
-        _fc("F-CUST", "50", dt.date(2030, 3, 1), dt.date(2030, 3, 31), customer_id="OTHER"),
+        _fc("F-CUST", "50", dt.date(2030, 5, 1), dt.date(2030, 5, 31), customer_id="OTHER"),
         _fc("F-PAIR", "50", dt.date(2030, 3, 1), dt.date(2030, 3, 31), uom="PAIR"),
     ]
     orders = [
@@ -246,13 +246,14 @@ def test_consumption_matches_period_product_unit_style_customer_and_never_exceed
         _order("D", "10", None),  # no due date: no period, consumes nothing (05.2 gap)
         _order("E", "10", dt.date(2030, 3, 5), product_id="Q"),
         _order("F", "10", dt.date(2030, 3, 5), uom_code="PAIR"),
+        _order("G", "10", dt.date(2030, 5, 5)),  # customer C: never the forecast of customer OTHER
     ]
     rows = {r["order_line_id"]: r for r in match_consumption(f, {}, orders, set())}
     assert (rows["A"]["forecast_line_id"], rows["A"]["consumed_qty"]) == ("F-MAR", "80")
     assert (rows["B"]["forecast_line_id"], rows["B"]["consumed_qty"]) == ("F-MAR", "20")
     assert rows["C"]["forecast_line_id"] == "F-APR"
     assert rows["F"]["forecast_line_id"] == "F-PAIR"  # pieces and pairs never mixed (INV-05-12)
-    assert "D" not in rows and "E" not in rows
+    assert "D" not in rows and "E" not in rows and "G" not in rows
     assert all(r["forecast_line_id"] != "F-CUST" for r in rows.values())  # other customer only
     again = match_consumption(f, {"F-MAR": D(100)}, orders, {"A", "B"})
     assert {r["order_line_id"] for r in again} == {"C", "F"}
@@ -261,22 +262,84 @@ def test_consumption_matches_period_product_unit_style_customer_and_never_exceed
 @settings(max_examples=60, deadline=None)
 @given(
     st.lists(st.integers(min_value=1, max_value=500), min_size=1, max_size=4),
-    st.lists(st.integers(min_value=1, max_value=300), min_size=0, max_size=8),
+    st.lists(st.tuples(st.integers(min_value=0, max_value=3), st.integers(1, 300)), min_size=0, max_size=8),
 )
-def test_property_consumption_never_exceeds_forecast_or_order(fq: list[int], oq: list[int]) -> None:
-    f = [_fc(f"F{i}", str(q), dt.date(2030, 3, 1), dt.date(2030, 3, 31)) for i, q in enumerate(fq)]
-    orders = [_order(f"O{i}", str(q), dt.date(2030, 3, 10)) for i, q in enumerate(oq)]
+def test_property_consumption_never_exceeds_forecast_or_order(
+    fq: list[int], oq: list[tuple[int, int]]
+) -> None:
+    """Non-overlapping lines (one style each, REV-0531): every order matches at most one line, consumes
+    min(order, remaining); per line consumed = min(forecast, firm) and firm + remaining forecast =
+    max(firm, forecast)."""
+    f = [
+        _fc(f"F{i}", str(q), dt.date(2030, 3, 1), dt.date(2030, 3, 31), style_id=f"ST{i}")
+        for i, q in enumerate(fq)
+    ]
+    assert first_overlap(f) is None
+    orders = [_order(f"O{i}", str(q), dt.date(2030, 3, 10), style_id=f"ST{k}") for i, (k, q) in enumerate(oq)]
     rows = match_consumption(f, {}, orders, set())
     per_f: dict[str, Decimal] = {}
+    firm: dict[str, Decimal] = {}
     for r in rows:
         per_f[r["forecast_line_id"]] = per_f.get(r["forecast_line_id"], D(0)) + D(r["consumed_qty"])
-    for fc in f:
-        assert per_f.get(fc["id"], D(0)) <= fc["quantity"]
+        o = next(x for x in orders if x["order_line_id"] == r["order_line_id"])
+        firm[r["forecast_line_id"]] = firm.get(r["forecast_line_id"], D(0)) + o["quantity"]
     assert len({r["order_line_id"] for r in rows}) == len(rows)  # one ledger row per order line
     for o in orders:
         got = sum((D(r["consumed_qty"]) for r in rows if r["order_line_id"] == o["order_line_id"]), D(0))
         assert got <= o["quantity"]
-    assert sum(per_f.values(), D(0)) == min(D(sum(fq)), D(sum(oq))) or len(fq) > 1
+    for i, fc in enumerate(f):
+        wanted = sum((o["quantity"] for o in orders if o["style_id"] == f"ST{i}"), D(0))
+        consumed = per_f.get(fc["id"], D(0))
+        ledger_firm = firm.get(fc["id"], D(0))  # orders with a ledger row on this line
+        assert consumed == min(fc["quantity"], wanted) == min(fc["quantity"], ledger_firm)
+        # orders that came after the line was used up have no row: they are firm demand outside the bucket
+        bucket = bucket_total(fc["quantity"], consumed, ledger_firm)
+        assert bucket + (wanted - ledger_firm) == max(fc["quantity"], wanted)  # never a double count
+
+
+def test_rev0531_overlapping_forecast_lines_are_detected_and_never_matched() -> None:
+    """Reviewer repro: A (P, any style, March, 100, older) + B (P, style S, March, 1000); order style S 500.
+    Before the fix A consumed 100, B kept 1000 -> total 1500 (400 counted twice). Overlapping lines are now
+    refused, so the matcher never sees them."""
+    a = _fc("A", "100", dt.date(2030, 3, 1), dt.date(2030, 3, 31))
+    b = _fc(
+        "B",
+        "1000",
+        dt.date(2030, 3, 1),
+        dt.date(2030, 3, 31),
+        style_id="S",
+        created_at=dt.datetime(2030, 1, 2, tzinfo=UTC),
+    )
+    assert lines_overlap(a, b) and lines_overlap(b, a)
+    assert first_overlap([b, a]) == ("A", "B")
+    with pytest.raises(ValueError):
+        match_consumption([a, b], {}, [_order("O", "500", dt.date(2030, 3, 10), style_id="S")], set())
+    # same scope twice, partially overlapping periods, customer NULL vs customer X: all overlap
+    assert lines_overlap(a, _fc("A2", "5", dt.date(2030, 3, 31), dt.date(2030, 4, 30)))
+    assert lines_overlap(a, _fc("A3", "5", dt.date(2030, 3, 1), dt.date(2030, 3, 31), customer_id="X"))
+    # no overlap: other product, other unit, adjacent period, two different styles / customers
+    assert not lines_overlap(a, _fc("N1", "5", dt.date(2030, 3, 1), dt.date(2030, 3, 31), product_id="Q"))
+    assert not lines_overlap(a, _fc("N2", "5", dt.date(2030, 3, 1), dt.date(2030, 3, 31), uom="PAIR"))
+    assert not lines_overlap(a, _fc("N3", "5", dt.date(2030, 4, 1), dt.date(2030, 4, 30)))
+    s1 = _fc("S1", "5", dt.date(2030, 3, 1), dt.date(2030, 3, 31), style_id="S")
+    assert not lines_overlap(s1, _fc("S2", "5", dt.date(2030, 3, 1), dt.date(2030, 3, 31), style_id="T"))
+    c1 = _fc("C1", "5", dt.date(2030, 3, 1), dt.date(2030, 3, 31), customer_id="X")
+    assert not lines_overlap(c1, _fc("C2", "5", dt.date(2030, 3, 1), dt.date(2030, 3, 31), customer_id="Y"))
+
+
+def test_rev0531_non_overlapping_lines_count_the_excess_once_as_firm() -> None:
+    """Same quantities, scopes made disjoint (A style T, B style S): order S 500 consumes 500 of B; A keeps
+    100 -> total 100 + 1000 = 1100 (no double count). An order above its line: B 300 + order 500 -> 500."""
+    a = _fc("A", "100", dt.date(2030, 3, 1), dt.date(2030, 3, 31), style_id="T")
+    b = _fc("B", "1000", dt.date(2030, 3, 1), dt.date(2030, 3, 31), style_id="S")
+    rows = match_consumption([a, b], {}, [_order("O", "500", dt.date(2030, 3, 10), style_id="S")], set())
+    assert [(r["forecast_line_id"], r["consumed_qty"]) for r in rows] == [("B", "500")]
+    assert bucket_total(D(100), D(0), D(0)) + bucket_total(D(1000), D(500), D(500)) == D(1100)
+    small = _fc("B", "300", dt.date(2030, 3, 1), dt.date(2030, 3, 31), style_id="S")
+    rows = match_consumption([small], {}, [_order("O", "500", dt.date(2030, 3, 10), style_id="S")], set())
+    assert rows[0]["consumed_qty"] == "300"
+    assert bucket_total(D(300), D(300), D(500)) == D(500)  # 200 above the forecast counted once, as firm
+    assert bucket_total(D(10000), D(2000), D(2000)) == D(10000)  # QA 30 unchanged
 
 
 # ------------------------------------------------------------------------------------------ solver

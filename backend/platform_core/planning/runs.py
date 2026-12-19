@@ -37,6 +37,7 @@ from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.context import Actor, RequestContext, db_now
+from platform_core.engine.errors import StateTransitionNotAllowed
 from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work, unit_of_work_or_nothing
 from platform_core.jobs import service as jobs
 from platform_core.jobs.models import JobRun, JobState
@@ -101,6 +102,7 @@ WORKER_POLICY: Final = WorkerPolicy()
 class RunHooks:
     """Test seams (no behaviour in production): called at fixed points of :func:`execute_run`."""
 
+    after_job_start: Callable[[uuid.UUID], None] | None = None  # REV-0533: between job start and RUNNING
     before_solve: Callable[[uuid.UUID], None] | None = None
     after_solve: Callable[[uuid.UUID], None] | None = None
     params: solver.SolveParams | None = None
@@ -372,11 +374,17 @@ def _cancelled(run_id: uuid.UUID, job_id: uuid.UUID | None) -> ScenarioRun:
         r.refresh_from_db()
         _record(uow, r, "cancelled_by_worker", "cancelled", before=before)
     if job_id is not None:
-        jobs.checkpoint(job_id)  # CANCEL_REQUESTED -> CANCELLED at this safe point
-        job = JobRun.objects.filter(pk=job_id).first()
-        if job is not None and job.state == JobState.RUNNING:
-            jobs.finish_if_open(job_id, ok=False, error_code="CANCELLED_BY_OWNER")
+        _close_job_cancelled(job_id)
     return ScenarioRun.objects.get(pk=run_id)
+
+
+def _close_job_cancelled(job_id: uuid.UUID) -> None:
+    """The run was cancelled: its job ends now (CANCEL_REQUESTED -> CANCELLED at this safe point; a job still
+    RUNNING -> FAILED ``CANCELLED_BY_OWNER``); a job that is already final is left as it is."""
+    jobs.checkpoint(job_id)
+    job = JobRun.objects.filter(pk=job_id).first()
+    if job is not None and job.state == JobState.RUNNING:
+        jobs.finish_if_open(job_id, ok=False, error_code="CANCELLED_BY_OWNER")
 
 
 def execute_run(
@@ -394,8 +402,20 @@ def execute_run(
             return _queued_job_cancelled(r, job)
         return r  # another worker owns it
     if job is not None:
-        jobs.start(job.pk, worker_task_id=f"capacity-solve:{uuid.uuid4().hex[:12]}")
+        try:
+            jobs.start(job.pk, worker_task_id=f"capacity-solve:{uuid.uuid4().hex[:12]}")
+        except StateTransitionNotAllowed:  # cancelled on page 36 / by the owner after the read above
+            fresh = JobRun.objects.get(pk=job.pk)
+            if fresh.state == JobState.CANCELLED:
+                return _queued_job_cancelled(r, fresh)
+            return ScenarioRun.objects.get(pk=run_id)  # another worker owns it
+        if hk.after_job_start is not None:
+            hk.after_job_start(run_id)
     if not _to_running(r):
+        # REV-0533: the run left QUEUED (cancelled) after the job was started - close the job now instead of
+        # leaving it RUNNING until its lease expires.
+        if job is not None:
+            _close_job_cancelled(job.pk)
         return ScenarioRun.objects.get(pk=run_id)
     if hk.before_solve is not None:
         hk.before_solve(run_id)

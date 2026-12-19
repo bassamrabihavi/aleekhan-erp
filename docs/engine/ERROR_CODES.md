@@ -218,7 +218,7 @@ RELEASED package without pins (never a fallback to the currently APPROVED revisi
 ## PHASE_05 refusal reasons (05.3 domain engine)
 
 No new top-level code. Source of truth: `backend/platform_core/planning/refusals.py` (`R5`, `REASON_CODE`,
-`REASON_DECISION`); golden: `backend/platform_core/tests/golden/phase05_refusals.golden.json` (38 reasons).
+`REASON_DECISION`); golden: `backend/platform_core/tests/golden/phase05_refusals.golden.json` (40 reasons; 05.3 rework 1 added `FORECAST_LINE_OVERLAP`, `APPLY_SCOPE_INCOMPLETE`).
 Programs / forecast consumption, calendars, the capacity read model, scenarios, solver runs, apply, transfers,
 planning estimates and FastTrack use the same catalogue. The PHASE_05 decisions are PROVISIONAL (DEC-068 default,
 2026-12-19): DEC-084..093 (a), DEC-013 / DEC-014 / DEC-034 (a), DEC-012 (b). FastTrack approval stays closed
@@ -226,8 +226,8 @@ planning estimates and FastTrack use the same catalogue. The PHASE_05 decisions 
 
 | Top-level code | `errors[].code` reasons |
 |---|---|
-| `VALIDATION_FAILED` (400) | `REQUIRED`, `INVALID`, `QUANTITY_FORMAT`, `INTERVAL_INVALID`, `HORIZON_TOO_LONG`, `OUTSIDE_HORIZON`, `TIME_LIMIT_OUT_OF_RANGE`, `PERIOD_OUTSIDE_PROGRAM`, `UNIT_MISMATCH` |
-| `STATE_TRANSITION_NOT_ALLOWED` (409) | `STATE_NOT_ALLOWED`, `OPEN_VERSION_EXISTS`, `PROGRAM_VERSION_EMPTY`, `CONSUMPTION_PREVIEW_STALE`, `CALENDAR_REVISION_EMPTY`, `CALENDAR_NOT_APPROVED`, `SCENARIO_NOT_DRAFT`, `SCENARIO_NOT_COMMITTABLE`, `RUN_ALREADY_ACTIVE`, `RUN_NOT_FINISHED`, `RUN_HAS_NO_PLAN`, `RUN_NOT_APPROVED`, `WARNINGS_NOT_ACKNOWLEDGED`, `INPUT_SNAPSHOT_STALE`, `FROZEN_OPERATION_MOVED`, `NO_COMMITTED_SCHEDULE`, `TRANSFER_EFFECT_NOT_COMPUTED`, `TRANSFER_MEMBER_NOT_ON_DONOR_LINE`, `TRANSFER_MACHINE_NOT_ON_DONOR_LINE`, `TRANSFER_EMPTY`, `ESTIMATE_SCENARIO_NOT_UNVERIFIED`, `FASTTRACK_ALREADY_OPEN`, `FASTTRACK_SERIAL_NOT_IN_DEMAND`, `FASTTRACK_IMPACT_RUN_INVALID` |
+| `VALIDATION_FAILED` (400) | `REQUIRED`, `INVALID`, `QUANTITY_FORMAT`, `INTERVAL_INVALID`, `HORIZON_TOO_LONG`, `OUTSIDE_HORIZON`, `TIME_LIMIT_OUT_OF_RANGE`, `PERIOD_OUTSIDE_PROGRAM`, `UNIT_MISMATCH`, `FORECAST_LINE_OVERLAP` |
+| `STATE_TRANSITION_NOT_ALLOWED` (409) | `STATE_NOT_ALLOWED`, `OPEN_VERSION_EXISTS`, `PROGRAM_VERSION_EMPTY`, `CONSUMPTION_PREVIEW_STALE`, `CALENDAR_REVISION_EMPTY`, `CALENDAR_NOT_APPROVED`, `SCENARIO_NOT_DRAFT`, `SCENARIO_NOT_COMMITTABLE`, `RUN_ALREADY_ACTIVE`, `RUN_NOT_FINISHED`, `RUN_HAS_NO_PLAN`, `RUN_NOT_APPROVED`, `WARNINGS_NOT_ACKNOWLEDGED`, `INPUT_SNAPSHOT_STALE`, `FROZEN_OPERATION_MOVED`, `NO_COMMITTED_SCHEDULE`, `APPLY_SCOPE_INCOMPLETE`, `TRANSFER_EFFECT_NOT_COMPUTED`, `TRANSFER_MEMBER_NOT_ON_DONOR_LINE`, `TRANSFER_MACHINE_NOT_ON_DONOR_LINE`, `TRANSFER_EMPTY`, `ESTIMATE_SCENARIO_NOT_UNVERIFIED`, `FASTTRACK_ALREADY_OPEN`, `FASTTRACK_SERIAL_NOT_IN_DEMAND`, `FASTTRACK_IMPACT_RUN_INVALID` |
 | `SELF_APPROVAL_FORBIDDEN` (403) | `APPROVER_IS_MAKER`, `DECIDER_IS_PROPOSER`, `APPROVER_IS_SCENARIO_CREATOR` |
 | `RULE_NOT_APPROVED` (409) | `FASTTRACK_RULE_NOT_APPROVED` (DEC-014) |
 | `IDEMPOTENCY_KEY_REUSED` (422) | `IDEMPOTENCY_PAYLOAD_MISMATCH` |
@@ -236,6 +236,15 @@ planning estimates and FastTrack use the same catalogue. The PHASE_05 decisions 
 stored input hash (also covers "another version was applied meanwhile"). `FROZEN_OPERATION_MOVED`: an operation of
 the COMMITTED version inside the freeze window is not carried over unchanged (start, end, line, resources).
 `CONSUMPTION_PREVIEW_STALE` (DEC-089 (a)): `applyConsumption` recomputes the preview and refuses another hash.
+`FORECAST_LINE_OVERLAP` (REV-0531, DEC-089 (a)): a forecast line overlaps another line of the same program
+version - same product and unit, overlapping periods (inclusive dates) and overlapping style and customer scopes
+(an empty style / customer overlaps every one). Refused on add / change of a line (`field=period_start`), on
+submit and on consumption preview (`field=lines`, e.g. lines copied from a version written before the check), so
+an order line matches at most one forecast line and its excess over it is counted once, as firm.
+`APPLY_SCOPE_INCOMPLETE` (REV-0532): a COMMIT_CANDIDATE / REPAIR run of a scenario with a demand scope is applied
+while an order line outside that scope (and not carried as frozen) holds a current commitment and is still
+released demand - the apply would silently supersede that commitment. Plan those order lines in the scenario
+(or use an unscoped scenario).
 `WARNINGS_NOT_ACKNOWLEDGED`: a run with WARNING / SOFT diagnostics is approved only with `acknowledge_warnings`.
 
 Run outcome codes (`planning_scenario_run.error_code`, not API error codes; the run ends FAILED, nothing of the

@@ -91,6 +91,9 @@ items closed here: REV-0524 (event catalogue), REV-0525 (short result transactio
   (`TOOL_CAPACITY_NOT_MODELLED` warning, `TOOL_PROMISE` label, no TOOL / RACK allocation written).
 
 ## 4. Verification (logs in `reports/phase-05/step-3/logs/`, PG local, DEC-083 related tests only)
+Environment for every pytest / manage.py command below (REV-0534): run from `backend/` with
+`ALEEKHAN_ENV=test` and `ALEEKHAN_TEST_DB_NAME=test_<unique>` (the name **must** start with `test_` - conftest
+guard), PostgreSQL via `PGHOST` / `PGPORT` / `PGUSER`, and `--create-db`; without them every DB test errors.
 | Command | Outcome | Log |
 |---|---|---|
 | pip install --dry-run --no-deps -r requirements.lock (PyPI), import `cp_model` | PASS | `00_dependency_ortools.log` |
@@ -139,7 +142,9 @@ Questions for the employer / Production (assumptions in the code, reversible):
    closing `valid_to`?
 3. Alternative operation groups: all members are scheduled (no choice rule); optional operations are skipped.
 4. Apply supersedes all current commitments; a serial not in the applied plan keeps none (the schedule version is
-   the whole schedule).
+   the whole schedule). Rework 1 (REV-0532): a scenario **with a demand scope** can no longer be applied while an
+   order line outside its scope holds a current commitment (`APPLY_SCOPE_INCOMPLETE`) - recommended: keep this
+   refusal; alternative (needs your confirmation): carry out-of-scope committed operations over unchanged.
 
 ## 7. Risks / open
 - Celery / Redis not wired (ADR-001 D4): the worker entry point is `planning.runs.run_queued()`; no scheduler or
@@ -159,3 +164,48 @@ re-running `tools/lock_runtime.py` restores the previous lock.
 ## Out of scope / proposed
 - 05.4: API views, `x-aleekhan-permission` wiring, a management command / job runner hook for `run_queued`.
 - 05.7: licence scan of ortools / protobuf / pandas; perf smoke of the solver.
+
+## Rework 1 (REV-0531 .. REV-0534)
+Fixes (orchestrator-chosen, reversible, no employer rule invented; no migration):
+- **REV-0531 (P1, PLAN-01 double count)** - chosen option (1) of the review: forecast lines of one program version
+  must not overlap (same product and unit, overlapping inclusive periods, overlapping style and customer scopes;
+  an empty style / customer overlaps every one). New refusal `FORECAST_LINE_OVERLAP` (VALIDATION_FAILED) on
+  `add_forecast_line` / `update_forecast_line` (version row locked, so concurrent edits serialise), on
+  `submit_program_version` and on `preview_consumption` / `apply_consumption` (lines copied from a version written
+  before the check). The pure matcher `match_consumption` raises if given overlapping lines. With one line per
+  scope an order line matches at most one line, consumes `min(order, remaining)`, and the excess is firm only;
+  `demand_buckets` uses pure `bucket_total` = `firm + max(0, forecast - consumed)` = `max(firm, forecast)` per line.
+  A multi-line split (option 2) would need a 05.2 schema change and was not done.
+- **REV-0532 (P2)** - `apply_scenario_run` refuses `APPLY_SCOPE_INCOMPLETE` (STATE_TRANSITION_NOT_ALLOWED) when the
+  scenario has a demand scope and an order line that holds a current (non-superseded) commitment, is still released
+  demand, is outside the scope and not carried by the snapshot as frozen. Unscoped scenarios are unchanged. Pure
+  helper `apply.uncovered_commitments`. (`snapshot._demand_rows` renamed `demand_rows`, reused by apply.)
+- **REV-0533 (P3)** - `execute_run`: when `_to_running` finds the run no longer QUEUED after `jobs.start`, the job is
+  closed at once (`_close_job_cancelled`: CANCEL_REQUESTED -> CANCELLED, or RUNNING -> FAILED `CANCELLED_BY_OWNER`);
+  a job cancelled between the worker's read and `jobs.start` is handled as a queued cancel. Test seam
+  `RunHooks.after_job_start`.
+- **REV-0534 (P3)** - section 4 now states the required environment.
+
+Files: `backend/platform_core/planning/{programs,apply,runs,refusals,snapshot}.py`,
+`backend/platform_core/tests/{test_phase05_engine_pure,test_phase05_engine_services}.py`,
+`backend/platform_core/tests/golden/phase05_refusals.golden.json` (+2 reasons, additive),
+`docs/engine/ERROR_CODES.md`, `CHANGELOG.md`.
+
+Regression tests: `test_rev0531_overlapping_forecast_lines_are_detected_and_never_matched` (reviewer repro, pure),
+`test_rev0531_non_overlapping_lines_count_the_excess_once_as_firm` (1100, order above line, QA 30 10000),
+`test_property_consumption_never_exceeds_forecast_or_order` (rewritten on non-overlapping lines: per line consumed =
+min(forecast, firm), firm + remaining = max(firm, forecast)), `test_consumption_matches_*` (customer line moved to
+May so it does not overlap), service `test_rev0531_overlapping_forecast_lines_are_refused_and_the_excess_counts_once`
+(add / update / submit refused; forecast 15 + orders 10 + 10 -> consumed 15, total 20), service
+`test_rev0532_scoped_apply_never_drops_commitments_outside_its_scope` (reviewer repro: refused, both commitments and
+Y's operations untouched), `test_gate_b_cancel_*` extended with a cancel injected between job start and RUNNING
+(run CANCELLED, never started; job CANCELLED).
+
+Verification (implementer, `cloud-vm`; env `ALEEKHAN_ENV=test`, `ALEEKHAN_TEST_DB_NAME=test_rw0531*_<pid>`,
+`--create-db`, PG 127.0.0.1:5432; logs in `logs/rework1/`):
+| Command | Outcome | Log |
+|---|---|---|
+| `ruff check .` + `ruff format --check .` + `mypy platform_core conftest.py aleekhan` (backend) | PASS (422 formatted, 421 files) | `01_ruff_mypy.log` |
+| `manage.py makemigrations --check --dry-run` | No changes detected | `02_makemigrations_check.log` |
+| pytest engine pure + services + races + `test_integration_events.py` + `test_phase05_schema.py` + `test_phase05_db_races.py` | 100 passed | `03_pytest_engine.log` |
+| pytest `test_phase05_migrations.py` + `test_phase01_params_jobs*.py` | 30 passed | `04_pytest_migrations_jobs.log` |

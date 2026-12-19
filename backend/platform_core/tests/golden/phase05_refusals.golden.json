@@ -37,6 +37,10 @@
       "code": "VALIDATION_FAILED",
       "decision": null
     },
+    "FORECAST_LINE_OVERLAP": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
     "STATE_NOT_ALLOWED": {
       "code": "STATE_TRANSITION_NOT_ALLOWED",
       "decision": null
@@ -98,6 +102,10 @@
       "decision": null
     },
     "NO_COMMITTED_SCHEDULE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "APPLY_SCOPE_INCOMPLETE": {
       "code": "STATE_TRANSITION_NOT_ALLOWED",
       "decision": null
     },

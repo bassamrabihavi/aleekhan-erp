@@ -335,6 +335,44 @@ def test_apply_refuses_a_run_whose_inputs_changed_or_that_is_not_approved(p: dic
     assert not ScheduleVersion.objects.filter(source_run=r).exists()
 
 
+def test_rev0532_scoped_apply_never_drops_commitments_outside_its_scope(p: dict[str, Who]) -> None:
+    """REV-0532: X and Y committed by a full-scope apply; a COMMIT_CANDIDATE scoped to X only would
+    supersede Y's commitment and drop its operations -> APPLY_SCOPE_INCOMPLETE, Y untouched."""
+    w = _two_op_world(p)
+    r1 = _approved_commit_run(w)
+    v1 = apply_mod.apply_scenario_run(p["po"].caller, r1.pk, expected_version=r1.row_version)
+    x, y = w.order_line_ids
+    before = {c.order_line_id: c.pk for c in Commitment.objects.exclude(status="SUPERSEDED")}
+    assert set(before) == {x, y}
+    sc = scenarios.create_scenario(
+        p["plm"].caller,
+        code=f"SYN-SC-{uuid.uuid4().hex[:8].upper()}",
+        title_fa="سناریوی ساختگی",
+        kind="COMMIT_CANDIDATE",
+        horizon_from=H0,
+        horizon_to=H0 + dt.timedelta(days=3),
+    )
+    sc = scenarios.set_scenario_scope(
+        p["plm"].caller, sc.pk, expected_version=sc.row_version, order_line_ids=[x]
+    )
+    r2 = _run(w, sc)
+    assert r2.state == "SUCCEEDED", (r2.state, r2.error_code)
+    r2 = _approve(w, r2)
+    refused(
+        lambda: apply_mod.apply_scenario_run(p["po"].caller, r2.pk, expected_version=r2.row_version),
+        "APPLY_SCOPE_INCOMPLETE",
+    )
+    assert not ScheduleVersion.objects.filter(source_run=r2).exists()
+    assert _fresh(ScheduleVersion, v1).status == "COMMITTED"
+    after = {c.order_line_id: c.pk for c in Commitment.objects.exclude(status="SUPERSEDED")}
+    assert after == before  # Y's (and X's) commitment untouched
+    assert OperationInstance.objects.filter(schedule_version=v1, order_line_id=y).exists()
+    assert apply_mod.uncovered_commitments(set(), set(), {"Y"}, {"Y"}) == []  # unscoped: nothing by scope
+    assert apply_mod.uncovered_commitments({"X"}, {"X"}, {"X", "Y"}, {"X", "Y"}) == ["Y"]
+    assert apply_mod.uncovered_commitments({"X"}, {"X"}, {"X", "Y"}, {"X"}) == []  # Y no longer demand
+    assert apply_mod.uncovered_commitments({"X"}, {"X", "Y"}, {"X", "Y"}, {"X", "Y"}) == []  # Y frozen
+
+
 def test_repair_carries_frozen_operations_and_supersedes_the_version(
     p: dict[str, Who], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -567,6 +605,11 @@ def test_gate_b_cancel_queued_running_and_after_the_search_keeps_nothing(p: dict
     out3 = runs.execute_run(r3.pk, hooks=runs.RunHooks(after_solve=cancel_now))
     assert out3.state == "CANCELLED" and not ResourceAllocation.objects.filter(run=out3).exists()
     assert not ConstraintViolation.objects.filter(run=out3).exists()
+    # REV-0533: a cancel between the job start and QUEUED -> RUNNING never leaves the job RUNNING
+    r4, _ = runs.start_scenario_run(p["plm"].caller, sc.pk, idempotency_key=uuid.uuid4())
+    out4 = runs.execute_run(r4.pk, hooks=runs.RunHooks(after_job_start=cancel_now))
+    assert (out4.state, out4.stop_reason, out4.started_at) == ("CANCELLED", "CANCELLED", None)
+    assert _job(out4).state == "CANCELLED" and _job(out4).finished_at is not None
 
 
 def test_gate_b_time_limit_never_reports_optimal_and_a_stale_lease_fails_the_run(p: dict[str, Who]) -> None:
@@ -829,6 +872,100 @@ def test_program_versions_lifecycle_and_qa30_forecast_consumption(p: dict[str, W
         p["owner"].caller, v3.pk, approve=False, expected_version=v3.row_version, reason="synthetic reject"
     )
     emitted("planning.program_version.rejected", id=str(v3.pk))
+    assert len(lines) == 2
+
+
+def test_rev0531_overlapping_forecast_lines_are_refused_and_the_excess_counts_once(p: dict[str, Who]) -> None:
+    """REV-0531 (PLAN-01): a line overlapping another line of the version (same product / period, a NULL
+    style overlaps every style) is refused on add / change / submit; with one line per scope an order line
+    matches one line and the excess over it counts once, as firm (total = max(firm, forecast))."""
+    po, plm = p["po"], p["plm"]
+    style, _sr, lines = w5.released_demand(p, n=2, due=dt.date(2030, 3, 15))  # two order lines of 10
+    product = style.product
+    prog = _program(p)
+    v = programs.create_program_version(po.caller, prog.pk)
+    any_style = programs.add_forecast_line(
+        po.caller,
+        v.pk,
+        expected_version=v.row_version,
+        product_id=product.pk,
+        quantity="15",
+        period_start=dt.date(2030, 3, 1),
+        period_end=dt.date(2030, 3, 31),
+    )
+    v = _fresh(ProgramVersion, v)
+    refused(  # reviewer repro: style-specific line inside the period of an any-style line
+        lambda: programs.add_forecast_line(
+            po.caller,
+            v.pk,
+            expected_version=v.row_version,
+            product_id=product.pk,
+            style_id=style.pk,
+            quantity="1000",
+            period_start=dt.date(2030, 3, 10),
+            period_end=dt.date(2030, 3, 20),
+        ),
+        "FORECAST_LINE_OVERLAP",
+    )
+    april = programs.add_forecast_line(
+        po.caller,
+        v.pk,
+        expected_version=v.row_version,
+        product_id=product.pk,
+        style_id=style.pk,
+        quantity="5",
+        period_start=dt.date(2030, 4, 1),
+        period_end=dt.date(2030, 4, 30),
+    )
+    v = _fresh(ProgramVersion, v)
+    refused(  # moving the April line into March would overlap too
+        lambda: programs.update_forecast_line(
+            po.caller,
+            april.pk,
+            expected_version=v.row_version,
+            quantity="5",
+            period_start=dt.date(2030, 3, 31),
+        ),
+        "FORECAST_LINE_OVERLAP",
+    )
+    from platform_core.planning.models import ForecastLine
+
+    legacy = ForecastLine.objects.create(  # a line written before REV-0531 (e.g. copied from an old version)
+        program_version=v,
+        product_id=product.pk,
+        style_id=style.pk,
+        quantity=D(1),
+        uom_id=any_style.uom_id,
+        period_start=dt.date(2030, 3, 2),
+        period_end=dt.date(2030, 3, 3),
+        created_by_id=po.pk,
+        updated_by_id=po.pk,
+    )
+    refused(
+        lambda: programs.submit_program_version(po.caller, v.pk, expected_version=v.row_version),
+        "FORECAST_LINE_OVERLAP",
+    )
+    v = programs.remove_forecast_line(po.caller, legacy.pk, expected_version=v.row_version)
+    v = programs.submit_program_version(po.caller, v.pk, expected_version=v.row_version)
+    v = programs.decide_program_version(plm.caller, v.pk, approve=True, expected_version=v.row_version)
+    pv = programs.preview_consumption(po.caller, v.pk)
+    assert [(r["forecast_line_id"], r["consumed_qty"]) for r in pv["rows"]] == [
+        (str(any_style.pk), "10"),
+        (str(any_style.pk), "5"),  # the second order line takes the last 5; its other 5 are firm only
+    ]
+    programs.apply_consumption(po.caller, v.pk, preview_hash=pv["preview_hash"])
+    buckets = {b["forecast_line_id"]: b for b in programs.demand_buckets(po.caller, v.pk)}
+    march = buckets[str(any_style.pk)]
+    assert (march["forecast"], march["consumed"], march["firm"], march["remaining_forecast"]) == (
+        "15",
+        "15",
+        "20",
+        "0",
+    )
+    assert march["total_demand"] == "20"  # max(firm 20, forecast 15): the excess 5 counted once
+    assert buckets[str(april.pk)]["total_demand"] == "5"
+    total = sum((D(b["total_demand"]) for b in buckets.values()), D(0))
+    assert total == D(25)  # 20 firm + 5 April forecast; never 20 + 15 + 5
     assert len(lines) == 2
 
 

@@ -11,6 +11,10 @@ One transaction (``planning.schedule.apply``, fresh MFA):
 2. every calendar revision the run used is APPROVED now (``CALENDAR_NOT_APPROVED``, DEC-013 (a));
 3. the inputs are unchanged: the snapshot rebuilt with the run's ``as_of`` hashes to the stored hash
    (``INPUT_SNAPSHOT_STALE``, INV-05-15 - this also covers "another version was applied meanwhile");
+3b. a scenario with a demand scope (``ScenarioOrderLine`` rows) covers every order line that holds a current
+   commitment and is still released demand - otherwise the apply would silently supersede the commitments of
+   the order lines outside the scope (``APPLY_SCOPE_INCOMPLETE``, REV-0532; frozen order lines carried by the
+   snapshot count as covered). An unscoped scenario plans all released demand and is unaffected;
 4. every frozen operation of the COMMITTED version is in the run unchanged (start, end, line, resources) -
    ``FROZEN_OPERATION_MOVED`` (INV-05-04 / -17; the 05.2 DB cannot check this);
 5. the previous COMMITTED version -> SUPERSEDED, the new version (copy of the run's status, gap, hash and
@@ -52,13 +56,14 @@ from .models import (
     ResourceAllocation,
     RunApproval,
     RunState,
+    ScenarioOrderLine,
     ScenarioRun,
     ScheduleStatus,
     ScheduleVersion,
 )
 from .p5common import authorize, check_version, lock, record5
 from .refusals import R5, refuse
-from .snapshot import build_snapshot, snapshot_hash
+from .snapshot import build_snapshot, demand_rows, snapshot_hash
 
 APPLY: Final = "planning.schedule.apply"
 SV_RES: Final = "planning.schedule_version"
@@ -132,6 +137,40 @@ def _frozen_moved(snap: dict[str, Any], plan: dict[str, dict[str, Any]]) -> bool
     return False
 
 
+def uncovered_commitments(
+    scope: set[str], covered: set[str], held: set[str], in_demand: set[str]
+) -> list[str]:
+    """Pure (REV-0532): order lines with a current commitment that a scoped apply would drop. ``scope`` = the
+    scenario's order lines (empty = unscoped: all released demand is planned, nothing is dropped by scope);
+    ``covered`` = order lines of the run's snapshot (incl. frozen ones); ``held`` = order lines of current
+    commitments; ``in_demand`` = order lines still released demand."""
+    if not scope:
+        return []
+    return sorted((held & in_demand) - scope - covered)
+
+
+def _refuse_incomplete_scope(sc: CapacityScenario, snap: dict[str, Any]) -> None:
+    scope = {
+        str(x) for x in ScenarioOrderLine.objects.filter(scenario=sc).values_list("order_line_id", flat=True)
+    }
+    if not scope:
+        return
+    held = {
+        str(x)
+        for x in Commitment.objects.exclude(status=CommitmentStatus.SUPERSEDED).values_list(
+            "order_line_id", flat=True
+        )
+    }
+    covered = {str(s["order_line_id"]) for s in snap["serials"]}
+    in_demand = {str(row["order_line_id"]) for row in demand_rows()}
+    if uncovered_commitments(scope, covered, held, in_demand):
+        refuse(
+            R5.APPLY_SCOPE_INCOMPLETE,
+            field="scope",
+            detail="order lines outside the scenario scope hold commitments; plan them in the scenario",
+        )
+
+
 def apply_scenario_run(
     caller: Caller, run_id: uuid.UUID, *, expected_version: int, request_id: uuid.UUID | None = None
 ) -> ScheduleVersion:
@@ -175,6 +214,7 @@ def apply_scenario_run(
             refuse(
                 R5.INPUT_SNAPSHOT_STALE, field="input_hash", detail="inputs changed since the run was queued"
             )
+        _refuse_incomplete_scope(sc, snap)
         plan = _plan_from_run(r, snap)
         if _frozen_moved(snap, plan):
             refuse(

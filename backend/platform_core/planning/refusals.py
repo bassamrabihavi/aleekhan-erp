@@ -47,6 +47,7 @@ class R5(StrEnum):
     TIME_LIMIT_OUT_OF_RANGE = "TIME_LIMIT_OUT_OF_RANGE"  # 05.3: solver time limit (TECHNICAL DEFAULT range)
     PERIOD_OUTSIDE_PROGRAM = "PERIOD_OUTSIDE_PROGRAM"  # forecast line period inside the program period
     UNIT_MISMATCH = "UNIT_MISMATCH"  # INV-05-12 / DEC-058: pieces are never pairs
+    FORECAST_LINE_OVERLAP = "FORECAST_LINE_OVERLAP"  # 05.3 REV-0531: one forecast line per order (DEC-089)
     # --- state / conflict (409 STATE_TRANSITION_NOT_ALLOWED)
     STATE_NOT_ALLOWED = "STATE_NOT_ALLOWED"
     OPEN_VERSION_EXISTS = "OPEN_VERSION_EXISTS"  # 05.3: one DRAFT / SUBMITTED version of a program
@@ -64,6 +65,7 @@ class R5(StrEnum):
     INPUT_SNAPSHOT_STALE = "INPUT_SNAPSHOT_STALE"  # INV-05-15: inputs changed since the run was queued
     FROZEN_OPERATION_MOVED = "FROZEN_OPERATION_MOVED"  # INV-05-04 / -17: frozen operations carried unchanged
     NO_COMMITTED_SCHEDULE = "NO_COMMITTED_SCHEDULE"  # 05.3: a repair starts from the COMMITTED version
+    APPLY_SCOPE_INCOMPLETE = "APPLY_SCOPE_INCOMPLETE"  # 05.3 REV-0532: a scoped apply never drops commitments
     TRANSFER_EFFECT_NOT_COMPUTED = "TRANSFER_EFFECT_NOT_COMPUTED"  # DEC-091 (a) / INV-05-09
     TRANSFER_MEMBER_NOT_ON_DONOR_LINE = "TRANSFER_MEMBER_NOT_ON_DONOR_LINE"  # 05.3 (05.2 gap)
     TRANSFER_MACHINE_NOT_ON_DONOR_LINE = "TRANSFER_MACHINE_NOT_ON_DONOR_LINE"  # 05.3 (05.2 gap)
@@ -100,6 +102,7 @@ _BY_CODE: dict[ErrorCode, tuple[R5, ...]] = {
         R5.TIME_LIMIT_OUT_OF_RANGE,
         R5.PERIOD_OUTSIDE_PROGRAM,
         R5.UNIT_MISMATCH,
+        R5.FORECAST_LINE_OVERLAP,
     ),
     _S: (
         R5.STATE_NOT_ALLOWED,
@@ -118,6 +121,7 @@ _BY_CODE: dict[ErrorCode, tuple[R5, ...]] = {
         R5.INPUT_SNAPSHOT_STALE,
         R5.FROZEN_OPERATION_MOVED,
         R5.NO_COMMITTED_SCHEDULE,
+        R5.APPLY_SCOPE_INCOMPLETE,
         R5.TRANSFER_EFFECT_NOT_COMPUTED,
         R5.TRANSFER_MEMBER_NOT_ON_DONOR_LINE,
         R5.TRANSFER_MACHINE_NOT_ON_DONOR_LINE,

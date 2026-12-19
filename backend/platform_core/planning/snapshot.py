@@ -172,7 +172,8 @@ def _elapsed(m: Decimal) -> int:
     return max(1, math.ceil(m))
 
 
-def _demand_rows() -> list[dict[str, Any]]:
+def demand_rows() -> list[dict[str, Any]]:
+    """Released firm demand (``planning_demand_v``) rows."""
     with connection.cursor() as cur:
         cur.execute(_DEMAND_SQL)
         cols = [c[0] for c in cur.description or ()]
@@ -227,7 +228,7 @@ class _Builder:
         sc = self.sc
         committed = ScheduleVersion.objects.filter(status=ScheduleStatus.COMMITTED).first()
         frozen, base = self._committed_plan(committed)
-        demand = {str(r["order_line_id"]): r for r in _demand_rows()}
+        demand = {str(r["order_line_id"]): r for r in demand_rows()}
         scope = {
             str(x)
             for x in ScenarioOrderLine.objects.filter(scenario=sc).values_list("order_line_id", flat=True)
