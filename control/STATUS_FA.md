@@ -8,7 +8,7 @@
 - **گام جاری:** 05.2 Database (در صف)
 - **پیشرفت:** 41/120 گام قبول‌شده
 - **آماده تست شما:** 1 مورد
-- **تصمیم P0 باز (کل پروژه):** 11
+- **تصمیم P0 باز (کل پروژه):** 15
 - **شروع پایلوت (PHASE_13):** خوش‌بینانه ۸ بهمن ۱۴۰۵ · مبنا **۲۳ بهمن ۱۴۰۵** · بدبینانه ۲۳ اسفند ۱۴۰۵
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
@@ -30,6 +30,16 @@
 | DEC-017 | P0 | جدول تبدیل واحدها فوت/متر/رول/جفت/عدد با owner | انبار + مهندسی | OPEN |
 | DEC-033 | P1 | نحوه ثبت تأمین ساخت ابزار جدا از خرید ماده | تأمین + مهندسی | PROPOSED |
 | DEC-034 | P1 | دو شیفت چرخشی قابل نگاشت به ۱۰/۱۲ نفر؛ وضعیت واقعی و زمان شیفت | تولید + HR | OPEN |
+| DEC-084 | P0 | ماتریس مجوز فاز ۵ نسخه 5.0 (نقش‌های planning_manager، maintenance_officer، line_supervisor) — N5-1 | کارفرما | OPEN |
+| DEC-085 | P0 | قانون تعهد قطعی: فقط اجرای تأییدشده COMMIT_CANDIDATE/REPAIR با وضعیت OPTIMAL یا FEASIBLE و بدون داده نامصوب — N5-2 | کارفرما | OPEN |
+| DEC-086 | P0 | فهرست نفرات برنامه‌ریزی (roster) پیش از ماژول منابع انسانی با حداقل داده شخصی — N5-3 | کارفرما | OPEN |
+| DEC-087 | P1 | ثبت ماشین‌ها و توقف/خرابی توسط مسئول نت (بخش فاز ۵ صفحه ۵۱) — N5-4 | کارفرما | OPEN |
+| DEC-088 | P1 | قواعد حل‌کننده: هدف ترتیبی، حد زمان، افق انجماد با پارامترهای مصوب مالک — N5-5 | کارفرما | OPEN |
+| DEC-089 | P0 | مصرف پیش‌بینی توسط سفارش: همان نسخه برنامه، همان دوره، همان محصول — N5-6 | کارفرما | OPEN |
+| DEC-090 | P1 | دوره‌های برنامه (فصل/ماه/هفته با تاریخ شروع و پایان صریح) و تأیید برنامه — N5-7 | کارفرما | OPEN |
+| DEC-091 | P1 | تأیید انتقال منابع بین خطوط توسط مدیر برنامه‌ریزی (غیر از پیشنهاددهنده، با MFA) — N5-8 | کارفرما | OPEN |
+| DEC-092 | P2 | تقسیم سریال بین خطوط موازی در فاز ۵ نیست (فاز ۷) — N5-9 | کارفرما | OPEN |
+| DEC-093 | P1 | لغو سفارش/خط آزادشده تا فاز ۷ مسدود می‌ماند — N5-10 | کارفرما | OPEN |
 
 ## گراف وابستگی فازها
 
@@ -121,18 +131,18 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-19T11:38:44+00:00` decision_added id=DEC-093 status=OPEN
+- `2026-12-19T11:38:44+00:00` decision_added id=DEC-092 status=OPEN
+- `2026-12-19T11:38:44+00:00` decision_added id=DEC-091 status=OPEN
+- `2026-12-19T11:38:44+00:00` decision_added id=DEC-090 status=OPEN
+- `2026-12-19T11:38:44+00:00` decision_added id=DEC-089 status=OPEN
+- `2026-12-19T11:38:44+00:00` decision_added id=DEC-088 status=OPEN
+- `2026-12-19T11:38:44+00:00` decision_added id=DEC-087 status=OPEN
+- `2026-12-19T11:38:44+00:00` decision_added id=DEC-086 status=OPEN
+- `2026-12-19T11:38:43+00:00` decision_added id=DEC-085 status=OPEN
+- `2026-12-19T11:38:43+00:00` decision_added id=DEC-084 status=OPEN
 - `2026-12-19T11:38:22+00:00` step phase=PHASE_05 step=05.1 state=PASS
 - `2026-12-19T11:29:27+00:00` step phase=PHASE_05 step=05.1 state=IN_REVIEW commit=00e560a
 - `2026-12-19T10:53:11+00:00` step phase=PHASE_05 step=05.1 state=IN_PROGRESS
 - `2026-12-19T10:52:50+00:00` phase_started phase=PHASE_05 by=PROVISIONAL (DEC-068 default) — card unanswered >2h, recommended start
 - `2026-12-18T09:47:19+00:00` gate phase=PHASE_04 verdict=ACCEPTED by=Bassam (employer) note=Employer accepted PHASE_04 Gate in chat 2026-12-18 09:46 UTC. Fidelity exceptions (UIP-005, UIP-008..013) NOT accepted: employer requires every page >= 95% (follow-up work). DEC-081/082 remain PROVISIONAL. Follow-ups on Aio-Prog: Gate (b) golden BOM/DXF, REV-0361, T-005 UAT.
-- `2026-12-18T02:36:51+00:00` test_ready id=T-005 phase=PHASE_04
-- `2026-12-18T02:36:45+00:00` step phase=PHASE_04 step=04.8 state=PASS note=gate candidate 56d73f8 (code = 7df109b + harness/redactor/docs)
-- `2026-12-18T02:36:45+00:00` gate_pending phase=PHASE_04
-- `2026-12-18T02:20:56+00:00` step phase=PHASE_04 step=04.8 state=IN_REVIEW commit=e3930d1
-- `2026-12-18T02:20:56+00:00` step phase=PHASE_04 step=04.8 state=IN_PROGRESS note=rework 1
-- `2026-12-18T01:29:35+00:00` step phase=PHASE_04 step=04.8 state=REWORK
-- `2026-12-18T01:08:02+00:00` step phase=PHASE_04 step=04.8 state=IN_REVIEW commit=7df109b
-- `2026-12-17T23:55:57+00:00` step phase=PHASE_04 step=04.8 state=IN_PROGRESS
-- `2026-12-17T23:55:57+00:00` step phase=PHASE_04 step=04.7 state=PASS
-- `2026-12-17T22:10:37+00:00` step phase=PHASE_04 step=04.7 state=IN_REVIEW commit=8e0afd0

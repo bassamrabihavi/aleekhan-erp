@@ -234,7 +234,7 @@ no value copied into Git.
 
 ---
 
-## 7. New proposals (register with the next free ids, from DEC-084)
+## 7. New proposals (registered 2026-12-19 as DEC-084 … DEC-093: N5-1 → DEC-084 … N5-10 → DEC-093)
 Each is written to be safe as a PROVISIONAL default under DEC-068.
 
 ### N5-1 (P0) — PHASE_05 permission matrix v5.0

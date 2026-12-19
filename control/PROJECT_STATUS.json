@@ -2722,6 +2722,146 @@
       "resolution": "Card 2026-12-17 19:41 UTC: per step only related tests + independent review; one full ci_local run on one commit before the Gate packet.",
       "decided_by": "Bassam (employer)",
       "decided_at": "2026-12-17T20:53:44+00:00"
+    },
+    {
+      "id": "DEC-084",
+      "priority": "P0",
+      "gate": "Phase-5",
+      "domain": "Security",
+      "issue": "ماتریس مجوز فاز ۵ نسخه 5.0 (نقش‌های planning_manager، maintenance_officer، line_supervisor) — N5-1",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-085",
+      "priority": "P0",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "قانون تعهد قطعی: فقط اجرای تأییدشده COMMIT_CANDIDATE/REPAIR با وضعیت OPTIMAL یا FEASIBLE و بدون داده نامصوب — N5-2",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-086",
+      "priority": "P0",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "فهرست نفرات برنامه‌ریزی (roster) پیش از ماژول منابع انسانی با حداقل داده شخصی — N5-3",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-087",
+      "priority": "P1",
+      "gate": "Phase-5",
+      "domain": "Maintenance",
+      "issue": "ثبت ماشین‌ها و توقف/خرابی توسط مسئول نت (بخش فاز ۵ صفحه ۵۱) — N5-4",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-088",
+      "priority": "P1",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "قواعد حل‌کننده: هدف ترتیبی، حد زمان، افق انجماد با پارامترهای مصوب مالک — N5-5",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-089",
+      "priority": "P0",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "مصرف پیش‌بینی توسط سفارش: همان نسخه برنامه، همان دوره، همان محصول — N5-6",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-090",
+      "priority": "P1",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "دوره‌های برنامه (فصل/ماه/هفته با تاریخ شروع و پایان صریح) و تأیید برنامه — N5-7",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-091",
+      "priority": "P1",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "تأیید انتقال منابع بین خطوط توسط مدیر برنامه‌ریزی (غیر از پیشنهاددهنده، با MFA) — N5-8",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-092",
+      "priority": "P2",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "تقسیم سریال بین خطوط موازی در فاز ۵ نیست (فاز ۷) — N5-9",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-093",
+      "priority": "P1",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "لغو سفارش/خط آزادشده تا فاز ۷ مسدود می‌ماند — N5-10",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
     }
   ],
   "ready_for_test": [
@@ -5202,7 +5342,67 @@
       "state": "PASS",
       "note": null,
       "commit": null
+    },
+    {
+      "at": "2026-12-19T11:38:43+00:00",
+      "kind": "decision_added",
+      "id": "DEC-084",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:43+00:00",
+      "kind": "decision_added",
+      "id": "DEC-085",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-086",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-087",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-088",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-089",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-090",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-091",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-092",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-093",
+      "status": "OPEN"
     }
   ],
-  "updated_at": "2026-12-19T11:38:22+00:00"
+  "updated_at": "2026-12-19T11:38:44+00:00"
 }
