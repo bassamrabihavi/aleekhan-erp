@@ -444,3 +444,65 @@ by a migration (DEC-003). The seed migration (04.2) is written only after the de
 Option B of N-1 (no new roles): `engineering_officer` records observations, `engineering_approver` approves and
 publishes standards — this merges approve and publish in one role, so the two-person rule of DEC-011 (a) is kept only
 by the engine (`PUBLISHER_IS_APPROVER`), and the people pool may be too small; hence A is recommended.
+
+## 13. Matrix v5.0 — PHASE_05 actions (PROPOSED 05.1)
+Status: **PROPOSED v5.0 — draft of PHASE_05 / 05.1 for the employer (proposal N5-1 in
+`docs/discovery/PHASE_05_DECISION_INPUTS.md` §7; the orchestrator assigns the DEC id).** Until it is approved no role
+holds any PHASE_05 permission (deny by default, DEC-047): every PHASE_05 page answers 403. Conventions as in §1, §7,
+§9, §12: `MFA` = fresh MFA step-up (DEC-051 window), `BA` = business approval (owner column follows DEC-056), `SoD` =
+maker ≠ checker enforced by the engine (DEC-032; `TC/06` "publishing a commitment-producing scenario needs two
+separate roles or four-eyes"). Operations and permissions: `docs/api/openapi-draft.yaml` 0.13.0-draft (planned,
+`x-aleekhan-step: '05.4'`); the MFA set is pinned by `test_api_contract_planned_phase05.py`. The seed migration is
+written only after the decision and is reversible; no user is assigned by a migration (DEC-003).
+
+New BUSINESS roles proposed:
+| Code | Meaning | Typical holder (employer decides) |
+|---|---|---|
+| `planning_manager` (PLM) | approves program versions, scenario runs, resource transfers, planning estimates and FastTrack; never his own (SoD) | head of planning |
+| `maintenance_officer` (MNT) | registers machines, proposes parallel slots, records / releases downtime (page 51, PHASE_05 part; N5-4) | maintenance (نت) staff — or the production manager explicitly, if no such unit exists |
+| `line_supervisor` (LSUP) | scope LINE (record scope of PHASE_01 `Scope.kind = LINE`): reads own line's plan and roster, creates WHAT_IF scenarios and proposes transfers / planned absences for own line, reports breakdowns; approves nothing | line supervisors |
+Re-used roles: `planning_officer` (PO) prepares programs, scenarios, runs and applies an APPROVED run; `production_manager`
+(PM, matrix v4.0) owns calendars, roster and skills in the interim (until HR, PHASE_10) and approves calendars, skills and
+machine slots; `commercial_manager` (CM) reads commitments and may request FastTrack; `management_viewer` (MGT) and
+`owner_admin` (OA) read; `it_ops` (IT) keeps only the PHASE_01 job controls (page 36: `capacity_solve` health and safe
+cancel) and holds no PHASE_05 permission.
+
+| Permission (`x-aleekhan-permission`) | Flags | OA | MGT | PO | PLM | PM | MNT | LSUP | CM | Note |
+|---|---|---|---|---|---|---|---|---|---|---|
+| planning.program.read | | ● | ● | ● | ● | ● | — | — | ● | programs, forecast lines, aggregate demand, gross material requirement |
+| planning.program.manage | | — | — | ● | ● | — | — | — | — | maker: programs, versions, forecast lines, consumption apply (PENDING N5-6) |
+| planning.program.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | approve / reject versions; approve PENDING (N5-7) |
+| planning.demand.read | | ● | ● | ● | ● | ● | — | ● | ● | firm demand read model; LSUP scope LINE |
+| planning.capacity.read | | ● | ● | ● | ● | ● | ● | ● | — | available minutes, screening; LSUP scope LINE |
+| planning.scenario.read | | ● | ● | ● | ● | ● | — | ● | — | scenarios, runs, allocations, violations, impact; LSUP only own line's scenarios |
+| planning.scenario.manage | | — | — | ● | ● | — | — | ● | — | create / update scenarios, transfers, estimates, start / cancel runs, repair; LSUP: own WHAT_IF scenarios and transfers from own line only |
+| planning.scenario.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | approve / reject a run; approver ≠ scenario creator |
+| planning.schedule.read | | ● | ● | ● | ● | ● | ● | ● | ● | committed schedule, commitments, FastTrack list, control tower; names of roster entries filtered by scope (C-197) |
+| planning.schedule.apply | MFA | — | — | ● | ● | — | — | — | — | apply an APPROVED committable run; BLOCKED (DEC-013) + PENDING (N5-2); not a BA flag: the approval already happened in `planning.scenario.approve` |
+| planning.transfer.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | PENDING (N5-8); donor supervisor notified |
+| planning.estimate.approve | MFA, BA, SoD | — | — | — | ● | — | — | — | — | scenario-only estimates (WHAT_IF_UNVERIFIED) |
+| planning.fasttrack.request | | — | — | ● | ● | — | — | — | ● | request / withdraw; CM request is a proposal (question to the employer) |
+| planning.fasttrack.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | BLOCKED (DEC-014) |
+| resource.line.read | | ● | ● | ● | ● | ● | ● | ● | — | |
+| resource.line.manage | | — | — | — | ● | ● | — | — | — | line instances (no capacity figure) |
+| resource.calendar.read | | ● | ● | ● | ● | ● | ● | ● | — | |
+| resource.calendar.manage | | — | — | — | ● | ● | — | — | — | calendar drafts (interim owner Production; HR in PHASE_10) |
+| resource.calendar.approve | MFA, BA, SoD | ● | — | — | — | ● | — | — | — | BLOCKED (DEC-013, DEC-034); approver ≠ maker — with one production manager, the planning manager drafts and the production manager approves |
+| resource.workforce.read | | ● | — | ● | ● | ● | — | ● | — | roster and shift assignments; LSUP scope LINE; MGT sees counts only (control tower) |
+| resource.workforce.manage | | — | — | — | ● | ● | — | — | — | roster entries (PENDING N5-3), skill proposals, shift assignments |
+| resource.skill.approve | MFA, BA, SoD | ● | — | — | — | ● | — | — | — | approve / reject / revoke skill validities (PENDING N5-3); approver ≠ proposer |
+| resource.absence.read | | — | — | ● | ● | ● | — | ● | — | S3: kind and interval only; LSUP scope LINE; owner not included (admin ≠ HR, `TC/06`) |
+| resource.absence.manage | | — | — | — | — | ● | — | ● | — | record / cancel planned absences (PENDING N5-3) |
+| maintenance.machine.read | | ● | ● | ● | ● | ● | ● | ● | — | machines, downtime, machine calendar |
+| maintenance.machine.manage | | — | — | — | — | — | ● | — | — | register (PENDING N5-4), update, retire |
+| maintenance.machine.approve | MFA, BA, SoD | ● | — | — | — | ● | — | — | — | approve parallel slots (PENDING N5-4); approver ≠ proposer |
+| maintenance.downtime.record | | — | — | — | — | ● | ● | ● | — | record / update / cancel downtime; LSUP own line's machines |
+| maintenance.downtime.release | | — | — | — | — | ● | ● | — | — | release to production with the actual recovery time |
+
+Owner column: as DEC-056 / DEC-062 / DEC-074 the owner may decide BA rows directly (never his own request); the cells
+above are a proposal — the employer confirms. The owner neither applies schedules nor reads planned absences.
+`employee`, `security_auditor`, `it_ops` and the roles not listed hold no PHASE_05 permission.
+
+Option B of N5-1 (no new roles): `planning_officer` approves runs, transfers and FastTrack — maker ≠ checker is then kept
+only between two planning officers (the engine still refuses self-approval), machines are registered by the production
+manager and supervisors have no system access to the plan; hence A is recommended.

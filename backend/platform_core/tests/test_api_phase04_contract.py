@@ -162,12 +162,13 @@ def _schema(name: str) -> dict[str, Any]:
 def test_every_phase04_operation_is_implemented_and_nothing_is_planned() -> None:
     ops = phase04_operations()
     assert len(ops) == 100
-    assert oc.planned_paths() == set()
+    # 05.1 adds PLANNED PHASE_05 paths (other tags); no PHASE_04 path may be planned.
+    assert not {path for path, _m, _op in ops} & oc.planned_paths()
     for path, _m, _op in ops:
         item = oc.spec()["paths"][path]
         assert path.startswith(PREFIXES), path
         assert "x-aleekhan-step" not in item and oc.PLANNED_MARKER not in item, path
-    assert oc.spec()["info"]["version"] == "0.12.0-draft"
+    assert oc.spec()["info"]["version"] == "0.13.0-draft"
 
 
 def test_contract_conventions_name_the_phase04_rules() -> None:

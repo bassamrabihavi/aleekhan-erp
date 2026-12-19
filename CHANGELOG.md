@@ -862,3 +862,21 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   Trace Map, Gate packet and UAT how-to (`reports/phase-04/`).
 - Step commits: 04.1 `04a77e6`, 04.2 `538826f`, 04.3 `f19f40f`, 04.4 `15c1f6a` + `4d18ecd`, speed pass `cd53bc0`,
   04.5 `664b273`, 04.6 `ba8bf83`, 04.7 `8e0afd0`, 04.8 `7df109b`.
+
+## PHASE_05 - Planning & Finite Capacity (started 2026-12-19, PROVISIONAL DEC-068 default)
+
+### 05.1 Discovery & Contract (commit SHAs added by the orchestrator)
+- Written on machine `cloud-vm` without `ALEEKHAN_PRIVATE_DIR`: no private source was read; the factory's calendar,
+  shift and staffing data were never supplied (register DEC-013 / DEC-034). Questions for the employer and the work
+  machine: `PHASE_05_DECISION_INPUTS.md` §6.
+- Discovery: `docs/discovery/PHASE_05_DISCOVERY.md` (scope per entity, C-146 … C-200, decided vs open, ownership per
+  unit, interfaces to PHASE_02 / PHASE_03 / PHASE_04, Gate trace, out of scope), `PHASE_05_DECISION_INPUTS.md`
+  (DEC-012, DEC-013, DEC-034, DEC-014, later-phase DEC-015 / 016 / 017 / 033, DEC-011 method-sheet follow-up, new
+  proposals N5-1 … N5-10, blocking table), `PHASE_05_DECISION_PACKET_DRAFT.md` (packet text for the orchestrator),
+  DATA_TABLE (INV-05-01 … INV-05-20) / STATE_TRANSITIONS §8 / MOCK_UI_BINDING §10 (pages 3, 30, 31, 32, 33, 51) /
+  RISKS R-77 … R-94 / CONFLICTS pointer, PERMISSION_MATRIX_DRAFT §13 (PROPOSED v5.0), API_RUNTIME §20.
+- Contract 0.13.0-draft: 99 planned PHASE_05 operations on 76 paths (tags planning-program / planning-capacity /
+  planning-schedule / resources / maintenance, step 05.4), additive only; `CONTRACT_VERSION` bumped; new contract test
+  `test_api_contract_planned_phase05.py`; `test_api_phase04_contract.py` now asserts that no PHASE_04 path is planned
+  (instead of "nothing is planned"); version assertions of the PHASE_03 / PHASE_04 contract tests updated. No
+  migration, no engine code.

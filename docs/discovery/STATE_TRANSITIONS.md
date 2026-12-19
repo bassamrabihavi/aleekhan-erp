@@ -705,3 +705,106 @@ released package").
   keeps its revision; standards then need revalidation).
 - Who may cancel a study after observations exist (assumed: owner, observations kept).
 - Whether a SUPERSEDED production sheet must be recalled physically from the floor (PHASE_07).
+
+## 8. PHASE_05 machines (05.1, PROPOSED — engine in 05.3)
+
+Sources: `29_36…/DESIGN_CONTRACT.json` P30–P32 `state_transitions` (DRAFT), `time_capacity_v1/03_CAPACITY_AND_SWU_FA.md`,
+`04_DOMAIN_MODEL_API_EVENTS_FA.md` "رفتار خطا", `06_SECURITY_PRIVACY_FA.md`, `07_TEST_ACCEPTANCE_FA.md` TC08–TC14, §4.7
+(job run), `DATA_TABLE.md` PHASE_05 additions, conflicts C-146 … C-200 (`PHASE_05_DISCOVERY.md` §3).
+Rules for every machine (same as §5–§7): one transaction with audit + outbox; actions need `Idempotency-Key` +
+`If-Match`; a transition not listed is 409 `STATE_TRANSITION_NOT_ALLOWED`; a guard whose rule is not approved is 409
+`RULE_NOT_APPROVED` with its `decision_id` (**BLOCKED (DEC-xxx)**; for new proposals **BLOCKED (N5-x)** until the
+orchestrator registers the decision); maker ≠ checker (`SELF_APPROVAL_FORBIDDEN`). Permission ids are the proposals of
+`openapi-draft.yaml` 0.13.0-draft (PERMISSION_MATRIX_DRAFT §13, N5-1); no role holds them before the matrix decision.
+Event names are proposals for `docs/integration/EVENT_CATALOGUE.md` (05.6); the handoff names `ShiftAssignmentPublished`,
+`MachineUnavailable`, `ScenarioCalculated`, `ScenarioApproved`, `ScheduleReleased` (`TC/04`).
+
+### 8.1 ProgramVersion (page 30) — C-148
+| From | Action (operation) | To | Guard | Event |
+|---|---|---|---|---|
+| — | `createProgramVersion` | DRAFT | program exists; optional copy of a previous version (lines copied, lineage kept) | `ProgramVersionCreated` |
+| DRAFT | forecast line edits (`createForecastLine`, `updateForecastLine`, `removeForecastLine`) | DRAFT | line period inside the program period; unit PIECE / PAIR of the product type | — |
+| DRAFT | `submitProgramVersion` | SUBMITTED | at least one line | `ProgramVersionSubmitted` |
+| SUBMITTED | `approveProgramVersion` | APPROVED | approver ≠ maker; fresh MFA; previous APPROVED → SUPERSEDED in the same transaction; **BLOCKED (N5-7)** | `ProgramVersionApproved` |
+| SUBMITTED | `rejectProgramVersion` | REJECTED | reason | `ProgramVersionRejected` |
+| APPROVED | newer version approved / period ended (system) | SUPERSEDED / CLOSED | automatic | — |
+
+Forecast consumption (`applyForecastConsumption`, **BLOCKED (N5-6)**) is a ledger on an APPROVED version: preview →
+apply with the same `preview_hash` (else `CONSUMPTION_PREVIEW_STALE`); "partially consumed" is derived, not a state.
+
+### 8.2 CalendarRevision (resources) — DEC-013, DEC-034
+| From | Action | To | Guard | Event |
+|---|---|---|---|---|
+| — | `createCalendarRevision` | DRAFT | optional copy of a revision | — |
+| DRAFT | `updateCalendarRevision` | DRAFT | shifts of a day do not overlap; breaks inside their shift; valid zone | — |
+| DRAFT | `submitCalendarRevision` | SUBMITTED | at least one shift and one week day | `CalendarRevisionSubmitted` |
+| SUBMITTED | `approveCalendarRevision` | APPROVED | approver ≠ maker; fresh MFA; overlapping APPROVED revision of the same calendar → `valid_to` closed / SUPERSEDED; **BLOCKED (DEC-013, DEC-034)** | `CalendarRevisionApproved` (→ Planning: repair suggested for affected committed operations) |
+| SUBMITTED | `rejectCalendarRevision` | REJECTED | reason | — |
+
+### 8.3 Machine, Downtime, SkillValidity, roster
+| Machine | Transitions | Guards |
+|---|---|---|
+| Machine | — → IN_SERVICE (`registerMachine`, **BLOCKED (N5-4)**); IN_SERVICE ↔ DOWN (derived from an OPEN downtime covering now); → RETIRED (`retireMachine`) | slots used only when `slots_approved` (`approveMachineSlots`, approver ≠ proposer, MFA, **BLOCKED (N5-4)**); RETIRED refused while a committed future allocation uses it |
+| Downtime | — → OPEN (`recordDowntime`) → RELEASED (`releaseMachineToProduction`, actual recovery ≥ start) / CANCELLED (`cancelDowntime`, reason) | every change emits `MachineUnavailable` / `MachineReleasedToProduction`; Planning marks affected committed operations "repair suggested" — never moves them itself (C-195) |
+| SkillValidity | — → PROPOSED (`proposeMemberSkill`, **BLOCKED (N5-3)**) → APPROVED (`approveMemberSkill`, ≠ proposer, MFA, **BLOCKED (N5-3)**) / REJECTED; APPROVED → REVOKED (`revokeMemberSkill`) / EXPIRED (system at `valid_to`) | only APPROVED and unexpired validities count (TC10) |
+| WorkforceMember / ShiftAssignment / PlannedAbsence | member ACTIVE ↔ INACTIVE; assignment ACTIVE → ENDED (`endShiftAssignment`); absence RECORDED → CANCELLED | create **BLOCKED (N5-3)**; one ACTIVE assignment per member at a time |
+
+### 8.4 CapacityScenario (pages 31 / 32) — C-147
+| From | Action | To | Guard | Event |
+|---|---|---|---|---|
+| — | `createCapacityScenario` | DRAFT | kind WHAT_IF / WHAT_IF_UNVERIFIED / COMMIT_CANDIDATE (REPAIR only via `startScheduleRepair`); horizon non-empty | `CapacityScenarioCreated` |
+| DRAFT | `updateCapacityScenario`, transfers (`proposeResourceTransfer`, `removeResourceTransfer`), estimates (`createPlanningEstimate`, WHAT_IF_UNVERIFIED only) | DRAFT | kind immutable; edits never touch a finished run (runs solve their snapshot) | — |
+| DRAFT | `updateCapacityScenario(status=ARCHIVED)` | ARCHIVED | no active run | — |
+| COMMITTED schedule | `startScheduleRepair` (trigger DOWNTIME / ABSENCE / CALENDAR_CHANGE / MANUAL) | new REPAIR scenario DRAFT | If-Match on the schedule version; base = current COMMITTED version | `ScheduleRepairStarted` |
+
+### 8.5 ScenarioRun (solver job; extends §4.7 job run) — Gate (b), (d), (e)
+| From | Action / trigger | To | Guard | Event |
+|---|---|---|---|---|
+| — | `startScenarioRun` | QUEUED | scenario DRAFT; no active run (`RUN_ALREADY_ACTIVE`); input snapshot + hash stored; PHASE_01 job run `capacity_solve` enqueued with the same idempotent task key; time limit from the rule set (TECHNICAL DEFAULT until N5-5) | `ScenarioRunQueued` |
+| QUEUED | `cancelScenarioRun` / `requestJobCancel` | CANCELLED | reason; at once | `ScenarioRunCancelled` |
+| QUEUED | worker picks it | RUNNING | — | — |
+| RUNNING | `cancelScenarioRun` / `requestJobCancel` | CANCEL_REQUESTED | reason | — |
+| CANCEL_REQUESTED | solver callback sees the flag and stops | CANCELLED | partial solution discarded (no allocation kept as a plan), `stop_reason = CANCELLED` | `ScenarioRunCancelled` |
+| RUNNING | solver ends: proven optimum | SUCCEEDED | `solver_status = OPTIMAL`, `stop_reason = COMPLETED`; independent overlap check passes (else FAILED `RESOURCE_DOUBLE_BOOKED`, a defect) | `ScenarioCalculated` |
+| RUNNING | time limit reached with a solution | SUCCEEDED | `solver_status = FEASIBLE`, `stop_reason = TIME_LIMIT`, `relative_gap` stored; **never OPTIMAL** (TC14) | `ScenarioCalculated` |
+| RUNNING | time limit without a solution / infeasible model | SUCCEEDED | `solver_status = UNKNOWN` / `INFEASIBLE`; violations list why (constraint, owner); no allocation | `ScenarioCalculated` |
+| RUNNING | worker error / lease expired | FAILED | `error_code` (`RUN_STALE`, `MODEL_INVALID`, …), no exception text | `ScenarioRunFailed` |
+| SUCCEEDED (approval NONE) | `approveScenarioRun` | approval APPROVED | approver ≠ scenario creator; fresh MFA; status OPTIMAL / FEASIBLE; listed warnings acknowledged | `ScenarioApproved` |
+| SUCCEEDED (approval NONE) | `rejectScenarioRun` | approval REJECTED | reason | — |
+| SUCCEEDED + APPROVED | `applyScenarioRun` | APPLIED (new ScheduleVersion COMMITTED, previous SUPERSEDED, commitments versioned) | kind COMMIT_CANDIDATE / REPAIR (`SCENARIO_NOT_COMMITTABLE`); inputs unchanged (`INPUT_SNAPSHOT_STALE`); approved calendars, published standards, released packages, approved skills / slots, approved rule set, no estimate (`firm_commit_blockers` empty); frozen operations unchanged; fresh MFA; **BLOCKED (DEC-013)**, **BLOCKED (N5-2)** | `ScheduleReleased`, `CommitmentChanged` (per serial) |
+
+A retry is a new run (new id). A FAILED, CANCELLED, REJECTED or WHAT_IF run never becomes a schedule.
+
+### 8.6 ScheduleVersion and Commitment
+| Machine | Transitions | Guards |
+|---|---|---|
+| ScheduleVersion | — → COMMITTED (only by `applyScenarioRun`) → SUPERSEDED (next apply) | one COMMITTED; immutable otherwise |
+| Commitment | — → version n (FIRM or TENTATIVE) by apply; status ON_TRACK ↔ AT_RISK ↔ LATE (system, from the committed plan vs today; actual progress PHASE_07) → SUPERSEDED (next version) | FIRM only under INV-05-07; `unverified_constraints` always listed; a customer due-date change stays a PHASE_02 change request (C-183) |
+
+### 8.7 ResourceTransfer (page 32) — Gate (c), PLAN-03
+| From | Action | To | Guard | Event |
+|---|---|---|---|---|
+| — | `proposeResourceTransfer` | PROPOSED | from ≠ to; moved members assigned to the donor line, machines homed there, in the period; reason | — |
+| PROPOSED | a run of the scenario finishes | PROPOSED (effects filled) | donor / receiver / net effect computed from that run | — |
+| PROPOSED | `approveResourceTransfer` | APPROVED | effects present (`TRANSFER_EFFECT_NOT_COMPUTED`); approver ≠ proposer; fresh MFA; donor supervisor notified (N5-8); **BLOCKED (N5-8)** | `ResourceTransferApproved` |
+| PROPOSED | `rejectResourceTransfer` / `removeResourceTransfer` | REJECTED / REMOVED | reason | — |
+
+An APPROVED transfer changes only its scenario; it becomes real through `applyScenarioRun`.
+
+### 8.8 FastTrackRequest (pages 3 / 31) — DEC-014, PLAN-04
+| From | Action | To | Guard | Event |
+|---|---|---|---|---|
+| — | `createFastTrackRequest` | REQUESTED | serial released; no other open request; reason | `FastTrackRequested` |
+| REQUESTED | `approveFastTrackRequest` | APPROVED | impact run (WHAT_IF with the request) finished; approver ≠ requester; fresh MFA; **BLOCKED (DEC-014)** (`FASTTRACK_RULE_NOT_APPROVED` while the rule-set values are missing) | `FastTrackApproved` |
+| REQUESTED | `rejectFastTrackRequest` / `withdrawFastTrackRequest` | REJECTED / WITHDRAWN | reason | — |
+| APPROVED | `valid_until` passed / serial finished (system) | EXPIRED | — | — |
+
+### 8.9 Not specified — ask the owner, do not assume
+- Whether an APPROVED run may be applied by the approver himself (assumed: yes; four-eyes is creator ≠ approver).
+- How long an APPROVED, not applied run stays valid (assumed: until its inputs change — hash check).
+- Whether a planner may cancel another planner's run (assumed: yes with `planning.scenario.manage` and a reason; IT via
+  page 36).
+- Whether AT_RISK is computed from slack against the committed date (needs a threshold — no default; until decided only
+  LATE (committed date passed / scenario date later) is shown).
+- Whether a REPAIR run may be applied without a new approval when it only moves operations later than the freeze zone
+  (assumed: no — every apply needs an approved run).

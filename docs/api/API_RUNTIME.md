@@ -514,3 +514,29 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   Idempotency-Key / If-Match per write, unknown record 400/404, role x operation HTTP grid incl.
   `time_study_observer` and `production_manager`), `test_api_phase04_flows.py` (DB-backed flows per page),
   `test_api_phase03_flows.py` (release through the 03.4 endpoint); successor of `test_api_contract_planned_phase04.py`.
+
+## 20. PHASE_05 / 05.1 (contract 0.13.0-draft, planned only)
+- 99 PLANNED operations on 76 paths (tags `planning-program` 19, `planning-capacity` 24, `planning-schedule` 13,
+  `resources` 30, `maintenance` 13; `x-aleekhan-step: '05.4'`); none is routed (route parity covers implemented paths
+  only; `test_api_contract_planned_phase05.py` pins the rules for 05.4). Prefixes `/planning/`, `/resources/`,
+  `/maintenance/`. Permission ids are proposals (PERMISSION_MATRIX_DRAFT §13, v5.0, N5-1): no role holds them before the
+  PHASE_05 matrix decision.
+- Blocked → 409 `RULE_NOT_APPROVED` with `decision_id`: `approveCalendarRevision` (DEC-013, DEC-034), `applyScenarioRun`
+  (DEC-013), `approveFastTrackRequest` (DEC-014). Waiting for a NEW proposal (`x-aleekhan-pending-proposal`, also 409
+  until the orchestrator registers and the employer decides it): `applyScenarioRun` (N5-2), `createWorkforceMember`,
+  `proposeMemberSkill`, `approveMemberSkill`, `recordPlannedAbsence` (N5-3), `registerMachine`, `approveMachineSlots`
+  (N5-4), `applyForecastConsumption` (N5-6), `approveProgramVersion` (N5-7), `approveResourceTransfer` (N5-8).
+- Solver: `startScenarioRun` answers **202** with a `ScenarioRun` (input snapshot + hash, PHASE_01 job run
+  `capacity_solve`); `cancelScenarioRun` is the safe cancel (QUEUED → CANCELLED, RUNNING → CANCEL_REQUESTED → CANCELLED
+  at the next solver callback); `SolverStatus` keeps OPTIMAL / FEASIBLE / INFEASIBLE / UNKNOWN / MODEL_INVALID apart and
+  a time limit is never reported as OPTIMAL (`stop_reason`, `relative_gap`). Only `applyScenarioRun` creates a
+  `ScheduleVersion` and commitments; WHAT_IF / WHAT_IF_UNVERIFIED runs are never applicable.
+- Side-effect free POSTs (no Idempotency-Key, no write, no outbox): `previewForecastConsumption`, `screenCapacity`.
+  Removal is an explicit audited action (`POST .../remove`, `.../cancel`, `.../retire`); there is no DELETE.
+- Minutes are `DecimalText` with the unit in the field name (`person_min`, `machine_min`, `available_minutes`), never
+  summed into one figure; `null` = unknown (no approved calendar / no published standard), never 0. No SWU field (DEC-012),
+  no cost / price / salary / HR field (contract test). Calendar content is local wall time + `Asia/Tehran`; instants UTC.
+- Refusal reasons proposed for 05.3 are listed in `x-aleekhan-conventions.planned_phase05.refusal_reasons` under
+  existing top-level codes; `ErrorCode` and `planned_error_codes` are unchanged. `CONTRACT_VERSION` = `0.13.0-draft`
+  (`GET /version`); no implemented operation changed (`getChangeRequestImpact` gets its capacity section in 05.4,
+  additively).

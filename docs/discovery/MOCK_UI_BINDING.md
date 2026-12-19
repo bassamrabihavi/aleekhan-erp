@@ -567,3 +567,142 @@ for the employer's look-and-feel confirmation in 04.5; no new visual design is i
 | 13_20 `GET /engineering/boms`, `/boms/:id`, `POST /boms/draft`, `/boms/validate` | `listBomRevisions`, `getBomRevision`, `createBomRevision`, `validateBomRevision` |
 | 13_20 `GET /engineering/opc`, `/opc/:id`, `POST /opc/draft`, `/opc/validate` | `listOpcRevisions`, `getOpcRevision`, `createOpcRevision`, `validateOpcGraph` |
 | 13_20 error `BOM_MATERIAL_CODE_NAME_CONFLICT`, `OPC_DEPENDENCY_CYCLE` | refusal reasons under `STATE_TRANSITION_NOT_ALLOWED` (`planned_phase04.refusal_reasons`) |
+
+## 10. PHASE_05 binding sheets (05.1, DRAFT — reviewed with the page owners before 05.5)
+
+Contract: `docs/api/openapi-draft.yaml` **0.13.0-draft**. Every PHASE_05 operation is `x-aleekhan-status: planned`,
+`x-aleekhan-step: '05.4'`; none is routed yet. Permissions are proposals (`planning.*`, `resource.*`,
+`maintenance.*`) waiting for the PHASE_05 permission matrix v5.0 (PERMISSION_MATRIX_DRAFT §13, proposal N5-1; until then
+every page is 403 for everyone). **No mockup of this phase is signed off** (`docs/ui/MOCKUP_SIGNOFF.md` has no row for
+pages 3, 30, 31, 32, 51): page 3 = `03_planning/planning_control_tower.html` (+ `planning_*.png`), pages 30–33 =
+`29_36_commercial_planning_admin/index.html?page=30…33` (`previews/`), page 51 = `45_52_ai_security_pilot/index.html?page=51`.
+The orchestrator asks the employer for a sign-off of each page (with the REJECTED rows below) before 05.5; the fidelity
+target is ≥ 95 % on every page and width (employer 2026-12-18; DEC-061; G-1 on every page).
+
+Legend as in §6–§9: **BOUND**, **BLOCKED (DEC)**, **PENDING (N5-x)** (same rendering as BLOCKED, naming the proposal),
+**LATER (PHASE_xx)**, **REJECTED**. Every page: loading / empty / error (+ retry) / stale (`as_of`, input age) /
+forbidden (403/404) / offline states, RTL, screenshots 1440/1180/768/390, role allow/deny tests. Times are shown in
+Jalali + Asia/Tehran; minutes are labelled «نفر-دقیقه» / «ماشین-دقیقه» and never summed together; `null` renders
+«نامشخص — تقویم/زمان تأییدشده ندارد», never 0. **No SWU figure** is shown while DEC-012 is open (cards show minutes,
+C-151). Every scenario screen shows its kind badge (WHAT_IF «سناریو — تعهد نمی‌سازد», WHAT_IF_UNVERIFIED «بدون زمان
+تأییدشده — فقط مقایسه», COMMIT_CANDIDATE, REPAIR) and its solver status with the gap («قابل‌اجرا، بهینگی اثبات نشده —
+فاصله …٪»), never «بهینه» after a time limit (TC14). Every commitment date carries the `unverified_constraints` chips
+(«مواد/کیفیت/پیشرفت هنوز بررسی نشده»).
+
+### 10.0 Shared elements (all PHASE_05 pages)
+| Element | Binding |
+|---|---|
+| «داده نمایشی» badge, sample dates (۱۴۰۵/۰۸/۰۸), «آخرین محاسبه نمایشی ۱۱:۴۵», «نمای آزمایشی» | REJECTED (prototype labels); environment banner of rule 6 + real `as_of` |
+| Scenario / horizon bar («روزانه / هفتگی / ماهانه», date) | query parameters `from` / `to` of the read models | 
+| Filters customer / line / status | `listDemands`, `listLineInstances`, commitment `status` filter; customer from PHASE_02 (`identity.customer.read`) |
+| Decision inbox items (FastTrack, transfers, scenario approvals, calendar / skill approvals) | `getPlanningControlTower.decisions_pending` + PHASE_01 tasks / approvals with the record as context |
+| Solver job state | `getScenarioRun` (+ page 36 job type `capacity_solve`, PHASE_01) |
+
+### 10.1 Page 3 — اتاق کنترل برنامه‌ریزی (owner: برنامه‌ریزی) — target: `planning_control_tower.html`
+| Element (mockup region) | Binding | Status |
+|---|---|---|
+| Header actions «ویرایش چیدمان» | layout editing | LATER (PHASE_11, C-33) |
+| «اجرای سناریو» | navigate to page 32 (`createCapacityScenario` / `startScenarioRun`) | BOUND |
+| «بازبرنامه‌ریزی» | `startScheduleRepair` on the committed version (MANUAL trigger, reason) | BOUND |
+| KPI «سریال‌های فعال 351» | `getPlanningControlTower.active_serial_count` | BOUND (real count; mockup value rejected) |
+| KPI «بار برنامه امروز 164 SWU / ظرفیت قابل استفاده ۱۸۰ SWU» | `line_load[]` person-min demand / available (labelled minutes) | BOUND as minutes; SWU BLOCKED (DEC-012) |
+| KPI «تحقق برنامه امروز 78٪ ▲۶٪» | actual vs plan | LATER (PHASE_07: no execution events) |
+| KPI «تعهدهای در خطر 8 / ۳ مورد بحرانی» | `commitment_counts.at_risk` / `late` | BOUND (AT_RISK threshold open, STATE_TRANSITIONS §8.9 — until decided only LATE) |
+| KPI «کسری‌های بحرانی 4» | material shortages | LATER (PHASE_06, C-190) |
+| Gantt «برنامه زمان‌بندی خطوط و ایستگاه‌ها» (rows serial / line, bars plan) | `getOperationSchedule` (committed version) | BOUND |
+| Gantt legend «اجرای واقعی», «انحراف» | actual bars | LATER (PHASE_07, C-191) |
+| Gantt legend «مسدود به علت کسری» | `blocked_reason_codes` (tool / calendar / standard reasons in PHASE_05; material LATER) | BOUND (PHASE_05 reasons) |
+| «بار و ظرفیت خطوط — تقاضا ÷ ظرفیت قابل تخصیص» (bars per line) | `line_load[]` demand / available person-min (and machine-min) | BOUND; line names from `resource_line` (no mockup names, C-153) |
+| «گلوگاه‌ها و محدودیت‌ها» (CNC-02 breakdown, hardware shortage, skilled workforce overload) | `bottlenecks[]` + open downtimes (`listDowntimes`) | BOUND (machines / skills); shortage row LATER (PHASE_06) |
+| «سریال‌های در معرض خطر» table (serial, customer, product / style, stage, commitment, forecast, risk) | `listCommitments?status=…` + `listDemands`; «مرحله» (stage) = next scheduled operation (actual stage LATER) | BOUND (stage = planned) |
+| «تصمیم‌های لازم» (FastTrack 2451, hardware decision, operator move) | `decisions_pending[]` → FastTrack / transfer screens; material decision LATER | BOUND / LATER |
+| «وضعیت تعهدها» (28 / 20 / 5 / 3) | `commitment_counts` | BOUND |
+| Mobile bottom nav (خانه، برنامه‌ریزی، هشدارها، کارها) | shell navigation (PHASE_01) | BOUND |
+
+### 10.2 Page 30 — برنامه سفارش فصل/ماه/هفته (owner: برنامه‌ریزی)
+| Element | Binding | Status |
+|---|---|---|
+| Program selector (season / month / week) | `listPlanningPrograms`, `getPlanningProgram`, `listProgramVersions` | BOUND; kinds / week start PENDING (N5-7) |
+| New version / copy | `createProgramVersion` | BOUND |
+| Forecast lines (customer, product, style, forecast qty) | `listForecastLines`, `createForecastLine`, `updateForecastLine`, `removeForecastLine` | BOUND |
+| Submit / approve / reject version | `submitProgramVersion`, `approveProgramVersion`, `rejectProgramVersion` | approve PENDING (N5-7) |
+| «سفارش قطعی», «مصرف Forecast», remaining, total demand | `getAggregateDemand` rows (`firm_qty`, `forecast_consumed_qty`, `forecast_remaining_qty`, `total_demand_qty`) | BOUND (rule version shown; null rule = preview only) |
+| «پیش‌نمایش مصرف» / apply | `previewForecastConsumption`, `applyForecastConsumption` | preview BOUND; apply PENDING (N5-6) |
+| «BOM تجمیعی» / material requirement | `getProgramMaterialRequirements` (gross, unit per row) | BOUND (gross only) |
+| «موجودی آزاد مجاز», «رزرو همین برنامه», «نیاز خالص» | stock netting | LATER (PHASE_06; DEC-015 / DEC-016, C-163) |
+| «تأمین: مشاهده تقاضای خرید» permission note | supply reads the gross requirement | BOUND (read) |
+
+### 10.3 Page 31 — زمان‌بندی تفصیلی و صف عملیات (owner: برنامه‌ریزی)
+| Element | Binding | Status |
+|---|---|---|
+| Gantt of operations within the batch / serial (operation, line, start, end) | `getOperationSchedule` (committed) or `listRunAllocations` (a selected run) | BOUND |
+| «بار استاندارد» (`capacity_required_minutes`) | `person_min` / `machine_min` per allocation (separate) | BOUND (never one figure) |
+| «اولویت / Fast Track» (`priority_mode`) | `priority_mode` + `listFastTrackRequests` / `createFastTrackRequest` | BOUND; approve BLOCKED (DEC-014) |
+| «منطقه فریز» | `frozen` flag; horizon from the rule set | BOUND (flag); horizon PENDING (N5-5) |
+| «پیش‌بینی تحویل» vs committed date | `getRunImpact.commitments[]` (scenario date vs committed) | BOUND |
+| Ready / blocked markers | `blocked_reason_codes` (PHASE_05 reasons) | BOUND; material / QC LATER |
+| «سناریوی بازبرنامه‌ریزی» / «Apply» (disabled in the mockup) | `startScheduleRepair`, `approveScenarioRun`, `applyScenarioRun` | apply BLOCKED (DEC-013) + PENDING (N5-2) |
+| Supervisor «پیشنهاد منابع» | `proposeResourceTransfer` (line supervisor, own line) | BOUND (proposal; N5-1 role) |
+
+### 10.4 Page 32 — سناریوساز ظرفیت و منابع (owner: برنامه‌ریزی)
+| Element | Binding | Status |
+|---|---|---|
+| Scenario list / create (kind badge) | `listCapacityScenarios`, `createCapacityScenario`, `updateCapacityScenario` | BOUND |
+| Status chips «مصوب», «پیشنهادی», «بدون زمان معتبر», `SnapshotAt`, `DataAge` (TC/05 card) | run `rule_set_status`, demand `standard_coverage`, `queued_at`, `getRunImpact.input_age_seconds` | BOUND |
+| 4 KPIs (person-min load / available, machine-min load / available, deliverable capacity, expected delay) | `getAvailableCapacity`, `screenCapacity`, `getRunImpact` | BOUND (minutes) |
+| «خط مبدأ / خط مقصد», employees, machine, start, slider «انتقال تعداد نیرو» | `proposeResourceTransfer` (explicit members / machines, not a count slider — C-155) | BOUND (slider REJECTED: transfers name resources) |
+| «افزایش خالص SWU» (`net_swu_delta`) | `net_effect.person_min_delta` / `machine_min_delta` | BOUND as minutes; SWU BLOCKED (DEC-012) |
+| «اثر تعهد» (commitment diff before approval) | `getRunImpact.commitments[]` | BOUND |
+| Run / cancel / progress | `startScenarioRun` (202), `getScenarioRun`, `cancelScenarioRun` | BOUND |
+| Constraint table (Machine, Skill, Tool, Material, QA, Calendar; evidence) | `listRunViolations` (code, severity, owner module) | BOUND; Material / QA rows LATER (PHASE_06 / 08) |
+| «تأیید برنامه‌ریزی» (planner only) | `approveScenarioRun` (planning manager ≠ creator), `approveResourceTransfer` | BOUND; transfer approve PENDING (N5-8) |
+| «اعمال» | `applyScenarioRun` | BLOCKED (DEC-013) + PENDING (N5-2) |
+| Scenario-only estimates for operations without a standard | `listPlanningEstimates`, `createPlanningEstimate`, `approvePlanningEstimate` (WHAT_IF_UNVERIFIED only) | BOUND |
+| «Download report» with watermark and input hash | export | LATER (C-199; on-screen hash BOUND) |
+| HR «مالک مهارت/حضور» | roster / skills / absences screens (§10.7) | PENDING (N5-3) |
+
+### 10.5 Page 33 — کنترل تغییرات سفارش و مهندسی (PHASE_05 part; PHASE_02 part in §7.5)
+| Element | Binding | Status |
+|---|---|---|
+| «تحلیل اثر» capacity section | `getChangeRequestImpact` capacity section filled from the committed schedule (+ optional WHAT_IF run) — additive change in 05.4 (C-184) | BOUND (05.4) |
+| Materials / WIP / cost sections | — | LATER (PHASE_06 / 07 / 10) |
+| Cancellation after release with WIP disposition | DEC-059 C-A follow-up | PENDING (N5-10); disposition LATER (PHASE_07) |
+| Planning gate in the approval chain | PHASE_02 `decidePlanningChangeRequest` (unchanged) | BOUND (PHASE_02) |
+
+### 10.6 Page 51 — نگهداری ماشین‌ها و کالیبراسیون (PHASE_05 part; owner: نگهداری و تعمیرات, N5-4)
+| Element (45_52 `DATA_MODEL.md` §51 / `API_CONTRACT.md` §51) | Binding | Status |
+|---|---|---|
+| Machine list / detail (`machine_id`) | `listMachines`, `getMachine`, `registerMachine`, `updateMachine`, `retireMachine`, `approveMachineSlots` | register / slots PENDING (N5-4) |
+| `GetMachineCalendar` | `getMachineCalendar` | BOUND |
+| `RecordMachineDowntime` (`maintenance_type`, `reported_at`, `estimated_recovery`) | `recordDowntime`, `updateDowntime` | BOUND |
+| `ReleaseMachineToProduction` (`actual_recovery`) | `releaseMachineToProduction` | BOUND |
+| `capacity_impact` (ResourceCalendarDelta) | `getAvailableCapacity` before / after + affected committed operations (repair suggested) | BOUND |
+| `GetMaintenanceQueue`, `OpenMaintenanceOrder`, spare parts | maintenance orders | LATER (PHASE_07) |
+| `GetCalibrationAlerts`, `instrument_calibration_until` | calibration | LATER (PHASE_07 / 08, C-158) |
+
+### 10.7 Not in the catalogue (PHASE_05 screens without a mockup)
+Calendar revision editor (shifts, breaks, week pattern, rotation, exceptions), planning roster / skills / planned
+absences / shift assignments, line instances. They follow the shared layout of the signed-off pages (G-1, RTL, same
+components) and are listed for the employer's look-and-feel confirmation in 05.5; no new visual design is invented.
+
+### 10.8 Catalogue API names → 0.13.0 operations (traceability, C-149)
+| Catalogue / handoff (DRAFT) | 0.13.0 operation |
+|---|---|
+| 29_36 `GET /planning/programs` | `listPlanningPrograms` (+ `getPlanningProgram`, `listProgramVersions`) |
+| 29_36 `POST /planning/programs/{id}/versions` | `createProgramVersion` |
+| 29_36 `GET /planning/aggregate-demand` | `getAggregateDemand` (per program version) |
+| 29_36 `POST /planning/forecast-consumption/preview` | `previewForecastConsumption` (+ `applyForecastConsumption`) |
+| 29_36 `GET /planning/operation-schedule` | `getOperationSchedule` |
+| 29_36 `POST /planning/replanning/scenarios` | `startScheduleRepair` / `createCapacityScenario` |
+| 29_36 `POST /planning/scenarios/{id}/apply` | `applyScenarioRun` |
+| 29_36 `POST /planning/capacity-scenarios/compute` | `screenCapacity` (level A, synchronous) / `startScenarioRun` (finite capacity, asynchronous, C-150) |
+| 29_36 `POST /planning/capacity-scenarios` | `createCapacityScenario` |
+| 29_36 `POST /planning/capacity-scenarios/{id}/approve` | `approveScenarioRun` (+ `approveResourceTransfer`) |
+| TC/04 `GET /planning/capacity/available` | `getAvailableCapacity` |
+| TC/04 `POST /planning/capacity/scenarios/{id}/solve` | `startScenarioRun` |
+| TC/04 `GET /planning/capacity/scenarios/{id}/results` | `getScenarioRun`, `listRunAllocations`, `listRunViolations`, `getRunImpact` |
+| TC/04 `POST /planning/capacity/scenarios/{id}/approve` | `approveScenarioRun` |
+| STATE_EVENT `/planning/demands`, `/planning/scenarios` | `listDemands`, `listCapacityScenarios` |
+| 45_52 `GetMachineCalendar`, `RecordMachineDowntime`, `ReleaseMachineToProduction` | `getMachineCalendar`, `recordDowntime`, `releaseMachineToProduction` |
+| 45_52 `GetMaintenanceQueue`, `GetCalibrationAlerts`, `OpenMaintenanceOrder` | not in 0.13.0 (PHASE_07) |
+| 29_36 `GET /change/requests/{id}/impact` (page 33) | PHASE_02 `getChangeRequestImpact` (capacity section added in 05.4) |
