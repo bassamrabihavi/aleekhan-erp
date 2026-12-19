@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_05",
   "step": "05.3",
-  "commit_sha": "TBD",
+  "commit_sha": "2bee979",
   "status": "COMPLETE",
   "scope": [
     "PHASE_05 domain engine (service layer, no API views, no UI): programs / forecast consumption, calendars, capacity read model, scenarios, capacity_solve runs (OR-Tools CP-SAT), apply -> schedule version, transfers, estimates, FastTrack",
