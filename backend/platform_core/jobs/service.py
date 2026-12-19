@@ -247,6 +247,39 @@ def request_cancel(
     return run
 
 
+def cancel_for_owner(
+    ctx: RequestContext, run_id: uuid.UUID, *, reason: str, requested_by: uuid.UUID
+) -> JobRun:
+    """Safe cancel requested by the module that owns the job (05.3: ``cancelScenarioRun`` of a
+    ``capacity_solve`` job). The owner checks its own business permission first
+    (``planning.scenario.manage``);
+    this applies the same lifecycle as :func:`request_cancel` (QUEUED -> CANCELLED, RUNNING ->
+    CANCEL_REQUESTED, protected / non-cancellable types refused), audited under the caller's context. A job
+    that is already final is returned unchanged."""
+    text = reason.strip()
+    if len(text) < 3:
+        raise ValidationFailed("a reason is required", errors=[FieldError("reason", "REQUIRED")])
+    out: JobRun | None = None
+    with unit_of_work_or_nothing(ctx) as uow:
+        run = _lock(run_id)
+        out = run
+        if run.job_type.protected or not run.job_type.cancellable:
+            raise JobProtected()
+        values = {
+            "cancel_requested_by_id": requested_by,
+            "cancel_requested_at": db_now(),
+            "cancel_reason": text[:500],
+        }
+        if run.state == J.QUEUED:
+            _set(uow, run, J.CANCELLED, "cancel", reason=text, **values)
+        elif run.state == J.RUNNING:
+            _set(uow, run, J.CANCEL_REQUESTED, "cancel_request", reason=text, **values)
+        else:  # already final or already requested: nothing to change
+            raise NothingToDo()
+    assert out is not None
+    return out
+
+
 def force_kill(caller: Caller, run_id: uuid.UUID, *, reason: str) -> None:
     """Not available in PHASE_01 (SEC-02 / DEC-024, PHASE_11)."""
     raise RuleNotApproved("DEC-024", "force kill of a job is not approved")

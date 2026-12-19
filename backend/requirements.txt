@@ -20,3 +20,9 @@ msoffcrypto-tool==6.0.0
 # typing_extensions - exact versions in requirements.lock. The parser disables the font cache (monospace
 # fallback only) so text boxes are deterministic across machines.
 ezdxf==1.4.5
+# 05.3: finite-capacity solver (ADR-001 "OR-Tools only for capacity decisions"; ADR-001 D6 note of 05.3 for
+# PHASE_05). CP-SAT runs only inside the ``capacity_solve`` worker job with a time limit, a fixed seed and one
+# search worker (reproducible). ortools 9.15.6755 released 2026-01-14 (>= 14 days before the 2026-12-19 pin
+# date); transitive absl-py 2.5.1, immutabledict 4.3.1, pandas 3.1.2 (2026-11-30), protobuf 6.33.6,
+# python-dateutil 4.0.0, tzdata 2026.6 - exact versions in requirements.lock.
+ortools==9.15.6755

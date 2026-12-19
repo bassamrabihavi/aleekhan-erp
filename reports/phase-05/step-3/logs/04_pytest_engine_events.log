@@ -1,0 +1,74 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.1.1, pluggy-1.7.0 -- ~/aleekhan-erp/.venv/bin/python3.12
+hypothesis profile 'aleekhan' -> database=None, deadline=None, max_examples=200, derandomize=True
+django: version: 5.2.20, settings: aleekhan.settings_test (from ini)
+rootdir: ~/aleekhan-erp/backend
+configfile: pyproject.toml
+plugins: hypothesis-6.170.4, platformdirs-4.15.1, django-4.14.0
+collecting ... collected 59 items
+
+platform_core/tests/test_phase05_engine_services.py::test_gate_a_run_through_the_job_writes_allocations_without_any_overlap PASSED [  1%]
+platform_core/tests/test_phase05_engine_services.py::test_viewer_cannot_create_or_run_scenarios PASSED [  3%]
+platform_core/tests/test_phase05_engine_services.py::test_gate_d_what_if_is_never_approved_for_commit_nor_applied PASSED [  5%]
+platform_core/tests/test_phase05_engine_services.py::test_gate_e_apply_commits_a_version_with_tentative_commitments_only PASSED [  6%]
+platform_core/tests/test_phase05_engine_services.py::test_apply_refuses_a_run_whose_inputs_changed_or_that_is_not_approved PASSED [  8%]
+platform_core/tests/test_phase05_engine_services.py::test_repair_carries_frozen_operations_and_supersedes_the_version PASSED [ 10%]
+platform_core/tests/test_phase05_engine_services.py::test_gate_c_resource_transfer_effect_on_both_lines PASSED [ 11%]
+platform_core/tests/test_phase05_engine_services.py::test_gate_b_cancel_queued_running_and_after_the_search_keeps_nothing PASSED [ 13%]
+platform_core/tests/test_phase05_engine_services.py::test_gate_b_time_limit_never_reports_optimal_and_a_stale_lease_fails_the_run PASSED [ 15%]
+platform_core/tests/test_phase05_engine_services.py::test_unknown_time_standard_blocks_commit_candidates_and_warns_in_what_if PASSED [ 16%]
+platform_core/tests/test_phase05_engine_services.py::test_tool_and_rack_requirements_are_not_modelled_and_labelled PASSED [ 18%]
+platform_core/tests/test_phase05_engine_services.py::test_program_versions_lifecycle_and_qa30_forecast_consumption PASSED [ 20%]
+platform_core/tests/test_phase05_engine_services.py::test_calendar_revision_content_lifecycle_and_supersede PASSED [ 22%]
+platform_core/tests/test_phase05_engine_services.py::test_capacity_read_model_counts_approved_calendars_only PASSED [ 23%]
+platform_core/tests/test_phase05_engine_services.py::test_fasttrack_is_simulated_in_what_if_only_and_approval_stays_closed PASSED [ 25%]
+platform_core/tests/test_phase05_engine_services.py::test_every_phase05_catalogued_event_has_a_service_test PASSED [ 27%]
+platform_core/tests/test_integration_events.py::test_emit_refuses_events_outside_the_catalogue_contract PASSED [ 28%]
+platform_core/tests/test_integration_events.py::test_golden_flow_every_emitted_event_matches_the_catalogue_and_carries_provenance PASSED [ 30%]
+platform_core/tests/test_integration_events.py::test_consumer_accepts_n_and_upcasts_n_minus_1 PASSED [ 32%]
+platform_core/tests/test_integration_events.py::test_incompatible_payload_is_dead_lettered_at_once_with_compensation PASSED [ 33%]
+platform_core/tests/test_integration_events.py::test_unsupported_old_version_is_permanent_newer_version_waits PASSED [ 35%]
+platform_core/tests/test_integration_events.py::test_handler_sees_the_provenance_of_the_producing_code PASSED [ 37%]
+platform_core/tests/test_integration_events.py::test_a_failing_event_holds_back_later_events_of_its_aggregate_only PASSED [ 38%]
+platform_core/tests/test_integration_events.py::test_dead_letter_head_blocks_its_aggregate_until_replayed_and_health_shows_it PASSED [ 40%]
+platform_core/tests/test_integration_events.py::test_ordering_can_be_switched_off_by_policy PASSED [ 42%]
+platform_core/tests/test_integration_events.py::test_lag_and_stale_flag PASSED [ 44%]
+platform_core/tests/test_phase05_engine_races.py::test_no_lock_is_held_during_the_search PASSED [ 45%]
+platform_core/tests/test_phase05_engine_races.py::test_result_write_waits_bounded_for_a_machine_lock_and_keeps_nothing PASSED [ 47%]
+platform_core/tests/test_integration_events.py::test_concurrent_dispatchers_keep_per_aggregate_order_with_retries PASSED [ 49%]
+platform_core/tests/test_integration_events.py::test_health_endpoint_exposes_integration_freshness PASSED [ 50%]
+platform_core/tests/test_phase05_engine_pure.py::test_engine_machines_equal_the_0047_db_lifecycle_edges PASSED [ 52%]
+platform_core/tests/test_phase05_engine_pure.py::test_terminal_states_have_no_outgoing_edge PASSED [ 54%]
+platform_core/tests/test_phase05_engine_pure.py::test_refusal_catalogue_matches_golden PASSED [ 55%]
+platform_core/tests/test_phase05_engine_pure.py::test_every_reason_has_a_top_level_code_and_fasttrack_approval_is_rule_not_approved PASSED [ 57%]
+platform_core/tests/test_phase05_engine_pure.py::test_every_violation_has_an_owner_and_a_persian_message PASSED [ 59%]
+platform_core/tests/test_phase05_engine_pure.py::test_syn_shift_minus_undecided_break_in_tehran_wall_time PASSED [ 61%]
+platform_core/tests/test_phase05_engine_pure.py::test_syn_night_shift_crosses_midnight_and_its_break_falls_on_the_next_day PASSED [ 62%]
+platform_core/tests/test_phase05_engine_pure.py::test_exceptions_holiday_short_day_extra_day_and_validity PASSED [ 64%]
+platform_core/tests/test_phase05_engine_pure.py::test_crew_rotation_follows_the_cycle_from_valid_from PASSED [ 66%]
+platform_core/tests/test_phase05_engine_pure.py::test_window_algebra_merge_subtract_clip PASSED [ 67%]
+platform_core/tests/test_phase05_engine_pure.py::test_qa30_forecast_10000_order_2000_total_stays_10000 PASSED [ 69%]
+platform_core/tests/test_phase05_engine_pure.py::test_consumption_matches_period_product_unit_style_customer_and_never_exceeds_the_forecast PASSED [ 71%]
+platform_core/tests/test_phase05_engine_pure.py::test_property_consumption_never_exceeds_forecast_or_order PASSED [ 72%]
+platform_core/tests/test_phase05_engine_pure.py::test_solver_golden_syn_instance_is_optimal_reproducible_and_checked PASSED [ 74%]
+platform_core/tests/test_phase05_engine_pure.py::test_checker_finds_double_booking_wrong_window_missing_operation_and_precedence PASSED [ 76%]
+platform_core/tests/test_phase05_engine_pure.py::test_frozen_operations_keep_their_resources_busy PASSED [ 77%]
+platform_core/tests/test_phase05_engine_pure.py::test_no_candidate_means_unscheduled_never_an_invented_resource PASSED [ 79%]
+platform_core/tests/test_phase05_engine_pure.py::test_property_every_plan_has_zero_person_and_machine_overlap PASSED [ 81%]
+platform_core/tests/test_phase05_engine_pure.py::test_tc14_status_mapping_a_limit_never_reports_optimal PASSED [ 83%]
+platform_core/tests/test_phase05_engine_pure.py::test_cancel_before_and_during_the_search_stops_without_a_plan PASSED [ 84%]
+platform_core/tests/test_phase05_engine_pure.py::test_weights_dominate_and_overflow_is_model_too_large PASSED [ 86%]
+platform_core/tests/test_phase05_engine_pure.py::test_closed_complement_of_windows PASSED [ 88%]
+platform_core/tests/test_phase05_engine_pure.py::test_gate_e_unapproved_inputs_never_make_a_run_firm_eligible PASSED [ 89%]
+platform_core/tests/test_phase05_engine_pure.py::test_snapshot_hash_is_canonical PASSED [ 91%]
+platform_core/tests/test_integration_events.py::test_catalogue_equals_the_reviewed_golden PASSED [ 93%]
+platform_core/tests/test_integration_events.py::test_every_payload_schema_is_valid_json_schema_and_s1 PASSED [ 94%]
+platform_core/tests/test_integration_events.py::test_schema_migration_head_is_the_graph_leaf PASSED [ 96%]
+platform_core/tests/test_integration_events.py::test_every_literal_event_type_in_the_code_is_catalogued PASSED [ 98%]
+platform_core/tests/test_integration_events.py::test_spec_versions_and_upcasters_are_validated PASSED [100%]
+
+============================= 59 passed in 42.76s ==============================
+
+real	0m44.572s
+user	0m26.073s
+sys	0m1.779s

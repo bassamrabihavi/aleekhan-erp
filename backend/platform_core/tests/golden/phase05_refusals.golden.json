@@ -1,0 +1,157 @@
+{
+  "_note": "Golden snapshot of the PHASE_05 refusal reasons (05.3 domain engine: programs / forecast consumption, calendars, scenarios, runs, apply, transfers, estimates, FastTrack): errors[].code -> the stable top-level error code (+ the DEC-### of a RULE_NOT_APPROVED reason). Adding a reason is additive; changing or removing one is a breaking change: update planning/refusals.py, docs/engine/ERROR_CODES.md and this file in one reviewed commit.",
+  "refusals": {
+    "REQUIRED": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "INVALID": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "QUANTITY_FORMAT": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "INTERVAL_INVALID": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "HORIZON_TOO_LONG": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "OUTSIDE_HORIZON": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "TIME_LIMIT_OUT_OF_RANGE": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "PERIOD_OUTSIDE_PROGRAM": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "UNIT_MISMATCH": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "STATE_NOT_ALLOWED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "OPEN_VERSION_EXISTS": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "PROGRAM_VERSION_EMPTY": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "CONSUMPTION_PREVIEW_STALE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "CALENDAR_REVISION_EMPTY": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "CALENDAR_NOT_APPROVED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "SCENARIO_NOT_DRAFT": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "SCENARIO_NOT_COMMITTABLE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "RUN_ALREADY_ACTIVE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "RUN_NOT_FINISHED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "RUN_HAS_NO_PLAN": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "RUN_NOT_APPROVED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "WARNINGS_NOT_ACKNOWLEDGED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "INPUT_SNAPSHOT_STALE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "FROZEN_OPERATION_MOVED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "NO_COMMITTED_SCHEDULE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "TRANSFER_EFFECT_NOT_COMPUTED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "TRANSFER_MEMBER_NOT_ON_DONOR_LINE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "TRANSFER_MACHINE_NOT_ON_DONOR_LINE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "TRANSFER_EMPTY": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "ESTIMATE_SCENARIO_NOT_UNVERIFIED": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "FASTTRACK_ALREADY_OPEN": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "FASTTRACK_SERIAL_NOT_IN_DEMAND": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "FASTTRACK_IMPACT_RUN_INVALID": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "APPROVER_IS_MAKER": {
+      "code": "SELF_APPROVAL_FORBIDDEN",
+      "decision": null
+    },
+    "DECIDER_IS_PROPOSER": {
+      "code": "SELF_APPROVAL_FORBIDDEN",
+      "decision": null
+    },
+    "APPROVER_IS_SCENARIO_CREATOR": {
+      "code": "SELF_APPROVAL_FORBIDDEN",
+      "decision": null
+    },
+    "FASTTRACK_RULE_NOT_APPROVED": {
+      "code": "RULE_NOT_APPROVED",
+      "decision": "DEC-014"
+    },
+    "IDEMPOTENCY_PAYLOAD_MISMATCH": {
+      "code": "IDEMPOTENCY_KEY_REUSED",
+      "decision": null
+    }
+  }
+}

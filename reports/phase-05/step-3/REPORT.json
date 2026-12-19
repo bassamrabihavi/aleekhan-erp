@@ -1,0 +1,57 @@
+{
+  "phase": "PHASE_05",
+  "step": "05.3",
+  "commit_sha": "TBD",
+  "status": "COMPLETE",
+  "scope": [
+    "PHASE_05 domain engine (service layer, no API views, no UI): programs / forecast consumption, calendars, capacity read model, scenarios, capacity_solve runs (OR-Tools CP-SAT), apply -> schedule version, transfers, estimates, FastTrack",
+    "REV-0524 event catalogue, REV-0525 short result transaction + lock-wait test",
+    "machine cloud-vm without ALEEKHAN_PRIVATE_DIR"
+  ],
+  "changes": [
+    "backend/platform_core/planning/{refusals,p5common,machines,calendar_windows,capacity,programs,snapshot,solver,runs,apply,scenarios,fasttrack}.py (new)",
+    "backend/platform_core/resources/calendars.py (new)",
+    "backend/platform_core/jobs/service.py (cancel_for_owner)",
+    "backend/platform_core/engine/events.py (42 PHASE_05 event types)",
+    "backend/platform_core/tests/golden/event_catalogue.golden.json (additive), phase05_refusals.golden.json, phase05_solver_syn.golden.json (new)",
+    "tests: test_phase05_engine_pure.py, test_phase05_engine_services.py, test_phase05_engine_races.py, phase05_world.py (new)",
+    "backend/requirements.txt (ortools==9.15.6755), backend/requirements.lock (regenerated)",
+    "docs/engine/ERROR_CODES.md, docs/integration/EVENT_CATALOGUE.md, docs/adr/ADR-001.md (05.3 note), CHANGELOG.md"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {"command": "pip install --dry-run --no-deps -r backend/requirements.lock; import ortools cp_model", "outcome": "PASS", "log_path": "reports/phase-05/step-3/logs/00_dependency_ortools.log"},
+    {"command": "ruff check . + ruff format --check . (671 files)", "outcome": "PASS", "log_path": "reports/phase-05/step-3/logs/01_ruff.log"},
+    {"command": "mypy platform_core conftest.py aleekhan (421 files)", "outcome": "PASS", "log_path": "reports/phase-05/step-3/logs/02_mypy.log"},
+    {"command": "manage.py makemigrations --check --dry-run; manage.py check", "outcome": "PASS", "log_path": "reports/phase-05/step-3/logs/03_makemigrations_check.log"},
+    {"command": "pytest test_phase05_engine_pure (24) + test_phase05_engine_services (16) + test_phase05_engine_races (2) + test_integration_events (17): 59 passed", "outcome": "PASS", "log_path": "reports/phase-05/step-3/logs/04_pytest_engine_events.log"},
+    {"command": "pytest test_phase05_schema + test_phase05_db_races + test_phase01_params_jobs*: 64 passed", "outcome": "PASS", "log_path": "reports/phase-05/step-3/logs/05_pytest_phase05_schema_races_jobs.log"},
+    {"command": "pytest test_phase05_migrations: 3 passed", "outcome": "PASS", "log_path": "reports/phase-05/step-3/logs/06_pytest_phase05_migrations.log"},
+    {"command": "pip-audit -r backend/requirements.lock --no-deps --disable-pip --strict", "outcome": "PASS", "log_path": "reports/phase-05/step-3/logs/07_pip_audit_runtime.log"},
+    {"command": "full unit suite / API / E2E / perf / golden from private sources", "outcome": "SKIPPED", "log_path": "reports/phase-05/step-3/REPORT.md"}
+  ],
+  "security_evidence": [
+    "permission first in every use case (viewer / engineering officer refused in tests); maker != checker on program, calendar, run, transfer, estimate, FastTrack",
+    "event payloads S1 only (ids, codes, counts, hashes)",
+    "runtime dependency scan clean: reports/phase-05/step-3/logs/07_pip_audit_runtime.log"
+  ],
+  "decisions": [
+    "DEC-084..DEC-093 (a), DEC-013/014/034 (a), DEC-012 (b): PROVISIONAL (DEC-068 default) as given",
+    "DEC-088 values not approved: TECHNICAL DEFAULT rule set on every run -> no FIRM commitment (all TENTATIVE)",
+    "DEC-014: FastTrack approval RULE_NOT_APPROVED; simulation in WHAT_IF only",
+    "DEC-013: SHORT_DAY excluded with CALENDAR_SHORT_DAY_UNSPECIFIED"
+  ],
+  "risks": [
+    "elapsed-time / crew rule assumed (setup + per-unit x qty; persons held for the whole operation) - employer / Production to confirm",
+    "calendar approval supersedes overlapping APPROVED revisions; days outside the new revision lose coverage",
+    "alternative operation groups all scheduled; optional operations skipped",
+    "Celery not wired (ADR-001 D4): run_queued() has no scheduler yet; no heuristic fallback solver",
+    "AT_RISK not computed; PLAN-04 starvation untestable while FastTrack approval is closed",
+    "HARD diagnostics do not block run approval (affected serials not committed)"
+  ],
+  "evidence_paths": [
+    "reports/phase-05/step-3/logs/"
+  ],
+  "rollback": "revert the step commit (no migration); remove ortools from requirements.txt and re-run tools/lock_runtime.py",
+  "review_request": "PASS"
+}

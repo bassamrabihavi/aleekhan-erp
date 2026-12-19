@@ -1,0 +1,24 @@
+## pip install --dry-run --no-deps -r requirements.lock (PyPI through the proxy)
+Using cached python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+Using cached sqlparse-0.6.1-py3-none-any.whl (51 kB)
+Using cached typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Using cached tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+Would install Django-5.2.20 absl-py-2.5.1 asgiref-3.13.0 cffi-2.0.0 cryptography-50.0.2 dj-database-url-3.1.2 djangorestframework-3.18.3 et_xmlfile-2.0.0 ezdxf-1.4.5 fonttools-4.68.0 immutabledict-4.3.1 msoffcrypto-tool-6.0.0 numpy-2.5.5 olefile-0.47 openpyxl-3.1.5 ortools-9.15.6755 pandas-3.1.2 protobuf-6.33.6 psycopg-3.3.6 psycopg-binary-3.3.6 pycparser-2.23 pyparsing-3.3.3 python-dateutil-4.0.0 sqlparse-0.6.1 typing_extensions-4.16.0 tzdata-2026.6
+rc=0
+## installed
+Name: ortools
+Version: 9.15.6755
+Name: absl-py
+Version: 2.5.1
+Name: immutabledict
+Version: 4.3.1
+Name: pandas
+Version: 3.1.2
+Name: protobuf
+Version: 6.33.6
+Name: python-dateutil
+Version: 4.0.0
+Name: tzdata
+Version: 2026.6
+## import
+ortools 9.15.6755 cp_model OK

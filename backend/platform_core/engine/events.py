@@ -1111,7 +1111,172 @@ _PHASE04: tuple[EventSpec, ...] = (
 )
 
 
-CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04))
+# PHASE_05 / 05.3 domain engine (programs, forecast consumption, calendars, scenarios, solver runs, schedule
+# versions, commitments, transfers, estimates, FastTrack; REV-0524). Ids / codes / counts / hashes only -
+# never a person's label, a customer, a quantity, a time value or free text (S1).
+PLN: Final = "platform_core.planning"
+RES: Final = "platform_core.resources"
+_NC = F("code", nullable=True)
+_PV = {"id": U, "program_id": U, "version_no": N, "status": CODE}
+_CREV = {"id": U, "calendar_id": U, "revision_no": N, "status": CODE}
+_SCN = {"id": U, "kind": CODE, "status": CODE}
+_RUN = {"id": U, "scenario_id": U, "kind": CODE, "state": CODE, "solver_status": _NC, "approval_status": CODE}
+_TRF = {"id": U, "scenario_id": U, "from_line_id": U, "to_line_id": U, "status": CODE}
+_FTR = {"id": U, "serial_id": U, "status": CODE}
+_PHASE05: tuple[EventSpec, ...] = (
+    _spec(
+        "planning.program.created",
+        PLN,
+        "planning.program",
+        "planning program (season / month / week / campaign) created with explicit dates (DEC-090 (a))",
+        {"id": U, "kind": CODE},
+    ),
+    *(
+        _spec(
+            f"planning.program_version.{v}",
+            PLN,
+            "planning.program_version",
+            f"program version {v} (DEC-090 (a); approver != maker)",
+            _PV,
+        )
+        for v in ("created", "submitted", "approved", "rejected", "superseded")
+    ),
+    _spec(
+        "planning.program_version.forecast_changed",
+        PLN,
+        "planning.program_version",
+        "draft program version forecast line added / changed / removed (change = LINE_*)",
+        {**_PV, "change": CODE, "ref_id": U},
+    ),
+    _spec(
+        "planning.program_version.consumption_applied",
+        PLN,
+        "planning.program_version",
+        "forecast consumption applied from a preview with the same hash (DEC-089 (a), INV-05-01)",
+        {**_PV, "consumed_lines": N, "preview_sha256": SHA, "rule_version": REF},
+    ),
+    _spec(
+        "resource.calendar.created",
+        RES,
+        "resource.calendar",
+        "working calendar created (no content seeded, DEC-013 (a))",
+        {"id": U, "scope_kind": CODE},
+    ),
+    *(
+        _spec(
+            f"resource.calendar_revision.{v}",
+            RES,
+            "resource.calendar_revision",
+            f"calendar revision {v} (DEC-013 / DEC-034 (a); approver != maker)",
+            _CREV,
+        )
+        for v in ("created", "submitted", "approved", "rejected", "superseded")
+    ),
+    _spec(
+        "resource.calendar_revision.content_changed",
+        RES,
+        "resource.calendar_revision",
+        "draft calendar content changed (change = SHIFT_* / BREAK_* / WEEK_DAY_* / ROTATION_* / EXCEPTION_*)",
+        {**_CREV, "change": CODE, "ref_id": U},
+    ),
+    *(
+        _spec(
+            f"planning.capacity_scenario.{v}",
+            PLN,
+            "planning.capacity_scenario",
+            f"capacity scenario {v.replace('_', ' ')} (kind immutable; WHAT_IF never committed)",
+            _SCN,
+        )
+        for v in ("created", "scope_changed", "archived")
+    ),
+    _spec(
+        "planning.capacity_scenario.repair_started",
+        PLN,
+        "planning.capacity_scenario",
+        "schedule repair scenario started from the COMMITTED version (trigger DOWNTIME / ABSENCE / ...)",
+        {**_SCN, "base_schedule_version_id": U, "trigger": CODE},
+    ),
+    *(
+        _spec(
+            f"planning.scenario_run.{v}",
+            PLN,
+            "planning.scenario_run",
+            f"solver run {v.replace('_', ' ')} (capacity_solve job; INV-05-06 / -16)",
+            _RUN,
+        )
+        for v in (
+            "queued",
+            "started",
+            "calculated",
+            "cancel_requested",
+            "cancelled",
+            "failed",
+            "approved",
+            "rejected",
+        )
+    ),
+    _spec(
+        "planning.schedule_version.committed",
+        PLN,
+        "planning.schedule_version",
+        "schedule version COMMITTED by applyScenarioRun (DEC-085 (a); one COMMITTED version)",
+        {"id": U, "version_no": N, "source_run_id": U, "status": CODE, "operations": N, "commitments": N},
+    ),
+    _spec(
+        "planning.schedule_version.superseded",
+        PLN,
+        "planning.schedule_version",
+        "previous COMMITTED schedule version superseded in the same apply transaction",
+        {"id": U, "version_no": N, "status": CODE},
+    ),
+    _spec(
+        "planning.commitment.changed",
+        PLN,
+        "planning.commitment",
+        "serial commitment version written by apply (FIRM / TENTATIVE) or superseded",
+        {
+            "id": U,
+            "serial_id": U,
+            "version_no": N,
+            "firmness": CODE,
+            "status": CODE,
+            "schedule_version_id": U,
+        },
+    ),
+    *(
+        _spec(
+            f"planning.resource_transfer.{v}",
+            PLN,
+            "planning.resource_transfer",
+            f"resource transfer {v.replace('_', ' ')} (DEC-091 (a); donor line notified; scenario only)",
+            _TRF,
+        )
+        for v in ("proposed", "effects_computed", "approved", "rejected", "removed")
+    ),
+    *(
+        _spec(
+            f"planning.estimate.{v}",
+            PLN,
+            "planning.estimate",
+            f"planning estimate {v} (WHAT_IF_UNVERIFIED scenarios only; never a standard)",
+            {"id": U, "scenario_id": U, "status": CODE},
+        )
+        for v in ("proposed", "approved", "rejected")
+    ),
+    *(
+        _spec(
+            f"planning.fasttrack_request.{v}",
+            PLN,
+            "planning.fasttrack_request",
+            f"FastTrack request {v.replace('_', ' ')} (DEC-014 (a): approval closed until rule values exist)",
+            _FTR,
+        )
+        for v in ("requested", "impact_recorded", "rejected", "withdrawn")
+    ),
+)
+
+
+CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05))
 
 
 def _synthetic_allowed(event_type: str) -> bool:

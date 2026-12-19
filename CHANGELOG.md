@@ -901,3 +901,23 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   or rack place is one unit); race test `test_phase05_db_races.py` (retire vs committed allocation, both orders);
   `PERMISSION_MATRIX_DRAFT.md` §13 records DEC-084 (a) PROVISIONAL seeded by 0049. REV-0524 (event catalogue)
   deferred to 05.3.
+
+### 05.3 Domain Engine (commit SHAs added by the orchestrator)
+- Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (no private source read; every test value SYNTHETIC).
+  Decisions applied PROVISIONAL (DEC-068 default): DEC-084 … DEC-093 (a), DEC-013 / 014 / 034 (a), DEC-012 (b).
+- Added: engine services `planning/{programs,scenarios,runs,apply,fasttrack,capacity,snapshot,solver,
+  calendar_windows,machines,refusals,p5common}.py` and `resources/calendars.py` (programs / forecast lines /
+  DEC-089 (a) consumption preview + apply + demand buckets; calendar revisions with shifts, breaks, week pattern,
+  crew rotation, exceptions; capacity read model from APPROVED calendars only; scenarios, scope, schedule repair,
+  resource transfers (DEC-091 (a)), planning estimates; solver runs through the `capacity_solve` job with
+  idempotent start, cancel QUEUED / RUNNING, time limit, stale lease, single short result transaction with a
+  bounded lock wait (REV-0525); OR-Tools CP-SAT model (single worker, fixed seed) + independent checker;
+  approve run (creator never decides, warnings acknowledged); apply -> COMMITTED schedule version (stale-input
+  and frozen-window checks, TENTATIVE commitments while the rule set is the TECHNICAL DEFAULT); FastTrack
+  (WHAT_IF only, approval `RULE_NOT_APPROVED` DEC-014)); 42 PHASE_05 event types in `engine/events.py`
+  (REV-0524) + golden + `docs/integration/EVENT_CATALOGUE.md`; refusal golden `phase05_refusals.golden.json`,
+  solver golden `phase05_solver_syn.golden.json`; `jobs.service.cancel_for_owner`; tests
+  `test_phase05_engine_pure.py`, `test_phase05_engine_services.py`, `test_phase05_engine_races.py`, helper
+  `tests/phase05_world.py`; `docs/engine/ERROR_CODES.md` PHASE_05 section.
+- Dependency: `ortools==9.15.6755` (ADR-001 solver; transitive absl-py, immutabledict, pandas, protobuf,
+  python-dateutil pinned in `requirements.lock`; `tzdata` now unconditional).
