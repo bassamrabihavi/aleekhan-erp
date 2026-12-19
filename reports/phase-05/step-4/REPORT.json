@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_05",
   "step": "05.4",
-  "commit_sha": "TBD",
+  "commit_sha": "0a0b87a",
   "status": "COMPLETE",
   "scope": [
     "97 of 99 PHASE_05 operations on 74 paths routed over the 05.3 engine, OpenAPI 0.14.0-draft",
