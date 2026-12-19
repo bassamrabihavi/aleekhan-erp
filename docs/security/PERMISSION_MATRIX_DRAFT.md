@@ -445,7 +445,15 @@ Option B of N-1 (no new roles): `engineering_officer` records observations, `eng
 publishes standards — this merges approve and publish in one role, so the two-person rule of DEC-011 (a) is kept only
 by the engine (`PUBLISHER_IS_APPROVER`), and the people pool may be too small; hence A is recommended.
 
-## 13. Matrix v5.0 — PHASE_05 actions (PROPOSED 05.1)
+## 13. Matrix v5.0 — PHASE_05 actions (PROPOSED 05.1; DEC-084 (a) PROVISIONAL 2026-12-19, seeded in 05.2 by 0049)
+**Status: PROVISIONAL v5.0** — DEC-084 option (a) (= N5-1 (a)), applied 2026-12-19 13:42 UTC as a DEC-068 default
+(DECISION_LOG "PHASE_05 decisions PROVISIONAL"; no employer answer yet, a later answer wins): the table below is
+seeded cell by cell by migration `0049_dec084_matrix_v50` in PHASE_05 / 05.2 (29 permissions, BUSINESS roles
+`planning_manager`, `maintenance_officer`, `line_supervisor` with no user (DEC-003), re-used roles moved to 5.0;
+owner business-approval exception 19 -> 26 pairs). Reverse is refused while a user holds a v5.0 role. Formal approval
+is part of the PHASE_05 Gate. Pinned by
+`test_phase05_schema.py::test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned`.
+The original 05.1 status text follows.
 Status: **PROPOSED v5.0 — draft of PHASE_05 / 05.1 for the employer (proposal N5-1 in
 `docs/discovery/PHASE_05_DECISION_INPUTS.md` §7; the orchestrator assigns the DEC id).** Until it is approved no role
 holds any PHASE_05 permission (deny by default, DEC-047): every PHASE_05 page answers 403. Conventions as in §1, §7,

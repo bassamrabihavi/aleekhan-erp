@@ -680,6 +680,15 @@ def test_gate_d_cancelled_or_failed_run_keeps_no_allocation() -> None:
         )  # fmt: skip
 
 
+def _approve_slots(mach: Machine, slots: int, proposer: User) -> None:
+    """A second person approves ``slots`` parallel slots proposed by ``proposer`` (C-179, approver !=
+    proposer)."""
+    Machine.objects.filter(pk=mach.pk).update(
+        slots_proposed=slots, slots_proposed_by=proposer, slots_approved=slots, slots_approved_by=user(),
+        slots_approved_at=Now(),
+    )  # fmt: skip
+
+
 def test_gate_a_no_resource_slot_overlap_within_a_run_and_estimates_only_unverified() -> None:
     creator = user()
     m = f.member()
@@ -705,11 +714,20 @@ def test_gate_a_no_resource_slot_overlap_within_a_run_and_estimates_only_unverif
     with refused("ex_planning_resource_allocation_overlap"):
         alloc(r, "PERSON", m.pk, 1, 4)
     alloc(r, "MACHINE", mach.pk, 0, 2, slot_no=1)
-    alloc(r, "MACHINE", mach.pk, 0, 2, slot_no=2)  # another parallel slot
+    # C-179 / REV-0521: no approved slots = capacity 1, slot 2 is refused
+    with refused("ck_planning_resource_allocation_machine_slot_approved"):
+        alloc(r, "MACHINE", mach.pk, 0, 2, slot_no=2)
+    _approve_slots(mach, 2, creator)
+    alloc(r, "MACHINE", mach.pk, 0, 2, slot_no=2)  # another approved parallel slot
     with refused("ex_planning_resource_allocation_overlap"):
         alloc(r, "MACHINE", mach.pk, 1, 2, slot_no=2)
-    with refused("ck_planning_resource_allocation_person_one_slot"):
+    with refused("ck_planning_resource_allocation_machine_slot_approved"):
+        alloc(r, "MACHINE", mach.pk, 3, 4, slot_no=3)
+    with refused("ck_planning_resource_allocation_slot_machine_only"):
         alloc(r, "PERSON", m.pk, 5, 6, slot_no=2)
+    for kind in ("TOOL", "RACK"):  # a tool copy / rack place is one unit (INV-05-05)
+        with refused("ck_planning_resource_allocation_slot_machine_only"):
+            alloc(r, kind, uuid.uuid4(), 5, 6, slot_no=2)
     with refused("ck_planning_resource_allocation_resource_exists"):
         alloc(r, "PERSON", uuid.uuid4(), 5, 6)
     # another run may use the same person at the same time (runs are alternatives)
@@ -820,11 +838,11 @@ def test_gate_a_committed_version_has_no_overlap_and_rows_only_while_unsealed() 
     i2 = _instance(v, s["lines"][1], s["op"])
 
     def ca(
-        inst: OperationInstance, kind: str, rid: uuid.UUID, start: float, end: float
+        inst: OperationInstance, kind: str, rid: uuid.UUID, start: float, end: float, slot_no: int = 1
     ) -> CommittedAllocation:
         return CommittedAllocation.objects.create(
             schedule_version=v, operation_instance=inst, resource_kind=kind, resource_id=rid,
-            start_at=f.at(start), end_at=f.at(end),
+            start_at=f.at(start), end_at=f.at(end), slot_no=slot_no,
         )  # fmt: skip
 
     ca(i1, "PERSON", m.pk, 0, 2)
@@ -834,6 +852,30 @@ def test_gate_a_committed_version_has_no_overlap_and_rows_only_while_unsealed() 
     with refused("ex_planning_committed_allocation_overlap"):
         ca(i2, "MACHINE", mach.pk, 1, 3)
     ca(i2, "PERSON", m.pk, 2, 3)
+    # C-179 / REV-0521: slot 2 only after a second person approved 2 slots; never slot 3
+    with refused("ck_planning_committed_allocation_machine_slot_approved"):
+        ca(i2, "MACHINE", mach.pk, 1, 3, slot_no=2)
+    with refused("ck_maintenance_machine_slots_approved_by_other"):
+        Machine.objects.filter(pk=mach.pk).update(
+            slots_proposed=2, slots_proposed_by=s["creator"], slots_approved=2,
+            slots_approved_by=s["creator"], slots_approved_at=Now(),
+        )  # fmt: skip
+    _approve_slots(mach, 2, s["creator"])
+    ca(i2, "MACHINE", mach.pk, 1, 3, slot_no=2)
+    with refused("ex_planning_committed_allocation_overlap"):
+        ca(i1, "MACHINE", mach.pk, 2, 4, slot_no=2)
+    with refused("ck_planning_committed_allocation_machine_slot_approved"):
+        ca(i2, "MACHINE", mach.pk, 4, 5, slot_no=3)
+    with refused("ck_planning_committed_allocation_slot_machine_only"):
+        ca(i2, "TOOL", uuid.uuid4(), 4, 5, slot_no=2)
+    # the approved slots never drop below a slot the committed schedule uses in the future
+    with refused("ck_maintenance_machine_slots_cover_schedule"):
+        Machine.objects.filter(pk=mach.pk).update(slots_approved=1)
+    with refused("ck_maintenance_machine_slots_cover_schedule"):
+        Machine.objects.filter(pk=mach.pk).update(
+            slots_proposed=None, slots_proposed_by=None, slots_approved=None, slots_approved_by=None,
+            slots_approved_at=None,
+        )  # fmt: skip
     # MACHINE_IN_COMMITTED_SCHEDULE: a machine used in the future by the COMMITTED version is not retired
     with refused("ck_maintenance_machine_retire_unused"):
         Machine.objects.filter(pk=mach.pk).update(status="RETIRED")

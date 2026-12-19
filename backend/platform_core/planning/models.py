@@ -812,8 +812,11 @@ def _allocation_constraints(stem: str) -> list[BaseConstraint]:
     return [
         status_check(stem, "resource_kind", ResourceKind.values),
         CheckConstraint(condition=Q(slot_no__gte=1), name=f"ck_{stem}_slot"),
+        # only a machine has parallel slots (bounded by its approved slots in the 0047 guard, C-179);
+        # a person, tool copy or rack place is one unit (INV-05-05, REV-0521)
         CheckConstraint(
-            condition=~Q(resource_kind=ResourceKind.PERSON) | Q(slot_no=1), name=f"ck_{stem}_person_one_slot"
+            condition=Q(resource_kind=ResourceKind.MACHINE) | Q(slot_no=1),
+            name=f"ck_{stem}_slot_machine_only",
         ),
         interval_check(stem),
         CheckConstraint(condition=nonneg_or_null("person_min", "machine_min"), name=f"ck_{stem}_minutes"),

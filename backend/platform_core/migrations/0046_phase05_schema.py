@@ -2832,12 +2832,8 @@ class Migration(migrations.Migration):
                         condition=models.Q(("slot_no__gte", 1)), name="ck_planning_resource_allocation_slot"
                     ),
                     models.CheckConstraint(
-                        condition=models.Q(
-                            models.Q(("resource_kind", "PERSON"), _negated=True),
-                            ("slot_no", 1),
-                            _connector="OR",
-                        ),
-                        name="ck_planning_resource_allocation_person_one_slot",
+                        condition=models.Q(("resource_kind", "MACHINE"), ("slot_no", 1), _connector="OR"),
+                        name="ck_planning_resource_allocation_slot_machine_only",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(("start_at__lt", models.F("end_at"))),
@@ -3418,12 +3414,8 @@ class Migration(migrations.Migration):
                         condition=models.Q(("slot_no__gte", 1)), name="ck_planning_committed_allocation_slot"
                     ),
                     models.CheckConstraint(
-                        condition=models.Q(
-                            models.Q(("resource_kind", "PERSON"), _negated=True),
-                            ("slot_no", 1),
-                            _connector="OR",
-                        ),
-                        name="ck_planning_committed_allocation_person_one_slot",
+                        condition=models.Q(("resource_kind", "MACHINE"), ("slot_no", 1), _connector="OR"),
+                        name="ck_planning_committed_allocation_slot_machine_only",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(("start_at__lt", models.F("end_at"))),

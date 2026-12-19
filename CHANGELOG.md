@@ -894,3 +894,10 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   matrix-version expectations of the PHASE_01 … PHASE_04 tests, `ops/db/grants.sql` / `ops/db/roles_check.sh`
   PHASE_05 sections (PHASE_04 draft-only count limited to `engineering_*`), `backend/scripts/db_roundtrip.sh`
   (`phase05_%` family, rollback to 0045), `docs/db/ERD.md` §10, `ruff.toml` per-file ignores.
+- Rework 1 (REV-0521 / 0522 / 0523): machine allocations bounded by the approved parallel slots
+  (`slot_no <= coalesce(slots_approved, 1)`, C-179) in both allocation guards through the new
+  `phase05_allocation_resource_check` (machine row read `FOR SHARE`); approved slots never drop below a slot of a
+  future committed allocation; CHECK `ck_*_slot_machine_only` (replaces `ck_*_person_one_slot`: a person, tool copy
+  or rack place is one unit); race test `test_phase05_db_races.py` (retire vs committed allocation, both orders);
+  `PERMISSION_MATRIX_DRAFT.md` §13 records DEC-084 (a) PROVISIONAL seeded by 0049. REV-0524 (event catalogue)
+  deferred to 05.3.

@@ -48,7 +48,9 @@ check_violation / 23P01 exclusion_violation, the rule name always in the message
    instance of
    the serial timed by a PUBLISHED standard and a RELEASED package for the serial's style revision.
 7. Resources: a machine used by a future allocation of the COMMITTED version cannot be RETIRED
-   (``MACHINE_IN_COMMITTED_SCHEDULE``); a transfer is approved only with effects from a SUCCEEDED run of its
+   (``MACHINE_IN_COMMITTED_SCHEDULE``); an allocation of a MACHINE uses ``slot_no <= coalesce(slots_approved,
+   1)`` (C-179) and the approved slots never drop below a slot of a future committed allocation (REV-0521); the
+   machine row is read ``FOR SHARE`` so retire / slot change and allocation inserts serialise (REV-0522); a transfer is approved only with effects from a SUCCEEDED run of its
    scenario (DEC-091); a FastTrack request is approved only with a SUCCEEDED impact run (DEC-014).
 8. Read model ``planning_demand_v`` (C-194): firm demand = CONFIRMED lines of RELEASED_TO_PLAN orders, no
   writes.
@@ -722,6 +724,15 @@ BEGIN
         RAISE EXCEPTION 'ck_maintenance_machine_retire_unused: MACHINE_IN_COMMITTED_SCHEDULE - a machine used by the committed schedule in the future cannot be retired'
             USING ERRCODE = 'check_violation';
     END IF;
+    -- C-179 (REV-0521): the approved slots never drop below a slot used in the future by the COMMITTED version
+    IF coalesce(NEW.slots_approved, 1) < coalesce(OLD.slots_approved, 1) AND EXISTS (
+        SELECT 1 FROM public.planning_committed_allocation a
+          JOIN public.planning_schedule_version v ON v.id = a.schedule_version_id
+         WHERE v.status = 'COMMITTED' AND a.resource_kind = 'MACHINE' AND a.resource_id = NEW.id
+           AND a.slot_no > coalesce(NEW.slots_approved, 1) AND a.end_at > statement_timestamp()) THEN
+        RAISE EXCEPTION 'ck_maintenance_machine_slots_cover_schedule: MACHINE_IN_COMMITTED_SCHEDULE - the approved slots cover every slot the committed schedule uses in the future'
+            USING ERRCODE = 'check_violation';
+    END IF;
     RETURN NEW;
 END;
 $fn$;
@@ -840,6 +851,40 @@ $fn$;
 CREATE TRIGGER trg_planning_scenario_run_guard BEFORE INSERT OR UPDATE ON public.planning_scenario_run
     FOR EACH ROW EXECUTE FUNCTION phase05_run_guard();
 
+-- PERSON = a roster entry (one slot: CHECK); MACHINE = a machine in service, slot_no <= its approved parallel
+-- slots (NULL = capacity 1, C-179 / STATE_TRANSITIONS section 8; REV-0521). The machine row is read FOR SHARE
+-- so a concurrent retire / slot change and the allocation insert serialise (REV-0522): the insert waits for the
+-- retiring transaction and re-reads the committed row; a retire waiting for the insert then sees the allocation.
+CREATE FUNCTION phase05_allocation_resource_check(p_table text, p_kind text, p_id uuid, p_slot integer)
+RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    v_status text;
+    v_slots integer;
+BEGIN
+    IF p_kind = 'PERSON' THEN
+        IF NOT EXISTS (SELECT 1 FROM public.workforce_member WHERE id = p_id) THEN
+            RAISE EXCEPTION 'ck_%_resource_exists: a PERSON is a roster entry, a MACHINE a machine in service',
+            p_table
+                USING ERRCODE = 'check_violation';
+        END IF;
+    ELSIF p_kind = 'MACHINE' THEN
+        SELECT status, slots_approved INTO v_status, v_slots
+          FROM public.maintenance_machine WHERE id = p_id FOR SHARE;
+        IF NOT FOUND OR v_status = 'RETIRED' THEN
+            RAISE EXCEPTION 'ck_%_resource_exists: a PERSON is a roster entry, a MACHINE a machine in service',
+            p_table
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF p_slot > coalesce(v_slots, 1) THEN
+            RAISE EXCEPTION 'ck_%_machine_slot_approved: MACHINE_SLOT_NOT_APPROVED - slot % is beyond the % approved parallel slot(s) of the machine (C-179)',
+            p_table, p_slot, coalesce(v_slots, 1)
+                USING ERRCODE = 'check_violation';
+        END IF;
+    END IF;
+END;
+$fn$;
+
 -- allocations of a run: written while it is RUNNING, discarded only while RUNNING / CANCEL_REQUESTED, never
 -- updated; an estimate-timed allocation only in a WHAT_IF_UNVERIFIED run (INV-05-03)
 CREATE FUNCTION phase05_allocation_guard() RETURNS trigger
@@ -868,14 +913,8 @@ BEGIN
         RAISE EXCEPTION 'ck_planning_resource_allocation_estimate_unverified: an estimate-timed allocation exists only in a WHAT_IF_UNVERIFIED run (INV-05-03)'
             USING ERRCODE = 'check_violation';
     END IF;
-    IF (NEW.resource_kind = 'PERSON' AND NOT EXISTS (SELECT 1 FROM public.workforce_member WHERE id =
-    NEW.resource_id))
-       OR (NEW.resource_kind = 'MACHINE' AND NOT EXISTS (
-            SELECT 1 FROM public.maintenance_machine WHERE id = NEW.resource_id AND status <> 'RETIRED')) THEN
-        RAISE EXCEPTION 'ck_%_resource_exists: a PERSON is a roster entry, a MACHINE a machine in service',
-        TG_TABLE_NAME
-            USING ERRCODE = 'check_violation';
-    END IF;
+    PERFORM public.phase05_allocation_resource_check(TG_TABLE_NAME, NEW.resource_kind, NEW.resource_id,
+                                                     NEW.slot_no);
     RETURN NEW;
 END;
 $fn$;
@@ -982,14 +1021,8 @@ BEGIN
         RAISE EXCEPTION 'ck_planning_committed_allocation_same_version: the operation instance is in the same schedule version'
             USING ERRCODE = 'check_violation';
     END IF;
-    IF (NEW.resource_kind = 'PERSON' AND NOT EXISTS (SELECT 1 FROM public.workforce_member WHERE id =
-    NEW.resource_id))
-       OR (NEW.resource_kind = 'MACHINE' AND NOT EXISTS (
-            SELECT 1 FROM public.maintenance_machine WHERE id = NEW.resource_id AND status <> 'RETIRED')) THEN
-        RAISE EXCEPTION 'ck_%_resource_exists: a PERSON is a roster entry, a MACHINE a machine in service',
-        TG_TABLE_NAME
-            USING ERRCODE = 'check_violation';
-    END IF;
+    PERFORM public.phase05_allocation_resource_check(TG_TABLE_NAME, NEW.resource_kind, NEW.resource_id,
+                                                     NEW.slot_no);
     RETURN NEW;
 END;
 $fn$;
@@ -1095,6 +1128,7 @@ DROP TRIGGER IF EXISTS trg_planning_constraint_violation_guard ON public.plannin
 DROP FUNCTION IF EXISTS phase05_violation_guard();
 DROP TRIGGER IF EXISTS trg_planning_resource_allocation_guard ON public.planning_resource_allocation;
 DROP FUNCTION IF EXISTS phase05_allocation_guard();
+DROP FUNCTION IF EXISTS phase05_allocation_resource_check(text, text, uuid, integer);
 DROP TRIGGER IF EXISTS trg_planning_scenario_run_guard ON public.planning_scenario_run;
 DROP FUNCTION IF EXISTS phase05_run_guard();
 DROP TRIGGER IF EXISTS trg_planning_resource_transfer_guard ON public.planning_resource_transfer;

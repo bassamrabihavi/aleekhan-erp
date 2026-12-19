@@ -1,0 +1,115 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_______ test_retire_first_then_committed_allocation_waits_and_is_refused _______
+
+    def test_retire_first_then_committed_allocation_waits_and_is_refused() -> None:
+        v, inst, creator = _committed_version()
+        mach = f.machine(creator)
+>       result = _second_session_waits_for_first(lambda: _allocate(v, inst, mach.pk), lambda: _retire(mach.pk))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+platform_core/tests/test_phase05_db_races.py:121: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function test_retire_first_then_committed_allocation_waits_and_is_refused.<locals>.<lambda> at 0x7fd62643bba0>
+first = <function test_retire_first_then_committed_allocation_waits_and_is_refused.<locals>.<lambda> at 0x7fd626438fe0>
+
+    def _second_session_waits_for_first(fn: Callable[[], Any], first: Callable[[], Any]) -> Any:
+        """Run ``first`` in an open transaction of this connection, then ``fn`` on a second connection; prove the
+        second session waits for this one, commit, and return what ``fn`` returned or raised."""
+        pids: queue.Queue[int] = queue.Queue()
+        outcome: list[Any] = [None]
+    
+        def worker() -> None:
+            try:
+                with connections["default"].cursor() as cur:
+                    cur.execute("SELECT pg_backend_pid()")
+                    pids.put(cur.fetchone()[0])
+                outcome[0] = fn()
+            except BaseException as exc:  # asserted by the test
+                outcome[0] = exc
+            finally:
+                connections.close_all()
+    
+        t = threading.Thread(target=worker)
+        with transaction.atomic():
+            first()
+            with connection.cursor() as cur:
+                cur.execute("SELECT pg_backend_pid()")
+                me = cur.fetchone()[0]
+                t.start()
+                other = pids.get(timeout=WAIT_S)
+                deadline = time.monotonic() + WAIT_S
+                blocked = False
+                while time.monotonic() < deadline:
+                    cur.execute("SELECT %s = ANY(pg_blocking_pids(%s))", [me, other])
+                    if cur.fetchone()[0]:
+                        blocked = True
+                        break
+                    if not t.is_alive():
+                        break
+                    time.sleep(0.05)
+>           assert blocked, f"the second session did not wait for the first (finished with {outcome[0]!r})"
+E           AssertionError: the second session did not wait for the first (finished with <CommittedAllocation: 6fb1752b-9d3a-4d0f-bfab-a51b129409b7 MACHINE 33c4bfe1-adb2-4bcb-aa01-4dfe8677129b>)
+E           assert False
+
+platform_core/tests/test_phase05_db_races.py:112: AssertionError
+_______ test_committed_allocation_first_then_retire_waits_and_is_refused _______
+
+    def test_committed_allocation_first_then_retire_waits_and_is_refused() -> None:
+        v, inst, creator = _committed_version()
+        mach = f.machine(creator)
+>       result = _second_session_waits_for_first(lambda: _retire(mach.pk), lambda: _allocate(v, inst, mach.pk))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+platform_core/tests/test_phase05_db_races.py:131: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function test_committed_allocation_first_then_retire_waits_and_is_refused.<locals>.<lambda> at 0x7fd62643ade0>
+first = <function test_committed_allocation_first_then_retire_waits_and_is_refused.<locals>.<lambda> at 0x7fd6268423e0>
+
+    def _second_session_waits_for_first(fn: Callable[[], Any], first: Callable[[], Any]) -> Any:
+        """Run ``first`` in an open transaction of this connection, then ``fn`` on a second connection; prove the
+        second session waits for this one, commit, and return what ``fn`` returned or raised."""
+        pids: queue.Queue[int] = queue.Queue()
+        outcome: list[Any] = [None]
+    
+        def worker() -> None:
+            try:
+                with connections["default"].cursor() as cur:
+                    cur.execute("SELECT pg_backend_pid()")
+                    pids.put(cur.fetchone()[0])
+                outcome[0] = fn()
+            except BaseException as exc:  # asserted by the test
+                outcome[0] = exc
+            finally:
+                connections.close_all()
+    
+        t = threading.Thread(target=worker)
+        with transaction.atomic():
+            first()
+            with connection.cursor() as cur:
+                cur.execute("SELECT pg_backend_pid()")
+                me = cur.fetchone()[0]
+                t.start()
+                other = pids.get(timeout=WAIT_S)
+                deadline = time.monotonic() + WAIT_S
+                blocked = False
+                while time.monotonic() < deadline:
+                    cur.execute("SELECT %s = ANY(pg_blocking_pids(%s))", [me, other])
+                    if cur.fetchone()[0]:
+                        blocked = True
+                        break
+                    if not t.is_alive():
+                        break
+                    time.sleep(0.05)
+>           assert blocked, f"the second session did not wait for the first (finished with {outcome[0]!r})"
+E           AssertionError: the second session did not wait for the first (finished with 1)
+E           assert False
+
+platform_core/tests/test_phase05_db_races.py:112: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase05_db_races.py::test_retire_first_then_committed_allocation_waits_and_is_refused
+FAILED platform_core/tests/test_phase05_db_races.py::test_committed_allocation_first_then_retire_waits_and_is_refused
+2 failed in 44.88s
+rc=1

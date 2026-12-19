@@ -655,6 +655,8 @@ workforce_member (display label, optional user, home line, crew) 1-N workforce_s
 workforce_member 1-N workforce_planned_absence (no reason column; RECORDED windows never overlap - ex_)
 workforce_member 1-N workforce_shift_assignment (line + calendar + crew; ACTIVE windows never overlap - ex_)
 maintenance_machine (N-1 resource class MACHINE_CLASS; slots proposed / approved by another user) 1-N maintenance_downtime
+    (an allocation uses slot_no <= coalesce(slots_approved, 1), C-179; approved slots never drop below a slot of a
+    future committed allocation; only a MACHINE has slot_no > 1 - person / tool copy / rack place = one unit)
 planning_program (Season / Month / Week, PG-yyyy-n) 1-N planning_program_version (one APPROVED) 1-N planning_forecast_line
 planning_forecast_line 1-N planning_forecast_consumption (append-only ledger, UNIQUE (version, order line);
     sum <= forecast under a row lock, INV-05-01) N-1 commercial_customer_order_line
@@ -686,6 +688,13 @@ PHASE_05 data. Proven by `platform_core/tests/test_phase05_migrations.py` and `b
 (rollback to 0045 + full rollback to zero, `phase05_%` functions counted as 0). Privileges: `ops/db/grants.sql`
 "PHASE_05 / 05.2" (no DELETE on 18 tables, no UPDATE / DELETE on 4 append-only tables), probed by
 `ops/db/roles_check.sh`.
+
+Lock order (REV-0522): both allocation guards call `phase05_allocation_resource_check`, which reads the machine row
+`FOR SHARE`; a retire or slot change is an `UPDATE` of that row. Under READ COMMITTED the two therefore serialise:
+an allocation insert waits for a retiring transaction and re-reads the committed row (RETIRED -> refused,
+`..._resource_exists`); a retire waiting for an allocation insert then sees the committed allocation
+(`MACHINE_IN_COMMITTED_SCHEDULE`). Proven in both orders by `platform_core/tests/test_phase05_db_races.py`
+(two connections, `pg_blocking_pids`).
 
 ### 10.2 Not in 05.2
 Engine rules (solver, consumption period match, frozen-window carry-over, transfer donor checks, TOOL / RACK

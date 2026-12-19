@@ -110,3 +110,24 @@ DEC-084 — a different employer answer means a new matrix migration.
 `manage.py migrate platform_core 0045_phase04_integration` (0049 refused while a v5.0 role is held; 0048 refused
 while PHASE_05 data exists), then revert the step commit. Proven by `test_phase05_migrations.py`,
 `08_migrate_roundtrip.log`, `10_db_roundtrip.log`.
+
+## Rework 1 (REVIEW.md VERDICT REWORK; uncommitted implementer changes, SHA added by the orchestrator)
+Logs: `reports/phase-05/step-2/logs/rework1/` (paths redacted with `tools/redact_paths.py`). PG 16 local, throw-away
+DBs only. 0047 / 0046 edited in place (not on main / production yet); constraints stay inside the CreateModel options.
+
+| REV | Fix | Evidence |
+|---|---|---|
+| REV-0521 [P1] | New `phase05_allocation_resource_check(table, kind, id, slot)` called by both allocation guards (`phase05_allocation_guard`, `phase05_committed_allocation_guard`): PERSON = roster entry; MACHINE = machine in service read `FOR SHARE` and `slot_no <= coalesce(slots_approved, 1)` else `ck_<table>_machine_slot_approved: MACHINE_SLOT_NOT_APPROVED` (C-179). `phase05_machine_guard` also refuses lowering / clearing `slots_approved` below a slot used by a future COMMITTED allocation (`ck_maintenance_machine_slots_cover_schedule`). Similar gap for other kinds closed: CHECK `ck_<table>_slot_machine_only` (`resource_kind = 'MACHINE' OR slot_no = 1`) replaces `ck_<table>_person_one_slot`, so a person, tool copy or rack place is always one unit (INV-05-05). Reverse SQL drops the new function; `roles_check.sh` probes that the app role cannot replace it. | `test_phase05_schema.py`: run allocations — slot 2 refused on NULL slots, accepted after a second user approves 2, overlap on slot 2 refused, slot 3 refused, PERSON / TOOL / RACK slot 2 refused; committed allocations — slot 2 refused, self-approval refused by the existing CHECK, slot 2 accepted after approval by another user, slot 3 refused, TOOL slot 2 refused, `slots_approved` 2 -> 1 and -> NULL refused. Former line 708 now approves the slots first. `03_pytest_phase05.log`: 40 passed, rc=0. |
+| REV-0522 [P2] | The machine read in the allocation guard is `FOR SHARE` (above), so retire / slot change (row UPDATE) and allocation insert serialise under READ COMMITTED. Lock order documented in `docs/db/ERD.md` §10.1. | New `test_phase05_db_races.py` (transactional, two connections, proven wait via `pg_blocking_pids`): retire first -> insert waits and is refused (`..._resource_exists`), machine RETIRED, no allocation; allocation first -> retire waits and is refused (`ck_maintenance_machine_retire_unused`). Mutation check: with `FOR SHARE` removed both tests fail ("the second session did not wait"), `04_mutation_no_for_share.log` (2 failed, rc=1; file restored afterwards). |
+| REV-0523 [P3] | `docs/security/PERMISSION_MATRIX_DRAFT.md` §13 title / status: DEC-084 (a) PROVISIONAL (DEC-068 default) 2026-12-19 13:42 UTC, seeded in 05.2 by `0049_dec084_matrix_v50`; the original 05.1 text follows. | doc diff |
+| REV-0524 [P3] | Deferred to 05.3 (PHASE_05 audit / outbox event types + event catalogue golden), as the review allows. | — |
+
+Also: `CHANGELOG.md` 05.2 rework line; 0047 module docstring item 7.
+
+Commands (real outcomes):
+- `ruff check . && ruff format --check . && mypy .` (backend) -> All checks passed / 405 files formatted / no issues in 405 files, rc=0 (`01_lint_type.log`).
+- `manage.py makemigrations --check --dry-run` -> No changes detected, rc=0 (`02_makemigrations_check.log`).
+- `pytest test_phase05_schema.py test_phase05_migrations.py test_phase05_db_races.py --create-db` -> 40 passed, rc=0 (`03_pytest_phase05.log`).
+- `backend/scripts/db_roundtrip.sh` -> schema diff EMPTY, ROUNDTRIP OK, rc=0 (`05_db_roundtrip.log`).
+- `ops/db/roles_check.sh` -> passed=223 failed=0, rc=0 (`06_roles_check.log`; +1 probe for the new function).
+- Not run: full suite (DEC-083 related tests only); PHASE_01..04 schema tests were not re-run (no change outside PHASE_05 tables / functions).
