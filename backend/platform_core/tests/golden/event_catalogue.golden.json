@@ -1,5 +1,5 @@
 {
- "_note": "Golden event catalogue (PHASE_01 / 01.6). Generated from platform_core/engine/events.py and reviewed: every outbox event type of PHASE_00 + PHASE_01 (+ PHASE_02 / 02.2: identity.serial.allocated; + PHASE_02 / 02.3: the identity.* / commercial.* engine events; + 02.4: planning rejection, external references; + 02.6: batch applied / apply failed, product class imported, legacy codes registered) with producer module, aggregate type, sensitivity (S1: ids, status codes, counts only), current and accepted schema versions and the JSON Schema of each payload version. A change of this file is a contract change (new version + reviewed commit). 02.8 Gate follow-up: commercial.change_request.expired (DEC-059 amendment 2026-11-17). PHASE_03 / 03.3: the engineering.* / supply.* / toolroom.* / commercial.cliche_artwork.* domain-engine events (DEC-007/008/009/029/062/063/064). PHASE_03 / 03.6: engineering.extraction_run.requeued (DEC-073 PROVISIONAL). PHASE_04 / 04.3: the material.* / engineering.bom_revision.* / opc_revision.* / time_* / package.released|superseded / production_sheet.* domain-engine events (DEC-010/011/031/074-080 PROVISIONAL). PHASE_04 / 04.4: engineering.material_role.* / bom_attribute.* / resource_class.changed / operation_template.* / waste_rule.* / bom_import.staged / time_study.changed (reference data and DRAFT edits behind the routed operations). PHASE_04 / 04.6: engineering.bom_import.validated|failed (legacy BOM dry run) and engineering.bom_column_map.confirmed|rejected (DEC-031 (a); apply stays closed). PHASE_05 / 05.3: the planning.* / resource.calendar* domain-engine events (programs, forecast consumption, calendars, scenarios, solver runs, schedule versions, commitments, transfers, estimates, FastTrack; DEC-013/014/034/084-093 PROVISIONAL; REV-0524). Human-readable copy: docs/integration/EVENT_CATALOGUE.md.",
+ "_note": "Golden event catalogue (PHASE_01 / 01.6). Generated from platform_core/engine/events.py and reviewed: every outbox event type of PHASE_00 + PHASE_01 (+ PHASE_02 / 02.2: identity.serial.allocated; + PHASE_02 / 02.3: the identity.* / commercial.* engine events; + 02.4: planning rejection, external references; + 02.6: batch applied / apply failed, product class imported, legacy codes registered) with producer module, aggregate type, sensitivity (S1: ids, status codes, counts only), current and accepted schema versions and the JSON Schema of each payload version. A change of this file is a contract change (new version + reviewed commit). 02.8 Gate follow-up: commercial.change_request.expired (DEC-059 amendment 2026-11-17). PHASE_03 / 03.3: the engineering.* / supply.* / toolroom.* / commercial.cliche_artwork.* domain-engine events (DEC-007/008/009/029/062/063/064). PHASE_03 / 03.6: engineering.extraction_run.requeued (DEC-073 PROVISIONAL). PHASE_04 / 04.3: the material.* / engineering.bom_revision.* / opc_revision.* / time_* / package.released|superseded / production_sheet.* domain-engine events (DEC-010/011/031/074-080 PROVISIONAL). PHASE_04 / 04.4: engineering.material_role.* / bom_attribute.* / resource_class.changed / operation_template.* / waste_rule.* / bom_import.staged / time_study.changed (reference data and DRAFT edits behind the routed operations). PHASE_04 / 04.6: engineering.bom_import.validated|failed (legacy BOM dry run) and engineering.bom_column_map.confirmed|rejected (DEC-031 (a); apply stays closed). PHASE_05 / 05.3: the planning.* / resource.calendar* domain-engine events (programs, forecast consumption, calendars, scenarios, solver runs, schedule versions, commitments, transfers, estimates, FastTrack; DEC-013/014/034/084-093 PROVISIONAL; REV-0524). PHASE_05 / 05.4: resource.line.created|changed, workforce.member|skill|absence|shift_assignment.* and maintenance.machine|downtime.* (line register, roster, machine register behind the routed operations; DEC-084 PROVISIONAL). Human-readable copy: docs/integration/EVENT_CATALOGUE.md.",
  "source_system": "aleekhan-erp",
  "schema_migration_head": "platform_core.0049_dec084_matrix_v50",
  "catalogue": {
@@ -6848,6 +6848,294 @@
     }
    }
   },
+  "maintenance.downtime.cancelled": {
+   "event_type": "maintenance.downtime.cancelled",
+   "producer": "platform_core.maintenance",
+   "aggregate_type": "maintenance.downtime",
+   "description": "machine downtime cancelled (MachineUnavailable / MachineReleasedToProduction for planning repair)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "machine_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "machine_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "maintenance.downtime.changed": {
+   "event_type": "maintenance.downtime.changed",
+   "producer": "platform_core.maintenance",
+   "aggregate_type": "maintenance.downtime",
+   "description": "machine downtime changed (MachineUnavailable / MachineReleasedToProduction for planning repair)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "machine_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "machine_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "maintenance.downtime.recorded": {
+   "event_type": "maintenance.downtime.recorded",
+   "producer": "platform_core.maintenance",
+   "aggregate_type": "maintenance.downtime",
+   "description": "machine downtime recorded (MachineUnavailable / MachineReleasedToProduction for planning repair)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "machine_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "machine_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "maintenance.downtime.released": {
+   "event_type": "maintenance.downtime.released",
+   "producer": "platform_core.maintenance",
+   "aggregate_type": "maintenance.downtime",
+   "description": "machine downtime released (MachineUnavailable / MachineReleasedToProduction for planning repair)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "machine_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "machine_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "maintenance.machine.changed": {
+   "event_type": "maintenance.machine.changed",
+   "producer": "platform_core.maintenance",
+   "aggregate_type": "maintenance.machine",
+   "description": "machine changed (DEC-087 (a); one physical machine = one resource)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "maintenance.machine.registered": {
+   "event_type": "maintenance.machine.registered",
+   "producer": "platform_core.maintenance",
+   "aggregate_type": "maintenance.machine",
+   "description": "machine registered (DEC-087 (a); one physical machine = one resource)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "maintenance.machine.retired": {
+   "event_type": "maintenance.machine.retired",
+   "producer": "platform_core.maintenance",
+   "aggregate_type": "maintenance.machine",
+   "description": "machine retired (DEC-087 (a); one physical machine = one resource)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "maintenance.machine.slots_approved": {
+   "event_type": "maintenance.machine.slots_approved",
+   "producer": "platform_core.maintenance",
+   "aggregate_type": "maintenance.machine",
+   "description": "machine slots approved (DEC-087 (a); one physical machine = one resource)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
   "material.alias.approved": {
    "event_type": "material.alias.approved",
    "producer": "platform_core.material",
@@ -10848,6 +11136,68 @@
     }
    }
   },
+  "resource.line.changed": {
+   "event_type": "resource.line.changed",
+   "producer": "platform_core.resources",
+   "aggregate_type": "resource.line",
+   "description": "production line changed (no capacity figure, C-154)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "resource.line.created": {
+   "event_type": "resource.line.created",
+   "producer": "platform_core.resources",
+   "aggregate_type": "resource.line",
+   "description": "production line created (no capacity figure, C-154)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
   "supply.tool_fabrication.follow_up_added": {
    "event_type": "supply.tool_fabrication.follow_up_added",
    "producer": "platform_core.supply",
@@ -11015,6 +11365,386 @@
        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
       },
       "tool_kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "workforce.absence.cancelled": {
+   "event_type": "workforce.absence.cancelled",
+   "producer": "platform_core.workforce",
+   "aggregate_type": "workforce.absence",
+   "description": "planned absence cancelled (kind and interval stay in the row; no reason, S3)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "member_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "member_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "workforce.absence.recorded": {
+   "event_type": "workforce.absence.recorded",
+   "producer": "platform_core.workforce",
+   "aggregate_type": "workforce.absence",
+   "description": "planned absence recorded (kind and interval stay in the row; no reason, S3)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "member_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "member_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "workforce.member.changed": {
+   "event_type": "workforce.member.changed",
+   "producer": "platform_core.workforce",
+   "aggregate_type": "workforce.member",
+   "description": "planning roster entry changed (DEC-086 (a); no HR / contact field, never the label)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "workforce.member.created": {
+   "event_type": "workforce.member.created",
+   "producer": "platform_core.workforce",
+   "aggregate_type": "workforce.member",
+   "description": "planning roster entry created (DEC-086 (a); no HR / contact field, never the label)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "workforce.shift_assignment.created": {
+   "event_type": "workforce.shift_assignment.created",
+   "producer": "platform_core.workforce",
+   "aggregate_type": "workforce.shift_assignment",
+   "description": "shift assignment created (member -> line / calendar)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "line_id",
+      "member_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "line_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "member_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "workforce.shift_assignment.ended": {
+   "event_type": "workforce.shift_assignment.ended",
+   "producer": "platform_core.workforce",
+   "aggregate_type": "workforce.shift_assignment",
+   "description": "shift assignment ended (member -> line / calendar)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "line_id",
+      "member_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "line_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "member_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "workforce.skill.approved": {
+   "event_type": "workforce.skill.approved",
+   "producer": "platform_core.workforce",
+   "aggregate_type": "workforce.skill",
+   "description": "skill validity approved (approver != proposer, DEC-086 (a))",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "member_id",
+      "resource_class_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "member_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "resource_class_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "workforce.skill.proposed": {
+   "event_type": "workforce.skill.proposed",
+   "producer": "platform_core.workforce",
+   "aggregate_type": "workforce.skill",
+   "description": "skill validity proposed (approver != proposer, DEC-086 (a))",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "member_id",
+      "resource_class_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "member_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "resource_class_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "workforce.skill.rejected": {
+   "event_type": "workforce.skill.rejected",
+   "producer": "platform_core.workforce",
+   "aggregate_type": "workforce.skill",
+   "description": "skill validity rejected (approver != proposer, DEC-086 (a))",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "member_id",
+      "resource_class_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "member_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "resource_class_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "workforce.skill.revoked": {
+   "event_type": "workforce.skill.revoked",
+   "producer": "platform_core.workforce",
+   "aggregate_type": "workforce.skill",
+   "description": "skill validity revoked (approver != proposer, DEC-086 (a))",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "member_id",
+      "resource_class_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "member_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "resource_class_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
        "type": "string",
        "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
       }

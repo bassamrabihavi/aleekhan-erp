@@ -1,0 +1,4 @@
+# command: ruff format --check .
+# env: cloud-vm, Ubuntu, PostgreSQL 127.0.0.1:5432 (user postgres, trust), ALEEKHAN_ENV=test, venv .venv, ALEEKHAN_PRIVATE_DIR not set; run from backend/
+438 files already formatted
+exit=0

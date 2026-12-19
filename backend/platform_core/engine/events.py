@@ -1116,6 +1116,8 @@ _PHASE04: tuple[EventSpec, ...] = (
 # never a person's label, a customer, a quantity, a time value or free text (S1).
 PLN: Final = "platform_core.planning"
 RES: Final = "platform_core.resources"
+WRK: Final = "platform_core.workforce"
+MNT: Final = "platform_core.maintenance"
 _NC = F("code", nullable=True)
 _PV = {"id": U, "program_id": U, "version_no": N, "status": CODE}
 _CREV = {"id": U, "calendar_id": U, "revision_no": N, "status": CODE}
@@ -1272,6 +1274,78 @@ _PHASE05: tuple[EventSpec, ...] = (
             _FTR,
         )
         for v in ("requested", "impact_recorded", "rejected", "withdrawn")
+    ),
+    # 05.4: line, roster and machine registers (DEC-086 / DEC-087 (a) PROVISIONAL). Ids / codes only: never a
+    # person's label, a crew, a date, a reason or a slot count of a source (S1).
+    *(
+        _spec(
+            f"resource.line.{v}",
+            RES,
+            "resource.line",
+            f"production line {v} (no capacity figure, C-154)",
+            {"id": U, "status": CODE},
+        )
+        for v in ("created", "changed")
+    ),
+    *(
+        _spec(
+            f"workforce.member.{v}",
+            WRK,
+            "workforce.member",
+            f"planning roster entry {v} (DEC-086 (a); no HR / contact field, never the label)",
+            {"id": U, "status": CODE},
+        )
+        for v in ("created", "changed")
+    ),
+    *(
+        _spec(
+            f"workforce.skill.{v}",
+            WRK,
+            "workforce.skill",
+            f"skill validity {v} (approver != proposer, DEC-086 (a))",
+            {"id": U, "member_id": U, "resource_class_id": U, "status": CODE},
+        )
+        for v in ("proposed", "approved", "rejected", "revoked")
+    ),
+    *(
+        _spec(
+            f"workforce.absence.{v}",
+            WRK,
+            "workforce.absence",
+            f"planned absence {v} (kind and interval stay in the row; no reason, S3)",
+            {"id": U, "member_id": U, "status": CODE},
+        )
+        for v in ("recorded", "cancelled")
+    ),
+    *(
+        _spec(
+            f"workforce.shift_assignment.{v}",
+            WRK,
+            "workforce.shift_assignment",
+            f"shift assignment {v} (member -> line / calendar)",
+            {"id": U, "member_id": U, "line_id": U, "status": CODE},
+        )
+        for v in ("created", "ended")
+    ),
+    *(
+        _spec(
+            f"maintenance.machine.{v}",
+            MNT,
+            "maintenance.machine",
+            f"machine {v.replace('_', ' ')} (DEC-087 (a); one physical machine = one resource)",
+            {"id": U, "status": CODE},
+        )
+        for v in ("registered", "changed", "slots_approved", "retired")
+    ),
+    *(
+        _spec(
+            f"maintenance.downtime.{v}",
+            MNT,
+            "maintenance.downtime",
+            f"machine downtime {v} (MachineUnavailable / MachineReleasedToProduction for planning repair)",
+            {"id": U, "machine_id": U, "kind": CODE, "status": CODE},
+        )
+        for v in ("recorded", "changed", "released", "cancelled")
     ),
 )
 

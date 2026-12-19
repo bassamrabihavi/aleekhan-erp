@@ -69,6 +69,22 @@ FASTTRACK: Final = _machine(
     ),
 )
 
+# 05.4: the resource / roster / machine registers written by the 05.4 services (lines, roster, maintenance)
+_ACTIVE = (">ACTIVE", "ACTIVE>INACTIVE", "INACTIVE>ACTIVE")
+LINE: Final = _machine("resource_line", _ACTIVE)
+MEMBER: Final = _machine("workforce_member", _ACTIVE)
+SKILL: Final = _machine(
+    "skill_validity",
+    (">PROPOSED", "PROPOSED>APPROVED", "PROPOSED>REJECTED", "APPROVED>REVOKED", "APPROVED>EXPIRED"),
+)
+ABSENCE: Final = _machine("planned_absence", (">RECORDED", "RECORDED>CANCELLED"))
+SHIFT_ASSIGNMENT: Final = _machine("shift_assignment", (">ACTIVE", "ACTIVE>ENDED"))
+MACHINE: Final = _machine(
+    "machine",
+    (">IN_SERVICE", "IN_SERVICE>DOWN", "DOWN>IN_SERVICE", "IN_SERVICE>RETIRED", "DOWN>RETIRED"),
+)
+DOWNTIME: Final = _machine("downtime", (">OPEN", "OPEN>RELEASED", "OPEN>CANCELLED"))
+
 # table, column -> machine (the subset of 0047 LIFECYCLES the engine drives)
 BY_TABLE: Final = {
     ("planning_program_version", "status"): PROGRAM_VERSION,
@@ -81,4 +97,11 @@ BY_TABLE: Final = {
     ("planning_schedule_version", "status"): SCHEDULE,
     ("planning_commitment", "status"): COMMITMENT,
     ("planning_fasttrack_request", "status"): FASTTRACK,
+    ("resource_line", "status"): LINE,
+    ("workforce_member", "status"): MEMBER,
+    ("workforce_skill_validity", "status"): SKILL,
+    ("workforce_planned_absence", "status"): ABSENCE,
+    ("workforce_shift_assignment", "status"): SHIFT_ASSIGNMENT,
+    ("maintenance_machine", "status"): MACHINE,
+    ("maintenance_downtime", "status"): DOWNTIME,
 }

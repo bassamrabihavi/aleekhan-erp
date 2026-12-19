@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API
-  version: 0.13.0-draft
+  version: 0.14.0-draft
   summary: PHASE_00 + PHASE_01 platform contract + PHASE_02 identity/commercial + PHASE_03 engineering/supply/toolroom
     operations (all implemented; 03.4) + PHASE_04 materials/BOM/OPC/time/production-sheet operations (all implemented; 04.4)
     + PHASE_05 planning / resources / maintenance operations (planned; 05.4).
@@ -250,6 +250,26 @@ info:
     `x-aleekhan-conventions.planned_phase05.refusal_reasons` under existing top-level codes; `ErrorCode` is
     unchanged. No implemented operation changes. Rules pinned by
     `backend/platform_core/tests/test_api_contract_planned_phase05.py`.
+
+    0.14.0-draft (PHASE_05 / 05.4 Backend/API): 97 of the 99 PHASE_05 operations are IMPLEMENTED and routed (the
+    `x-aleekhan-status: planned` / `x-aleekhan-step` markers are removed); `getProgramMaterialRequirements` and
+    `screenCapacity` stay PLANNED with `x-aleekhan-planned-reason` (no approved rule in the 05.3 engine; not
+    routed). Permissions = matrix v5.0 (DEC-084 PROVISIONAL, migration 0049); decisions DEC-013 / DEC-014 / DEC-034 /
+    DEC-084..DEC-093 are PROVISIONAL (DEC-068 default; a later employer answer wins) and are named by
+    `x-aleekhan-provisional-by`, never `x-aleekhan-decided-by`. `approveFastTrackRequest` stays closed
+    (`x-aleekhan-closed-by` DEC-014: always 409 RULE_NOT_APPROVED FASTTRACK_RULE_NOT_APPROVED); calendar approval
+    and apply are open (apply writes TENTATIVE commitments until the firm-commit rule set is approved, DEC-085 (a)).
+    `startScenarioRun` answers 202 (job capacity_solve; worker `manage.py run_capacity_solves`). The planned PHASE_05
+    shapes were reshaped to the 05.3 engine before being served (no client existed): program / scenario / repair
+    codes in the create requests, `change_reason` of versions and revisions, the order unit of a forecast line
+    derived from the product type (DEC-058), `org_unit_id` of a line (LINE scope), calendar content replaced by
+    section with a rotation shift sequence (`-` = off), aggregate demand per forecast line (REV-0536: every
+    matching firm order; `consumption_pending`), preview rows without ids, available capacity per local day
+    (`first_day` / `last_day`), machine windows as `TimeWindow`, transfer effects as computed by the run,
+    `slot_no` of an allocation, `operation_instance_id` of a scheduled operation, a non-null
+    `Commitment.schedule_version_id` (= the DB, 05.2 gap), no body on submit / cancel / remove / apply. Refusal
+    reasons: `x-aleekhan-conventions.phase05_refusal_reasons` (= the engine catalogue); `ErrorCode` unchanged.
+    Rules pinned by `backend/platform_core/tests/test_api_phase05_contract.py`.
 
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
@@ -18510,15 +18530,12 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/programs:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     get:
       tags:
       - planning-program
       operationId: listPlanningPrograms
       summary: List season / month / week programs
-      description: 'Requires permission `planning.program.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -18560,8 +18577,7 @@ paths:
       - planning-program
       operationId: createPlanningProgram
       summary: Create a program (period dates; no quantities)
-      description: 'Requires permission `planning.program.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.manage
@@ -18592,6 +18608,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -18601,8 +18619,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/programs/{program_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ProgramId'
     get:
@@ -18610,8 +18626,7 @@ paths:
       - planning-program
       operationId: getPlanningProgram
       summary: Get a program
-      description: 'Requires permission `planning.program.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -18640,8 +18655,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/programs/{program_id}/versions:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ProgramId'
     get:
@@ -18649,8 +18662,7 @@ paths:
       - planning-program
       operationId: listProgramVersions
       summary: List the versions of a program
-      description: 'Requires permission `planning.program.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -18683,8 +18695,7 @@ paths:
       - planning-program
       operationId: createProgramVersion
       summary: Create a DRAFT program version (optionally copied)
-      description: 'Requires permission `planning.program.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.manage
@@ -18726,8 +18737,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/program-versions/{program_version_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ProgramVersionId'
     get:
@@ -18735,8 +18744,7 @@ paths:
       - planning-program
       operationId: getProgramVersion
       summary: Get a program version
-      description: 'Requires permission `planning.program.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -18765,8 +18773,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/program-versions/{program_version_id}/forecast-lines:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ProgramVersionId'
     get:
@@ -18774,8 +18780,7 @@ paths:
       - planning-program
       operationId: listForecastLines
       summary: List forecast lines of a version
-      description: 'Requires permission `planning.program.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -18808,9 +18813,9 @@ paths:
       - planning-program
       operationId: createForecastLine
       summary: Add a forecast line to a DRAFT version
-      description: 'Requires permission `planning.program.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match of the version is
-        not needed; the version must be DRAFT.
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        of the version is not needed; the version must be DRAFT. The order unit is the product type unit (DEC-058; never chosen).
+        ETag = the version row version.
 
         '
       x-aleekhan-permission: planning.program.manage
@@ -18852,8 +18857,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/forecast-lines/{forecast_line_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ForecastLineId'
     patch:
@@ -18861,9 +18864,9 @@ paths:
       - planning-program
       operationId: updateForecastLine
       summary: Update a forecast line of a DRAFT version
-      description: 'Requires permission `planning.program.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the row version
-        (ETag) of the resource.
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource. If-Match / ETag = the program version row version (lines are versioned by
+        it).
 
         '
       x-aleekhan-permission: planning.program.manage
@@ -18908,8 +18911,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/forecast-lines/{forecast_line_id}/remove:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ForecastLineId'
     post:
@@ -18917,9 +18918,9 @@ paths:
       - planning-program
       operationId: removeForecastLine
       summary: Remove a forecast line of a DRAFT version (audited)
-      description: 'Requires permission `planning.program.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the row version
-        (ETag) of the resource.
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource. Answers the program version (forecast lines are versioned by their version:
+        If-Match = the version row version).
 
         '
       x-aleekhan-permission: planning.program.manage
@@ -18927,12 +18928,6 @@ paths:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ReasonRequest'
       responses:
         '200':
           description: Success
@@ -18944,7 +18939,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ForecastLine'
+                $ref: '#/components/schemas/ProgramVersion'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -18964,8 +18959,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/program-versions/{program_version_id}/submit:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ProgramVersionId'
     post:
@@ -18973,9 +18966,8 @@ paths:
       - planning-program
       operationId: submitProgramVersion
       summary: Submit a program version
-      description: 'Requires permission `planning.program.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the row version
-        (ETag) of the resource.
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: planning.program.manage
@@ -18983,12 +18975,6 @@ paths:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/OptionalNoteRequest'
       responses:
         '200':
           description: Success
@@ -19020,8 +19006,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/program-versions/{program_version_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ProgramVersionId'
     post:
@@ -19029,15 +19013,13 @@ paths:
       - planning-program
       operationId: approveProgramVersion
       summary: Approve a program version (approver != maker)
-      description: 'Requires permission `planning.program.approve` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource. PENDING new decision N5-7: 409 RULE_NOT_APPROVED until
-        it is registered and decided.
+      description: 'Requires permission `planning.program.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule applied PROVISIONAL
+        (DEC-090; DEC-068 default, a later employer answer wins).
 
         '
       x-aleekhan-permission: planning.program.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal: N5-7
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -19078,9 +19060,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-090
   /planning/program-versions/{program_version_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ProgramVersionId'
     post:
@@ -19088,9 +19070,8 @@ paths:
       - planning-program
       operationId: rejectProgramVersion
       summary: Reject a submitted program version
-      description: 'Requires permission `planning.program.approve` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `planning.program.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: planning.program.approve
@@ -19136,8 +19117,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/program-versions/{program_version_id}/aggregate-demand:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ProgramVersionId'
     get:
@@ -19145,8 +19124,9 @@ paths:
       - planning-program
       operationId: getAggregateDemand
       summary: Forecast + firm demand without double count (PLAN-01)
-      description: 'Requires permission `planning.program.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Per forecast
+        line total = firm + max(0, forecast - consumed) (INV-05-01); firm = every matching firm order line (REV-0536); a matching
+        order without a ledger row while forecast remains is the WARNING CONSUMPTION_NOT_APPLIED.
 
         '
       x-aleekhan-permission: planning.program.read
@@ -19175,15 +19155,12 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/forecast-consumption/preview:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     post:
       tags:
       - planning-program
       operationId: previewForecastConsumption
       summary: Preview forecast consumption by firm orders (side-effect free)
-      description: 'Requires permission `planning.program.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -19211,11 +19188,11 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/program-versions/{program_version_id}/consumptions:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ProgramVersionId'
     get:
@@ -19223,8 +19200,7 @@ paths:
       - planning-program
       operationId: listForecastConsumptions
       summary: List applied forecast consumptions
-      description: 'Requires permission `planning.program.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -19253,8 +19229,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/program-versions/{program_version_id}/consume:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ProgramVersionId'
     post:
@@ -19262,13 +19236,12 @@ paths:
       - planning-program
       operationId: applyForecastConsumption
       summary: Apply the previewed consumption (same preview hash)
-      description: 'Requires permission `planning.program.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the row version
-        (ETag) of the resource. PENDING new decision N5-6: 409 RULE_NOT_APPROVED until it is registered and decided.
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource. Rule applied PROVISIONAL (DEC-089; DEC-068 default, a later employer answer
+        wins). If-Match = the version row version; the preview_hash must equal a fresh preview (else 409 CONSUMPTION_PREVIEW_STALE).
 
         '
       x-aleekhan-permission: planning.program.manage
-      x-aleekhan-pending-proposal: N5-6
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -19309,6 +19282,8 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-089
   /planning/program-versions/{program_version_id}/material-requirements:
     x-aleekhan-status: planned
     x-aleekhan-step: '05.4'
@@ -19348,16 +19323,16 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 05.4: forecast lines without a style have no BOM, and no approved rule maps
+      a product-level forecast to materials; the gross requirement belongs to the PHASE_06 MRP (DEC-015). Stays PLANNED (not
+      routed).'
   /planning/demands:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     get:
       tags:
       - planning-program
       operationId: listDemands
       summary: Firm demand read model (released order lines + serial + package/standard coverage)
-      description: 'Requires permission `planning.demand.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.demand.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.demand.read
@@ -19395,15 +19370,12 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /resources/lines:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     get:
       tags:
       - resources
       operationId: listLineInstances
       summary: List production line instances
-      description: 'Requires permission `resource.line.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.line.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.line.read
@@ -19434,8 +19406,7 @@ paths:
       - resources
       operationId: createLineInstance
       summary: Register a production line instance
-      description: 'Requires permission `resource.line.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.line.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.line.manage
@@ -19466,6 +19437,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -19475,8 +19448,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /resources/lines/{line_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/LineInstanceId'
     get:
@@ -19484,8 +19455,7 @@ paths:
       - resources
       operationId: getLineInstance
       summary: Get a line instance
-      description: 'Requires permission `resource.line.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.line.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.line.read
@@ -19518,9 +19488,8 @@ paths:
       - resources
       operationId: updateLineInstance
       summary: Update a line instance
-      description: 'Requires permission `resource.line.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the row version
-        (ETag) of the resource.
+      description: 'Requires permission `resource.line.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: resource.line.manage
@@ -19565,15 +19534,12 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /resources/calendars:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     get:
       tags:
       - resources
       operationId: listResourceCalendars
       summary: List calendars
-      description: 'Requires permission `resource.calendar.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.read
@@ -19604,8 +19570,7 @@ paths:
       - resources
       operationId: createResourceCalendar
       summary: Create a calendar (no revision content)
-      description: 'Requires permission `resource.calendar.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.manage
@@ -19636,6 +19601,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -19645,8 +19612,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /resources/calendars/{calendar_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/CalendarId'
     get:
@@ -19654,8 +19619,7 @@ paths:
       - resources
       operationId: getResourceCalendar
       summary: Get a calendar
-      description: 'Requires permission `resource.calendar.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.read
@@ -19684,8 +19648,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /resources/calendars/{calendar_id}/revisions:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/CalendarId'
     get:
@@ -19693,8 +19655,7 @@ paths:
       - resources
       operationId: listCalendarRevisions
       summary: List calendar revisions
-      description: 'Requires permission `resource.calendar.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.read
@@ -19727,8 +19688,7 @@ paths:
       - resources
       operationId: createCalendarRevision
       summary: Create a DRAFT calendar revision
-      description: 'Requires permission `resource.calendar.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.manage
@@ -19770,8 +19730,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /resources/calendar-revisions/{calendar_revision_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/CalendarRevisionId'
     get:
@@ -19779,8 +19737,7 @@ paths:
       - resources
       operationId: getCalendarRevision
       summary: Get a calendar revision
-      description: 'Requires permission `resource.calendar.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.read
@@ -19813,9 +19770,9 @@ paths:
       - resources
       operationId: updateCalendarRevision
       summary: Edit shifts, breaks, week pattern, rotation, exceptions of a DRAFT revision
-      description: 'Requires permission `resource.calendar.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the row version
-        (ETag) of the resource.
+      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource. Replaces the validity and / or whole content sections (DRAFT only); a section
+        not sent keeps its rows; rotation shift_sequence "-" = off that cycle day (DEC-034 (a)).
 
         '
       x-aleekhan-permission: resource.calendar.manage
@@ -19860,8 +19817,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /resources/calendar-revisions/{calendar_revision_id}/submit:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/CalendarRevisionId'
     post:
@@ -19869,9 +19824,8 @@ paths:
       - resources
       operationId: submitCalendarRevision
       summary: Submit a calendar revision
-      description: 'Requires permission `resource.calendar.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the row version
-        (ETag) of the resource.
+      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: resource.calendar.manage
@@ -19879,12 +19833,6 @@ paths:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/OptionalNoteRequest'
       responses:
         '200':
           description: Success
@@ -19916,8 +19864,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /resources/calendar-revisions/{calendar_revision_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/CalendarRevisionId'
     post:
@@ -19925,17 +19871,13 @@ paths:
       - resources
       operationId: approveCalendarRevision
       summary: Approve a calendar revision (approver != maker)
-      description: 'Requires permission `resource.calendar.approve` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-013,
-        DEC-034) until the decision is approved.
+      description: 'Requires permission `resource.calendar.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule applied PROVISIONAL
+        (DEC-013, DEC-034; DEC-068 default, a later employer answer wins).
 
         '
       x-aleekhan-permission: resource.calendar.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
-      - DEC-013
-      - DEC-034
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -19976,9 +19918,10 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-013
+      - DEC-034
   /resources/calendar-revisions/{calendar_revision_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/CalendarRevisionId'
     post:
@@ -19986,9 +19929,8 @@ paths:
       - resources
       operationId: rejectCalendarRevision
       summary: Reject a submitted calendar revision
-      description: 'Requires permission `resource.calendar.approve` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `resource.calendar.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: resource.calendar.approve
@@ -20034,8 +19976,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /resources/calendar-revisions/{calendar_revision_id}/working-windows:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/CalendarRevisionId'
     get:
@@ -20043,8 +19983,7 @@ paths:
       - resources
       operationId: getCalendarWorkingWindows
       summary: Working windows (UTC) of a revision in a range
-      description: 'Requires permission `resource.calendar.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.read
@@ -20052,6 +19991,12 @@ paths:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/HorizonFrom'
       - $ref: '#/components/parameters/HorizonTo'
+      - name: crew_code
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]{0,15}$
       responses:
         '200':
           description: Success
@@ -20075,15 +20020,12 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /resources/workforce:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     get:
       tags:
       - resources
       operationId: listWorkforceMembers
       summary: List the planning roster
-      description: 'Requires permission `resource.workforce.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.workforce.read
@@ -20115,13 +20057,11 @@ paths:
       - resources
       operationId: createWorkforceMember
       summary: Add a roster entry (no HR data)
-      description: 'Requires permission `resource.workforce.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). PENDING new decision N5-3:
-        409 RULE_NOT_APPROVED until it is registered and decided.
+      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Rule
+        applied PROVISIONAL (DEC-086; DEC-068 default, a later employer answer wins).
 
         '
       x-aleekhan-permission: resource.workforce.manage
-      x-aleekhan-pending-proposal: N5-3
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -20149,6 +20089,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -20157,9 +20099,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-086
   /resources/workforce/{member_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/WorkforceMemberId'
     get:
@@ -20167,8 +20109,7 @@ paths:
       - resources
       operationId: getWorkforceMember
       summary: Get a roster entry
-      description: 'Requires permission `resource.workforce.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.workforce.read
@@ -20201,9 +20142,8 @@ paths:
       - resources
       operationId: updateWorkforceMember
       summary: Update a roster entry
-      description: 'Requires permission `resource.workforce.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the row version
-        (ETag) of the resource.
+      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: resource.workforce.manage
@@ -20248,8 +20188,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /resources/workforce/{member_id}/skills:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/WorkforceMemberId'
     get:
@@ -20257,8 +20195,7 @@ paths:
       - resources
       operationId: listMemberSkills
       summary: List skill validities of a roster entry
-      description: 'Requires permission `resource.workforce.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.workforce.read
@@ -20291,13 +20228,11 @@ paths:
       - resources
       operationId: proposeMemberSkill
       summary: Propose a skill validity (skill class of PHASE_04)
-      description: 'Requires permission `resource.workforce.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). PENDING new decision N5-3:
-        409 RULE_NOT_APPROVED until it is registered and decided.
+      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Rule
+        applied PROVISIONAL (DEC-086; DEC-068 default, a later employer answer wins).
 
         '
       x-aleekhan-permission: resource.workforce.manage
-      x-aleekhan-pending-proposal: N5-3
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -20335,9 +20270,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-086
   /resources/member-skills/{skill_validity_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/SkillValidityId'
     post:
@@ -20345,15 +20280,13 @@ paths:
       - resources
       operationId: approveMemberSkill
       summary: Approve a skill validity (approver != proposer)
-      description: 'Requires permission `resource.skill.approve` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource. PENDING new decision N5-3: 409 RULE_NOT_APPROVED until
-        it is registered and decided.
+      description: 'Requires permission `resource.skill.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule applied PROVISIONAL
+        (DEC-086; DEC-068 default, a later employer answer wins).
 
         '
       x-aleekhan-permission: resource.skill.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal: N5-3
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -20394,9 +20327,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-086
   /resources/member-skills/{skill_validity_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/SkillValidityId'
     post:
@@ -20404,9 +20337,8 @@ paths:
       - resources
       operationId: rejectMemberSkill
       summary: Reject a proposed skill validity
-      description: 'Requires permission `resource.skill.approve` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `resource.skill.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: resource.skill.approve
@@ -20452,8 +20384,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /resources/member-skills/{skill_validity_id}/revoke:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/SkillValidityId'
     post:
@@ -20461,9 +20391,8 @@ paths:
       - resources
       operationId: revokeMemberSkill
       summary: Revoke an approved skill validity
-      description: 'Requires permission `resource.skill.approve` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `resource.skill.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: resource.skill.approve
@@ -20509,8 +20438,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /resources/workforce/{member_id}/absences:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/WorkforceMemberId'
     get:
@@ -20518,8 +20445,7 @@ paths:
       - resources
       operationId: listPlannedAbsences
       summary: List planned absences (S3, scope-filtered)
-      description: 'Requires permission `resource.absence.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.absence.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.absence.read
@@ -20552,13 +20478,11 @@ paths:
       - resources
       operationId: recordPlannedAbsence
       summary: Record a planned absence (no private reason)
-      description: 'Requires permission `resource.absence.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). PENDING new decision N5-3:
-        409 RULE_NOT_APPROVED until it is registered and decided.
+      description: 'Requires permission `resource.absence.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Rule
+        applied PROVISIONAL (DEC-086; DEC-068 default, a later employer answer wins).
 
         '
       x-aleekhan-permission: resource.absence.manage
-      x-aleekhan-pending-proposal: N5-3
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -20596,9 +20520,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-086
   /resources/absences/{absence_id}/cancel:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/AbsenceId'
     post:
@@ -20606,9 +20530,8 @@ paths:
       - resources
       operationId: cancelPlannedAbsence
       summary: Cancel a planned absence
-      description: 'Requires permission `resource.absence.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the row version
-        (ETag) of the resource.
+      description: 'Requires permission `resource.absence.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: resource.absence.manage
@@ -20616,12 +20539,6 @@ paths:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ReasonRequest'
       responses:
         '200':
           description: Success
@@ -20653,15 +20570,12 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /resources/shift-assignments:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     get:
       tags:
       - resources
       operationId: listShiftAssignments
       summary: List shift / line assignments
-      description: 'Requires permission `resource.workforce.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.workforce.read
@@ -20670,6 +20584,20 @@ paths:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/PageSize'
       - $ref: '#/components/parameters/LineIdFilter'
+      - name: member_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - ACTIVE
+          - ENDED
       responses:
         '200':
           description: Success
@@ -20693,8 +20621,7 @@ paths:
       - resources
       operationId: createShiftAssignment
       summary: Assign a roster entry to a line, calendar and crew
-      description: 'Requires permission `resource.workforce.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: resource.workforce.manage
@@ -20725,6 +20652,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -20734,8 +20663,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /resources/shift-assignments/{shift_assignment_id}/end:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ShiftAssignmentId'
     post:
@@ -20743,9 +20670,8 @@ paths:
       - resources
       operationId: endShiftAssignment
       summary: End a shift assignment
-      description: 'Requires permission `resource.workforce.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the row version
-        (ETag) of the resource.
+      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: resource.workforce.manage
@@ -20790,22 +20716,33 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/capacity/available:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     get:
       tags:
       - planning-capacity
       operationId: getAvailableCapacity
       summary: Available person / machine minutes per line and resource class (downtime and absence deducted)
-      description: 'Requires permission `planning.capacity.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.capacity.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). APPROVED
+        calendars only; an unknown day is null (never 0) and is reported as NO_APPROVED_CALENDAR. Line scope: a line supervisor
+        sees the lines of its org units.
 
         '
       x-aleekhan-permission: planning.capacity.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/HorizonFrom'
-      - $ref: '#/components/parameters/HorizonTo'
+      - name: first_day
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: First local date (Asia/Tehran), inclusive.
+      - name: last_day
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: Last local date, inclusive; at most 92 days (TECHNICAL DEFAULT).
       - $ref: '#/components/parameters/LineIdFilter'
       responses:
         '200':
@@ -20813,8 +20750,6 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
-            ETag:
-              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -20825,18 +20760,17 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
   /maintenance/machines:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     get:
       tags:
       - maintenance
       operationId: listMachines
       summary: List machines
-      description: 'Requires permission `maintenance.machine.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.machine.read
@@ -20877,13 +20811,11 @@ paths:
       - maintenance
       operationId: registerMachine
       summary: Register a physical machine (one resource for every line)
-      description: 'Requires permission `maintenance.machine.manage` (deny by default; no role holds it before the PHASE_05
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). PENDING new decision
-        N5-4: 409 RULE_NOT_APPROVED until it is registered and decided.
+      description: 'Requires permission `maintenance.machine.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Rule
+        applied PROVISIONAL (DEC-087; DEC-068 default, a later employer answer wins).
 
         '
       x-aleekhan-permission: maintenance.machine.manage
-      x-aleekhan-pending-proposal: N5-4
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -20911,6 +20843,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -20919,9 +20853,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-087
   /maintenance/machines/{machine_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/MachineId'
     get:
@@ -20929,8 +20863,7 @@ paths:
       - maintenance
       operationId: getMachine
       summary: Get a machine
-      description: 'Requires permission `maintenance.machine.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.machine.read
@@ -20963,9 +20896,8 @@ paths:
       - maintenance
       operationId: updateMachine
       summary: Update a machine (slots only proposed)
-      description: 'Requires permission `maintenance.machine.manage` (deny by default; no role holds it before the PHASE_05
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the
-        row version (ETag) of the resource.
+      description: 'Requires permission `maintenance.machine.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: maintenance.machine.manage
@@ -21010,8 +20942,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /maintenance/machines/{machine_id}/approve-slots:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/MachineId'
     post:
@@ -21019,15 +20949,13 @@ paths:
       - maintenance
       operationId: approveMachineSlots
       summary: Approve the parallel slots of a machine (approver != proposer)
-      description: 'Requires permission `maintenance.machine.approve` (deny by default; no role holds it before the PHASE_05
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up
-        (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. PENDING new decision N5-4: 409 RULE_NOT_APPROVED
-        until it is registered and decided.
+      description: 'Requires permission `maintenance.machine.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule applied PROVISIONAL
+        (DEC-087; DEC-068 default, a later employer answer wins).
 
         '
       x-aleekhan-permission: maintenance.machine.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal: N5-4
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -21068,9 +20996,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-087
   /maintenance/machines/{machine_id}/retire:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/MachineId'
     post:
@@ -21078,9 +21006,8 @@ paths:
       - maintenance
       operationId: retireMachine
       summary: Retire a machine (no open allocation in a committed schedule)
-      description: 'Requires permission `maintenance.machine.manage` (deny by default; no role holds it before the PHASE_05
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the
-        row version (ETag) of the resource.
+      description: 'Requires permission `maintenance.machine.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: maintenance.machine.manage
@@ -21125,8 +21052,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /maintenance/machines/{machine_id}/calendar:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/MachineId'
     get:
@@ -21134,8 +21059,7 @@ paths:
       - maintenance
       operationId: getMachineCalendar
       summary: Availability windows of a machine
-      description: 'Requires permission `maintenance.machine.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.machine.read
@@ -21166,15 +21090,12 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /maintenance/downtimes:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     get:
       tags:
       - maintenance
       operationId: listDowntimes
       summary: List machine downtimes
-      description: 'Requires permission `maintenance.machine.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.machine.read
@@ -21220,8 +21141,7 @@ paths:
       - maintenance
       operationId: recordDowntime
       summary: Record a planned or unplanned downtime (capacity effect at once)
-      description: 'Requires permission `maintenance.downtime.record` (deny by default; no role holds it before the PHASE_05
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `maintenance.downtime.record` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.downtime.record
@@ -21252,6 +21172,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -21261,8 +21183,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /maintenance/downtimes/{downtime_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/DowntimeId'
     get:
@@ -21270,8 +21190,7 @@ paths:
       - maintenance
       operationId: getDowntime
       summary: Get a downtime
-      description: 'Requires permission `maintenance.machine.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.machine.read
@@ -21304,9 +21223,8 @@ paths:
       - maintenance
       operationId: updateDowntime
       summary: Update the estimated recovery of an OPEN downtime
-      description: 'Requires permission `maintenance.downtime.record` (deny by default; no role holds it before the PHASE_05
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the
-        row version (ETag) of the resource.
+      description: 'Requires permission `maintenance.downtime.record` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: maintenance.downtime.record
@@ -21351,8 +21269,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /maintenance/downtimes/{downtime_id}/release:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/DowntimeId'
     post:
@@ -21360,9 +21276,8 @@ paths:
       - maintenance
       operationId: releaseMachineToProduction
       summary: Close a downtime with the actual recovery time
-      description: 'Requires permission `maintenance.downtime.release` (deny by default; no role holds it before the PHASE_05
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the
-        row version (ETag) of the resource.
+      description: 'Requires permission `maintenance.downtime.release` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+        If-Match = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: maintenance.downtime.release
@@ -21407,8 +21322,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /maintenance/downtimes/{downtime_id}/cancel:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/DowntimeId'
     post:
@@ -21416,9 +21329,8 @@ paths:
       - maintenance
       operationId: cancelDowntime
       summary: Cancel a downtime recorded in error
-      description: 'Requires permission `maintenance.downtime.record` (deny by default; no role holds it before the PHASE_05
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the
-        row version (ETag) of the resource.
+      description: 'Requires permission `maintenance.downtime.record` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: maintenance.downtime.record
@@ -21501,16 +21413,16 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 05.4: the 05.3 engine has no approved Level-A screening formula (upper bound
+      per operation); the solver run (startScenarioRun, WHAT_IF) is the capacity check until the formula is approved. Stays
+      PLANNED (not routed).'
   /planning/capacity-scenarios:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     get:
       tags:
       - planning-capacity
       operationId: listCapacityScenarios
       summary: List capacity scenarios
-      description: 'Requires permission `planning.scenario.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -21523,6 +21435,14 @@ paths:
         required: false
         schema:
           $ref: '#/components/schemas/CapacityScenarioKind'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - DRAFT
+          - ARCHIVED
       responses:
         '200':
           description: Success
@@ -21546,8 +21466,7 @@ paths:
       - planning-capacity
       operationId: createCapacityScenario
       summary: Create a scenario (WHAT_IF / WHAT_IF_UNVERIFIED / COMMIT_CANDIDATE)
-      description: 'Requires permission `planning.scenario.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.manage
@@ -21578,6 +21497,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -21587,8 +21508,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/capacity-scenarios/{scenario_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/CapacityScenarioId'
     get:
@@ -21596,8 +21515,7 @@ paths:
       - planning-capacity
       operationId: getCapacityScenario
       summary: Get a scenario
-      description: 'Requires permission `planning.scenario.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -21630,9 +21548,8 @@ paths:
       - planning-capacity
       operationId: updateCapacityScenario
       summary: Update a scenario (kind is fixed at creation)
-      description: 'Requires permission `planning.scenario.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the row version
-        (ETag) of the resource.
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: planning.scenario.manage
@@ -21677,8 +21594,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/capacity-scenarios/{scenario_id}/transfers:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/CapacityScenarioId'
     get:
@@ -21686,8 +21601,7 @@ paths:
       - planning-capacity
       operationId: listResourceTransfers
       summary: List resource transfers of a scenario
-      description: 'Requires permission `planning.scenario.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -21720,8 +21634,7 @@ paths:
       - planning-capacity
       operationId: proposeResourceTransfer
       summary: Propose moving persons / machines between lines in the scenario
-      description: 'Requires permission `planning.scenario.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.manage
@@ -21763,8 +21676,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/resource-transfers/{transfer_id}/remove:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ResourceTransferId'
     post:
@@ -21772,9 +21683,8 @@ paths:
       - planning-capacity
       operationId: removeResourceTransfer
       summary: Remove a PROPOSED transfer
-      description: 'Requires permission `planning.scenario.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the row version
-        (ETag) of the resource.
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: planning.scenario.manage
@@ -21819,8 +21729,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/resource-transfers/{transfer_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ResourceTransferId'
     post:
@@ -21828,15 +21736,13 @@ paths:
       - planning-capacity
       operationId: approveResourceTransfer
       summary: Approve a transfer with its donor / receiver / net effect (PLAN-03)
-      description: 'Requires permission `planning.transfer.approve` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource. PENDING new decision N5-8: 409 RULE_NOT_APPROVED until
-        it is registered and decided.
+      description: 'Requires permission `planning.transfer.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule applied PROVISIONAL
+        (DEC-091; DEC-068 default, a later employer answer wins).
 
         '
       x-aleekhan-permission: planning.transfer.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal: N5-8
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -21877,9 +21783,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-091
   /planning/resource-transfers/{transfer_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ResourceTransferId'
     post:
@@ -21887,9 +21793,8 @@ paths:
       - planning-capacity
       operationId: rejectResourceTransfer
       summary: Reject a transfer
-      description: 'Requires permission `planning.transfer.approve` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `planning.transfer.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: planning.transfer.approve
@@ -21935,8 +21840,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/capacity-scenarios/{scenario_id}/estimates:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/CapacityScenarioId'
     get:
@@ -21944,8 +21847,7 @@ paths:
       - planning-capacity
       operationId: listPlanningEstimates
       summary: List scenario-only estimates
-      description: 'Requires permission `planning.scenario.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -21978,8 +21880,7 @@ paths:
       - planning-capacity
       operationId: createPlanningEstimate
       summary: Propose a scenario-only estimate (WHAT_IF_UNVERIFIED scenarios only)
-      description: 'Requires permission `planning.scenario.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.manage
@@ -22021,8 +21922,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/estimates/{estimate_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/PlanningEstimateId'
     post:
@@ -22030,9 +21929,8 @@ paths:
       - planning-capacity
       operationId: approvePlanningEstimate
       summary: Approve a scenario-only estimate (never a standard)
-      description: 'Requires permission `planning.estimate.approve` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `planning.estimate.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: planning.estimate.approve
@@ -22078,8 +21976,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/estimates/{estimate_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/PlanningEstimateId'
     post:
@@ -22087,9 +21983,8 @@ paths:
       - planning-capacity
       operationId: rejectPlanningEstimate
       summary: Reject a scenario-only estimate
-      description: 'Requires permission `planning.estimate.approve` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `planning.estimate.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: planning.estimate.approve
@@ -22135,8 +22030,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/capacity-scenarios/{scenario_id}/runs:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/CapacityScenarioId'
     get:
@@ -22144,8 +22037,7 @@ paths:
       - planning-capacity
       operationId: listScenarioRuns
       summary: List solver runs of a scenario
-      description: 'Requires permission `planning.scenario.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -22178,10 +22070,10 @@ paths:
       - planning-capacity
       operationId: startScenarioRun
       summary: Snapshot the inputs and queue an asynchronous solve (job capacity_solve)
-      description: 'Requires permission `planning.scenario.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the row version
-        (ETag) of the resource. One active run per scenario (409 RUN_ALREADY_ACTIVE); the run solves the snapshot, later edits
-        do not change it.
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource. One active run per scenario (409 RUN_ALREADY_ACTIVE); the run solves the snapshot,
+        later edits do not change it. 202: the run is QUEUED as job capacity_solve and executed by the worker (manage.py run_capacity_solves);
+        the Idempotency-Key is the run key.
 
         '
       x-aleekhan-permission: planning.scenario.manage
@@ -22226,8 +22118,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/scenario-runs/{run_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ScenarioRunId'
     get:
@@ -22235,8 +22125,7 @@ paths:
       - planning-capacity
       operationId: getScenarioRun
       summary: Get a run (state, solver status, gap, blockers)
-      description: 'Requires permission `planning.scenario.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -22265,8 +22154,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/scenario-runs/{run_id}/cancel:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ScenarioRunId'
     post:
@@ -22274,9 +22161,8 @@ paths:
       - planning-capacity
       operationId: cancelScenarioRun
       summary: Request a safe cancel (QUEUED -> CANCELLED; RUNNING -> CANCEL_REQUESTED)
-      description: 'Requires permission `planning.scenario.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the row version
-        (ETag) of the resource. A cancelled run keeps no partial result as a plan.
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource. A cancelled run keeps no partial result as a plan.
 
         '
       x-aleekhan-permission: planning.scenario.manage
@@ -22321,8 +22207,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/scenario-runs/{run_id}/allocations:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ScenarioRunId'
     get:
@@ -22330,8 +22214,7 @@ paths:
       - planning-capacity
       operationId: listRunAllocations
       summary: Resource intervals of a run (Gantt)
-      description: 'Requires permission `planning.scenario.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -22367,8 +22250,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/scenario-runs/{run_id}/violations:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ScenarioRunId'
     get:
@@ -22376,8 +22257,7 @@ paths:
       - planning-capacity
       operationId: listRunViolations
       summary: Constraint violations and warnings of a run
-      description: 'Requires permission `planning.scenario.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -22385,6 +22265,15 @@ paths:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/PageSize'
+      - name: severity
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - HARD
+          - SOFT
+          - WARNING
       responses:
         '200':
           description: Success
@@ -22406,8 +22295,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/scenario-runs/{run_id}/impact:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ScenarioRunId'
     get:
@@ -22415,8 +22302,7 @@ paths:
       - planning-capacity
       operationId: getRunImpact
       summary: Impact against the committed schedule (commitments, lines, bottlenecks)
-      description: 'Requires permission `planning.scenario.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -22445,8 +22331,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/scenario-runs/{run_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ScenarioRunId'
     post:
@@ -22454,9 +22338,10 @@ paths:
       - planning-capacity
       operationId: approveScenarioRun
       summary: Approve a finished run after impact review (approver != scenario creator)
-      description: 'Requires permission `planning.scenario.approve` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `planning.scenario.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Every WARNING / SOFT
+        violation code of the run must be listed in acknowledged_warning_codes (else 409 WARNINGS_NOT_ACKNOWLEDGED); never the
+        scenario creator.
 
         '
       x-aleekhan-permission: planning.scenario.approve
@@ -22502,8 +22387,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/scenario-runs/{run_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ScenarioRunId'
     post:
@@ -22511,9 +22394,8 @@ paths:
       - planning-capacity
       operationId: rejectScenarioRun
       summary: Reject a run
-      description: 'Requires permission `planning.scenario.approve` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `planning.scenario.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: planning.scenario.approve
@@ -22559,8 +22441,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/scenario-runs/{run_id}/apply:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ScenarioRunId'
     post:
@@ -22568,28 +22448,19 @@ paths:
       - planning-schedule
       operationId: applyScenarioRun
       summary: 'Apply an APPROVED committable run: new COMMITTED schedule version + commitments'
-      description: 'Requires permission `planning.schedule.apply` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-013)
-        until the decision is approved. PENDING new decision N5-2: 409 RULE_NOT_APPROVED until it is registered and decided.
-        Refused for WHAT_IF / WHAT_IF_UNVERIFIED runs, runs with INFEASIBLE / UNKNOWN status, stale inputs or any firm_commit_blocker.
+      description: 'Requires permission `planning.schedule.apply` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Refused for WHAT_IF
+        / WHAT_IF_UNVERIFIED runs, runs with INFEASIBLE / UNKNOWN status, stale inputs (a firm_commit_blocker makes the commitments
+        TENTATIVE). Rule applied PROVISIONAL (DEC-013, DEC-085; DEC-068 default, a later employer answer wins). Commitments
+        are TENTATIVE until the firm-commit rule set is approved (DEC-085 (a)).
 
         '
       x-aleekhan-permission: planning.schedule.apply
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
-      - DEC-013
-      x-aleekhan-pending-proposal: N5-2
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ScheduleApplyRequest'
       responses:
         '200':
           description: Success
@@ -22620,16 +22491,16 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-013
+      - DEC-085
   /planning/schedule-versions:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     get:
       tags:
       - planning-schedule
       operationId: listScheduleVersions
       summary: List committed schedule versions
-      description: 'Requires permission `planning.schedule.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22637,6 +22508,14 @@ paths:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/PageSize'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - COMMITTED
+          - SUPERSEDED
       responses:
         '200':
           description: Success
@@ -22656,8 +22535,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/schedule-versions/{schedule_version_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ScheduleVersionId'
     get:
@@ -22665,8 +22542,7 @@ paths:
       - planning-schedule
       operationId: getScheduleVersion
       summary: Get a schedule version
-      description: 'Requires permission `planning.schedule.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22695,15 +22571,12 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/operation-schedule:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     get:
       tags:
       - planning-schedule
       operationId: getOperationSchedule
       summary: Operations of the current committed schedule (page 31)
-      description: 'Requires permission `planning.schedule.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22739,8 +22612,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/schedule-versions/{schedule_version_id}/repair:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/ScheduleVersionId'
     post:
@@ -22748,9 +22619,9 @@ paths:
       - planning-schedule
       operationId: startScheduleRepair
       summary: Create a REPAIR scenario from the committed version and a trigger (never auto-applied)
-      description: 'Requires permission `planning.scenario.manage` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the row version
-        (ETag) of the resource.
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource. Creates a REPAIR scenario on the COMMITTED version (201); the committed rows
+        are never edited in place.
 
         '
       x-aleekhan-permission: planning.scenario.manage
@@ -22765,8 +22636,8 @@ paths:
             schema:
               $ref: '#/components/schemas/ScheduleRepairRequest'
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Created (REPAIR scenario)
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
@@ -22795,15 +22666,12 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/commitments:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     get:
       tags:
       - planning-schedule
       operationId: listCommitments
       summary: List current commitments per serial
-      description: 'Requires permission `planning.schedule.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22846,8 +22714,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/commitments/{commitment_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/CommitmentId'
     get:
@@ -22855,8 +22721,7 @@ paths:
       - planning-schedule
       operationId: getCommitment
       summary: Get a commitment version
-      description: 'Requires permission `planning.schedule.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22885,15 +22750,12 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/fasttrack-requests:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     get:
       tags:
       - planning-schedule
       operationId: listFastTrackRequests
       summary: List FastTrack requests
-      description: 'Requires permission `planning.schedule.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22901,6 +22763,17 @@ paths:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/PageSize'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - REQUESTED
+          - APPROVED
+          - REJECTED
+          - WITHDRAWN
+          - EXPIRED
       responses:
         '200':
           description: Success
@@ -22924,8 +22797,7 @@ paths:
       - planning-schedule
       operationId: createFastTrackRequest
       summary: Request FastTrack for a serial (with reason)
-      description: 'Requires permission `planning.fasttrack.request` (deny by default; no role holds it before the PHASE_05
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.fasttrack.request` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.fasttrack.request
@@ -22956,6 +22828,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -22965,8 +22839,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/fasttrack-requests/{fasttrack_request_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/FastTrackRequestId'
     post:
@@ -22974,16 +22846,13 @@ paths:
       - planning-schedule
       operationId: approveFastTrackRequest
       summary: Approve FastTrack after reviewing the donor impact run
-      description: 'Requires permission `planning.fasttrack.approve` (deny by default; no role holds it before the PHASE_05
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up
-        (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id
-        DEC-014) until the decision is approved.
+      description: 'Requires permission `planning.fasttrack.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Closed by DEC-014 (a):
+        always 409 RULE_NOT_APPROVED (FASTTRACK_RULE_NOT_APPROVED); no write.
 
         '
       x-aleekhan-permission: planning.fasttrack.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
-      - DEC-014
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -23024,9 +22893,12 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-014
+      x-aleekhan-closed-by:
+        decision_id: DEC-014
+        reason: FASTTRACK_RULE_NOT_APPROVED
   /planning/fasttrack-requests/{fasttrack_request_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/FastTrackRequestId'
     post:
@@ -23034,9 +22906,8 @@ paths:
       - planning-schedule
       operationId: rejectFastTrackRequest
       summary: Reject a FastTrack request
-      description: 'Requires permission `planning.fasttrack.approve` (deny by default; no role holds it before the PHASE_05
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). Fresh MFA step-up
-        (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+      description: 'Requires permission `planning.fasttrack.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: planning.fasttrack.approve
@@ -23082,8 +22953,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/fasttrack-requests/{fasttrack_request_id}/withdraw:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     parameters:
     - $ref: '#/components/parameters/FastTrackRequestId'
     post:
@@ -23091,9 +22960,8 @@ paths:
       - planning-schedule
       operationId: withdrawFastTrackRequest
       summary: Withdraw an own FastTrack request
-      description: 'Requires permission `planning.fasttrack.request` (deny by default; no role holds it before the PHASE_05
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1). If-Match = the
-        row version (ETag) of the resource.
+      description: 'Requires permission `planning.fasttrack.request` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+        = the row version (ETag) of the resource.
 
         '
       x-aleekhan-permission: planning.fasttrack.request
@@ -23138,15 +23006,12 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /planning/control-tower:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '05.4'
     get:
       tags:
       - planning-schedule
       operationId: getPlanningControlTower
       summary: Page 3 read model (counts, line load, bottlenecks, pending decisions)
-      description: 'Requires permission `planning.schedule.read` (deny by default; no role holds it before the PHASE_05 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 13, proposal N5-1).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -23158,8 +23023,6 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
-            ETag:
-              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -29967,6 +29830,18 @@ components:
       - CLICHE
       - JIG
       - SKIVING
+    TimeWindow:
+      type: object
+      additionalProperties: false
+      required:
+      - start_at
+      - end_at
+      description: Half-open UTC interval [start_at, end_at).
+      properties:
+        start_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        end_at:
+          $ref: '#/components/schemas/UtcTimestamp'
     ToolCondition:
       type: string
       enum:
@@ -38348,7 +38223,7 @@ components:
         title_fa:
           type: string
           minLength: 1
-          maxLength: 120
+          maxLength: 200
         parent_program_id:
           type:
           - string
@@ -38375,16 +38250,22 @@ components:
       additionalProperties: false
       required:
       - kind
+      - code
       - title_fa
       - period_start
       - period_end
       properties:
         kind:
           $ref: '#/components/schemas/PlanningProgramKind'
+        code:
+          type: string
+          maxLength: 16
+          pattern: ^PG-[0-9]{4}-[0-9]{1,4}$
+          description: PG-<Jalali year>-<n> (text, never a number).
         title_fa:
           type: string
           minLength: 1
-          maxLength: 120
+          maxLength: 200
         parent_program_id:
           type:
           - string
@@ -38428,6 +38309,7 @@ components:
       - version_no
       - status
       - based_on_version_id
+      - change_reason
       - forecast_line_count
       - submitted_by
       - decided_by
@@ -38452,6 +38334,11 @@ components:
           - string
           - 'null'
           format: uuid
+        change_reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
         forecast_line_count:
           type: integer
           minimum: 0
@@ -38473,7 +38360,7 @@ components:
           type:
           - string
           - 'null'
-          maxLength: 500
+          maxLength: 1000
         row_version:
           type: integer
           minimum: 1
@@ -38484,14 +38371,15 @@ components:
       additionalProperties: false
       required: []
       properties:
-        copy_from_version_id:
+        based_on_version_id:
           type:
           - string
           - 'null'
           format: uuid
-        note:
+        change_reason:
           type: string
-          maxLength: 500
+          maxLength: 1000
+          description: Required (min 3) from the second version of a program on.
     ProgramVersionPage:
       type: object
       additionalProperties: false
@@ -38506,6 +38394,35 @@ components:
             $ref: '#/components/schemas/ProgramVersion'
         page:
           $ref: '#/components/schemas/PageMeta'
+    ForecastConsumptionPreviewRow:
+      type: object
+      additionalProperties: false
+      description: A ledger row the apply would write (no id / timestamp yet).
+      required:
+      - forecast_line_id
+      - order_line_id
+      - serial_id
+      - consumed_qty
+      - uom_code
+      properties:
+        forecast_line_id:
+          type: string
+          format: uuid
+        order_line_id:
+          type: string
+          format: uuid
+        serial_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        consumed_qty:
+          $ref: '#/components/schemas/DecimalText'
+        uom_code:
+          type: string
+          enum:
+          - PIECE
+          - PAIR
     ForecastLine:
       type: object
       additionalProperties: false
@@ -38570,7 +38487,6 @@ components:
       required:
       - product_id
       - quantity
-      - uom_code
       - period_start
       - period_end
       properties:
@@ -38589,12 +38505,6 @@ components:
           format: uuid
         quantity:
           $ref: '#/components/schemas/DecimalText'
-        uom_code:
-          type: string
-          enum:
-          - PIECE
-          - PAIR
-          description: Order output unit (DEC-058); never summed across units.
         period_start:
           type: string
           format: date
@@ -38617,9 +38527,6 @@ components:
         period_end:
           type: string
           format: date
-        note:
-          type: string
-          maxLength: 500
     ForecastLinePage:
       type: object
       additionalProperties: false
@@ -38639,6 +38546,7 @@ components:
       additionalProperties: false
       description: 'PLAN-01: total_demand_qty = firm_qty + forecast_remaining_qty (never forecast_qty + firm_qty).'
       required:
+      - forecast_line_id
       - period_start
       - period_end
       - product_id
@@ -38650,7 +38558,12 @@ components:
       - forecast_consumed_qty
       - forecast_remaining_qty
       - total_demand_qty
+      - firm_order_count
+      - consumption_pending
       properties:
+        forecast_line_id:
+          type: string
+          format: uuid
         period_start:
           type: string
           format: date
@@ -38686,6 +38599,11 @@ components:
           $ref: '#/components/schemas/DecimalText'
         total_demand_qty:
           $ref: '#/components/schemas/DecimalText'
+        firm_order_count:
+          type: integer
+          minimum: 0
+        consumption_pending:
+          type: boolean
     AggregateDemand:
       type: object
       additionalProperties: false
@@ -38811,7 +38729,7 @@ components:
           type: array
           maxItems: 1000
           items:
-            $ref: '#/components/schemas/ForecastConsumption'
+            $ref: '#/components/schemas/ForecastConsumptionPreviewRow'
         unmatched_order_line_ids:
           type: array
           maxItems: 1000
@@ -38865,6 +38783,7 @@ components:
       - standard_coverage
       - current_commitment_id
       - fast_track
+      - committable
       properties:
         order_line_id:
           type: string
@@ -38920,6 +38839,9 @@ components:
           format: uuid
         fast_track:
           type: boolean
+        committable:
+          type: boolean
+          description: RELEASED package and a PUBLISHED standard for every operation (serial-level DEC-085 (a) blockers).
     DemandPage:
       type: object
       additionalProperties: false
@@ -39023,6 +38945,7 @@ components:
       - title_fa
       - product_type_ids
       - calendar_id
+      - org_unit_id
       - status
       - row_version
       properties:
@@ -39031,11 +38954,11 @@ components:
           format: uuid
         code:
           type: string
-          pattern: ^[A-Z][A-Z0-9_-]{1,23}$
+          maxLength: 32
+          pattern: ^[A-Z][A-Z0-9_-]{1,31}$
         title_fa:
           type: string
-          minLength: 1
-          maxLength: 120
+          maxLength: 200
         product_type_ids:
           type: array
           maxItems: 20
@@ -39047,6 +38970,12 @@ components:
           - string
           - 'null'
           format: uuid
+        org_unit_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Org unit of the line (the LINE scope of a line supervisor = an ORG_UNIT assignment of it).
         status:
           type: string
           enum:
@@ -39064,11 +38993,12 @@ components:
       properties:
         code:
           type: string
-          pattern: ^[A-Z][A-Z0-9_-]{1,23}$
+          maxLength: 32
+          pattern: ^[A-Z][A-Z0-9_-]{1,31}$
         title_fa:
           type: string
           minLength: 1
-          maxLength: 120
+          maxLength: 200
         product_type_ids:
           type: array
           maxItems: 20
@@ -39076,6 +39006,11 @@ components:
             type: string
             format: uuid
         calendar_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        org_unit_id:
           type:
           - string
           - 'null'
@@ -39088,7 +39023,7 @@ components:
         title_fa:
           type: string
           minLength: 1
-          maxLength: 120
+          maxLength: 200
         product_type_ids:
           type: array
           maxItems: 20
@@ -39096,6 +39031,11 @@ components:
             type: string
             format: uuid
         calendar_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        org_unit_id:
           type:
           - string
           - 'null'
@@ -39135,11 +39075,11 @@ components:
           format: uuid
         code:
           type: string
-          pattern: ^[A-Z][A-Z0-9_-]{1,23}$
+          maxLength: 32
+          pattern: ^[A-Z][A-Z0-9_-]{1,31}$
         title_fa:
           type: string
-          minLength: 1
-          maxLength: 120
+          maxLength: 200
         scope_kind:
           type: string
           enum:
@@ -39164,11 +39104,12 @@ components:
       properties:
         code:
           type: string
-          pattern: ^[A-Z][A-Z0-9_-]{1,23}$
+          maxLength: 32
+          pattern: ^[A-Z][A-Z0-9_-]{1,31}$
         title_fa:
           type: string
           minLength: 1
-          maxLength: 120
+          maxLength: 200
         scope_kind:
           type: string
           enum:
@@ -39228,7 +39169,7 @@ components:
         title_fa:
           type: string
           minLength: 1
-          maxLength: 120
+          maxLength: 100
         start_local:
           type: string
           pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
@@ -39244,6 +39185,23 @@ components:
           maxItems: 10
           items:
             $ref: '#/components/schemas/CalendarBreak'
+    CalendarRotationCrew:
+      type: object
+      additionalProperties: false
+      required:
+      - crew_code
+      - shift_sequence
+      properties:
+        crew_code:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]{0,15}$
+        shift_sequence:
+          type: array
+          maxItems: 366
+          description: 'One entry per cycle day: a shift code of the revision, or "-" = off.'
+          items:
+            type: string
+            pattern: ^([A-Z][A-Z0-9_]{0,15}|-)$
     CalendarWeekDay:
       type: object
       additionalProperties: false
@@ -39257,14 +39215,14 @@ components:
           maximum: 7
         shift_codes:
           type: array
-          maxItems: 4
+          maxItems: 6
           items:
             type: string
-            maxLength: 16
+            pattern: ^[A-Z][A-Z0-9_]{0,15}$
     CalendarRotation:
       type: object
       additionalProperties: false
-      description: 'Rotating crews (DEC-034): crew -> shift per cycle day; null = off. Empty when shifts do not rotate.'
+      description: 'Rotating crews (DEC-034 (a)): crew -> shift code per cycle day, "-" = off. null when shifts do not rotate.'
       required:
       - cycle_days
       - crews
@@ -39279,23 +39237,7 @@ components:
           type: array
           maxItems: 10
           items:
-            type: object
-            additionalProperties: false
-            required:
-            - crew_code
-            - shift_sequence
-            properties:
-              crew_code:
-                type: string
-                pattern: ^[A-Z][A-Z0-9_]{0,15}$
-              shift_sequence:
-                type: array
-                maxItems: 366
-                items:
-                  type:
-                  - string
-                  - 'null'
-                  maxLength: 16
+            $ref: '#/components/schemas/CalendarRotationCrew'
     CalendarException:
       type: object
       additionalProperties: false
@@ -39320,7 +39262,7 @@ components:
           maxItems: 4
           items:
             type: string
-            maxLength: 16
+            pattern: ^[A-Z][A-Z0-9_]{0,15}$
         note:
           type: string
           maxLength: 500
@@ -39335,6 +39277,7 @@ components:
       - time_zone
       - valid_from
       - valid_to
+      - change_reason
       - shifts
       - week_pattern
       - rotation
@@ -39374,6 +39317,11 @@ components:
           - string
           - 'null'
           format: date
+        change_reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
         shifts:
           type: array
           maxItems: 6
@@ -39424,16 +39372,20 @@ components:
         valid_from:
           type: string
           format: date
+        valid_to:
+          type:
+          - string
+          - 'null'
+          format: date
+        change_reason:
+          type: string
+          maxLength: 1000
+          description: Required (min 3) from the second revision of a calendar on.
     CalendarRevisionUpdateRequest:
       type: object
       additionalProperties: false
       required: []
       properties:
-        time_zone:
-          type: string
-          enum:
-          - Asia/Tehran
-          description: IANA zone; UTC intervals are derived with tzdata, never a fixed offset (C-160).
         valid_from:
           type: string
           format: date
@@ -39503,7 +39455,9 @@ components:
       - calendar_revision_id
       - from
       - to
+      - crew_code
       - windows
+      - short_days
       - working_minutes
       properties:
         calendar_revision_id:
@@ -39513,11 +39467,23 @@ components:
           $ref: '#/components/schemas/UtcTimestamp'
         to:
           $ref: '#/components/schemas/UtcTimestamp'
+        crew_code:
+          type:
+          - string
+          - 'null'
+          maxLength: 16
         windows:
           type: array
           maxItems: 2000
           items:
             $ref: '#/components/schemas/WorkingWindow'
+        short_days:
+          type: array
+          maxItems: 92
+          items:
+            type: string
+            format: date
+          description: SHORT_DAY dates without approved hours (never guessed, DEC-013 (a)).
         working_minutes:
           $ref: '#/components/schemas/DecimalText'
     WorkforceMember:
@@ -39539,7 +39505,7 @@ components:
         display_label:
           type: string
           minLength: 1
-          maxLength: 80
+          maxLength: 64
         user_id:
           type:
           - string
@@ -39572,7 +39538,7 @@ components:
         display_label:
           type: string
           minLength: 1
-          maxLength: 80
+          maxLength: 64
         user_id:
           type:
           - string
@@ -39587,7 +39553,7 @@ components:
           type:
           - string
           - 'null'
-          maxLength: 16
+          pattern: ^[A-Z][A-Z0-9_]{0,15}$
     WorkforceMemberUpdateRequest:
       type: object
       additionalProperties: false
@@ -39596,7 +39562,7 @@ components:
         display_label:
           type: string
           minLength: 1
-          maxLength: 80
+          maxLength: 64
         home_line_id:
           type:
           - string
@@ -39606,7 +39572,7 @@ components:
           type:
           - string
           - 'null'
-          maxLength: 16
+          pattern: ^[A-Z][A-Z0-9_]{0,15}$
         status:
           type: string
           enum:
@@ -39864,7 +39830,7 @@ components:
           type:
           - string
           - 'null'
-          maxLength: 16
+          pattern: ^[A-Z][A-Z0-9_]{0,15}$
         valid_from:
           type: string
           format: date
@@ -39901,87 +39867,48 @@ components:
             $ref: '#/components/schemas/ShiftAssignment'
         page:
           $ref: '#/components/schemas/PageMeta'
-    AvailableCapacityRow:
-      type: object
-      additionalProperties: false
-      description: available_minutes null = unknown (no approved calendar), never 0 (TC12).
-      required:
-      - line_id
-      - resource_kind
-      - resource_class_id
-      - unit
-      - calendar_minutes
-      - downtime_minutes
-      - absence_minutes
-      - available_minutes
-      - status
-      properties:
-        line_id:
-          type:
-          - string
-          - 'null'
-          format: uuid
-        resource_kind:
-          type: string
-          enum:
-          - PERSON
-          - MACHINE
-        resource_class_id:
-          type:
-          - string
-          - 'null'
-          format: uuid
-        unit:
-          type: string
-          enum:
-          - person-min
-          - machine-min
-        calendar_minutes:
-          oneOf:
-          - $ref: '#/components/schemas/DecimalText'
-          - type: 'null'
-        downtime_minutes:
-          oneOf:
-          - $ref: '#/components/schemas/DecimalText'
-          - type: 'null'
-        absence_minutes:
-          oneOf:
-          - $ref: '#/components/schemas/DecimalText'
-          - type: 'null'
-        available_minutes:
-          oneOf:
-          - $ref: '#/components/schemas/DecimalText'
-          - type: 'null'
-        status:
-          type: string
-          enum:
-          - OK
-          - NO_APPROVED_CALENDAR
-          - NO_RESOURCES
     AvailableCapacity:
       type: object
       additionalProperties: false
+      description: Available minutes per line / roster assignment / machine and local date from APPROVED calendars only (planned
+        absences and downtimes deducted). Person-min and machine-min stay separate.
       required:
-      - from
-      - to
-      - as_of
-      - rows
+      - first_day
+      - last_day
+      - basis
+      - lines
+      - persons
+      - machines
       - problems
       properties:
-        from:
-          $ref: '#/components/schemas/UtcTimestamp'
-        to:
-          $ref: '#/components/schemas/UtcTimestamp'
-        as_of:
-          $ref: '#/components/schemas/UtcTimestamp'
-        rows:
+        first_day:
+          type: string
+          format: date
+        last_day:
+          type: string
+          format: date
+        basis:
+          type: string
+          enum:
+          - APPROVED_CALENDARS_ONLY
+        lines:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/CapacityLine'
+        persons:
+          type: array
+          maxItems: 5000
+          items:
+            $ref: '#/components/schemas/CapacityPerson'
+        machines:
           type: array
           maxItems: 2000
           items:
-            $ref: '#/components/schemas/AvailableCapacityRow'
+            $ref: '#/components/schemas/CapacityMachine'
         problems:
           type: array
-          maxItems: 200
+          maxItems: 500
           items:
             $ref: '#/components/schemas/CheckProblem'
     Machine:
@@ -40005,11 +39932,11 @@ components:
           format: uuid
         code:
           type: string
-          pattern: ^[A-Z0-9][A-Z0-9_-]{1,23}$
+          maxLength: 32
+          pattern: ^[A-Z][A-Z0-9_-]{1,31}$
         title_fa:
           type: string
-          minLength: 1
-          maxLength: 120
+          maxLength: 200
         resource_class_id:
           type: string
           format: uuid
@@ -40050,11 +39977,12 @@ components:
       properties:
         code:
           type: string
-          pattern: ^[A-Z0-9][A-Z0-9_-]{1,23}$
+          maxLength: 32
+          pattern: ^[A-Z][A-Z0-9_-]{1,31}$
         title_fa:
           type: string
           minLength: 1
-          maxLength: 120
+          maxLength: 200
         resource_class_id:
           type: string
           format: uuid
@@ -40078,7 +40006,7 @@ components:
         title_fa:
           type: string
           minLength: 1
-          maxLength: 120
+          maxLength: 200
         home_line_id:
           type:
           - string
@@ -40248,6 +40176,7 @@ components:
       - machine_id
       - from
       - to
+      - slots
       - available_windows
       - downtime_ids
       - status
@@ -40259,11 +40188,17 @@ components:
           $ref: '#/components/schemas/UtcTimestamp'
         to:
           $ref: '#/components/schemas/UtcTimestamp'
+        slots:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          description: Approved slots (null = not approved).
         available_windows:
           type: array
           maxItems: 2000
           items:
-            $ref: '#/components/schemas/WorkingWindow'
+            $ref: '#/components/schemas/TimeWindow'
         downtime_ids:
           type: array
           maxItems: 200
@@ -40407,6 +40342,102 @@ components:
           items:
             type: string
             format: uuid
+    CapacityDay:
+      type: object
+      additionalProperties: false
+      required:
+      - date
+      - minutes
+      description: Available minutes of one local date (Asia/Tehran); null = unknown (no approved calendar), never 0.
+      properties:
+        date:
+          type: string
+          format: date
+        minutes:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
+    CapacityLine:
+      type: object
+      additionalProperties: false
+      required:
+      - line_id
+      - calendar_id
+      - calendar_revision_ids
+      - days
+      properties:
+        line_id:
+          type: string
+          format: uuid
+        calendar_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        calendar_revision_ids:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            format: uuid
+        days:
+          type: array
+          maxItems: 92
+          items:
+            $ref: '#/components/schemas/CapacityDay'
+    CapacityPerson:
+      type: object
+      additionalProperties: false
+      description: 'One shift assignment of a roster entry: ids only (no label, DEC-086 (a)); person-min after planned absences.'
+      required:
+      - member_id
+      - line_id
+      - assignment_id
+      - days
+      properties:
+        member_id:
+          type: string
+          format: uuid
+        line_id:
+          type: string
+          format: uuid
+        assignment_id:
+          type: string
+          format: uuid
+        days:
+          type: array
+          maxItems: 92
+          items:
+            $ref: '#/components/schemas/CapacityDay'
+    CapacityMachine:
+      type: object
+      additionalProperties: false
+      description: machine-min per slot after downtime (multiply by slots for slot-minutes).
+      required:
+      - machine_id
+      - line_id
+      - slots
+      - slots_approved
+      - days
+      properties:
+        machine_id:
+          type: string
+          format: uuid
+        line_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        slots:
+          type: integer
+          minimum: 1
+        slots_approved:
+          type: boolean
+        days:
+          type: array
+          maxItems: 92
+          items:
+            $ref: '#/components/schemas/CapacityDay'
     CapacityScenario:
       type: object
       additionalProperties: false
@@ -40420,6 +40451,7 @@ components:
       - horizon_to
       - demand_scope
       - base_schedule_version_id
+      - repair_trigger_kind
       - latest_run_id
       - created_by
       - row_version
@@ -40433,7 +40465,7 @@ components:
         title_fa:
           type: string
           minLength: 1
-          maxLength: 120
+          maxLength: 200
         kind:
           $ref: '#/components/schemas/CapacityScenarioKind'
         status:
@@ -40452,6 +40484,16 @@ components:
           - string
           - 'null'
           format: uuid
+        repair_trigger_kind:
+          type:
+          - string
+          - 'null'
+          enum:
+          - DOWNTIME
+          - ABSENCE
+          - CALENDAR_CHANGE
+          - MANUAL
+          - null
         latest_run_id:
           type:
           - string
@@ -40467,16 +40509,21 @@ components:
       type: object
       additionalProperties: false
       required:
+      - code
       - title_fa
       - kind
       - horizon_from
       - horizon_to
       - demand_scope
       properties:
+        code:
+          type: string
+          maxLength: 32
+          pattern: ^[A-Z][A-Z0-9_-]{1,31}$
         title_fa:
           type: string
           minLength: 1
-          maxLength: 120
+          maxLength: 200
         kind:
           $ref: '#/components/schemas/CapacityScenarioKind'
         horizon_from:
@@ -40485,30 +40532,21 @@ components:
           $ref: '#/components/schemas/UtcTimestamp'
         demand_scope:
           $ref: '#/components/schemas/CapacityScenarioDemandScope'
-        base_schedule_version_id:
-          type:
-          - string
-          - 'null'
-          format: uuid
     CapacityScenarioUpdateRequest:
       type: object
       additionalProperties: false
       required: []
       properties:
-        title_fa:
-          type: string
-          minLength: 1
-          maxLength: 120
-        horizon_from:
-          $ref: '#/components/schemas/UtcTimestamp'
-        horizon_to:
-          $ref: '#/components/schemas/UtcTimestamp'
-        demand_scope:
-          $ref: '#/components/schemas/CapacityScenarioDemandScope'
+        order_line_ids:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+          description: Replaces the order-line scope (DRAFT only); empty = all firm demand.
         status:
           type: string
           enum:
-          - DRAFT
           - ARCHIVED
     CapacityScenarioPage:
       type: object
@@ -40527,35 +40565,49 @@ components:
     TransferEffect:
       type: object
       additionalProperties: false
-      description: Effect on one line; null = not computed yet (a run is needed).
+      description: Effect of a transfer computed by a run (donor / receiver line; net = both lines, line_id null). null = not
+        computed yet (a run is needed); a figure not computed for this side is null.
       required:
       - line_id
-      - person_min_delta
-      - machine_min_delta
-      - late_commitments_delta
-      - affected_commitment_ids
+      - capacity_person_min_delta
+      - capacity_machine_slot_min_delta
+      - planned_person_min
+      - planned_serials
+      - late_serials
+      - unscheduled_serials
       properties:
         line_id:
-          type: string
+          type:
+          - string
+          - 'null'
           format: uuid
-        person_min_delta:
+        capacity_person_min_delta:
           oneOf:
           - $ref: '#/components/schemas/DecimalText'
           - type: 'null'
-        machine_min_delta:
+        capacity_machine_slot_min_delta:
           oneOf:
           - $ref: '#/components/schemas/DecimalText'
           - type: 'null'
-        late_commitments_delta:
+        planned_person_min:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
+        planned_serials:
           type:
           - integer
           - 'null'
-        affected_commitment_ids:
-          type: array
-          maxItems: 500
-          items:
-            type: string
-            format: uuid
+          minimum: 0
+        late_serials:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        unscheduled_serials:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
     ResourceTransfer:
       type: object
       additionalProperties: false
@@ -40877,6 +40929,7 @@ components:
       - seq_label
       - resource_kind
       - resource_id
+      - slot_no
       - line_id
       - start_at
       - end_at
@@ -40913,6 +40966,9 @@ components:
         resource_id:
           type: string
           format: uuid
+        slot_no:
+          type: integer
+          minimum: 1
         line_id:
           type:
           - string
@@ -40983,7 +41039,7 @@ components:
           type:
           - string
           - 'null'
-          maxLength: 32
+          maxLength: 64
         ref_id:
           type:
           - string
@@ -41122,14 +41178,6 @@ components:
           items:
             type: string
             maxLength: 64
-    ScheduleApplyRequest:
-      type: object
-      additionalProperties: false
-      required: []
-      properties:
-        note:
-          type: string
-          maxLength: 500
     PlanningEstimate:
       type: object
       additionalProperties: false
@@ -41170,7 +41218,7 @@ components:
         basis_text:
           type: string
           minLength: 3
-          maxLength: 500
+          maxLength: 1000
         status:
           type: string
           enum:
@@ -41215,7 +41263,7 @@ components:
         basis_text:
           type: string
           minLength: 3
-          maxLength: 500
+          maxLength: 1000
     PlanningEstimatePage:
       type: object
       additionalProperties: false
@@ -41318,6 +41366,7 @@ components:
       type: object
       additionalProperties: false
       required:
+      - operation_instance_id
       - schedule_version_id
       - serial_id
       - order_line_id
@@ -41332,6 +41381,9 @@ components:
       - frozen
       - blocked_reason_codes
       properties:
+        operation_instance_id:
+          type: string
+          format: uuid
         schedule_version_id:
           type: string
           format: uuid
@@ -41350,7 +41402,7 @@ components:
         title_fa:
           type: string
           minLength: 1
-          maxLength: 120
+          maxLength: 200
         line_id:
           type:
           - string
@@ -41398,7 +41450,8 @@ components:
       additionalProperties: false
       required:
       - trigger_kind
-      - reason
+      - code
+      - title_fa
       properties:
         trigger_kind:
           type: string
@@ -41412,10 +41465,14 @@ components:
           - string
           - 'null'
           format: uuid
-        reason:
+        code:
           type: string
-          minLength: 3
-          maxLength: 500
+          maxLength: 32
+          pattern: ^[A-Z][A-Z0-9_-]{1,31}$
+        title_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
     Commitment:
       type: object
       additionalProperties: false
@@ -41459,9 +41516,7 @@ components:
           - FIRM
           - TENTATIVE
         schedule_version_id:
-          type:
-          - string
-          - 'null'
+          type: string
           format: uuid
         status:
           type: string
@@ -41574,11 +41629,6 @@ components:
           type: string
           minLength: 3
           maxLength: 500
-        valid_until:
-          type:
-          - string
-          - 'null'
-          format: date
     FastTrackApproveRequest:
       type: object
       additionalProperties: false
@@ -42079,7 +42129,7 @@ x-aleekhan-conventions:
   - person skills, performance, salary, costing (PHASE_10)
   - automatic consumption from DXF geometry (AutoBOM engine) before a golden-tested rule (C-125)
   - any write to Rahkaran or to the legacy Planning / WH / BOM workbooks (ADR-001)
-  planned_phase05:
+  implemented_phase05:
     step: '05.4'
     tags:
     - planning-program
@@ -42091,11 +42141,10 @@ x-aleekhan-conventions:
     - planning.
     - resource.
     - maintenance.
-    permissions_pending: 'PHASE_05 permission matrix v5.0 (proposal: docs/security/PERMISSION_MATRIX_DRAFT.md section 13; new
-      decision N5-1). Until it is approved no role holds any PHASE_05 permission (deny by default, DEC-047).'
+    permissions: 'matrix v5.0 (DEC-084 PROVISIONAL, migration 0049): 29 permissions; the line supervisor holds LINE scope =
+      an ORG_UNIT assignment of resource_line.org_unit_id; employee holds none; management_viewer reads only.'
     side_effect_free_operations:
     - previewForecastConsumption
-    - screenCapacity
     sub_collections:
     - versions
     - forecast-lines
@@ -42104,31 +42153,55 @@ x-aleekhan-conventions:
     - absences
     - transfers
     - estimates
-    blocked_by_decisions:
+    closed_operations:
+      approveFastTrackRequest: DEC-014
+    provisional_operations:
       approveCalendarRevision:
       - DEC-013
       - DEC-034
       applyScenarioRun:
       - DEC-013
+      - DEC-085
+      approveProgramVersion:
+      - DEC-090
+      applyForecastConsumption:
+      - DEC-089
+      createWorkforceMember:
+      - DEC-086
+      proposeMemberSkill:
+      - DEC-086
+      approveMemberSkill:
+      - DEC-086
+      recordPlannedAbsence:
+      - DEC-086
+      registerMachine:
+      - DEC-087
+      approveMachineSlots:
+      - DEC-087
+      approveResourceTransfer:
+      - DEC-091
       approveFastTrackRequest:
       - DEC-014
-    pending_new_decisions:
-      approveProgramVersion: N5-7
-      applyForecastConsumption: N5-6
-      createWorkforceMember: N5-3
-      proposeMemberSkill: N5-3
-      approveMemberSkill: N5-3
-      recordPlannedAbsence: N5-3
-      registerMachine: N5-4
-      approveMachineSlots: N5-4
-      approveResourceTransfer: N5-8
-      applyScenarioRun: N5-2
+    planned_operations:
+      getProgramMaterialRequirements: 'Not implemented in 05.4: forecast lines without a style have no BOM, and no approved
+        rule maps a product-level forecast to materials; the gross requirement belongs to the PHASE_06 MRP (DEC-015). Stays
+        PLANNED (not routed).'
+      screenCapacity: 'Not implemented in 05.4: the 05.3 engine has no approved Level-A screening formula (upper bound per operation);
+        the solver run (startScenarioRun, WHAT_IF) is the capacity check until the formula is approved. Stays PLANNED (not routed).'
+    asynchronous_operations:
+      startScenarioRun: 202 QUEUED run; job capacity_solve executed by manage.py run_capacity_solves (no Celery before ADR D4);
+        poll getScenarioRun.
+    line_scope: Line-bound records (lines, roster entries, shift assignments, absences, machines, downtimes, committed operations,
+      available capacity) are filtered / checked by the line org unit; every other PHASE_05 record needs a GLOBAL grant (object
+      404, list empty).
+    versioned_children: forecast lines are versioned by their program version (If-Match / ETag = the version row version); calendar
+      content by its revision (updateCalendarRevision replaces sections).
     what_if_rule: 'WHAT_IF and WHAT_IF_UNVERIFIED runs never create a ScheduleVersion or a Commitment; only an APPROVED COMMIT_CANDIDATE
       or REPAIR run with solver_status OPTIMAL or FEASIBLE (N5-2), fresh inputs and no firm_commit_blocker may be applied (Gate:
       WHAT_IF separate from Commit; unapproved data never creates a firm commitment).'
     solver: OR-Tools CP-SAT in a worker under the PHASE_01 job-run lifecycle (job type capacity_solve; page 36); time limit
-      from the rule set (TECHNICAL DEFAULT until N5-5); a time limit reports FEASIBLE / UNKNOWN with gap, never OPTIMAL (TC14);
-      cancel is safe (no partial plan kept).
+      from the rule set (TECHNICAL DEFAULT until DEC-088 values); a time limit reports FEASIBLE / UNKNOWN with gap, never OPTIMAL
+      (TC14); cancel is safe (no partial plan kept).
     no_overlap: A person, machine slot or tool copy never holds two overlapping intervals in one run or in the committed schedule
       (PLAN-02, TC08); an independent checker re-verifies every run before approve / apply.
     durations: person-min and machine-min are separate fields everywhere (TIME-02); setup per batch and wait calendar minutes
@@ -42138,48 +42211,54 @@ x-aleekhan-conventions:
       are ISO dates with Jalali labels in the UI.
     unknown_values: null = unknown (no approved calendar, no published standard), never 0; NO_APPROVED_STANDARD and CALENDAR_NOT_APPROVED
       are explicit reasons (TIME-01, TC01, TC12).
-    refusal_reasons:
-      INTERVAL_INVALID: VALIDATION_FAILED
-      PERIOD_OUTSIDE_PARENT: VALIDATION_FAILED
-      CALENDAR_SHIFTS_OVERLAP: VALIDATION_FAILED
-      UNIT_MISMATCH: VALIDATION_FAILED
-      TRANSFER_RESOURCE_NOT_ON_DONOR: VALIDATION_FAILED
-      TRANSFER_SAME_LINE: VALIDATION_FAILED
-      STATE_NOT_ALLOWED: STATE_TRANSITION_NOT_ALLOWED
-      FORECAST_DOUBLE_COUNT: STATE_TRANSITION_NOT_ALLOWED
-      CONSUMPTION_PREVIEW_STALE: STATE_TRANSITION_NOT_ALLOWED
-      NO_APPROVED_STANDARD: STATE_TRANSITION_NOT_ALLOWED
-      OPC_NOT_RELEASED: STATE_TRANSITION_NOT_ALLOWED
-      CALENDAR_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
-      RESOURCE_DOUBLE_BOOKED: STATE_TRANSITION_NOT_ALLOWED
-      SKILL_NOT_ELIGIBLE: STATE_TRANSITION_NOT_ALLOWED
-      MACHINE_UNAVAILABLE: STATE_TRANSITION_NOT_ALLOWED
-      TOOL_UNAVAILABLE: STATE_TRANSITION_NOT_ALLOWED
-      MACHINE_RETIRED: STATE_TRANSITION_NOT_ALLOWED
-      MACHINE_IN_COMMITTED_SCHEDULE: STATE_TRANSITION_NOT_ALLOWED
-      RUN_ALREADY_ACTIVE: STATE_TRANSITION_NOT_ALLOWED
-      RUN_NOT_FINISHED: STATE_TRANSITION_NOT_ALLOWED
-      RUN_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
-      SCENARIO_NOT_COMMITTABLE: STATE_TRANSITION_NOT_ALLOWED
-      SOLVER_RESULT_NOT_FEASIBLE: STATE_TRANSITION_NOT_ALLOWED
-      INPUT_SNAPSHOT_STALE: STATE_TRANSITION_NOT_ALLOWED
-      TRANSFER_EFFECT_NOT_COMPUTED: STATE_TRANSITION_NOT_ALLOWED
-      ESTIMATE_IN_COMMITTABLE_SCENARIO: STATE_TRANSITION_NOT_ALLOWED
-      FROZEN_OPERATION_MOVED: STATE_TRANSITION_NOT_ALLOWED
-      APPROVER_IS_MAKER: SELF_APPROVAL_FORBIDDEN
-      DECIDER_IS_PROPOSER: SELF_APPROVAL_FORBIDDEN
-      DECIDER_IS_REQUESTER: SELF_APPROVAL_FORBIDDEN
-      OUT_OF_LINE_SCOPE: ACCESS_DENIED
-      CALENDAR_RULE_NOT_APPROVED: RULE_NOT_APPROVED
-      FASTTRACK_RULE_NOT_APPROVED: RULE_NOT_APPROVED
-      COMMIT_RULE_NOT_DECIDED: RULE_NOT_APPROVED
-      CONSUMPTION_RULE_NOT_DECIDED: RULE_NOT_APPROVED
-      ROSTER_RULE_NOT_DECIDED: RULE_NOT_APPROVED
-      MACHINE_REGISTER_NOT_DECIDED: RULE_NOT_APPROVED
-      PROGRAM_APPROVAL_NOT_DECIDED: RULE_NOT_APPROVED
-      TRANSFER_APPROVAL_NOT_DECIDED: RULE_NOT_APPROVED
-    page_33: getChangeRequestImpact (PHASE_02, implemented) is unchanged in this draft; 05.4 fills its capacity section from
-      the committed schedule (additive response change, C-184).
+    privacy: A roster entry is a display label (no personnel number, national id, phone, salary); labels only on the roster
+      endpoints (resource.workforce.read); planning reads name a person by member_id only; an absence is its interval and kind
+      (resource.absence.read), never a reason.
+    page_33: getChangeRequestImpact (PHASE_02) is unchanged; its capacity section (C-184) is not filled in 05.4 (open item,
+      see reports/phase-05/step-4/REPORT.md).
+  phase05_refusal_reasons:
+    REQUIRED: VALIDATION_FAILED
+    INVALID: VALIDATION_FAILED
+    QUANTITY_FORMAT: VALIDATION_FAILED
+    INTERVAL_INVALID: VALIDATION_FAILED
+    HORIZON_TOO_LONG: VALIDATION_FAILED
+    OUTSIDE_HORIZON: VALIDATION_FAILED
+    TIME_LIMIT_OUT_OF_RANGE: VALIDATION_FAILED
+    PERIOD_OUTSIDE_PROGRAM: VALIDATION_FAILED
+    UNIT_MISMATCH: VALIDATION_FAILED
+    FORECAST_LINE_OVERLAP: VALIDATION_FAILED
+    STATE_NOT_ALLOWED: STATE_TRANSITION_NOT_ALLOWED
+    OPEN_VERSION_EXISTS: STATE_TRANSITION_NOT_ALLOWED
+    PROGRAM_VERSION_EMPTY: STATE_TRANSITION_NOT_ALLOWED
+    CONSUMPTION_PREVIEW_STALE: STATE_TRANSITION_NOT_ALLOWED
+    CALENDAR_REVISION_EMPTY: STATE_TRANSITION_NOT_ALLOWED
+    CALENDAR_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
+    SCENARIO_NOT_DRAFT: STATE_TRANSITION_NOT_ALLOWED
+    SCENARIO_NOT_COMMITTABLE: STATE_TRANSITION_NOT_ALLOWED
+    RUN_ALREADY_ACTIVE: STATE_TRANSITION_NOT_ALLOWED
+    RUN_NOT_FINISHED: STATE_TRANSITION_NOT_ALLOWED
+    RUN_HAS_NO_PLAN: STATE_TRANSITION_NOT_ALLOWED
+    RUN_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
+    WARNINGS_NOT_ACKNOWLEDGED: STATE_TRANSITION_NOT_ALLOWED
+    INPUT_SNAPSHOT_STALE: STATE_TRANSITION_NOT_ALLOWED
+    FROZEN_OPERATION_MOVED: STATE_TRANSITION_NOT_ALLOWED
+    NO_COMMITTED_SCHEDULE: STATE_TRANSITION_NOT_ALLOWED
+    APPLY_SCOPE_INCOMPLETE: STATE_TRANSITION_NOT_ALLOWED
+    TRANSFER_EFFECT_NOT_COMPUTED: STATE_TRANSITION_NOT_ALLOWED
+    TRANSFER_MEMBER_NOT_ON_DONOR_LINE: STATE_TRANSITION_NOT_ALLOWED
+    TRANSFER_MACHINE_NOT_ON_DONOR_LINE: STATE_TRANSITION_NOT_ALLOWED
+    TRANSFER_EMPTY: STATE_TRANSITION_NOT_ALLOWED
+    ESTIMATE_SCENARIO_NOT_UNVERIFIED: STATE_TRANSITION_NOT_ALLOWED
+    FASTTRACK_ALREADY_OPEN: STATE_TRANSITION_NOT_ALLOWED
+    FASTTRACK_SERIAL_NOT_IN_DEMAND: STATE_TRANSITION_NOT_ALLOWED
+    FASTTRACK_IMPACT_RUN_INVALID: STATE_TRANSITION_NOT_ALLOWED
+    MACHINE_IN_COMMITTED_SCHEDULE: STATE_TRANSITION_NOT_ALLOWED
+    PERIOD_OVERLAP: STATE_TRANSITION_NOT_ALLOWED
+    APPROVER_IS_MAKER: SELF_APPROVAL_FORBIDDEN
+    DECIDER_IS_PROPOSER: SELF_APPROVAL_FORBIDDEN
+    APPROVER_IS_SCENARIO_CREATOR: SELF_APPROVAL_FORBIDDEN
+    FASTTRACK_RULE_NOT_APPROVED: RULE_NOT_APPROVED
+    IDEMPOTENCY_PAYLOAD_MISMATCH: IDEMPOTENCY_KEY_REUSED
   out_of_scope_phase_05:
   - stock netting, reservations, material shortages and ETA (PHASE_06; DEC-015 / DEC-016 / DEC-017)
   - production execution events, WIP progress, batches / bundles, actual times, serial split across lines (PHASE_07; N5-9)

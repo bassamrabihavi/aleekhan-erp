@@ -25,7 +25,7 @@ from platform_core.devtools import phase03_factories as f3
 from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools.engine_fixtures import ensure_migration_seeds
-from platform_core.devtools.phase02_engine import Who
+from platform_core.devtools.phase02_engine import Who, holder
 from platform_core.engine.errors import AleekhanError
 from platform_core.jobs.models import JobRun
 from platform_core.models import AuditEvent, OutboxEvent
@@ -969,6 +969,36 @@ def test_rev0531_overlapping_forecast_lines_are_refused_and_the_excess_counts_on
     assert len(lines) == 2
 
 
+def test_rev0536_firm_counts_every_matching_order_even_after_the_line_is_exhausted(p: dict[str, Who]) -> None:
+    """REV-0536: forecast 10, three firm orders of 10 -> the first consumes the whole line, the others get no
+    ledger row; ``firm`` is still 30 (3 orders), never only the orders with a ledger row."""
+    po, plm = p["po"], p["plm"]
+    style, _sr, _lines = w5.released_demand(p, n=3, due=dt.date(2030, 3, 15))
+    prog = _program(p)
+    v = programs.create_program_version(po.caller, prog.pk)
+    fl = programs.add_forecast_line(
+        po.caller,
+        v.pk,
+        expected_version=v.row_version,
+        product_id=style.product.pk,
+        quantity="10",
+        period_start=dt.date(2030, 3, 1),
+        period_end=dt.date(2030, 3, 31),
+    )
+    v = _fresh(ProgramVersion, v)
+    v = programs.submit_program_version(po.caller, v.pk, expected_version=v.row_version)
+    v = programs.decide_program_version(plm.caller, v.pk, approve=True, expected_version=v.row_version)
+    (before,) = programs.demand_buckets(po.caller, v.pk)
+    assert (before["firm"], before["firm_orders"], before["consumption_pending"]) == ("30", 3, True)
+    pv = programs.preview_consumption(po.caller, v.pk)
+    assert [r["consumed_qty"] for r in pv["rows"]] == ["10"]  # only the first order has a ledger row
+    programs.apply_consumption(po.caller, v.pk, preview_hash=pv["preview_hash"])
+    (b,) = programs.demand_buckets(po.caller, v.pk)
+    assert b["forecast_line_id"] == str(fl.pk)
+    assert (b["forecast"], b["consumed"], b["firm"], b["firm_orders"]) == ("10", "10", "30", 3)
+    assert (b["remaining_forecast"], b["total_demand"], b["consumption_pending"]) == ("0", "30", False)
+
+
 # ---------------------------------------------------------------------------------------------- calendars
 def test_calendar_revision_content_lifecycle_and_supersede(p: dict[str, Who]) -> None:
     pm, pm2 = p["pm"], p["pm2"]
@@ -1272,7 +1302,126 @@ def test_fasttrack_is_simulated_in_what_if_only_and_approval_stays_closed(p: dic
 
 
 # ---------------------------------------------------------------------------------------------- coverage
-PHASE05_EVENT_PREFIXES = ("planning.", "resource.")
+# ------------------------------------------------- 05.4: production lines, planning roster, machine register
+def test_line_roster_and_machine_register_services_emit_their_events(p: dict[str, Who]) -> None:
+    """05.4: the line register, the planning roster and the machine register write through one unit of work
+    (audit + catalogued outbox event; ids and codes only) and refuse overlaps / a retired machine."""
+    from platform_core.maintenance import register
+    from platform_core.maintenance.models import DowntimeKind
+    from platform_core.resources import lines
+    from platform_core.workforce import roster
+    from platform_core.workforce.models import AbsenceKind
+
+    pm, pm2 = p["pm"], p["pm2"]
+    mnt = holder("maintenance_officer")
+    cal, _rev = w5.approved_calendar(pm.user, pm2.user)
+    ln = lines.create_line(pm.caller, code=f"SYN-L{uuid.uuid4().hex[:5].upper()}", title_fa="خط ساختگی")
+    emitted("resource.line.created", id=str(ln.pk))
+    ln = lines.update_line(pm.caller, ln.pk, expected_version=ln.row_version, calendar_id=cal.pk)
+    emitted("resource.line.changed", id=str(ln.pk))
+    assert ln.calendar_id == cal.pk
+
+    m = roster.create_member(pm.caller, display_label="عضو ساختگی", home_line_id=ln.pk, crew_code="A")
+    emitted("workforce.member.created", id=str(m.pk))
+    m = roster.update_member(pm.caller, m.pk, expected_version=m.row_version, crew_code="B")
+    emitted("workforce.member.changed", id=str(m.pk))
+
+    cls = f5.resource_class("SKILL")
+    sk = roster.propose_skill(
+        pm.caller, m.pk, resource_class_id=cls.pk, skill_status="TRAINED", valid_from=dt.date(2030, 3, 1)
+    )
+    emitted("workforce.skill.proposed", id=str(sk.pk))
+    refused(
+        lambda: roster.decide_skill(pm.caller, sk.pk, approve=True, expected_version=sk.row_version),
+        code="SELF_APPROVAL_FORBIDDEN",
+    )
+    sk = roster.decide_skill(pm2.caller, sk.pk, approve=True, expected_version=sk.row_version)
+    emitted("workforce.skill.approved", id=str(sk.pk))
+    sk = roster.revoke_skill(pm2.caller, sk.pk, expected_version=sk.row_version, reason="آموزش منقضی")
+    emitted("workforce.skill.revoked", id=str(sk.pk))
+    sk2 = roster.propose_skill(
+        pm.caller, m.pk, resource_class_id=cls.pk, skill_status="TRAINED", valid_from=dt.date(2030, 4, 1)
+    )
+    sk2 = roster.decide_skill(
+        pm2.caller, sk2.pk, approve=False, expected_version=sk2.row_version, reason="مدرک کافی نیست"
+    )
+    emitted("workforce.skill.rejected", id=str(sk2.pk))
+
+    t0 = dt.datetime(2030, 3, 2, 6, 0, tzinfo=dt.UTC)
+    kind = AbsenceKind.values[0]
+    ab = roster.record_absence(pm.caller, m.pk, start_at=t0, end_at=t0 + dt.timedelta(hours=8), kind=kind)
+    emitted("workforce.absence.recorded", id=str(ab.pk))
+    refused(
+        lambda: roster.record_absence(
+            pm.caller, m.pk, start_at=t0 + dt.timedelta(hours=2), end_at=t0 + dt.timedelta(hours=9), kind=kind
+        ),
+        "PERIOD_OVERLAP",
+    )
+    ab = roster.cancel_absence(pm.caller, ab.pk, expected_version=ab.row_version)
+    emitted("workforce.absence.cancelled", id=str(ab.pk))
+
+    sa = roster.create_shift_assignment(
+        pm.caller, member_id=m.pk, line_id=ln.pk, calendar_id=cal.pk, valid_from=dt.date(2030, 3, 1)
+    )
+    emitted("workforce.shift_assignment.created", id=str(sa.pk))
+    refused(
+        lambda: roster.create_shift_assignment(
+            pm.caller, member_id=m.pk, line_id=ln.pk, calendar_id=cal.pk, valid_from=dt.date(2030, 3, 10)
+        ),
+        "PERIOD_OVERLAP",
+    )
+    sa = roster.end_shift_assignment(
+        pm.caller, sa.pk, expected_version=sa.row_version, valid_to=dt.date(2030, 3, 31), reason="جابجایی"
+    )
+    emitted("workforce.shift_assignment.ended", id=str(sa.pk))
+
+    mc = register.register_machine(
+        mnt.caller,
+        code=f"SYN-M{uuid.uuid4().hex[:5].upper()}",
+        title_fa="ماشین ساختگی",
+        resource_class_id=f5.resource_class("MACHINE_CLASS").pk,
+        shared=False,
+        home_line_id=ln.pk,
+        slots_proposed=2,
+    )
+    emitted("maintenance.machine.registered", id=str(mc.pk))
+    mc = register.update_machine(mnt.caller, mc.pk, expected_version=mc.row_version, shared=True)
+    emitted("maintenance.machine.changed", id=str(mc.pk))
+    mc = register.approve_machine_slots(pm.caller, mc.pk, expected_version=mc.row_version, slots=2)
+    emitted("maintenance.machine.slots_approved", id=str(mc.pk))
+
+    dk = DowntimeKind.values[0]
+    dt1 = register.record_downtime(mnt.caller, machine_id=mc.pk, kind=dk, reason_text="تعمیر", start_at=t0)
+    emitted("maintenance.downtime.recorded", id=str(dt1.pk))
+    dt1 = register.update_downtime(
+        mnt.caller, dt1.pk, expected_version=dt1.row_version, estimated_recovery_at=t0 + dt.timedelta(hours=4)
+    )
+    emitted("maintenance.downtime.changed", id=str(dt1.pk))
+    dt1 = register.release_downtime(
+        pm.caller, dt1.pk, expected_version=dt1.row_version, actual_recovery_at=t0 + dt.timedelta(hours=3)
+    )
+    emitted("maintenance.downtime.released", id=str(dt1.pk))
+    dt2 = register.record_downtime(
+        mnt.caller, machine_id=mc.pk, kind=dk, reason_text="بازرسی", start_at=t0 + dt.timedelta(days=1)
+    )
+    dt2 = register.cancel_downtime(mnt.caller, dt2.pk, expected_version=dt2.row_version, reason="اشتباه ثبت")
+    emitted("maintenance.downtime.cancelled", id=str(dt2.pk))
+
+    mc = register.retire_machine(mnt.caller, mc.pk, expected_version=mc.row_version, reason="فرسوده")
+    emitted("maintenance.machine.retired", id=str(mc.pk))
+    refused(
+        lambda: register.record_downtime(
+            mnt.caller, machine_id=mc.pk, kind=dk, reason_text="بازرسی", start_at=t0
+        ),
+        "STATE_NOT_ALLOWED",
+    )
+    # S1 payloads: never the free text of a reason / label
+    texts = {"عضو ساختگی", "تعمیر", "آموزش منقضی", "فرسوده"}
+    for ev in OutboxEvent.objects.filter(event_type__startswith=("workforce.")).order_by("-id")[:20]:
+        assert not texts & {str(v) for v in ev.payload.values()}
+
+
+PHASE05_EVENT_PREFIXES = ("planning.", "resource.", "workforce.", "maintenance.")
 
 
 def test_every_phase05_catalogued_event_has_a_service_test() -> None:
@@ -1283,6 +1432,6 @@ def test_every_phase05_catalogued_event_has_a_service_test() -> None:
 
     src = Path(__file__).read_text(encoding="utf-8")
     events = sorted(e for e in CATALOGUE.event_types if e.startswith(PHASE05_EVENT_PREFIXES))
-    assert len(events) == 42, events
+    assert len(events) == 62, events  # 05.3: 42; 05.4: +20 (lines, roster, machines)
     missing = [e for e in events if f'emitted("{e}"' not in src]
     assert missing == []

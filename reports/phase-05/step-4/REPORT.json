@@ -1,0 +1,80 @@
+{
+  "phase": "PHASE_05",
+  "step": "05.4",
+  "commit_sha": "TBD",
+  "status": "COMPLETE",
+  "scope": [
+    "97 of 99 PHASE_05 operations on 74 paths routed over the 05.3 engine, OpenAPI 0.14.0-draft",
+    "2 operations kept PLANNED with x-aleekhan-planned-reason: getProgramMaterialRequirements, screenCapacity",
+    "worker command run_capacity_solves (run_queued + fail_stale_runs, no Celery)"
+  ],
+  "changes": [
+    "backend/platform_core/api/phase05/* (new), api/urls.py, api/views.py CONTRACT_VERSION",
+    "resources/lines.py, workforce/roster.py, maintenance/register.py (new services); resources/calendars.py replace_calendar_content",
+    "planning/read_models.py (new), capacity.compute_available, programs.demand_buckets REV-0536 + firm_demand, machines.py (+7), refusals.py (+2 reasons), p5common.py",
+    "engine/events.py +20 events (303); goldens event_catalogue + phase05_refusals regenerated",
+    "management/commands/run_capacity_solves.py (new)",
+    "docs/api/openapi-draft.yaml 0.14.0-draft, API_RUNTIME.md §21, ERROR_CODES.md, EVENT_CATALOGUE.md",
+    "tests: test_api_phase05_contract.py (184), test_api_phase05_flows.py (9), test_phase05_engine_services.py (+2), phase03/04 contract version assert; test_api_contract_planned_phase05.py removed",
+    "reports/phase-05/step-3/REPORT.md §6 item 5 (REV-0535)"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "pytest phase05 contract+flows, phase01-04 contract, test_api_contract, test_api_contract_planned, test_authz_route_parity (4983 passed, 0 failed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-4/logs/pytest_api_contracts.log"
+    },
+    {
+      "command": "pytest phase05 engine pure/services/races, db races, schema, migrations, test_integration_events (105 passed, 0 failed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-4/logs/pytest_phase05_engine.log"
+    },
+    {
+      "command": "ruff check . / ruff format --check .",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-4/logs/ruff_check.log"
+    },
+    {
+      "command": "mypy . (438 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-4/logs/mypy.log"
+    },
+    {
+      "command": "makemigrations --check --dry-run",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-4/logs/makemigrations_check.log"
+    },
+    {
+      "command": "openapi-spec-validator (393 paths, 485 operations)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-4/logs/openapi_validate.log"
+    }
+  ],
+  "environment": "cloud-vm, Ubuntu, PostgreSQL 127.0.0.1:5432 user postgres (trust), ALEEKHAN_ENV=test, ALEEKHAN_TEST_DB_NAME=test_p054_*, --create-db, venv .venv, ALEEKHAN_PRIVATE_DIR not set; DEC-083 related tests only",
+  "security_evidence": [
+    "role x operation HTTP grid over the PHASE_05 roles; seeded permissions/holders = matrix v5.0 (29)",
+    "MFA flag on 17 operations (9 permissions); runtime 401 MFA_REQUIRED for approveProgramVersion and applyScenarioRun",
+    "line scope: foreign-line records 404 / lists empty for line_supervisor",
+    "privacy: roster display label only, absence without reason, S1 event payloads",
+    "rate limit 429 + request id on a PHASE_05 read"
+  ],
+  "decisions": [
+    "DEC-084..093 (a), DEC-013/014/034 (a), DEC-012 (b) PROVISIONAL (DEC-068 default) - x-aleekhan-provisional-by on 12 operations",
+    "approveFastTrackRequest closed: 409 RULE_NOT_APPROVED FASTTRACK_RULE_NOT_APPROVED (DEC-014)",
+    "REV-0535 forecast-line overlap rule for the employer (recommend keep)",
+    "REV-0536 firm = all matching orders (recommend keep)"
+  ],
+  "risks": [
+    "line supervisor sees no GLOBAL-only records (programs, calendars, scenarios, runs, commitments, control tower)",
+    "C-184 capacity section of getChangeRequestImpact not filled",
+    "FastTrack impact recording not routed",
+    "run_capacity_solves not scheduled (no Celery / cron added)",
+    "stray file /pytest_phase05_engine.log outside the repo, delete manually"
+  ],
+  "evidence_paths": [
+    "reports/phase-05/step-4/logs/"
+  ],
+  "rollback": "revert the step commit (no migration); contract back to 0.13.0-draft, restore test_api_contract_planned_phase05.py",
+  "review_request": "PASS"
+}

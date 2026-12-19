@@ -203,6 +203,14 @@ def available_minutes(
 ) -> dict[str, Any]:
     """Available minutes per line / person / machine and local date, APPROVED calendars only."""
     authorize(caller, CAPACITY_READ)
+    return compute_available(first_day=first_day, last_day=last_day, line_id=line_id)
+
+
+def compute_available(
+    *, first_day: dt.date, last_day: dt.date, line_id: uuid.UUID | None = None
+) -> dict[str, Any]:
+    """:func:`available_minutes` without the permission check (05.4: read models of other operations, e.g.
+    the page-3 control tower, that already checked their own permission)."""
     if not isinstance(first_day, dt.date) or not isinstance(last_day, dt.date) or last_day < first_day:
         refuse(R5.INTERVAL_INVALID, field="first_day")
     if (last_day - first_day).days + 1 > MAX_SPAN_DAYS:
@@ -304,6 +312,7 @@ __all__ = [
     "absence_cuts",
     "available_minutes",
     "calendar_span",
+    "compute_available",
     "day_bounds",
     "downtime_cuts",
     "load_calendars",

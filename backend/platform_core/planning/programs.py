@@ -530,6 +530,20 @@ def _demand() -> list[dict[str, Any]]:
     return sorted(rows, key=lambda r: (created.get(r["order_line_id"]), str(r["order_line_id"])))
 
 
+def line_matches(f: dict[str, Any], o: dict[str, Any]) -> bool:
+    """Pure DEC-089 (a) predicate: the firm order line ``o`` falls in the forecast line ``f`` (same product
+    and unit, due date inside the period, same style / customer when the forecast names them)."""
+    due = o["requested_due_date"]
+    return not (
+        due is None
+        or str(f["product_id"]) != str(o["product_id"])
+        or f["uom"] != o["uom_code"]
+        or not f["period_start"] <= due <= f["period_end"]
+        or (f["style_id"] is not None and str(f["style_id"]) != str(o["style_id"]))
+        or (f["customer_id"] is not None and str(f["customer_id"]) != str(o["customer_id"]))
+    )
+
+
 def match_consumption(
     forecast: list[dict[str, Any]], consumed: dict[str, Decimal], orders: list[dict[str, Any]], done: set[str]
 ) -> list[dict[str, Any]]:
@@ -553,13 +567,7 @@ def match_consumption(
         for f in ordered:
             if remaining[f["id"]] <= 0:
                 continue
-            if (
-                str(f["product_id"]) != str(o["product_id"])
-                or f["uom"] != o["uom_code"]
-                or not f["period_start"] <= due <= f["period_end"]
-                or (f["style_id"] is not None and str(f["style_id"]) != str(o["style_id"]))
-                or (f["customer_id"] is not None and str(f["customer_id"]) != str(o["customer_id"]))
-            ):
+            if not line_matches(f, o):
                 continue
             qty = min(Decimal(o["quantity"]), remaining[f["id"]])
             remaining[f["id"]] -= qty
@@ -598,6 +606,12 @@ def _preview(v: ProgramVersion) -> dict[str, Any]:
     rows = match_consumption(forecast, consumed, _demand(), done)
     body = {"program_version_id": str(v.pk), "rule_version": RULE_VERSION, "rows": rows}
     return {**body, "preview_hash": sha256_of(body)}
+
+
+def firm_demand() -> list[dict[str, Any]]:
+    """The firm demand rows (``planning_demand_v``) the consumption rule matches against (05.4
+    read models)."""
+    return _demand()
 
 
 def preview_consumption(caller: Caller, version_id: uuid.UUID) -> dict[str, Any]:
@@ -663,36 +677,47 @@ def bucket_total(forecast: Decimal, consumed: Decimal, firm: Decimal) -> Decimal
 
 
 def demand_buckets(caller: Caller, version_id: uuid.UUID) -> list[dict[str, Any]]:
-    """INV-05-01 per forecast line: total = firm + max(0, forecast - consumed) (quantities as text, one
-    unit)."""
+    """INV-05-01 per forecast line: total = firm + max(0, forecast - consumed) (quantities as text, one unit).
+
+    05.4 (REV-0536): ``firm`` is **every** firm order line matching the forecast line (:func:`line_matches`:
+    product, unit, due date in the period, style / customer when named) - also the orders that found the line
+    already exhausted and have no ledger row - so the bucket never under-states firm demand. With
+    non-overlapping lines (REV-0531) an order matches at most one line, so no order is counted twice across
+    buckets. ``consumption_pending`` = a matching order has no ledger row while the line still has forecast
+    left: until the consumption is applied (DEC-089 (a)) that order is counted as firm AND inside the
+    remaining forecast (the API reports it as a problem, never silently)."""
     authorize(caller, READ)
     v = ProgramVersion.objects.filter(pk=version_id).first()
     if v is None:
         raise NotFound()
+    orders = _demand()
     out = []
     for ln in ForecastLine.objects.filter(program_version=v).order_by("period_start", "created_at", "id"):
         ledger = list(ForecastConsumption.objects.filter(program_version=v, forecast_line=ln))
         consumed = sum((c.consumed_qty for c in ledger), Decimal(0))
-        firm = sum(
-            (
-                Decimal(q)
-                for q in CustomerOrderLine.objects.filter(
-                    pk__in=[c.order_line_id for c in ledger]
-                ).values_list("quantity", flat=True)
-            ),
-            Decimal(0),
-        )
+        in_ledger = {str(c.order_line_id) for c in ledger}
+        f = _line_dict(ln)
+        matching = [o for o in orders if line_matches(f, o)]
+        firm = sum((Decimal(o["quantity"]) for o in matching), Decimal(0))
         remaining = max(Decimal(0), ln.quantity - consumed)
         total = bucket_total(ln.quantity, consumed, firm)
+        pending = remaining > 0 and any(str(o["order_line_id"]) not in in_ledger for o in matching)
         out.append(
             {
                 "forecast_line_id": str(ln.pk),
+                "product_id": str(ln.product_id),
+                "style_id": str(ln.style_id) if ln.style_id else None,
+                "customer_id": str(ln.customer_id) if ln.customer_id else None,
+                "period_start": ln.period_start.isoformat(),
+                "period_end": ln.period_end.isoformat(),
                 "uom": ln.uom_id,
                 "forecast": dec_text(ln.quantity),
                 "consumed": dec_text(consumed),
                 "firm": dec_text(firm),
+                "firm_orders": len(matching),
                 "remaining_forecast": dec_text(remaining),
                 "total_demand": dec_text(total),
+                "consumption_pending": pending,
             }
         )
     return out

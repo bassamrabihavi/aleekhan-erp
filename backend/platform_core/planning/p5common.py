@@ -17,17 +17,19 @@ from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 from typing import Any, Final
 
-from platform_core.authz.policy import Caller, Decision
+from platform_core.authz.policy import Caller, Decision, RecordScope
 from platform_core.engine.state import StateMachine
 from platform_core.engine.uow import UnitOfWork
 from platform_core.engineering.common import authorize as _authorize
 from platform_core.engineering.common import check_version, lock, record
 from platform_core.engineering.phase04_common import canonical_json, dec_text, sha256_of
+from platform_core.product_identity.usecase import authorize as _authorize_record
 
 from .refusals import R5, refuse
 
 __all__ = [
     "authorize",
+    "authorize_line",
     "aware",
     "canonical_json",
     "check_version",
@@ -35,6 +37,7 @@ __all__ = [
     "decimal_text",
     "edge5",
     "interval",
+    "line_record",
     "lock",
     "not_same",
     "reason5",
@@ -49,6 +52,25 @@ _MAX_QTY: Final = Decimal("999999999999")
 
 def authorize(caller: Caller, action: str) -> Decision:
     return _authorize(caller, action)
+
+
+def line_record(line_id: uuid.UUID | None) -> RecordScope:
+    """05.4: record scope of a line-bound record (matrix v5.0: the ``line_supervisor`` LINE scope is an
+    ORG_UNIT assignment of ``resource_line.org_unit_id``). No line / no org unit = a GLOBAL grant is
+    needed."""
+    from platform_core.resources.models import LineInstance
+
+    unit = (
+        LineInstance.objects.filter(pk=line_id).values_list("org_unit_id", flat=True).first()
+        if line_id is not None
+        else None
+    )
+    return RecordScope(units=frozenset({unit})) if unit is not None else RecordScope()
+
+
+def authorize_line(caller: Caller, action: str, line_id: uuid.UUID | None) -> Decision:
+    """403 without the action, 404 when the line is outside every grant, 401 without fresh MFA (flagged)."""
+    return _authorize_record(caller, action, record=line_record(line_id))
 
 
 def decimal_text(value: Any, *, field: str, scale: int = 6, positive: bool = True) -> Decimal:

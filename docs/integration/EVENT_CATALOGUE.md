@@ -1,4 +1,4 @@
-# Event catalogue — PHASE_00 + PHASE_01 platform events (PHASE_01 / 01.6) + PHASE_02 (02.2 serial allocation, 02.3 domain engine, 02.6 Planning import) + PHASE_03 (03.3 domain engine: engineering, supply, toolroom, Commercial artwork) + PHASE_04 (04.3 domain engine: material master, BOM, OPC, time, release, production sheet; 04.6: legacy BOM dry run, column-map decision) + PHASE_05 (05.3 domain engine: programs, forecast consumption, calendars, scenarios, solver runs, schedule versions, commitments, transfers, estimates, FastTrack)
+# Event catalogue — PHASE_00 + PHASE_01 platform events (PHASE_01 / 01.6) + PHASE_02 (02.2 serial allocation, 02.3 domain engine, 02.6 Planning import) + PHASE_03 (03.3 domain engine: engineering, supply, toolroom, Commercial artwork) + PHASE_04 (04.3 domain engine: material master, BOM, OPC, time, release, production sheet; 04.6: legacy BOM dry run, column-map decision) + PHASE_05 (05.3 domain engine: programs, forecast consumption, calendars, scenarios, solver runs, schedule versions, commitments, transfers, estimates, FastTrack; 05.4: production lines, planning roster, machine register)
 
 Source of truth: `backend/platform_core/engine/events.py` (`CATALOGUE`); reviewed golden copy:
 `backend/platform_core/tests/golden/event_catalogue.golden.json` (JSON Schema per version). This table is
@@ -198,6 +198,14 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `identity.style_revision.activated` | 1 | `platform_core.product_identity` | `identity.style_revision` | `id`:uuid, `style_id`:uuid, `revision_no`:count, `status`:code | style revision activated |
 | `identity.style_revision.created` | 1 | `platform_core.product_identity` | `identity.style_revision` | `id`:uuid, `style_id`:uuid, `revision_no`:count, `status`:code | style revision created |
 | `identity.style_revision.status_changed` | 1 | `platform_core.product_identity` | `identity.style_revision` | `id`:uuid, `style_id`:uuid, `revision_no`:count, `status`:code | style revision status changed |
+| `maintenance.downtime.cancelled` | 1 | `platform_core.maintenance` | `maintenance.downtime` | `id`:uuid, `machine_id`:uuid, `kind`:code, `status`:code | machine downtime cancelled (MachineUnavailable / MachineReleasedToProduction for planning repair) |
+| `maintenance.downtime.changed` | 1 | `platform_core.maintenance` | `maintenance.downtime` | `id`:uuid, `machine_id`:uuid, `kind`:code, `status`:code | machine downtime changed (MachineUnavailable / MachineReleasedToProduction for planning repair) |
+| `maintenance.downtime.recorded` | 1 | `platform_core.maintenance` | `maintenance.downtime` | `id`:uuid, `machine_id`:uuid, `kind`:code, `status`:code | machine downtime recorded (MachineUnavailable / MachineReleasedToProduction for planning repair) |
+| `maintenance.downtime.released` | 1 | `platform_core.maintenance` | `maintenance.downtime` | `id`:uuid, `machine_id`:uuid, `kind`:code, `status`:code | machine downtime released (MachineUnavailable / MachineReleasedToProduction for planning repair) |
+| `maintenance.machine.changed` | 1 | `platform_core.maintenance` | `maintenance.machine` | `id`:uuid, `status`:code | machine changed (DEC-087 (a); one physical machine = one resource) |
+| `maintenance.machine.registered` | 1 | `platform_core.maintenance` | `maintenance.machine` | `id`:uuid, `status`:code | machine registered (DEC-087 (a); one physical machine = one resource) |
+| `maintenance.machine.retired` | 1 | `platform_core.maintenance` | `maintenance.machine` | `id`:uuid, `status`:code | machine retired (DEC-087 (a); one physical machine = one resource) |
+| `maintenance.machine.slots_approved` | 1 | `platform_core.maintenance` | `maintenance.machine` | `id`:uuid, `status`:code | machine slots approved (DEC-087 (a); one physical machine = one resource) |
 | `material.alias.approved` | 1 | `platform_core.material` | `material.alias` | `id`:uuid, `material_id`:uuid, `status`:code | material alias approved (steward-approved synonym, DEC-076 (a); C-127) |
 | `material.alias.proposed` | 1 | `platform_core.material` | `material.alias` | `id`:uuid, `material_id`:uuid, `status`:code | material alias proposed (steward-approved synonym, DEC-076 (a); C-127) |
 | `material.alias.rejected` | 1 | `platform_core.material` | `material.alias` | `id`:uuid, `material_id`:uuid, `status`:code | material alias rejected (steward-approved synonym, DEC-076 (a); C-127) |
@@ -302,11 +310,23 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `resource.calendar_revision.rejected` | 1 | `platform_core.resources` | `resource.calendar_revision` | `id`:uuid, `calendar_id`:uuid, `revision_no`:count, `status`:code | calendar revision rejected (DEC-013 / DEC-034 (a); approver != maker) |
 | `resource.calendar_revision.submitted` | 1 | `platform_core.resources` | `resource.calendar_revision` | `id`:uuid, `calendar_id`:uuid, `revision_no`:count, `status`:code | calendar revision submitted (DEC-013 / DEC-034 (a); approver != maker) |
 | `resource.calendar_revision.superseded` | 1 | `platform_core.resources` | `resource.calendar_revision` | `id`:uuid, `calendar_id`:uuid, `revision_no`:count, `status`:code | calendar revision superseded (DEC-013 / DEC-034 (a); approver != maker) |
+| `resource.line.changed` | 1 | `platform_core.resources` | `resource.line` | `id`:uuid, `status`:code | production line changed (no capacity figure, C-154) |
+| `resource.line.created` | 1 | `platform_core.resources` | `resource.line` | `id`:uuid, `status`:code | production line created (no capacity figure, C-154) |
 | `supply.tool_fabrication.follow_up_added` | 1 | `platform_core.supply` | `supply.follow_up` | `id`:uuid, `fabrication_request_id`:uuid, `kind`:code | supply follow-up note on a fabrication request (text not in the payload) |
 | `supply.tool_fabrication.promise_recorded` | 1 | `platform_core.supply` | `supply.promise` | `id`:uuid, `fabrication_request_id`:uuid, `seq`:count | dated supplier promise (contiguous seq, SUP-02) |
 | `toolroom.instance.moved` | 1 | `platform_core.toolroom` | `toolroom.instance` | `id`:uuid, `tool_kind`:code, `tool_id`:uuid, `movement_kind`:code, `seq`:count, `condition`:code | tool copy movement: move / issue / return / inspection (contiguous seq, ENG-05) |
 | `toolroom.receipt.posted` | 1 | `platform_core.toolroom` | `toolroom.receipt` | `id`:uuid, `fabrication_request_id`:uuid, `tool_kind`:code, `tool_id`:uuid, `received_quantity`:count, `quarantined_quantity`:count | physical receipt of tool copies by the toolroom (DEC-064, ENG-05) |
+| `workforce.absence.cancelled` | 1 | `platform_core.workforce` | `workforce.absence` | `id`:uuid, `member_id`:uuid, `status`:code | planned absence cancelled (kind and interval stay in the row; no reason, S3) |
+| `workforce.absence.recorded` | 1 | `platform_core.workforce` | `workforce.absence` | `id`:uuid, `member_id`:uuid, `status`:code | planned absence recorded (kind and interval stay in the row; no reason, S3) |
+| `workforce.member.changed` | 1 | `platform_core.workforce` | `workforce.member` | `id`:uuid, `status`:code | planning roster entry changed (DEC-086 (a); no HR / contact field, never the label) |
+| `workforce.member.created` | 1 | `platform_core.workforce` | `workforce.member` | `id`:uuid, `status`:code | planning roster entry created (DEC-086 (a); no HR / contact field, never the label) |
+| `workforce.shift_assignment.created` | 1 | `platform_core.workforce` | `workforce.shift_assignment` | `id`:uuid, `member_id`:uuid, `line_id`:uuid, `status`:code | shift assignment created (member -> line / calendar) |
+| `workforce.shift_assignment.ended` | 1 | `platform_core.workforce` | `workforce.shift_assignment` | `id`:uuid, `member_id`:uuid, `line_id`:uuid, `status`:code | shift assignment ended (member -> line / calendar) |
+| `workforce.skill.approved` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity approved (approver != proposer, DEC-086 (a)) |
+| `workforce.skill.proposed` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity proposed (approver != proposer, DEC-086 (a)) |
+| `workforce.skill.rejected` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity rejected (approver != proposer, DEC-086 (a)) |
+| `workforce.skill.revoked` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity revoked (approver != proposer, DEC-086 (a)) |
 
-283 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
+303 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
 table + reviewed commit; a payload change that is not additive-compatible needs a new version with an upcaster from
 the previous one (consumers keep accepting N-1 for one release).

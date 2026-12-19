@@ -622,3 +622,249 @@ def decide_calendar_revision(
             reason=note,
         )
     return rev
+
+
+# --------------------------------------------------------------------------------------------- 05.4 replace
+UNSET: Final = object()
+
+
+def _shift_spec(i: int, raw: dict[str, Any]) -> dict[str, Any]:
+    f = f"shifts[{i}]"
+    code = text5(raw.get("shift_code"), field=f"{f}.shift_code", max_len=16, required=True)
+    if not _SHIFT_RE.fullmatch(code):
+        refuse(R5.INVALID, field=f"{f}.shift_code")
+    a = _time(raw.get("start_local"), field=f"{f}.start_local")
+    b = _time(raw.get("end_local"), field=f"{f}.end_local")
+    if a == b:
+        refuse(R5.INTERVAL_INVALID, field=f"{f}.end_local", detail="a shift has a length")
+    given = raw.get("crosses_midnight")
+    if given is not None and bool(given) != (b < a):
+        refuse(R5.INVALID, field=f"{f}.crosses_midnight", detail="derived from the clock times")
+    return {
+        "shift_code": code,
+        "title_fa": text5(raw.get("title_fa"), field=f"{f}.title_fa", max_len=100, required=True),
+        "start_local": a,
+        "end_local": b,
+        "breaks": list(raw.get("breaks") or []),
+    }
+
+
+def replace_calendar_content(
+    caller: Caller,
+    revision_id: uuid.UUID,
+    *,
+    expected_version: int,
+    valid_from: Any = UNSET,
+    valid_to: Any = UNSET,
+    shifts: Any = UNSET,
+    week_pattern: Any = UNSET,
+    rotation: Any = UNSET,
+    exceptions: Any = UNSET,
+    request_id: uuid.UUID | None = None,
+) -> CalendarRevision:
+    """05.4 ``updateCalendarRevision`` (DRAFT only): replaces the validity and / or whole content sections in
+    one unit of work. Shifts are matched by ``shift_code``; a section that is not given keeps its rows
+    (re-linked to the new shift of the same code - a section naming a removed code is refused). Breaks are
+    given inside their shift; ``counts_as_work`` NULL = not decided (excluded, DEC-013 (a)). Rotation =
+    DEC-034 (a): one shift code (or NULL = off) per crew and cycle day. Same checks as the single-row edits
+    above (one shift per code, no zero-length shift, breaks inside their shift, the shifts of a weekday
+    never overlap, exceptions inside the validity, an extra day names its shift). One ``content_changed``
+    event (``CONTENT_REPLACED``)."""
+    authorize(caller, MANAGE)
+    with unit_of_work(caller.context(request_id)) as uow:
+        rev = _draft(revision_id, expected_version)
+        lo = rev.valid_from if valid_from is UNSET else _date(valid_from, field="valid_from")
+        hi = rev.valid_to if valid_to is UNSET else _date(valid_to, field="valid_to", required=False)
+        assert lo is not None
+        if hi is not None and not lo < hi:
+            refuse(
+                R5.INTERVAL_INVALID, field="valid_to", detail="validity is half-open [valid_from, valid_to)"
+            )
+        old_shifts = {s.pk: s for s in CalendarShift.objects.filter(calendar_revision=rev)}
+        code_of = {pk: s.shift_code for pk, s in old_shifts.items()}
+        old_breaks = [
+            (code_of[b.shift_id], b.start_local, b.end_local, b.counts_as_work)
+            for b in CalendarBreak.objects.filter(calendar_revision=rev)
+        ]
+        old_week = [
+            (w.iso_weekday, code_of[w.shift_id])
+            for w in CalendarWeekDay.objects.filter(calendar_revision=rev)
+        ]
+        old_rot = [
+            (r.crew_code, r.cycle_day, code_of.get(r.shift_id) if r.shift_id else None)
+            for r in CalendarRotationDay.objects.filter(calendar_revision=rev)
+        ]
+        old_exc = [
+            (e.exception_date, e.kind, code_of.get(e.shift_id) if e.shift_id else None, e.note)
+            for e in CalendarException.objects.filter(calendar_revision=rev)
+        ]
+        # ---- target content (python values, validated)
+        new_shifts: list[dict[str, Any]]
+        if shifts is UNSET:
+            new_shifts = [
+                {
+                    "shift_code": s.shift_code,
+                    "title_fa": s.title_fa,
+                    "start_local": s.start_local,
+                    "end_local": s.end_local,
+                    "breaks": [
+                        {"start_local": b[1], "end_local": b[2], "counts_as_work": b[3]}
+                        for b in old_breaks
+                        if b[0] == s.shift_code
+                    ],
+                }
+                for s in sorted(old_shifts.values(), key=lambda x: x.shift_code)
+            ]
+        else:
+            new_shifts = [_shift_spec(i, dict(x)) for i, x in enumerate(shifts or [])]
+        codes = [s["shift_code"] for s in new_shifts]
+        if len(set(codes)) != len(codes):
+            refuse(R5.INVALID, field="shifts", detail="a shift code is used once per revision")
+        week = (
+            old_week
+            if week_pattern is UNSET
+            else [(int(d["iso_weekday"]), str(c)) for d in (week_pattern or []) for c in d["shift_codes"]]
+        )
+        if rotation is UNSET:
+            cycle = rev.rotation_cycle_days
+            rot = old_rot
+        elif rotation is None:
+            cycle, rot = None, []
+        else:
+            cycle = _cycle(rotation.get("cycle_days"))
+            rot = []
+            for i, crew in enumerate(rotation.get("crews") or []):
+                crew_code = text5(
+                    crew.get("crew_code"), field=f"rotation.crews[{i}]", max_len=16, required=True
+                )
+                if not _CREW_RE.fullmatch(crew_code):
+                    refuse(R5.INVALID, field=f"rotation.crews[{i}].crew_code")
+                seq = list(crew.get("shift_sequence") or [])
+                if cycle is None or len(seq) != cycle:
+                    refuse(
+                        R5.INVALID,
+                        field=f"rotation.crews[{i}].shift_sequence",
+                        detail="one entry per cycle day",
+                    )
+                rot.extend((crew_code, n + 1, code) for n, code in enumerate(seq))
+        exc = (
+            old_exc
+            if exceptions is UNSET
+            else [
+                (e["date"], e["kind"], c, e.get("note") or "")
+                for e in (exceptions or [])
+                for c in (e.get("shift_codes") or [None])
+            ]
+        )
+        known = set(codes)
+        code: str | None
+        for _d, code in week:
+            if code not in known:
+                refuse(R5.INVALID, field="week_pattern", detail="a weekday names a shift of the revision")
+        for _crew, _n, code in rot:
+            if code is not None and code not in known:
+                refuse(R5.INVALID, field="rotation", detail="a rotation day names a shift of the revision")
+        for d, kind, code, note in exc:
+            if kind not in ExceptionKind.values:
+                refuse(R5.INVALID, field="exceptions")
+            if kind == ExceptionKind.EXTRA_DAY and code is None:
+                refuse(R5.REQUIRED, field="exceptions", detail="an extra working day names the worked shift")
+            if code is not None and code not in known:
+                refuse(R5.INVALID, field="exceptions", detail="an exception names a shift of the revision")
+            if d < lo or (hi is not None and d >= hi):
+                refuse(R5.OUTSIDE_HORIZON, field="exceptions", detail="inside the revision's validity")
+            text5(note, field="exceptions.note", max_len=500)
+        if len({(d, c) for d, _k, c, _n in exc}) != len(exc):
+            refuse(R5.INVALID, field="exceptions", detail="one exception per day and shift")
+        # ---- write: children first (FKs), then the revision validity / cycle, then the new rows
+        for model in (CalendarBreak, CalendarWeekDay, CalendarRotationDay, CalendarException):
+            model.objects.filter(calendar_revision=rev).delete()
+        CalendarShift.objects.filter(calendar_revision=rev).delete()
+        CalendarRevision.objects.filter(pk=rev.pk).update(
+            valid_from=lo,
+            valid_to=hi,
+            rotation_cycle_days=cycle,
+            updated_by_id=caller.user_id,
+            updated_at=Now(),
+        )
+        rev.refresh_from_db()
+        by_code: dict[str, CalendarShift] = {}
+        for i, spec in enumerate(new_shifts):
+            s = CalendarShift.objects.create(
+                calendar_revision=rev,
+                shift_code=spec["shift_code"],
+                title_fa=spec["title_fa"],
+                start_local=spec["start_local"],
+                end_local=spec["end_local"],
+                crosses_midnight=spec["end_local"] < spec["start_local"],
+                created_by_id=caller.user_id,
+                updated_by_id=caller.user_id,
+            )
+            by_code[s.shift_code] = s
+            starts: set[dt.time] = set()
+            for j, b in enumerate(spec["breaks"]):
+                f = f"shifts[{i}].breaks[{j}]"
+                a, z = (
+                    _time(b.get("start_local"), field=f"{f}.start_local"),
+                    _time(b.get("end_local"), field=f"{f}.end_local"),
+                )
+                cw = b.get("counts_as_work")
+                if cw is not None and not isinstance(cw, bool):
+                    refuse(R5.INVALID, field=f"{f}.counts_as_work")
+                span_lo, span_hi = _span(s)
+                off_a = (_minutes(a) - span_lo) % 1440
+                off_b = (_minutes(z) - span_lo) % 1440 or 1440
+                if a == z or not off_a < off_b <= span_hi - span_lo or a in starts:
+                    refuse(
+                        R5.INTERVAL_INVALID, field=f"{f}.start_local", detail="a break lies inside its shift"
+                    )
+                starts.add(a)
+                CalendarBreak.objects.create(
+                    calendar_revision=rev,
+                    shift=s,
+                    start_local=a,
+                    end_local=z,
+                    counts_as_work=cw,
+                    created_by_id=caller.user_id,
+                    updated_by_id=caller.user_id,
+                )
+        days: dict[int, list[CalendarShift]] = {}
+        for d, code in week:
+            if not 1 <= d <= 7:
+                refuse(R5.INVALID, field="week_pattern")
+            if by_code[code] in days.setdefault(d, []):
+                refuse(R5.INVALID, field="week_pattern", detail="a shift is named once per weekday")
+            days[d].append(by_code[code])
+        for d, ss in sorted(days.items()):
+            _no_overlap(ss, field="week_pattern")
+            for s in ss:
+                CalendarWeekDay.objects.create(
+                    calendar_revision=rev,
+                    iso_weekday=d,
+                    shift=s,
+                    created_by_id=caller.user_id,
+                    updated_by_id=caller.user_id,
+                )
+        for crew_code, n, code in rot:
+            if cycle is None or n > cycle:
+                refuse(R5.INVALID, field="rotation", detail="rotation days lie inside the revision's cycle")
+            CalendarRotationDay.objects.create(
+                calendar_revision=rev,
+                crew_code=crew_code,
+                cycle_day=n,
+                shift=by_code[code] if code is not None else None,
+                created_by_id=caller.user_id,
+                updated_by_id=caller.user_id,
+            )
+        for d, kind, code, note in exc:
+            CalendarException.objects.create(
+                calendar_revision=rev,
+                exception_date=d,
+                kind=kind,
+                shift=by_code[code] if code is not None else None,
+                note=note,
+                created_by_id=caller.user_id,
+                updated_by_id=caller.user_id,
+            )
+        _changed(uow, caller, rev, "CONTENT_REPLACED", rev.pk)
+    return rev

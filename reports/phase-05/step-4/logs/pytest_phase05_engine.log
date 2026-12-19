@@ -1,0 +1,6 @@
+# command: ALEEKHAN_TEST_DB_NAME=test_p054_rb python -m pytest test_phase05_engine_pure.py test_phase05_engine_services.py test_phase05_engine_races.py test_phase05_db_races.py test_phase05_schema.py test_phase05_migrations.py test_integration_events.py --create-db -q -p no:cacheprovider
+# env: cloud-vm, Ubuntu, PostgreSQL 127.0.0.1:5432 (user postgres, trust), ALEEKHAN_ENV=test, venv .venv, ALEEKHAN_PRIVATE_DIR not set; run from backend/
+........................................................................ [ 68%]
+.................................                                        [100%]
+105 passed in 131.25s (0:02:11)
+exit=0

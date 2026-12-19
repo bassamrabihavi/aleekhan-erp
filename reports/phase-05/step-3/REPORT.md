@@ -145,6 +145,13 @@ Questions for the employer / Production (assumptions in the code, reversible):
    the whole schedule). Rework 1 (REV-0532): a scenario **with a demand scope** can no longer be applied while an
    order line outside its scope holds a current commitment (`APPLY_SCOPE_INCOMPLETE`) - recommended: keep this
    refusal; alternative (needs your confirmation): carry out-of-scope committed operations over unchanged.
+5. (REV-0535, added in 05.4) Rework 1 (REV-0531): forecast lines of one program version must not overlap - same
+   product and unit, overlapping periods (inclusive dates) and overlapping style / customer scopes (a line without
+   style / customer overlaps every style / customer-specific line in the same period) -> `FORECAST_LINE_OVERLAP`.
+   This changes how planners enter forecasts (e.g. "product X, any style, March" and "product X, style S, March 10-20"
+   cannot coexist). Recommended: keep (an order line matches at most one forecast line, so nothing is counted twice).
+   Alternative: allow nested lines with an explicit multi-line split of each order (needs a 05.2 schema change of
+   the consumption ledger).
 
 ## 7. Risks / open
 - Celery / Redis not wired (ADR-001 D4): the worker entry point is `planning.runs.run_queued()`; no scheduler or

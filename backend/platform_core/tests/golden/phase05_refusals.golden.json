@@ -141,6 +141,14 @@
       "code": "STATE_TRANSITION_NOT_ALLOWED",
       "decision": null
     },
+    "MACHINE_IN_COMMITTED_SCHEDULE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "PERIOD_OVERLAP": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
     "APPROVER_IS_MAKER": {
       "code": "SELF_APPROVAL_FORBIDDEN",
       "decision": null
