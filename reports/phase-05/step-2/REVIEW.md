@@ -41,3 +41,70 @@ Notes (no action): DB does not check consumption period match, frozen-window car
 EMPLOYER ATTENTION:
 - ماتریس دسترسی نسخه ۵.۰ (نقش‌های «مدیر برنامه‌ریزی»، «کارشناس نت»، «سرپرست خط») طبق پیش‌فرض DEC-084 به‌صورت موقت (PROVISIONAL) در پایگاه داده ثبت شده است. هیچ کاربری این نقش‌ها را ندارد. برای Gate باید ماتریس را تأیید کنید.
 - یک نکته فنی که باید اصلاح شود: سیستم هنوز جلوی تخصیص هم‌زمان یک ماشین تک‌جایگاهی به دو کار را نمی‌گیرد (REV-0521). تا این ایراد اصلاح نشود، این گام PASS نمی‌شود. فعلاً تصمیمی از شما لازم نیست.
+
+---
+
+## Re-review R2 (Rework 1)
+VERDICT: PASS
+PHASE/STEP: PHASE_05 / 05.2   COMMIT: 91c13f1 (f106f9c only updates status / report files)
+REVIEWER: aleekhan-reviewer (independent, fresh context), 2026-12-19, advisory while DEC-036 is open
+METHOD: read `git show 91c13f1` (0046 CHECK rename, 0047 `phase05_allocation_resource_check` + machine guard,
+models, new race test, schema tests, ERD, matrix doc, roles_check); re-ran verification on local PostgreSQL
+(127.0.0.1:5432, throw-away DBs `test_rev052r2_a`, `rev052r2_roles`, `rev052r2_probe`, all dropped). Logs: /tmp/rev052r2/ (not committed).
+
+Reviewer re-runs:
+- `ruff check . && ruff format --check . && mypy .` (backend) -> All checks passed / 405 files formatted / no issues in 405 files.
+- `ALEEKHAN_ENV=test manage.py makemigrations --check --dry-run` -> No changes detected.
+- `pytest test_phase05_schema.py test_phase05_migrations.py test_phase05_db_races.py --create-db` -> 40 passed in 99.3 s.
+- `ops/db/roles_check.sh` (ROLES_DB=rev052r2_roles) -> passed=223 failed=0, rc=0 (incl. new probe "replace ... phase05_allocation_resource_check (REV-0521)" denied).
+- Extra probe (copy of roles_check in /tmp with 2 added statements, run as the runtime app role, since roles.sql revokes EXECUTE on
+  functions from PUBLIC by default): `has_function_privilege(app, phase05_allocation_resource_check, EXECUTE)` = t; a MACHINE call
+  reaches the business guard (`ck_t_resource_exists`), i.e. the nested PERFORM from the SECURITY INVOKER trigger works for the app
+  role and `FOR SHARE` is permitted (app keeps UPDATE on `maintenance_machine`, `ops/db/grants.sql:8,102-105`).
+- Not re-run: `backend/scripts/db_roundtrip.sh` (orchestrator log `logs/rework1/05_db_roundtrip.log`: schema diff EMPTY, ROUNDTRIP OK);
+  reverse/forward is independently covered by `test_phase05_migrations.py` (in the 40 passed). Mutation run without `FOR SHARE`
+  taken from `logs/rework1/04_mutation_no_for_share.log` (2 failed); the race tests themselves assert the wait via
+  `pg_blocking_pids` (`test_phase05_db_races.py:96-110`), so they cannot pass without the row lock.
+
+Previous issues:
+- REV-0521 [P1] CLOSED — `0047_phase05_db_guards.py:858-886`: MACHINE allocation requires `slot_no <= coalesce(slots_approved, 1)`
+  in both guards (`:916-917`, `:1024-1025`); `:727-735` refuses lowering / clearing `slots_approved` below a future COMMITTED slot;
+  CHECK `ck_*_slot_machine_only` (`planning/models.py:815-820`, 0046 `:2834-2837`, `:3416-3419`) keeps PERSON/TOOL/RACK at slot 1.
+  Regression tests present and passing (`test_phase05_schema.py:717-730`, `:855-878`, incl. the corrected former line 708, slot 3
+  refused, self-approval refused, slots 2->1 / ->NULL refused).
+- REV-0522 [P2] CLOSED — machine row read `FOR SHARE` (`0047:872-873`); lock order documented `docs/db/ERD.md` §10.1; two-connection
+  tests in both orders pass (`test_phase05_db_races.py`).
+- REV-0523 [P3] CLOSED — `docs/security/PERMISSION_MATRIX_DRAFT.md:448-456` records DEC-084 (a) PROVISIONAL, seeded by 0049.
+- REV-0524 [P3] OPEN, deferred to 05.3 as allowed (event catalogue golden for PHASE_05 audit/outbox types).
+
+CHECKS:
+- R01 ✔ Diff limited to the four REV items (16 files, `git show --stat 91c13f1`); no engine/API/UI.
+- R02 ✔ C-179 / STATE_TRANSITIONS §8 now enforced; "tool copy / rack place = one unit" follows C-168 (`docs/discovery/PHASE_05_DISCOVERY.md:128`, tool copies are no-overlap resources like machines) and only makes the DB stricter.
+- R03 ✔ Constraints + guards above; migrate up/down proven (40 passed incl. `test_phase05_migrations.py`; roundtrip log rc=0); `makemigrations --check` clean.
+- R04 ✔ Unchanged from R1 (consumption ledger `FOR UPDATE`, append-only REVOKEs; roles_check 223/0); new retire / slot-change vs allocation race closed by `FOR SHARE`.
+- R05 n/a Engine is 05.3.
+- R06 n/a No API.
+- R07 n/a No UI.
+- R08 ✔ App role cannot replace the new function (roles_check probe PASS) but can execute it (reviewer probe); no new grants.
+- R09 ✔ The new function only reads `workforce_member` / `maintenance_machine`; the machine guard only reads planning tables; no cross-module writes.
+- R10 n/a No integration.
+- R11 ✔ Unchanged (cancellable job, rollback refused with data).
+- R12 ✔ All claimed results reproduced (lint/type, makemigrations, 40 tests, roles_check 223/0); full suite deferred per DEC-083.
+- R13 ✔ ERD §10 / §10.1, CHANGELOG, matrix doc §13, 0047 docstring item 7 updated.
+- R14 n/a Left to the employer at Gate time.
+
+ISSUES (new, none blocking):
+- REV-0525 [P3] backend/platform_core/migrations/0047_phase05_db_guards.py:872-873 — every run-allocation insert (solver output,
+  `planning_resource_allocation`) now holds a `FOR SHARE` lock on the machine row until the run transaction ends, so a retire /
+  slot change waits for a long-running solver write transaction. Correct, but the 05.3 engine should write run allocations in a
+  short transaction (or the lock may be limited to committed allocations) — note for 05.3, include a lock-wait timeout test there.
+  Regression test: in 05.3.
+- REV-0526 [P3] 0046 / 0047 edited in place (constraint `ck_*_person_one_slot` renamed to `ck_*_slot_machine_only`). Acceptable
+  only because 0046-0049 are not applied to any shared / production DB (REPORT "Rework 1"); must not be repeated after the
+  PHASE_05 migrations reach main or a pilot DB. Regression test: none.
+
+Privacy: rework logs use `~` paths; no password, PII or private path found in committed files of 91c13f1.
+
+EMPLOYER ATTENTION:
+- ایراد تخصیص هم‌زمان یک ماشین تک‌جایگاهی به دو کار اصلاح شد: حالا ماشین فقط به تعداد جایگاه‌های موازیِ تأییدشده (پیش‌فرض ۱) هم‌زمان کار می‌گیرد و تأیید جایگاه‌ها باید توسط فرد دیگری غیر از پیشنهاددهنده باشد. تصمیم جدیدی لازم نیست.
+- ماتریس دسترسی نسخه ۵.۰ همچنان موقت (PROVISIONAL، DEC-084) است و تأیید رسمی آن در Gate فاز ۵ با شماست.
