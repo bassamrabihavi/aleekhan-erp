@@ -1,9 +1,9 @@
 $ ALEEKHAN_TEST_DB_NAME=test_p052_a pytest test_phase05_migrations.py test_phase04_migrations.py test_phase03_migrations.py --reuse-db -v
 ============================= test session starts ==============================
-platform linux -- Python 3.12.3, pytest-9.1.1, pluggy-1.7.0 -- /home/user/aleekhan-erp/.venv/bin/python
+platform linux -- Python 3.12.3, pytest-9.1.1, pluggy-1.7.0 -- ~/aleekhan-erp/.venv/bin/python
 hypothesis profile 'aleekhan' -> database=None, deadline=None, max_examples=200, derandomize=True
 django: version: 5.2.20, settings: aleekhan.settings_test (from ini)
-rootdir: /home/user/aleekhan-erp/backend
+rootdir: ~/aleekhan-erp/backend
 configfile: pyproject.toml
 plugins: hypothesis-6.170.4, platformdirs-4.15.1, django-4.14.0
 collecting ... collected 17 items
