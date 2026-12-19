@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_05",
   "step": "05.1",
-  "commit_sha": "TBD-by-orchestrator",
+  "commit_sha": "00e560a",
   "status": "COMPLETE",
   "scope": [
     "Discovery & contract for planning/capacity/scheduling: program, demand, forecast, commit, shift, skill, machine, calendar, capacity scenario, schedule version, solver run (timeout/cancel), resource transfer, downtime read model",

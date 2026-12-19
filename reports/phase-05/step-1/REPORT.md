@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_05
 STEP: 05.1
-COMMIT SHA: TBD (set by orchestrator at commit; base 94fe727)
+COMMIT SHA: 00e560a (set by orchestrator at commit; base 94fe727)
 BRANCH/PR: claude/project-thread-gezt1z
 STATUS: COMPLETE (documents + planned contract); private-source facts PENDING (see 7)
 TIME OF REPORT (UTC): 2026-12-19
