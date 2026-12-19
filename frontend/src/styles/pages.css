@@ -700,6 +700,17 @@ button.pagetabs__item {
     width: auto;
     flex: 1;
   }
+  /* page 33 at 390: the head filters (label + select in a row) took 2 x (label + 150 px) and pushed the page 11 px
+     wider than the viewport; on a phone the selects share the remaining width instead */
+  .panel__head--wrap .filters--compact {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .panel__head--wrap .field .input {
+    width: auto;
+    min-width: 0;
+    flex: 1 1 0;
+  }
 }
 
 /* ------------------------------------------------------------------ page 4: product / style 360 */

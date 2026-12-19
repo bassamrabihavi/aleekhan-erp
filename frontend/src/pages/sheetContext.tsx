@@ -1,7 +1,8 @@
 // DEC-061 rework (2026-12-18), REV-0805 (2026-12-18): the 05_06 print header / order card name facts that the DEC-079
 // sheet snapshot does not copy. The issued sheet is immutable (DEC-079), so every value says where it comes from:
-//  - VERSIONED: brand and order date are read from the order AT the snapshot's order version
+//  - VERSIONED: brand ID and order date are read from the order AT the snapshot's order version
 //    (GET /commercial/customer-orders/{id}/versions/{n}, commercial.order.read; the append-only version image).
+//    The image has no brand name: the name shown for that ID is its CURRENT name (REV-0813, marked live).
 //    The image records only WHETHER a representative was recorded (the name stays in one place, DEC-058).
 //  - LIVE («مقدار فعلی»): the representative name (masked by the server for viewers), the external references
 //    (Rahkaran project code, customer style code, contract number: identity.external_ref.read) and the product /
@@ -32,8 +33,11 @@ export const LIVE_NOTE = "داده جاری، خارج از تصویر سریا�
 export interface SheetContext {
   /** Order version the versioned values were read at (null: the snapshot has no order version). */
   orderVersion: number | null;
-  /** Versioned (order at the snapshot's order version). */
+  /** Versioned (order at the snapshot's order version). The version image holds the brand ID only (no name):
+   * the displayed name is the CURRENT name of that brand (REV-0813), so `brandNameLive` is true whenever `brand` is
+   * a resolved name (render it inside <Live>); placeholders («ثبت نشده», «بدون مجوز», ...) are not current data. */
   brand: ReactNode;
+  brandNameLive: boolean;
   orderDate: ReactNode;
   /** Live values (render them inside <Live> or in an area labelled as current data). */
   representative: ReactNode;
@@ -172,15 +176,19 @@ export function useSheetContext(serialId: string | null, orderId: string | null,
     if (!image) return LOADING;
     return f();
   };
+  // REV-0813: the version image has brand_id only; its name is resolved from the CURRENT brand list (live)
+  const brandName = image && brandId && canCustomer && brands.data ? (brands.data.items.find((b) => b.brand_id === brandId)?.brand_name_fa ?? null) : null;
+  const brand = fromVersion(() => {
+    if (!brandId) return NOT_RECORDED;
+    if (!canCustomer) return NO_ACCESS;
+    if (brands.isError) return failText(brands.error);
+    if (!brands.data) return LOADING;
+    return brandName ?? NOT_FOUND;
+  });
   return {
     orderVersion,
-    brand: fromVersion(() => {
-      if (!brandId) return NOT_RECORDED;
-      if (!canCustomer) return NO_ACCESS;
-      if (brands.isError) return failText(brands.error);
-      if (!brands.data) return LOADING;
-      return brands.data.items.find((b) => b.brand_id === brandId)?.brand_name_fa ?? NOT_FOUND;
-    }),
+    brand,
+    brandNameLive: brandName !== null && !brands.isError,
     orderDate: fromVersion(() => formatJalaliDate(str(image?.order_date))),
     representative: fromVersion(() => {
       if (!hadRepresentative) return NOT_RECORDED;

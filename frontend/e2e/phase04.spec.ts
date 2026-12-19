@@ -375,7 +375,13 @@ test("release (page 17, DEC-075) by an approver who is not the maker; production
   await expect(q.getByTestId("sheet-order-snapshot")).not.toContainText(contractNo);
   await expect(q.getByTestId("sheet-order-snapshot")).not.toContainText("شماره قرارداد");
   await expect(q.getByTestId("sheet-order-live-head")).toContainText("خارج از تصویر سریال و هش");
-  await expect(q.getByTestId("sheet-order-live").getByTestId("sheet-live")).toHaveCount(5);
+  await expect(q.getByTestId("sheet-order-live").getByTestId("sheet-live")).toHaveCount(4);
+  // REV-0812: the cut quantity has no source yet (PHASE_05): «نامشخص» without the «(فعلی)» marker
+  await expect(q.getByTestId("sheet-cut-qty")).toContainText("نامشخص");
+  // REV-0813: the brand name is marked current exactly when a name is shown (the version image holds the ID only)
+  const brandCell = q.getByTestId("sheet-head-brand");
+  await expect(brandCell).not.toContainText("…");
+  await expect(brandCell.getByTestId("sheet-live")).toHaveCount((await brandCell.innerText()).includes("ثبت نشده") ? 0 : 1);
   await expect(q.getByTestId("sheet-order-snapshot-head")).toContainText("از تصویر سریال");
   await expect(q.getByTestId("sheet-head-order-date")).toContainText(/۱۴۰۸|1408/); // ORDER_DATE of the synthetic order version
   await expect(q.getByTestId("sheet-head-order-date").getByTestId("sheet-live")).toHaveCount(0);
@@ -383,7 +389,7 @@ test("release (page 17, DEC-075) by an approver who is not the maker; production
   await expect(rep.getByTestId("sheet-live")).toContainText("فعلی");
   await expect(rep.getByTestId("sheet-live")).toHaveAttribute("title", /مقدار فعلی/);
   await expect(rep).toContainText(/نماینده ساختگی|پنهان/); // the live name (or the server mask for viewers)
-  await expect(q.getByTestId("sheet-head-source")).toContainText("از نسخه");
+  await expect(q.getByTestId("sheet-head-source")).toContainText("تاریخ و شناسه برند از نسخه");
   await expect(q.getByTestId("sheet-verified")).toContainText("معتبر");
   await expectNoAxeViolations(q);
   // REV-0807: on a phone every sheet value is readable in full: it fits, or it has its full text as title and a

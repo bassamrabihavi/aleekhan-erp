@@ -459,3 +459,7 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 ## 2026-12-18 — PR 3 merge (PROVISIONAL, DEC-068 default)
 - Card «PR 3 در main ادغام شود؟» asked 15:32 UTC, recommendation «بله، ادغام کن»; no answer after 2 h.
 - Applied as PROVISIONAL (DEC-068 default) at 22:52 UTC: PR 3 (fidelity rework, 72/72 cells >= 95 %, review R2 PASS, CI green) merged into main. Reversible by a revert commit; a later employer answer wins.
+
+## 2026-12-19 — PR 4 merge and PHASE_05 start (PROVISIONAL, DEC-068 default)
+- Cards asked 2026-12-18 22:55 UTC (PHASE_05 formal start, recommended «بله») and 2026-12-19 00:15 UTC (merge PR 4, recommended «بله»); no answer after 2 h.
+- Applied 2026-12-19 10:52 UTC as PROVISIONAL (DEC-068 default): PR 4 (REV-0811..0814, page 33 overflow; review PASS, CI green) merged into main; PHASE_05 started. Both reversible; a later employer answer wins.

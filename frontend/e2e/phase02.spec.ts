@@ -327,6 +327,11 @@ test("page 33: due-date change -> commercial decision -> planning decision -> ap
   await po.getByTestId("tab-order").click();
   await expect(po.getByTestId("serial-snapshots").locator("li")).toHaveCount(2);
   await expect(po.getByTestId("serial-versions").locator("li")).toHaveCount(2);
+  // P3 follow-up (R2 note): the change list with its head filters fits a phone width (it was 11 px wider than 390)
+  await go(cm, "/changes", "changes-table");
+  await cm.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => cm.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await cm.setViewportSize({ width: 1440, height: 900 });
 });
 
 test("412: a stale edit shows the data-changed state", async () => {

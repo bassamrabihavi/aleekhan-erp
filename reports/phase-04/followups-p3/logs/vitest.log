@@ -1,0 +1,18 @@
+
+> aleekhan-frontend@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 ~/aleekhan-erp/frontend
+
+Not implemented: navigation to another Document
+
+ Test Files  13 passed (13)
+      Tests  159 passed (159)
+   Start at  23:04:19
+   Duration  8.20s (tests 50%, environment 36%, import 7%, transform 4%, setup 3%)
+
+Environment  jsdom was created 13 times · 7.76s total, 36% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
