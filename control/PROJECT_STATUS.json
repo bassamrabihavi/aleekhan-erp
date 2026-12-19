@@ -561,22 +561,22 @@
         },
         "05.3": {
           "name": "Domain Engine",
-          "state": "IN_REVIEW",
+          "state": "PASS",
           "commit": "64c71cc",
           "report": "reports/phase-05/step-3/REPORT.md",
           "review": "reports/phase-05/step-3/REVIEW.md",
           "rework_cycles": 1,
           "started_at": "2026-12-19T15:55:18+00:00",
-          "done_at": null
+          "done_at": "2026-12-19T17:07:17+00:00"
         },
         "05.4": {
           "name": "Backend/API",
-          "state": "TODO",
+          "state": "IN_PROGRESS",
           "commit": null,
           "report": null,
           "review": null,
           "rework_cycles": 0,
-          "started_at": null,
+          "started_at": "2026-12-19T17:07:17+00:00",
           "done_at": null
         },
         "05.5": {
@@ -5613,7 +5613,25 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "64c71cc"
+    },
+    {
+      "at": "2026-12-19T17:07:17+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.3",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-19T17:07:17+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.4",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-19T17:03:24+00:00"
+  "updated_at": "2026-12-19T17:07:17+00:00"
 }
