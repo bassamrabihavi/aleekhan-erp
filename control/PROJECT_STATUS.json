@@ -561,11 +561,11 @@
         },
         "05.3": {
           "name": "Domain Engine",
-          "state": "IN_REVIEW",
+          "state": "IN_PROGRESS",
           "commit": "2bee979",
           "report": "reports/phase-05/step-3/REPORT.md",
-          "review": null,
-          "rework_cycles": 0,
+          "review": "reports/phase-05/step-3/REVIEW.md",
+          "rework_cycles": 1,
           "started_at": "2026-12-19T15:55:18+00:00",
           "done_at": null
         },
@@ -5586,7 +5586,25 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "2bee979"
+    },
+    {
+      "at": "2026-12-19T16:55:11+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.3",
+      "state": "REWORK",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-19T16:55:11+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.3",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-19T16:46:35+00:00"
+  "updated_at": "2026-12-19T16:55:11+00:00"
 }

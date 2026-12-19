@@ -5,7 +5,7 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_05 تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی (فعال)
-- **گام جاری:** 05.3 Domain Engine (در ممیزی)
+- **گام جاری:** 05.3 Domain Engine (در حال انجام)
 - **پیشرفت:** 42/120 گام قبول‌شده
 - **آماده تست شما:** 1 مورد
 - **تصمیم P0 باز (کل پروژه):** 15
@@ -131,6 +131,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-19T16:55:11+00:00` step phase=PHASE_05 step=05.3 state=IN_PROGRESS
+- `2026-12-19T16:55:11+00:00` step phase=PHASE_05 step=05.3 state=REWORK
 - `2026-12-19T16:46:35+00:00` step phase=PHASE_05 step=05.3 state=IN_REVIEW commit=2bee979
 - `2026-12-19T15:55:18+00:00` step phase=PHASE_05 step=05.3 state=IN_PROGRESS
 - `2026-12-19T15:55:18+00:00` step phase=PHASE_05 step=05.2 state=PASS
@@ -144,5 +146,3 @@ flowchart LR
 - `2026-12-19T13:42:44+00:00` decision id=DEC-014 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
 - `2026-12-19T13:42:44+00:00` decision id=DEC-013 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
 - `2026-12-19T13:42:44+00:00` decision id=DEC-093 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
-- `2026-12-19T13:42:44+00:00` decision id=DEC-092 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
-- `2026-12-19T13:42:44+00:00` decision id=DEC-091 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
