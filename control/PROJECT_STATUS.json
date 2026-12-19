@@ -533,8 +533,8 @@
         "PHASE_04"
       ],
       "est_weeks": 4,
-      "state": "NOT_STARTED",
-      "started_at": null,
+      "state": "ACTIVE",
+      "started_at": "2026-12-19T10:52:50+00:00",
       "gate_pending_at": null,
       "accepted_at": null,
       "accepted_by": null,
@@ -5169,7 +5169,13 @@
       "verdict": "ACCEPTED",
       "by": "Bassam (employer)",
       "note": "Employer accepted PHASE_04 Gate in chat 2026-12-18 09:46 UTC. Fidelity exceptions (UIP-005, UIP-008..013) NOT accepted: employer requires every page >= 95% (follow-up work). DEC-081/082 remain PROVISIONAL. Follow-ups on Aio-Prog: Gate (b) golden BOM/DXF, REV-0361, T-005 UAT."
+    },
+    {
+      "at": "2026-12-19T10:52:50+00:00",
+      "kind": "phase_started",
+      "phase": "PHASE_05",
+      "by": "PROVISIONAL (DEC-068 default) — card unanswered >2h, recommended start"
     }
   ],
-  "updated_at": "2026-12-18T09:47:19+00:00"
+  "updated_at": "2026-12-19T10:52:50+00:00"
 }
