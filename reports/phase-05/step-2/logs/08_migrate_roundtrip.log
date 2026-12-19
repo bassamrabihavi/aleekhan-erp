@@ -1,0 +1,33 @@
+== migrate (fresh db p052_rt, ALEEKHAN_ENV=test)
+  Applying platform_core.0045_phase04_integration... OK
+  Applying platform_core.0046_phase05_schema... OK
+  Applying platform_core.0047_phase05_db_guards... OK
+  Applying platform_core.0048_phase05_seed_catalogue... OK
+  Applying platform_core.0049_dec084_matrix_v50... OK
+exit=0 elapsed=53.2s
+phase05 tables: 33
+== reverse to 0045
+  Rendering model states... DONE
+  Unapplying platform_core.0049_dec084_matrix_v50... OK
+  Unapplying platform_core.0048_phase05_seed_catalogue... OK
+  Unapplying platform_core.0047_phase05_db_guards... OK
+  Unapplying platform_core.0046_phase05_schema... OK
+exit=0 elapsed=27.1s
+phase05 tables left: 0
+phase05 functions left: 0
+demand view left: 0
+== forward to head
+Running migrations:
+  Applying platform_core.0046_phase05_schema... OK
+  Applying platform_core.0047_phase05_db_guards... OK
+  Applying platform_core.0048_phase05_seed_catalogue... OK
+  Applying platform_core.0049_dec084_matrix_v50... OK
+exit=0 elapsed=16.2s
+== schema diff after round trip (lines): 0
+== phase05 tables: 33
+== exclusion constraints: 6
+== unindexed FKs on phase05 tables: 0
+== phase05 constraints (all kinds): 391
+== phase05 triggers: 147
+== phase05 functions: 24
+== extensions: btree_gist,plpgsql

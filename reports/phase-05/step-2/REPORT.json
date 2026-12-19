@@ -1,0 +1,54 @@
+{
+  "phase": "PHASE_05",
+  "step": "05.2",
+  "commit_sha": "TBD",
+  "status": "COMPLETE",
+  "scope": [
+    "33 PHASE_05 tables (0046), DB guards + exclusions + demand view (0047), solver job type seed (0048), matrix v5.0 (0049)",
+    "machine cloud-vm without ALEEKHAN_PRIVATE_DIR"
+  ],
+  "changes": [
+    "backend/platform_core/migrations/0046_phase05_schema.py, 0047_phase05_db_guards.py, 0048_phase05_seed_catalogue.py, 0049_dec084_matrix_v50.py",
+    "backend/platform_core/{planning,resources,workforce,maintenance}/, models.py, authz/policy.py, engine/events.py, devtools/phase05_factories.py, devtools/engine_fixtures.py",
+    "tests: test_phase05_schema.py, test_phase05_migrations.py + matrix-version expectations of PHASE_01..04 tests",
+    "ops/db/grants.sql, ops/db/roles_check.sh, backend/scripts/db_roundtrip.sh",
+    "docs/db/ERD.md section 10, CHANGELOG.md, ruff.toml"
+  ],
+  "migrations": [
+    "0046_phase05_schema",
+    "0047_phase05_db_guards",
+    "0048_phase05_seed_catalogue",
+    "0049_dec084_matrix_v50"
+  ],
+  "test_evidence": [
+    {"command": "ruff check + ruff format --check (backend)", "outcome": "PASS", "log_path": "reports/phase-05/step-2/logs/01_ruff.log"},
+    {"command": "mypy . (backend, 404 files)", "outcome": "PASS", "log_path": "reports/phase-05/step-2/logs/02_mypy.log"},
+    {"command": "makemigrations --check --dry-run; manage.py check", "outcome": "PASS", "log_path": "reports/phase-05/step-2/logs/03_makemigrations_check.log"},
+    {"command": "pytest test_phase05_schema.py: 35 passed", "outcome": "PASS", "log_path": "reports/phase-05/step-2/logs/04_test_phase05_schema.log"},
+    {"command": "pytest phase05/04/03 migration tests: 16 passed 1 failed; failed test fixed and rerun 1 passed", "outcome": "PASS", "log_path": "reports/phase-05/step-2/logs/05b_test_phase03_migrations_rerun.log"},
+    {"command": "pytest schema/matrix/contract set: 229 passed", "outcome": "PASS", "log_path": "reports/phase-05/step-2/logs/06_test_schema_matrix_contract.log"},
+    {"command": "pytest matrix consumers + API contracts + privacy: 922 passed 1 failed; failed file fixed and rerun 11 passed", "outcome": "PASS", "log_path": "reports/phase-05/step-2/logs/07b_test_phase01_step5_rerun.log"},
+    {"command": "migrate fresh -> 0045 -> head, pg_dump diff 0 lines", "outcome": "PASS", "log_path": "reports/phase-05/step-2/logs/08_migrate_roundtrip.log"},
+    {"command": "ops/db/roles_check.sh: 222 passed 0 failed", "outcome": "PASS", "log_path": "reports/phase-05/step-2/logs/09_roles_check.log"},
+    {"command": "backend/scripts/db_roundtrip.sh: ROUNDTRIP OK, schema diff EMPTY", "outcome": "PASS", "log_path": "reports/phase-05/step-2/logs/10_db_roundtrip.log"},
+    {"command": "full unit suite / e2e / golden", "outcome": "SKIPPED", "log_path": "reports/phase-05/step-2/REPORT.md"}
+  ],
+  "security_evidence": [
+    "app role: no DELETE on 18 PHASE_05 tables, no UPDATE/DELETE on 4 append-only tables, no trigger disable / exclusion drop / guard replace: reports/phase-05/step-2/logs/09_roles_check.log",
+    "matrix v5.0 roles seeded without users (DEC-003), approvals MFA + BA + SoD: test_phase05_schema.py"
+  ],
+  "decisions": [
+    "DEC-084..DEC-093 (N5-1..N5-10 option a), DEC-013/014/034 (a), DEC-012 (b): PROVISIONAL (DEC-068 default) 2026-12-19 13:42 UTC"
+  ],
+  "risks": [
+    "commitment.schedule_version NOT NULL (stricter than draft OpenAPI)",
+    "consumption period match, frozen carry-over, transfer donor checks, TOOL/RACK existence left to the 05.3 engine",
+    "SHORT_DAY exception semantics unspecified",
+    "PHASE_05 audit/outbox event types not yet in the catalogue (05.3/05.6)"
+  ],
+  "evidence_paths": [
+    "reports/phase-05/step-2/logs/"
+  ],
+  "rollback": "migrate platform_core 0045_phase04_integration (refused while a v5.0 role is held or PHASE_05 data exists), revert the step commit",
+  "review_request": "PASS"
+}

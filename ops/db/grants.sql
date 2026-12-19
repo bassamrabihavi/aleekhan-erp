@@ -93,6 +93,22 @@ REVOKE DELETE ON engineering_bom_import_column_map FROM :"app";
 -- append-only evidence: corrections of raw time observations (TC/02 "no tampering with raw data", INV-04-11)
 REVOKE UPDATE, DELETE ON engineering_time_observation_correction FROM :"app";
 
+-- PHASE_05 / 05.2 (migrations 0046-0049). Defence in depth on top of the 0047 triggers.
+-- no hard delete of any line, calendar, calendar revision, roster member, skill validity, absence, shift
+-- assignment, machine, downtime, program, program version, scenario, estimate, run, transfer, schedule version,
+-- commitment or FastTrack request (status ends instead). The children of a DRAFT calendar revision / program
+-- version / PROPOSED transfer, the line product types and the allocations of a RUNNING run keep DELETE: the 0047
+-- triggers refuse every other change.
+REVOKE DELETE ON resource_line, resource_calendar, resource_calendar_revision, workforce_member,
+    workforce_skill_validity, workforce_planned_absence, workforce_shift_assignment, maintenance_machine,
+    maintenance_downtime, planning_program, planning_program_version, planning_capacity_scenario,
+    planning_estimate, planning_scenario_run, planning_resource_transfer, planning_schedule_version,
+    planning_commitment, planning_fasttrack_request FROM :"app";
+-- append-only: forecast-consumption ledger (INV-05-01), solver violations, committed operation instances and
+-- allocations (a new schedule version supersedes, never edits)
+REVOKE UPDATE, DELETE ON planning_forecast_consumption, planning_constraint_violation,
+    planning_operation_instance, planning_committed_allocation FROM :"app";
+
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";
 REVOKE INSERT, UPDATE, DELETE ON platform_schema_meta FROM :"app";

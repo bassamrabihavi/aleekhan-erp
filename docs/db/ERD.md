@@ -631,3 +631,62 @@ guards not disableable by the app role). Audit + outbox rows are written by the 
   04.3 engine.
 - Application rules of 04.3: whole-graph validation on submit / approve, reachability, WAIT without persons, BOM
   aggregate, code / name conflict, `resolveTimeStandard`, number formats (`BM-` / `OPC-` / `TS-` / standard numbers).
+
+## 10. PHASE_05 tables (migrations 0046-0049, step 05.2)
+
+Status: built in 05.2 (2026-12-19, `cloud-vm`, no `ALEEKHAN_PRIVATE_DIR`) from the 05.1 logical model
+(`docs/discovery/DATA_TABLE.md` "PHASE_05 / 05.1 additions", INV-05-01 … INV-05-20; machines `STATE_TRANSITIONS.md`
+§8). Decisions applied as PROVISIONAL (DEC-068 default, 2026-12-19 13:42 UTC, reversible): DEC-084 … DEC-093
+(= N5-1 … N5-10 option (a)), DEC-013 / DEC-014 / DEC-034 (a), DEC-012 (b). Owning modules: `planning_*`
+(Planning), `resource_*` (lines / calendars), `workforce_*` (planning roster, minimal personal data DEC-086),
+`maintenance_*` (machines / downtime, DEC-087). 33 tables + one read view; every FK is PROTECT and leads an index;
+names follow `fk_` / `uq_` / `ck_` / `ix_` / `ex_` / `trg_` (`test_phase05_schema.py`). No cost / price / salary /
+SWU / national-id / phone / address column; no factory value is seeded (no shift time, headcount, machine,
+calendar, skill or SWU value). Intervals are two columns read half-open `[start, end)`; minutes `numeric(14,4)`,
+quantities `numeric(18,6)`; person and machine minutes never share a column.
+
+```
+resource_line (code; org unit = LINE scope of line_supervisor) 1-N resource_line_product_type N-1 identity_product_type
+resource_calendar (FACTORY | LINE | CREW) 1-N resource_calendar_revision (Asia/Tehran; DRAFT -> SUBMITTED -> APPROVED |
+    REJECTED -> SUPERSEDED; approved validity windows never overlap per calendar - ex_; decider <> maker)
+resource_calendar_revision 1-N resource_calendar_shift / _break / _week_day / _rotation_day / _exception (DRAFT only)
+workforce_member (display label, optional user, home line, crew) 1-N workforce_skill_validity (N-1
+    engineering_resource_class kind SKILL; approved windows per member + class never overlap - ex_)
+workforce_member 1-N workforce_planned_absence (no reason column; RECORDED windows never overlap - ex_)
+workforce_member 1-N workforce_shift_assignment (line + calendar + crew; ACTIVE windows never overlap - ex_)
+maintenance_machine (N-1 resource class MACHINE_CLASS; slots proposed / approved by another user) 1-N maintenance_downtime
+planning_program (Season / Month / Week, PG-yyyy-n) 1-N planning_program_version (one APPROVED) 1-N planning_forecast_line
+planning_forecast_line 1-N planning_forecast_consumption (append-only ledger, UNIQUE (version, order line);
+    sum <= forecast under a row lock, INV-05-01) N-1 commercial_customer_order_line
+planning_capacity_scenario (WHAT_IF | WHAT_IF_UNVERIFIED | COMMIT_CANDIDATE | REPAIR; REPAIR has a COMMITTED base)
+    1-N planning_scenario_order_line, planning_resource_transfer (+ _member / _machine), planning_estimate
+planning_capacity_scenario 1-N planning_scenario_run (one active; idempotency key; solver status incl. TIME_LIMIT /
+    CANCELLED stop reasons; approver <> scenario creator) 1-N planning_resource_allocation (only while RUNNING; no
+    person / machine overlap per run - ex_), planning_constraint_violation (append-only)
+planning_scenario_run 1-1 planning_schedule_version (one COMMITTED; only from an APPROVED SUCCEEDED committable run
+    with APPROVED calendars; sealed before SUPERSEDED) 1-N planning_operation_instance, planning_committed_allocation
+    (append-only, only while unsealed; no person / machine overlap per version - ex_, Gate a)
+planning_schedule_version 1-N planning_commitment (FIRM only under DEC-085; MATERIAL / QUALITY_HOLD / WIP_PROGRESS
+    always listed as unverified in PHASE_05)
+commercial_customer_order_line 1-N planning_fasttrack_request (one open per serial; approval needs a SUCCEEDED
+    donor-impact run; decider <> requester)
+planning_demand_v (view): CONFIRMED lines of orders RELEASED_TO_PLAN + package status + FastTrack flag (read only)
+```
+
+### 10.1 Migrations (app `platform_core`)
+| Migration | Content | Reverse |
+|---|---|---|
+| `0046_phase05_schema` | the 33 tables; every CHECK / UNIQUE / partial UNIQUE / index inside the CreateModel `options` (no separate AddIndex / AddConstraint: linear backward state rendering); only the circular FKs `capacityscenario.base_schedule_version` and `scenariorun.applied_schedule_version` are separate AddFields followed by their index / CHECK | tables dropped (the 0048 reverse refuses first while any PHASE_05 row exists) |
+| `0047_phase05_db_guards` | `phase05_*` trigger functions (fixed `search_path`), generic triggers (touch / bump, no-delete, append-only, terminal, immutable columns, lifecycle edges via `phase03_state_guard`, frozen content, draft-only children via `phase04_child_of_draft`, open-only transfer children via `phase05_child_of_open`), six btree_gist exclusion constraints, the `planning_demand_v` view, `fk_` / `uq_` / `ix_` renaming (0040 helpers) | triggers, view, exclusions and `phase05_*` functions dropped, names restored |
+| `0048_phase05_seed_catalogue` | job type `capacity_solve` (cancellable, DEC-088) — the only seeded row | **refused** (`PHASE05_ROLLBACK_REFUSED`) while any PHASE_05 row or `capacity_solve` job run exists |
+| `0049_dec084_matrix_v50` | permission matrix v5.0 (DEC-084 PROVISIONAL): 29 PHASE_05 permissions, BUSINESS roles `planning_manager` / `maintenance_officer` / `line_supervisor` (no user, DEC-003), §13 grants, re-used roles -> 5.0; owner exception of `ck_role_technical_no_business_approval` widened from 19 to 26 pairs | **refused** (`PHASE05_MATRIX_ROLLBACK_REFUSED`) while a user holds a v5.0 role; otherwise grants / roles / permissions removed, versions and the 0042 guard bodies restored |
+
+Rollback (operator): `python manage.py migrate platform_core 0045_phase04_integration` on an environment without
+PHASE_05 data. Proven by `platform_core/tests/test_phase05_migrations.py` and `backend/scripts/db_roundtrip.sh`
+(rollback to 0045 + full rollback to zero, `phase05_%` functions counted as 0). Privileges: `ops/db/grants.sql`
+"PHASE_05 / 05.2" (no DELETE on 18 tables, no UPDATE / DELETE on 4 append-only tables), probed by
+`ops/db/roles_check.sh`.
+
+### 10.2 Not in 05.2
+Engine rules (solver, consumption period match, frozen-window carry-over, transfer donor checks, TOOL / RACK
+resource existence), audit / outbox event types of PHASE_05 (05.3 / 05.6), API (05.4), UI (05.5).

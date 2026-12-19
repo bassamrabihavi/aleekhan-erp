@@ -1,0 +1,6 @@
+$ ruff check .
+All checks passed!
+exit=0
+$ ruff format --check .
+404 files already formatted
+exit=0

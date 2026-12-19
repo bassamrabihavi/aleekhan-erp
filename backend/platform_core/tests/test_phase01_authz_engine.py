@@ -110,6 +110,14 @@ def test_dec056_exception_counts_only_for_the_owner_ba_grants() -> None:
             "engineering.opc.approve",
             "engineering.time_standard.approve",
             "engineering.time_policy.approve",
+            # DEC-084 (N5-1 (a) PROVISIONAL, matrix v5.0, 0049): seven PHASE_05 decisions
+            "planning.program.approve",
+            "planning.scenario.approve",
+            "planning.transfer.approve",
+            "planning.fasttrack.approve",
+            "resource.calendar.approve",
+            "resource.skill.approve",
+            "maintenance.machine.approve",
         }
     )
     for action in P.OWNER_BA_ACTIONS:

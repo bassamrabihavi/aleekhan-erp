@@ -880,3 +880,17 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   `test_api_contract_planned_phase05.py`; `test_api_phase04_contract.py` now asserts that no PHASE_04 path is planned
   (instead of "nothing is planned"); version assertions of the PHASE_03 / PHASE_04 contract tests updated. No
   migration, no engine code.
+
+### 05.2 Database (commit SHAs added by the orchestrator)
+- Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (no private source read; nothing real seeded). Decisions
+  applied PROVISIONAL (DEC-068 default): DEC-084 … DEC-093 (N5-1 … N5-10 (a)), DEC-013 / 014 / 034 (a), DEC-012 (b).
+- Added: modules `platform_core/{planning,resources,workforce,maintenance}/`; migrations `0046_phase05_schema` (33
+  tables, constraints / indexes inside CreateModel options), `0047_phase05_db_guards` (`phase05_*` triggers, six
+  btree_gist exclusion constraints, `planning_demand_v`, `fk_` / `uq_` / `ix_` renaming), `0048_phase05_seed_catalogue`
+  (job type `capacity_solve`; reverse refused while PHASE_05 data exists), `0049_dec084_matrix_v50` (matrix v5.0:
+  29 permissions, three BUSINESS roles without users, owner exception 19 -> 26 pairs; reverse refused while a v5.0
+  role is held); `devtools/phase05_factories.py`; tests `test_phase05_schema.py`, `test_phase05_migrations.py`.
+- Changed: `authz/policy.py` OWNER_BA_ACTIONS (+7), schema head 0049 (`engine/events.py`, event catalogue golden),
+  matrix-version expectations of the PHASE_01 … PHASE_04 tests, `ops/db/grants.sql` / `ops/db/roles_check.sh`
+  PHASE_05 sections (PHASE_04 draft-only count limited to `engineering_*`), `backend/scripts/db_roundtrip.sh`
+  (`phase05_%` family, rollback to 0045), `docs/db/ERD.md` §10, `ruff.toml` per-file ignores.

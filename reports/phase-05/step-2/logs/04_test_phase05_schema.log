@@ -1,0 +1,48 @@
+$ ALEEKHAN_TEST_DB_NAME=test_p052_a pytest platform_core/tests/test_phase05_schema.py --create-db -v
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.1.1, pluggy-1.7.0 -- /home/user/aleekhan-erp/.venv/bin/python
+hypothesis profile 'aleekhan' -> database=None, deadline=None, max_examples=200, derandomize=True
+django: version: 5.2.20, settings: aleekhan.settings_test (from ini)
+rootdir: /home/user/aleekhan-erp/backend
+configfile: pyproject.toml
+plugins: hypothesis-6.170.4, platformdirs-4.15.1, django-4.14.0
+collecting ... collected 35 items
+
+platform_core/tests/test_phase05_schema.py::test_phase05_tables_exist_with_owning_module_prefix PASSED [  2%]
+platform_core/tests/test_phase05_schema.py::test_phase05_constraint_index_and_trigger_names_follow_convention PASSED [  5%]
+platform_core/tests/test_phase05_schema.py::test_phase05_every_fk_is_indexed_minutes_numeric_and_stamps_utc PASSED [  8%]
+platform_core/tests/test_phase05_schema.py::test_inv_05_14_no_swu_cost_price_salary_or_hr_column PASSED [ 11%]
+platform_core/tests/test_phase05_schema.py::test_exclusion_constraints_use_half_open_ranges PASSED [ 14%]
+platform_core/tests/test_phase05_schema.py::test_every_history_table_refuses_delete_and_ledgers_are_append_only PASSED [ 17%]
+platform_core/tests/test_phase05_schema.py::test_seed_is_the_solver_job_type_only_and_no_factory_number PASSED [ 20%]
+platform_core/tests/test_phase05_schema.py::test_matrix_v50_permissions_equal_the_planned_operations_with_the_same_mfa_flag PASSED [ 22%]
+platform_core/tests/test_phase05_schema.py::test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned PASSED [ 25%]
+platform_core/tests/test_phase05_schema.py::test_owner_business_approvals_are_exactly_the_policy_list PASSED [ 28%]
+platform_core/tests/test_phase05_schema.py::test_program_child_lies_inside_its_parent_and_code_is_text PASSED [ 31%]
+platform_core/tests/test_phase05_schema.py::test_program_version_maker_checker_one_approved_and_frozen_after_draft PASSED [ 34%]
+platform_core/tests/test_phase05_schema.py::test_forecast_line_period_unit_style_and_draft_only PASSED [ 37%]
+platform_core/tests/test_phase05_schema.py::test_plan01_consumption_once_per_line_never_beyond_forecast_and_append_only PASSED [ 40%]
+platform_core/tests/test_phase05_schema.py::test_consumption_matches_product_and_named_customer PASSED [ 42%]
+platform_core/tests/test_phase05_schema.py::test_calendar_revision_maker_checker_content_and_one_approved_per_date PASSED [ 45%]
+platform_core/tests/test_phase05_schema.py::test_shift_and_break_windows_including_midnight PASSED [ 48%]
+platform_core/tests/test_phase05_schema.py::test_rotation_days_lie_inside_the_cycle PASSED [ 51%]
+platform_core/tests/test_phase05_schema.py::test_skill_validity_class_kind_maker_checker_and_no_overlap PASSED [ 54%]
+platform_core/tests/test_phase05_schema.py::test_absences_and_shift_assignments_never_overlap_for_one_member PASSED [ 57%]
+platform_core/tests/test_phase05_schema.py::test_machine_class_kind_slots_maker_checker_and_downtime_intervals PASSED [ 60%]
+platform_core/tests/test_phase05_schema.py::test_scenario_kind_is_immutable_and_repair_needs_the_committed_base PASSED [ 62%]
+platform_core/tests/test_phase05_schema.py::test_estimates_exist_only_in_what_if_unverified_scenarios PASSED [ 65%]
+platform_core/tests/test_phase05_schema.py::test_inv_05_16_one_active_run_per_scenario_and_kind_copied PASSED [ 68%]
+platform_core/tests/test_phase05_schema.py::test_tc14_solver_honesty_time_limit_never_optimal_and_gap_stored PASSED [ 71%]
+platform_core/tests/test_phase05_schema.py::test_gate_d_cancelled_or_failed_run_keeps_no_allocation PASSED [ 74%]
+platform_core/tests/test_phase05_schema.py::test_gate_a_no_resource_slot_overlap_within_a_run_and_estimates_only_unverified PASSED [ 77%]
+platform_core/tests/test_phase05_schema.py::test_run_approval_is_never_by_the_scenario_creator_and_what_if_is_never_applied PASSED [ 80%]
+platform_core/tests/test_phase05_schema.py::test_gate_b_schedule_version_only_from_an_approved_committable_run_with_approved_calendars PASSED [ 82%]
+platform_core/tests/test_phase05_schema.py::test_gate_a_committed_version_has_no_overlap_and_rows_only_while_unsealed PASSED [ 85%]
+platform_core/tests/test_phase05_schema.py::test_gate_e_firm_commitment_needs_eligible_run_published_standards_and_released_package PASSED [ 88%]
+platform_core/tests/test_phase05_schema.py::test_gate_c_transfer_approval_needs_effects_of_a_succeeded_run_of_its_scenario PASSED [ 91%]
+platform_core/tests/test_phase05_schema.py::test_plan04_fasttrack_one_open_request_impact_run_and_maker_checker PASSED [ 94%]
+platform_core/tests/test_phase05_schema.py::test_demand_view_lists_confirmed_lines_of_released_orders_only PASSED [ 97%]
+platform_core/tests/test_phase05_schema.py::test_absence_kind_only_and_interval_half_open PASSED [100%]
+
+============================= 35 passed in 48.10s ==============================
+exit=0

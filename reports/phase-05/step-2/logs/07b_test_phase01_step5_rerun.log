@@ -1,0 +1,4 @@
+$ ALEEKHAN_TEST_DB_NAME=test_p052_b pytest test_phase01_step5_backend.py --reuse-db (rerun after expected-set update)
+...........                                                              [100%]
+11 passed in 15.32s
+exit=0

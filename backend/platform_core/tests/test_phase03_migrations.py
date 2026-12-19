@@ -118,7 +118,8 @@ def _function_source(name: str) -> str:
 
 def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix() -> None:
     leaf = _leaf()
-    assert leaf == (APP, "0045_phase04_integration")  # PHASE_04 0039-0045 (04.2 / 04.3 / 04.6) sit on top
+    # PHASE_04 0039-0045 (04.2 / 04.3 / 04.6) and PHASE_05 0046-0049 (05.2) sit on top
+    assert leaf == (APP, "0049_dec084_matrix_v50")
     _drop_synthetic_new_kind_counters()
     schema_before, matrix_before = _snapshot(), _matrix()
     try:
@@ -299,6 +300,8 @@ def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
     v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")  # 04.3, on top of 0038
     assert _versions([V32.ROLE]) == {V32.ROLE: v40.MATRIX_VERSION}
     v40_grants = {(role, a, "SCOPE", "") for a, roles in v40.GRANTS.items() for role in roles}
+    v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")  # 05.2, on top of 0042
+    v40_grants |= {(role, a, "SCOPE", "") for a, roles in v50.GRANTS.items() for role in roles}
     try:
         _migrate((APP, "0037_phase03_integration"))
         cons = _run_constraints()
