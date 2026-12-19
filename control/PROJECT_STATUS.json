@@ -541,12 +541,12 @@
       "steps": {
         "05.1": {
           "name": "Discovery & Contract",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
+          "state": "IN_REVIEW",
+          "commit": "00e560a",
+          "report": "reports/phase-05/step-1/REPORT.md",
           "review": null,
           "rework_cycles": 0,
-          "started_at": null,
+          "started_at": "2026-12-19T10:53:11+00:00",
           "done_at": null
         },
         "05.2": {
@@ -5175,7 +5175,25 @@
       "kind": "phase_started",
       "phase": "PHASE_05",
       "by": "PROVISIONAL (DEC-068 default) — card unanswered >2h, recommended start"
+    },
+    {
+      "at": "2026-12-19T10:53:11+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.1",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-19T11:29:27+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.1",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "00e560a"
     }
   ],
-  "updated_at": "2026-12-19T10:52:50+00:00"
+  "updated_at": "2026-12-19T11:29:27+00:00"
 }

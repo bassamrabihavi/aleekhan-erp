@@ -5,7 +5,7 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_05 تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی (فعال)
-- **گام جاری:** 05.1 Discovery & Contract (در صف)
+- **گام جاری:** 05.1 Discovery & Contract (در ممیزی)
 - **پیشرفت:** 40/120 گام قبول‌شده
 - **آماده تست شما:** 1 مورد
 - **تصمیم P0 باز (کل پروژه):** 11
@@ -121,6 +121,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-19T11:29:27+00:00` step phase=PHASE_05 step=05.1 state=IN_REVIEW commit=00e560a
+- `2026-12-19T10:53:11+00:00` step phase=PHASE_05 step=05.1 state=IN_PROGRESS
 - `2026-12-19T10:52:50+00:00` phase_started phase=PHASE_05 by=PROVISIONAL (DEC-068 default) — card unanswered >2h, recommended start
 - `2026-12-18T09:47:19+00:00` gate phase=PHASE_04 verdict=ACCEPTED by=Bassam (employer) note=Employer accepted PHASE_04 Gate in chat 2026-12-18 09:46 UTC. Fidelity exceptions (UIP-005, UIP-008..013) NOT accepted: employer requires every page >= 95% (follow-up work). DEC-081/082 remain PROVISIONAL. Follow-ups on Aio-Prog: Gate (b) golden BOM/DXF, REV-0361, T-005 UAT.
 - `2026-12-18T02:36:51+00:00` test_ready id=T-005 phase=PHASE_04
@@ -134,5 +136,3 @@ flowchart LR
 - `2026-12-17T23:55:57+00:00` step phase=PHASE_04 step=04.7 state=PASS
 - `2026-12-17T22:10:37+00:00` step phase=PHASE_04 step=04.7 state=IN_REVIEW commit=8e0afd0
 - `2026-12-17T22:10:03+00:00` step phase=PHASE_04 step=04.7 state=IN_PROGRESS
-- `2026-12-17T22:10:03+00:00` step phase=PHASE_04 step=04.6 state=PASS
-- `2026-12-17T21:24:31+00:00` step phase=PHASE_04 step=04.6 state=IN_REVIEW commit=ba8bf83
