@@ -5,7 +5,7 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_05 تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی (فعال)
-- **گام جاری:** 05.2 Database (در ممیزی)
+- **گام جاری:** 05.2 Database (در حال انجام)
 - **پیشرفت:** 41/120 گام قبول‌شده
 - **آماده تست شما:** 1 مورد
 - **تصمیم P0 باز (کل پروژه):** 15
@@ -131,6 +131,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-19T15:25:50+00:00` step phase=PHASE_05 step=05.2 state=IN_PROGRESS
+- `2026-12-19T15:25:50+00:00` step phase=PHASE_05 step=05.2 state=REWORK
 - `2026-12-19T15:13:59+00:00` step phase=PHASE_05 step=05.2 state=IN_REVIEW commit=8b3beb5
 - `2026-12-19T13:42:47+00:00` step phase=PHASE_05 step=05.2 state=IN_PROGRESS
 - `2026-12-19T13:42:44+00:00` decision id=DEC-012 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (b) (SWU not fixed to a value; 60 person-minutes stays a proposal until the production manager confirms). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
@@ -144,5 +146,3 @@ flowchart LR
 - `2026-12-19T13:42:44+00:00` decision id=DEC-089 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
 - `2026-12-19T13:42:44+00:00` decision id=DEC-088 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
 - `2026-12-19T13:42:44+00:00` decision id=DEC-087 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
-- `2026-12-19T13:42:44+00:00` decision id=DEC-086 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
-- `2026-12-19T13:42:44+00:00` decision id=DEC-085 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
