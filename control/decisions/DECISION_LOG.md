@@ -463,3 +463,8 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 ## 2026-12-19 — PR 4 merge and PHASE_05 start (PROVISIONAL, DEC-068 default)
 - Cards asked 2026-12-18 22:55 UTC (PHASE_05 formal start, recommended «بله») and 2026-12-19 00:15 UTC (merge PR 4, recommended «بله»); no answer after 2 h.
 - Applied 2026-12-19 10:52 UTC as PROVISIONAL (DEC-068 default): PR 4 (REV-0811..0814, page 33 overflow; review PASS, CI green) merged into main; PHASE_05 started. Both reversible; a later employer answer wins.
+
+## 2026-12-19 13:42 UTC — PHASE_05 decisions PROVISIONAL (DEC-068 default)
+- Card asked 11:38 UTC (recommendation «بله، طبق پیشنهاد»), no answer after 2 h.
+- Applied as PROVISIONAL: DEC-084…DEC-093 (N5-1…N5-10) option (a); DEC-013, DEC-014, DEC-034 option (a); DEC-012 option (b).
+- No factory number is fixed by these (shift times, headcount, SWU value stay employer questions, §6 of PHASE_05_DECISION_INPUTS.md). Reversible; a later employer answer wins.

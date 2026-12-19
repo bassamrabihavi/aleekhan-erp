@@ -1721,13 +1721,13 @@
       "gate": "Phase-5",
       "domain": "Capacity",
       "issue": "تعریف رسمی SWU (پیشنهادی ۶۰ نفر-دقیقه استاندارد) و سیاست بازکاری",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "مدیریت تولید + برنامه‌ریزی",
       "phase": "PHASE_05",
       "source": "time capacity spec proposed",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (b) (SWU not fixed to a value; 60 person-minutes stays a proposal until the production manager confirms). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     },
     {
       "id": "DEC-013",
@@ -1735,13 +1735,13 @@
       "gate": "Phase-5",
       "domain": "Capacity",
       "issue": "تقویم و ساعات دقیق شیفت، استراحت، مهارت، تعطیلی/خرابی",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "منابع انسانی + تولید",
       "phase": "PHASE_05",
       "source": "factory time data not supplied",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     },
     {
       "id": "DEC-014",
@@ -1749,13 +1749,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "قانون FastTrack priority و جلوگیری از starvation",
-      "status": "PROPOSED",
+      "status": "PROVISIONAL",
       "owner": "برنامه‌ریزی",
       "phase": "PHASE_05",
       "source": "planning architecture",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     },
     {
       "id": "DEC-015",
@@ -2029,13 +2029,13 @@
       "gate": "Phase-5",
       "domain": "Shifts",
       "issue": "دو شیفت چرخشی قابل نگاشت به ۱۰/۱۲ نفر؛ وضعیت واقعی و زمان شیفت",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "تولید + HR",
       "phase": "PHASE_05",
       "source": "factory staffing context not time table",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     },
     {
       "id": "DEC-035",
@@ -2729,13 +2729,13 @@
       "gate": "Phase-5",
       "domain": "Security",
       "issue": "ماتریس مجوز فاز ۵ نسخه 5.0 (نقش‌های planning_manager، maintenance_officer، line_supervisor) — N5-1",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:43+00:00"
     },
     {
       "id": "DEC-085",
@@ -2743,13 +2743,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "قانون تعهد قطعی: فقط اجرای تأییدشده COMMIT_CANDIDATE/REPAIR با وضعیت OPTIMAL یا FEASIBLE و بدون داده نامصوب — N5-2",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     },
     {
       "id": "DEC-086",
@@ -2757,13 +2757,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "فهرست نفرات برنامه‌ریزی (roster) پیش از ماژول منابع انسانی با حداقل داده شخصی — N5-3",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     },
     {
       "id": "DEC-087",
@@ -2771,13 +2771,13 @@
       "gate": "Phase-5",
       "domain": "Maintenance",
       "issue": "ثبت ماشین‌ها و توقف/خرابی توسط مسئول نت (بخش فاز ۵ صفحه ۵۱) — N5-4",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     },
     {
       "id": "DEC-088",
@@ -2785,13 +2785,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "قواعد حل‌کننده: هدف ترتیبی، حد زمان، افق انجماد با پارامترهای مصوب مالک — N5-5",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     },
     {
       "id": "DEC-089",
@@ -2799,13 +2799,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "مصرف پیش‌بینی توسط سفارش: همان نسخه برنامه، همان دوره، همان محصول — N5-6",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     },
     {
       "id": "DEC-090",
@@ -2813,13 +2813,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "دوره‌های برنامه (فصل/ماه/هفته با تاریخ شروع و پایان صریح) و تأیید برنامه — N5-7",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     },
     {
       "id": "DEC-091",
@@ -2827,13 +2827,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "تأیید انتقال منابع بین خطوط توسط مدیر برنامه‌ریزی (غیر از پیشنهاددهنده، با MFA) — N5-8",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     },
     {
       "id": "DEC-092",
@@ -2841,13 +2841,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "تقسیم سریال بین خطوط موازی در فاز ۵ نیست (فاز ۷) — N5-9",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     },
     {
       "id": "DEC-093",
@@ -2855,13 +2855,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "لغو سفارش/خط آزادشده تا فاز ۷ مسدود می‌ماند — N5-10",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     }
   ],
   "ready_for_test": [
@@ -5402,7 +5402,119 @@
       "kind": "decision_added",
       "id": "DEC-093",
       "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T13:42:43+00:00",
+      "kind": "decision",
+      "id": "DEC-084",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-085",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-086",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-087",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-088",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-089",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-090",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-091",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-092",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-093",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-013",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-014",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-034",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-012",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (b) (SWU not fixed to a value; 60 person-minutes stays a proposal until the production manager confirms). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
     }
   ],
-  "updated_at": "2026-12-19T11:38:44+00:00"
+  "updated_at": "2026-12-19T13:42:44+00:00"
 }

@@ -22,24 +22,24 @@
 
 | شناسه | اولویت | موضوع | مالک | وضعیت |
 |---|---|---|---|---|
-| DEC-012 | P0 | تعریف رسمی SWU (پیشنهادی ۶۰ نفر-دقیقه استاندارد) و سیاست بازکاری | مدیریت تولید + برنامه‌ریزی | OPEN |
-| DEC-013 | P0 | تقویم و ساعات دقیق شیفت، استراحت، مهارت، تعطیلی/خرابی | منابع انسانی + تولید | OPEN |
-| DEC-014 | P1 | قانون FastTrack priority و جلوگیری از starvation | برنامه‌ریزی | PROPOSED |
+| DEC-012 | P0 | تعریف رسمی SWU (پیشنهادی ۶۰ نفر-دقیقه استاندارد) و سیاست بازکاری | مدیریت تولید + برنامه‌ریزی | PROVISIONAL |
+| DEC-013 | P0 | تقویم و ساعات دقیق شیفت، استراحت، مهارت، تعطیلی/خرابی | منابع انسانی + تولید | PROVISIONAL |
+| DEC-014 | P1 | قانون FastTrack priority و جلوگیری از starvation | برنامه‌ریزی | PROVISIONAL |
 | DEC-015 | P0 | معنی موجودی آزاد/رزروشده/QA hold/منفی و مرجع وضعیت فیزیکی | انبار + QA | OPEN |
 | DEC-016 | P0 | مدت اعتبار Snapshot راهکاران و سیاست reimport/تطبیق | انبار + IT | OPEN |
 | DEC-017 | P0 | جدول تبدیل واحدها فوت/متر/رول/جفت/عدد با owner | انبار + مهندسی | OPEN |
 | DEC-033 | P1 | نحوه ثبت تأمین ساخت ابزار جدا از خرید ماده | تأمین + مهندسی | PROPOSED |
-| DEC-034 | P1 | دو شیفت چرخشی قابل نگاشت به ۱۰/۱۲ نفر؛ وضعیت واقعی و زمان شیفت | تولید + HR | OPEN |
-| DEC-084 | P0 | ماتریس مجوز فاز ۵ نسخه 5.0 (نقش‌های planning_manager، maintenance_officer، line_supervisor) — N5-1 | کارفرما | OPEN |
-| DEC-085 | P0 | قانون تعهد قطعی: فقط اجرای تأییدشده COMMIT_CANDIDATE/REPAIR با وضعیت OPTIMAL یا FEASIBLE و بدون داده نامصوب — N5-2 | کارفرما | OPEN |
-| DEC-086 | P0 | فهرست نفرات برنامه‌ریزی (roster) پیش از ماژول منابع انسانی با حداقل داده شخصی — N5-3 | کارفرما | OPEN |
-| DEC-087 | P1 | ثبت ماشین‌ها و توقف/خرابی توسط مسئول نت (بخش فاز ۵ صفحه ۵۱) — N5-4 | کارفرما | OPEN |
-| DEC-088 | P1 | قواعد حل‌کننده: هدف ترتیبی، حد زمان، افق انجماد با پارامترهای مصوب مالک — N5-5 | کارفرما | OPEN |
-| DEC-089 | P0 | مصرف پیش‌بینی توسط سفارش: همان نسخه برنامه، همان دوره، همان محصول — N5-6 | کارفرما | OPEN |
-| DEC-090 | P1 | دوره‌های برنامه (فصل/ماه/هفته با تاریخ شروع و پایان صریح) و تأیید برنامه — N5-7 | کارفرما | OPEN |
-| DEC-091 | P1 | تأیید انتقال منابع بین خطوط توسط مدیر برنامه‌ریزی (غیر از پیشنهاددهنده، با MFA) — N5-8 | کارفرما | OPEN |
-| DEC-092 | P2 | تقسیم سریال بین خطوط موازی در فاز ۵ نیست (فاز ۷) — N5-9 | کارفرما | OPEN |
-| DEC-093 | P1 | لغو سفارش/خط آزادشده تا فاز ۷ مسدود می‌ماند — N5-10 | کارفرما | OPEN |
+| DEC-034 | P1 | دو شیفت چرخشی قابل نگاشت به ۱۰/۱۲ نفر؛ وضعیت واقعی و زمان شیفت | تولید + HR | PROVISIONAL |
+| DEC-084 | P0 | ماتریس مجوز فاز ۵ نسخه 5.0 (نقش‌های planning_manager، maintenance_officer، line_supervisor) — N5-1 | کارفرما | PROVISIONAL |
+| DEC-085 | P0 | قانون تعهد قطعی: فقط اجرای تأییدشده COMMIT_CANDIDATE/REPAIR با وضعیت OPTIMAL یا FEASIBLE و بدون داده نامصوب — N5-2 | کارفرما | PROVISIONAL |
+| DEC-086 | P0 | فهرست نفرات برنامه‌ریزی (roster) پیش از ماژول منابع انسانی با حداقل داده شخصی — N5-3 | کارفرما | PROVISIONAL |
+| DEC-087 | P1 | ثبت ماشین‌ها و توقف/خرابی توسط مسئول نت (بخش فاز ۵ صفحه ۵۱) — N5-4 | کارفرما | PROVISIONAL |
+| DEC-088 | P1 | قواعد حل‌کننده: هدف ترتیبی، حد زمان، افق انجماد با پارامترهای مصوب مالک — N5-5 | کارفرما | PROVISIONAL |
+| DEC-089 | P0 | مصرف پیش‌بینی توسط سفارش: همان نسخه برنامه، همان دوره، همان محصول — N5-6 | کارفرما | PROVISIONAL |
+| DEC-090 | P1 | دوره‌های برنامه (فصل/ماه/هفته با تاریخ شروع و پایان صریح) و تأیید برنامه — N5-7 | کارفرما | PROVISIONAL |
+| DEC-091 | P1 | تأیید انتقال منابع بین خطوط توسط مدیر برنامه‌ریزی (غیر از پیشنهاددهنده، با MFA) — N5-8 | کارفرما | PROVISIONAL |
+| DEC-092 | P2 | تقسیم سریال بین خطوط موازی در فاز ۵ نیست (فاز ۷) — N5-9 | کارفرما | PROVISIONAL |
+| DEC-093 | P1 | لغو سفارش/خط آزادشده تا فاز ۷ مسدود می‌ماند — N5-10 | کارفرما | PROVISIONAL |
 
 ## گراف وابستگی فازها
 
@@ -131,18 +131,18 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-19T13:42:44+00:00` decision id=DEC-012 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (b) (SWU not fixed to a value; 60 person-minutes stays a proposal until the production manager confirms). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
+- `2026-12-19T13:42:44+00:00` decision id=DEC-034 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
+- `2026-12-19T13:42:44+00:00` decision id=DEC-014 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
+- `2026-12-19T13:42:44+00:00` decision id=DEC-013 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
+- `2026-12-19T13:42:44+00:00` decision id=DEC-093 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
+- `2026-12-19T13:42:44+00:00` decision id=DEC-092 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
+- `2026-12-19T13:42:44+00:00` decision id=DEC-091 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
+- `2026-12-19T13:42:44+00:00` decision id=DEC-090 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
+- `2026-12-19T13:42:44+00:00` decision id=DEC-089 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
+- `2026-12-19T13:42:44+00:00` decision id=DEC-088 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
+- `2026-12-19T13:42:44+00:00` decision id=DEC-087 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
+- `2026-12-19T13:42:44+00:00` decision id=DEC-086 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
+- `2026-12-19T13:42:44+00:00` decision id=DEC-085 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
+- `2026-12-19T13:42:43+00:00` decision id=DEC-084 status=PROVISIONAL by=PROVISIONAL (DEC-068 default) note=option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins
 - `2026-12-19T11:38:44+00:00` decision_added id=DEC-093 status=OPEN
-- `2026-12-19T11:38:44+00:00` decision_added id=DEC-092 status=OPEN
-- `2026-12-19T11:38:44+00:00` decision_added id=DEC-091 status=OPEN
-- `2026-12-19T11:38:44+00:00` decision_added id=DEC-090 status=OPEN
-- `2026-12-19T11:38:44+00:00` decision_added id=DEC-089 status=OPEN
-- `2026-12-19T11:38:44+00:00` decision_added id=DEC-088 status=OPEN
-- `2026-12-19T11:38:44+00:00` decision_added id=DEC-087 status=OPEN
-- `2026-12-19T11:38:44+00:00` decision_added id=DEC-086 status=OPEN
-- `2026-12-19T11:38:43+00:00` decision_added id=DEC-085 status=OPEN
-- `2026-12-19T11:38:43+00:00` decision_added id=DEC-084 status=OPEN
-- `2026-12-19T11:38:22+00:00` step phase=PHASE_05 step=05.1 state=PASS
-- `2026-12-19T11:29:27+00:00` step phase=PHASE_05 step=05.1 state=IN_REVIEW commit=00e560a
-- `2026-12-19T10:53:11+00:00` step phase=PHASE_05 step=05.1 state=IN_PROGRESS
-- `2026-12-19T10:52:50+00:00` phase_started phase=PHASE_05 by=PROVISIONAL (DEC-068 default) — card unanswered >2h, recommended start
-- `2026-12-18T09:47:19+00:00` gate phase=PHASE_04 verdict=ACCEPTED by=Bassam (employer) note=Employer accepted PHASE_04 Gate in chat 2026-12-18 09:46 UTC. Fidelity exceptions (UIP-005, UIP-008..013) NOT accepted: employer requires every page >= 95% (follow-up work). DEC-081/082 remain PROVISIONAL. Follow-ups on Aio-Prog: Gate (b) golden BOM/DXF, REV-0361, T-005 UAT.
