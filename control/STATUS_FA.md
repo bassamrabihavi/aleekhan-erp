@@ -5,7 +5,7 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_05 تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی (فعال)
-- **گام جاری:** 05.6 Integration (در حال انجام)
+- **گام جاری:** 05.6 Integration (در ممیزی)
 - **پیشرفت:** 45/120 گام قبول‌شده
 - **آماده تست شما:** 1 مورد
 - **تصمیم P0 باز (کل پروژه):** 15
@@ -131,6 +131,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-21T17:27:15+00:00` step phase=PHASE_05 step=05.6 state=IN_REVIEW commit=43a6b4f
 - `2026-12-21T15:53:57+00:00` step phase=PHASE_05 step=05.6 state=IN_PROGRESS
 - `2026-12-21T15:53:57+00:00` step phase=PHASE_05 step=05.5 state=PASS
 - `2026-12-21T15:24:26+00:00` step phase=PHASE_05 step=05.5 state=IN_REVIEW commit=816ff6e
@@ -145,4 +146,3 @@ flowchart LR
 - `2026-12-19T16:46:35+00:00` step phase=PHASE_05 step=05.3 state=IN_REVIEW commit=2bee979
 - `2026-12-19T15:55:18+00:00` step phase=PHASE_05 step=05.3 state=IN_PROGRESS
 - `2026-12-19T15:55:18+00:00` step phase=PHASE_05 step=05.2 state=PASS
-- `2026-12-19T15:49:05+00:00` step phase=PHASE_05 step=05.2 state=IN_REVIEW commit=91c13f1

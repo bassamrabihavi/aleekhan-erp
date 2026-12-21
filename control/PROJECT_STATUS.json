@@ -591,9 +591,9 @@
         },
         "05.6": {
           "name": "Integration",
-          "state": "IN_PROGRESS",
-          "commit": null,
-          "report": null,
+          "state": "IN_REVIEW",
+          "commit": "43a6b4f",
+          "report": "reports/phase-05/step-6/REPORT.md",
           "review": null,
           "rework_cycles": 0,
           "started_at": "2026-12-21T15:53:57+00:00",
@@ -5685,7 +5685,16 @@
       "state": "IN_PROGRESS",
       "note": null,
       "commit": null
+    },
+    {
+      "at": "2026-12-21T17:27:15+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.6",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "43a6b4f"
     }
   ],
-  "updated_at": "2026-12-21T15:53:57+00:00"
+  "updated_at": "2026-12-21T17:27:15+00:00"
 }
