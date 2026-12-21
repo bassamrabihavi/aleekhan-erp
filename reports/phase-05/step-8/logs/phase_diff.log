@@ -1,0 +1,4 @@
+# git diff --shortstat 94fe727 7d87c8a -- backend frontend
+ 123 files changed, 46684 insertions(+), 755 deletions(-)
+# git diff --stat 62fdf31 7d87c8a -- backend frontend ops tools docs (expected empty: after 05.7 only reports/control changed)
+(end)

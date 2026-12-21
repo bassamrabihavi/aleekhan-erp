@@ -1,0 +1,68 @@
+{
+  "phase": "PHASE_05",
+  "step": "05.8",
+  "commit_sha": "TBD-by-orchestrator (report/docs commit on top of 7d87c8a)",
+  "status": "COMPLETE",
+  "scope": [
+    "PHASE_05 phase report over steps 05.1-05.8, Trace Map, Gate packet (Persian), UAT how-to (Persian)",
+    "CHANGELOG 05.4/05.5/05.6/05.8 entries; ERD 10 / 10.1 row 0050",
+    "Acceptance PLAN-01..04, TIME-01 (consumer), TC08-TC14, TC19, TC24, 29_36 QA 30-32, 45_52 QA 51, Security 7/8; pages 3, 30, 31, 32, 51"
+  ],
+  "changes": [
+    "reports/phase-05/PHASE_REPORT.md, PHASE_REPORT.json, TRACE_MAP.md, GATE_PACKET_FA.md, UAT_HOWTO_FA.md",
+    "reports/phase-05/step-8/REPORT.md, REPORT.json, logs/ (openapi_phase05_count.log, phase_diff.log, trace_map_path_check.log, report_schema_check.log)",
+    "CHANGELOG.md PHASE_05 section (05.4, 05.5, 05.6, 05.8 entries)",
+    "docs/db/ERD.md section 10 title range 0046-0050, 10.1 row 0050_phase05_integration"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "full tools/ci_local.sh 13 stages on 7d87c8a (DEC-083): CI: see step-8 logs (pending)",
+      "outcome": "SKIPPED",
+      "log_path": "reports/phase-05/step-8/logs/"
+    },
+    {
+      "command": "read-only OpenAPI count: 0.15.0-draft, 103 PHASE_05 operations on 80 paths, 101 routed, 2 PLANNED",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-8/logs/openapi_phase05_count.log"
+    },
+    {
+      "command": "git diff 62fdf31..7d87c8a for backend/frontend/ops/tools/docs is empty (Gate candidate code = 05.7 code)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-8/logs/phase_diff.log"
+    },
+    {
+      "command": "TRACE_MAP backticked paths, file::test names, E2E and vitest titles resolved by a script outside the repo",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-8/logs/trace_map_path_check.log"
+    },
+    {
+      "command": "PHASE_REPORT.json and step-8 REPORT.json validated against handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-8/logs/report_schema_check.log"
+    }
+  ],
+  "security_evidence": [
+    "no permission, matrix or grant change in 05.8",
+    "no private source read; no password, customer or salary data in the documents; UAT users synthetic, passwords handed over separately",
+    "handoff/ and control/ untouched by the 05.8 implementer"
+  ],
+  "decisions": [
+    "PROVISIONAL (DEC-068 default) to confirm at the Gate: PHASE_05 start; DEC-084..DEC-093 (a); DEC-013/014/034 (a); DEC-012 (b); REV-0538; REV-0560; engine rules REV-0531/0535, REV-0532, REV-0536, roster no-overlap rules",
+    "Pending employer answers: calendar/shift values (asked 2026-12-21), DEC-088 values, DEC-014 values, DEC-011 method-sheet date, mockup sign-off pages 3/30/31/32/51"
+  ],
+  "risks": [
+    "Full CI on one commit pending",
+    "No FIRM commitment possible until DEC-013 values + DEC-088 values + published standards (DEC-011)",
+    "Inconsistencies between step reports listed in REPORT.md section 7 (REPORT.json shas of 05.2/05.3, duplicate REV-0562/0563 ids, stale BASELINE headings, DECISION_LOG.csv without REV-0538/0560, TC10/TC11 without dedicated backend assertion)"
+  ],
+  "evidence_paths": [
+    "reports/phase-05/TRACE_MAP.md",
+    "reports/phase-05/PHASE_REPORT.md",
+    "reports/phase-05/GATE_PACKET_FA.md",
+    "reports/phase-05/UAT_HOWTO_FA.md",
+    "reports/phase-05/step-8/logs/"
+  ],
+  "rollback": "revert the 05.8 report/docs commit; no code, no migration",
+  "review_request": "PASS"
+}

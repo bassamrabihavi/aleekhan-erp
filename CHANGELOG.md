@@ -928,6 +928,38 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   line outside the scope holds a current commitment; a cancel between the job start and QUEUED -> RUNNING now
   closes the `capacity_solve` job; refusal golden 40 reasons. No migration.
 
+### 05.4 Backend/API (added in 05.8 from `reports/phase-05/step-4/REPORT.md`; commit `0a0b87a`)
+- Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (every value SYNTHETIC). No migration.
+- Added: `api/phase05/` (97 routes over the 05.3 engine: permission per action, fresh MFA on the 9 approval
+  permissions, line record scope, ETag / If-Match, Idempotency-Key, cursor pagination, request id, rate limit,
+  problem+json); engine services `resources/lines.py`, `workforce/roster.py`, `maintenance/register.py`,
+  `resources/calendars.replace_calendar_content`, `planning/capacity.compute_available`, `planning/read_models.py`;
+  `management/commands/run_capacity_solves.py` (worker without Celery: stale leases, queued runs, `--status`);
+  20 event types (catalogue 283 -> 303); refusal reasons `MACHINE_IN_COMMITTED_SCHEDULE`, `PERIOD_OVERLAP` (42);
+  tests `test_api_phase05_contract.py`, `test_api_phase05_flows.py`.
+- Contract 0.14.0-draft: 97 of 99 PHASE_05 operations routed; `getProgramMaterialRequirements` and `screenCapacity`
+  stay PLANNED with a reason; planned 0.13.0 schemas reshaped to the engine (not purely additive; no client before).
+- REV-0536: aggregate `firm` = every matching firm order; `consumption_pending` / WARNING `CONSUMPTION_NOT_APPLIED`.
+
+### 05.5 UI (added in 05.8 from `reports/phase-05/step-5/REPORT.md`; commit `816ff6e`)
+- Frontend only. Pages 3 (`PlanningTowerPage`), 30 (`ProgramsPage`), 31 (`SchedulePage`, accessible Gantt), 32
+  (`ScenariosPage`), 51 (`MachinesPage`, PHASE_05 part) and the calendar editor (`CalendarsPage`); WHAT_IF output in
+  its own zone «تعهد نمی‌سازد»; TENTATIVE / FIRM chips; unknown = «نامشخص»; closed actions disabled with the reason
+  (DEC-014 / DEC-015 / C-33); page 33 unchanged (C-184).
+- Tests: `src/phase05.test.tsx` (15 vitest), `e2e/phase05.spec.ts` (9 flows); fidelity specs pages 03 / 30 / 31 / 32 /
+  51 (`e2e/fidelity`), generated `phase05-fit.css`; 23 pages >= 95 % at 1440 / 1180 / 768 / 390.
+
+### 05.6 Integration (added in 05.8 from `reports/phase-05/step-6/REPORT.md`; commit `43a6b4f`)
+- Added: consumer `planning.input_freshness` (PHASE_02 / 03 / 04 events -> append-only `planning_input_signal`,
+  conflict queue `planning_repair_need`; never edits the committed schedule), retries with backoff, dead letter ->
+  compensation (`INPUT_UNKNOWN`, `INPUT_DELIVERY_FAILED`), carry-over of open needs at apply; migration
+  `0050_phase05_integration` (reverse refused while rows exist); contract 0.15.0-draft (+4 operations: input
+  freshness, repair needs list / read / resolve); events `planning.repair_need.{raised,resolved,dismissed}` (306);
+  `ops/jobs/run_capacity_solves.sh`, systemd templates `ops/systemd/aleekhan-{capacity-solves,outbox-dispatcher}`,
+  `job_status` block `capacity_solve`.
+- Fixed: REV-0537 (line scope re-checked on the locked row), REV-0539 (stale consumption flagged, not subtracted),
+  REV-0551 / REV-0552 (screenshots, Gantt labels), REV-0554 (`phase05_world.approved_policy`).
+
 ### 05.7 Security & Ops (commit SHAs added by the orchestrator)
 - Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (no private source read; every value SYNTHETIC). No migration.
 - Fixed: REV-0560 (an owner's audited discard of a dead-lettered planning input closes the lost input: freshness
@@ -946,3 +978,9 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   app role; systemd worker limits `MemoryMax` / `CPUQuota` / `TasksMax` (TECHNICAL DEFAULT); e2e viewer KPI check.
 - Docs: JOB_MONITORING "05.7 additions", BACKUP_RESTORE section 10, ROLLBACK section 3e, DB_ROLES, CI,
   integration README section 13 (discard path).
+
+### 05.8 Report & Review (report / docs commit by the orchestrator; no code, no migration)
+- Phase report, Trace Map, Gate packet and UAT how-to (`reports/phase-05/`); ERD 10.1 row 0050; CHANGELOG 05.4 / 05.5 /
+  05.6 entries (missing before). Full CI on one commit (DEC-083): result in `reports/phase-05/step-8/logs/`.
+- Step commits: 05.1 `00e560a`, 05.2 `91c13f1`, 05.3 `64c71cc`, 05.4 `0a0b87a`, 05.5 `816ff6e`, 05.6 `43a6b4f`,
+  05.7 `62fdf31`.

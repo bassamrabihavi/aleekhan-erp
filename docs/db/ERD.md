@@ -632,7 +632,7 @@ guards not disableable by the app role). Audit + outbox rows are written by the 
 - Application rules of 04.3: whole-graph validation on submit / approve, reachability, WAIT without persons, BOM
   aggregate, code / name conflict, `resolveTimeStandard`, number formats (`BM-` / `OPC-` / `TS-` / standard numbers).
 
-## 10. PHASE_05 tables (migrations 0046-0049, step 05.2)
+## 10. PHASE_05 tables (migrations 0046-0050, steps 05.2 and 05.6)
 
 Status: built in 05.2 (2026-12-19, `cloud-vm`, no `ALEEKHAN_PRIVATE_DIR`) from the 05.1 logical model
 (`docs/discovery/DATA_TABLE.md` "PHASE_05 / 05.1 additions", INV-05-01 … INV-05-20; machines `STATE_TRANSITIONS.md`
@@ -682,6 +682,7 @@ planning_demand_v (view): CONFIRMED lines of orders RELEASED_TO_PLAN + package s
 | `0047_phase05_db_guards` | `phase05_*` trigger functions (fixed `search_path`), generic triggers (touch / bump, no-delete, append-only, terminal, immutable columns, lifecycle edges via `phase03_state_guard`, frozen content, draft-only children via `phase04_child_of_draft`, open-only transfer children via `phase05_child_of_open`), six btree_gist exclusion constraints, the `planning_demand_v` view, `fk_` / `uq_` / `ix_` renaming (0040 helpers) | triggers, view, exclusions and `phase05_*` functions dropped, names restored |
 | `0048_phase05_seed_catalogue` | job type `capacity_solve` (cancellable, DEC-088) — the only seeded row | **refused** (`PHASE05_ROLLBACK_REFUSED`) while any PHASE_05 row or `capacity_solve` job run exists |
 | `0049_dec084_matrix_v50` | permission matrix v5.0 (DEC-084 PROVISIONAL): 29 PHASE_05 permissions, BUSINESS roles `planning_manager` / `maintenance_officer` / `line_supervisor` (no user, DEC-003), §13 grants, re-used roles -> 5.0; owner exception of `ck_role_technical_no_business_approval` widened from 19 to 26 pairs | **refused** (`PHASE05_MATRIX_ROLLBACK_REFUSED`) while a user holds a v5.0 role; otherwise grants / roles / permissions removed, versions and the 0042 guard bodies restored |
+| `0050_phase05_integration` (05.6, added to this table in 05.8) | `planning_input_signal` (append-only staging of upstream events, UNIQUE (source event, delivery)) and `planning_repair_need` (conflict queue: one OPEN need per version, reason and serial, partial UNIQUE NULLS NOT DISTINCT; CHECKs for closed / decided / dismissed / superseded); FKs PROTECT; triggers: append-only on signals, touch / no-delete / terminal / immutable / lifecycle on needs | **refused** (`PHASE05_INTEGRATION_ROLLBACK_REFUSED`) while a signal or a need exists; otherwise both tables dropped |
 
 Rollback (operator): `python manage.py migrate platform_core 0045_phase04_integration` on an environment without
 PHASE_05 data. Proven by `platform_core/tests/test_phase05_migrations.py` and `backend/scripts/db_roundtrip.sh`

@@ -1,0 +1,25 @@
+# 05.8 path check (script outside the repo, read-only), HEAD 7d87c8a + uncommitted 05.8 documents, 2026-12-21T20:06:29Z
+# expected missing: placeholders of the pending full CI (ci_7d87c8a/), the pending 05.8 review file, generic tokens (file::test, step-n/, .json)
+reports/phase-05/TRACE_MAP.md: checked 318 references; missing 13
+  MISSING: .json
+  MISSING: file::test
+  MISSING: reports/phase-05/step-8/logs/ci_7d87c8a/
+  MISSING: reports/phase-05/step-n/REVIEW.md
+  MISSING: step-n/
+reports/phase-05/PHASE_REPORT.md: checked 105 references; missing 4
+  MISSING: ops/systemd/aleekhan-{capacity-solves,outbox-dispatcher}.{service,timer}
+  MISSING: reports/phase-05/step-8/logs/ci_7d87c8a/
+  MISSING: step-1..7/REPORT.md
+  MISSING: step-8/REVIEW.md
+reports/phase-05/step-8/REPORT.md: checked 60 references; missing 6
+  MISSING: .json
+  MISSING: file::test
+  MISSING: logs/ci_7d87c8a/
+  MISSING: step-1..7/REPORT.md
+  MISSING: step-2/3/4/5/7/REPORT.md
+  MISSING: step-5/6/7/fidelity/
+reports/phase-05/GATE_PACKET_FA.md: checked 27 references; missing 2
+  MISSING: reports/phase-05/step-8/logs/ci_7d87c8a/
+  MISSING: step-8/REVIEW.md
+reports/phase-05/UAT_HOWTO_FA.md: checked 2 references; missing 0
+# note: remaining MISSING entries are brace/range shorthand (ops/systemd/aleekhan-{...}, step-1..7, step-2/3/4/5/7, step-5/6/7), generic tokens, the pending CI folder and the pending 05.8 REVIEW.md; ops/systemd contains: aleekhan-capacity-solves.service aleekhan-capacity-solves.timer aleekhan-outbox-dispatcher.service aleekhan-outbox-dispatcher.timer 
