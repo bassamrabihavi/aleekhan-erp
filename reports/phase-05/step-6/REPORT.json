@@ -2,7 +2,7 @@
   "phase": "PHASE_05",
   "step": "05.6",
   "status": "COMPLETE",
-  "commit_sha": "TBD",
+  "commit_sha": "43a6b4f",
   "scope": [
     "planning input consumer (PHASE_02/03/04 events) -> planning staging signals + repair-need conflict queue, never changes a committed schedule or another module",
     "idempotency, retries/backoff, dead letter + compensation, carry-over on a new committed version",
