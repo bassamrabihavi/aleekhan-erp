@@ -2,7 +2,7 @@
   "phase": "PHASE_05",
   "step": "05.7",
   "status": "COMPLETE",
-  "commit_sha": "TBD",
+  "commit_sha": "62fdf31",
   "migrations": [],
   "decisions": [
     "REV-0538 decided by least privilege within matrix v5.0 (DEC-084 PROVISIONAL): persons only with resource.workforce.read"
