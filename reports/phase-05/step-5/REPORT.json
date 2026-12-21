@@ -2,7 +2,7 @@
   "phase": "PHASE_05",
   "step": "05.5",
   "status": "COMPLETE",
-  "commit_sha": "TBD",
+  "commit_sha": "816ff6e",
   "scope": [
     "UI pages 3, 30, 31, 32, 51 (PHASE_05 part), calendar editor; page 33 unchanged (C-184 not provided by the API)",
     "DEC-061 fidelity specs for 3/30/31/32/51"
