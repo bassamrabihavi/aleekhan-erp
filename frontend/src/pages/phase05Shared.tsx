@@ -9,6 +9,7 @@ import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
 import { FIRMNESS, RUN_STATE, SCENARIO_KIND, solverText, UNVERIFIED, faTime, faDay, minutesText } from "../lib/labels05";
+import { barLabelFits } from "./phase05Gantt";
 
 export function KindBadge({ kind, testId = "scenario-kind" }: { kind: ScenarioKind; testId?: string }) {
   const k = SCENARIO_KIND[kind];
@@ -147,11 +148,12 @@ export function Gantt({ lanes, bars, from, to, label, testId = "gantt", onSelect
                   {mine.map((b) => {
                     const s = pos(b.start);
                     const w = Math.max(1.2, pos(b.end) - s);
+                    const fits = barLabelFits(w, b.label);
                     return (
                       <button
                         key={b.id}
                         type="button"
-                        className={`gbar gbar--${b.tone}${selected === b.id ? " gbar--on" : ""}`}
+                        className={`gbar gbar--${b.tone}${selected === b.id ? " gbar--on" : ""}${fits ? "" : " gbar--compact"}`}
                         style={{ insetInlineStart: `${s}%`, width: `${w}%` }}
                         aria-label={`${b.label} — ${b.describe}`}
                         aria-pressed={selected === b.id}
@@ -159,7 +161,7 @@ export function Gantt({ lanes, bars, from, to, label, testId = "gantt", onSelect
                         onClick={() => { onSelect?.(b.id); }}
                         data-testid="gantt-bar"
                       >
-                        <span className="gbar__text">{b.label}</span>
+                        {fits ? <span className="gbar__text">{b.label}</span> : null}
                       </button>
                     );
                   })}

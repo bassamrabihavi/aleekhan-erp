@@ -32,6 +32,7 @@ from platform_core.devtools.phase01_factories import org_unit
 from platform_core.devtools.phase02_engine import Who
 from platform_core.identity.models import User
 from platform_core.models import AuditEvent, OutboxEvent
+from platform_core.planning import programs as prg
 from platform_core.planning.models import ForecastConsumption, ScenarioRun
 
 from . import openapi_contract as oc
@@ -133,7 +134,9 @@ VERS, VER = f"{PL}/programs/{{program_id}}/versions", f"{PL}/program-versions/{{
 FLS, FL = f"{VER}/forecast-lines", f"{PL}/forecast-lines/{{forecast_line_id}}"
 
 
-def test_program_versions_forecast_consumption_and_aggregate_demand(p: dict[str, Who]) -> None:
+def test_program_versions_forecast_consumption_and_aggregate_demand(
+    p: dict[str, Who], monkeypatch: pytest.MonkeyPatch
+) -> None:
     c = clients(p)
     style, _sr, order_lines = w5.released_demand(p, n=3)
     product = str(style.product_id)
@@ -251,6 +254,24 @@ def test_program_versions_forecast_consumption_and_aggregate_demand(p: dict[str,
     )
     assert row["consumption_pending"] is False
     assert {str(o.pk) for o in order_lines} == {x["order_line_id"] for x in led}
+    # REV-0539: a consumed order that leaves the firm demand -> CONSUMPTION_STALE, its 10 is not subtracted
+    gone = next(x["order_line_id"] for x in led if x["consumed_qty"] == "10")
+    real = prg._demand
+    monkeypatch.setattr(prg, "_demand", lambda: [o for o in real() if str(o["order_line_id"]) != gone])
+    agg = ok(call(c["viewer"], "get", AD, ids=vid), AD, "get")
+    (row,) = agg["rows"]
+    assert (row["firm_qty"], row["forecast_consumed_qty"], row["forecast_consumed_stale_qty"]) == (
+        "20",
+        "25",
+        "10",
+    )
+    assert (row["forecast_remaining_qty"], row["total_demand_qty"], row["consumption_stale"]) == (
+        "10",
+        "30",
+        True,
+    )
+    assert [x["code"] for x in agg["problems"]] == ["CONSUMPTION_STALE"]
+    monkeypatch.undo()
     # a second version (change reason required), then rejected
     v2 = ok(
         call(

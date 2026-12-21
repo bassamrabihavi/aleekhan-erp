@@ -396,3 +396,50 @@ Warehouse consumers belong to PHASE_05/06. The new events are catalogued (EVENT_
 ### Gate (b) harness
 `tests/test_phase04_gate_b_golden.py` + `engineering/gate_b_extract.py`: SKIPPED with the reason without
 `ALEEKHAN_PRIVATE_DIR` (never faked). How to run it on Aio-Prog: `docs/integration/GATE_B_AIO_PROG.md`.
+
+## 13. PHASE_05 / 05.6 — planning input consumer, repair-need queue, input freshness
+
+Module: `backend/platform_core/planning/integration.py` (+ `integration_models.py`, migration
+`0050_phase05_integration`). Registered in `integration/dispatcher.py` next to the PHASE_03 consumer; delivered by
+`run_outbox_dispatcher` (at least once, inbox dedupe per consumer and event, `INTEGRATION_POLICY` retries with
+exponential backoff + jitter, DEAD_LETTER after the last attempt, per-aggregate ordering).
+
+### Consumer `planning.input_freshness` (only the relevant sources)
+| Upstream event | Signal kind | Can raise a repair need of the COMMITTED schedule |
+|---|---|---|
+| `commercial.order.released` | `ORDER_RELEASED` | no (new demand: freshness only) |
+| `commercial.order.changed`, `identity.serial.snapshot_added` | `ORDER_CHANGED` | yes, per committed serial of the order (`ORDER_CHANGED`) |
+| `commercial.order.cancelled` | `ORDER_CANCELLED` | yes, per committed serial (`ORDER_CANCELLED`) |
+| `identity.serial.cancelled` | `SERIAL_CANCELLED` | yes, if the serial is committed (`SERIAL_CANCELLED`) |
+| `engineering.package.released` | `PACKAGE_RELEASED` | no |
+| `engineering.package.superseded` | `PACKAGE_SUPERSEDED` | yes, only when the current route of the style revision differs from the committed one (`PACKAGE_SUPERSEDED`) |
+| `engineering.time_standard.published` | `STANDARD_PUBLISHED` | no |
+| `engineering.time_standard.superseded` / `.revalidation_flagged` | `STANDARD_SUPERSEDED` / `STANDARD_REVALIDATION` | yes, per committed serial whose operations use the standard |
+| `toolroom.receipt.posted`, `toolroom.instance.moved` | `TOOL_AVAILABILITY` | no (tools are not a solver constraint in PHASE_05, C-167) |
+| `engineering.{die,jig,cliche}_revision.{approved,superseded}` | `TOOL_REVISION` | no |
+| `supply.tool_fabrication.promise_recorded` | `TOOL_PROMISE` | no |
+
+The handler writes ONLY Planning tables: one `planning_input_signal` row per event (staging, append-only, UNIQUE
+(source event, delivery)) and, when the committed version is hit, one `planning_repair_need` per (version, reason,
+serial) (partial UNIQUE while OPEN). Other modules' tables are read only (the snapshot builder's reads); a committed
+schedule, operation instance or commitment is never changed. A redelivered event is a no-op (inbox + signal
+UNIQUE); concurrent raises of the same need lose the UNIQUE race inside a savepoint and are skipped.
+
+### Compensation (dead letter) and the conflict queue
+- A dead-lettered event gets a `DEAD_LETTERED` GLOBAL signal (`compensate` hook, compensation record COMPLETED):
+  every freshness answer is `INPUT_UNKNOWN` until the event is replayed (`replay_dead_letter`) and processed. For an
+  event that can invalidate the committed schedule, the need `INPUT_DELIVERY_FAILED` is raised on the committed
+  version.
+- A repair need is never auto-repaired. The planner (`planning.scenario.manage`) starts a REPAIR scenario or closes
+  the need with `POST /planning/repair-needs/{id}/resolve` (`outcome` RESOLVED / DISMISSED + reason, If-Match,
+  Idempotency-Key); events `planning.repair_need.raised|resolved|dismissed`.
+- Applying a new committed version closes the OPEN needs of the superseded version (`VERSION_SUPERSEDED`) and
+  re-raises those that still apply on the new version (`carried_from`).
+
+### Freshness read model
+`GET /planning/input-freshness[?scenario_run_id=]` (no-store): committed version state `NO_COMMITTED_SCHEDULE` /
+`INPUT_UNKNOWN` / `REPAIR_NEEDED` / `PENDING_DELIVERY` / `CHANGED_SINCE_COMMIT` / `CURRENT`; per run `INPUT_UNKNOWN` /
+`INPUT_CHANGED` / `PENDING_DELIVERY` / `CURRENT` (signals since the run snapshot). Apply stays protected by the input
+hash (`INPUT_SNAPSHOT_STALE`); this view only shows staleness early.
+
+Evidence: `backend/platform_core/tests/test_phase05_integration.py`.

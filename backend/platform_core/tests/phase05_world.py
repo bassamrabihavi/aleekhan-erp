@@ -31,7 +31,7 @@ from platform_core.devtools.phase02_engine import Who, chain, holder
 from platform_core.engineering import opc, release
 from platform_core.engineering.models import TechnicalPackage
 from platform_core.engineering.opc_models import OpcOperation, OpcRevision, ResourceClass
-from platform_core.engineering.time_models import TimeStandard, TimeStudy
+from platform_core.engineering.time_models import TimePolicy, TimeStandard, TimeStudy
 from platform_core.identity.models import User
 from platform_core.maintenance.models import Machine
 from platform_core.product_identity.models import Serial
@@ -48,7 +48,6 @@ from .test_phase04_engine_services import (
     _approve_opc,
     _approved_bom,
     _approved_package,
-    _approved_policy,
     _fresh,
 )
 
@@ -225,13 +224,39 @@ def engineering(
                 expected_version=r.row_version,
             )
     r = _approve_opc(p, r)
-    policy = _approved_policy(engo.user, p["enga2"].user)
+    policy = approved_policy(engo.user, p["enga2"].user)
     trio = (engo.user, p["enga"].user, p["pm"].user)
     standards = {s.seq: _published(ops[s.seq], sr, s, trio, policy) for s in specs if s.publish}
     pkg = release.release_technical_package(
         p["enga"].caller, pkg.pk, expected_version=_fresh(TechnicalPackage, pkg).row_version
     )
     return pkg, r, ops, standards
+
+
+def approved_policy(maker: User, approver: User) -> TimePolicy:
+    """The APPROVED synthetic time policy (DEC-011 method sheet) the world's standards cite.
+
+    05.6 (REV-0554): safe in a shared database too (the E2E / fidelity seed runs after the PHASE_04 specs): an
+    APPROVED policy that already exists is re-used (one APPROVED revision per policy code); otherwise the next
+    revision is created (revision > 1 carries its change reason) and approved by a second person."""
+    from platform_core.devtools import phase04_factories as f4
+
+    existing = TimePolicy.objects.filter(status="APPROVED").order_by("-revision_no").first()
+    if existing is not None:
+        return existing
+    n = (TimePolicy.objects.order_by("-revision_no").values_list("revision_no", flat=True).first() or 0) + 1
+    extra = {} if n == 1 else {"change_reason": "سیاست زمان ساختگی (محیط آزمایشی — داده ساختگی)"}
+    pol = TimePolicy.objects.create(
+        revision_no=n,
+        created_by=maker,
+        decision_id="DEC-011",
+        centre_method="MEDIAN",
+        rating_method="UNRATED",
+        allowance_basis="PCT_OF_BASIC",
+        **extra,
+    )
+    out: TimePolicy = f4.decide(TimePolicy, pol, maker, approver)
+    return out
 
 
 # --------------------------------------------------------------------------------------------- resources

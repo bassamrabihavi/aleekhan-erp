@@ -44,6 +44,7 @@ from platform_core.authz.policy import Caller
 from platform_core.engine.uow import NothingToDo, unit_of_work_or_nothing
 
 from . import calendar_windows as cw
+from .integration import carry_over
 from .models import (
     COMMITTABLE,
     CapacityScenario,
@@ -336,6 +337,8 @@ def apply_scenario_run(
             )
             n_cm += 1
             _commitment_event(uow, c)
+        if current is not None:  # 05.6: open repair needs of the superseded version are closed / carried over
+            carry_over(uow, current, v, snapshot_at=dt.datetime.fromisoformat(snap["as_of"]))
         ScheduleVersion.objects.filter(pk=v.pk).update(sealed=True, updated_at=Now())
         ScenarioRun.objects.filter(pk=r.pk).update(
             applied_schedule_version=v, updated_by_id=caller.user_id, updated_at=Now()

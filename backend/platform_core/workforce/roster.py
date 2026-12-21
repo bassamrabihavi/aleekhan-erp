@@ -338,6 +338,8 @@ def record_absence(
     s, e = interval(start_at, end_at)
     with unit_of_work(caller.context(request_id)) as uow:
         m = lock(WorkforceMember, member_id)
+        # REV-0537: the line scope is checked again on the locked row (a concurrent move to another line)
+        authorize_line(caller, ABSENCE_MANAGE, m.home_line_id)
         if PlannedAbsence.objects.filter(
             member=m, status=AbsenceStatus.RECORDED, start_at__lt=e, end_at__gt=s
         ).exists():
@@ -363,6 +365,8 @@ def cancel_absence(
     authorize_line(caller, ABSENCE_MANAGE, home)
     with unit_of_work(caller.context(request_id)) as uow:
         a = lock(PlannedAbsence, absence_id)
+        # REV-0537: lock the member and check the line scope on its current home line
+        authorize_line(caller, ABSENCE_MANAGE, lock(WorkforceMember, a.member_id).home_line_id)
         check_version(a, expected_version)
         edge5(ABSENCE, a.status, AbsenceStatus.CANCELLED)
         PlannedAbsence.objects.filter(pk=a.pk).update(

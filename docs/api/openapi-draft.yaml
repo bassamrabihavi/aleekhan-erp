@@ -2,10 +2,11 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API
-  version: 0.14.0-draft
+  version: 0.15.0-draft
   summary: PHASE_00 + PHASE_01 platform contract + PHASE_02 identity/commercial + PHASE_03 engineering/supply/toolroom
     operations (all implemented; 03.4) + PHASE_04 materials/BOM/OPC/time/production-sheet operations (all implemented; 04.4)
-    + PHASE_05 planning / resources / maintenance operations (planned; 05.4).
+    + PHASE_05 planning / resources / maintenance operations (implemented; 05.4) + PHASE_05 integration read models
+    (input freshness, repair needs; 05.6).
   description: |
     Status: DRAFT (PHASE_00 / 00.1 Discovery & Contract, implemented in 00.4). Not approved. This hand-written
     document is the contract (contract-first): the backend is tested against it (route parity, security
@@ -270,6 +271,18 @@ info:
     `Commitment.schedule_version_id` (= the DB, 05.2 gap), no body on submit / cancel / remove / apply. Refusal
     reasons: `x-aleekhan-conventions.phase05_refusal_reasons` (= the engine catalogue); `ErrorCode` unchanged.
     Rules pinned by `backend/platform_core/tests/test_api_phase05_contract.py`.
+
+    0.15.0-draft (PHASE_05 / 05.6 Integration, additive): four operations of the planning input consumer
+    (`planning.input_freshness`, docs/integration/README.md section 13) - `getPlanningInputFreshness` (freshness of the
+    inputs of the COMMITTED schedule and of one run snapshot: signals since the commit / snapshot, open repair needs,
+    upstream events not delivered yet, inputs lost to a dead letter; never "current" while an input is lost or pending),
+    `listRepairNeeds` / `getRepairNeed` (the repair-need queue: an upstream change - serial / order cancelled, order
+    changed, package or standard superseded, standard flagged for revalidation, input lost to a dead letter - hit the
+    committed version; the schedule is never repaired automatically) and `resolveRepairNeed` (RESOLVED / DISMISSED with
+    a mandatory note, If-Match + Idempotency-Key). They re-use the matrix v5.0 permissions `planning.schedule.read` /
+    `planning.scenario.manage` (no new permission, no new role). `AggregateDemandRow` gains
+    `forecast_consumed_stale_qty` and `consumption_stale` (REV-0539: a ledger row whose order no longer matches no
+    longer reduces the remaining forecast; WARNING problem `CONSUMPTION_STALE`). No other operation changes.
 
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
@@ -23035,6 +23048,197 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /planning/input-freshness:
+    get:
+      tags:
+      - planning-schedule
+      operationId: getPlanningInputFreshness
+      summary: Freshness of the planning inputs (committed schedule and optionally one run snapshot)
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+        `scenario_run_id` additionally needs `planning.scenario.read` (404 otherwise, as `getScenarioRun`). Read model
+        of the planning input consumer (05.6): states, worst first, INPUT_UNKNOWN (an input event was lost to a dead
+        letter and not replayed), REPAIR_NEEDED (an OPEN repair need on the committed version), PENDING_DELIVERY
+        (upstream events of the subscribed types not consumed yet), CHANGED_SINCE_COMMIT, CURRENT; NO_COMMITTED_SCHEDULE.
+        A run is INPUT_CHANGED when a relevant input changed after its snapshot (apply still refuses a changed input
+        hash, INPUT_SNAPSHOT_STALE). Cache-Control no-store; no ETag.
+
+        '
+      x-aleekhan-permission: planning.schedule.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: scenario_run_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningInputFreshness'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /planning/repair-needs:
+    get:
+      tags:
+      - planning-schedule
+      operationId: listRepairNeeds
+      summary: List repair needs of committed schedule versions (newest first)
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+        Raised by the planning input consumer (05.6) when an upstream change hits the COMMITTED version; one OPEN need
+        per (version, reason, serial). Never an automatic repair.
+
+        '
+      x-aleekhan-permission: planning.schedule.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/RepairNeedStatus'
+      - name: reason
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/RepairNeedReason'
+      - name: schedule_version_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: serial_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairNeedPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /planning/repair-needs/{repair_need_id}:
+    parameters:
+    - $ref: '#/components/parameters/RepairNeedId'
+    get:
+      tags:
+      - planning-schedule
+      operationId: getRepairNeed
+      summary: Get a repair need
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+
+        '
+      x-aleekhan-permission: planning.schedule.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairNeed'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /planning/repair-needs/{repair_need_id}/resolve:
+    parameters:
+    - $ref: '#/components/parameters/RepairNeedId'
+    post:
+      tags:
+      - planning-schedule
+      operationId: resolveRepairNeed
+      summary: Close an OPEN repair need as RESOLVED or DISMISSED (note required; the schedule is not touched)
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049),
+        like `startScheduleRepair`. If-Match = the row version (ETag) of the need. Only an OPEN need is decided (409
+        STATE_TRANSITION_NOT_ALLOWED otherwise); the note (3..500 characters) is audited. The committed schedule is
+        never changed by this call: a repair goes through a REPAIR scenario and an approved run.
+
+        '
+      x-aleekhan-permission: planning.scenario.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepairNeedResolveRequest'
+      responses:
+        '200':
+          description: Decided
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairNeed'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 components:
   securitySchemes:
     sessionCookie:
@@ -23941,6 +24145,13 @@ components:
         format: uuid
     ScheduleVersionId:
       name: schedule_version_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RepairNeedId:
+      name: repair_need_id
       in: path
       required: true
       schema:
@@ -38544,7 +38755,8 @@ components:
     AggregateDemandRow:
       type: object
       additionalProperties: false
-      description: 'PLAN-01: total_demand_qty = firm_qty + forecast_remaining_qty (never forecast_qty + firm_qty).'
+      description: 'PLAN-01: total_demand_qty = firm_qty + forecast_remaining_qty (never forecast_qty + firm_qty);
+        forecast_remaining_qty = forecast_qty - (forecast_consumed_qty - forecast_consumed_stale_qty), at least 0.'
       required:
       - forecast_line_id
       - period_start
@@ -38560,6 +38772,8 @@ components:
       - total_demand_qty
       - firm_order_count
       - consumption_pending
+      - forecast_consumed_stale_qty
+      - consumption_stale
       properties:
         forecast_line_id:
           type: string
@@ -38604,6 +38818,13 @@ components:
           minimum: 0
         consumption_pending:
           type: boolean
+        forecast_consumed_stale_qty:
+          $ref: '#/components/schemas/DecimalText'
+        consumption_stale:
+          type: boolean
+          description: 'REV-0539 (05.6): ledger rows of this line whose order no longer matches (cancelled, re-dated
+            out of the period, changed); they are excluded from the remaining forecast (forecast_consumed_stale_qty)
+            and reported as the WARNING CONSUMPTION_STALE.'
     AggregateDemand:
       type: object
       additionalProperties: false
@@ -41705,6 +41926,301 @@ components:
           format: uuid
         since:
           $ref: '#/components/schemas/UtcTimestamp'
+    RepairNeedStatus:
+      type: string
+      enum:
+      - OPEN
+      - RESOLVED
+      - DISMISSED
+    RepairNeedReason:
+      type: string
+      enum:
+      - SERIAL_CANCELLED
+      - ORDER_CANCELLED
+      - ORDER_CHANGED
+      - PACKAGE_SUPERSEDED
+      - STANDARD_SUPERSEDED
+      - STANDARD_REVALIDATION
+      - INPUT_DELIVERY_FAILED
+    PlanningInputSignalKind:
+      type: string
+      enum:
+      - ORDER_RELEASED
+      - ORDER_CHANGED
+      - ORDER_CANCELLED
+      - SERIAL_CANCELLED
+      - PACKAGE_RELEASED
+      - PACKAGE_SUPERSEDED
+      - STANDARD_PUBLISHED
+      - STANDARD_SUPERSEDED
+      - STANDARD_REVALIDATION
+      - TOOL_AVAILABILITY
+      - TOOL_REVISION
+      - TOOL_PROMISE
+    PlanningInputSignalRef:
+      type: object
+      additionalProperties: false
+      description: The upstream event that raised the need (ids / codes / times only).
+      required:
+      - signal_id
+      - kind
+      - event_type
+      - delivery
+      - occurred_at
+      - received_at
+      properties:
+        signal_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/PlanningInputSignalKind'
+        event_type:
+          type: string
+          maxLength: 150
+        delivery:
+          type: string
+          enum:
+          - PROCESSED
+          - DEAD_LETTERED
+        occurred_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        received_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+    RepairNeed:
+      type: object
+      additionalProperties: false
+      description: 'Repair need of a COMMITTED schedule version (05.6). resolution VERSION_SUPERSEDED = closed by the
+        system when a new version was committed (carried over to the new version when it still applies, carried_from_id).'
+      required:
+      - repair_need_id
+      - schedule_version_id
+      - serial_id
+      - reason
+      - status
+      - resolution
+      - resolution_note
+      - signal
+      - carried_from_id
+      - resolved_by
+      - resolved_at
+      - created_at
+      - row_version
+      properties:
+        repair_need_id:
+          type: string
+          format: uuid
+        schedule_version_id:
+          type: string
+          format: uuid
+        serial_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        reason:
+          $ref: '#/components/schemas/RepairNeedReason'
+        status:
+          $ref: '#/components/schemas/RepairNeedStatus'
+        resolution:
+          type:
+          - string
+          - 'null'
+          enum:
+          - DECIDED
+          - VERSION_SUPERSEDED
+          - null
+        resolution_note:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+        signal:
+          $ref: '#/components/schemas/PlanningInputSignalRef'
+        carried_from_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        resolved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        resolved_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        created_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        row_version:
+          type: integer
+          minimum: 1
+    RepairNeedPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/RepairNeed'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    RepairNeedResolveRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      - note
+      properties:
+        outcome:
+          type: string
+          enum:
+          - RESOLVED
+          - DISMISSED
+        note:
+          type: string
+          minLength: 3
+          maxLength: 500
+    PlanningInputFreshnessState:
+      type: string
+      enum:
+      - NO_COMMITTED_SCHEDULE
+      - INPUT_UNKNOWN
+      - REPAIR_NEEDED
+      - PENDING_DELIVERY
+      - CHANGED_SINCE_COMMIT
+      - CURRENT
+    PlanningInputFreshness:
+      type: object
+      additionalProperties: false
+      description: Read model of the planning input consumer (05.6). Counts by kind / reason only; never a value of a
+        source.
+      required:
+      - checked_at
+      - state
+      - schedule
+      - delivery
+      - run
+      properties:
+        checked_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        state:
+          $ref: '#/components/schemas/PlanningInputFreshnessState'
+        schedule:
+          oneOf:
+          - $ref: '#/components/schemas/PlanningScheduleFreshness'
+          - type: 'null'
+        delivery:
+          $ref: '#/components/schemas/PlanningInputDelivery'
+        run:
+          oneOf:
+          - $ref: '#/components/schemas/PlanningRunFreshness'
+          - type: 'null'
+    PlanningScheduleFreshness:
+      type: object
+      additionalProperties: false
+      required:
+      - schedule_version_id
+      - version_no
+      - committed_at
+      - signals_since_commit
+      - signals_by_kind
+      - open_repair_needs
+      - open_by_reason
+      properties:
+        schedule_version_id:
+          type: string
+          format: uuid
+        version_no:
+          type: integer
+          minimum: 1
+        committed_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        signals_since_commit:
+          type: integer
+          minimum: 0
+        signals_by_kind:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 1
+        open_repair_needs:
+          type: integer
+          minimum: 0
+        open_by_reason:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 1
+    PlanningInputDelivery:
+      type: object
+      additionalProperties: false
+      required:
+      - consumer
+      - undelivered_events
+      - oldest_undelivered_at
+      - dead_letters
+      - lost_inputs
+      - last_signal_at
+      properties:
+        consumer:
+          type: string
+          maxLength: 150
+        undelivered_events:
+          type: integer
+          minimum: 0
+        oldest_undelivered_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        dead_letters:
+          type: integer
+          minimum: 0
+        lost_inputs:
+          type: integer
+          minimum: 0
+        last_signal_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+    PlanningRunFreshness:
+      type: object
+      additionalProperties: false
+      required:
+      - scenario_run_id
+      - snapshot_at
+      - state
+      - signals_since_snapshot
+      - relevant_signals
+      - relevant_by_kind
+      properties:
+        scenario_run_id:
+          type: string
+          format: uuid
+        snapshot_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        state:
+          type: string
+          enum:
+          - INPUT_UNKNOWN
+          - INPUT_CHANGED
+          - PENDING_DELIVERY
+          - CURRENT
+        signals_since_snapshot:
+          type: integer
+          minimum: 0
+        relevant_signals:
+          type: integer
+          minimum: 0
+        relevant_by_kind:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 1
     PlanningControlTower:
       type: object
       additionalProperties: false

@@ -117,6 +117,8 @@ export async function shots5(page: Page, name: string, ready: () => Promise<void
     // the page never scrolls sideways: the Gantt and wide tables scroll inside their own container
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scrollWidth, `phase05-${name}: page wider than ${String(vp.width)} px`).toBeLessThanOrEqual(vp.width);
+    // REV-0551 (05.6): a full-page shot after a scroll paints the fixed top bar / bottom nav mid-page
+    await page.evaluate(() => { window.scrollTo(0, 0); });
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, `phase05-${name}-${vp.name}.png`), fullPage: true });
   }
   await page.setViewportSize({ width: 1440, height: 900 });

@@ -460,6 +460,9 @@ from platform_core.material import models as _material_models  # noqa: E402,F401
 from platform_core.org import models as _org_models  # noqa: E402,F401
 from platform_core.params import models as _params_models  # noqa: E402,F401
 
+# PHASE_05 / 05.6: planning input signals + repair needs (planning integration).
+from platform_core.planning import integration_models as _planning_integration_models  # noqa: E402,F401
+
 # PHASE_05 / 05.2: planning, resources (lines, calendars), planning roster, machines / downtime.
 from platform_core.planning import models as _planning_models  # noqa: E402,F401
 from platform_core.product_identity import models as _product_identity_models  # noqa: E402,F401

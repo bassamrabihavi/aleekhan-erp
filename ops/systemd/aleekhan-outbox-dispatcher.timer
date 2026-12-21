@@ -1,0 +1,13 @@
+# Every minute (TECHNICAL DEFAULT; delivery older than 15 min = DELIVERY_STALE in outbox_status).
+[Unit]
+Description=Aleekhan outbox dispatcher timer
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+AccuracySec=10s
+Persistent=true
+Unit=aleekhan-outbox-dispatcher.service
+
+[Install]
+WantedBy=timers.target

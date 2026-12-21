@@ -1,4 +1,4 @@
-"""PHASE_05 request bodies (contract 0.14.0-draft, step 05.4) as field specs of the shared validator.
+"""PHASE_05 request bodies (contract 0.15.0-draft, steps 05.4 / 05.6) as field specs of the shared validator.
 
 They mirror the OpenAPI request schemas (``additionalProperties: false``; ``test_api_phase05_contract``
 compares field names, required sets and constraints with docs/api/openapi-draft.yaml). Quantities and
@@ -240,6 +240,11 @@ PHASE05_BODIES: Final[dict[str, dict[str, F]]] = {
     # ---------------------------------------------------------------------------- FastTrack
     "FastTrackCreateRequest": {"serial_id": F("uuid", required=True), "reason": REASON},
     "FastTrackApproveRequest": {"impact_run_id": F("uuid", required=True), "note": NOTE},
+    # ---------------------------------------------------------------------------- 05.6 repair needs
+    "RepairNeedResolveRequest": {
+        "outcome": F("str", required=True, choices=("RESOLVED", "DISMISSED")),
+        "note": REASON,
+    },
 }
 
 BODIES.update(PHASE05_BODIES)

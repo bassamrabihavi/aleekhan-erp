@@ -25,7 +25,7 @@ APP = "platform_core"
 BEFORE = (APP, "0038_dec073_dxf_run_retry")
 # PHASE_05 0046-0049 (05.2) sit on top: empty in these tests, they reverse first (and refuse while
 # PHASE_05 data or a v5.0 role holder exists - test_phase05_migrations.py)
-HEAD = (APP, "0049_dec084_matrix_v50")
+HEAD = (APP, "0050_phase05_integration")
 P04_SEED = (APP, "0041_phase04_seed_catalogue")
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
 SEED = import_module("platform_core.migrations.0041_phase04_seed_catalogue")

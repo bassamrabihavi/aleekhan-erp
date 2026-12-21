@@ -685,7 +685,14 @@ def demand_buckets(caller: Caller, version_id: uuid.UUID) -> list[dict[str, Any]
     non-overlapping lines (REV-0531) an order matches at most one line, so no order is counted twice across
     buckets. ``consumption_pending`` = a matching order has no ledger row while the line still has forecast
     left: until the consumption is applied (DEC-089 (a)) that order is counted as firm AND inside the
-    remaining forecast (the API reports it as a problem, never silently)."""
+    remaining forecast (the API reports it as a problem, never silently).
+
+    05.6 (REV-0539): a ledger row whose order line no longer matches the forecast line (the order was
+    cancelled / released back, its due date moved out of the period or its product / style changed) is
+    **stale**: it is still shown in ``consumed`` (the ledger is append-only and a consumption reversal is not
+    decided, DEC-089) but it no longer reduces the remaining forecast - ``remaining`` / ``total`` are
+    recomputed from the valid rows only (``consumed_stale`` = the excluded quantity, ``consumption_stale``
+    flags the bucket), so the total never under-states demand silently."""
     authorize(caller, READ)
     v = ProgramVersion.objects.filter(pk=version_id).first()
     if v is None:
@@ -698,9 +705,12 @@ def demand_buckets(caller: Caller, version_id: uuid.UUID) -> list[dict[str, Any]
         in_ledger = {str(c.order_line_id) for c in ledger}
         f = _line_dict(ln)
         matching = [o for o in orders if line_matches(f, o)]
+        matching_ids = {str(o["order_line_id"]) for o in matching}
         firm = sum((Decimal(o["quantity"]) for o in matching), Decimal(0))
-        remaining = max(Decimal(0), ln.quantity - consumed)
-        total = bucket_total(ln.quantity, consumed, firm)
+        stale = sum((c.consumed_qty for c in ledger if str(c.order_line_id) not in matching_ids), Decimal(0))
+        valid = consumed - stale
+        remaining = max(Decimal(0), ln.quantity - valid)
+        total = bucket_total(ln.quantity, valid, firm)
         pending = remaining > 0 and any(str(o["order_line_id"]) not in in_ledger for o in matching)
         out.append(
             {
@@ -718,6 +728,8 @@ def demand_buckets(caller: Caller, version_id: uuid.UUID) -> list[dict[str, Any]
                 "remaining_forecast": dec_text(remaining),
                 "total_demand": dec_text(total),
                 "consumption_pending": pending,
+                "consumed_stale": dec_text(stale),
+                "consumption_stale": stale > 0,
             }
         )
     return out

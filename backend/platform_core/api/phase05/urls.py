@@ -1,11 +1,13 @@
-"""PHASE_05 routes (openapi-draft 0.14.0-draft, step 05.4). Every path is in the contract (route parity); the
-two operations kept PLANNED (``getProgramMaterialRequirements``, ``screenCapacity``) are not routed."""
+"""PHASE_05 routes (openapi-draft 0.15.0-draft, steps 05.4 / 05.6). Every path is in the contract (route
+parity); the two operations kept PLANNED (``getProgramMaterialRequirements``, ``screenCapacity``) are not
+routed."""
 
 from __future__ import annotations
 
 from django.urls import URLPattern, path
 
 from . import capacity_views as C
+from . import integration_views as I
 from . import maintenance_views as M
 from . import program_views as P
 from . import resource_views as R
@@ -113,4 +115,9 @@ urlpatterns: list[URLPattern] = [
     path(f"{PL}/fasttrack-requests/{U('fasttrack_request_id')}/reject", S.RejectFastTrackView.as_view()),
     path(f"{PL}/fasttrack-requests/{U('fasttrack_request_id')}/withdraw", S.WithdrawFastTrackView.as_view()),
     path(f"{PL}/control-tower", S.ControlTowerView.as_view()),
+    # 05.6: input freshness + repair-need queue of the committed schedule
+    path(f"{PL}/input-freshness", I.InputFreshnessView.as_view()),
+    path(f"{PL}/repair-needs", I.RepairNeedsView.as_view()),
+    path(f"{PL}/repair-needs/{U('repair_need_id')}", I.RepairNeedView.as_view()),
+    path(f"{PL}/repair-needs/{U('repair_need_id')}/resolve", I.ResolveRepairNeedView.as_view()),
 ]

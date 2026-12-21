@@ -226,3 +226,27 @@ the winner's map (`already`). Invariant kept: every VALIDATED import has a SUCCE
 
 Operator rule (unchanged): console imports run under the operator's own server account and as the runtime DB role
 (`ops/db/roles_check.sh` runs a Rahkaran import, BOM / OPC approval, observations and a BOM dry run as that role).
+
+## 05.6 additions (capacity solver worker scheduling, planning input freshness)
+
+`run_capacity_solves` (05.4) had no schedule; 05.6 adds the worker entry point and its monitoring block.
+
+- **Script** `ops/jobs/run_capacity_solves.sh [--status | --stale-only]`: one pass at a time per host (`flock -n` on
+  `$ALEEKHAN_LOCK_DIR/aleekhan-capacity-solves.lock`; an overlapping start prints `{"skipped": "PASS_ALREADY_RUNNING"}`
+  and exits 0), then `manage.py run_capacity_solves` (fail stale leases `RUN_STALE`, execute up to the worker batch of
+  QUEUED runs). Exit 1 when a run of the pass FAILED; any other argument exits 2. Env `ALEEKHAN_APP_DIR`, `PYTHON`,
+  `ALEEKHAN_LOCK_DIR`; the DB connection comes from the service environment only.
+- **systemd templates** (TECHNICAL DEFAULT, every minute; IT confirms on staging): `ops/systemd/aleekhan-capacity-solves.{service,timer}`
+  and `ops/systemd/aleekhan-outbox-dispatcher.{service,timer}` (the dispatcher delivers the planning input events).
+- **`job_status` block `capacity_solve`** (`ops.monitoring.capacity_solve_health`): queued / running / stale runs, the
+  oldest queued age, failed in 24 h, dead-lettered planning inputs, open repair needs. Counts and ages only.
+
+| Verdict | Reason code | Meaning / action |
+|---|---|---|
+| warn | `CAPACITY_SOLVE_STALE` | a run is RUNNING longer than its lease: the worker died; the next pass fails it `RUN_STALE` - check the timer is active |
+| warn | `CAPACITY_SOLVE_BACKLOG` | a run waits QUEUED longer than 15 min (`CAPACITY_QUEUE_BACKLOG_WARN`): the timer is not running or the batch is too small |
+| warn | `PLANNING_INPUT_LOST` | an upstream event relevant to planning is dead-lettered: fix the cause and replay it (`replay_dead_letter`); until then freshness reads `INPUT_UNKNOWN` |
+
+Evidence: `backend/platform_core/tests/test_phase05_integration.py` (job_status block, script `--status`, flock skip,
+real pass, bad argument).
+

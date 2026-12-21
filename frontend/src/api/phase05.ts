@@ -1,4 +1,4 @@
-// PHASE_05 operations (docs/api/openapi-draft.yaml 0.14.0-draft, step 05.4) used by the UI of step 05.5: planning
+// PHASE_05 operations (docs/api/openapi-draft.yaml 0.15.0-draft, steps 05.4 / 05.6) used by the UI of step 05.5: planning
 // programs / forecast / aggregate demand (page 30), committed schedule, commitments, FastTrack (page 31), capacity
 // scenarios, transfers, runs, impact (page 32), machines / downtimes / machine calendar (page 51), calendars and
 // their revisions (resource calendar editor, §10.7) and the control tower (page 3). Types mirror the response
@@ -79,6 +79,9 @@ export interface AggregateDemandRow {
   total_demand_qty: string;
   firm_order_count: number;
   consumption_pending: boolean;
+  /** 05.6 (REV-0539): ledger quantity whose order no longer matches; excluded from the remaining forecast. */
+  forecast_consumed_stale_qty: string;
+  consumption_stale: boolean;
 }
 export interface AggregateDemand {
   program_version_id: string;

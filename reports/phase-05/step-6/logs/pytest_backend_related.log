@@ -1,0 +1,51 @@
+........................................................................ [  6%]
+........................................................................ [ 12%]
+........................................................................ [ 18%]
+........................................................................ [ 25%]
+........................................................................ [ 31%]
+........................................................................ [ 37%]
+........................................................................ [ 44%]
+........................................................................ [ 50%]
+........................................................................ [ 56%]
+........................................................................ [ 63%]
+................................F....................................... [ 69%]
+........................................................................ [ 75%]
+........................................................................ [ 82%]
+..........................................F............................. [ 88%]
+........................................................................ [ 94%]
+...........................................................              [100%]
+=================================== FAILURES ===================================
+____________ test_every_phase05_catalogued_event_has_a_service_test ____________
+
+    def test_every_phase05_catalogued_event_has_a_service_test() -> None:
+        """REV-0524: every PHASE_05 outbox event of the catalogue is asserted by name in this module."""
+        from pathlib import Path
+    
+        from platform_core.engine.events import CATALOGUE
+    
+        src = Path(__file__).read_text(encoding="utf-8")
+        events = sorted(e for e in CATALOGUE.event_types if e.startswith(PHASE05_EVENT_PREFIXES))
+>       assert len(events) == 62, events  # 05.3: 42; 05.4: +20 (lines, roster, machines)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: ['maintenance.downtime.cancelled', 'maintenance.downtime.changed', 'maintenance.downtime.recorded', 'maintenance.downtime.released', 'maintenance.machine.changed', 'maintenance.machine.registered', ...]
+E       assert 65 == 62
+E        +  where 65 = len(['maintenance.downtime.cancelled', 'maintenance.downtime.changed', 'maintenance.downtime.recorded', 'maintenance.downtime.released', 'maintenance.machine.changed', 'maintenance.machine.registered', ...])
+
+platform_core/tests/test_phase05_engine_services.py:1477: AssertionError
+_ test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix _
+
+    def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix() -> None:
+        leaf = _leaf()
+        # PHASE_04 0039-0045 (04.2 / 04.3 / 04.6) and PHASE_05 0046-0049 (05.2) sit on top
+>       assert leaf == (APP, "0049_dec084_matrix_v50")
+E       AssertionError: assert ('platform_co..._integration') == ('platform_co...4_matrix_v50')
+E         
+E         At index 1 diff: '0050_phase05_integration' != '0049_dec084_matrix_v50'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase03_migrations.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase05_engine_services.py::test_every_phase05_catalogued_event_has_a_service_test
+FAILED platform_core/tests/test_phase03_migrations.py::test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix
+2 failed, 1137 passed in 1641.98s (0:27:21)
+rc=1

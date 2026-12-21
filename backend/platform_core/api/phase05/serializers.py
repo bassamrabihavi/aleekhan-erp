@@ -1,4 +1,4 @@
-"""PHASE_05 read models (contract 0.14.0-draft, 05.4): the engine rows as the OpenAPI schemas name them.
+"""PHASE_05 read models (contract 0.15.0-draft, 05.4): the engine rows as the OpenAPI schemas name them.
 
 * Every figure comes from a stored row or an engine computation; an unknown value is ``null`` (never 0).
 * Lists are serialised per page in one batch (related rows read once per page, never per row).

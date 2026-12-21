@@ -68,7 +68,9 @@ pytestmark = pytest.mark.django_db
 GUARDS = import_module("platform_core.migrations.0047_phase05_db_guards")
 SEED = import_module("platform_core.migrations.0048_phase05_seed_catalogue")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
+INTEG05 = import_module("platform_core.migrations.0050_phase05_integration")
 PHASE05_TABLES = list(GUARDS.PHASE05_TABLES)
+ALL05 = PHASE05_TABLES + list(INTEG05.TABLES)  # 05.6 adds the planning input staging + repair-need queue
 
 
 def _sid(ln: Any) -> uuid.UUID:
@@ -113,7 +115,7 @@ def test_phase05_constraint_index_and_trigger_names_follow_convention() -> None:
         for n, t, k in _rows(
             "SELECT c.conname, t.relname, c.contype FROM pg_constraint c "
             "JOIN pg_class t ON t.oid = c.conrelid WHERE t.relname = ANY(%s)",
-            [PHASE05_TABLES],
+            [ALL05],
         )
         if not (str(n).endswith("_pkey") if k == "p" else str(n).startswith(prefix.get(str(k), "?")))
     ]
@@ -123,7 +125,7 @@ def test_phase05_constraint_index_and_trigger_names_follow_convention() -> None:
             "SELECT ic.relname, t.relname FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid "
             "JOIN pg_class t ON t.oid = i.indrelid WHERE t.relname = ANY(%s) "
             "AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid)",
-            [PHASE05_TABLES],
+            [ALL05],
         )
         if not str(n).startswith(("ix_", "uq_"))
     ]
@@ -132,7 +134,7 @@ def test_phase05_constraint_index_and_trigger_names_follow_convention() -> None:
         for n, t in _rows(
             "SELECT g.tgname, c.relname FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid "
             "WHERE NOT g.tgisinternal AND c.relname = ANY(%s)",
-            [PHASE05_TABLES],
+            [ALL05],
         )
         if not str(n).startswith("trg_")
     ]
@@ -144,38 +146,38 @@ def test_phase05_every_fk_is_indexed_minutes_numeric_and_stamps_utc() -> None:
         "SELECT t.relname, c.conname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
         "WHERE c.contype = 'f' AND t.relname = ANY(%s) AND NOT EXISTS ("
         "  SELECT 1 FROM pg_index i WHERE i.indrelid = c.conrelid AND i.indkey[0] = c.conkey[1])",
-        [PHASE05_TABLES],
+        [ALL05],
     )
     assert unindexed == []
     fks = _rows(
         "SELECT t.relname, c.conname, c.confdeltype FROM pg_constraint c "
         "JOIN pg_class t ON t.oid = c.conrelid "
         "WHERE c.contype = 'f' AND t.relname = ANY(%s)",
-        [PHASE05_TABLES],
+        [ALL05],
     )
     assert fks and {r[2] for r in fks} == {"a"}  # NO ACTION at DB level (Django PROTECT): never a cascade
     types = _rows(
         "SELECT table_name, column_name, data_type, numeric_precision, numeric_scale "
         "FROM information_schema.columns WHERE table_name = ANY(%s) AND column_name ~ '(_min$|_min_per_)'",
-        [PHASE05_TABLES],
+        [ALL05],
     )
     assert types and {(r[2], r[3], r[4]) for r in types} == {("numeric", 14, 4)}
     qty = _rows(
         "SELECT DISTINCT data_type, numeric_precision, numeric_scale FROM information_schema.columns "
         "WHERE table_name = ANY(%s) AND column_name IN ('quantity', 'consumed_qty')",
-        [PHASE05_TABLES],
+        [ALL05],
     )
     assert qty == [("numeric", 18, 6)]
     stamps = _rows(
         "SELECT DISTINCT data_type FROM information_schema.columns WHERE table_name = ANY(%s) "
         "AND (column_name LIKE '%%\\_at' OR column_name IN ('horizon_from', 'horizon_to'))",
-        [PHASE05_TABLES],
+        [ALL05],
     )
     assert stamps == [("timestamp with time zone",)]
     codes = _rows(
         "SELECT DISTINCT data_type FROM information_schema.columns WHERE table_name = ANY(%s) "
         "AND column_name IN ('code', 'shift_code', 'crew_code', 'uom_code')",
-        [PHASE05_TABLES],
+        [ALL05],
     )
     assert codes == [("character varying",)]  # codes are text, never numbers
 
@@ -183,7 +185,7 @@ def test_phase05_every_fk_is_indexed_minutes_numeric_and_stamps_utc() -> None:
 def test_inv_05_14_no_swu_cost_price_salary_or_hr_column() -> None:
     cols = _rows(
         "SELECT table_name, column_name FROM information_schema.columns WHERE table_name = ANY(%s)",
-        [PHASE05_TABLES],
+        [ALL05],
     )
     money = [
         c
@@ -215,7 +217,7 @@ def test_exclusion_constraints_use_half_open_ranges() -> None:
         _rows(
             "SELECT c.conname, pg_get_constraintdef(c.oid) FROM pg_constraint c "
             "JOIN pg_class t ON t.oid = c.conrelid WHERE c.contype = 'x' AND t.relname = ANY(%s)",
-            [PHASE05_TABLES],
+            [ALL05],
         )
     )
     assert set(rows) == {n for n, _t, _b in GUARDS.EXCLUSIONS}
@@ -230,7 +232,7 @@ def test_every_history_table_refuses_delete_and_ledgers_are_append_only() -> Non
         for n, c in _rows(
             "SELECT g.tgname, c.relname FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid "
             "WHERE NOT g.tgisinternal AND c.relname = ANY(%s)",
-            [PHASE05_TABLES],
+            [ALL05],
         )
     }
     for t in GUARDS.NO_DELETE:
@@ -239,6 +241,27 @@ def test_every_history_table_refuses_delete_and_ledgers_are_append_only() -> Non
         assert (t, f"trg_{t}_append_only") in trig, t
     for t in GUARDS.TOUCH + GUARDS.BUMP:
         assert (t, f"trg_{t}_touch") in trig, t
+
+
+def test_0050_integration_tables_are_append_only_or_lifecycle_guarded() -> None:
+    trig = {
+        str(n)
+        for (n,) in _rows(
+            "SELECT g.tgname FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid "
+            "WHERE NOT g.tgisinternal AND c.relname = ANY(%s)",
+            [list(INTEG05.TABLES)],
+        )
+    }
+    assert trig == {
+        "trg_planning_input_signal_append_only",
+        "trg_planning_repair_need_touch",
+        "trg_planning_repair_need_no_delete",
+        "trg_planning_repair_need_a_terminal",
+        "trg_planning_repair_need_b_immutable",
+        "trg_planning_repair_need_c_lifecycle",
+    }
+    for table in INTEG05.TABLES:
+        assert _rows(f"SELECT count(*) FROM {table}") == [(0,)], table  # noqa: S608 - fixed table names
 
 
 def test_seed_is_the_solver_job_type_only_and_no_factory_number() -> None:

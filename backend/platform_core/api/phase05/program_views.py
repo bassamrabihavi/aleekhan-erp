@@ -261,6 +261,13 @@ _PENDING_FA: Final = (
 )
 
 
+_STALE_FA: Final = (
+    "بخشی از مصرف ثبت‌شده این خط پیش‌بینی به سفارشی تعلق دارد که دیگر با آن منطبق نیست (لغو، جابه‌جایی موعد یا "
+    "تغییر کالا)؛ این مقدار از پیش‌بینی باقی‌مانده کم نمی‌شود و تقاضای کل بدون آن محاسبه شده است. برگشت مصرف "
+    "هنوز تصمیم‌گیری نشده است (DEC-089)."
+)
+
+
 class AggregateDemandView(Phase05View):
     required_action = READ
 
@@ -277,6 +284,16 @@ class AggregateDemandView(Phase05View):
             )
             for r in rows
             if r["consumption_pending"]
+        ] + [
+            S.check_problem(
+                "CONSUMPTION_STALE",
+                _STALE_FA,
+                severity="WARNING",
+                ref_kind="forecast_line",
+                ref_id=r["forecast_line_id"],
+            )
+            for r in rows
+            if r["consumption_stale"]
         ]
         body = {
             "program_version_id": str(v.pk),
@@ -298,6 +315,8 @@ class AggregateDemandView(Phase05View):
                     "forecast_remaining_qty": r["remaining_forecast"],
                     "total_demand_qty": r["total_demand"],
                     "consumption_pending": r["consumption_pending"],
+                    "forecast_consumed_stale_qty": r["consumed_stale"],
+                    "consumption_stale": r["consumption_stale"],
                 }
                 for r in rows
             ],

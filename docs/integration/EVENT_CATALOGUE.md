@@ -1,4 +1,4 @@
-# Event catalogue — PHASE_00 + PHASE_01 platform events (PHASE_01 / 01.6) + PHASE_02 (02.2 serial allocation, 02.3 domain engine, 02.6 Planning import) + PHASE_03 (03.3 domain engine: engineering, supply, toolroom, Commercial artwork) + PHASE_04 (04.3 domain engine: material master, BOM, OPC, time, release, production sheet; 04.6: legacy BOM dry run, column-map decision) + PHASE_05 (05.3 domain engine: programs, forecast consumption, calendars, scenarios, solver runs, schedule versions, commitments, transfers, estimates, FastTrack; 05.4: production lines, planning roster, machine register)
+# Event catalogue — PHASE_00 + PHASE_01 platform events (PHASE_01 / 01.6) + PHASE_02 (02.2 serial allocation, 02.3 domain engine, 02.6 Planning import) + PHASE_03 (03.3 domain engine: engineering, supply, toolroom, Commercial artwork) + PHASE_04 (04.3 domain engine: material master, BOM, OPC, time, release, production sheet; 04.6: legacy BOM dry run, column-map decision) + PHASE_05 (05.3 domain engine: programs, forecast consumption, calendars, scenarios, solver runs, schedule versions, commitments, transfers, estimates, FastTrack; 05.4: production lines, planning roster, machine register; 05.6: repair-need queue of the committed schedule)
 
 Source of truth: `backend/platform_core/engine/events.py` (`CATALOGUE`); reviewed golden copy:
 `backend/platform_core/tests/golden/event_catalogue.golden.json` (JSON Schema per version). This table is
@@ -7,7 +7,7 @@ generated from the code and must be regenerated with it. Status: DRAFT (part of 
 Envelope (every event, `platform_outbox_event`): `event_id` (consumer dedupe key), `event_type`, `schema_version`,
 `aggregate_type`, `aggregate_id`, `aggregate_version`, `occurred_at` (UTC), `actor_type` / `actor_id`, `request_id`,
 `correlation_id`, `causation_id`, `payload`, and the provenance of the producing code (migration `0016`):
-`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0049_dec084_matrix_v50`
+`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0050_phase05_integration`
 in this build). Source system: `aleekhan-erp`. Rows written before migration 0016 carry `''` (unknown).
 
 Rules: producers emit only catalogued types, the matching aggregate type and the **current** version, with an exact
@@ -234,6 +234,9 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `planning.program_version.rejected` | 1 | `platform_core.planning` | `planning.program_version` | `id`:uuid, `program_id`:uuid, `version_no`:count, `status`:code | program version rejected (DEC-090 (a); approver != maker) |
 | `planning.program_version.submitted` | 1 | `platform_core.planning` | `planning.program_version` | `id`:uuid, `program_id`:uuid, `version_no`:count, `status`:code | program version submitted (DEC-090 (a); approver != maker) |
 | `planning.program_version.superseded` | 1 | `platform_core.planning` | `planning.program_version` | `id`:uuid, `program_id`:uuid, `version_no`:count, `status`:code | program version superseded (DEC-090 (a); approver != maker) |
+| `planning.repair_need.dismissed` | 1 | `platform_core.planning` | `planning.repair_need` | `id`:uuid, `schedule_version_id`:uuid, `serial_id`:uuid?, `kind`:code, `status`:code, `resolution`:code? | schedule repair need dismissed (an upstream change hit the COMMITTED version; never auto-repaired) |
+| `planning.repair_need.raised` | 1 | `platform_core.planning` | `planning.repair_need` | `id`:uuid, `schedule_version_id`:uuid, `serial_id`:uuid?, `kind`:code, `status`:code, `resolution`:code? | schedule repair need raised (an upstream change hit the COMMITTED version; never auto-repaired) |
+| `planning.repair_need.resolved` | 1 | `platform_core.planning` | `planning.repair_need` | `id`:uuid, `schedule_version_id`:uuid, `serial_id`:uuid?, `kind`:code, `status`:code, `resolution`:code? | schedule repair need resolved (an upstream change hit the COMMITTED version; never auto-repaired) |
 | `planning.resource_transfer.approved` | 1 | `platform_core.planning` | `planning.resource_transfer` | `id`:uuid, `scenario_id`:uuid, `from_line_id`:uuid, `to_line_id`:uuid, `status`:code | resource transfer approved (DEC-091 (a); donor line notified; scenario only) |
 | `planning.resource_transfer.effects_computed` | 1 | `platform_core.planning` | `planning.resource_transfer` | `id`:uuid, `scenario_id`:uuid, `from_line_id`:uuid, `to_line_id`:uuid, `status`:code | resource transfer effects computed (DEC-091 (a); donor line notified; scenario only) |
 | `planning.resource_transfer.proposed` | 1 | `platform_core.planning` | `planning.resource_transfer` | `id`:uuid, `scenario_id`:uuid, `from_line_id`:uuid, `to_line_id`:uuid, `status`:code | resource transfer proposed (DEC-091 (a); donor line notified; scenario only) |
@@ -327,6 +330,6 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `workforce.skill.rejected` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity rejected (approver != proposer, DEC-086 (a)) |
 | `workforce.skill.revoked` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity revoked (approver != proposer, DEC-086 (a)) |
 
-303 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
+306 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
 table + reviewed commit; a payload change that is not additive-compatible needs a new version with an upcaster from
 the previous one (consumers keep accepting N-1 for one release).

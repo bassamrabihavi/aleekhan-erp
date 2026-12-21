@@ -13,6 +13,7 @@ import { CLOSED5 } from "./api/phase05";
 import { DisabledAction } from "./components/Phase02";
 import { decShare, decSub, decSum, faDec, faDelta, localInputToUtc, minutesText, pctText, solverText, tehranDayStartIso, tehranIsoDate, tehranMidnight, UNKNOWN_MIN, utcToLocalInput } from "./lib/labels05";
 import { FirmnessChip, Gantt, KindBadge, Minutes, P5Tabs, UnverifiedChips, WhatIfBanner, type GanttBar } from "./pages/phase05Shared";
+import { barLabelFits } from "./pages/phase05Gantt";
 
 describe("labels05 decimals: exact, unknown stays unknown", () => {
   it("sums decimal text exactly and returns null for an empty list or any unknown part", () => {
@@ -143,6 +144,22 @@ describe("accessible Gantt", () => {
     await user.keyboard("{Enter}");
     expect(onSelect).toHaveBeenCalledWith("b0");
     expect(bars[2]).toHaveClass("gbar--frozen");
+  });
+  it("paints a bar label only when it fits; a narrow bar keeps its name in aria-label and title (REV-0552)", () => {
+    const span = 3 * 24 * 3_600_000; // the 3-day window of page 31 at 1440
+    const wide: GanttBar = { ...bar(0), end: from + 12 * 3_600_000 };
+    const narrow: GanttBar = { ...bar(1), start: from + 13 * 3_600_000, end: from + 13 * 3_600_000 + 20 * 60_000 };
+    render(<Gantt lanes={[{ key: "L1", label: "خط ساختگی ۱" }]} bars={[wide, narrow]} from={from} to={from + span} label="برنامه ساختگی" />);
+    const [w, n] = screen.getAllByTestId("gantt-bar");
+    expect(w).toHaveTextContent("۱۰ · SYN0");
+    expect(w).not.toHaveClass("gbar--compact");
+    expect(n?.textContent).toBe("");
+    expect(n?.querySelector(".gbar__text")).toBeNull();
+    expect(n).toHaveClass("gbar--compact");
+    expect(n).toHaveAccessibleName("۱۰ · SYN1 — سریال ساختگی 1، عملیات ۱۰");
+    expect(n).toHaveAttribute("title", "سریال ساختگی 1، عملیات ۱۰");
+    expect(barLabelFits(1, "۱۰ · 0123ab")).toBe(false);
+    expect(barLabelFits(25, "۱۰ · 0123ab")).toBe(true);
   });
   it("marks the selected bar as pressed", () => {
     render(<Gantt lanes={[{ key: "L1", label: "خط ساختگی ۱" }]} bars={[bar(0), bar(1)]} from={from} to={to} label="برنامه ساختگی" selected="b1" />);

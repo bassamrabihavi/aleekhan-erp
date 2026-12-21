@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.0049_dec084_matrix_v50"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.0050_phase05_integration"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -1346,6 +1346,25 @@ _PHASE05: tuple[EventSpec, ...] = (
             {"id": U, "machine_id": U, "kind": CODE, "status": CODE},
         )
         for v in ("recorded", "changed", "released", "cancelled")
+    ),
+    # 05.6: repair-need queue of the committed schedule (compensation of the planning consumer: a need is
+    # raised, the schedule is never repaired automatically). Ids / codes only.
+    *(
+        _spec(
+            f"planning.repair_need.{v}",
+            PLN,
+            "planning.repair_need",
+            f"schedule repair need {v} (an upstream change hit the COMMITTED version; never auto-repaired)",
+            {
+                "id": U,
+                "schedule_version_id": U,
+                "serial_id": _NU,
+                "kind": CODE,
+                "status": CODE,
+                "resolution": _NC,
+            },
+        )
+        for v in ("raised", "resolved", "dismissed")
     ),
 )
 

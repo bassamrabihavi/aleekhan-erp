@@ -999,6 +999,48 @@ def test_rev0536_firm_counts_every_matching_order_even_after_the_line_is_exhaust
     assert (b["remaining_forecast"], b["total_demand"], b["consumption_pending"]) == ("0", "30", False)
 
 
+def test_rev0539_a_consumed_order_that_no_longer_matches_is_flagged_stale_and_not_subtracted(
+    p: dict[str, Who], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REV-0539: forecast 25, two firm orders of 10 consumed (ledger 20). One order then leaves the firm
+    demand (cancelled / moved out of the period): its ledger row stays (append-only, reversal undecided -
+    DEC-089) but is stale - remaining = 25 - 10 = 15, total = 10 + 15 = 25 and the bucket says so; never
+    the silent under-statement remaining 5 / total 15."""
+    po, plm = p["po"], p["plm"]
+    style, _sr, _lines = w5.released_demand(p, n=2, due=dt.date(2030, 3, 15))
+    prog = _program(p)
+    v = programs.create_program_version(po.caller, prog.pk)
+    programs.add_forecast_line(
+        po.caller,
+        v.pk,
+        expected_version=v.row_version,
+        product_id=style.product.pk,
+        quantity="25",
+        period_start=dt.date(2030, 3, 1),
+        period_end=dt.date(2030, 3, 31),
+    )
+    v = _fresh(ProgramVersion, v)
+    v = programs.submit_program_version(po.caller, v.pk, expected_version=v.row_version)
+    v = programs.decide_program_version(plm.caller, v.pk, approve=True, expected_version=v.row_version)
+    pv = programs.preview_consumption(po.caller, v.pk)
+    assert [r["consumed_qty"] for r in pv["rows"]] == ["10", "10"]
+    programs.apply_consumption(po.caller, v.pk, preview_hash=pv["preview_hash"])
+    (b,) = programs.demand_buckets(po.caller, v.pk)
+    assert (b["consumed"], b["firm"], b["remaining_forecast"], b["total_demand"]) == ("20", "20", "5", "25")
+    assert (b["consumed_stale"], b["consumption_stale"]) == ("0", False)
+    real = programs._demand
+    gone = str(pv["rows"][0]["order_line_id"])
+
+    def without_one() -> list[dict[str, Any]]:
+        return [o for o in real() if str(o["order_line_id"]) != gone]
+
+    monkeypatch.setattr(programs, "_demand", without_one)
+    (b,) = programs.demand_buckets(po.caller, v.pk)
+    assert (b["consumed"], b["firm"], b["firm_orders"]) == ("20", "10", 1)  # the ledger is never rewritten
+    assert (b["consumed_stale"], b["consumption_stale"]) == ("10", True)
+    assert (b["remaining_forecast"], b["total_demand"]) == ("15", "25")  # not 5 / 15
+
+
 # ---------------------------------------------------------------------------------------------- calendars
 def test_calendar_revision_content_lifecycle_and_supersede(p: dict[str, Who]) -> None:
     pm, pm2 = p["pm"], p["pm2"]
@@ -1431,7 +1473,16 @@ def test_every_phase05_catalogued_event_has_a_service_test() -> None:
     from platform_core.engine.events import CATALOGUE
 
     src = Path(__file__).read_text(encoding="utf-8")
+    # 05.6: the repair-need events are emitted by the planning input consumer / resolve and asserted (outbox
+    # payload + audit) in the integration module
+    integ = Path(__file__).with_name("test_phase05_integration.py").read_text(encoding="utf-8")
     events = sorted(e for e in CATALOGUE.event_types if e.startswith(PHASE05_EVENT_PREFIXES))
-    assert len(events) == 62, events  # 05.3: 42; 05.4: +20 (lines, roster, machines)
-    missing = [e for e in events if f'emitted("{e}"' not in src]
+    assert len(events) == 65, events  # 05.3: 42; 05.4: +20 (lines, roster, machines); 05.6: +3 repair need
+    missing = [
+        e
+        for e in events
+        if f'emitted("{e}"' not in src
+        and f'OutboxEvent.objects.filter(event_type="{e}")' not in integ
+        and f'OutboxEvent.objects.get(event_type="{e}")' not in integ
+    ]
     assert missing == []

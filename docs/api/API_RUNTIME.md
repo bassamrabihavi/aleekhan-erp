@@ -583,3 +583,18 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   matrix v5.0, If-Match / Idempotency-Key per write, MFA, role x operation grid), `test_api_phase05_flows.py`
   (DB-backed flows per page group, line scope, privacy, rate limit + request id, worker command); successor of
   `test_api_contract_planned_phase05.py`.
+
+## 22. PHASE_05 / 05.6 integration (contract 0.15.0-draft)
+- 4 operations added (PHASE_05 total 103, 101 routed): `getPlanningInputFreshness` (`GET /planning/input-freshness`,
+  `planning.schedule.read`; `scenario_run_id` also needs `planning.scenario.read` - 403 without it, 404 for an unknown
+  run; `Cache-Control: no-store`, no ETag), `listRepairNeeds` / `getRepairNeed` (`planning.schedule.read`, filters
+  status / reason / schedule_version_id / serial_id, ETag = `row_version`), `resolveRepairNeed` (`POST
+  /planning/repair-needs/{id}/resolve`, `planning.scenario.manage`, If-Match + Idempotency-Key, body
+  `RepairNeedResolveRequest` outcome RESOLVED / DISMISSED + reason; a closed need -> 409 `STATE_NOT_ALLOWED`). No new
+  permission (matrix v5.0 unchanged).
+- Aggregate demand (REV-0539): rows add `forecast_consumed_stale_qty` and `consumption_stale`; a ledger row whose
+  order no longer matches the forecast line is not subtracted from the remaining forecast and the WARNING problem
+  `CONSUMPTION_STALE` is listed (consumption reversal itself stays undecided, DEC-089).
+- `CONTRACT_VERSION` = `0.15.0-draft`. Tests: `test_api_phase05_contract.py` (counts, grid),
+  `test_phase05_integration.py` (HTTP contract of the 4 operations), `test_api_phase05_flows.py` (stale consumption).
+

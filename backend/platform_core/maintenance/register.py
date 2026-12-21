@@ -325,6 +325,7 @@ def record_downtime(
         m = Machine.objects.select_for_update().filter(pk=mid).first()
         if m is None:
             refuse(R5.INVALID, field="machine_id")
+        authorize_line(caller, DOWNTIME_RECORD, m.home_line_id)  # REV-0537: scope of the locked row
         if m.status == MachineStatus.RETIRED:
             refuse(R5.STATE_NOT_ALLOWED, field="machine_id", detail="a retired machine has no downtime")
         d = Downtime.objects.create(
@@ -364,7 +365,8 @@ def update_downtime(
     with unit_of_work(caller.context(request_id)) as uow:
         machine_id = _machine_of(downtime_id)
         if machine_id is not None:
-            lock(Machine, machine_id)
+            # REV-0537: the line scope is checked again on the locked machine row
+            authorize_line(caller, DOWNTIME_RECORD, lock(Machine, machine_id).home_line_id)
         d = _open_downtime(downtime_id, expected_version)
         values: dict[str, Any] = {}
         if estimated_recovery_at is not UNSET:
@@ -412,7 +414,8 @@ def release_downtime(
     with unit_of_work(caller.context(request_id)) as uow:
         machine_id = _machine_of(downtime_id)
         if machine_id is not None:
-            lock(Machine, machine_id)
+            # REV-0537: the line scope is checked again on the locked machine row
+            authorize_line(caller, DOWNTIME_RELEASE, lock(Machine, machine_id).home_line_id)
         d = _open_downtime(downtime_id, expected_version)
         edge5(DOWNTIME, d.status, DowntimeStatus.RELEASED)
         if at < d.start_at:
@@ -451,7 +454,8 @@ def cancel_downtime(
     with unit_of_work(caller.context(request_id)) as uow:
         machine_id = _machine_of(downtime_id)
         if machine_id is not None:
-            lock(Machine, machine_id)
+            # REV-0537: the line scope is checked again on the locked machine row
+            authorize_line(caller, DOWNTIME_RECORD, lock(Machine, machine_id).home_line_id)
         d = _open_downtime(downtime_id, expected_version)
         edge5(DOWNTIME, d.status, DowntimeStatus.CANCELLED)
         Downtime.objects.filter(pk=d.pk).update(

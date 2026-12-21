@@ -1,4 +1,4 @@
-"""05.4 contract parity of the PHASE_05 endpoints with docs/api/openapi-draft.yaml (0.14.0-draft).
+"""05.4 contract parity of the PHASE_05 endpoints with docs/api/openapi-draft.yaml (0.15.0-draft, 05.6: +4).
 
 Successor of ``test_api_contract_planned_phase05`` (05.1 planned rules): 97 of the 99 PHASE_05 operations
 are now IMPLEMENTED, so the rules pin what is served:
@@ -176,8 +176,8 @@ def _schema(name: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------------------- static rules
 def test_phase05_operations_are_implemented_except_the_two_kept_planned() -> None:
     every = all_phase05_operations()
-    assert len(every) == 99
-    assert len(phase05_operations()) == 97
+    assert len(every) == 103  # 05.6: + input freshness, repair needs (list / get / resolve)
+    assert len(phase05_operations()) == 101
     planned = oc.planned_paths()
     for path, _m, op in every:
         item = oc.spec()["paths"][path]
@@ -188,7 +188,7 @@ def test_phase05_operations_are_implemented_except_the_two_kept_planned() -> Non
         else:
             assert path not in planned and "x-aleekhan-step" not in item, path
     assert {op["operationId"] for p, _m, op in every if p in planned} == KEPT_PLANNED
-    assert oc.spec()["info"]["version"] == "0.14.0-draft"
+    assert oc.spec()["info"]["version"] == "0.15.0-draft"
 
 
 def test_contract_conventions_name_the_phase05_rules() -> None:

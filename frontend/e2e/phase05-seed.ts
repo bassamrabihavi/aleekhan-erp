@@ -44,19 +44,7 @@ from platform_core.maintenance.models import Machine
 from platform_core.resources.models import LineInstance
 
 SYN = "(محیط آزمایشی — داده ساختگی)"
-# the world builder's time policy helper assumes an empty table (revision 1); in a shared E2E database (earlier
-# PHASE_04 specs) reuse an APPROVED synthetic policy or add the next revision with its change reason
-from platform_core.devtools import phase04_factories as f4
-from platform_core.engineering.time_models import TimePolicy
-def _policy(maker, approver):
-    ex = TimePolicy.objects.filter(status="APPROVED").order_by("-revision_no").first()
-    if ex is not None:
-        return ex
-    n = TimePolicy.objects.count() + 1
-    extra = {} if n == 1 else {"change_reason": f"سیاست ساختگی {SYN}"}
-    pol = TimePolicy.objects.create(revision_no=n, created_by=maker, decision_id="DEC-011", centre_method="MEDIAN", rating_method="UNRATED", allowance_basis="PCT_OF_BASIC", **extra)
-    return f4.decide(TimePolicy, pol, maker, approver)
-w5._approved_policy = _policy
+# the world builder re-uses an APPROVED synthetic time policy in a shared E2E database (REV-0554, 05.6)
 p = w5.people()
 specs = [OpSpec("10", skills=("K",)), OpSpec("20", kind="MACHINE", skills=("K",), machines=("MC",), machine_min="3", after=("10",))]
 w = w5.world(p, specs, machine_classes=("MC",), n=3)
