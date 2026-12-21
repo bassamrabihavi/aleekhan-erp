@@ -468,3 +468,8 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 - Card asked 11:38 UTC (recommendation «بله، طبق پیشنهاد»), no answer after 2 h.
 - Applied as PROVISIONAL: DEC-084…DEC-093 (N5-1…N5-10) option (a); DEC-013, DEC-014, DEC-034 option (a); DEC-012 option (b).
 - No factory number is fixed by these (shift times, headcount, SWU value stay employer questions, §6 of PHASE_05_DECISION_INPUTS.md). Reversible; a later employer answer wins.
+
+## 2026-12-21 — PHASE_05 05.7 engineering choices (PROVISIONAL, to confirm at the PHASE_05 Gate)
+- REV-0538: per-person capacity in getAvailableCapacity only for callers with `resource.workforce.read` on that line (least privilege); management_viewer / maintenance_officer see line and machine totals + WARNING PERSONS_NOT_VISIBLE. Rests on PROVISIONAL DEC-084.
+- REV-0560: an owner's audited discard of an outbox dead letter clears the PLANNING_INPUT_LOST alarm; the repair need stays OPEN for the planner.
+- Both reversible; listed in the PHASE_05 Gate packet for the employer's confirmation.
