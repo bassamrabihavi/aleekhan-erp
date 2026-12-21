@@ -181,7 +181,7 @@ Mockup sign-off for pages 3 / 30 / 31 / 32 / 51 (DEC-061, requested in `docs/dis
 | CHANGELOG | `CHANGELOG.md` PHASE_05 section (05.4, 05.5, 05.6 and 05.8 entries added in 05.8) |
 | Migration IDs | 0046–0050 (`docs/db/ERD.md` §10.1; row 0050 added in 05.8) |
 | Updated ERD / OpenAPI | `docs/db/ERD.md` §10; `docs/api/openapi-draft.yaml` 0.15.0-draft; `docs/api/API_RUNTIME.md` §20–22 |
-| Diff | `git diff 94fe727 7a6348b -- backend frontend` (123 files, +46684 / −755; `step-8/logs/phase_diff.log`) |
+| Diff | `git diff 94fe727 7a6348b -- backend frontend` (128 files, +46726 / −760; `step-8/logs/phase_diff.log`) |
 | tests.xml / logs | per-step logs S1–S7; CF junit XML: **CI 13/13 PASS on 7a6348b (unit 3060 passed / 8 skipped with reason / 0 failed; frontend 175; e2e 56+1; logs/ci_7a6348b/summary.md)** |
 | Security artifacts | S7 `step-7/logs/ci/secret_scan.json`, `pip_audit_runtime.json`, `licences.json`, `roles/roles_check.json`; `docs/security/PHASE_05_SECURITY_CHECKLIST.md` |
 | UI screenshots | SC; F7 shots (`reports/phase-05/step-7/fidelity/shots/`, 46 JPG: 23 pages × 1440 / 390) |

@@ -66,7 +66,7 @@ approval is closed, DEC-014); TIME-01 consumer side DONE (`TRACE_MAP.md` §5). G
   in the CI security stage; drill + rollback rehearsal I / J for 0046–0050; roles check 234 / 0.
 
 Details per step are in `step-1..7/REPORT.md`. Source diff of the phase: `git diff 94fe727 7a6348b -- backend frontend`
-= 123 files, +46684 / −755 (`step-8/logs/phase_diff.log`).
+= 128 files, +46726 / −760 (123 files +46684 / −755 to 7d87c8a) (`step-8/logs/phase_diff.log`).
 
 | Step | Commit(s) | Review | Verdict | Rework |
 |---|---|---|---|---|

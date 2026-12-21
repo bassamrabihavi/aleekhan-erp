@@ -46,7 +46,7 @@
   "security_evidence": [
     "no permission, matrix or grant change in 05.8",
     "no private source read; no password, customer or salary data in the documents; UAT users synthetic, passwords handed over separately",
-    "handoff/ and control/ untouched by the 05.8 implementer"
+    "handoff/ untouched; control/ changed only by DECISION_LOG.csv rows (2ef6b63) and status.py transitions"
   ],
   "decisions": [
     "PROVISIONAL (DEC-068 default) to confirm at the Gate: PHASE_05 start; DEC-084..DEC-093 (a); DEC-013/014/034 (a); DEC-012 (b); REV-0538; REV-0560; engine rules REV-0531/0535, REV-0532, REV-0536, roster no-overlap rules",
@@ -63,6 +63,6 @@
     "reports/phase-05/UAT_HOWTO_FA.md",
     "reports/phase-05/step-8/logs/"
   ],
-  "rollback": "revert the 05.8 report/docs commit; no code, no migration",
+  "rollback": "revert the 05.8 report/docs commits and the test-only fixes 6752075 / 7a6348b; no application code, no migration",
   "review_request": "PASS"
 }

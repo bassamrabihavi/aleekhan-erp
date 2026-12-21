@@ -32,7 +32,7 @@ issues; **STOP** and wait for PASS / REWORK / BLOCKED.
   `phase_diff.log` (phase diff and the empty code diff 62fdf31..7d87c8a), `trace_map_path_check.log`,
   `report_schema_check.log`.
 
-No code, no test, no migration, no change to `backend/`, `frontend/`, `ops/`, `tools/`, `control/` or `handoff/`.
+No application code and no migration. Test-only fixes found by the full CI: 6752075 (3 backend test expectations) and 7a6348b (3 e2e seed helpers). `control/`: DECISION_LOG.csv rows for REV-0538 / REV-0560 (2ef6b63) and the status transitions through status.py. `handoff/` untouched.
 
 ## 3. Data integrity
 Not applicable (no code). The phase-level integrity evidence is in `PHASE_REPORT.md` §3 and `TRACE_MAP.md` §4.
@@ -95,8 +95,8 @@ confirmation of the worker schedule, resource limits and perf budgets.
 Revert the 05.8 report / docs commit. No code, no migration.
 
 ## 9. Review request
-PASS requested, against R01–R14, after the full CI result is placed in `logs/` and the placeholders are filled.
+PASS requested against R01–R14; the full CI result is in `logs/ci_7a6348b/` and the placeholders are filled.
 
 ## 10. Next step
-**STOP:** full CI result, reviewer review of 05.8, then the employer's Gate decision for PHASE_05 with the
+**STOP:** the employer's Gate decision for PHASE_05 with the
 preconditions of `GATE_PACKET_FA.md`.
