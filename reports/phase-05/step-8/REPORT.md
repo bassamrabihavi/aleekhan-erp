@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_05
 STEP: 05.8
-COMMIT SHA: TBD (report / docs commit by the orchestrator on top of 7d87c8a; no code)
+COMMIT SHA: d8d11e2 (report / docs / CI-log commit on top of the CI-tested 7a6348b; no code)
 BRANCH/PR: claude/project-thread-gezt1z
 STATUS: COMPLETE (documents). Full CI on one commit: CI 13/13 PASS on 7a6348b (unit 3060 passed / 8 skipped with reason / 0 failed; frontend 175; e2e 56+1; logs/ci_7a6348b/summary.md). Gate preconditions open: GATE_PACKET_FA.md §4
 TIME OF REPORT (UTC): 2026-12-21

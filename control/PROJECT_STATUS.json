@@ -611,9 +611,9 @@
         },
         "05.8": {
           "name": "Report & Review",
-          "state": "IN_PROGRESS",
-          "commit": null,
-          "report": null,
+          "state": "IN_REVIEW",
+          "commit": "d8d11e2",
+          "report": "reports/phase-05/step-8/REPORT.md",
           "review": null,
           "rework_cycles": 0,
           "started_at": "2026-12-21T19:53:36+00:00",
@@ -5739,7 +5739,16 @@
       "state": "IN_PROGRESS",
       "note": null,
       "commit": null
+    },
+    {
+      "at": "2026-12-21T23:07:30+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.8",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "d8d11e2"
     }
   ],
-  "updated_at": "2026-12-21T19:53:36+00:00"
+  "updated_at": "2026-12-21T23:07:30+00:00"
 }

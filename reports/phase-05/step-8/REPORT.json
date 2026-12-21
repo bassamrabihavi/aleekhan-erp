@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_05",
   "step": "05.8",
-  "commit_sha": "TBD-by-orchestrator (report/docs commit on top of 7d87c8a)",
+  "commit_sha": "d8d11e2",
   "status": "COMPLETE",
   "scope": [
     "PHASE_05 phase report over steps 05.1-05.8, Trace Map, Gate packet (Persian), UAT how-to (Persian)",
