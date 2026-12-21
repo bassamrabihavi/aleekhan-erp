@@ -533,9 +533,9 @@
         "PHASE_04"
       ],
       "est_weeks": 4,
-      "state": "ACTIVE",
+      "state": "GATE_PENDING",
       "started_at": "2026-12-19T10:52:50+00:00",
-      "gate_pending_at": null,
+      "gate_pending_at": "2026-12-21T23:10:35+00:00",
       "accepted_at": null,
       "accepted_by": null,
       "steps": {
@@ -611,13 +611,13 @@
         },
         "05.8": {
           "name": "Report & Review",
-          "state": "IN_REVIEW",
+          "state": "PASS",
           "commit": "d8d11e2",
           "report": "reports/phase-05/step-8/REPORT.md",
-          "review": null,
+          "review": "reports/phase-05/step-8/REVIEW.md",
           "rework_cycles": 0,
           "started_at": "2026-12-21T19:53:36+00:00",
-          "done_at": null
+          "done_at": "2026-12-21T23:10:35+00:00"
         }
       }
     },
@@ -2907,6 +2907,15 @@
       "what": "صفحه‌های فاز ۴: مواد، BOM، مسیر عملیات، مطالعه زمان، آزادسازی بسته و برگه تولید",
       "how": "روی Aio-Prog: git pull، سپس طبق reports/phase-04/UAT_HOWTO_FA.md (ساخت کاربران ساختگی، مراحل هر صفحه، کارهایی که باید رد شوند، آزمون طلایی Gate (b))",
       "since": "2026-12-18T02:36:51+00:00",
+      "result": null,
+      "note": null
+    },
+    {
+      "id": "T-006",
+      "phase": "PHASE_05",
+      "what": "UAT فاز ۵: برنامه‌ریزی ظرفیت، سناریو، گانت، ماشین‌ها و تقویم (داده ساختگی)",
+      "how": "راهنما: reports/phase-05/UAT_HOWTO_FA.md — محیط آزمایشی روی Aio-Prog، نشانی http://127.0.0.1:5173/ ، کاربر uat.owner (رمز یک‌بارمصرف جدا داده می‌شود)؛ مراحل بخش ۲ راهنما",
+      "since": "2026-12-21T23:10:42+00:00",
       "result": null,
       "note": null
     }
@@ -5748,7 +5757,27 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "d8d11e2"
+    },
+    {
+      "at": "2026-12-21T23:10:35+00:00",
+      "kind": "gate_pending",
+      "phase": "PHASE_05"
+    },
+    {
+      "at": "2026-12-21T23:10:35+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.8",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-21T23:10:42+00:00",
+      "kind": "test_ready",
+      "id": "T-006",
+      "phase": "PHASE_05"
     }
   ],
-  "updated_at": "2026-12-21T23:07:30+00:00"
+  "updated_at": "2026-12-21T23:10:42+00:00"
 }
