@@ -503,6 +503,137 @@ export const MOCKUPS_P04: MockupDef[] = [
 ];
 MOCKUPS.push(...MOCKUPS_P04);
 
+// ------------------------------------------------------------------------------------------------ PHASE_05 (05.5)
+// Pages 3, 30, 31, 32, 51 (MOCK_UI_BINDING §10). Pages 30-32 use the 29_36 catalogue shell; page 51 (45_52 catalogue)
+// has the same shell markup and helpers (index.html identical except the title / footer). Page 3 has its own shell
+// (03_planning/planning_control_tower.html: a full-width top bar, the icon rail below it, a phone bottom nav).
+// Not regions: the catalogue captions / demo badges / page chips (P29_36_EXCLUDED), the demo records of every table and
+// list (only headings and labels are required, never the mockup numbers), and on page 3 the «داده نمایشی» pill and
+// the «آخرین محاسبه نمایشی» note (prototype labels, MOCK_UI_BINDING §10.0 REJECTED).
+const P45_52 = `${CATALOG}/45_52_ai_security_pilot`;
+const P45_52_FILES = ["index.html", "assets/styles.css", "assets/app.js"].map((f) => `${P45_52}/${f}`);
+const P03_FILES = ["planning_control_tower.html", "planning_desktop.png", "planning_laptop.png", "planning_tablet.png", "planning_mobile.png"].map((f) => `${CATALOG}/03_planning/${f}`);
+const SHELL_03: RegionDef[] = [
+  { id: "side-menu", label_fa: "منوی کناری (آیکون‌دار)", kind: "side-menu", frame: "viewport", selector: "aside#sidebar", items: ".side-item" },
+  { id: "topbar", label_fa: "نوار بالا", kind: "topbar", frame: "viewport", selector: "header.app-top" },
+  { id: "topbar-search", label_fa: "جستجوی سراسری", kind: "topbar-search", frame: "viewport", selector: "header.app-top .search" },
+  { id: "topbar-date", label_fa: "تاریخ امروز", kind: "topbar-date", frame: "viewport", selector: "header.app-top .head-right > span.hide-mob" },
+  { id: "topbar-user", label_fa: "کاربر", kind: "topbar-user", frame: "viewport", selector: "header.app-top .avatar" },
+  { id: "menu-toggle", label_fa: "دکمه باز کردن منو (موبایل)", kind: "menu-toggle", frame: "viewport", selector: "header.app-top #hamb" },
+];
+const pv = (page: string) => ["desktop", "laptop", "tablet", "mobile"].map((w) => `${CATALOG}/29_36_commercial_planning_admin/previews/page${page}_${w}.png`);
+
+export const MOCKUPS_P05: MockupDef[] = [
+  {
+    page: "03",
+    title_fa: "اتاق کنترل برنامه‌ریزی",
+    route: "/planning",
+    ready_testid: "tower-page",
+    html: `${CATALOG}/03_planning/planning_control_tower.html`,
+    files: P03_FILES,
+    content_selector: "main",
+    excluded: [
+      ".pill-demo «داده نمایشی», the role caption «مدیر برنامه‌ریزی» and the «آخرین محاسبه نمایشی» note (prototype labels; MOCK_UI_BINDING §10.0 REJECTED)",
+      "demo records of the Gantt, the line bars, the bottlenecks, the risk table and the decisions (only headings / labels are required)",
+      ".mobile-nav (phone bottom navigation: shell navigation of PHASE_01, not a page region), #modalback / #toast (demo dialogs)",
+    ],
+    regions: [
+      ...SHELL_03,
+      { id: "page-header", label_fa: "سربرگ و عنوان صفحه", kind: "header", frame: "content", selector: "main > .page-heading > div:first-child", children: ["h1"] },
+      { id: "header-actions", label_fa: "دکمه‌های اقدام صفحه", kind: "actions", frame: "content", selector: "main > .page-heading .toolbar-actions", children: ["button"] },
+      { id: "filters", label_fa: "نوار بازه و فیلترها", kind: "filters", frame: "content", selector: "main > section.filters", children: [".seg button", ".filter label"] },
+      { id: "kpis", label_fa: "کارت‌های شاخص (KPI)", kind: "kpis", frame: "content", selector: "main > section.kpis", items: ".kpi", children: [".kpi-head::own"] },
+      { id: "gantt", label_fa: "برنامه زمان‌بندی خطوط و ایستگاه‌ها (Gantt)", kind: "chart", frame: "content", selector: ".main-stack > section.card:nth-of-type(1)", children: ["h2", ".small-actions button", ".legend span"], data_rows: true },
+      { id: "line-load", label_fa: "بار و ظرفیت خطوط", kind: "panel", frame: "content", selector: ".two-panels > section.card:nth-of-type(1)", children: ["h2", ".section-head small"], data_rows: true },
+      { id: "bottlenecks", label_fa: "گلوگاه‌ها و محدودیت‌ها", kind: "panel", frame: "content", selector: ".two-panels > section.card:nth-of-type(2)", children: ["h2"], data_rows: true },
+      { id: "risk-serials", label_fa: "سریال‌های در معرض خطر", kind: "table", frame: "content", selector: ".main-stack > section.card:nth-of-type(2)", children: ["h2", "th"] },
+      { id: "decisions", label_fa: "تصمیم‌های لازم", kind: "side-panel", frame: "content", selector: ".rail > section.card:nth-of-type(1)", children: ["h2"], data_rows: true },
+      { id: "commitments", label_fa: "وضعیت تعهدها", kind: "side-panel", frame: "content", selector: ".rail > section.card:nth-of-type(2)", children: ["h2", ".sum-row span"] },
+    ],
+  },
+  {
+    page: "30",
+    title_fa: "برنامه سفارش‌های فصلی، ماهانه و هفتگی",
+    route: "/planning/programs/{program_id}",
+    ready_testid: "program-structure",
+    html: `${CATALOG}/29_36_commercial_planning_admin/index.html`,
+    query: "?page=30",
+    files: [...P29_36_FILES, ...pv("30")],
+    content_selector: "main.content",
+    excluded: [...P29_36_EXCLUDED, "demo program names / periods / quantities of the KPI cards, the program toggles and the tables (only headings and labels are required)"],
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "program-structure", label_fa: "ساختار برنامه مشتری و تقاضای تجمیعی", kind: "panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(1)", children: [".panelhead h2", ".parttitle", "th"], data_rows: true },
+      { id: "double-count", label_fa: "جلوگیری از دوباره‌شماری", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(2)", children: [".panelhead h2", ".analysiscard h3", ".list-row span"] },
+      { id: "bom-aggregate", label_fa: "BOM تجمیعی", kind: "table", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(1)", children: ["th"], extra_children: ["BOM تجمیعی"], later_phase: "PHASE_06" },
+      { id: "coverage", label_fa: "کنترل پوشش داده و Grade", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(2)", children: [".panelhead h2", ".bullet strong"] },
+    ],
+  },
+  {
+    page: "31",
+    title_fa: "زمان‌بندی تفصیلی و صف عملیات",
+    route: "/planning/schedule",
+    ready_testid: "schedule-gantt",
+    html: `${CATALOG}/29_36_commercial_planning_admin/index.html`,
+    query: "?page=31",
+    files: [...P29_36_FILES, ...pv("31")],
+    content_selector: "main.content",
+    excluded: [...P29_36_EXCLUDED, "demo lanes / bars / serials of the Gantt and the demo rows of the risk table (only headings and labels are required)", "the «برنامه نمایشی» tag of the Gantt panel (prototype label)"],
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "gantt", label_fa: "زمان‌بندی محدود به ظرفیت — Gantt", kind: "chart", frame: "content", selector: "#dashboard > section.panel", children: [".panelhead h2", ".togglebar button", ".linekey span"], data_rows: true },
+      { id: "risk-commitments", label_fa: "ریسک و تعهدها", kind: "table", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(1)", children: [".panelhead h2", "th"] },
+      { id: "replanning-rules", label_fa: "قواعد Replanning و Fast Track", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(2)", children: [".panelhead h2", ".bullet strong"] },
+    ],
+  },
+  {
+    page: "32",
+    title_fa: "شبیه‌ساز ظرفیت و تخصیص منابع",
+    route: "/planning/scenarios/{scenario_id}",
+    ready_testid: "scenario-transfer",
+    html: `${CATALOG}/29_36_commercial_planning_admin/index.html`,
+    query: "?page=32",
+    files: [...P29_36_FILES, ...pv("32")],
+    content_selector: "main.content",
+    excluded: [
+      ...P29_36_EXCLUDED,
+      "the staff-count slider and its 0 / 5 captions (REJECTED, C-155: a transfer names its people / machines)",
+      "every SWU figure (DEC-012 open: minutes only) and the demo rows of the tables",
+    ],
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "transfer-form", label_fa: "آزمایش سناریوی انتقال منابع", kind: "panel", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(1)", children: [".panelhead h2", "label.field > span", ".rowbuttons button"], form_skip: ["bars"] /* the rejected staff slider (C-155) */ },
+      { id: "net-effect", label_fa: "اثر خالص سناریو", kind: "panel", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(2)", children: [".panelhead h2", ".tile h3", ".parttitle", "th"] },
+      { id: "resources", label_fa: "منابع و محدودیت‌های برنامه", kind: "table", frame: "content", selector: "#dashboard > section.panel", children: [".panelhead h2", "th"] },
+    ],
+  },
+  {
+    page: "51",
+    title_fa: "نگهداری ماشین‌ها و کالیبراسیون",
+    route: "/maintenance/machines",
+    ready_testid: "machines-table",
+    html: `${P45_52}/index.html`,
+    query: "?page=51",
+    files: P45_52_FILES,
+    content_selector: "main.content",
+    excluded: [
+      "nav.pagechips (catalogue navigation between mockup pages 45-52), .captionline / footer / .demo badge, #modal / .toast",
+      "demo machines / requests of the tables and their dates (only headings and labels are required)",
+    ],
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "machines", label_fa: "ماشین‌آلات و وضعیت عملیات", kind: "table", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(1)", children: [".panelhead h2", "th"] },
+      { id: "maintenance", label_fa: "تعمیرات، قطعات و آموزش", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(2)", children: [".panelhead h2", "th", ".bullet strong"] },
+      { id: "service-flow", label_fa: "گردش سرویس", kind: "chart", frame: "content", selector: "#dashboard > section.panel", items: ".step", children: [".panelhead h2", ".step"] },
+    ],
+  },
+];
+MOCKUPS.push(...MOCKUPS_P05);
+
 /** Hand-authored pages (concept PNGs / contact sheets only). Their spec files are never overwritten by the extractor. */
 export const HAND_PAGES = [
   { page: "01", title_fa: "مرکز کنترل سریال — نمای خلاصه", route: "/serials/{serial_id}", ready_testid: "serial-summary" },

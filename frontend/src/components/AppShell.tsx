@@ -93,7 +93,7 @@ export function AppShell({ children, authenticated = true }: { children: ReactNo
   const concept = showNav && route.startsWith("/serials/");
   // PHASE_03 pages: each design-catalogue sheet has its own top bar geometry (07_08, 09_10, 11_12, 13_20)
   const p3 = showNav ? p3ShellGroup(route) : null;
-  const shellClass = ["shell", showNav ? "shell--nav" : "", showNav && pinned ? "shell--pinned" : "", menuOpen ? "shell--menu-open" : "", concept ? "shell--concept" : "", p3 ? `shell--p3 shell--p3${p3}` : ""].filter(Boolean).join(" ");
+  const shellClass = ["shell", showNav ? "shell--nav" : "", showNav && pinned ? "shell--pinned" : "", menuOpen ? "shell--menu-open" : "", concept ? "shell--concept" : "", p3 ? `shell--p3 shell--p3${p3}` : "", showNav && isTower(route) ? "shell--p5t" : ""].filter(Boolean).join(" ");
 
   return (
     <div className={shellClass}>
@@ -442,6 +442,12 @@ function BottomNav({ route, canNewOrder, onMore }: { route: string; canNewOrder:
       <span id="bn-perm" className="sr-only">مجوز ثبت سفارش ندارید</span>
     </nav>
   );
+}
+
+/** PHASE_05 page 3 (control tower, catalogue sheet 03_planning): a full-width fixed top bar above the side menu and
+ *  the environment notice as a thin strip under it (styles/phase05-shell.css). */
+function isTower(route: string): boolean {
+  return route === "/planning" || route === "/planning/";
 }
 
 /** Top bar variant of the PHASE_03 catalogue sheets: a = 07/08 (DXF, die bank), b = 09/10 (die file, supply),

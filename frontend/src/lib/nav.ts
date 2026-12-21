@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { DECIDE_PERMS, PERM } from "../api/phase02";
 import { PERM3 } from "../api/phase03";
 import { PERM4 } from "../api/phase04";
+import { PERM5 } from "../api/phase05";
 import type { IconName } from "../components/Icon";
 import { fetchVersion } from "../api/platform";
 
@@ -51,6 +52,13 @@ export const NAV: readonly NavItem[] = [
   { path: "/engineering/time-studies", label: "زمان‌سنجی", icon: "clock", anyOf: [PERM4.studyRead] },
   { path: "/engineering/materials", label: "مواد و واحدها", icon: "product", anyOf: [PERM4.materialRead] },
   { path: "/engineering/production-sheets", label: "برگه تولید و لیست برش", icon: "documents", page: 5, anyOf: [PERM4.sheetRead] },
+  // PHASE_05 (05.5)
+  { path: "/planning", label: "اتاق کنترل برنامه‌ریزی", icon: "chart", page: 3, anyOf: [PERM5.scheduleRead] },
+  { path: "/planning/programs", label: "برنامه سفارش فصل/ماه/هفته", icon: "calendar", page: 30, anyOf: [PERM5.programRead] },
+  { path: "/planning/schedule", label: "زمان‌بندی تفصیلی", icon: "clock", page: 31, anyOf: [PERM5.scheduleRead] },
+  { path: "/planning/scenarios", label: "شبیه‌ساز ظرفیت", icon: "layers", page: 32, anyOf: [PERM5.scenarioRead] },
+  { path: "/resources/calendars", label: "تقویم کاری و شیفت‌ها", icon: "calendar", anyOf: [PERM5.calendarRead] },
+  { path: "/maintenance/machines", label: "نگهداری ماشین‌ها", icon: "gear", page: 51, anyOf: [PERM5.machineRead] },
   { path: "/documents", label: "اسناد", icon: "documents", page: 40, anyOf: ["platform.document.read"] },
   { path: "/org", label: "درخت سازمانی", icon: "org", anyOf: ["platform.org.read"] },
   {

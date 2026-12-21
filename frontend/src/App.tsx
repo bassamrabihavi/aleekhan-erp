@@ -22,6 +22,12 @@ import { SystemStatusPage } from "./pages/SystemStatusPage";
 import { useSystemStatus } from "./pages/useSystemStatus";
 import { WorkPage } from "./pages/WorkPage";
 import { EngineeringRoute } from "./pages/EngineeringRoute";
+import { CalendarsPage } from "./pages/CalendarsPage";
+import { MachinesPage } from "./pages/MachinesPage";
+import { PlanningTowerPage } from "./pages/PlanningTowerPage";
+import { ProgramsPage } from "./pages/ProgramsPage";
+import { ScenariosPage } from "./pages/ScenariosPage";
+import { SchedulePage } from "./pages/SchedulePage";
 import { useRoute } from "./lib/router";
 
 /** PHASE_00 public smoke page (public probes only; no login needed). */
@@ -53,7 +59,31 @@ const TITLES: Record<string, string> = {
   "/engineering/materials": "مواد و واحدها",
   "/engineering/production-sheets": "برگه تولید و لیست برش",
   "/supply": "ساخت و تأمین ابزار",
+  "/planning": "اتاق کنترل برنامه‌ریزی",
+  "/planning/programs": "برنامه سفارش فصل/ماه/هفته",
+  "/planning/schedule": "زمان‌بندی تفصیلی",
+  "/planning/scenarios": "شبیه‌ساز ظرفیت",
+  "/resources/calendars": "تقویم کاری و شیفت‌ها",
+  "/maintenance/machines": "نگهداری ماشین‌ها",
 };
+
+/** PHASE_05 pages under /planning, /resources and /maintenance. */
+function Phase05Route({ route }: { route: string }) {
+  if (route === "/planning" || route === "/planning/") return <PlanningTowerPage />;
+  if (route.startsWith("/planning/programs")) return <ProgramsPage />;
+  if (route.startsWith("/planning/schedule")) return <SchedulePage />;
+  if (route.startsWith("/planning/scenarios")) return <ScenariosPage />;
+  if (route.startsWith("/resources/calendars")) return <CalendarsPage />;
+  if (route.startsWith("/maintenance/machines")) return <MachinesPage />;
+  return (
+    <div className="page" data-testid="page-not-found">
+      <h1>صفحه پیدا نشد</h1>
+      <p>
+        <a href="#/planning">بازگشت به اتاق کنترل برنامه‌ریزی</a>
+      </p>
+    </div>
+  );
+}
 
 function Page({ route }: { route: string }) {
   const base = `/${route.split("/")[1] ?? ""}`;
@@ -86,6 +116,10 @@ function Page({ route }: { route: string }) {
     case "/engineering":
     case "/supply":
       return <EngineeringRoute route={route} />;
+    case "/planning":
+    case "/resources":
+    case "/maintenance":
+      return <Phase05Route route={route} />;
     case "/":
       return <HomePage />;
     default:

@@ -1,0 +1,433 @@
+/* Region geometry of page 3 (05.5, DEC-061): heights follow the approved 03_planning proportions (spec boxes x the
+   content / page width ratio, in cqw of the page container). Content may grow taller (never clipped). */
+.tower {
+  container-type: inline-size;
+}
+@media (min-width: 1391px) {
+  .tower [data-fid="gantt"] {
+    min-height: 27.8cqw;
+  }
+  .tower [data-fid="line-load"] {
+    min-height: 15.8cqw;
+  }
+  .tower [data-fid="bottlenecks"] {
+    min-height: 15.8cqw;
+  }
+  .tower [data-fid="risk-serials"] {
+    min-height: 17.3cqw;
+  }
+  .tower [data-fid="decisions"] {
+    min-height: 33.6cqw;
+  }
+  .tower [data-fid="commitments"] {
+    min-height: 21.5cqw;
+  }
+}
+@media (min-width: 1101px) and (max-width: 1390px) {
+  .tower [data-fid="gantt"] {
+    min-height: 34.5cqw;
+  }
+  .tower [data-fid="line-load"] {
+    min-height: 19.5cqw;
+  }
+  .tower [data-fid="bottlenecks"] {
+    min-height: 19.5cqw;
+  }
+  .tower [data-fid="risk-serials"] {
+    min-height: 21.4cqw;
+  }
+  .tower [data-fid="decisions"] {
+    min-height: 42.7cqw;
+  }
+  .tower [data-fid="commitments"] {
+    min-height: 26.6cqw;
+  }
+}
+@media (min-width: 641px) and (max-width: 1100px) {
+  .tower [data-fid="gantt"] {
+    min-height: 55.2cqw;
+  }
+  .tower [data-fid="line-load"] {
+    min-height: 31.2cqw;
+  }
+  .tower [data-fid="bottlenecks"] {
+    min-height: 31.2cqw;
+  }
+  .tower [data-fid="risk-serials"] {
+    min-height: 34.2cqw;
+  }
+  .tower [data-fid="decisions"] {
+    min-height: 66.7cqw;
+  }
+  .tower [data-fid="commitments"] {
+    min-height: 66.7cqw;
+  }
+}
+@media (max-width: 640px) {
+  .tower [data-fid="gantt"] {
+    min-height: 100.8cqw;
+  }
+  .tower [data-fid="line-load"] {
+    min-height: 45.4cqw;
+  }
+  .tower [data-fid="bottlenecks"] {
+    min-height: 55.4cqw;
+  }
+  .tower [data-fid="risk-serials"] {
+    min-height: 59.2cqw;
+  }
+  .tower [data-fid="decisions"] {
+    min-height: 114.9cqw;
+  }
+  .tower [data-fid="commitments"] {
+    min-height: 75.4cqw;
+  }
+}
+@media (min-width: 1391px) {
+  .tower .towerhead__intro {
+    width: 33.7cqw;
+    max-width: none;
+  }
+  .tower .towerhead__actions {
+    max-width: 25.9cqw;
+  }
+}
+@media (min-width: 1101px) and (max-width: 1390px) {
+  .tower .towerhead__intro {
+    width: 41.7cqw;
+    max-width: none;
+  }
+  .tower .towerhead__actions {
+    max-width: 31.9cqw;
+  }
+}
+@media (min-width: 641px) and (max-width: 1100px) {
+  .tower .towerhead__intro {
+    width: 55.2cqw;
+    max-width: none;
+  }
+  .tower .towerhead__actions {
+    max-width: 41.9cqw;
+  }
+}
+@media (min-width: 641px) and (max-width: 1100px) {
+  .tower .towerhead__intro p {
+    white-space: normal;
+  }
+}
+
+/* ---- P5FIT pages 30/31/32/51 ---- */
+/* Region geometry of pages 30 / 31 / 32 / 51 (05.5, DEC-061): heights follow the approved 29_36 / 45_52 proportions
+   (spec boxes x the content / page width ratio, in cqw of the page container), generated from the spec files.
+   Content may grow taller (never clipped); long tables scroll inside their own keyboard-reachable wrap. */
+.p5fit {
+  container-type: inline-size;
+}
+@media (min-width: 1391px) {
+  .p5fit--p30 [data-fid="kpis"] {
+    min-height: 6.4cqw;
+  }
+  .p5fit--p30 [data-fid="program-structure"] {
+    min-height: 24.5cqw;
+  }
+  .p5fit--p30 [data-fid="program-structure"] .p3tablewrap {
+    max-height: max(120px, calc(24.5cqw - 150px));
+    overflow: auto;
+  }
+  .p5fit--p30 [data-fid="double-count"] {
+    min-height: 24.5cqw;
+  }
+  .p5fit--p30 [data-fid="bom-aggregate"] {
+    min-height: 16.3cqw;
+  }
+  .p5fit--p30 [data-fid="coverage"] {
+    min-height: 16.3cqw;
+  }
+  .p5fit--p31 [data-fid="kpis"] {
+    min-height: 6.4cqw;
+  }
+  .p5fit--p31 [data-fid="gantt"] {
+    min-height: 32.0cqw;
+  }
+  .p5fit--p31 [data-fid="risk-commitments"] {
+    min-height: 16.9cqw;
+  }
+  .p5fit--p31 [data-fid="risk-commitments"] .p3tablewrap {
+    max-height: max(120px, calc(16.9cqw - 70px));
+    overflow: auto;
+  }
+  .p5fit--p31 [data-fid="replanning-rules"] {
+    min-height: 16.9cqw;
+  }
+  .p5fit--p32 [data-fid="kpis"] {
+    min-height: 6.4cqw;
+  }
+  .p5fit--p32 [data-fid="transfer-form"] {
+    min-height: 29.6cqw;
+  }
+  .p5fit--p32 [data-fid="net-effect"] {
+    min-height: 29.6cqw;
+  }
+  .p5fit--p32 [data-fid="net-effect"] .p3tablewrap {
+    max-height: max(120px, calc(29.6cqw - 235px));
+    overflow: auto;
+  }
+  .p5fit--p32 [data-fid="resources"] {
+    min-height: 20.2cqw;
+  }
+  .p5fit--p32 [data-fid="resources"] .p3tablewrap {
+    max-height: max(120px, calc(20.2cqw - 70px));
+    overflow: auto;
+  }
+  .p5fit--p51 [data-fid="kpis"] {
+    min-height: 6.4cqw;
+  }
+  .p5fit--p51 [data-fid="machines"] {
+    min-height: 28.9cqw;
+  }
+  .p5fit--p51 [data-fid="machines"] .p3tablewrap {
+    max-height: max(120px, calc(28.9cqw - 110px));
+    overflow: auto;
+  }
+  .p5fit--p51 [data-fid="maintenance"] {
+    min-height: 28.9cqw;
+  }
+  .p5fit--p51 [data-fid="maintenance"] .p3tablewrap {
+    max-height: max(120px, calc(28.9cqw - 150px));
+    overflow: auto;
+  }
+  .p5fit--p51 [data-fid="service-flow"] {
+    min-height: 7.4cqw;
+  }
+}
+@media (min-width: 1101px) and (max-width: 1390px) {
+  .p5fit--p30 [data-fid="kpis"] {
+    min-height: 7.9cqw;
+  }
+  .p5fit--p30 [data-fid="program-structure"] {
+    min-height: 30.3cqw;
+  }
+  .p5fit--p30 [data-fid="program-structure"] .p3tablewrap {
+    max-height: max(120px, calc(30.3cqw - 150px));
+    overflow: auto;
+  }
+  .p5fit--p30 [data-fid="double-count"] {
+    min-height: 30.3cqw;
+  }
+  .p5fit--p30 [data-fid="bom-aggregate"] {
+    min-height: 20.2cqw;
+  }
+  .p5fit--p30 [data-fid="coverage"] {
+    min-height: 20.2cqw;
+  }
+  .p5fit--p31 [data-fid="kpis"] {
+    min-height: 7.9cqw;
+  }
+  .p5fit--p31 [data-fid="gantt"] {
+    min-height: 39.6cqw;
+  }
+  .p5fit--p31 [data-fid="risk-commitments"] {
+    min-height: 20.9cqw;
+  }
+  .p5fit--p31 [data-fid="risk-commitments"] .p3tablewrap {
+    max-height: max(120px, calc(20.9cqw - 70px));
+    overflow: auto;
+  }
+  .p5fit--p31 [data-fid="replanning-rules"] {
+    min-height: 20.9cqw;
+  }
+  .p5fit--p32 [data-fid="kpis"] {
+    min-height: 7.9cqw;
+  }
+  .p5fit--p32 [data-fid="transfer-form"] {
+    min-height: 38.5cqw;
+  }
+  .p5fit--p32 [data-fid="net-effect"] {
+    min-height: 38.5cqw;
+  }
+  .p5fit--p32 [data-fid="net-effect"] .p3tablewrap {
+    max-height: max(120px, calc(38.5cqw - 235px));
+    overflow: auto;
+  }
+  .p5fit--p32 [data-fid="resources"] {
+    min-height: 25.0cqw;
+  }
+  .p5fit--p32 [data-fid="resources"] .p3tablewrap {
+    max-height: max(120px, calc(25.0cqw - 70px));
+    overflow: auto;
+  }
+  .p5fit--p51 [data-fid="kpis"] {
+    min-height: 7.9cqw;
+  }
+  .p5fit--p51 [data-fid="machines"] {
+    min-height: 35.7cqw;
+  }
+  .p5fit--p51 [data-fid="machines"] .p3tablewrap {
+    max-height: max(120px, calc(35.7cqw - 110px));
+    overflow: auto;
+  }
+  .p5fit--p51 [data-fid="maintenance"] {
+    min-height: 35.7cqw;
+  }
+  .p5fit--p51 [data-fid="maintenance"] .p3tablewrap {
+    max-height: max(120px, calc(35.7cqw - 150px));
+    overflow: auto;
+  }
+  .p5fit--p51 [data-fid="service-flow"] {
+    min-height: 9.2cqw;
+  }
+}
+@media (min-width: 641px) and (max-width: 1100px) {
+  .p5fit--p30 [data-fid="kpis"] {
+    min-height: 24.5cqw;
+  }
+  .p5fit--p30 [data-fid="program-structure"] {
+    min-height: 44.3cqw;
+  }
+  .p5fit--p30 [data-fid="program-structure"] .p3tablewrap {
+    max-height: max(120px, calc(44.3cqw - 150px));
+    overflow: auto;
+  }
+  .p5fit--p30 [data-fid="double-count"] {
+    min-height: 40.2cqw;
+  }
+  .p5fit--p30 [data-fid="bom-aggregate"] {
+    min-height: 27.3cqw;
+  }
+  .p5fit--p30 [data-fid="coverage"] {
+    min-height: 29.6cqw;
+  }
+  .p5fit--p31 [data-fid="kpis"] {
+    min-height: 24.5cqw;
+  }
+  .p5fit--p31 [data-fid="gantt"] {
+    min-height: 57.9cqw;
+  }
+  .p5fit--p31 [data-fid="risk-commitments"] {
+    min-height: 30.5cqw;
+  }
+  .p5fit--p31 [data-fid="risk-commitments"] .p3tablewrap {
+    max-height: max(120px, calc(30.5cqw - 70px));
+    overflow: auto;
+  }
+  .p5fit--p31 [data-fid="replanning-rules"] {
+    min-height: 29.6cqw;
+  }
+  .p5fit--p32 [data-fid="kpis"] {
+    min-height: 24.5cqw;
+  }
+  .p5fit--p32 [data-fid="transfer-form"] {
+    min-height: 44.9cqw;
+  }
+  .p5fit--p32 [data-fid="net-effect"] {
+    min-height: 53.5cqw;
+  }
+  .p5fit--p32 [data-fid="net-effect"] .p3tablewrap {
+    max-height: max(120px, calc(53.5cqw - 235px));
+    overflow: auto;
+  }
+  .p5fit--p32 [data-fid="resources"] {
+    min-height: 36.5cqw;
+  }
+  .p5fit--p32 [data-fid="resources"] .p3tablewrap {
+    max-height: max(120px, calc(36.5cqw - 70px));
+    overflow: auto;
+  }
+  .p5fit--p51 [data-fid="kpis"] {
+    min-height: 24.5cqw;
+  }
+  .p5fit--p51 [data-fid="machines"] {
+    min-height: 44.7cqw;
+  }
+  .p5fit--p51 [data-fid="machines"] .p3tablewrap {
+    max-height: max(120px, calc(44.7cqw - 110px));
+    overflow: auto;
+  }
+  .p5fit--p51 [data-fid="maintenance"] {
+    min-height: 52.2cqw;
+  }
+  .p5fit--p51 [data-fid="maintenance"] .p3tablewrap {
+    max-height: max(120px, calc(52.2cqw - 150px));
+    overflow: auto;
+  }
+  .p5fit--p51 [data-fid="service-flow"] {
+    min-height: 13.4cqw;
+  }
+}
+@media (max-width: 640px) {
+  .p5fit--p30 [data-fid="kpis"] {
+    min-height: 44.3cqw;
+  }
+  .p5fit--p30 [data-fid="program-structure"] {
+    min-height: 84.7cqw;
+  }
+  .p5fit--p30 [data-fid="program-structure"] .p3tablewrap {
+    max-height: max(120px, calc(84.7cqw - 150px));
+    overflow: auto;
+  }
+  .p5fit--p30 [data-fid="double-count"] {
+    min-height: 84.0cqw;
+  }
+  .p5fit--p30 [data-fid="bom-aggregate"] {
+    min-height: 52.7cqw;
+  }
+  .p5fit--p30 [data-fid="coverage"] {
+    min-height: 57.3cqw;
+  }
+  .p5fit--p31 [data-fid="kpis"] {
+    min-height: 44.3cqw;
+  }
+  .p5fit--p31 [data-fid="gantt"] {
+    min-height: 121.6cqw;
+  }
+  .p5fit--p31 [data-fid="risk-commitments"] {
+    min-height: 58.0cqw;
+  }
+  .p5fit--p31 [data-fid="risk-commitments"] .p3tablewrap {
+    max-height: max(120px, calc(58.0cqw - 70px));
+    overflow: auto;
+  }
+  .p5fit--p31 [data-fid="replanning-rules"] {
+    min-height: 63.2cqw;
+  }
+  .p5fit--p32 [data-fid="kpis"] {
+    min-height: 44.0cqw;
+  }
+  .p5fit--p32 [data-fid="transfer-form"] {
+    min-height: 93.4cqw;
+  }
+  .p5fit--p32 [data-fid="net-effect"] {
+    min-height: 169.4cqw;
+  }
+  .p5fit--p32 [data-fid="net-effect"] .p3tablewrap {
+    max-height: max(120px, calc(169.4cqw - 235px));
+    overflow: auto;
+  }
+  .p5fit--p32 [data-fid="resources"] {
+    min-height: 69.5cqw;
+  }
+  .p5fit--p32 [data-fid="resources"] .p3tablewrap {
+    max-height: max(120px, calc(69.5cqw - 70px));
+    overflow: auto;
+  }
+  .p5fit--p51 [data-fid="kpis"] {
+    min-height: 44.3cqw;
+  }
+  .p5fit--p51 [data-fid="machines"] {
+    min-height: 91.3cqw;
+  }
+  .p5fit--p51 [data-fid="machines"] .p3tablewrap {
+    max-height: max(120px, calc(91.3cqw - 110px));
+    overflow: auto;
+  }
+  .p5fit--p51 [data-fid="maintenance"] {
+    min-height: 101.2cqw;
+  }
+  .p5fit--p51 [data-fid="maintenance"] .p3tablewrap {
+    max-height: max(120px, calc(101.2cqw - 150px));
+    overflow: auto;
+  }
+  .p5fit--p51 [data-fid="service-flow"] {
+    min-height: 32.2cqw;
+  }
+}
