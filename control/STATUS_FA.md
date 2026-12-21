@@ -5,7 +5,7 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_05 تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی (فعال)
-- **گام جاری:** 05.7 Security & Ops (در حال انجام)
+- **گام جاری:** 05.7 Security & Ops (در ممیزی)
 - **پیشرفت:** 46/120 گام قبول‌شده
 - **آماده تست شما:** 1 مورد
 - **تصمیم P0 باز (کل پروژه):** 15
@@ -131,6 +131,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-21T19:39:39+00:00` step phase=PHASE_05 step=05.7 state=IN_REVIEW commit=62fdf31
 - `2026-12-21T18:01:57+00:00` step phase=PHASE_05 step=05.7 state=IN_PROGRESS
 - `2026-12-21T18:01:57+00:00` step phase=PHASE_05 step=05.6 state=PASS
 - `2026-12-21T17:27:15+00:00` step phase=PHASE_05 step=05.6 state=IN_REVIEW commit=43a6b4f
@@ -145,4 +146,3 @@ flowchart LR
 - `2026-12-19T17:03:24+00:00` step phase=PHASE_05 step=05.3 state=IN_REVIEW commit=64c71cc
 - `2026-12-19T16:55:11+00:00` step phase=PHASE_05 step=05.3 state=IN_PROGRESS
 - `2026-12-19T16:55:11+00:00` step phase=PHASE_05 step=05.3 state=REWORK
-- `2026-12-19T16:46:35+00:00` step phase=PHASE_05 step=05.3 state=IN_REVIEW commit=2bee979
