@@ -132,7 +132,9 @@ stage_perf() {
     && ALEEKHAN_PERF_OUT="$OUT/perf_phase03.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase03.py \
     && { [ ! -f "$OUT/perf_phase03.json" ] || cat "$OUT/perf_phase03.json"; } \
     && ALEEKHAN_PERF_OUT="$OUT/perf_phase04.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase04.py \
-    && { [ ! -f "$OUT/perf_phase04.json" ] || cat "$OUT/perf_phase04.json"; })
+    && { [ ! -f "$OUT/perf_phase04.json" ] || cat "$OUT/perf_phase04.json"; } \
+    && ALEEKHAN_PERF_OUT="$OUT/perf_phase05.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase05.py \
+    && { [ ! -f "$OUT/perf_phase05.json" ] || cat "$OUT/perf_phase05.json"; })
 }
 stage_security() {
   local rc=0
@@ -140,6 +142,8 @@ stage_security() {
   "$PYTHON" tools/secret_scan.py --history --json "$OUT/secret_scan.json" || rc=1
   echo "== runtime lock matches the venv"
   "$PYTHON" tools/lock_runtime.py --check || rc=1
+  echo "== licence check: runtime lock + frontend production dependencies (05.7, tools/licence_policy.json)"
+  "$PYTHON" tools/licence_check.py --json "$OUT/licences.json" || rc=1
   echo "== pip-audit: runtime lock (backend/requirements.lock)"
   if "$PYTHON" -m pip_audit --version >/dev/null 2>&1; then
     "$PYTHON" -m pip_audit --version

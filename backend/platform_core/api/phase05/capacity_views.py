@@ -61,6 +61,10 @@ TR_APPROVE: Final = scenarios.TRANSFER_APPROVE
 EST_APPROVE: Final = scenarios.ESTIMATE_APPROVE
 APPLY: Final = apply_mod.APPLY
 NO_CALENDAR_FA: Final = "برای این روزها تقویم تأییدشده وجود ندارد؛ ظرفیت نامعلوم است (صفر فرض نمی‌شود)."
+WORKFORCE_READ: Final = "resource.workforce.read"
+PERSONS_HIDDEN_FA: Final = (
+    "ظرفیت روزانهٔ هر نفر فقط برای دارندگان مجوز مشاهدهٔ نفرات نمایش داده می‌شود؛ جمع ظرفیت خطوط برقرار است."
+)
 
 
 # =============================================================================================== capacity
@@ -80,7 +84,19 @@ class AvailableCapacityView(Phase05View):
             )
         }
         lines = [x for x in out["lines"] if x["line_id"] in visible]
-        persons = [x for x in out["persons"] if x["line_id"] in visible]
+        # REV-0538 (05.7, least privilege): per-person daily minutes (net of planned absences) are roster
+        # data - only for the lines on which the caller holds ``resource.workforce.read`` (matrix v5.0:
+        # never management_viewer / maintenance_officer); the line / machine totals stay visible.
+        roster_lines = {
+            str(x)
+            for x in LineInstance.objects.filter(
+                line_filter(self, "org_unit_id", WORKFORCE_READ)
+            ).values_list("pk", flat=True)
+        }
+        persons = [x for x in out["persons"] if x["line_id"] in visible and x["line_id"] in roster_lines]
+        hidden = sum(
+            1 for x in out["persons"] if x["line_id"] in visible and x["line_id"] not in roster_lines
+        )
         machines = [x for x in out["machines"] if x["line_id"] in visible]
         problems = [
             S.check_problem(
@@ -93,6 +109,8 @@ class AvailableCapacityView(Phase05View):
             for x in lines
             if any(d["minutes"] is None for d in x["days"])
         ]
+        if hidden:
+            problems.append(S.check_problem("PERSONS_NOT_VISIBLE", PERSONS_HIDDEN_FA, severity="WARNING"))
         body = {
             "first_day": out["first_day"],
             "last_day": out["last_day"],

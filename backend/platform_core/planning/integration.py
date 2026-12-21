@@ -464,14 +464,31 @@ def _undelivered() -> tuple[int, dt.datetime | None, int]:
     return int(agg["n"]), agg["oldest"], int(agg["dead"])
 
 
-def _lost_inputs() -> int:
-    """DEAD_LETTERED signals without a later PROCESSED signal of the same event (input still missing)."""
-    processed = PlanningInputSignal.objects.filter(delivery=SignalDelivery.PROCESSED).values(
-        "source_event_id"
+def _lost_inputs(using: str = "default") -> int:
+    """DEAD_LETTERED signals still open: no later PROCESSED signal of the same event (input still missing)
+    and the dead letter was not DISCARDED by the owner.
+
+    05.7 (REV-0560): ``outbox.discard_dead_letter`` is the owner's audited, terminal decision (server console,
+    reason mandatory, ``platform.outbox.discard``) that the event will never be delivered - it is the
+    acknowledgement of the loss. After it the input is no longer "unknown": freshness leaves
+    ``INPUT_UNKNOWN`` and ``PLANNING_INPUT_LOST`` clears. The business consequence stays with the planner: an
+    ``INPUT_DELIVERY_FAILED`` repair need raised by :func:`compensate` stays OPEN until resolved / dismissed
+    with a reason (freshness ``REPAIR_NEEDED``), and the DEAD_LETTERED signal row stays (append-only)."""
+    from platform_core.models import DeliveryStatus, OutboxEvent
+
+    processed = (
+        PlanningInputSignal.objects.using(using)
+        .filter(delivery=SignalDelivery.PROCESSED)
+        .values("source_event_id")
+    )
+    discarded = (
+        OutboxEvent.objects.using(using).filter(delivery_status=DeliveryStatus.DISCARDED).values("event_id")
     )
     return (
-        PlanningInputSignal.objects.filter(delivery=SignalDelivery.DEAD_LETTERED)
+        PlanningInputSignal.objects.using(using)
+        .filter(delivery=SignalDelivery.DEAD_LETTERED)
         .exclude(source_event_id__in=processed)
+        .exclude(source_event_id__in=discarded)
         .count()
     )
 
@@ -519,10 +536,10 @@ def run_freshness(r: ScenarioRun, *, lost: int, pending: int) -> dict[str, Any]:
 
 def input_freshness(*, run: ScenarioRun | None = None) -> dict[str, Any]:
     """Freshness of the inputs of the COMMITTED schedule (and of one run). States, worst first:
-    ``INPUT_UNKNOWN`` (an input event was lost to a dead letter and not replayed), ``REPAIR_NEEDED`` (an OPEN
-    need), ``PENDING_DELIVERY`` (upstream events of the subscribed types not consumed yet),
-    ``CHANGED_SINCE_COMMIT`` (inputs changed after the commit without invalidating it), ``CURRENT``;
-    ``NO_COMMITTED_SCHEDULE`` without a committed version."""
+    ``INPUT_UNKNOWN`` (an input event was lost to a dead letter, not replayed and not discarded),
+    ``REPAIR_NEEDED`` (an OPEN need), ``PENDING_DELIVERY`` (upstream events of the subscribed types not
+    consumed yet), ``CHANGED_SINCE_COMMIT`` (inputs changed after the commit without invalidating it),
+    ``CURRENT``; ``NO_COMMITTED_SCHEDULE`` without a committed version."""
     now = db_now()
     pending, oldest, dead = _undelivered()
     lost = _lost_inputs()

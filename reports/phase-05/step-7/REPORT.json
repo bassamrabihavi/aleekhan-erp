@@ -1,0 +1,107 @@
+{
+  "phase": "PHASE_05",
+  "step": "05.7",
+  "status": "COMPLETE",
+  "commit_sha": "TBD",
+  "migrations": [],
+  "decisions": [
+    "REV-0538 decided by least privilege within matrix v5.0 (DEC-084 PROVISIONAL): persons only with resource.workforce.read"
+  ],
+  "risks": [
+    "psycopg LGPL-3.0 reviewed exception needs auditor sign-off",
+    "systemd limits and perf budgets are TECHNICAL DEFAULTS",
+    "REV-0553 open (noted only)"
+  ],
+  "review_request": "PASS",
+  "scope": [
+    "secret / dependency / licence scan, threat analysis, privacy + route-parity permission tests, perf, drill + rollback rehearsal 0046-0050, capacity_solve monitoring, PHASE_05 security checklist",
+    "REV-0560, REV-0561 fixed; REV-0525 checked; REV-0538 decided; REV-0553 noted"
+  ],
+  "changes": [
+    "backend/platform_core/planning/integration.py",
+    "backend/platform_core/ops/monitoring.py",
+    "backend/platform_core/api/phase05/capacity_views.py",
+    "frontend/src/pages/ScenariosPage.tsx",
+    "frontend/e2e/phase05.spec.ts",
+    "docs/api/openapi-draft.yaml",
+    "backend/platform_core/devtools/phase05_engine.py",
+    "ops/db/grants.sql",
+    "ops/db/roles_check.sh",
+    "ops/backup/drill.sh",
+    "ops/backup/drill_seed.py",
+    "ops/backup/drill_verify_phase05.py",
+    "ops/backup/rollback_rehearsal.sh",
+    "ops/systemd/aleekhan-capacity-solves.service",
+    "tools/licence_check.py",
+    "tools/licence_policy.json",
+    "tools/tests/test_licence_check.py",
+    "tools/ci_local.sh",
+    "backend/platform_core/tests/test_phase05_step7_privacy.py",
+    "backend/platform_core/tests/test_phase05_step7_pii.py",
+    "backend/platform_core/tests/test_phase05_step7_ops.py",
+    "backend/platform_core/tests/test_perf_phase05.py",
+    "docs/security/PHASE_05_SECURITY_CHECKLIST.md",
+    "docs/ops/*.md",
+    "docs/integration/README.md",
+    "CHANGELOG.md"
+  ],
+  "test_evidence": [
+    {
+      "command": "CI_APPEND=1 ALEEKHAN_ENV=test tools/ci_local.sh reports/phase-05/step-7/logs/ci security",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-7/logs/ci/11_security.log"
+    },
+    {
+      "command": "CI_APPEND=1 ALEEKHAN_ENV=test PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres ROLES_DB=aleekhan_roles_s57 DRILL_PREFIX=aleekhan_drill_s57 REHEARSAL_PREFIX=test_aleekhan_drill_s57 tools/ci_local.sh reports/phase-05/step-7/logs/ci ops (roles 234/0, drill PASS, rehearsal A-J 0 failures; first run FAILED, fixed and rerun)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-7/logs/ci/12_ops.log"
+    },
+    {
+      "command": "ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_s57_rel pytest --create-db (18 related files): 392 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-7/logs/pytest_related.log"
+    },
+    {
+      "command": "ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_s57_perf ALEEKHAN_PERF_OUT=reports/phase-05/step-7/logs/perf_phase05.json pytest --create-db -m perf test_perf_phase05.py: 3 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-7/logs/perf_phase05.log"
+    },
+    {
+      "command": "ruff check; ruff format --check; mypy (449 files); manage.py makemigrations --check --dry-run",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-7/logs/"
+    },
+    {
+      "command": "python -m unittest discover -s tools/tests: 52 OK",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-7/logs/tools_unittest.log"
+    },
+    {
+      "command": "npm run lint; npm run typecheck; vitest (175 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-7/logs/vitest.log"
+    },
+    {
+      "command": "PATH=/opt/node24/bin:$PATH PLAYWRIGHT_BROWSERS_PATH=/tmp/pwb E2E_DB=aleekhan_e2e_p57run E2E_STEP=phase-05/step-7 npm run e2e: 56 passed + backend-down 1 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-7/logs/e2e.log"
+    },
+    {
+      "command": "FIDELITY_ENFORCE=1 E2E_DB=aleekhan_e2e_p57fid FIDELITY_OUT=../reports/phase-05/step-7/fidelity npm run fidelity: 23 pages x 4 widths >= 95% (min 95.0%)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-7/fidelity/BASELINE.md"
+    }
+  ],
+  "security_evidence": [
+    "secret scan findings=0",
+    "licence check 32/30 pass/2 reviewed/0 fail",
+    "pip-audit runtime 0",
+    "npm audit 0",
+    "roles check 234/0"
+  ],
+  "evidence_paths": [
+    "reports/phase-05/step-7/logs/",
+    "reports/phase-05/step-7/fidelity/"
+  ],
+  "rollback": "no migration; revert the step commit (COMMIT SHA TBD)"
+}

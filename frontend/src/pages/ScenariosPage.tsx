@@ -162,12 +162,14 @@ function ScenarioBody({ sc, etag }: { sc: CapacityScenario; etag: number }) {
   const receiver = live.length ? decSum(live.map((t) => t.receiver_effect?.capacity_person_min_delta ?? null)) : null;
   const donor = live.length ? decSum(live.map((t) => t.donor_effect?.capacity_person_min_delta ?? null)) : null;
   const net = live.length ? decSum(live.map((t) => t.net_effect?.capacity_person_min_delta ?? null)) : null;
+  // REV-0538 (05.7): without the roster read right the API leaves per-person capacity out and says so
+  const personsHidden = (cap.data?.problems ?? []).some((p) => p.code === "PERSONS_NOT_VISIBLE");
   const persons = cap.data ? new Set(cap.data.persons.filter((p) => p.days.some((d) => d.minutes !== null && d.minutes !== "0")).map((p) => p.member_id)).size : null;
   const notComputed = live.length === 0 ? "انتقالی ثبت نشده" : "نامشخص — پس از اجرای حل‌کننده محاسبه می‌شود";
   return (
     <>
       <ul className="kpis" data-fid="kpis" aria-label="شاخص‌های سناریو">
-        <Kpi label="نیروی قابل تخصیص" value={cap.isError ? "—" : persons === null ? "…" : `${n(persons)} نفر`} note="نفر با تقویم تأییدشده در افق سناریو" testId="kpi-persons" />
+        <Kpi label="نیروی قابل تخصیص" value={cap.isError || personsHidden ? "—" : persons === null ? "…" : `${n(persons)} نفر`} note={personsHidden ? "نیاز به مجوز مشاهدهٔ نفرات" : "نفر با تقویم تأییدشده در افق سناریو"} testId="kpi-persons" />
         <Kpi label="انتقال پیشنهادی" value={transfers.data ? `${n(members)} نفر` : "…"} note={`${n(machines)} ماشین · منابع با نام (نه شمارنده)`} testId="kpi-transfer" />
         <Kpi label="افزایش خط مقصد (نفر-دقیقه)" value={faDelta(receiver) ?? "نامشخص"} note={receiver === null ? notComputed : "نفر-دقیقه ظرفیت خط مقصد (نه SWU)"} testId="kpi-receiver" />
         <Kpi label="تغییر خالص کارخانه" value={faDelta(net) ?? "نامشخص"} note={net === null ? notComputed : "نفر-دقیقه پس از کاهش ظرفیت مبدأ"} tone="good" testId="kpi-net" />

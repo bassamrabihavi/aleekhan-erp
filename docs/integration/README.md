@@ -427,9 +427,12 @@ UNIQUE); concurrent raises of the same need lose the UNIQUE race inside a savepo
 
 ### Compensation (dead letter) and the conflict queue
 - A dead-lettered event gets a `DEAD_LETTERED` GLOBAL signal (`compensate` hook, compensation record COMPLETED):
-  every freshness answer is `INPUT_UNKNOWN` until the event is replayed (`replay_dead_letter`) and processed. For an
-  event that can invalidate the committed schedule, the need `INPUT_DELIVERY_FAILED` is raised on the committed
-  version.
+  every freshness answer is `INPUT_UNKNOWN` until the event is replayed (`replay_dead_letter`) and processed, or
+  (05.7, REV-0560) the owner discards the dead letter (`discard_dead_letter`, owner only, audited with a reason):
+  the discard is the acknowledgement that the input will never arrive, so the input no longer counts as lost
+  (freshness leaves `INPUT_UNKNOWN`, `PLANNING_INPUT_LOST` clears) while the `INPUT_DELIVERY_FAILED` need stays OPEN
+  for the planner. For an event that can invalidate the committed schedule, the need `INPUT_DELIVERY_FAILED` is
+  raised on the committed version.
 - A repair need is never auto-repaired. The planner (`planning.scenario.manage`) starts a REPAIR scenario or closes
   the need with `POST /planning/repair-needs/{id}/resolve` (`outcome` RESOLVED / DISMISSED + reason, If-Match,
   Idempotency-Key); events `planning.repair_need.raised|resolved|dismissed`.

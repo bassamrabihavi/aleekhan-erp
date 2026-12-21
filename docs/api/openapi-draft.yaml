@@ -20736,7 +20736,9 @@ paths:
       summary: Available person / machine minutes per line and resource class (downtime and absence deducted)
       description: 'Requires permission `planning.capacity.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). APPROVED
         calendars only; an unknown day is null (never 0) and is reported as NO_APPROVED_CALENDAR. Line scope: a line supervisor
-        sees the lines of its org units.
+        sees the lines of its org units. Least privilege (05.7, REV-0538): `persons` (per-person daily minutes, ids only) lists
+        only the lines on which the caller also holds `resource.workforce.read`; otherwise those entries are left out and one
+        WARNING problem `PERSONS_NOT_VISIBLE` says so (line and machine totals stay).
 
         '
       x-aleekhan-permission: planning.capacity.read

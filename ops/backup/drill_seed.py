@@ -51,6 +51,18 @@ observations as the study owner (``engineering_officer``) so no user holds a mat
 rehearsal scenario H then stops BY DESIGN at 0043 (BOM / OPC / study numbers drawn from the 0043 counter
 kinds).
 
+PHASE_05 / 05.7: also a labelled PHASE_05 row set (migrations 0046-0050), through the PHASE_05 engine
+(``platform_core.devtools.phase05_engine.seed_phase05``): a released synthetic order, an approved / released
+OPC with published synthetic standards, a line with an APPROVED calendar, a roster entry with a shift
+assignment and an approved skill, a machine, a program version with a forecast line, a COMMIT_CANDIDATE run
+solved by the worker entry, approved by a second person and applied (COMMITTED schedule version, TENTATIVE
+commitments), a planned absence, a planned service downtime, and the planning input signals + one OPEN
+repair need of the 05.6 consumer (the outbox is drained). ``DRILL_SKIP_PHASE05=1`` leaves them out
+(scenarios A-H of the rollback rehearsal); ``DRILL_SKIP_PHASE05_SIGNALS=1`` does not drain the outbox (the
+0050 tables stay empty: the 0050 reverse is allowed) and ``DRILL_SKIP_PHASE05_V50_ROLES=1`` gives nobody a
+role created by matrix v5.0 (the run is approved by ``owner_admin``): the rollback rehearsal scenario J then
+reverses 0050 and 0049 and stops BY DESIGN at 0048 (PHASE_05 rows exist).
+
 Usage: python ops/backup/drill_seed.py [N]   (N = number of audit/outbox pairs and staging rows, default 200)
 """
 
@@ -132,9 +144,11 @@ def main() -> int:
     phase02 = 0 if os.environ.get("DRILL_SKIP_PHASE02", "") == "1" else seed_phase02()
     phase03 = 0 if os.environ.get("DRILL_SKIP_PHASE03", "") == "1" else seed_phase03()
     phase04 = {} if os.environ.get("DRILL_SKIP_PHASE04", "") == "1" else seed_phase04()
+    phase05 = {} if os.environ.get("DRILL_SKIP_PHASE05", "") == "1" else seed_phase05()
     print(
         f"drill_seed: seeded n={n} source={source.code} phase01_rows={phase01} phase02_rows={phase02} "
-        f"phase03_runs={phase03} phase04={json.dumps(phase04, sort_keys=True)}"
+        f"phase03_runs={phase03} phase04={json.dumps(phase04, sort_keys=True)} "
+        f"phase05={json.dumps(phase05, sort_keys=True)}"
     )
     return 0
 
@@ -375,6 +389,16 @@ def seed_phase04() -> dict[str, int]:
             column_map=os.environ.get("DRILL_SKIP_PHASE04_MAP", "") != "1",
             v40_roles=os.environ.get("DRILL_SKIP_PHASE04_V40_ROLES", "") != "1",
         )
+
+
+def seed_phase05() -> dict[str, int]:
+    """One labelled PHASE_05 row set through the engine (see the module docstring). Returns counts only."""
+    from platform_core.devtools.phase05_engine import seed_phase05 as seed
+
+    return seed(
+        signals=os.environ.get("DRILL_SKIP_PHASE05_SIGNALS", "") != "1",
+        v50_roles=os.environ.get("DRILL_SKIP_PHASE05_V50_ROLES", "") != "1",
+    )
 
 
 if __name__ == "__main__":

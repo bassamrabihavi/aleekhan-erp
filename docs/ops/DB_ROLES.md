@@ -68,6 +68,13 @@ the current role exactly as for a login of that role, so no password is ever gen
   `ck_integration_source_read_only`; even the owner cannot set the Rahkaran source to `READ_WRITE`; the PHASE_04
   runtime runs as the app role (Rahkaran item import, BOM / OPC approval, observations + a correction, a BOM dry
   run under its job run);
+- PHASE_05 (05.2 / 05.7): DELETE refused on every PHASE_05 master / revision / run / version / commitment table
+  (05.7 adds `planning_repair_need`), UPDATE and DELETE refused on the append-only ledger, violations, committed
+  instances / allocations and (05.7, a 05.6 gap) `planning_input_signal`; the app role cannot add a v5.0 grant to an
+  ACTIVE role, disable / drop the 0047 / 0050 guard triggers, truncate signals, drop the committed-allocation
+  exclusion or replace the guard functions; the PHASE_05 runtime runs as the app role
+  (`devtools.phase05_engine.seed_phase05`: roster, solver run, approval, apply, absence, downtime, input consumer;
+  `run_capacity_solves`, `run_capacity_solves --status`, `job_status`);
 - the audit triggers are still enabled and the audit rows written by the app are intact.
 
 It always drops the database and the roles (trap). Result: `roles_check.json` + the log.

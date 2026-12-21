@@ -927,3 +927,22 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   (PLAN-01, no double count); apply of a scoped committable run refused `APPLY_SCOPE_INCOMPLETE` while an order
   line outside the scope holds a current commitment; a cancel between the job start and QUEUED -> RUNNING now
   closes the `capacity_solve` job; refusal golden 40 reasons. No migration.
+
+### 05.7 Security & Ops (commit SHAs added by the orchestrator)
+- Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (no private source read; every value SYNTHETIC). No migration.
+- Fixed: REV-0560 (an owner's audited discard of a dead-lettered planning input closes the lost input: freshness
+  leaves `INPUT_UNKNOWN`, `PLANNING_INPUT_LOST` clears, the `INPUT_DELIVERY_FAILED` need stays OPEN), REV-0561
+  (`capacity_solve_health` passes `using` to the lost-input count), REV-0538 (least privilege: per-person capacity
+  only for the lines on which the caller holds `resource.workforce.read`; otherwise a WARNING
+  `PERSONS_NOT_VISIBLE`; scenario page shows "—" with the reason; OpenAPI description only, still 0.15.0-draft);
+  05.6 gap: `planning_input_signal` UPDATE / DELETE and `planning_repair_need` DELETE revoked from the app role.
+- Added: `docs/security/PHASE_05_SECURITY_CHECKLIST.md` (threat table: solver DoS, scenario spam, MFA / SoD on
+  approval and apply, admin rights, line scope, roster minimisation, capacity exposure, input consumer, committed
+  schedule; signature rows blank); tests `test_phase05_step7_privacy.py`, `test_phase05_step7_pii.py`,
+  `test_phase05_step7_ops.py`, `test_perf_phase05.py` (marker `perf`); licence check `tools/licence_check.py` +
+  `tools/licence_policy.json` + unit tests (security stage); `devtools/phase05_engine.py` (`seed_phase05`, used by
+  the drill, the rehearsal and the roles check); drill PHASE_05 seed + `ops/backup/drill_verify_phase05.py`;
+  rollback rehearsal scenarios I / J (0046-0050); roles check: 0049 / 0050 objects and the PHASE_05 runtime as the
+  app role; systemd worker limits `MemoryMax` / `CPUQuota` / `TasksMax` (TECHNICAL DEFAULT); e2e viewer KPI check.
+- Docs: JOB_MONITORING "05.7 additions", BACKUP_RESTORE section 10, ROLLBACK section 3e, DB_ROLES, CI,
+  integration README section 13 (discard path).

@@ -109,6 +109,22 @@ the PHASE_04 invariants pass with the sources enabled again. Pytest twins: `test
 `test_reverse_is_refused_while_phase04_rows_exist_and_the_database_stays_at_the_head`,
 `test_0042_reverse_is_refused_while_a_user_holds_a_v40_role`).
 
+## 3e. PHASE_05 migrations 0046-0050 (05.7 rehearsal)
+
+| Migration | Reverse | Data note |
+|---|---|---|
+| 0050 integration (planning input signals, repair needs) | yes while both tables are empty; **refused while a signal or a need exists** (`PHASE05_INTEGRATION_ROLLBACK_REFUSED`) | staging evidence and the planner's queue are never dropped silently |
+| 0049 matrix v5.0 (DEC-084 PROVISIONAL) | **refused while a user holds `planning_manager`, `maintenance_officer` or `line_supervisor`** (`PHASE05_MATRIX_ROLLBACK_REFUSED`) | otherwise grants, the three roles and the 29 permissions are removed, re-used roles go back to their previous version, the 0042 guard bodies are restored byte-identically |
+| 0046-0048 PHASE_05 tables, guards, seed catalogue | **the 0048 reverse is refused while any PHASE_05 row or `capacity_solve` job run exists** (`PHASE05_ROLLBACK_REFUSED` + table names) | on a running system = restore from backup (section 3 step 4) |
+
+Rehearsal: `ops/backup/rollback_rehearsal.sh` scenarios I and J (PHASE_05 data from `drill_seed.py`). I (full
+PHASE_05 set with signals and an OPEN repair need): `migrate platform_core 0045` is refused at the first step
+(`PHASE05_INTEGRATION_ROLLBACK_REFUSED`), the five PHASE_05 migrations stay applied, the schema equals a fresh head,
+every row is kept, forward is clean and `ops/backup/drill_verify_phase05.py` passes. J (no signals, no v5.0 role
+holder): `migrate platform_core 0045` reverses 0050 and 0049 (matrix v5.0 permissions and roles gone, rows kept)
+and stops at 0048 (`PHASE05_ROLLBACK_REFUSED`); the schema equals a fresh 0048; forward to head has an empty schema
+diff and the PHASE_05 invariants pass with matrix v5.0 again. Pytest twins: `test_phase05_migrations.py`.
+
 ## 4. Frontend rollback
 
 The UI is a static bundle served by the reverse proxy: redeploy the previous `frontend/dist` (its file hashes

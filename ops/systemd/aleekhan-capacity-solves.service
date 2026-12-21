@@ -16,6 +16,12 @@ Environment=ALEEKHAN_APP_DIR=/opt/aleekhan
 ExecStart=/opt/aleekhan/ops/jobs/run_capacity_solves.sh
 # a CP-SAT search is bounded by the run's time limit (max_time_limit_seconds) x WorkerPolicy.batch_size
 TimeoutStartSec=45min
+# 05.7 solver DoS bound (TECHNICAL DEFAULT, IT confirms on staging): one CP-SAT search worker per run, so the
+# pass never needs more than a fraction of the host; a runaway model is killed by the kernel (the run stays
+# RUNNING and is failed RUN_STALE after the lease by the next pass) instead of starving the web workers
+MemoryMax=4G
+CPUQuota=200%
+TasksMax=64
 Nice=5
 NoNewPrivileges=yes
 PrivateTmp=yes

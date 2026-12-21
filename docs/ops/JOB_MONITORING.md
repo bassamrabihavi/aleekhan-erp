@@ -250,3 +250,27 @@ Operator rule (unchanged): console imports run under the operator's own server a
 Evidence: `backend/platform_core/tests/test_phase05_integration.py` (job_status block, script `--status`, flock skip,
 real pass, bad argument).
 
+
+## 05.7 additions (lost planning input discarded, monitoring alias, solver DoS bounds)
+
+- **Discard path of `PLANNING_INPUT_LOST` (REV-0560).** Two ways close a lost planning input:
+  1. *replay* (IT or owner, `manage.py outbox_dead_letter replay ...`): the event is delivered, the signal becomes
+     PROCESSED, freshness leaves `INPUT_UNKNOWN`;
+  2. *discard* (owner only, `manage.py outbox_dead_letter discard ... --reason ...`; audited `platform.outbox.discard`
+     with the reason): the owner states the event will never be delivered. The lost input is then **acknowledged**:
+     it no longer counts in `planning_inputs_lost`, freshness leaves `INPUT_UNKNOWN` and `PLANNING_INPUT_LOST`
+     clears. The business consequence stays with the planner: the `INPUT_DELIVERY_FAILED` repair need raised by the
+     compensation stays OPEN (freshness `REPAIR_NEEDED`, page 31) until it is resolved (for example by a REPAIR
+     scenario) or dismissed with a reason; the DEAD_LETTERED signal row stays (append-only evidence).
+  Before discarding, check with the planner which order / serial / standard the event was about (`outbox_status`
+  lists families only; the event id is in the dead-letter list of the console).
+- **`capacity_solve_health(using=...)` (REV-0561)**: every count of the block, including the lost inputs, is read
+  from the same database alias (`job_status --database`).
+- **Solver DoS bounds** (TECHNICAL DEFAULTS, IT confirms on staging): horizon <= 92 days, time limit 1..300 s
+  (default 30 s), one active run per scenario, per-principal rate limit on `startScenarioRun`, worker batch 5 per
+  pass; the systemd template of the worker sets `MemoryMax=4G`, `CPUQuota=200%`, `TasksMax=64` - a pass killed by
+  a limit leaves its run RUNNING; the next pass fails it `RUN_STALE` after the lease (`CAPACITY_SOLVE_STALE` meanwhile).
+  A persistent `CAPACITY_SOLVE_BACKLOG` with many runs of one user: talk to the planning manager (the queue is
+  audited per user); a per-user queue cap is a proposal in docs/security/PHASE_05_SECURITY_CHECKLIST.md section 0.
+
+Evidence: `backend/platform_core/tests/test_phase05_step7_ops.py`.

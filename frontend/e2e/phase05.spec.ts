@@ -351,6 +351,10 @@ test("denied roles: viewer and line supervisor see disabled actions or the hones
   await go(v, "/planning/schedule", "schedule-gantt");
   await expect(v.getByTestId("repair-open")).toBeDisabled();
   await expect(v.getByTestId("ft-new")).toHaveCount(0);
+  // REV-0538 (05.7): the viewer holds capacity read but not roster read - no per-person capacity, stated honestly
+  await go(v, `/planning/scenarios/${seed.world.what_if_scenario_id}`, "scenario-transfer");
+  await expect(v.getByTestId("kpi-persons")).toContainText("نیاز به مجوز مشاهدهٔ نفرات");
+  await expect(v.getByTestId("kpi-persons")).toContainText("—");
 
   const cm = await who("cm", browser);
   await go(cm.page, "/planning/scenarios", "state-forbidden");

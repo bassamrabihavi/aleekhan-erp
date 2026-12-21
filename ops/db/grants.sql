@@ -108,6 +108,11 @@ REVOKE DELETE ON resource_line, resource_calendar, resource_calendar_revision, w
 -- allocations (a new schedule version supersedes, never edits)
 REVOKE UPDATE, DELETE ON planning_forecast_consumption, planning_constraint_violation,
     planning_operation_instance, planning_committed_allocation FROM :"app";
+-- PHASE_05 / 05.6 (migration 0050, checked in 05.7): the planning input signals are append-only staging (one
+-- row per delivered / dead-lettered upstream event) and a repair need is never hard-deleted (OPEN ->
+-- RESOLVED | DISMISSED is final; touch / terminal / immutable / lifecycle triggers)
+REVOKE UPDATE, DELETE ON planning_input_signal FROM :"app";
+REVOKE DELETE ON planning_repair_need FROM :"app";
 
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";

@@ -473,7 +473,7 @@ def capacity_solve_health(*, using: str = "default", now: datetime | None = None
         last_succeeded_at=runs.filter(state=RunState.SUCCEEDED).aggregate(t=Max("finished_at"))["t"],
         lease_seconds=int(WORKER_POLICY.lease.total_seconds()),
         backlog_warn_seconds=int(CAPACITY_QUEUE_BACKLOG_WARN.total_seconds()),
-        planning_inputs_lost=_lost_inputs(),
+        planning_inputs_lost=_lost_inputs(using),  # REV-0561: same database as the other counts
         open_repair_needs=PlanningRepairNeed.objects.using(using)
         .filter(status=RepairNeedStatus.OPEN)
         .count(),
@@ -484,7 +484,8 @@ def capacity_solve_verdict(h: CapacitySolveHealth) -> list[str]:
     """Reasons ``CAPACITY_SOLVE_STALE`` (a run RUNNING longer than the worker lease: the worker died; the
     next pass fails it ``RUN_STALE``), ``CAPACITY_SOLVE_BACKLOG`` (the oldest QUEUED run waits longer than
     :data:`CAPACITY_QUEUE_BACKLOG_WARN`: the timer is not running) and ``PLANNING_INPUT_LOST`` (an upstream
-    input of planning was dead-lettered and not replayed: freshness is INPUT_UNKNOWN); all ``warn``. Open
+    input of planning was dead-lettered and neither replayed nor discarded by the owner: freshness is
+    INPUT_UNKNOWN; REV-0560); all ``warn``. Open
     repair needs are a planner's queue (page 31), not an ops alarm: counted only."""
     reasons: list[str] = []
     if h.stale_running:

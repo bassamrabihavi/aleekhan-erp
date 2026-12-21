@@ -1,0 +1,37 @@
+{
+  "_comment": "Licence policy of the shipped dependencies (PHASE_05 / 05.7). Standard library check: tools/licence_check.py. Permissive licences pass; anything else must be listed under 'reviewed' with the reason and the step that recorded it, or the check FAILS. A 'reviewed' entry is a recorded technical assessment for the security checklist, not an employer decision: the auditor confirms or rejects it at the Gate (docs/security/PHASE_05_SECURITY_CHECKLIST.md section 6).",
+  "allowed": [
+    "MIT",
+    "BSD",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "0BSD",
+    "Apache-2.0",
+    "ISC",
+    "PSF-2.0",
+    "Zlib",
+    "CC0-1.0",
+    "OFL-1.1"
+  ],
+  "reviewed": {
+    "pypi:psycopg": {
+      "licence": "LGPL-3.0-only",
+      "reason": "PostgreSQL driver (ADR-001), used unmodified as an imported library; the platform is not distributed to third parties and the driver source is not changed. LGPL obligations (keep the licence notice, allow relinking) are met by installing the unmodified upstream wheel.",
+      "recorded_in": "05.7"
+    },
+    "pypi:psycopg-binary": {
+      "licence": "LGPL-3.0-only",
+      "reason": "Binary build of the same driver (bundled libpq); same assessment as psycopg.",
+      "recorded_in": "05.7"
+    }
+  },
+  "aliases": {
+    "Apache 2.0": "Apache-2.0",
+    "Apache Software License": "Apache-2.0",
+    "3-Clause BSD License": "BSD-3-Clause",
+    "BSD License": "BSD",
+    "MIT License": "MIT",
+    "OFL": "OFL-1.1",
+    "SIL Open Font License 1.1": "OFL-1.1"
+  }
+}
