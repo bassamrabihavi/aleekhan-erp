@@ -6,7 +6,7 @@ PHASE: PHASE_05
 STEP: 05.8
 COMMIT SHA: TBD (report / docs commit by the orchestrator on top of 7d87c8a; no code)
 BRANCH/PR: claude/project-thread-gezt1z
-STATUS: COMPLETE (documents). Full CI on one commit: CI: see step-8 logs (pending). Gate preconditions open: GATE_PACKET_FA.md §4
+STATUS: COMPLETE (documents). Full CI on one commit: CI 13/13 PASS on 7a6348b (unit 3060 passed / 8 skipped with reason / 0 failed; frontend 175; e2e 56+1; logs/ci_7a6348b/summary.md). Gate preconditions open: GATE_PACKET_FA.md §4
 TIME OF REPORT (UTC): 2026-12-21
 IMPLEMENTER: Claude Code (aleekhan-implementer; documents only); verification by the orchestrator; machine cloud-vm (ALEEKHAN_PRIVATE_DIR not set)
 SOURCE BASELINE: handoff v1.0; 05.7 PASS (62fdf31, review in 7d87c8a); DECISION_LOG 2026-12-21 (REV-0538 / REV-0560 entry)
@@ -46,9 +46,9 @@ Not applicable (no code). The phase-level integrity evidence is in `PHASE_REPORT
 ## 5. Test evidence
 | Check | Result | Log |
 |---|---|---|
-| Full CI on one commit (DEC-083), `tools/ci_local.sh` on `7d87c8a` | **CI: see step-8 logs (pending)** (run by the orchestrator in a separate worktree) | `logs/ci_7d87c8a/` (pending) |
+| Full CI on one commit (DEC-083), `tools/ci_local.sh` on `7a6348b` | **CI 13/13 PASS on 7a6348b (unit 3060 passed / 8 skipped with reason / 0 failed; frontend 175; e2e 56+1; logs/ci_7a6348b/summary.md)** (run by the orchestrator in a separate worktree) | `logs/ci_7a6348b/summary.md` |
 | OpenAPI PHASE_05 operation count (read-only) | 0.15.0-draft; 103 PHASE_05 operations on 80 paths; 101 routed; 2 PLANNED | `logs/openapi_phase05_count.log` |
-| Phase diff / code diff after 05.7 | 123 files +46684 / −755; 62fdf31..7d87c8a empty for backend / frontend / ops / tools / docs | `logs/phase_diff.log` |
+| Phase diff / code diff after 05.7 | 123 files +46684 / −755 (to 7d87c8a); 62fdf31..7a6348b: 3 test files, 3 e2e seed helpers, 1 ERD row, no application code | `logs/phase_diff.log`, `logs/code_diff_62fdf31_7a6348b.log` |
 | TRACE_MAP path and `file::test` check (script outside the repo) | see log | `logs/trace_map_path_check.log` |
 | `PHASE_REPORT.json` and this `REPORT.json` against `handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json` | see log | `logs/report_schema_check.log` |
 
@@ -72,11 +72,11 @@ confirmation of the worker schedule, resource limits and perf budgets.
 3. The `BASELINE.md` headings of `step-5/6/7/fidelity/` still say "PHASE_02/03/04 pages" although they measure 23
    pages including PHASE_05.
 4. The 05.5 / 05.6 / 05.7 fidelity runs and the 05.7 CI security / ops stages were measured on the parent commit plus
-   the uncommitted step work (`2d6f304`, `bd319e9`, `1223b9b`; modified files listed in each file). The full CI
-   closes this.
+   the uncommitted step work (`2d6f304`, `bd319e9`, `1223b9b`; modified files listed in each file). Closed: the full CI
+   ran on the committed 7a6348b with 0 modified tracked files (`logs/ci_7a6348b/summary.md`).
 5. The headers of `step-2/3/4/5/7/REPORT.md` still say "pending orchestrator verification and review".
 6. `control/decisions/DECISION_LOG.md` records REV-0538 / REV-0560 (2026-12-21) but `DECISION_LOG.csv` has no row
-   for them (the 05.7 review REV-0562 asked for both files); `docs/security/PHASE_05_SECURITY_CHECKLIST.md` §7 still
+   for them (the 05.7 review REV-0562 asked for both files) — closed in 2ef6b63 (CSV rows added); `docs/security/PHASE_05_SECURITY_CHECKLIST.md` §7 still
    says "without a new decision".
 7. `CHANGELOG.md` had no 05.4 / 05.5 / 05.6 entries and `docs/db/ERD.md` §10 covered 0046–0049 only (both fixed in
    this step).

@@ -12,14 +12,15 @@
     "reports/phase-05/PHASE_REPORT.md, PHASE_REPORT.json, TRACE_MAP.md, GATE_PACKET_FA.md, UAT_HOWTO_FA.md",
     "reports/phase-05/step-8/REPORT.md, REPORT.json, logs/ (openapi_phase05_count.log, phase_diff.log, trace_map_path_check.log, report_schema_check.log)",
     "CHANGELOG.md PHASE_05 section (05.4, 05.5, 05.6, 05.8 entries)",
-    "docs/db/ERD.md section 10 title range 0046-0050, 10.1 row 0050_phase05_integration"
+    "docs/db/ERD.md section 10 title range 0046-0050, 10.1 row 0050_phase05_integration",
+    "Full CI fixes: 6752075 (3 stale test expectations), 7a6348b (E2E seed MFA retry across TOTP step boundary); CI logs reports/phase-05/step-8/logs/ci_7a6348b/"
   ],
   "migrations": [],
   "test_evidence": [
     {
-      "command": "full tools/ci_local.sh 13 stages on 7d87c8a (DEC-083): CI: see step-8 logs (pending)",
-      "outcome": "SKIPPED",
-      "log_path": "reports/phase-05/step-8/logs/"
+      "command": "full tools/ci_local.sh 13 stages on 7a6348b (DEC-083): CI 13/13 PASS on 7a6348b (unit 3060 passed / 8 skipped with reason / 0 failed; frontend 175; e2e 56+1; logs/ci_7a6348b/summary.md)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-8/logs/ci_7a6348b/summary.md"
     },
     {
       "command": "read-only OpenAPI count: 0.15.0-draft, 103 PHASE_05 operations on 80 paths, 101 routed, 2 PLANNED",
@@ -27,9 +28,9 @@
       "log_path": "reports/phase-05/step-8/logs/openapi_phase05_count.log"
     },
     {
-      "command": "git diff 62fdf31..7d87c8a for backend/frontend/ops/tools/docs is empty (Gate candidate code = 05.7 code)",
+      "command": "git diff 62fdf31..7a6348b for backend/frontend/ops/tools/docs: only 3 test files, 3 e2e seed helpers and 1 ERD row (no application code)",
       "outcome": "PASS",
-      "log_path": "reports/phase-05/step-8/logs/phase_diff.log"
+      "log_path": "reports/phase-05/step-8/logs/code_diff_62fdf31_7a6348b.log"
     },
     {
       "command": "TRACE_MAP backticked paths, file::test names, E2E and vitest titles resolved by a script outside the repo",
@@ -52,7 +53,6 @@
     "Pending employer answers: calendar/shift values (asked 2026-12-21), DEC-088 values, DEC-014 values, DEC-011 method-sheet date, mockup sign-off pages 3/30/31/32/51"
   ],
   "risks": [
-    "Full CI on one commit pending",
     "No FIRM commitment possible until DEC-013 values + DEC-088 values + published standards (DEC-011)",
     "Inconsistencies between step reports listed in REPORT.md section 7 (REPORT.json shas of 05.2/05.3, duplicate REV-0562/0563 ids, stale BASELINE headings, DECISION_LOG.csv without REV-0538/0560, TC10/TC11 without dedicated backend assertion)"
   ],

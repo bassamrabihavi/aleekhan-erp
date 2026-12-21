@@ -1,0 +1,148 @@
+diff --git a/backend/platform_core/tests/test_phase02_step7_privacy.py b/backend/platform_core/tests/test_phase02_step7_privacy.py
+index 45d65e2..33d7244 100644
+--- a/backend/platform_core/tests/test_phase02_step7_privacy.py
++++ b/backend/platform_core/tests/test_phase02_step7_privacy.py
+@@ -131,7 +131,8 @@ def test_migrated_grants_equal_the_seed_constants() -> None:
+     assert {r: frozenset(a) for r, a in v31_db.items()} == dict.fromkeys(v31.ROLES, v31_in_scope)
+     v30_roles = set(import_module("platform_core.migrations.0033_dec062_matrix_v30").ROLES)
+     v40_roles = set(import_module("platform_core.migrations.0042_dec074_matrix_v40").ROLES)
+-    assert set(Role.objects.values_list("code", flat=True)) == set(ROLES) | v30_roles | v40_roles
++    v50_roles = set(import_module("platform_core.migrations.0049_dec084_matrix_v50").ROLES)
++    assert set(Role.objects.values_list("code", flat=True)) == set(ROLES) | v30_roles | v40_roles | v50_roles
+     flagged = set(
+         Permission.objects.filter(action__regex=SCOPE_ACTION.pattern, mfa_step_up=True)
+         .exclude(decision_id="DEC-062")
+diff --git a/backend/platform_core/tests/test_phase03_step7_privacy.py b/backend/platform_core/tests/test_phase03_step7_privacy.py
+index 593cb5f..caa6435 100644
+--- a/backend/platform_core/tests/test_phase03_step7_privacy.py
++++ b/backend/platform_core/tests/test_phase03_step7_privacy.py
+@@ -77,6 +77,10 @@ def expected_matrix_versions() -> dict[str, str]:
+     # 0042 (04.3, DEC-074 (a) APPROVED) moved the PHASE_04 re-used roles on to 4.0 and added two roles
+     out.update(dict.fromkeys(_V40.PREVIOUS_VERSIONS, _V40.MATRIX_VERSION))
+     out.update(dict.fromkeys(_V40.ROLES, _V40.MATRIX_VERSION))
++    # 0049 (05.2, DEC-084 (a) PROVISIONAL) moved the PHASE_05 re-used roles on to 5.0 (its new roles are not
++    # PHASE_03 / 04 roles and are checked by the PHASE_05 schema tests)
++    v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
++    out.update(dict.fromkeys(v50.PREVIOUS_VERSIONS, v50.MATRIX_VERSION))
+     return out
+ 
+ 
+@@ -124,7 +128,9 @@ def test_migrated_grants_equal_the_seed_constants() -> None:
+         db[role].add(action)
+     assert {r: frozenset(a) for r, a in db.items()} == MATRIX
+     # the two PHASE_04 roles of 0042 hold no PHASE_03 permission (checked by the matrix above)
+-    assert set(Role.objects.values_list("code", flat=True)) == set(ROLES) | set(_V40.ROLES)
++    # the three PHASE_05 roles of 0049 (matrix v5.0, DEC-084) exist too
++    v50_roles = set(import_module("platform_core.migrations.0049_dec084_matrix_v50").ROLES)
++    assert set(Role.objects.values_list("code", flat=True)) == set(ROLES) | set(_V40.ROLES) | v50_roles
+     assert not RolePermission.objects.filter(
+         role__code__in=list(_V40.ROLES), permission__action__in=PHASE03_ACTIONS
+     ).exists()
+diff --git a/backend/platform_core/tests/test_schema.py b/backend/platform_core/tests/test_schema.py
+index 5e4e380..dd48444 100644
+--- a/backend/platform_core/tests/test_schema.py
++++ b/backend/platform_core/tests/test_schema.py
+@@ -115,6 +115,8 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
+     phase04_integration = (import_module("platform_core.migrations.0045_phase04_integration").TABLE,)
+     # PHASE_05 / 05.2 (migration 0046): planning_* / resource_* / workforce_* / maintenance_*
+     phase05 = import_module("platform_core.migrations.0047_phase05_db_guards").PHASE05_TABLES
++    # PHASE_05 / 05.6 (migration 0050): planning input signals + repair needs
++    phase05_integration = import_module("platform_core.migrations.0050_phase05_integration").TABLES
+     with connection.cursor() as cur:
+         cur.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+         tables = {r[0] for r in cur.fetchall()}
+@@ -127,6 +129,7 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
+         *phase04,
+         *phase04_integration,
+         *phase05,
++        *phase05_integration,
+         "platform_number_counter",
+         "django_migrations",
+     }
+diff --git a/docs/db/ERD.md b/docs/db/ERD.md
+index 275ef9d..f662d39 100644
+--- a/docs/db/ERD.md
++++ b/docs/db/ERD.md
+@@ -632,7 +632,7 @@ guards not disableable by the app role). Audit + outbox rows are written by the
+ - Application rules of 04.3: whole-graph validation on submit / approve, reachability, WAIT without persons, BOM
+   aggregate, code / name conflict, `resolveTimeStandard`, number formats (`BM-` / `OPC-` / `TS-` / standard numbers).
+ 
+-## 10. PHASE_05 tables (migrations 0046-0049, step 05.2)
++## 10. PHASE_05 tables (migrations 0046-0050, steps 05.2 and 05.6)
+ 
+ Status: built in 05.2 (2026-12-19, `cloud-vm`, no `ALEEKHAN_PRIVATE_DIR`) from the 05.1 logical model
+ (`docs/discovery/DATA_TABLE.md` "PHASE_05 / 05.1 additions", INV-05-01 … INV-05-20; machines `STATE_TRANSITIONS.md`
+@@ -682,6 +682,7 @@ planning_demand_v (view): CONFIRMED lines of orders RELEASED_TO_PLAN + package s
+ | `0047_phase05_db_guards` | `phase05_*` trigger functions (fixed `search_path`), generic triggers (touch / bump, no-delete, append-only, terminal, immutable columns, lifecycle edges via `phase03_state_guard`, frozen content, draft-only children via `phase04_child_of_draft`, open-only transfer children via `phase05_child_of_open`), six btree_gist exclusion constraints, the `planning_demand_v` view, `fk_` / `uq_` / `ix_` renaming (0040 helpers) | triggers, view, exclusions and `phase05_*` functions dropped, names restored |
+ | `0048_phase05_seed_catalogue` | job type `capacity_solve` (cancellable, DEC-088) — the only seeded row | **refused** (`PHASE05_ROLLBACK_REFUSED`) while any PHASE_05 row or `capacity_solve` job run exists |
+ | `0049_dec084_matrix_v50` | permission matrix v5.0 (DEC-084 PROVISIONAL): 29 PHASE_05 permissions, BUSINESS roles `planning_manager` / `maintenance_officer` / `line_supervisor` (no user, DEC-003), §13 grants, re-used roles -> 5.0; owner exception of `ck_role_technical_no_business_approval` widened from 19 to 26 pairs | **refused** (`PHASE05_MATRIX_ROLLBACK_REFUSED`) while a user holds a v5.0 role; otherwise grants / roles / permissions removed, versions and the 0042 guard bodies restored |
++| `0050_phase05_integration` (05.6, added to this table in 05.8) | `planning_input_signal` (append-only staging of upstream events, UNIQUE (source event, delivery)) and `planning_repair_need` (conflict queue: one OPEN need per version, reason and serial, partial UNIQUE NULLS NOT DISTINCT; CHECKs for closed / decided / dismissed / superseded); FKs PROTECT; triggers: append-only on signals, touch / no-delete / terminal / immutable / lifecycle on needs | **refused** (`PHASE05_INTEGRATION_ROLLBACK_REFUSED`) while a signal or a need exists; otherwise both tables dropped |
+ 
+ Rollback (operator): `python manage.py migrate platform_core 0045_phase04_integration` on an environment without
+ PHASE_05 data. Proven by `platform_core/tests/test_phase05_migrations.py` and `backend/scripts/db_roundtrip.sh`
+diff --git a/frontend/e2e/phase02-helpers.ts b/frontend/e2e/phase02-helpers.ts
+index 518714a..a7a4944 100644
+--- a/frontend/e2e/phase02-helpers.ts
++++ b/frontend/e2e/phase02-helpers.ts
+@@ -45,7 +45,16 @@ for key, role in ROLES.items():
+     start = mfa.start_enrolment(c)
+     b32 = parse_qs(urlparse(start.provisioning_uri).query)["secret"][0]
+     secret = base64.b32decode(b32 + "=" * (-len(b32) % 8))
+-    mfa.confirm_enrolment(c, totp.totp(secret, time.time() - 30))
++    # previous time step (the current one stays free for the UI login: replay guard). A step boundary crossed
++    # between computing and checking the code is refused once -> recompute and retry (same as phase05-helpers)
++    for attempt in range(3):
++        try:
++            mfa.confirm_enrolment(c, totp.totp(secret, time.time() - 30))
++            break
++        except Exception:
++            if attempt == 2:
++                raise
++            time.sleep(1)
+     out[key] = {"username": u.username, "secret": b32, "user_id": str(u.pk)}
+ 
+ # the Planning "Sorce" import (server side): two synthetic product types with one category each
+diff --git a/frontend/e2e/phase03-helpers.ts b/frontend/e2e/phase03-helpers.ts
+index 7a3c557..8ae48ab 100644
+--- a/frontend/e2e/phase03-helpers.ts
++++ b/frontend/e2e/phase03-helpers.ts
+@@ -88,7 +88,16 @@ for key, role in ROLES.items():
+     start = mfa.start_enrolment(c)
+     b32 = parse_qs(urlparse(start.provisioning_uri).query)["secret"][0]
+     secret = base64.b32decode(b32 + "=" * (-len(b32) % 8))
+-    mfa.confirm_enrolment(c, totp.totp(secret, time.time() - 30))
++    # previous time step (the current one stays free for the UI login: replay guard). A step boundary crossed
++    # between computing and checking the code is refused once -> recompute and retry (same as phase05-helpers)
++    for attempt in range(3):
++        try:
++            mfa.confirm_enrolment(c, totp.totp(secret, time.time() - 30))
++            break
++        except Exception:
++            if attempt == 2:
++                raise
++            time.sleep(1)
+     people[key] = {"username": u.username, "secret": b32, "user_id": str(u.pk)}
+     users[key] = u
+ eng, enga, enga2 = (caller(users[k]) for k in ("eng", "enga", "enga2"))
+diff --git a/frontend/e2e/phase04-helpers.ts b/frontend/e2e/phase04-helpers.ts
+index 811fbf9..f62b543 100644
+--- a/frontend/e2e/phase04-helpers.ts
++++ b/frontend/e2e/phase04-helpers.ts
+@@ -85,7 +85,16 @@ for key, role in ROLES.items():
+     start = mfa.start_enrolment(c)
+     b32 = parse_qs(urlparse(start.provisioning_uri).query)["secret"][0]
+     secret = base64.b32decode(b32 + "=" * (-len(b32) % 8))
+-    mfa.confirm_enrolment(c, totp.totp(secret, time.time() - 30))
++    # previous time step (the current one stays free for the UI login: replay guard). A step boundary crossed
++    # between computing and checking the code is refused once -> recompute and retry (same as phase05-helpers)
++    for attempt in range(3):
++        try:
++            mfa.confirm_enrolment(c, totp.totp(secret, time.time() - 30))
++            break
++        except Exception:
++            if attempt == 2:
++                raise
++            time.sleep(1)
+     people[key] = {"username": u.username, "secret": b32, "user_id": str(u.pk)}
+     users[key] = u
+ eng, enga2 = caller(users["eng"]), caller(users["enga2"])

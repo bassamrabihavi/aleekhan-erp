@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_05",
   "step": "05.8",
-  "commit_sha": "7d87c8a",
+  "commit_sha": "7a6348b",
   "status": "COMPLETE",
   "scope": [
     "PHASE_05 Planning & Finite Capacity, steps 05.1-05.8",
@@ -126,9 +126,9 @@
       "outcome": "SKIPPED"
     },
     {
-      "command": "full tools/ci_local.sh 13 stages on 7d87c8a (DEC-083): CI: see step-8 logs (pending)",
-      "outcome": "SKIPPED",
-      "log_path": "reports/phase-05/step-8/logs/"
+      "command": "full tools/ci_local.sh 13 stages on 7a6348b (DEC-083): CI 13/13 PASS on 7a6348b (unit 3060 passed / 8 skipped with reason / 0 failed; frontend 175; e2e 56+1; logs/ci_7a6348b/summary.md)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-05/step-8/logs/ci_7a6348b/summary.md"
     }
   ],
   "security_evidence": [
@@ -148,7 +148,7 @@
   ],
   "risks": [
     "No FIRM commitment possible on real data until DEC-013 calendar values, DEC-088 rule values and PUBLISHED time standards (DEC-011 method sheet) exist; positive FIRM path proven only at DB-guard level on synthetic data",
-    "Full CI on one commit pending (DEC-083); 05.5-05.7 fidelity and 05.7 CI stages measured on parent commit + uncommitted step work",
+    "Full CI 13/13 PASS on 7a6348b; earlier 05.5-05.7 fidelity/CI stages measured on parent + uncommitted work, now superseded by the full CI on the committed tree",
     "SHORT_DAY hours unspecified (day excluded); Celery not wired; systemd units are templates; no UI for repair needs / freshness; page 33 C-184 capacity section not built; AT_RISK not computed; tool/rack capacity not modelled",
     "TC10 (expired / LEARNER skill) and TC11 (minutes removed by a downtime) have no dedicated backend assertion",
     "REV-0553 Gregorian datetime-local inputs; REV-0526 no more in-place migration edits once applied to a shared DB",

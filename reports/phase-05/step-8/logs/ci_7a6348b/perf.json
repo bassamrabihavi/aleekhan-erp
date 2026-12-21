@@ -1,0 +1,32 @@
+{
+  "iterations": 200,
+  "warmup": 10,
+  "p95_budget_ms": 250.0,
+  "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process test client, not an SLA)",
+  "results": {
+    "health_live": {
+      "n": 200.0,
+      "p50_ms": 0.344,
+      "p95_ms": 0.506,
+      "max_ms": 1.053
+    },
+    "health_ready": {
+      "n": 200.0,
+      "p50_ms": 0.95,
+      "p95_ms": 1.385,
+      "max_ms": 1.792
+    },
+    "version": {
+      "n": 200.0,
+      "p50_ms": 0.827,
+      "p95_ms": 1.105,
+      "max_ms": 1.465
+    },
+    "integration_freshness_page25": {
+      "n": 200.0,
+      "p50_ms": 5.005,
+      "p95_ms": 5.384,
+      "max_ms": 6.933
+    }
+  }
+}

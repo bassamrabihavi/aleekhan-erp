@@ -3,7 +3,7 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_05 (تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی)
-COMMIT SHA: 7d87c8aa800e461e376d07a45651b6ec32741382 (Gate candidate code: the 05.7 code commit 62fdf31 plus reports / control only; `git diff --stat 62fdf31 7d87c8a -- backend frontend ops tools docs` is empty, `step-8/logs/phase_diff.log`). The 05.8 report / docs commit adds only reports, CHANGELOG and one ERD row.
+COMMIT SHA: 7a6348b11862e76a49f441e9a524e33b8d2449a5 (Gate candidate commit 7a6348b: the 05.7 code commit 62fdf31 plus reports / control and two test-only fixes found by the full CI (6752075: three stale test expectations for the v5.0 roles/versions of 0049 and the 0050 tables; 7a6348b: E2E seed helpers retry the MFA enrolment confirm across a TOTP step boundary). No application code changed after 62fdf31: `git diff --stat 62fdf31 7a6348b -- backend frontend ops tools docs` = 3 test files, 3 e2e helpers, 1 ERD row (`step-8/logs/code_diff_62fdf31_7a6348b.log`)). The 05.8 report / docs commit adds only reports, CHANGELOG and one ERD row.
 BRANCH/PR: claude/project-thread-gezt1z
 STATUS: COMPLETE — GATE PENDING (employer) after the 05.8 review; Gate preconditions open (section 7)
 TIME OF REPORT (UTC): 2026-12-21
@@ -28,7 +28,7 @@ PHASE_04 (released BOM / OPC, time standards):
 Acceptance: PLAN-01, PLAN-02, PLAN-03 DONE; PLAN-04 PARTIAL (audit yes; "no starvation" not testable while FastTrack
 approval is closed, DEC-014); TIME-01 consumer side DONE (`TRACE_MAP.md` §5). Gate items (a)–(d) DONE on synthetic data;
 (e) DONE as a refusal (no firm commitment is possible today), see §7. Pages 3 / 30 / 31 / 32 / 51: 23 pages × 4 widths
-≥ 95 % (§5, §6). The single full CI on one commit (DEC-083): **CI: see step-8 logs (pending)**.
+≥ 95 % (§5, §6). The single full CI on one commit (DEC-083): **CI 13/13 PASS on 7a6348b (unit 3060 passed / 8 skipped with reason / 0 failed; frontend 175; e2e 56+1; logs/ci_7a6348b/summary.md)**.
 
 ## 2. Actual changes (whole phase)
 - **DB:** migrations 0046–0050, all reversible on an empty PHASE_05 dataset; reverses with business rows are refused by
@@ -65,7 +65,7 @@ approval is closed, DEC-014); TIME-01 consumer side DONE (`TRACE_MAP.md` §5). G
 - **Security / ops:** `docs/security/PHASE_05_SECURITY_CHECKLIST.md`; privacy / PII / perf tests; `tools/licence_check.py`
   in the CI security stage; drill + rollback rehearsal I / J for 0046–0050; roles check 234 / 0.
 
-Details per step are in `step-1..7/REPORT.md`. Source diff of the phase: `git diff 94fe727 7d87c8a -- backend frontend`
+Details per step are in `step-1..7/REPORT.md`. Source diff of the phase: `git diff 94fe727 7a6348b -- backend frontend`
 = 123 files, +46684 / −755 (`step-8/logs/phase_diff.log`).
 
 | Step | Commit(s) | Review | Verdict | Rework |
@@ -163,9 +163,9 @@ tests of earlier phases skip on cloud-vm (no `ALEEKHAN_PRIVATE_DIR`), never fake
 Python 3.12.
 
 ### 5a. Full CI on one commit (DEC-083)
-**CI: see step-8 logs (pending).** Run: `bash tools/ci_local.sh` on `7d87c8a` in a clean detached worktree; the result
-goes to `reports/phase-05/step-8/logs/ci_7d87c8a/` (`summary.md`, `summary.tsv`, one log per stage). Stage results, unit
-counts, skips with reasons and the worktree check: pending.
+**CI 13/13 PASS on 7a6348b (unit 3060 passed / 8 skipped with reason / 0 failed; frontend 175; e2e 56+1; logs/ci_7a6348b/summary.md).** Run: `bash tools/ci_local.sh` on `7a6348b` in a clean detached worktree; the result
+goes to `reports/phase-05/step-8/logs/ci_7a6348b/` (`summary.md`, `summary.tsv`, one log per stage). Stage results, unit
+counts, skips with reasons and the worktree check: all 13 stages PASS (exit 0); unit 3060 passed / 8 skipped / 0 failed (skips: 5 + 1 + 1 private golden files not on this machine, 1 clamd not configured; each with its reason in `04_unit.log`); frontend 14 files / 175 tests; e2e 56 + 1 passed; worktree at the end = exactly the commit (0 modified tracked files). An earlier full run on 7d87c8a found 3 stale unit expectations and 1 e2e seed race; both were root-caused and fixed (6752075, 7a6348b) before this run.
 
 The mapping is in `TRACE_MAP.md`.
 
@@ -181,7 +181,7 @@ The mapping is in `TRACE_MAP.md`.
 
 ## 7. Issues / decisions
 - **Gate preconditions (open):**
-  - **Full CI (§5a)** on one commit (DEC-083): pending.
+  - **Full CI (§5a)** on one commit (DEC-083): done, 13/13 PASS on 7a6348b.
   - **Firm commitment:** no FIRM commitment is possible on real data until (1) the factory calendar values are entered
     and approved (DEC-013 / DEC-034; asked in chat 2026-12-21, answers pending), (2) the solver rule values are approved
     (DEC-088: objective order, time limit, freeze window, FastTrack cap), and (3) time standards are published, which
