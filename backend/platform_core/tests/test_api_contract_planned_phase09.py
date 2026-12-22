@@ -27,16 +27,12 @@ MFA = {
     "fg.count.approve",
     "dispatch.shipment.reverse",
     "dispatch.shipment.reconcile",
-    "dispatch.serial.close",
-    "dispatch.serial.reopen",
     "dispatch.earlier_delivery.approve",
 }
 BLOCKED = {
     "pickShipment": {"DEC-019"},
     "dispatchShipment": {"DEC-019"},
     "confirmCustomerReceipt": {"DEC-020"},
-    "closeSerial": {"DEC-020"},
-    "reopenSerial": {"DEC-020"},
 }
 FORBIDDEN = re.compile(r"(^|_)(cost|price|tax|vat|invoice|amount|discount|phone|address)(_|$)")
 
@@ -71,7 +67,7 @@ def test_fragment_merges_into_the_shared_contract() -> None:
 
 
 def test_nothing_is_routed_and_every_path_is_planned() -> None:
-    assert len(ops()) == 55 and len(fragment()["paths"]) == 48
+    assert len(ops()) == 53 and len(fragment()["paths"]) == 46
     for path, item in fragment()["paths"].items():
         assert path.startswith(("/fg/", "/dispatch/"))
         assert (item["x-aleekhan-status"], item["x-aleekhan-step"]) == ("planned", "09.4")

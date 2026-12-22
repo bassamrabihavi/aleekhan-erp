@@ -21,9 +21,9 @@ included). PHASE_09.md forbids executing a dependent phase before its Gate; so n
 - `docs/discovery/PHASE_09_DISCOVERY.md` — scope, 15 conflicts C9-x, needs from other phases, tables, 13 invariants,
   quantity rules, state machines, UI binding, 9 risks, Gate trace.
 - `docs/discovery/PHASE_09_DECISION_INPUTS.md` — DEC-020 and N9-1 … N9-12; `…_PACKET_DRAFT_FA.md` for the employer.
-- `docs/api/planned/phase-09.yaml` — 55 planned operations on 48 paths, 66 schemas, step 09.4, not routed.
+- `docs/api/planned/phase-09.yaml` — 53 planned operations on 46 paths, 66 schemas, step 09.4, not routed.
 - `backend/platform_core/dispatch/rules.py` — pure rules prepared for 09.3; imported by tests only.
-- Tests `test_api_contract_planned_phase09.py` (9), `test_phase09_rules_pure.py` (32).
+- Tests `test_api_contract_planned_phase09.py` (9), `test_phase09_rules_pure.py` (34).
 Not touched: status file, lock, shared registers, `openapi-draft.yaml`, permission matrix, CHANGELOG.
 
 ## 3. Migrations
@@ -35,17 +35,17 @@ None.
 | `ruff check .` + `ruff format --check .` (backend) | PASS | `ruff.txt` |
 | `mypy` on the 4 new Python files | PASS | `mypy.txt` |
 | `pytest test_api_contract_planned_phase09.py` (includes OpenAPI validation of the merged contract) | 9 passed | `pytest-contract-planned-phase09.txt` |
-| `pytest test_phase09_rules_pure.py` | 32 passed | `pytest-rules-pure.txt` |
+| `pytest test_phase09_rules_pure.py` | 34 passed | `pytest-rules-pure.txt` |
 | `tools/secret_scan.py` | findings=0 | `secret_scan.txt` |
 
 Not run: the rest of the backend suite, database tests, UI (no existing file was changed).
 
 ## 5. Security
-Every planned operation needs a session and a permission no role holds. 9 permissions need fresh MFA. No price, invoice,
+Every planned operation needs a session and a permission no role holds. 6 permissions need fresh MFA. No price, invoice,
 address or telephone field. Receiver name is optional, masked, never in events.
 
 ## 6. Open
-DEC-020, N9-1, N9-2, N9-4 (with DEC-019), N9-7 are P0 and not asked yet. 09.2 waits for the committed PHASE_07 / 08
+Answered by the employer on 2026-12-22: N9-2 (a) = DEC-107, N9-1 (b), DEC-020 (b). Still open P0: N9-4 (with DEC-019), N9-7. 09.2 waits for the committed PHASE_07 / 08
 tables. Page texts were read from a low-resolution preview.
 
 ## 6a. Rework 1 (REVIEW R1: REV9-01 … REV9-14)
@@ -73,3 +73,8 @@ PASS on the content of 09.1 as an advisory verdict.
 
 ## 9. After review R2 (PASS, advisory)
 REV9-15 … REV9-19 closed in the texts and the fragment: release limit includes goods put back from returns; opening stock and returns wait for N9-2; unaccounted pieces stay in transit; return details and stale rows. PHASE_07 and PHASE_08 accepted the interface; `reverseFgReceipt` and its event added at PHASE_07's request. Contract test re-run (`logs/`). These last edits were made after R2 and are not re-reviewed.
+
+## 10. Employer answers of 2026-12-22 (after R2, not re-reviewed)
+N9-1 (b) and DEC-020 (b) differ from the recommendation. DEC-020 changed rules and contract: a serial closes by itself when its full
+quantity has left, `closeSerial` and `reopenSerial` are gone, the customer's receipt is optional (INV-09-07). A fresh
+review is needed before 09.1 can be called PASS again.

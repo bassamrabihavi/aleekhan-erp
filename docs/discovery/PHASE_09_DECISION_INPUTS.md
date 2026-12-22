@@ -8,6 +8,10 @@ defaultable". Where a recommendation is looser than another option, the stricter
 answers.
 
 ## DEC-020 (P0) — when is a serial closed, and what proves the customer received the goods?
+**ANSWERED by the employer (card, 2026-12-22 17:33 UTC): option (b), not the recommended (a): the serial closes by itself
+when the full quantity has left the factory; a later return re-opens it.** To be entered in the decision log.
+My reading, not said by the employer: closing does not wait for store discrepancies; goods reported refused or lost
+re-open the serial like a return; the customer's receipt can still be recorded but is optional.
 Facts: STATE_EVENT has CUSTOMER_RECEIVED before RECONCILED; DOMAIN "complete serial only with reconciled delivered
 qty"; page 27 separates closing production from closing the delivery commitment; Gate: open until fully delivered.
 - (a) **Delivered = the customer's receipt is recorded for the full quantity (date and quantity; a signed paper or photo
@@ -18,7 +22,7 @@ qty"; page 27 separates closing production from closing the delivery commitment;
 - (c) As (a), but a signed paper is compulsory for each delivery. Strongest proof; serials stay open when paper is late.
 Not defaultable: a time after which a delivery without an answer counts as received (needs the employer's number; until
 then no such rule exists).
-Blocks: `confirmCustomerReceipt`, `closeSerial`, `reopenSerial`.
+Blocks: `confirmCustomerReceipt`, until the answer is in the decision log. `closeSerial` and `reopenSerial` are dropped.
 
 ## N9-1 (P0) — who does what
 **ANSWERED by the employer (card, 2026-12-22 17:31 UTC): option (b), not the recommended (a). No new roles: the material
@@ -36,7 +40,7 @@ at the sales document, counts, discrepancies and reversals.
   ends of the factory's stock.
 Blocks every PHASE_09 operation (deny by default).
 
-## N9-2 (P0) — which Rahkaran documents are needed, and how they are checked
+## N9-2 = DEC-107 (P0) — which Rahkaran documents are needed, and how they are checked
 **ANSWERED by the employer (card, 2026-12-22 17:30 UTC): receipt side (a), only the sales issue is required before
 dispatch; a missing Rahkaran receipt is listed as a warning. This also covers opening stock and re-inspected returns.
 Still open: who enters and checks the sales issue (asked with N9-1), the two short questions below. To be entered in the

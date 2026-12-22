@@ -1,3 +1,2 @@
 All checks passed!
 496 files already formatted
-exit 0

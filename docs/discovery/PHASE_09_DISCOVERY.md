@@ -31,7 +31,7 @@ test `backend/platform_core/tests/test_api_contract_planned_phase09.py`.
 ## 1. Acceptance cases
 | ID | Scenario → expected | Level | Where it lands |
 |---|---|---|---|
-| FG-01 | partial 3 of 10, then 7 of 10 → serial closed only after full delivery | P0 | INV-09-05, -07; after 3: PARTIALLY_DELIVERED and 7 outstanding; after 7 and the customer's receipt: DELIVERED; CLOSED by the DEC-020 rule |
+| FG-01 | partial 3 of 10, then 7 of 10 → serial closed only after full delivery | P0 | INV-09-05, -07; after 3 have left: PARTIALLY_DELIVERED and 7 outstanding; after the other 7 have left: DELIVERED and CLOSED at once (DEC-020, answered) |
 | FG-02 | repeated ERP dispatch message → no duplicate stock reduction | P0 | INV-09-06: stock leaves only through the `dispatchShipment` command; an ERP document is evidence and never posts stock; the same document twice is one record |
 | QC-02 | product on QC hold → shipping blocked | P0 | INV-09-04, checked under lock at pick **and** at dispatch |
 | QC-01 | required against actual grade → customer rule enforced | P0 | rule owned by PHASE_08 (DEC-019); PHASE_09 only asks it (N9-4) |
@@ -51,9 +51,9 @@ delivered; QA hold not shippable. Trace in §11.
 | Discrepancy → `fg_receipt_discrepancy` | FG warehouse | QC released quantity against counted quantity | «عدم تطبیق سند و شمارش … مانع بستن» (page 26) | N9-10 |
 | SalesDocument → `dispatch_sales_document`, `…_line` | Commercial | Rahkaran sales issue (حواله) as typed or imported evidence with a quantity per serial | issue by Commercial, delivery by Warehouse (21_28 QA 27) | N9-2 |
 | DispatchOrder / ShipmentLine → `dispatch_shipment`, `…_line`, `dispatch_pick` | FG warehouse | shipment of one customer, lines per serial × QC release | states of STATE_EVENT `Shipment` | N9-8 |
-| DeliveryProof → `dispatch_delivery_proof` | FG warehouse / Commercial | customer's receipt: date, quantity per line, file | file optional in 21_28 data model | DEC-020, N9-9 |
+| DeliveryProof → `dispatch_delivery_proof` | FG warehouse / Commercial | customer's receipt: date, quantity per line, file; optional, nothing waits for it (DEC-020) | file optional in 21_28 data model | N9-9 |
 | Return → `dispatch_return`, `…_line` | Commercial authorises, FG receives, QC decides | goods coming back | states RETURN_PENDING → RECONCILED | N9-5 |
-| SerialCloseout → `dispatch_serial_closeout` | Commercial | closing (and authorised re-opening) of the delivery commitment | «بستن Serial تولید با بستن تعهد تحویل متفاوت است» (page 27) | DEC-020 |
+| SerialCloseout → `dispatch_serial_closeout` | the system | history of closing and re-opening of the delivery commitment, both automatic | «بستن Serial تولید با بستن تعهد تحویل متفاوت است» (page 27) | DEC-020 |
 
 Not in PHASE_09: grading, holds, deviation permits (PHASE_08); production batches (PHASE_07); invoice, price, freight
 cost, customer credit (PHASE_10); full reconciliation with Rahkaran sales exports and legacy history (PHASE_12).
@@ -73,8 +73,8 @@ cost, customer credit (PHASE_10); full reconciliation with Rahkaran sales export
 | C9-10 | `Product grade by QC; cannot be overridden` against a dispatch clerk choosing a grade on the shipment line (21_28 field `grade_id` required) | STATE_EVENT; 21_28 DATA_MODEL 27 | RESOLVED (STATE_EVENT): the grade is read from the QC release, never entered |
 | C9-11 | Proof of delivery holds a receiver's name or signature = personal data, while events may not carry it | STATE_EVENT events rule | PROPOSED: only in the document store (sensitivity S2) and one masked field; never in events, logs or exports (N9-9) |
 | C9-12 | Orders already partly delivered before the system starts would never reach "fully delivered" | FG-01 | OPEN → **N9-7** (opening stock and earlier deliveries) |
-| C9-14 | After the first partial delivery the order would become PARTIAL_FULFILLED. In that state today's code allows no change request (`commercial/changes.py` `check_kind_allowed`), no ON_HOLD (`HOLDABLE`, migration 0020), and the remaining pieces leave firm demand (`planning_demand_v`, migration 0047) | code of PHASE_02 / 05 | PROPOSED: PHASE_09 does not write any order status until PHASE_02 / 05 accept PARTIAL_FULFILLED for hold, quantity change and demand of the **outstanding** quantity. These changes ship together in 09.6. Until then the order stays RELEASED_TO_PLAN, which can still be held. Lowering a released order also needs a DEC-059 extension: `QTY_CHANGE` is not in `AFTER_RELEASE_KINDS`, so N9-3 (a) and N9-12 depend on it |
-| C9-15 | DOMAIN "complete serial only with **reconciled** delivered qty" against STATE_TRANSITIONS, where DELIVERED is only a quantity fact | DOMAIN FG row; STATE_TRANSITIONS §5.4 | PROPOSED: DELIVERED = quantity complete; CLOSED also needs every shipment of the serial RECONCILED (INV-09-07); put to the employer in DEC-020 |
+| C9-14 | After the first partial departure the order would become PARTIAL_FULFILLED. In that state today's code allows no change request (`commercial/changes.py` `check_kind_allowed`), no ON_HOLD (`HOLDABLE`, migration 0020), and the remaining pieces leave firm demand (`planning_demand_v`, migration 0047) | code of PHASE_02 / 05 | PROPOSED: PHASE_09 does not write any order status until PHASE_02 / 05 accept PARTIAL_FULFILLED for hold, quantity change and demand of the **outstanding** quantity. These changes ship together in 09.6. Until then the order stays RELEASED_TO_PLAN, which can still be held. Lowering a released order also needs a DEC-059 extension: `QTY_CHANGE` is not in `AFTER_RELEASE_KINDS`, so N9-3 (a) and N9-12 depend on it |
+| C9-15 | DOMAIN "complete serial only with **reconciled** delivered qty" against STATE_TRANSITIONS, where DELIVERED is only a quantity fact | DOMAIN FG row; STATE_TRANSITIONS §5.4 | DECIDED by the employer (DEC-020, 2026-12-22): a serial closes when its full quantity has left the factory, without waiting for the customer or for reconciliation. This is looser than the DOMAIN text; a later return, refusal or loss re-opens it |
 | C9-13 | Material warehouse locations exist (`warehouse_location`, PHASE_06) while the data model says `warehouse.bin` | 21_28 DATA_MODEL 26 | PROPOSED: separate `fg_location` (different goods and permission; the same people since N9-1), same reasoning as C-221 |
 
 ## 4. What PHASE_09 needs from other phases
@@ -124,7 +124,7 @@ shoe of a pair is not representable and is refused as a unit).
 | `dispatch_pick` | shipment_line FK, qc_release FK, location FK, qty > 0 | Σ per line = line qty when PICKED |
 | `dispatch_delivery_proof` | shipment FK (UNIQUE while valid), received_on, document FK NULL, receiver_name_masked | personal data, C9-11 |
 | `dispatch_return`, `dispatch_return_outcome` | return_no, shipment_line FK, origin (REFUSED / AFTER_ACCEPTANCE), qty > 0, counted_qty, reason, state, received_by/at; lines after re-inspection: disposition, qty, new qc_release FK NULL | counted ≤ qty; Σ qty per origin ≤ refused, or ≤ received, of the line; Σ dispositions = counted |
-| `dispatch_serial_closeout` | serial FK, seq, action (CLOSE / REOPEN), quantities at that moment, decided_by, reason | append-only; UNIQUE(serial, seq) |
+| `dispatch_serial_closeout` | serial FK, seq, action (CLOSE / REOPEN), cause, quantities at that moment, triggered_by | append-only; UNIQUE(serial, seq) |
 
 Provisional migration order: M9-1 schema without foreign keys to PHASE_07/08 is **not** useful (every receipt needs a QC
 release), so 09.2 waits for their tables.
@@ -147,8 +147,10 @@ release), so 09.2 waits for their tables.
 - **INV-09-06** One document line is one record; Σ drawn from it ≤ its quantity, where a line is drawn from the moment it
   is matched (§6.3); importing or typing it again
   changes nothing if identical and raises a conflict if different. No ERP message posts stock.
-- **INV-09-07** DELIVERED only if delivered = ordered and nothing is in transit or being returned; CLOSED only from
-  DELIVERED, with every shipment of the serial RECONCILED and no open discrepancy (DEC-020). A return after that takes the serial out of DELIVERED.
+- **INV-09-07** (DEC-020) A serial is CLOSED exactly when outstanding = 0 and no return of it is open. The system does
+  this in the transaction that makes it true and undoes it in the transaction that makes it false (return authorised,
+  goods refused or lost, departure reversed). Nobody closes or re-opens by hand. Goods under way count as gone; the
+  customer's receipt, reconciliation and store discrepancies do not hold a serial open.
 - **INV-09-08** Every posting command = one transaction with idempotency key, audit row and outbox event.
 - **INV-09-11** A dispatch of a grade that needs a deviation permit books the used quantity through PHASE_08's function in
   the same transaction, per permit, QC release, shipment line and `dispatch_seq`; a reversed dispatch gives it back. If
@@ -175,8 +177,9 @@ acceptance), `lost`. Later returns of accepted goods: `returned`.
 - net shipped = delivered + in transit
 - outstanding = ordered − net shipped
 
-Example (Gate): ordered 10. Ship 3 → in transit 3, outstanding 7. Customer receives 3 → delivered 3,
-PARTIALLY_DELIVERED. Ship 7, received 7 → delivered 10, outstanding 0, DELIVERED.
+Here "delivered" is what the customer is known to have received; the serial status follows outstanding, not this number.
+Example (Gate): ordered 10. Ship 3 → in transit 3, outstanding 7, PARTIALLY_DELIVERED. Ship 7 → outstanding 0, CLOSED.
+Later 2 come back → outstanding 2, PARTIALLY_DELIVERED again until 2 more have left.
 By this arithmetic refused, returned and lost goods are owed again. For returned and refused goods this follows from
 "serial open until fully delivered"; for **lost** goods it is a proposal (N9-12).
 
@@ -219,13 +222,15 @@ Roles per N9-1, answered (b) by the employer on 2026-12-22: the material warehou
 | PICKED | DISPATCHED | `dispatchShipment` | warehouse officer | INV-09-04, -05, -06 checked again; the only command that takes goods out of stock |
 | DRAFT, DOCUMENT_MATCHED, PICKED | CANCELLED | `cancelShipment` | warehouse officer | reason; picks released |
 | DISPATCHED (only once N9-6 is decided) | PICKED | `reverseDispatch` | warehouse manager (MFA) | goods never left; no customer receipt; mirror ledger entries (N9-6) |
-| DISPATCHED | CUSTOMER_RECEIVED | `confirmCustomerReceipt` | per DEC-020 / N9-9 | every piece of every line is accounted for and all were received; until then the shipment stays DISPATCHED and the command can be repeated for the rest |
+| DISPATCHED | CUSTOMER_RECEIVED | `confirmCustomerReceipt` | Commercial, warehouse officer | optional (DEC-020); every piece of every line is accounted for and all were received; until then the shipment stays DISPATCHED and the command can be repeated for the rest |
 | DISPATCHED | RETURN_PENDING | `confirmCustomerReceipt` with a shortfall | same | every piece is accounted for and some were refused or lost |
 | DISPATCHED → RETURN_PENDING also opens, by the system, one return with origin REFUSED per refused line | | | | |
 | CUSTOMER_RECEIVED | RETURN_PENDING | `authorizeReturn` | Commercial | reason |
 | CUSTOMER_RECEIVED, RETURN_PENDING | RECONCILED | `reconcileShipment` | warehouse manager | every piece accounted for; no open return |
 
-A return authorised after RECONCILED does not re-open the shipment; it is its own record against the line.
+A return authorised after RECONCILED does not re-open the shipment; it is its own record against the line. Because the
+receipt is optional, a shipment may stay DISPATCHED for good. A return from such a shipment starts with
+`confirmCustomerReceipt` for that line, so that refused goods and goods returned after acceptance stay apart.
 
 ### 7.2 Return
 `AUTHORIZED → RECEIVED_IN_QUARANTINE → REINSPECTED → CLOSED`; `AUTHORIZED → CANCELLED`. Received goods go into a
@@ -236,11 +241,12 @@ cancelled, which frees its quantity; one of origin REFUSED cannot. Goods under a
 count is the one in `receiveReturn`.
 
 ### 7.3 Serial (dispatch part of STATE_TRANSITIONS §5.4) and order
-Recomputed inside every dispatch, receipt and return transaction: `IN_PRODUCTION | ALLOCATED → PARTIALLY_DELIVERED`
-(the customer has received something, even if it all came back later) `→ DELIVERED` (INV-09-07) `→ CLOSED` (`closeSerial`, DEC-020). `DELIVERED → PARTIALLY_DELIVERED` after a
-return. `CLOSED → DELIVERED | PARTIALLY_DELIVERED` only by an authorised re-opening. A serial with goods in transit and
-none delivered keeps its earlier state. Order (only after C9-14 is solved): PARTIAL_FULFILLED when any line has delivered goods, FULFILLED when every
-live line is DELIVERED or CLOSED, CLOSED when every live line is CLOSED.
+Recomputed inside every transaction that changes these quantities: `IN_PRODUCTION | ALLOCATED → PARTIALLY_DELIVERED`
+once something has left (even if it all came back later); `→ DELIVERED → CLOSED` in one step when INV-09-07 holds;
+`CLOSED → PARTIALLY_DELIVERED` when it no longer holds. If the only departure is reversed (N9-6), the serial returns to
+its earlier state. The machine of STATE_TRANSITIONS has no way out of CLOSED; PHASE_02 has to add it (C9-6).
+Order (only after C9-14 is solved): PARTIAL_FULFILLED when anything has left, FULFILLED when every live line is CLOSED,
+and back when one re-opens. Closing the order itself was not asked and is not automatic here.
 
 ### 7.4 Discrepancy and count
 Receipt: a wrong count is corrected by `reverseFgReceipt` (whole receipt, mirror ledger entry, then a new receipt), only
@@ -260,7 +266,7 @@ Consumed: PHASE_08 release / hold events, only to refresh lists; the binding che
 `ERP_DOCUMENT_CONFLICT`, `DOCUMENT_QTY_EXCEEDED`, `DOCUMENT_SERIAL_MISMATCH`, `SHIP_EXCEEDS_ORDER`, `STOCK_NOT_AVAILABLE`,
 `ORDER_ON_HOLD`, `SERIAL_NOT_SHIPPABLE`, `LOCATION_IN_QUARANTINE`, `PICK_INCOMPLETE`, `SHIPMENT_HAS_OPEN_RETURN`,
 `RECEIPT_QTY_MISMATCH`, `RETURN_EXCEEDS_DELIVERED`, `RETURN_NOT_REINSPECTED`, `SALES_DOCUMENT_NOT_VALID`,
-`SALES_DOCUMENT_IN_USE`, `RECEIPT_ALREADY_REVERSED`, `DISPOSITION_QTY_EXCEEDED`, `SHIPMENT_NOT_RECONCILED`, `DISCREPANCY_OPEN`, `SERIAL_NOT_FULLY_DELIVERED`, `QTY_BELOW_SHIPPED`.
+`SALES_DOCUMENT_IN_USE`, `RECEIPT_ALREADY_REVERSED`, `DISPOSITION_QTY_EXCEEDED`, `QTY_BELOW_SHIPPED`.
 
 ## 9. UI binding (pages 26 and 27)
 | Mockup element | Binding | Status |
@@ -275,7 +281,7 @@ Consumed: PHASE_08 release / hold events, only to refresh lists; the binding che
 | 27 table ارسال، مشتری، سریال، گرید، تعداد، حواله، وضعیت | `listShipments` | BOUND |
 | 27 «ایجاد برنامه ارسال» | `createShipment` | BOUND |
 | «افزودن نمونه» | — | REJECTED (demo only) |
-| Added, not in the mockup: outstanding per serial, returns, closing a serial, counts | `listOpenCommitments`, returns, `getSerialCloseout`, counts | needs the employer's look before 09.5 |
+| Added, not in the mockup: outstanding per serial, returns, closing history of a serial, counts | `listOpenCommitments`, returns, `getSerialCloseout`, counts | needs the employer's look before 09.5 |
 
 Every list has loading, empty, error, no-permission and stale states; phone shows cards.
 
@@ -286,7 +292,7 @@ Every list has loading, empty, error, no-permission and stale states; phone show
 | R9-2 | Goods leave physically before the system knows (paper habit), so stock is wrong | H | H | short dispatch flow, daily list "picked, not dispatched", count (N9-11) |
 | R9-3 | Finished goods and deliveries from before go-live are missing, so serials never close | H | H | N9-7 before the pilot |
 | R9-4 | Sales document typed wrongly | M | M | second person matches; conflict record; later import (PHASE_12) |
-| R9-5 | Customer confirmation never arrives and serials stay open for months | M | M | DEC-020 option decides; list of deliveries without confirmation by age |
+| R9-5 | A serial is closed although the customer got fewer or damaged goods and nobody reports it (DEC-020 option b) | M | M | re-opens by itself on return, refusal or loss; list of departures without a recorded receipt, by age, as information |
 | R9-6 | Two dispatches of the same serial at once exceed the order | M | H | INV-09-05 locks, race test |
 | R9-7 | Grade rule duplicated in two modules drifts | M | H | one function in PHASE_08 |
 | R9-9 | A document number typed differently (spaces, Persian digits, leading zero, wrong year) counts as another document | M | M | normalised key, raw text kept, warning on similar numbers of the same customer; the order limit still holds |

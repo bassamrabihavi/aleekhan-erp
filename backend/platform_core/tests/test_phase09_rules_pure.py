@@ -19,7 +19,6 @@ from platform_core.dispatch.rules import (
     ShipAsk,
     ShipmentState,
     classify_document,
-    close_refusals,
     delivery_status,
     dispatch_refusals,
     quantity_refusals,
@@ -49,7 +48,7 @@ def test_gate_three_then_seven_of_ten() -> None:
     assert (q.net_shipped, q.outstanding, delivery_status(q)) == (0, 10, None)
 
     q = serial_quantities(10, [LineFlow(3)])
-    assert (q.in_transit, q.delivered, q.outstanding, delivery_status(q)) == (3, 0, 7, None)
+    assert (q.in_transit, q.delivered, q.outstanding, delivery_status(q)) == (3, 0, 7, "PARTIALLY_DELIVERED")
 
     q = serial_quantities(10, [LineFlow(3, received=3)])
     assert (q.delivered, q.outstanding, delivery_status(q)) == (3, 7, "PARTIALLY_DELIVERED")
@@ -60,10 +59,10 @@ def test_gate_three_then_seven_of_ten() -> None:
     )
 
     q = serial_quantities(10, [LineFlow(3, received=3), LineFlow(7)])
-    assert (q.outstanding, delivery_status(q)) == (0, "PARTIALLY_DELIVERED")  # left, not yet received
+    assert (q.in_transit, q.outstanding, delivery_status(q)) == (7, 0, "CLOSED")  # left is enough (DEC-020)
 
     q = serial_quantities(10, [LineFlow(3, received=3), LineFlow(7, received=7)])
-    assert (q.delivered, q.outstanding, delivery_status(q)) == (10, 0, "DELIVERED")
+    assert (q.delivered, q.outstanding, delivery_status(q)) == (10, 0, "CLOSED")
     assert delivery_status(q, open_returns=1) == "PARTIALLY_DELIVERED"
 
 
@@ -76,7 +75,7 @@ def test_refused_lost_and_returned_goods_are_owed_again() -> None:
 
 def test_earlier_deliveries_count() -> None:
     q = serial_quantities(10, [LineFlow(6, received=6)], earlier_delivered=4)
-    assert delivery_status(q) == "DELIVERED"
+    assert delivery_status(q) == "CLOSED"
 
 
 def test_impossible_quantities_are_refused() -> None:
@@ -113,8 +112,8 @@ def test_property_any_sequence_keeps_the_balance(ordered: int, asks: list[int], 
         assert q.delivered + q.in_transit + q.outstanding == ordered
         away = sum(f.refused + f.lost + f.returned for f in flows)
         assert q.net_shipped == sum(f.shipped for f in flows) - away
-        if delivery_status(q) == "DELIVERED":
-            assert q.outstanding == 0 and q.in_transit == 0
+        assert (delivery_status(q) == "CLOSED") == (q.outstanding == 0)
+        assert delivery_status(q, open_returns=1) == "PARTIALLY_DELIVERED"
 
 
 # ------------------------------------------------------------------------------- FG-02: repeated document
@@ -169,7 +168,7 @@ def test_refused_goods_are_sent_again_without_counting_twice() -> None:
     first = LineFlow(10, received=7, refused=3)
     assert serial_quantities(10, [first]).outstanding == 3
     q = serial_quantities(10, [first, LineFlow(3, received=3)])
-    assert (q.outstanding, delivery_status(q)) == (0, "DELIVERED")
+    assert (q.outstanding, delivery_status(q)) == (0, "CLOSED")
 
 
 def test_document_lines_are_checked() -> None:
@@ -221,21 +220,20 @@ def test_all_blocks_are_listed_once() -> None:
     assert len(reasons) == len(set(reasons)) == 5
 
 
-# ------------------------------------------------------------------------------- closing a serial
-def test_close_needs_full_delivery_and_nothing_open() -> None:
-    full = serial_quantities(10, [LineFlow(3, received=3), LineFlow(7, received=7)])
-    part = serial_quantities(10, [LineFlow(3, received=3)])
-    clean = {"open_returns": 0, "open_discrepancies": 0, "unreconciled_shipments": 0}
-    assert close_refusals(full, **clean) == ()
-    assert close_refusals(part, **clean) == (Refusal.SERIAL_NOT_FULLY_DELIVERED,)
-    assert close_refusals(full, **{**clean, "open_discrepancies": 1}) == (Refusal.DISCREPANCY_OPEN,)
-    assert close_refusals(full, **{**clean, "unreconciled_shipments": 1}) == (
-        Refusal.SHIPMENT_NOT_RECONCILED,
-    )
-    assert close_refusals(full, **{**clean, "open_returns": 1}) == (
-        Refusal.SERIAL_NOT_FULLY_DELIVERED,
-        Refusal.SHIPMENT_HAS_OPEN_RETURN,
-    )
+# ------------------------------------------------------------------------------- closing a serial (DEC-020)
+@pytest.mark.parametrize(
+    "line",
+    [
+        LineFlow(10, received=10, returned=2),
+        LineFlow(10, received=8, refused=2),
+        LineFlow(10, received=8, lost=2),
+    ],
+)
+def test_goods_that_did_not_stay_with_the_customer_reopen_the_serial(line: LineFlow) -> None:
+    assert delivery_status(serial_quantities(10, [LineFlow(10)])) == "CLOSED"
+    q = serial_quantities(10, [line])
+    assert (q.outstanding, delivery_status(q)) == (2, "PARTIALLY_DELIVERED")
+    assert delivery_status(serial_quantities(10, [line, LineFlow(2)])) == "CLOSED"
 
 
 # ------------------------------------------------------------------------------- shipment machine

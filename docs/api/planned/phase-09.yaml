@@ -32,9 +32,6 @@ x-aleekhan-fragment:
     DISPOSITION_QTY_EXCEEDED: VALIDATION_FAILED
     RECEIPT_ALREADY_REVERSED: STATE_TRANSITION_NOT_ALLOWED
     SALES_DOCUMENT_IN_USE: STATE_TRANSITION_NOT_ALLOWED
-    SHIPMENT_NOT_RECONCILED: STATE_TRANSITION_NOT_ALLOWED
-    DISCREPANCY_OPEN: STATE_TRANSITION_NOT_ALLOWED
-    SERIAL_NOT_FULLY_DELIVERED: STATE_TRANSITION_NOT_ALLOWED
     QTY_BELOW_SHIPPED: STATE_TRANSITION_NOT_ALLOWED
   rules:
     stock_out: dispatchShipment is the only operation that takes goods out of stock for a customer; a sales document
@@ -1966,7 +1963,7 @@ paths:
       tags:
       - dispatch
       operationId: confirmCustomerReceipt
-      summary: Record what the customer received
+      summary: Record what the customer received (optional)
       description: 'Requires permission `dispatch.delivery.confirm` (N9-1, answered: material warehouse roles; no
         role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409
         RULE_NOT_APPROVED until DEC-020, N9-12 is decided; nothing is written. N9-12 only when a lost quantity is
@@ -2380,9 +2377,11 @@ paths:
       tags:
       - dispatch
       operationId: getSerialCloseout
-      summary: Can this serial be closed, and why not
+      summary: Delivery status of a serial and its closing history
       description: 'Requires permission `dispatch.shipment.read` (N9-1, answered: material warehouse roles; no role
-        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404. The system closes
+        a serial when its full quantity has left and re-opens it on a return, refusal or loss (INV-09-07, DEC-020);
+        there is no manual command.'
       x-aleekhan-permission: dispatch.shipment.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2404,121 +2403,6 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-  /dispatch/serials/{serial_id}/close:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '09.4'
-    parameters:
-    - name: serial_id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    post:
-      tags:
-      - dispatch
-      operationId: closeSerial
-      summary: Close the delivery commitment of a serial
-      description: 'Requires permission `dispatch.serial.close` (N9-1, answered: material warehouse roles; no role
-        holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED
-        until DEC-020 is decided; nothing is written. Only from DELIVERED (INV-09-07), all shipments reconciled,
-        no open return or discrepancy.'
-      x-aleekhan-permission: dispatch.serial.close
-      x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
-      - DEC-020
-      parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      - $ref: '#/components/parameters/IfMatch'
-      responses:
-        '200':
-          description: Success
-          headers:
-            X-Request-ID:
-              $ref: '#/components/headers/X-Request-ID'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SerialCloseout'
-        '400':
-          $ref: '#/components/responses/ValidationFailed'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/AccessDenied'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '412':
-          $ref: '#/components/responses/VersionConflict'
-        '422':
-          $ref: '#/components/responses/IdempotencyKeyReused'
-        '428':
-          $ref: '#/components/responses/PreconditionRequired'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-  /dispatch/serials/{serial_id}/reopen:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '09.4'
-    parameters:
-    - name: serial_id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    post:
-      tags:
-      - dispatch
-      operationId: reopenSerial
-      summary: Re-open a closed serial
-      description: 'Requires permission `dispatch.serial.reopen` (N9-1, answered: material warehouse roles; no role
-        holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED
-        until DEC-020 is decided; nothing is written.'
-      x-aleekhan-permission: dispatch.serial.reopen
-      x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
-      - DEC-020
-      parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/FgReasonRequest'
-      responses:
-        '200':
-          description: Success
-          headers:
-            X-Request-ID:
-              $ref: '#/components/headers/X-Request-ID'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SerialCloseout'
-        '400':
-          $ref: '#/components/responses/ValidationFailed'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/AccessDenied'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '412':
-          $ref: '#/components/responses/VersionConflict'
-        '422':
-          $ref: '#/components/responses/IdempotencyKeyReused'
-        '428':
-          $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
   /dispatch/earlier-deliveries:
@@ -3621,9 +3505,6 @@ components:
       - DISPOSITION_QTY_EXCEEDED
       - RECEIPT_ALREADY_REVERSED
       - SALES_DOCUMENT_IN_USE
-      - SHIPMENT_NOT_RECONCILED
-      - DISCREPANCY_OPEN
-      - SERIAL_NOT_FULLY_DELIVERED
       - QTY_BELOW_SHIPPED
       description: Field-level codes in Problem.errors[]; top-level ErrorCode is unchanged.
     FgStockRow:
@@ -4124,8 +4005,6 @@ components:
       - quantities
       - open_returns
       - open_discrepancies
-      - can_close
-      - blocking_reasons
       - history
       - row_version
       properties:
@@ -4148,13 +4027,6 @@ components:
           type: integer
           minimum: 0
           maximum: 1000000
-        can_close:
-          type: boolean
-        blocking_reasons:
-          type: array
-          maxItems: 20
-          items:
-            $ref: '#/components/schemas/FgRefusalReason'
         history:
           type: array
           maxItems: 100
@@ -4164,10 +4036,10 @@ components:
             required:
             - seq
             - action
-            - delivered_qty
-            - decided_by
-            - decided_at
-            - reason
+            - cause
+            - net_shipped_qty
+            - triggered_by
+            - recorded_at
             properties:
               seq:
                 type: integer
@@ -4178,20 +4050,26 @@ components:
                 enum:
                 - CLOSE
                 - REOPEN
-              delivered_qty:
+              cause:
+                type: string
+                enum:
+                - DISPATCHED
+                - RETURN_OPENED
+                - RETURN_CANCELLED
+                - GOODS_REFUSED
+                - GOODS_LOST
+                - DISPATCH_REVERSED
+                - ORDER_QTY_CHANGED
+                - EARLIER_DELIVERY_APPROVED
+              net_shipped_qty:
                 type: integer
                 minimum: 0
                 maximum: 1000000
-              decided_by:
+              triggered_by:
                 type: string
                 format: uuid
-              decided_at:
+              recorded_at:
                 $ref: '#/components/schemas/UtcTimestamp'
-              reason:
-                type:
-                - string
-                - 'null'
-                maxLength: 500
         row_version:
           type: integer
           minimum: 1

@@ -29,10 +29,6 @@ class Refusal(StrEnum):
     LOCATION_IN_QUARANTINE = "LOCATION_IN_QUARANTINE"
     RETURN_NOT_REINSPECTED = "RETURN_NOT_REINSPECTED"
     SALES_DOCUMENT_NOT_VALID = "SALES_DOCUMENT_NOT_VALID"
-    SERIAL_NOT_FULLY_DELIVERED = "SERIAL_NOT_FULLY_DELIVERED"
-    SHIPMENT_NOT_RECONCILED = "SHIPMENT_NOT_RECONCILED"
-    SHIPMENT_HAS_OPEN_RETURN = "SHIPMENT_HAS_OPEN_RETURN"
-    DISCREPANCY_OPEN = "DISCREPANCY_OPEN"
 
 
 class ShipmentState(StrEnum):
@@ -109,7 +105,7 @@ class SerialQuantities:
     ordered: int
     in_transit: int
     delivered: int
-    ever_received: bool
+    ever_shipped: bool
 
     @property
     def net_shipped(self) -> int:
@@ -132,7 +128,7 @@ def serial_quantities(
         ordered=ordered,
         in_transit=sum(f.in_transit for f in flows),
         delivered=received - sum(f.returned for f in flows),
-        ever_received=received > 0,
+        ever_shipped=bool(flows) or earlier_delivered > 0,
     )
     if result.outstanding < 0:
         raise ValueError("net shipped exceeds the ordered quantity (INV-09-05)")
@@ -140,11 +136,15 @@ def serial_quantities(
 
 
 def delivery_status(q: SerialQuantities, *, open_returns: int = 0) -> str | None:
-    """Serial status caused by dispatch, or None while the customer has received nothing (INV-09-07)."""
+    """Serial status caused by dispatch, or None while nothing has left the factory (INV-09-07).
+
+    DEC-020: the serial closes when the full quantity has left, whether or not the customer has confirmed it,
+    and opens again when goods are returned, refused or lost.
+    """
     _whole("open_returns", open_returns)
-    if q.delivered == q.ordered and q.in_transit == 0 and open_returns == 0:
-        return "DELIVERED"
-    return "PARTIALLY_DELIVERED" if q.ever_received else None
+    if q.outstanding == 0 and open_returns == 0:
+        return "CLOSED"
+    return "PARTIALLY_DELIVERED" if q.ever_shipped else None
 
 
 @dataclass(frozen=True)
@@ -219,24 +219,6 @@ def quantity_refusals(
         out.append(Refusal.SHIP_EXCEEDS_ORDER)
     if any(qty > document_left.get(line, 0) for line, qty in per_document.items()):
         out.append(Refusal.DOCUMENT_QTY_EXCEEDED)
-    return tuple(out)
-
-
-def close_refusals(
-    q: SerialQuantities, *, open_returns: int, open_discrepancies: int, unreconciled_shipments: int
-) -> tuple[Refusal, ...]:
-    """What keeps a serial from being closed (INV-09-07). Who may close it is DEC-020."""
-    _whole("open_discrepancies", open_discrepancies)
-    _whole("unreconciled_shipments", unreconciled_shipments)
-    out: list[Refusal] = []
-    if delivery_status(q, open_returns=open_returns) != "DELIVERED":
-        out.append(Refusal.SERIAL_NOT_FULLY_DELIVERED)
-    if open_returns:
-        out.append(Refusal.SHIPMENT_HAS_OPEN_RETURN)
-    if open_discrepancies:
-        out.append(Refusal.DISCREPANCY_OPEN)
-    if unreconciled_shipments:
-        out.append(Refusal.SHIPMENT_NOT_RECONCILED)
     return tuple(out)
 
 
