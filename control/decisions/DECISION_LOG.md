@@ -509,3 +509,4 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 - 16:46 UTC (PHASE_08 thread): DEC-019 Q1 — a finished product ships freely if its actual grade >= ordered grade; lower grade needs a deviation permit (products only, not material lots). DEC-019 remains OPEN.
 - 17:30 UTC (PHASE_08 thread): DEC-019 Q2 — product grades A+ > A > B > C; materials get a separate list (to be asked). DEC-019 remains OPEN.
 - 17:30 UTC (PHASE_09 thread): DEC-107 (N9-2) APPROVED (a) — before dispatch only the sales issue (حواله) is required; a missing Rahkaran product receipt is a warning, not a block.
+- 06.4 rework (pending employer, asked with DEC-095 sub-questions later): Q1 waves by material group only; Q2 unlotted lots start in QUARANTINE (with DEC-099); Q3 an approved group count is the truth for every lot/place of the group (only if nothing moved since submit — COUNT_STALE otherwise); Q4 the unlotted opening runs once system-wide.

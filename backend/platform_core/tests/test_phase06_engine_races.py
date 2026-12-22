@@ -14,7 +14,9 @@ double reservation, never negative stock, never a duplicate posting, never a 500
 * a count approval after a concurrent move: refused COUNT_STALE;
 * DEC-095 (c): two unlotted openings from the accounted snapshot - the second is refused
   OPENING_BALANCE_EXISTS (one UNLOTTED lot per material); two replacements of the same material group - the
-  second sees the first and the group ends at exactly the second count (never counted twice, never negative).
+  second waits, sees the first and is refused COUNT_STALE (REV-0641: its count no longer describes the group);
+  a receipt in flight makes a replacement wait and then COUNT_STALE; a receipt behind a replacement waits and
+  stays; a posting waits for the per-material stock lock alone (not only for the audit chain lock).
 
 Synthetic data only; committed rows are removed by the transactional flush (``audit_cleanup``)."""
 
@@ -257,22 +259,84 @@ def _approved_group_count(p: People, mat: Any, loc: Any, q: str) -> Any:
     return c
 
 
-def test_two_replacements_of_one_group_end_at_the_second_count(p: People) -> None:
+def _replace(p: People, c: Any) -> Any:
+    return postings.post_opening_balance(
+        p.whm2.caller, method="PHYSICAL_COUNT", reason="جایگزینی ساختگی", cycle_count_id=c.pk,
+        idempotency_key=uuid.uuid4(),
+    )  # fmt: skip
+
+
+def _receipt(p: People, mat: Any, q: str, loc: Any) -> Any:
+    return postings.post_receipt(
+        p.who.caller,
+        received_at=T0,
+        lines=[{"material_id": mat.pk, "lot_no": f"SYN-{uuid.uuid4().hex[:6]}", "lot_kind": "LOT", "qty": q,
+                "uom": mat.base_uom_id, "to_location_id": loc.pk}],
+        idempotency_key=uuid.uuid4(),
+    )  # fmt: skip
+
+
+def _total(mat: Any) -> Decimal:
+    return sum((x.on_hand_qty for x in LotBalance.objects.filter(lot__material=mat)), D(0))
+
+
+def test_two_replacements_of_one_group_the_second_is_stale(p: People) -> None:
+    """Both counts were submitted before either replacement: the first replacement moves the group's stock,
+    so the second count no longer describes it -> COUNT_STALE (REV-0641), the group stays at the first
+    count (never counted twice, never negative)."""
     mat, _u = w.stock_material()
     snap, root = _snap(p, mat, "10"), w.warehouse_root()
     _unlotted(p, p.whm2, snap, root)
     a, b = w.bin_(), w.bin_()
     c1, c2 = _approved_group_count(p, mat, a, "6"), _approved_group_count(p, mat, b, "4")
-
-    def replace(c: Any) -> Any:
-        return postings.post_opening_balance(
-            p.whm2.caller, method="PHYSICAL_COUNT", reason="جایگزینی ساختگی", cycle_count_id=c.pk,
-            idempotency_key=uuid.uuid4(),
-        )  # fmt: skip
-
-    result = _race(lambda: replace(c1), lambda: replace(c2))
-    assert not isinstance(result, BaseException), result
+    result = _race(lambda: _replace(p, c1), lambda: _replace(p, c2))
+    _refused(result, R6.COUNT_STALE)
     balances = list(LotBalance.objects.filter(lot__material=mat))
     assert all(x.on_hand_qty >= 0 for x in balances)
-    assert sum((x.on_hand_qty for x in balances), D(0)) == D(4)  # the later count is the group's stock
-    assert sum((x.on_hand_qty for x in balances if x.location_id == a.pk), D(0)) == D(0)
+    assert _total(mat) == D(6)
+    assert sum((x.on_hand_qty for x in balances if x.location_id == a.pk), D(0)) == D(6)
+    assert not StockLedgerEntry.objects.filter(cycle_count=c2).exists()
+
+
+def test_a_receipt_in_flight_makes_the_replacement_wait_and_then_stale(p: People) -> None:
+    """REV-0641 race: a receipt of a group material is in flight (its lot and balance rows do not exist for
+    the other session yet) when the replacement starts. The replacement waits, then sees the receipt and is
+    refused COUNT_STALE; the receipt stays (10 unlotted + 3 received, nothing of the count posted)."""
+    mat, _u = w.stock_material()
+    snap, root = _snap(p, mat, "10"), w.warehouse_root()
+    _unlotted(p, p.whm2, snap, root)
+    a = w.bin_()
+    c = _approved_group_count(p, mat, a, "9")
+    result = _race(lambda: _receipt(p, mat, "3", a), lambda: _replace(p, c))
+    _refused(result, R6.COUNT_STALE)
+    assert _total(mat) == D(13)
+    assert not StockLedgerEntry.objects.filter(cycle_count=c).exists()
+    assert StockLedgerEntry.objects.filter(material=mat, kind="RECEIPT").count() == 1
+
+
+def test_a_receipt_waits_for_the_replacement_and_stays(p: People) -> None:
+    """REV-0641 race, the other order: the replacement holds the group; a concurrent receipt of the same
+    material waits and is then posted on top of the counted stock (9 counted + 3 received = 12)."""
+    mat, _u = w.stock_material()
+    snap, root = _snap(p, mat, "10"), w.warehouse_root()
+    _unlotted(p, p.whm2, snap, root)
+    a = w.bin_()
+    c = _approved_group_count(p, mat, a, "9")
+    result = _race(lambda: _replace(p, c), lambda: _receipt(p, mat, "3", a))
+    assert not isinstance(result, BaseException), result
+    assert _total(mat) == D(12)
+    (unl,) = MaterialLot.objects.filter(material=mat, lot_kind="UNLOTTED")
+    assert _bal(unl, root) == (D(0), D(0))
+
+
+def test_every_posting_waits_for_the_material_stock_lock_itself(p: People) -> None:
+    """REV-0641: the stock lock is taken by the posting path itself, not only by the audit chain lock: a
+    session that holds only ``lock_materials`` of a material (no unit of work, no chain lock) makes a
+    receipt of that material wait; the receipt posts after it."""
+    from platform_core.warehouse.w6common import lock_materials
+
+    mat, _u = w.stock_material()
+    a = w.bin_()
+    result = _race(lambda: lock_materials([mat.pk]), lambda: _receipt(p, mat, "3", a))
+    assert not isinstance(result, BaseException), result
+    assert _total(mat) == D(3)

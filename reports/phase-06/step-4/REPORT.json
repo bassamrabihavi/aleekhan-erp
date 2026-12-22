@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_06",
   "step": "06.4",
-  "commit_sha": "b82ce5d",
+  "commit_sha": "pending-orchestrator",
   "status": "COMPLETE",
   "scope": [
     "PHASE_06 HTTP API over the 06.3 engine: 63 of 81 contract operations routed (api/phase06, 62 URL routes); 18 kept PLANNED with x-aleekhan-planned-reason (13 supply operations of DEC-104, listRequirementRuns / startRequirementRun, validateImportBatch, requestErpAdjustment, updateWarehouseLocation)",
@@ -23,10 +23,12 @@
     "backend/platform_core/api/phase06/{bodies,stock_views,serializers}.py (location_id; entry_count / lot_count; source_snapshot_id)",
     "docs/api/openapi-draft.yaml (postOpeningBalance decided-by DEC-095, OpeningBalanceMethod / OpeningBalanceRequest.location_id / LotKind UNLOTTED / StockLedgerEntry.source_snapshot_id / StockPostingResult counts / ReceiptLineRequest.lot_kind inline enum / opening_rule convention)",
     "tests: test_phase06_engine_pure.py, test_phase06_engine_services.py, test_phase06_engine_races.py, test_api_phase06_flows.py, test_api_phase06_contract.py, test_phase06_migrations.py, test_phase06_schema.py (permission source), test_engine_rules_state.py, phase06_world.py; head pins in test_phase03/04/05_migrations.py, test_phase06_matrix.py, golden/event_catalogue.golden.json",
-    "docs/api/API_RUNTIME.md section 24, CHANGELOG.md 06.4 (DEC-095 (c))"
+    "docs/api/API_RUNTIME.md section 24, CHANGELOG.md 06.4 (DEC-095 (c))",
+    "Rework cycle 1 (REVIEW R1 REWORK; REV-0641 fixed, REV-0642 / REV-0643 labelled pending the employer): REV-0641: _replace_group refuses COUNT_STALE when any ledger entry of a group material was recorded after submit (CycleCount.scope_entry_mark, 0057); per-material advisory stock lock (w6common.lock_materials, 256 stripes) in postings._post, group submit, replacement, and before the lot lock in reversal/return; MaterialItem FOR UPDATE removed. REV-0642/0643 labelled pending employer (gates.PROVISIONAL, docstrings, OpenAPI description, REPORT section 8). Files: backend/platform_core/warehouse/postings.py, backend/platform_core/warehouse/w6common.py, backend/platform_core/warehouse/models.py, backend/platform_core/warehouse/gates.py, backend/platform_core/migrations/0057_phase06_count_entry_mark.py, backend/platform_core/engine/events.py, backend/platform_core/tests/golden/event_catalogue.golden.json, backend/platform_core/tests/test_phase06_engine_services.py, backend/platform_core/tests/test_phase06_engine_races.py, backend/platform_core/tests/test_phase06_migrations.py, backend/platform_core/tests/test_phase06_matrix.py, backend/platform_core/tests/test_phase03_migrations.py, backend/platform_core/tests/test_phase04_migrations.py, backend/platform_core/tests/test_phase05_migrations.py, docs/api/openapi-draft.yaml, docs/api/API_RUNTIME.md, CHANGELOG.md"
   ],
   "migrations": [
-    "0056_phase06_unlotted_opening (lot_kind UNLOTTED; uq_warehouse_material_lot_one_unlotted; ck_warehouse_material_lot_unlotted_shape; trg_warehouse_stock_ledger_a_unlotted / phase06_ledger_unlotted_guard(); reverse refused while an UNLOTTED lot exists, otherwise restores 0055 exactly)"
+    "0056_phase06_unlotted_opening (lot_kind UNLOTTED; uq_warehouse_material_lot_one_unlotted; ck_warehouse_material_lot_unlotted_shape; trg_warehouse_stock_ledger_a_unlotted / phase06_ledger_unlotted_guard(); reverse refused while an UNLOTTED lot exists, otherwise restores 0055 exactly)",
+    "0057_phase06_count_entry_mark (rework cycle 1, REV-0641: warehouse_cycle_count.scope_entry_mark bigint NULL + ck_warehouse_cycle_count_scope_entry_mark; reverse drops both; a group count without a mark is refused COUNT_STALE)"
   ],
   "test_evidence": [
     {
@@ -108,6 +110,56 @@
       "command": "DEC-095 (c): pytest test_phase03/04/05_migrations.py --create-db (head pins 0056) (19 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-06/step-4/logs/dec095c_pytest_head_pin_migrations.log"
+    },
+    {
+      "command": "Rework 1: ruff check . && ruff format --check . (repo)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/rw1_ruff.log"
+    },
+    {
+      "command": "Rework 1: mypy platform_core",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/rw1_mypy.log"
+    },
+    {
+      "command": "Rework 1: manage.py makemigrations --check --dry-run",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/rw1_makemigrations_check.log"
+    },
+    {
+      "command": "Rework 1: openapi-spec-validator docs/api/openapi-draft.yaml",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/rw1_openapi_validate.log"
+    },
+    {
+      "command": "Rework 1: pytest test_phase06_engine_pure.py test_phase06_engine_services.py --create-db (128 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/rw1_pytest_pure_services.log"
+    },
+    {
+      "command": "Rework 1: pytest test_phase06_engine_races.py --create-db (12 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/rw1_pytest_races.log"
+    },
+    {
+      "command": "Rework 1: pytest test_phase06_migrations.py test_phase06_matrix.py --create-db (14 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/rw1_pytest_migrations_matrix.log"
+    },
+    {
+      "command": "Rework 1: pytest test_api_phase06_flows.py test_api_phase06_contract.py --create-db (122 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/rw1_pytest_flows_contract.log"
+    },
+    {
+      "command": "Rework 1: pytest test_integration_events.py test_api_phase06_contract.py --create-db after golden/contract-text edits (129 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/rw1_pytest_events_contract.log"
+    },
+    {
+      "command": "Rework 1: pytest test_phase03/04/05_migrations.py --create-db, head pins 0057 (19 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/rw1_pytest_head_pin_migrations.log"
     }
   ],
   "security_evidence": [
@@ -126,19 +178,23 @@
     "DEC-095 APPROVED option (c) by the employer (card 2026-12-22 13:33 UTC) opened in engine/rules registry; gates.DECISION_STATE APPROVED; contract x-aleekhan-decided-by [DEC-094, DEC-095]",
     "open question Q1: place-by-place waves are not built (a single-place count cannot know its share of the unlotted total); only material-group counts (no single place) replace, place counts are refused while unlotted stock remains",
     "open question Q2: unlotted lots start in QUARANTINE + hold (DEC-099 (a)); QA must release them before use - confirm or start RELEASED",
-    "open question Q3: a group count is the group's truth - existing received lots are adjusted to their counted quantity, uncounted ones to 0"
+    "open question Q3 (REV-0642, engineering choice PENDING the employer, behaviour unchanged): a group count is the group's truth - received lots are corrected to their counted quantity, uncounted (lot, place) pairs set to 0; only while nothing moved since submit (COUNT_STALE). Recommendation: yes",
+    "open question Q4 (REV-0643, engineering choice PENDING the employer): the unlotted opening runs once for the whole system; a material left out or created later enters only by a physical count. Recommendation: keep once",
+    "Q1 recommendation: group-only waves; Q2 recommendation: keep QUARANTINE (ask with DEC-099)"
   ],
   "risks": [
     "createImportBatch does not check a document-read permission on the document revision (BOM import precedent)",
     "engine functions without a route: gaps.allocate_receipt, postings.reverse_entry, register_count_lot, cancel_reconciliation",
     "unlotted opening reachable on real data only after DEC-016 (snapshot accounting) is decided and warehouse.opening.post is granted (WITHHELD in matrix v6.0)",
-    "posting response lists capped at 200 entries / lots (entry_count / lot_count give the totals)"
+    "posting response lists capped at 200 entries / lots (entry_count / lot_count give the totals)",
+    "approve_count checks COUNT_STALE before taking lock_materials (covered today by the audit chain lock); proposed follow-up"
   ],
   "evidence_paths": [
     "reports/phase-06/step-4/REPORT.md",
     "reports/phase-06/step-4/logs/",
-    "reports/phase-06/step-4/logs/dec095c_*.log"
+    "reports/phase-06/step-4/logs/dec095c_*.log",
+    "reports/phase-06/step-4/logs/rw1_*.log"
   ],
-  "rollback": "Revert the 06.4 commit; migration 0056 reverses cleanly while no UNLOTTED lot exists (refused otherwise). Close DEC-015 / DEC-095 again by removing their lines from engine/rules._APPROVED_RULE_DECISIONS.",
+  "rollback": "Revert the 06.4 commit; migration 0056 reverses cleanly while no UNLOTTED lot exists (refused otherwise). Close DEC-015 / DEC-095 again by removing their lines from engine/rules._APPROVED_RULE_DECISIONS. Rework cycle 1: migration 0057 reverses by dropping scope_entry_mark and its CHECK.",
   "review_request": "PASS"
 }

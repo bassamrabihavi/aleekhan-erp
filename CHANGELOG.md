@@ -1080,3 +1080,13 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   `ck_warehouse_material_lot_unlotted_shape`, ledger guard `trg_warehouse_stock_ledger_a_unlotted`; reverse refused
   while an UNLOTTED lot exists); head pins moved. Contract: method / location_id / LotKind UNLOTTED /
   StockLedgerEntry.source_snapshot_id / StockPostingResult entry_count + lot_count; `opening_rule` convention.
+- Rework cycle 1 (REVIEW R1 REWORK): REV-0641 - a wave replacement is refused `COUNT_STALE` (nothing written) when
+  any ledger entry of a group material was recorded after the count was submitted; migration
+  `0057_phase06_count_entry_mark` (`warehouse_cycle_count.scope_entry_mark` + `ck_warehouse_cycle_count_scope_entry_mark`,
+  reversible); per-material stock lock `w6common.lock_materials` (advisory, 256 stripes) in every ledger posting
+  (`postings._post`), in group-count submit and replacement, and before the lot lock in reversal / return; the
+  `MaterialItem FOR UPDATE` of the replacement removed; head pins moved to 0057. REV-0642 / REV-0643: group-count
+  truth and the once-only unlotted opening labelled as engineering choices pending the employer (gates.PROVISIONAL
+  text, docstrings, contract description). Tests: services (receipt / issue / return / move / reversal after the
+  count -> COUNT_STALE; control; receipt after the replacement stays), races (in-flight receipt vs replacement both
+  orders, stock lock alone, two replacements -> second COUNT_STALE), 0057 reverse / forward.
