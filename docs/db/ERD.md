@@ -718,14 +718,14 @@ assigned (DEC-003), so every PHASE_06 action stays denied until the owner assign
 
 ```
 warehouse_location (tree: SITE > ZONE > BIN; code regex; parent required except SITE) 1-N warehouse_lot_balance
-material (0039) 1-N warehouse_material_lot (lot no UNIQUE per material; QUARANTINE | RELEASED | ON_HOLD | CONSUMED |
-    SCRAPPED; optional receipt) 1-N warehouse_lot_balance (UNIQUE (lot, location); on_hand >= 0, reserved >= 0,
+material (0039) 1-N warehouse_material_lot (lot no UNIQUE per material; QUARANTINE | RELEASED | ON_HOLD |
+    REJECTED; optional receipt) 1-N warehouse_lot_balance (UNIQUE (lot, location); on_hand >= 0, reserved >= 0,
     reserved <= on_hand; written only by the ledger / reservation triggers)
 warehouse_receipt (append-only; optional supply_order) 1-N warehouse_material_lot
 warehouse_stock_ledger (append-only; OPENING | RECEIPT | ISSUE | RETURN | MOVE | COUNT_ADJUSTMENT_IN / _OUT |
     REMNANT_SPLIT | REVERSAL; kind_shape CHECK; one REVERSAL per entry - partial UNIQUE) -> lot, from / to location,
     receipt, reservation (ISSUE), cycle count line (COUNT_*), source snapshot (OPENING)
-warehouse_quality_hold (ACTIVE -> RELEASED | SCRAPPED) N-1 lot
+warehouse_quality_hold (ACTIVE -> RELEASED | LOT_REJECTED) N-1 lot
 warehouse_separation (one OPEN per serial - partial UNIQUE; RELEASED technical package + its released BOM revision)
     1-N warehouse_separation_line (material role, required qty, conversion CHECK) 1-N warehouse_reservation
     (RESERVED | PARTIALLY_ISSUED | ISSUED | RELEASED | CLOSED; suspended_by_hold) N-1 lot / location

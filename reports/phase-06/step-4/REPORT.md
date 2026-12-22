@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_06
 STEP: 06.4
-COMMIT SHA: b82ce5d
+COMMIT SHA: 5e6b1a5 (rework 1; first b82ce5d)
 BRANCH/PR: claude/project-thread-gezt1z
 STATUS: COMPLETE (pending orchestrator verification and review)
 TIME OF REPORT (UTC): 2026-12-22
@@ -155,7 +155,9 @@ What is built:
   - Reserving stays gated anyway by DEC-017, DEC-096 and DEC-097.
 - **Wave replacement** (`postings._replace_group` + `pure.replacement_plan`) uses an APPROVED OPENING count that
   names `scope_material_ids` and **no single place**. It is posted by someone other than the count's approver.
-  - The group's materials are locked FOR UPDATE, then every balance of the group is read under row locks.
+  - (Rework cycle 1, REV-0641) The per-material stock lock of the group is taken, then the replacement is refused
+    `COUNT_STALE` (nothing written) if any ledger entry of a group material was recorded after the count was
+    submitted; only then every balance of the group is read under row locks.
   - Every (lot, location) ends at exactly its counted quantity:
     - lots registered by the count open (OPENING);
     - other lots of the group move by their difference (COUNT_ADJUSTMENT_IN / _OUT);
@@ -193,7 +195,8 @@ What is built:
     exclusions, replay, 422, once, not counted, no grade); a graded line never gets the unlotted lot while an
     ungraded one does; group replacement (a place count is refused, 13 -> 9 = counted, replay, once per count, a
     second wave -> 4); a reserved unlotted lot is refused; DB guards of 0056.
-  - races: two unlotted openings -> one lot; two replacements of one group -> the group ends at the second count.
+  - races: two unlotted openings -> one lot; two replacements of one group -> (since rework cycle 1) the second is
+    `COUNT_STALE` and the group ends at the first count.
   - API flow: 403 / 401 / 403 SoD / 400 / 201 / replay / 422 / 409, then a group count through HTTP (12 unlotted ->
     9 counted).
   - contract test of the (c) markers.
@@ -229,21 +232,41 @@ Open points / questions (DEC-095 (c)):
 - **Q2 - QUARANTINE.** Unlotted lots start in QUARANTINE with a hold (DEC-099 (a), as for counted opening lots), so
   QA must release each material's unlotted lot before it can be reserved. Should Rahkaran opening stock instead start
   RELEASED?
-- **Q3 - truth semantics.** A group count also corrects existing received lots of the group to their counted
-  quantity, and sets lots found nowhere to 0. This follows "the sum after replacement equals the counted quantity".
-  A receipt posted after the count stays, as a later arrival.
+- **Q3 - truth semantics (engineering choice PENDING the employer, REV-0642).** A group count also corrects existing
+  received lots of the group to their counted quantity, and sets every uncounted (lot, place) of the group to 0
+  (COUNT_ADJUSTMENT_OUT with the count id). This is the "count = truth" reading of "the sum after replacement equals
+  the counted quantity"; it is NOT part of the DEC-095 (c) approval and is asked in section 8 (Q3). Since rework
+  cycle 1 a movement recorded after the count was submitted makes the replacement `COUNT_STALE` (REV-0641); a
+  receipt after the replacement stays on top of the counted stock.
+- **Q4 - once-only unlotted opening (engineering choice PENDING the employer, REV-0643).** See section 8.
 - `warehouse.opening.post` is still WITHHELD (held by nobody, matrix v6.0). The unlotted opening answers 403 to every
   real user until a matrix v6.1 grant (with its own decision).
 - The posting response lists at most 200 entries and lots. `entry_count` / `lot_count` give the totals, and the
   stock ledger list shows all of them.
 
 ## 7. Risks / open
+- (Rework cycle 1) The group count's "count = truth" for received lots and uncounted (lot, place) pairs (REV-0642)
+  and the once-only unlotted opening (REV-0643) are engineering choices pending the employer (section 8, Q3 / Q4);
+  both are reversible (the count's entries are mirrored by reversals; removing the once-check is a code change only).
+- (Rework cycle 1) The normal count approval (`approve_count`) checks `COUNT_STALE` before it takes the stock lock;
+  today the audit chain lock serialises it, so it is safe. Taking `lock_materials` before that check too is
+  proposed (out of scope of REV-0641).
 - `createImportBatch` checks the import permission, not a document-read permission on the document revision (same precedent as the BOM import).
 - Engine functions with no route (no contract operation): `gaps.allocate_receipt`, `postings.reverse_entry`, `register_count_lot`, `reconciliation.cancel_reconciliation`.
 - The stale banner names only the current ACCOUNTED snapshot. A STAGED snapshot does not appear in it (by design, WH-01).
 
-## 8. Rollback
-Revert the 06.4 commit. Migration 0056 reverses cleanly while no UNLOTTED lot exists (refused otherwise, nothing
+## 8. Employer questions (DEC-095 (c) follow-ups; ask one at a time, each with its recommendation)
+| # | Question | Built now (safe default, reversible) | Recommendation |
+|---|---|---|---|
+| Q1 | Waves by place: may a wave count one place (zone / rack / bin) instead of a material group? An unlotted lot has no place, so a place count cannot know which part of the Rahkaran total it replaces. | Only a material-group count (no single place) replaces; a place count is refused while its materials hold unlotted stock. | Group-only waves (a whole material group at once). |
+| Q2 | Unlotted opening lots start in QUARANTINE with a hold until QA releases them (DEC-099 (a), not yet asked)? | QUARANTINE + INCOMING_QUARANTINE hold, like every opening lot. | Keep QUARANTINE (ask with DEC-099); a bulk QA release is a later UX need, not a rule change. |
+| Q3 | Group count = truth: does a group count also correct already-received lots to their counted quantity and set every uncounted (lot, place) of the group to 0? (REV-0642) | Yes, with COUNT_ADJUSTMENT entries naming the count; refused `COUNT_STALE` if anything moved after the count was submitted (REV-0641). | Yes (count = truth), only while nothing moved since submit (as built). |
+| Q4 | Once-only unlotted opening: it runs once for the whole system; a material left out (data problem, other unit, zero, earlier entries) or created later enters only by a physical count. (REV-0643) | Once for the system (`OPENING_BALANCE_EXISTS`). | Keep "once"; excluded materials wait for their physical count. The alternative (per material, only while it has no ledger entry) would need its own rule. |
+
+## 9. Rollback
+Revert the 06.4 commit (rework cycle 1: migration 0057 reverses by dropping `scope_entry_mark` and its CHECK; a
+group count submitted before that has no mark after a new forward and is refused `COUNT_STALE` - count again).
+Migration 0056 reverses cleanly while no UNLOTTED lot exists (refused otherwise, nothing
 deleted); to close DEC-095 without a revert, remove its line from `engine/rules._APPROVED_RULE_DECISIONS`. To close DEC-015 again without a revert, remove its line from `engine/rules._APPROVED_RULE_DECISIONS` and set `gates.DECISION_STATE["DEC-015"]` back.
 
 ## Out of scope / proposed
@@ -253,3 +276,70 @@ deleted); to close DEC-095 without a revert, remove its line from `engine/rules.
 - Routes or contract operations for receipt-to-GAP allocation, ledger reversal, count lot registration and reconciliation cancel.
 - Location rename / move rule (`updateWarehouseLocation`), batch re-validation, ERP adjustment task.
 - UI pages (step 06.5+).
+- (Rework cycle 1) Take `lock_materials` in `approve_count` before its `COUNT_STALE` line check (today covered by the audit chain lock).
+- (Rework cycle 1) Record Q3 / Q4 in `control/decisions/DECISION_LOG` as DEC-095 sub-questions with their recommendations (orchestrator; control/ is out of bounds for the implementer).
+
+## Rework cycle 1 (REVIEW R1 = REWORK, 2026-12-22)
+Not committed by the implementer; COMMIT SHA is set by the orchestrator.
+
+- **REV-0641 [P1] fixed.** `postings._replace_group` now refuses `COUNT_STALE` (field `cycle_count_id`, nothing
+  written) when any ledger entry of a group material was recorded after the count was submitted.
+  - Snapshot point: `submit_count` stores `CycleCount.scope_entry_mark` = the number of ledger entries of the group
+    materials, under the group's stock lock, for a material-group OPENING count (`_is_group_wave`). The ledger is
+    append-only (0052), so every later receipt, issue, return, move, reversal or count adjustment of a group
+    material changes the number, whatever its `recorded_at` (a timestamp check would miss a transaction that started
+    before the submit and committed after it). A count without a mark is stale.
+  - Locking choice: a per-material transaction advisory lock (`w6common.lock_materials`, key space 60641, 256 stripes
+    by `uuid % 256`, ascending order). Taken in `postings._post`, the only place that writes ledger entries (receipt,
+    move, return, reversal, count approval, both openings, and the issue in `separations._issue`), and by the group
+    submit and the replacement. Under READ COMMITTED the statements after the wait see every posting that held the
+    lock first, including one whose lot and balance rows did not exist yet (no phantom). Not `MaterialItem FOR
+    UPDATE`: every lot / ledger insert takes FOR KEY SHARE on the material row, so a row lock would wait on (and could
+    deadlock with) in-flight receipts and block PHASE_04 master-data edits; the replacement's former `MaterialItem
+    FOR UPDATE` is removed. Stripes keep the unlotted opening of a whole snapshot (thousands of materials) at <= 256
+    locks. Reversal and return take the stock lock before their lot lock (one order). Note: the audit chain lock
+    that every unit of work takes first already serialises writers; the stock lock keeps the invariant local to the
+    stock code (proven separately by a race test where only the stock lock is held).
+  - Docstring fixed ("as it was when the count was submitted"; later receipts wait and stay on top).
+  - Migration `0057_phase06_count_entry_mark`: `warehouse_cycle_count.scope_entry_mark bigint NULL` +
+    `ck_warehouse_cycle_count_scope_entry_mark` (NULL, or >= 0 on a submitted count). Reversible (drops both).
+    Head pins moved to 0057: `engine/events.SCHEMA_MIGRATION_HEAD`, `tests/golden/event_catalogue.golden.json`,
+    phase03 / 04 / 05 / 06 migration tests, `test_phase06_matrix`.
+- **REV-0642 [P2] labelled, behaviour unchanged.** Group count = truth for received lots and uncounted (lot, place)
+  pairs is marked as an engineering choice pending the employer in section 6a Q3, section 7, section 8 Q3,
+  `gates.PROVISIONAL["DEC-095"]`, the `_replace_group` docstring and the `postOpeningBalance` description.
+  DECISION_LOG is not edited by the implementer (control/ is out of bounds): the orchestrator should record it as a
+  DEC-095 sub-question with its recommendation.
+- **REV-0643 [P3] documented.** The once-only unlotted opening is a pending question (section 8 Q4, the
+  `_post_unlotted_opening` / `post_opening_balance` docstrings, `gates.PROVISIONAL["DEC-095"]`, API_RUNTIME §24).
+- Tests added / changed:
+  - `test_phase06_engine_services.py`: `test_rev0641_a_movement_after_the_count_makes_the_wave_stale_writing_nothing`
+    [receipt, issue, return, move, reversal] (COUNT_STALE, audit / outbox / ledger counts unchanged, no entry of the
+    count, balances unchanged); control `test_rev0641_without_a_later_movement_the_same_wave_replaces_the_group`;
+    `test_rev0641_a_receipt_after_the_replacement_stays` (the reviewer's probe: 9 counted + 3 later = 12; receipt
+    between count and replacement -> COUNT_STALE, 14 kept).
+  - `test_phase06_engine_races.py` (two real connections, wait proven by `pg_blocking_pids`):
+    `test_a_receipt_in_flight_makes_the_replacement_wait_and_then_stale` (13 kept, nothing of the count),
+    `test_a_receipt_waits_for_the_replacement_and_stays` (12), `test_every_posting_waits_for_the_material_stock_lock_itself`
+    (a session holding only the stock lock blocks a receipt), and `test_two_replacements_of_one_group_the_second_is_stale`
+    (replaces the old "ends at the second count": the second count was submitted before the first replacement moved
+    the group, so it is stale; group = 6).
+  - `test_phase06_migrations.py`: `test_0057_reverse_drops_the_count_entry_mark_and_forward_restores_it`.
+- Contract text only (no schema change): `postOpeningBalance` description names COUNT_STALE and the pending
+  questions; OpenAPI still valid (0.17.0-draft, 465 paths).
+
+Verification of rework cycle 1 (machine cloud-vm, PG 16 at 127.0.0.1:5432, `ALEEKHAN_ENV=test`, unique
+`test_rw064_*` DBs with `--create-db`, none left afterwards (checked in pg_database); logs `logs/rw1_*.log`, redacted):
+| Check | Outcome | Log |
+|---|---|---|
+| ruff check . + ruff format --check . (repo) | All checks passed; 782 files already formatted | `rw1_ruff.log` |
+| mypy platform_core | Success: no issues in 485 source files | `rw1_mypy.log` |
+| makemigrations --check --dry-run | No changes detected | `rw1_makemigrations_check.log` |
+| openapi-spec-validator | valid, 0.17.0-draft, 465 paths | `rw1_openapi_validate.log` |
+| test_phase06_engine_pure + _services | 128 passed | `rw1_pytest_pure_services.log` |
+| test_phase06_engine_races | 12 passed | `rw1_pytest_races.log` |
+| test_phase06_migrations + test_phase06_matrix | 14 passed | `rw1_pytest_migrations_matrix.log` |
+| test_api_phase06_flows + test_api_phase06_contract | 122 passed | `rw1_pytest_flows_contract.log` |
+| test_integration_events + test_api_phase06_contract (after the golden head + contract text edits) | 129 passed | `rw1_pytest_events_contract.log` |
+| test_phase03 / 04 / 05_migrations (head pins moved to 0057) | 19 passed (35 min) | `rw1_pytest_head_pin_migrations.log` |
+| test_integration_events -k schema_migration_head (before the golden edit) | 1 passed | `rw1_pytest_schema_head.log` |
