@@ -1,0 +1,4091 @@
+# PHASE_09 planned API (step 09.1). See docs/discovery/PHASE_09_DISCOVERY.md.
+x-aleekhan-fragment:
+  phase: PHASE_09
+  step: '09.1'
+  status: DRAFT, planned for 09.4, not routed
+  merge_into: docs/api/openapi-draft.yaml
+  note: Kept apart while phases 06-11 are worked on at the same time. $ref targets that are not defined here are
+    in openapi-draft.yaml.
+  tags:
+  - fg-stock
+  - dispatch
+  refusal_reasons:
+    QC_RELEASE_NOT_ACTIVE: STATE_TRANSITION_NOT_ALLOWED
+    QC_HOLD_ACTIVE: STATE_TRANSITION_NOT_ALLOWED
+    GRADE_NOT_ELIGIBLE: STATE_TRANSITION_NOT_ALLOWED
+    RECEIPT_EXCEEDS_RELEASE: VALIDATION_FAILED
+    ERP_DOCUMENT_REQUIRED: STATE_TRANSITION_NOT_ALLOWED
+    ERP_DOCUMENT_CONFLICT: STATE_TRANSITION_NOT_ALLOWED
+    DOCUMENT_QTY_EXCEEDED: STATE_TRANSITION_NOT_ALLOWED
+    DOCUMENT_SERIAL_MISMATCH: VALIDATION_FAILED
+    SHIP_EXCEEDS_ORDER: STATE_TRANSITION_NOT_ALLOWED
+    STOCK_NOT_AVAILABLE: STATE_TRANSITION_NOT_ALLOWED
+    ORDER_ON_HOLD: STATE_TRANSITION_NOT_ALLOWED
+    SERIAL_NOT_SHIPPABLE: STATE_TRANSITION_NOT_ALLOWED
+    LOCATION_IN_QUARANTINE: STATE_TRANSITION_NOT_ALLOWED
+    PICK_INCOMPLETE: VALIDATION_FAILED
+    SHIPMENT_HAS_OPEN_RETURN: STATE_TRANSITION_NOT_ALLOWED
+    RECEIPT_QTY_MISMATCH: VALIDATION_FAILED
+    RETURN_EXCEEDS_DELIVERED: VALIDATION_FAILED
+    SERIAL_NOT_FULLY_DELIVERED: STATE_TRANSITION_NOT_ALLOWED
+    QTY_BELOW_SHIPPED: STATE_TRANSITION_NOT_ALLOWED
+  rules:
+    stock_out: dispatchShipment is the only operation that takes goods out of stock for a customer; a sales document
+      never posts stock (FG-02).
+    quantities: Whole numbers in the unit of the order line.
+    money: No price, cost, tax or invoice property.
+    rahkaran: Read only.
+paths:
+  /fg/summary:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    get:
+      tags:
+      - fg-stock
+      operationId: getFgSummary
+      summary: Counters of page 26
+      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404.
+      x-aleekhan-permission: fg.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgSummary'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/locations:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    get:
+      tags:
+      - fg-stock
+      operationId: listFgLocations
+      summary: List finished-goods locations
+      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404.
+      x-aleekhan-permission: fg.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgLocationPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - fg-stock
+      operationId: createFgLocation
+      summary: Create a location
+      description: Requires permission `fg.location.manage` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404.
+      x-aleekhan-permission: fg.location.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgLocationCreateRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgLocation'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/locations/{location_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: location_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      tags:
+      - fg-stock
+      operationId: updateFgLocation
+      summary: Rename or retire a location
+      description: Requires permission `fg.location.manage` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404. Retiring is refused while it holds stock.
+      x-aleekhan-permission: fg.location.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgLocationUpdateRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgLocation'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/receivable-releases:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    get:
+      tags:
+      - fg-stock
+      operationId: listReceivableReleases
+      summary: Goods released by QC and not yet fully received
+      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404.
+      x-aleekhan-permission: fg.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - name: serial_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivableReleasePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/receipts:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    get:
+      tags:
+      - fg-stock
+      operationId: listFgReceipts
+      summary: List receipts
+      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404.
+      x-aleekhan-permission: fg.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - name: serial_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: state
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/FgReceiptState'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgReceiptPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - fg-stock
+      operationId: postFgReceipt
+      summary: Post a physical receipt of goods released by QC
+      description: Requires permission `fg.receipt.post` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-10 is decided; nothing is
+        written. More than QC released is refused (INV-09-02).
+      x-aleekhan-permission: fg.receipt.post
+      x-aleekhan-pending-proposal:
+      - N9-10
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgReceiptCreateRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgReceipt'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/receipts/{receipt_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: receipt_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - fg-stock
+      operationId: getFgReceipt
+      summary: Read a receipt
+      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404.
+      x-aleekhan-permission: fg.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgReceipt'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/receipts/{receipt_id}/match-document:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: receipt_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - fg-stock
+      operationId: matchReceiptDocument
+      summary: Record the Rahkaran receipt number
+      description: Requires permission `fg.receipt.match_document` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-2 is decided; nothing
+        is written.
+      x-aleekhan-permission: fg.receipt.match_document
+      x-aleekhan-pending-proposal:
+      - N9-2
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiptDocumentMatchRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgReceipt'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/discrepancies:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    get:
+      tags:
+      - fg-stock
+      operationId: listFgDiscrepancies
+      summary: List count discrepancies
+      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404.
+      x-aleekhan-permission: fg.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - name: serial_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgDiscrepancyPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/discrepancies/{discrepancy_id}/resolve:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: discrepancy_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - fg-stock
+      operationId: resolveFgDiscrepancy
+      summary: Resolve a discrepancy
+      description: Requires permission `fg.discrepancy.resolve` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-10 is decided; nothing
+        is written. The resolver is not the counter.
+      x-aleekhan-permission: fg.discrepancy.resolve
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N9-10
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiscrepancyResolveRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgDiscrepancy'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/stock:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    get:
+      tags:
+      - fg-stock
+      operationId: listFgStock
+      summary: Stock per serial, release and location
+      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404.
+      x-aleekhan-permission: fg.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - name: serial_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: location_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgStockRowPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/ledger-entries:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    get:
+      tags:
+      - fg-stock
+      operationId: listFgLedger
+      summary: Ledger history
+      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404.
+      x-aleekhan-permission: fg.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - name: serial_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgLedgerEntryPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/stock-moves:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    post:
+      tags:
+      - fg-stock
+      operationId: moveFgStock
+      summary: Move goods between two locations
+      description: Requires permission `fg.stock.move` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404. Picked goods are not moved; goods leave QUARANTINE only with an
+        ACTIVE release.
+      x-aleekhan-permission: fg.stock.move
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgMoveRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgPostingResult'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/opening-balances:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    post:
+      tags:
+      - fg-stock
+      operationId: postFgOpening
+      summary: Post counted opening stock
+      description: Requires permission `fg.opening.post` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-7 is decided; nothing is
+        written.
+      x-aleekhan-permission: fg.opening.post
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N9-7
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgOpeningRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgPostingResult'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/counts:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    get:
+      tags:
+      - fg-stock
+      operationId: listFgCounts
+      summary: List stock counts
+      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404.
+      x-aleekhan-permission: fg.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgCountPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - fg-stock
+      operationId: startFgCount
+      summary: Start a blind count of a location
+      description: Requires permission `fg.count.manage` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404.
+      x-aleekhan-permission: fg.count.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgCountCreateRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgCount'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/counts/{count_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: count_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - fg-stock
+      operationId: getFgCount
+      summary: Read a count
+      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404.
+      x-aleekhan-permission: fg.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgCount'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/counts/{count_id}/lines:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: count_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - fg-stock
+      operationId: recordFgCountLine
+      summary: Record a counted line
+      description: Requires permission `fg.count.manage` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404.
+      x-aleekhan-permission: fg.count.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgCountLineRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgCount'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/counts/{count_id}/submit:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: count_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - fg-stock
+      operationId: submitFgCount
+      summary: Submit a count
+      description: Requires permission `fg.count.manage` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404.
+      x-aleekhan-permission: fg.count.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgCount'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/counts/{count_id}/approve:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: count_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - fg-stock
+      operationId: approveFgCount
+      summary: Approve and post the differences
+      description: Requires permission `fg.count.approve` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-11 is decided; nothing is
+        written. The approver is not a counter.
+      x-aleekhan-permission: fg.count.approve
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N9-11
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgCount'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/counts/{count_id}/reject:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: count_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - fg-stock
+      operationId: rejectFgCount
+      summary: Reject a count
+      description: Requires permission `fg.count.approve` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404.
+      x-aleekhan-permission: fg.count.approve
+      x-aleekhan-mfa-step-up: true
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgCount'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/summary:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    get:
+      tags:
+      - dispatch
+      operationId: getDispatchSummary
+      summary: Counters of page 27
+      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchSummary'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/commitments:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    get:
+      tags:
+      - dispatch
+      operationId: listOpenCommitments
+      summary: Ordered, delivered, in transit and outstanding per serial
+      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - name: serial_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: customer_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenCommitmentPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/sales-documents:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    get:
+      tags:
+      - dispatch
+      operationId: listSalesDocuments
+      summary: List Rahkaran sales issues
+      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - name: serial_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesDocumentPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - dispatch
+      operationId: enterSalesDocument
+      summary: Enter a Rahkaran sales issue (evidence only)
+      description: Requires permission `dispatch.document.enter` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-2 is decided; nothing
+        is written. Never changes stock (FG-02).
+      x-aleekhan-permission: dispatch.document.enter
+      x-aleekhan-pending-proposal:
+      - N9-2
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesDocumentCreateRequest'
+      responses:
+        '200':
+          description: The identical document already exists; nothing was added.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesDocument'
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesDocument'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/sales-documents/{sales_document_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: sales_document_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - dispatch
+      operationId: getSalesDocument
+      summary: Read a sales issue
+      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesDocument'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/sales-documents/{sales_document_id}/cancel:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: sales_document_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: cancelSalesDocument
+      summary: Cancel a wrongly entered document
+      description: Requires permission `dispatch.document.enter` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404. Refused once anything was drawn from it.
+      x-aleekhan-permission: dispatch.document.enter
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesDocument'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/shipments:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    get:
+      tags:
+      - dispatch
+      operationId: listShipments
+      summary: List shipments
+      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - name: serial_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: customer_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: state
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/ShipmentState'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - dispatch
+      operationId: createShipment
+      summary: Create a shipment plan for one customer
+      description: Requires permission `dispatch.shipment.plan` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.plan
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentCreateRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/shipments/{shipment_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: shipment_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - dispatch
+      operationId: getShipment
+      summary: Read a shipment
+      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    patch:
+      tags:
+      - dispatch
+      operationId: updateShipment
+      summary: Change a DRAFT shipment
+      description: Requires permission `dispatch.shipment.plan` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.plan
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentUpdateRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/shipments/{shipment_id}/eligibility:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: shipment_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - dispatch
+      operationId: checkShipmentEligibility
+      summary: Check before departure (information only)
+      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EligibilityResult'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/shipments/{shipment_id}/match-document:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: shipment_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: matchShipmentDocument
+      summary: Match the lines to a sales issue
+      description: Requires permission `dispatch.shipment.match_document` (proposal N9-1; no role holds it until
+        decided). A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-2 is decided;
+        nothing is written. The matcher did not enter the document.
+      x-aleekhan-permission: dispatch.shipment.match_document
+      x-aleekhan-pending-proposal:
+      - N9-2
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentMatchRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/shipments/{shipment_id}/pick:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: shipment_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: pickShipment
+      summary: Pick the goods
+      description: Requires permission `dispatch.shipment.pick` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-019, N9-4 is decided;
+        nothing is written. INV-09-04 is checked under lock.
+      x-aleekhan-permission: dispatch.shipment.pick
+      x-aleekhan-blocked-by:
+      - DEC-019
+      x-aleekhan-pending-proposal:
+      - N9-4
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentPickRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/shipments/{shipment_id}/reopen-draft:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: shipment_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: reopenShipmentDraft
+      summary: Release picks and return to DRAFT
+      description: Requires permission `dispatch.shipment.plan` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.plan
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/shipments/{shipment_id}/dispatch:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: shipment_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: dispatchShipment
+      summary: Record departure; the only command that takes goods out of stock for a customer
+      description: Requires permission `dispatch.shipment.dispatch` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-019, N9-2, N9-4
+        is decided; nothing is written. INV-09-04, -05 and -06 are checked again under lock.
+      x-aleekhan-permission: dispatch.shipment.dispatch
+      x-aleekhan-blocked-by:
+      - DEC-019
+      x-aleekhan-pending-proposal:
+      - N9-2
+      - N9-4
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentDispatchRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/shipments/{shipment_id}/cancel:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: shipment_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: cancelShipment
+      summary: Cancel before departure
+      description: Requires permission `dispatch.shipment.plan` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.plan
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/shipments/{shipment_id}/reverse-dispatch:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: shipment_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: reverseDispatch
+      summary: Correct a departure recorded by mistake
+      description: Requires permission `dispatch.shipment.reverse` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-6 is decided; nothing
+        is written. Refused after the customer's receipt.
+      x-aleekhan-permission: dispatch.shipment.reverse
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N9-6
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/shipments/{shipment_id}/confirm-customer-receipt:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: shipment_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: confirmCustomerReceipt
+      summary: Record what the customer received
+      description: Requires permission `dispatch.delivery.confirm` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-020 is decided;
+        nothing is written.
+      x-aleekhan-permission: dispatch.delivery.confirm
+      x-aleekhan-blocked-by:
+      - DEC-020
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerReceiptRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/shipments/{shipment_id}/reconcile:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: shipment_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: reconcileShipment
+      summary: Close the shipment when every piece is accounted for
+      description: Requires permission `dispatch.shipment.reconcile` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.reconcile
+      x-aleekhan-mfa-step-up: true
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/returns:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    get:
+      tags:
+      - dispatch
+      operationId: listReturns
+      summary: List returns
+      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - name: serial_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchReturnPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - dispatch
+      operationId: authorizeReturn
+      summary: Authorise a return (Commercial)
+      description: Requires permission `dispatch.return.authorize` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-5 is decided; nothing
+        is written.
+      x-aleekhan-permission: dispatch.return.authorize
+      x-aleekhan-pending-proposal:
+      - N9-5
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnAuthorizeRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchReturn'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/returns/{return_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: return_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - dispatch
+      operationId: getReturn
+      summary: Read a return
+      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchReturn'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/returns/{return_id}/receive:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: return_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: receiveReturn
+      summary: Receive returned goods into quarantine
+      description: Requires permission `dispatch.return.receive` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-5 is decided; nothing
+        is written.
+      x-aleekhan-permission: dispatch.return.receive
+      x-aleekhan-pending-proposal:
+      - N9-5
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnReceiveRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchReturn'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/returns/{return_id}/close:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: return_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: closeReturn
+      summary: Close after re-inspection by QC
+      description: Requires permission `dispatch.return.receive` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-5 is decided; nothing
+        is written.
+      x-aleekhan-permission: dispatch.return.receive
+      x-aleekhan-pending-proposal:
+      - N9-5
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchReturn'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/returns/{return_id}/cancel:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: return_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: cancelReturn
+      summary: Cancel a return that did not arrive
+      description: Requires permission `dispatch.return.authorize` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.return.authorize
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchReturn'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/serials/{serial_id}/closeout:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: serial_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - dispatch
+      operationId: getSerialCloseout
+      summary: Can this serial be closed, and why not
+      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SerialCloseout'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/serials/{serial_id}/close:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: serial_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: closeSerial
+      summary: Close the delivery commitment of a serial
+      description: Requires permission `dispatch.serial.close` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-020 is decided;
+        nothing is written. Only from DELIVERED (INV-09-07).
+      x-aleekhan-permission: dispatch.serial.close
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-blocked-by:
+      - DEC-020
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SerialCloseout'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/serials/{serial_id}/reopen:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: serial_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: reopenSerial
+      summary: Re-open a closed serial
+      description: Requires permission `dispatch.serial.reopen` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-020 is decided;
+        nothing is written.
+      x-aleekhan-permission: dispatch.serial.reopen
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-blocked-by:
+      - DEC-020
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SerialCloseout'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/serials/{serial_id}/earlier-deliveries:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: serial_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: recordEarlierDelivery
+      summary: Record deliveries made before the system started
+      description: Requires permission `dispatch.earlier_delivery.post` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-7 is decided; nothing
+        is written.
+      x-aleekhan-permission: dispatch.earlier_delivery.post
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N9-7
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EarlierDeliveryRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SerialCloseout'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+components:
+  schemas:
+    CustomerReceiptRequest:
+      type: object
+      description: Per line received + refused + lost = shipped.
+      additionalProperties: false
+      required:
+      - received_on
+      - lines
+      properties:
+        received_on:
+          type: string
+          format: date
+        lines:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - shipment_line_id
+            - received_qty
+            - refused_qty
+            - lost_qty
+            properties:
+              shipment_line_id:
+                type: string
+                format: uuid
+              received_qty:
+                type: integer
+                minimum: 0
+                maximum: 1000000
+              refused_qty:
+                type: integer
+                minimum: 0
+                maximum: 1000000
+              lost_qty:
+                type: integer
+                minimum: 0
+                maximum: 1000000
+          minItems: 1
+        proof_document_id:
+          type: string
+          format: uuid
+        receiver_name:
+          type: string
+          maxLength: 100
+          description: Personal data, optional; masked in reads, never in events or logs (N9-9).
+    DiscrepancyResolution:
+      type: string
+      enum:
+      - RECOUNTED
+      - GOODS_FOUND
+      - CONFIRMED_MISSING
+    DiscrepancyResolveRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - resolution
+      - reason
+      properties:
+        resolution:
+          $ref: '#/components/schemas/DiscrepancyResolution'
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    DispatchReturn:
+      type: object
+      additionalProperties: false
+      required:
+      - return_id
+      - return_no
+      - shipment_line_id
+      - serial_id
+      - qty
+      - reason
+      - state
+      - authorized_by
+      - received_by
+      - new_qc_release_id
+      - row_version
+      properties:
+        return_id:
+          type: string
+          format: uuid
+        return_no:
+          type: string
+          maxLength: 32
+        shipment_line_id:
+          type: string
+          format: uuid
+        serial_id:
+          type: string
+          format: uuid
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        reason:
+          type: string
+          maxLength: 500
+        state:
+          $ref: '#/components/schemas/ReturnState'
+        authorized_by:
+          type: string
+          format: uuid
+        received_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        new_qc_release_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        row_version:
+          type: integer
+          minimum: 1
+    DispatchReturnPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/DispatchReturn'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    DispatchSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - open_shipments
+      - complete_shipments
+      - partial_shipments
+      - quality_blocked_shipments
+      - as_of
+      properties:
+        open_shipments:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        complete_shipments:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        partial_shipments:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        quality_blocked_shipments:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        as_of:
+          $ref: '#/components/schemas/UtcTimestamp'
+    EarlierDeliveryRequest:
+      type: object
+      description: Quantity delivered before the system started; needs a second person (N9-7).
+      additionalProperties: false
+      required:
+      - delivered_qty
+      - evidence_note
+      properties:
+        delivered_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        evidence_note:
+          type: string
+          minLength: 3
+          maxLength: 500
+    EligibilityResult:
+      type: object
+      description: Information only; pick and dispatch check again under lock.
+      additionalProperties: false
+      required:
+      - shipment_id
+      - eligible
+      - checked_at
+      - findings
+      properties:
+        shipment_id:
+          type: string
+          format: uuid
+        eligible:
+          type: boolean
+        checked_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        findings:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - shipment_line_id
+            - reason
+            properties:
+              shipment_line_id:
+                type: string
+                format: uuid
+              reason:
+                $ref: '#/components/schemas/FgRefusalReason'
+    FgCount:
+      type: object
+      additionalProperties: false
+      required:
+      - count_id
+      - count_no
+      - state
+      - location_id
+      - lines
+      - counted_by
+      - decided_by
+      - row_version
+      properties:
+        count_id:
+          type: string
+          format: uuid
+        count_no:
+          type: string
+          maxLength: 32
+        state:
+          $ref: '#/components/schemas/FgCountState'
+        location_id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/FgCountLine'
+        counted_by:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            format: uuid
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        row_version:
+          type: integer
+          minimum: 1
+    FgCountCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - location_id
+      properties:
+        location_id:
+          type: string
+          format: uuid
+    FgCountLine:
+      type: object
+      additionalProperties: false
+      required:
+      - line_id
+      - serial_id
+      - qc_release_id
+      - location_id
+      - counted_qty
+      - expected_qty
+      properties:
+        line_id:
+          type: string
+          format: uuid
+        serial_id:
+          type: string
+          format: uuid
+        qc_release_id:
+          type: string
+          format: uuid
+        location_id:
+          type: string
+          format: uuid
+        counted_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        expected_qty:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: null until SUBMITTED (blind count).
+    FgCountLineRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - serial_id
+      - qc_release_id
+      - counted_qty
+      properties:
+        serial_id:
+          type: string
+          format: uuid
+        qc_release_id:
+          type: string
+          format: uuid
+        counted_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+    FgCountPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/FgCount'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    FgCountState:
+      type: string
+      enum:
+      - OPEN
+      - SUBMITTED
+      - APPROVED
+      - REJECTED
+    FgDiscrepancy:
+      type: object
+      additionalProperties: false
+      required:
+      - discrepancy_id
+      - qc_release_id
+      - serial_id
+      - released_qty
+      - counted_qty
+      - state
+      - resolution
+      - reason
+      - resolved_by
+      - row_version
+      properties:
+        discrepancy_id:
+          type: string
+          format: uuid
+        qc_release_id:
+          type: string
+          format: uuid
+        serial_id:
+          type: string
+          format: uuid
+        released_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        counted_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        state:
+          type: string
+          enum:
+          - OPEN
+          - RESOLVED
+        resolution:
+          oneOf:
+          - $ref: '#/components/schemas/DiscrepancyResolution'
+          - type: 'null'
+        reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+        resolved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        row_version:
+          type: integer
+          minimum: 1
+    FgDiscrepancyPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/FgDiscrepancy'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    FgLedgerEntry:
+      type: object
+      description: Append-only. Direction is given by the kind; qty is always positive.
+      additionalProperties: false
+      required:
+      - entry_id
+      - transaction_id
+      - kind
+      - serial_id
+      - qc_release_id
+      - qty
+      - from_location_id
+      - to_location_id
+      - shipment_line_id
+      - reverses_entry_id
+      - reason
+      - recorded_by
+      - recorded_at
+      properties:
+        entry_id:
+          type: string
+          format: uuid
+        transaction_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/FgLedgerKind'
+        serial_id:
+          type: string
+          format: uuid
+        qc_release_id:
+          type: string
+          format: uuid
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        from_location_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        to_location_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        shipment_line_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        reverses_entry_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+        recorded_by:
+          type: string
+          format: uuid
+        recorded_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+    FgLedgerEntryPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/FgLedgerEntry'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    FgLedgerKind:
+      type: string
+      enum:
+      - OPENING
+      - RECEIPT
+      - MOVE
+      - DISPATCH
+      - DISPATCH_REVERSAL
+      - RETURN_IN
+      - COUNT_IN
+      - COUNT_OUT
+      - REVERSAL
+    FgLocation:
+      type: object
+      additionalProperties: false
+      required:
+      - location_id
+      - code
+      - name_fa
+      - kind
+      - status
+      - row_version
+      properties:
+        location_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 32
+        name_fa:
+          type: string
+          maxLength: 100
+        kind:
+          type: string
+          enum:
+          - STORAGE
+          - QUARANTINE
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - RETIRED
+        row_version:
+          type: integer
+          minimum: 1
+    FgLocationCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - name_fa
+      - kind
+      properties:
+        code:
+          type: string
+          maxLength: 32
+        name_fa:
+          type: string
+          maxLength: 100
+        kind:
+          type: string
+          enum:
+          - STORAGE
+          - QUARANTINE
+    FgLocationPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/FgLocation'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    FgLocationUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        name_fa:
+          type: string
+          maxLength: 100
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - RETIRED
+    FgMoveRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - serial_id
+      - qc_release_id
+      - from_location_id
+      - to_location_id
+      - qty
+      - reason
+      properties:
+        serial_id:
+          type: string
+          format: uuid
+        qc_release_id:
+          type: string
+          format: uuid
+        from_location_id:
+          type: string
+          format: uuid
+        to_location_id:
+          type: string
+          format: uuid
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    FgOpeningRequest:
+      type: object
+      description: Opening stock from a count; the poster is not the counter (N9-7). A QC release is needed first.
+      additionalProperties: false
+      required:
+      - qc_release_id
+      - location_id
+      - counted_qty
+      - counted_by
+      - evidence_note
+      properties:
+        qc_release_id:
+          type: string
+          format: uuid
+        location_id:
+          type: string
+          format: uuid
+        counted_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        counted_by:
+          type: string
+          format: uuid
+        evidence_note:
+          type: string
+          minLength: 3
+          maxLength: 500
+    FgPostingResult:
+      type: object
+      additionalProperties: false
+      required:
+      - transaction_id
+      - entries
+      properties:
+        transaction_id:
+          type: string
+          format: uuid
+        entries:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/FgLedgerEntry'
+    FgReasonRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    FgReceipt:
+      type: object
+      additionalProperties: false
+      required:
+      - receipt_id
+      - receipt_no
+      - qc_release_id
+      - batch_id
+      - serial_id
+      - serial_number
+      - actual_grade
+      - released_qty
+      - counted_qty
+      - location_id
+      - erp_document_ref
+      - state
+      - counted_by
+      - counted_at
+      - erp_matched_by
+      - row_version
+      properties:
+        receipt_id:
+          type: string
+          format: uuid
+        receipt_no:
+          type: string
+          maxLength: 32
+        qc_release_id:
+          type: string
+          format: uuid
+        batch_id:
+          type: string
+          format: uuid
+        serial_id:
+          type: string
+          format: uuid
+        serial_number:
+          type: string
+          maxLength: 32
+          description: Serial number (text).
+        actual_grade:
+          type: string
+          maxLength: 64
+        released_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        counted_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        location_id:
+          type: string
+          format: uuid
+        erp_document_ref:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+        state:
+          $ref: '#/components/schemas/FgReceiptState'
+        counted_by:
+          type: string
+          format: uuid
+        counted_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        erp_matched_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        row_version:
+          type: integer
+          minimum: 1
+    FgReceiptCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - qc_release_id
+      - counted_qty
+      - location_id
+      - final_count
+      properties:
+        qc_release_id:
+          type: string
+          format: uuid
+        counted_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        location_id:
+          type: string
+          format: uuid
+        final_count:
+          type: boolean
+          description: 'True: nothing more is coming for this release; a shortfall opens a discrepancy (N9-10).'
+    FgReceiptPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/FgReceipt'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    FgReceiptState:
+      type: string
+      enum:
+      - RECEIVED
+      - ERP_MATCHED
+      - DISCREPANCY
+      description: 'Derived: an open discrepancy wins over the document match.'
+    FgRefusalReason:
+      type: string
+      enum:
+      - QC_RELEASE_NOT_ACTIVE
+      - QC_HOLD_ACTIVE
+      - GRADE_NOT_ELIGIBLE
+      - RECEIPT_EXCEEDS_RELEASE
+      - ERP_DOCUMENT_REQUIRED
+      - ERP_DOCUMENT_CONFLICT
+      - DOCUMENT_QTY_EXCEEDED
+      - DOCUMENT_SERIAL_MISMATCH
+      - SHIP_EXCEEDS_ORDER
+      - STOCK_NOT_AVAILABLE
+      - ORDER_ON_HOLD
+      - SERIAL_NOT_SHIPPABLE
+      - LOCATION_IN_QUARANTINE
+      - PICK_INCOMPLETE
+      - SHIPMENT_HAS_OPEN_RETURN
+      - RECEIPT_QTY_MISMATCH
+      - RETURN_EXCEEDS_DELIVERED
+      - SERIAL_NOT_FULLY_DELIVERED
+      - QTY_BELOW_SHIPPED
+      description: Field-level codes in Problem.errors[]; top-level ErrorCode is unchanged.
+    FgStockRow:
+      type: object
+      description: dispatchable = on hand - picked when INV-09-04 holds, else 0 with the reasons.
+      additionalProperties: false
+      required:
+      - serial_id
+      - serial_number
+      - qc_release_id
+      - actual_grade
+      - location_id
+      - on_hand_qty
+      - picked_qty
+      - dispatchable_qty
+      - blocked_reasons
+      properties:
+        serial_id:
+          type: string
+          format: uuid
+        serial_number:
+          type: string
+          maxLength: 32
+          description: Serial number (text).
+        qc_release_id:
+          type: string
+          format: uuid
+        actual_grade:
+          type: string
+          maxLength: 64
+        location_id:
+          type: string
+          format: uuid
+        on_hand_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        picked_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        dispatchable_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        blocked_reasons:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/FgRefusalReason'
+    FgStockRowPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/FgStockRow'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    FgSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - receivable_qty
+      - dispatchable_qty
+      - open_discrepancies
+      - receipts_today
+      - matched_receipts
+      - total_receipts
+      - as_of
+      properties:
+        receivable_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        dispatchable_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        open_discrepancies:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        receipts_today:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        matched_receipts:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        total_receipts:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        as_of:
+          $ref: '#/components/schemas/UtcTimestamp'
+    OpenCommitment:
+      type: object
+      additionalProperties: false
+      required:
+      - serial_id
+      - serial_number
+      - order_id
+      - order_line_id
+      - customer_id
+      - required_grade
+      - quantities
+      - dispatchable_qty
+      - requested_due_date
+      properties:
+        serial_id:
+          type: string
+          format: uuid
+        serial_number:
+          type: string
+          maxLength: 32
+          description: Serial number (text).
+        order_id:
+          type: string
+          format: uuid
+        order_line_id:
+          type: string
+          format: uuid
+        customer_id:
+          type: string
+          format: uuid
+        required_grade:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+        quantities:
+          $ref: '#/components/schemas/SerialQuantities'
+        dispatchable_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        requested_due_date:
+          type:
+          - string
+          - 'null'
+          format: date
+    OpenCommitmentPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/OpenCommitment'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    QcReleaseState:
+      type: string
+      enum:
+      - ACTIVE
+      - ON_HOLD
+      - WITHDRAWN
+      description: Owned by PHASE_08; names pending agreement (DISCOVERY s.4).
+    ReceiptDocumentMatchRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - erp_document_ref
+      properties:
+        erp_document_ref:
+          type: string
+          maxLength: 64
+    ReceivableRelease:
+      type: object
+      description: Read model of a PHASE_08 release. The grade is owned by QC and never entered here (C9-10).
+      additionalProperties: false
+      required:
+      - qc_release_id
+      - batch_id
+      - serial_id
+      - serial_number
+      - actual_grade
+      - released_qty
+      - received_qty
+      - receivable_qty
+      - release_state
+      properties:
+        qc_release_id:
+          type: string
+          format: uuid
+        batch_id:
+          type: string
+          format: uuid
+        serial_id:
+          type: string
+          format: uuid
+        serial_number:
+          type: string
+          maxLength: 32
+          description: Serial number (text).
+        actual_grade:
+          type: string
+          maxLength: 64
+        released_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        received_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        receivable_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        release_state:
+          $ref: '#/components/schemas/QcReleaseState'
+    ReceivableReleasePage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/ReceivableRelease'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    ReturnAuthorizeRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - shipment_line_id
+      - qty
+      - reason
+      properties:
+        shipment_line_id:
+          type: string
+          format: uuid
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    ReturnReceiveRequest:
+      type: object
+      description: The location is a QUARANTINE location.
+      additionalProperties: false
+      required:
+      - counted_qty
+      - location_id
+      properties:
+        counted_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        location_id:
+          type: string
+          format: uuid
+    ReturnState:
+      type: string
+      enum:
+      - AUTHORIZED
+      - RECEIVED_IN_QUARANTINE
+      - REINSPECTED
+      - CLOSED
+      - CANCELLED
+    SalesDocument:
+      type: object
+      description: Evidence of the Rahkaran sales issue. It never posts stock (FG-02).
+      additionalProperties: false
+      required:
+      - sales_document_id
+      - source
+      - fiscal_year
+      - document_no
+      - customer_id
+      - state
+      - lines
+      - entered_by
+      - matched_by
+      - row_version
+      properties:
+        sales_document_id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          enum:
+          - MANUAL
+          - RAHKARAN_IMPORT
+        fiscal_year:
+          type: string
+          pattern: ^[0-9]{4}$
+        document_no:
+          type: string
+          maxLength: 64
+        customer_id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/SalesDocumentState'
+        lines:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/SalesDocumentLine'
+        entered_by:
+          type: string
+          format: uuid
+        matched_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        row_version:
+          type: integer
+          minimum: 1
+    SalesDocumentCreateRequest:
+      type: object
+      description: 'Same document again: identical content returns the existing record (200); other content is ERP_DOCUMENT_CONFLICT.'
+      additionalProperties: false
+      required:
+      - fiscal_year
+      - document_no
+      - customer_id
+      - lines
+      properties:
+        fiscal_year:
+          type: string
+          pattern: ^[0-9]{4}$
+        document_no:
+          type: string
+          minLength: 1
+          maxLength: 64
+        customer_id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - line_no
+            - serial_id
+            - qty
+            properties:
+              line_no:
+                type: integer
+                minimum: 1
+                maximum: 1000000
+              serial_id:
+                type: string
+                format: uuid
+              qty:
+                type: integer
+                minimum: 1
+                maximum: 1000000
+          minItems: 1
+    SalesDocumentLine:
+      type: object
+      description: Partial shipments draw from the line; the sum never passes qty (INV-09-06).
+      additionalProperties: false
+      required:
+      - document_line_id
+      - line_no
+      - serial_id
+      - qty
+      - drawn_qty
+      properties:
+        document_line_id:
+          type: string
+          format: uuid
+        line_no:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        serial_id:
+          type: string
+          format: uuid
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        drawn_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+    SalesDocumentPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/SalesDocument'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    SalesDocumentState:
+      type: string
+      enum:
+      - ENTERED
+      - MATCHED
+      - CONFLICT
+      - CANCELLED
+    SerialCloseout:
+      type: object
+      additionalProperties: false
+      required:
+      - serial_id
+      - serial_number
+      - serial_status
+      - quantities
+      - open_returns
+      - open_discrepancies
+      - can_close
+      - blocking_reasons
+      - history
+      - row_version
+      properties:
+        serial_id:
+          type: string
+          format: uuid
+        serial_number:
+          type: string
+          maxLength: 32
+          description: Serial number (text).
+        serial_status:
+          $ref: '#/components/schemas/SerialStatus'
+        quantities:
+          $ref: '#/components/schemas/SerialQuantities'
+        open_returns:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        open_discrepancies:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        can_close:
+          type: boolean
+        blocking_reasons:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/FgRefusalReason'
+        history:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - seq
+            - action
+            - delivered_qty
+            - decided_by
+            - decided_at
+            - reason
+            properties:
+              seq:
+                type: integer
+                minimum: 1
+                maximum: 1000000
+              action:
+                type: string
+                enum:
+                - CLOSE
+                - REOPEN
+              delivered_qty:
+                type: integer
+                minimum: 0
+                maximum: 1000000
+              decided_by:
+                type: string
+                format: uuid
+              decided_at:
+                $ref: '#/components/schemas/UtcTimestamp'
+              reason:
+                type:
+                - string
+                - 'null'
+                maxLength: 500
+        row_version:
+          type: integer
+          minimum: 1
+    SerialQuantities:
+      type: object
+      description: 'DISCOVERY s.6.2: net shipped = delivered + in transit; outstanding = ordered - net shipped.'
+      additionalProperties: false
+      required:
+      - ordered_qty
+      - in_transit_qty
+      - delivered_qty
+      - net_shipped_qty
+      - outstanding_qty
+      properties:
+        ordered_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        in_transit_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        delivered_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        net_shipped_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        outstanding_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+    Shipment:
+      type: object
+      additionalProperties: false
+      required:
+      - shipment_id
+      - shipment_no
+      - customer_id
+      - state
+      - planned_date
+      - dispatched_at
+      - dispatched_by
+      - lines
+      - row_version
+      properties:
+        shipment_id:
+          type: string
+          format: uuid
+        shipment_no:
+          type: string
+          maxLength: 32
+        customer_id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/ShipmentState'
+        planned_date:
+          type:
+          - string
+          - 'null'
+          format: date
+        dispatched_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        dispatched_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        lines:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/ShipmentLine'
+        row_version:
+          type: integer
+          minimum: 1
+    ShipmentCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - customer_id
+      - lines
+      properties:
+        customer_id:
+          type: string
+          format: uuid
+        planned_date:
+          type: string
+          format: date
+        lines:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/ShipmentLineInput'
+          minItems: 1
+    ShipmentDispatchRequest:
+      type: object
+      description: 'No quantity: exactly the picked goods leave.'
+      additionalProperties: false
+      required:
+      - left_at
+      properties:
+        left_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+    ShipmentLine:
+      type: object
+      additionalProperties: false
+      required:
+      - shipment_line_id
+      - line_no
+      - serial_id
+      - serial_number
+      - order_line_id
+      - document_line_id
+      - actual_grades
+      - qty
+      - received_qty
+      - refused_qty
+      - lost_qty
+      - picks
+      properties:
+        shipment_line_id:
+          type: string
+          format: uuid
+        line_no:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        serial_id:
+          type: string
+          format: uuid
+        serial_number:
+          type: string
+          maxLength: 32
+          description: Serial number (text).
+        order_line_id:
+          type: string
+          format: uuid
+        document_line_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        actual_grades:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 64
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        received_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        refused_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        lost_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        picks:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/ShipmentPick'
+    ShipmentLineInput:
+      type: object
+      additionalProperties: false
+      required:
+      - serial_id
+      - qty
+      properties:
+        serial_id:
+          type: string
+          format: uuid
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+    ShipmentMatchRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - lines
+      properties:
+        lines:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - shipment_line_id
+            - document_line_id
+            properties:
+              shipment_line_id:
+                type: string
+                format: uuid
+              document_line_id:
+                type: string
+                format: uuid
+          minItems: 1
+    ShipmentPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/Shipment'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    ShipmentPick:
+      type: object
+      additionalProperties: false
+      required:
+      - qc_release_id
+      - location_id
+      - qty
+      properties:
+        qc_release_id:
+          type: string
+          format: uuid
+        location_id:
+          type: string
+          format: uuid
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+    ShipmentPickRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - lines
+      properties:
+        lines:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - shipment_line_id
+            - picks
+            properties:
+              shipment_line_id:
+                type: string
+                format: uuid
+              picks:
+                type: array
+                maxItems: 50
+                items:
+                  $ref: '#/components/schemas/ShipmentPick'
+                minItems: 1
+          minItems: 1
+    ShipmentState:
+      type: string
+      enum:
+      - DRAFT
+      - DOCUMENT_MATCHED
+      - PICKED
+      - DISPATCHED
+      - CUSTOMER_RECEIVED
+      - RETURN_PENDING
+      - RECONCILED
+      - CANCELLED
+    ShipmentUpdateRequest:
+      type: object
+      description: DRAFT only.
+      additionalProperties: false
+      required: []
+      properties:
+        planned_date:
+          type: string
+          format: date
+        lines:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/ShipmentLineInput'
+          minItems: 1
