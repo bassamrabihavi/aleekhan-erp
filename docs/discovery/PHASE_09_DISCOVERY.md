@@ -84,8 +84,12 @@ deviation permit. PHASE_09 keeps DEC-019 as a gate until that answer is in the d
 points the same day** (17:02 UTC, branch `claude/project-thread-w4pp16`); its service is called inside our
 receipt transaction (INV-09-13, revised 17:23 UTC). Rework of a customer return is an open item there (proposal: a separate batch
 linked to the original, no new quantity or SWU credit); PHASE_09 only hands the goods to QC.
-Still to agree with PHASE_08: the re-inspection request (return line, serial, quantity, unit) and a mark on the new
-release naming the return it comes from (INV-09-10). Agreed at 17:10 UTC: PHASE_08 refuses to withdraw or correct a
+**Re-inspection request, agreed (17:32 UTC):** sent once per return after the goods are counted into quarantine,
+idempotent on the return id: return id, shipment line id, serial id, original QC release ids, counted quantity, unit,
+origin (REFUSED / AFTER_ACCEPTANCE), reason, received at; no customer name or contact. Answer: per part a disposition
+(RELEASED / REWORK / SCRAP) and quantity, summing to the counted quantity; a RELEASED part has a new release that names
+the return id (INV-09-10). PHASE_08 reports the employer's grade order A+, A, B, C (17:30 UTC); it holds the ranks,
+PHASE_09 only calls its function. Agreed at 17:10 UTC: PHASE_08 refuses to withdraw or correct a
 release once goods were received under it (a wrong receipt is reversed first) or partly dispatched (the rest goes on
 hold). The release unit must equal the order line's unit, else refused.
 
@@ -151,7 +155,8 @@ release), so 09.2 waits for their tables.
   the permit no longer covers the quantity, the dispatch is refused (`GRADE_NOT_ELIGIBLE`). A returned piece needs
   coverage again.
 - **INV-09-12** Goods blocked by QC leave the store only through `issueBlockedStock`, on a PHASE_08 disposition (REWORK or
-  SCRAP) and never more than it says. They are not a delivery: serial quantities do not change. Reworked goods come back
+  SCRAP) and never more than it says. They are not a delivery: serial quantities do not change. The event is
+  `fg.stock.issued_blocked`; rework is opened by PHASE_08 / 07 (`open_returned_goods_rework`, source STORE_BLOCKED). Reworked goods come back
   under a new release, and the old release gets no room back (INV-09-02).
 - **INV-09-13** A receipt and its reversal call PHASE_07 in the same transaction (`apply_fg_receipt`, `reverse_fg_receipt`);
   a refusal there undoes everything. Receivable per release = the smaller of what is left of the release and what is left
@@ -243,7 +248,9 @@ while all its goods are still in stock and unpicked. Discrepancy: `OPEN → RESO
 
 ### 7.5 Events
 `fg.receipt.confirmed`, `fg.receipt.reversed` (both carry receipt id, work_batch_id, qc_submission_id, QC release id, serial
-id, qty and unit), `fg.discrepancy.opened`, `fg.stock.adjusted`, `dispatch.shipment.dispatched`,
+id, qty and unit), `fg.discrepancy.opened`, `fg.stock.adjusted`,
+`fg.stock.issued_blocked` (QC disposition id, QC release id, serial id, kind REWORK / SCRAP, qty, unit),
+`dispatch.return.reinspection_requested` (the request of §4), `dispatch.shipment.dispatched`,
 `dispatch.shipment.reversed`, `dispatch.shipment.customer_received`, `dispatch.shipment.reconciled`,
 `dispatch.return.received`, `dispatch.serial.delivered`, `dispatch.serial.closed`, `dispatch.serial.reopened`.
 Consumed: PHASE_08 release / hold events, only to refresh lists; the binding check is the lock (C9-9).
