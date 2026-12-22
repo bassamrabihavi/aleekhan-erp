@@ -66,14 +66,8 @@ SUB_COLLECTIONS = {
 IF_MATCH_ON_CREATE = {"startScenarioRun"}  # the scenario's version: the run solves exactly what was reviewed
 CLOSED = {"approveFastTrackRequest": ("DEC-014", "FASTTRACK_RULE_NOT_APPROVED")}
 PROVISIONAL = {
-    "approveCalendarRevision": {"DEC-013", "DEC-034"},
-    "applyScenarioRun": {"DEC-013", "DEC-085"},
+    "approveCalendarRevision": {"DEC-034"},
     "approveProgramVersion": {"DEC-090"},
-    "applyForecastConsumption": {"DEC-089"},
-    "createWorkforceMember": {"DEC-086"},
-    "proposeMemberSkill": {"DEC-086"},
-    "approveMemberSkill": {"DEC-086"},
-    "recordPlannedAbsence": {"DEC-086"},
     "registerMachine": {"DEC-087"},
     "approveMachineSlots": {"DEC-087"},
     "approveResourceTransfer": {"DEC-091"},
@@ -188,7 +182,7 @@ def test_phase05_operations_are_implemented_except_the_two_kept_planned() -> Non
         else:
             assert path not in planned and "x-aleekhan-step" not in item, path
     assert {op["operationId"] for p, _m, op in every if p in planned} == KEPT_PLANNED
-    assert oc.spec()["info"]["version"] == "0.15.0-draft"
+    assert oc.spec()["info"]["version"] == "0.16.0-draft"  # 06.1: planned PHASE_06 paths (additive)
 
 
 def test_contract_conventions_name_the_phase05_rules() -> None:

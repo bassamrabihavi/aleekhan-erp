@@ -808,3 +808,10 @@ An APPROVED transfer changes only its scenario; it becomes real through `applySc
   LATE (committed date passed / scenario date later) is shown).
 - Whether a REPAIR run may be applied without a new approval when it only moves operations later than the freeze zone
   (assumed: no — every apply needs an approved run).
+
+## 9. PHASE_06 machines (06.1, PROPOSED — engine in 06.3)
+Import profile revision, SourceSnapshot (STAGED → ACCOUNTED → SUPERSEDED / REJECTED), lot quality status and
+QualityHold, Separation and Reservation (the STATE_EVENT `Reservation` machine), CycleCount, GapCase, PurchaseRequisition
+and SupplyOrder, RequirementRun (immutable), Reconciliation and its findings, and the event names are specified in
+`docs/discovery/PHASE_06_DISCOVERY.md` §8 (blocked guards name DEC-015 / DEC-016 / DEC-017 and N6-x). The row
+"Reservation" of §2 above stays the contract summary.

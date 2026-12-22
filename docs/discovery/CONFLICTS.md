@@ -173,3 +173,14 @@ by DEC-012, DEC-013, DEC-014, DEC-034, the DEC-011 method-sheet follow-up and th
 `docs/discovery/PHASE_05_DECISION_INPUTS.md`; draft packet text: `docs/discovery/PHASE_05_DECISION_PACKET_DRAFT.md`).
 Written on `cloud-vm` without the private sources; the questions for the employer and the work machine are in
 DECISION_INPUTS §6.
+
+## PHASE_06 (06.1)
+C-201 … C-255 (page titles and API families, Rahkaran snapshot vs operational ledger, negative stock, freshness and
+re-import, raw cells and formulas, WH-.xlsm scope, browser upload and import profiles, reconciliation and ERP
+adjustment requests, locations, «انبار سبز / زرد», reservation granularity and competition, grade / owner / colour
+eligibility, units and rolls, net requirement, prices, supplier register and PO authority, GAP lifecycle, page 24
+split, counts, issue to production, remnants, events) are recorded with sources and resolutions in
+`docs/discovery/PHASE_06_DISCOVERY.md` §3, with the same status words. Open items are owned by DEC-015, DEC-016,
+DEC-017, DEC-033 and the new proposals N6-1 … N6-13 (inputs: `docs/discovery/PHASE_06_DECISION_INPUTS.md`; draft packet
+text: `docs/discovery/PHASE_06_DECISION_PACKET_DRAFT.md`). Written on `cloud-vm` without the private sources; the
+questions for the employer and the work machine are in DECISION_INPUTS §6.

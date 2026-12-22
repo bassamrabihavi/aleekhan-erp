@@ -598,3 +598,25 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
 - `CONTRACT_VERSION` = `0.15.0-draft`. Tests: `test_api_phase05_contract.py` (counts, grid),
   `test_phase05_integration.py` (HTTP contract of the 4 operations), `test_api_phase05_flows.py` (stale consumption).
 
+
+## 23. PHASE_06 / 06.1 (contract 0.16.0-draft, planned only)
+- 81 PLANNED operations on 68 paths (tags `warehouse-stock` 20, `supply-material` 16, `integration-import` 13,
+  `warehouse-reservation` 9, `integration-reconciliation` 7, `warehouse-gap` 6, `warehouse-snapshot` 5,
+  `material-quality` 5; `x-aleekhan-step: '06.4'`); none is routed (route parity covers implemented paths only;
+  `test_api_contract_planned_phase06.py` pins the rules for 06.4). Prefixes `/warehouse/`, `/supply/`, `/qa/`,
+  `/integration/`. Permission ids (37) are proposals (PERMISSION_MATRIX_DRAFT §14, v6.0, N6-1): no role holds them before
+  the PHASE_06 matrix decision. The two PHASE_05 operations kept planned in 05.4 are unchanged.
+- Blocked → 409 `RULE_NOT_APPROVED` with `decision_id`: DEC-015 (`getWarehouseAvailability`, `postMaterialReceipt`,
+  `postMaterialReturn`, `postOpeningBalance`, `approveCountAdjustment`, `releaseQualityHold`, `reserveSeparation`,
+  `issueSeparation`, `createReconciliation`, `startRequirementRun`), DEC-016 (`accountSourceSnapshot`,
+  `createReconciliation`), DEC-017 (`postMaterialReceipt`, `reserveSeparation`, `startRequirementRun`). Waiting for a
+  NEW proposal (`x-aleekhan-pending-proposal`, a list; also 409): 19 operations under N6-2 … N6-13.
+- Rules visible in the contract: only `postMaterialReceipt` (`warehouse.receipt.post`) creates a receipt / lot / RECEIPT
+  entry; no `supply.*` operation returns stock schemas; ETA revisions and delivery notices never close a GAP (WH-04);
+  no operation writes to Rahkaran (`requestErpAdjustment` opens a task); snapshots and availability always carry
+  `as_of` / freshness (stale banner); operational quantities are `StockQuantityText` (non-negative decimal text) with a
+  unit, snapshot values and variances signed `DecimalText`; raw cells keep formula text and cached value apart (WH-05);
+  no price / cost / tax / salary field. 8 MFA permissions (one flag per permission). No DELETE.
+- Refusal reasons proposed for 06.3: `x-aleekhan-conventions.planned_phase06.refusal_reasons` (30, under existing
+  top-level codes); `ErrorCode` and `planned_error_codes` unchanged. `CONTRACT_VERSION` = `0.16.0-draft`
+  (`GET /version`); no implemented operation changed.

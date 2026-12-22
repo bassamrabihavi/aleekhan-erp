@@ -514,3 +514,76 @@ above are a proposal — the employer confirms. The owner neither applies schedu
 Option B of N5-1 (no new roles): `planning_officer` approves runs, transfers and FastTrack — maker ≠ checker is then kept
 only between two planning officers (the engine still refuses self-approval), machines are registered by the production
 manager and supervisors have no system access to the plan; hence A is recommended.
+
+## 14. Matrix v6.0 — PHASE_06 actions (PROPOSED 06.1)
+Status: **PROPOSED v6.0 — draft of PHASE_06 / 06.1 for the employer (proposal N6-1 in
+`docs/discovery/PHASE_06_DECISION_INPUTS.md` §7; the orchestrator assigns the DEC id).** Until it is approved no role
+holds any PHASE_06 permission (deny by default, DEC-047): every PHASE_06 page answers 403. Conventions as in §1, §7, §9,
+§12, §13: `MFA` = fresh MFA step-up (DEC-051 window), `BA` = business approval (owner column follows DEC-056), `SoD` =
+maker ≠ checker enforced by the engine (DEC-032; ROLES "creator cannot self-approve if approval materially changes …
+warehouse balance"). Operations and permissions: `docs/api/openapi-draft.yaml` 0.16.0-draft (planned,
+`x-aleekhan-step: '06.4'`); the MFA set is pinned by `test_api_contract_planned_phase06.py`. The seed migration is
+written only after the decision and is reversible; no user is assigned by a migration (DEC-003).
+
+New BUSINESS roles proposed:
+| Code | Meaning | Typical holder (employer decides) |
+|---|---|---|
+| `warehouse_officer` (WHO) | physical receipts, moves, issues, returns, counts, reservations (confirm), GAP cases; applies holds | warehouse staff (انبار مواد) |
+| `warehouse_manager` (WHM) | everything of WHO plus snapshot accounting, count approval, opening balance, import-profile approval, reconciliation sign-off; never his own (SoD) | head of the material warehouse |
+| `qa_inspector` (QAI) | quarantine / hold / release / reject of material lots, lot grade text (PHASE_08 extends with inspections) | QA (تضمین کیفیت) |
+| `supply_manager` (SUPM) | approves purchase requisitions, manages supply orders | head of supply (تأمین) |
+| `data_integration_officer` (DIO) | uploads, stages and validates Rahkaran / WH files, proposes import profiles, opens reconciliations | the person who exports from Rahkaran today, or IT data staff (no business approval) |
+Re-used roles: `supply_officer` (SUPO, PHASE_03) suppliers, requisitions, supply follow-up, requirement runs;
+`planning_officer` (PO) requests separations and runs requirements; `production_manager` (PM), `commercial_manager` (CM),
+`management_viewer` (MGT) and `owner_admin` (OA) read. `toolroom_keeper` keeps the tools (PHASE_03) and holds no
+PHASE_06 permission; `it_ops` holds none (job health only).
+
+| Permission (`x-aleekhan-permission`) | Flags | OA | MGT | WHO | WHM | QAI | SUPO | SUPM | DIO | PO | PM | CM | Note |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| warehouse.snapshot.read |  | ● | ● | ● | ● | — | ● | ● | ● | ● | ● | — | Rahkaran snapshots with `as_of` / freshness |
+| warehouse.snapshot.account | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | — | — | account / reject a snapshot; accounter ≠ batch uploader; BLOCKED (DEC-016) |
+| integration.import.read |  | ● | — | ● | ● | — | ● | — | ● | ● | — | — | profiles, batches, findings, staging rows |
+| integration.import.upload |  | — | — | — | — | — | — | — | ● | — | — | — | stage / validate / reject a batch (PENDING N6-7 for browser upload) |
+| integration.import_profile.manage |  | — | — | — | — | — | — | — | ● | — | — | — | profiles and mapping revisions (PENDING N6-7) |
+| integration.import_profile.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | — | — | approver ≠ proposer |
+| integration.raw_cell.read |  | ● | — | — | ● | — | — | — | ● | — | — | — | raw cells incl. formula text (S2, PENDING N6-8); never logged |
+| integration.reconciliation.read |  | ● | ● | ● | ● | ● | ● | — | ● | ● | ● | — | reconciliations, findings, control totals |
+| integration.reconciliation.manage |  | — | — | ● | ● | — | — | — | ● | — | — | — | create (BLOCKED DEC-015 / DEC-016), decide findings, request ERP adjustment (task, PENDING N6-9) |
+| integration.reconciliation.signoff | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | — | — | signer ≠ creator; zero open findings (PENDING N6-9) |
+| warehouse.stock.read |  | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | lots, ledger, receipts, counts, availability (BLOCKED DEC-015); MGT / CM: summary views |
+| warehouse.location.manage |  | — | — | ● | ● | — | — | — | — | — | — | — | locations (nothing seeded) |
+| warehouse.receipt.post |  | — | — | ● | ● | — | — | — | — | — | — | — | physical receipt — Warehouse only (Gate d); BLOCKED (DEC-015, DEC-017), PENDING N6-6 |
+| warehouse.stock.move |  | — | — | ● | ● | — | — | — | — | — | — | — | moves between locations |
+| warehouse.issue.post |  | — | — | ● | ● | — | — | — | — | — | — | — | issue to production, returns (BLOCKED DEC-015) |
+| warehouse.opening.post | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | — | — | opening balance (PENDING N6-2); poster ≠ count approver |
+| warehouse.count.manage |  | — | — | ● | ● | — | — | — | — | — | — | — | start counts, record lines, submit |
+| warehouse.count.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | — | — | approve / reject; approver ≠ counter (PENDING N6-9) |
+| qa.material_hold.read |  | ● | ● | ● | ● | ● | ● | — | — | ● | ● | — | quarantines and holds |
+| qa.material_hold.apply |  | — | — | ● | ● | ● | — | — | — | — | — | — | adding a restriction is always allowed |
+| qa.material_hold.release | MFA, BA | — | — | — | — | ● | — | — | — | — | — | — | QA only, never Warehouse (STATE_EVENT l.26); owner column empty (question); BLOCKED (DEC-015), PENDING N6-6 |
+| qa.material_grade.set | MFA, BA | — | — | — | — | ● | — | — | — | — | — | — | lot grade text (PENDING N6-3) |
+| warehouse.reservation.read |  | ● | ● | ● | ● | — | ● | — | — | ● | ● | ● | separations and reservations |
+| warehouse.reservation.request |  | — | — | ● | ● | — | — | — | — | ● | — | — | open a separation for a serial |
+| warehouse.reservation.confirm |  | — | — | ● | ● | — | — | — | — | — | — | — | reserve (BLOCKED DEC-015, DEC-017; PENDING N6-3, N6-4), release, cancel |
+| warehouse.gap.read |  | ● | ● | ● | ● | — | ● | ● | — | ● | ● | ● | GAP cases with ETA history |
+| warehouse.gap.manage |  | — | — | ● | ● | — | — | — | — | — | — | — | raise, refer to supply |
+| warehouse.gap.close |  | — | — | ● | ● | — | — | — | — | — | — | — | close only when covered by receipts (PENDING N6-5); cancel with reason (WHM per N6-5 (a): engine check) |
+| supply.supplier.read |  | ● | ● | — | ● | — | ● | ● | — | — | — | — | no contact / bank / price |
+| supply.supplier.manage |  | — | — | — | — | — | ● | ● | — | — | — | — | PENDING N6-11 |
+| supply.requisition.read |  | ● | ● | ● | ● | — | ● | ● | — | ● | — | — | purchase requisitions |
+| supply.requisition.manage |  | — | — | — | ● | — | ● | — | — | ● | — | — | create / cancel (from GAP, requirement run, manual) |
+| supply.requisition.approve | MFA, BA, SoD | ● | — | — | — | — | — | ● | — | — | — | — | approver ≠ requester (PENDING N6-11) |
+| supply.order.read |  | ● | ● | ● | ● | — | ● | ● | — | ● | ● | — | supply orders, ETA history |
+| supply.order.manage |  | — | — | — | — | — | ● | ● | — | — | — | — | follow-up orders (PENDING N6-11), ETA revisions, delivery notices — never a receipt |
+| supply.requirement.read |  | ● | ● | — | ● | — | ● | ● | — | ● | — | — | requirement runs |
+| supply.requirement.run |  | — | — | — | — | — | ● | — | — | ● | — | — | start a run (BLOCKED DEC-015, DEC-017; PENDING N6-13) |
+
+Owner column: as DEC-056 / DEC-062 / DEC-074 / DEC-084 the owner may decide BA rows directly (never his own request);
+the owner neither posts stock nor releases a QA hold (question to the employer: should the owner hold
+`qa.material_hold.release` at all?). `employee`, `security_auditor`, `it_ops`, `toolroom_keeper` and the roles not listed
+hold no PHASE_06 permission. Scope: GLOBAL for all rows (one material warehouse assumed; a per-warehouse scope
+`Scope.kind = WAREHOUSE` is proposed only if the answer to DECISION_INPUTS §6 A shows several warehouses).
+
+Option B of N6-1 (re-use existing roles only): `toolroom_keeper` posts material receipts and `supply_officer` approves
+requisitions — split of duty between Supply and Warehouse (Gate d) and maker ≠ checker on requisitions are then lost;
+hence A is recommended.

@@ -1,0 +1,95 @@
+{
+  "phase": "PHASE_06",
+  "step": "06.1",
+  "commit_sha": "pending-orchestrator",
+  "status": "COMPLETE",
+  "scope": [
+    "Discovery & contract for material warehouse, Rahkaran Excel import (read-only), snapshot, separation, GAP, aggregated requirement, material QA, stock count, reconciliation",
+    "Pages 18, 19, 20, 24 (shared PHASE_08), 43, 44 (shared PHASE_12), 49",
+    "Acceptance: WH-01..WH-05 and topic-matched inventory/Rahkaran/GAP rows",
+    "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set on cloud-vm"
+  ],
+  "changes": [
+    "NEW docs/discovery/PHASE_06_DISCOVERY.md (conflicts C-201..C-255, INV-06-01..14, risks R-95..R-112)",
+    "NEW docs/discovery/PHASE_06_DECISION_INPUTS.md (DEC-015/016/017/033, N6-1..N6-13)",
+    "NEW docs/discovery/PHASE_06_DECISION_PACKET_DRAFT.md",
+    "NEW backend/platform_core/tests/test_api_contract_planned_phase06.py (13 tests)",
+    "MOD docs/api/openapi-draft.yaml 0.15.0-draft -> 0.16.0-draft, +81 planned operations on 68 paths (additive; patience diff 7153+/2-)",
+    "MOD backend/platform_core/api/views.py CONTRACT_VERSION 0.16.0-draft",
+    "MOD backend/platform_core/tests/test_api_phase03/04/05_contract.py (version assertion)",
+    "MOD (append-only) CONFLICTS.md, DATA_TABLE.md, STATE_TRANSITIONS.md s9, MOCK_UI_BINDING.md s11, RISKS.md, PERMISSION_MATRIX_DRAFT.md s14 (PROPOSED v6.0), API_RUNTIME.md s23, CHANGELOG.md"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "ruff check . && ruff format --check .",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-1/logs/ruff.txt"
+    },
+    {
+      "command": "mypy . (backend, 450 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-1/logs/mypy.txt"
+    },
+    {
+      "command": "manage.py makemigrations --check --dry-run (settings_test)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-1/logs/makemigrations-check.txt"
+    },
+    {
+      "command": "OpenAPI validation (3.1.0, 465 paths, 570 operations)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-1/logs/openapi-validate.txt"
+    },
+    {
+      "command": "pytest -q platform_core/tests/test_api_contract_planned_phase06.py (13 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-1/logs/pytest-contract-planned-phase06.txt"
+    },
+    {
+      "command": "pytest -q contract files -m 'not django_db' (84 passed, 1 failed pre-existing, 864 deselected)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-06/step-1/logs/pytest-contract-static-all.txt"
+    },
+    {
+      "command": "pytest phase05 permission test against HEAD contract (fails identically: pre-existing)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-06/step-1/logs/pytest-phase05-preexisting-failure-on-HEAD.txt"
+    },
+    {
+      "command": "DB-backed tests / golden tests / Playwright",
+      "outcome": "SKIPPED",
+      "log_path": "reports/phase-06/step-1/logs/makemigrations-check.txt"
+    }
+  ],
+  "security_evidence": [
+    "All planned operations require session + proposed permission; no role seeded (N6-1)",
+    "8 MFA step-up permissions",
+    "No price/money fields in PHASE_06 schemas",
+    "Rahkaran import-only; snapshots carry as_of",
+    "secret_scan findings=0 (reports/phase-06/step-1/logs/secret_scan.txt)"
+  ],
+  "decisions": [
+    "DEC-015 P0 rec (a)",
+    "DEC-016 P0 rec (c), threshold value not defaultable",
+    "DEC-017 P0 rec (b)",
+    "DEC-033 P1 rec (a)",
+    "N6-1..N6-13 proposals rec (a) each; next free DEC-094"
+  ],
+  "risks": [
+    "R-95..R-112 in docs/discovery/RISKS.md",
+    "Pre-existing PHASE_05 contract test failure (x-aleekhan-provisional-by on 13 ops with APPROVED decisions)",
+    "Private sources unread on cloud-vm",
+    "No DB on VM: DB-backed tests not run"
+  ],
+  "evidence_paths": [
+    "reports/phase-06/step-1/REPORT.md",
+    "reports/phase-06/step-1/logs/",
+    "docs/discovery/PHASE_06_DISCOVERY.md",
+    "docs/discovery/PHASE_06_DECISION_INPUTS.md",
+    "docs/discovery/PHASE_06_DECISION_PACKET_DRAFT.md",
+    "docs/api/openapi-draft.yaml"
+  ],
+  "rollback": "Revert the step commit (docs, contract, tests only; no data, no migration).",
+  "review_request": "PASS"
+}

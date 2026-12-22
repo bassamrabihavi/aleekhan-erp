@@ -1,0 +1,13 @@
+# Pre-existing failure check (cloud-vm 2026-12-22): the same test run against the UNCHANGED contract of HEAD 0e67a4c (openapi 0.15.0-draft, restored afterwards). DEC-089 is APPROVED in control/decisions/DECISION_LOG.csv (employer card 2026-12-22) while applyForecastConsumption still carries x-aleekhan-provisional-by DEC-089 -> not caused by 06.1.
+E               AssertionError: ('applyForecastConsumption', 'DEC-089')
+E               assert (<re.Match object; span=(0, 7), match='DEC-089'> and 'APPROVED' == 'PROVISIONAL'
+E                +  where <re.Match object; span=(0, 7), match='DEC-089'> = <built-in method match of re.Pattern object at 0x7f93c0ed1d50>('DEC-089')
+E                +    where <built-in method match of re.Pattern object at 0x7f93c0ed1d50> = re.compile('^DEC-[0-9]{3}$').match
+E                 
+E                 - PROVISIONAL
+E                 + APPROVED)
+
+platform_core/tests/test_api_phase05_contract.py:230: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase05_contract.py::test_every_phase05_operation_needs_session_and_a_matrix_v5_permission
+1 failed in 4.15s

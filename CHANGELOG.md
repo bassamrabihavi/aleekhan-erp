@@ -984,3 +984,19 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   05.6 entries (missing before). Full CI on one commit (DEC-083): result in `reports/phase-05/step-8/logs/`.
 - Step commits: 05.1 `00e560a`, 05.2 `91c13f1`, 05.3 `64c71cc`, 05.4 `0a0b87a`, 05.5 `816ff6e`, 05.6 `43a6b4f`,
   05.7 `62fdf31`.
+
+## PHASE_06 - Warehouse, Supply & ERP Snapshot (started 2026-12-22, employer card)
+
+### 06.1 Discovery & Contract (commit SHAs added by the orchestrator)
+- Written on machine `cloud-vm` without `ALEEKHAN_PRIVATE_DIR`: no private source was read (neither `ListData (2).xlsx`
+  nor `WH-.xlsm`). Questions for the employer and the work machine: `PHASE_06_DECISION_INPUTS.md` §6.
+- Discovery: `docs/discovery/PHASE_06_DISCOVERY.md` (acceptance WH-01 … WH-05 + catalogue QA, scope per entity,
+  C-201 … C-255, decided vs open, ownership, re-use of PHASE_00 … PHASE_05, data table with INV-06-01 … INV-06-14,
+  state machines, UI binding for pages 18 / 19 / 20 / 24 / 43 / 44 / 49, risks R-95 … R-112, Gate trace),
+  `PHASE_06_DECISION_INPUTS.md` (DEC-015, DEC-016, DEC-017, DEC-033, later-phase DEC-019 / 025 / 030 / 067, new
+  proposals N6-1 … N6-13, blocking table), `PHASE_06_DECISION_PACKET_DRAFT.md`; pointer sections in CONFLICTS,
+  RISKS, DATA_TABLE, STATE_TRANSITIONS (§9), MOCK_UI_BINDING (§11); PERMISSION_MATRIX_DRAFT §14 (PROPOSED v6.0);
+  API_RUNTIME §23.
+- Contract 0.16.0-draft: 81 planned PHASE_06 operations on 68 paths (step 06.4), additive only; `CONTRACT_VERSION`
+  bumped; new contract test `test_api_contract_planned_phase06.py` (13 tests); version assertions of the PHASE_03 /
+  PHASE_04 / PHASE_05 contract tests updated. No migration, no engine code, no data mutated.

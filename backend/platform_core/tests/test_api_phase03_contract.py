@@ -110,7 +110,8 @@ ADDED_IN_03_4 = {
 }
 
 
-# 03.6: DEC-071 (b) / DEC-073 (a), both PROVISIONAL (DEC-068 default)
+# 03.6: DEC-071 (b) / DEC-073 (a), applied PROVISIONAL (DEC-068 default), APPROVED by the employer 2026-12-17;
+# 06.1 moved their contract markers from x-aleekhan-provisional-by to x-aleekhan-decided-by.
 ADDED_IN_03_6 = {
     "createDieCodeRule",
     "getDieCodeRule",
@@ -118,7 +119,8 @@ ADDED_IN_03_6 = {
     "activateDieCodeRule",
     "retryExtractionRun",
 }
-PROVISIONAL_OPS = {
+PROVISIONAL_OPS: dict[str, set[str]] = {}
+NOW_DECIDED_OPS = {
     "createDieCodeRule": {"DEC-071"},
     "recordDieCodeRuleGoldenRun": {"DEC-069", "DEC-071"},
     "activateDieCodeRule": {"DEC-071"},
@@ -163,7 +165,7 @@ def test_every_phase03_operation_is_implemented_and_nothing_is_planned() -> None
         assert "x-aleekhan-step" not in item and oc.PLANNED_MARKER not in item, path
     ids = set(_ops())
     assert ADDED_IN_03_4 <= ids and ADDED_IN_03_6 <= ids and not REMOVED & ids
-    assert oc.spec()["info"]["version"] == "0.15.0-draft"  # 05.1: planned PHASE_05 paths (additive); 05.6
+    assert oc.spec()["info"]["version"] == "0.16.0-draft"  # 05.1 / 06.1: planned paths (additive); 05.6
 
 
 def test_contract_conventions_name_the_phase03_rules() -> None:
@@ -202,6 +204,8 @@ def test_every_phase03_operation_needs_session_and_a_decided_permission() -> Non
         if "x-aleekhan-provisional-by" in op
     }
     assert provisional == PROVISIONAL_OPS
+    for op_id, decs in NOW_DECIDED_OPS.items():
+        assert decs <= decided.get(op_id, set()), op_id
     for op_id, decs in provisional.items():
         assert all(DEC.match(d) and status.get(d) in ("PROVISIONAL", "APPROVED") for d in decs), op_id
     ops = _ops()

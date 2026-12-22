@@ -1,0 +1,8 @@
+# command: pytest -q --create-db test_api_phase03_contract.py test_api_phase04_contract.py test_api_phase05_contract.py test_api_contract_planned_phase06.py (orchestrator, cloud-vm, after moving APPROVED decisions to x-aleekhan-decided-by)
+psql: error: connection to server at "127.0.0.1", port 5432 failed: Connection refused
+server started
+........................................................................ [ 96%]
+..........................                                               [100%]
+746 passed in 694.15s (0:11:34)
+
+[exited with code 0]

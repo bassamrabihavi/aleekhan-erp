@@ -140,3 +140,11 @@ without `ALEEKHAN_PRIVATE_DIR`: no private source was read for this table.
 | R-92 | Many open decisions at once (DEC-012/013/014/034 + 10 new proposals) overwhelm the employer, and 2-hour defaults pile up as PROVISIONAL choices | H | M | One question at a time in the order of the packet draft; defaults written to add guards only; every PROVISIONAL listed in reports and the Gate packet | Orchestrator | DEC-068, CLAUDE.md report rule |
 | R-93 | The Gate "zero person overlap" is shown with a headcount model only (if N5-3 (b) is chosen), which proves less than the Gate asks | M | M | Recommend N5-3 (a); if (b) is chosen, state in the Gate packet that person overlap is checked as a cumulative count, not per person | Employer + Orchestrator | N5-3, Gate a |
 | R-94 | Real line names, machine lists or staffing figures from the private sources or the employer leak into fixtures, screenshots or OpenAPI examples | M | H | Synthetic fixtures only (labelled); private-source answers recorded as counts / structure; secret / PII scan; DEC-060 scope applies to PHASE_05 artefacts | Implementer + Orchestrator | DEC-060, R-76 |
+
+# PHASE_06 / 06.1 additions
+
+R-95 … R-112 (snapshot used as stock, opening balance, overbooking, negative stock, units, formula text leakage, grade
+eligibility, supply closing GAPs, prices in exports, re-imports, unknown headers, unsigned mockups, scope, decision load,
+private data in fixtures, parallel use of the WH workbook, material readiness read as a commitment check) are in
+`docs/discovery/PHASE_06_DISCOVERY.md` §11 with the same L / I scale. Written on machine `cloud-vm` without
+`ALEEKHAN_PRIVATE_DIR`: no private source was read for that table.
