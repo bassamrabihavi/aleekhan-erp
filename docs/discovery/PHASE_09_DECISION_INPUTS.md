@@ -75,6 +75,8 @@ Until answered: an order without a required grade is refused for dispatch — no
 Blocks: `pickShipment`, `dispatchShipment`.
 
 ## N9-5 (P1) — goods that come back
+**ANSWERED by the employer (card, 2026-12-22 19:58 UTC): option (a): quarantine, then QC again.** Not yet in the decision
+log; the contract keeps its N9-5 gate until it has a DEC id. The question of a new sales document was not on the card.
 - (a) **Commercial authorises; the warehouse receives them into quarantine; QC inspects again; only then can they be
   shipped. The quantity counts as not delivered again, so the serial re-opens.** Recommended.
 - (b) Returned goods go straight back into stock. Faster, bypasses QC.
