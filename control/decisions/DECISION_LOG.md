@@ -477,3 +477,7 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 ## 2026-12-22 — PHASE_05 Gate accepted by employer; recording blocked by PROVISIONAL P0 decisions
 - Employer (chat 05:05 UTC): «پذیرفته است انجام بده و سوالت رو هم بپرس راجب شیفت ها».
 - status.py gate REFUSED: P0 decisions DEC-012, DEC-013, DEC-084, DEC-085, DEC-086, DEC-089 are only PROVISIONAL (DEC-068 default). Gate is not recorded yet; the employer is asked to confirm these six (a Gate needs APPROVED P0 decisions and is never defaulted). PR 5 waits for the recorded Gate.
+
+## 2026-12-22 05:43 UTC — PHASE_05 P0 decisions APPROVED; Gate recorded
+- Employer card: DEC-012 (b), DEC-013 (a), DEC-084 (a), DEC-085 (a), DEC-086 (a), DEC-089 (a) confirmed as applied → APPROVED.
+- PHASE_05 Gate ACCEPTED (status.py gate). PR 5 merged on the employer's ask. Other PROVISIONAL items of GATE_PACKET_FA.md §4 stay PROVISIONAL.

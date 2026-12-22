@@ -533,11 +533,11 @@
         "PHASE_04"
       ],
       "est_weeks": 4,
-      "state": "GATE_PENDING",
+      "state": "ACCEPTED",
       "started_at": "2026-12-19T10:52:50+00:00",
       "gate_pending_at": "2026-12-21T23:10:35+00:00",
-      "accepted_at": null,
-      "accepted_by": null,
+      "accepted_at": "2026-12-22T05:43:54+00:00",
+      "accepted_by": "Bassam (employer)",
       "steps": {
         "05.1": {
           "name": "Discovery & Contract",
@@ -1721,13 +1721,13 @@
       "gate": "Phase-5",
       "domain": "Capacity",
       "issue": "تعریف رسمی SWU (پیشنهادی ۶۰ نفر-دقیقه استاندارد) و سیاست بازکاری",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "مدیریت تولید + برنامه‌ریزی",
       "phase": "PHASE_05",
       "source": "time capacity spec proposed",
-      "resolution": "option (b) (SWU not fixed to a value; 60 person-minutes stays a proposal until the production manager confirms). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (b)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-22T05:43:53+00:00"
     },
     {
       "id": "DEC-013",
@@ -1735,13 +1735,13 @@
       "gate": "Phase-5",
       "domain": "Capacity",
       "issue": "تقویم و ساعات دقیق شیفت، استراحت، مهارت، تعطیلی/خرابی",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "منابع انسانی + تولید",
       "phase": "PHASE_05",
       "source": "factory time data not supplied",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-22T05:43:54+00:00"
     },
     {
       "id": "DEC-014",
@@ -2729,13 +2729,13 @@
       "gate": "Phase-5",
       "domain": "Security",
       "issue": "ماتریس مجوز فاز ۵ نسخه 5.0 (نقش‌های planning_manager، maintenance_officer، line_supervisor) — N5-1",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:43+00:00"
+      "resolution": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-22T05:43:54+00:00"
     },
     {
       "id": "DEC-085",
@@ -2743,13 +2743,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "قانون تعهد قطعی: فقط اجرای تأییدشده COMMIT_CANDIDATE/REPAIR با وضعیت OPTIMAL یا FEASIBLE و بدون داده نامصوب — N5-2",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-22T05:43:54+00:00"
     },
     {
       "id": "DEC-086",
@@ -2757,13 +2757,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "فهرست نفرات برنامه‌ریزی (roster) پیش از ماژول منابع انسانی با حداقل داده شخصی — N5-3",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-22T05:43:54+00:00"
     },
     {
       "id": "DEC-087",
@@ -2799,13 +2799,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "مصرف پیش‌بینی توسط سفارش: همان نسخه برنامه، همان دوره، همان محصول — N5-6",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-22T05:43:54+00:00"
     },
     {
       "id": "DEC-090",
@@ -5777,7 +5777,63 @@
       "kind": "test_ready",
       "id": "T-006",
       "phase": "PHASE_05"
+    },
+    {
+      "at": "2026-12-22T05:43:53+00:00",
+      "kind": "decision",
+      "id": "DEC-012",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (b)"
+    },
+    {
+      "at": "2026-12-22T05:43:54+00:00",
+      "kind": "decision",
+      "id": "DEC-013",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)"
+    },
+    {
+      "at": "2026-12-22T05:43:54+00:00",
+      "kind": "decision",
+      "id": "DEC-084",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)"
+    },
+    {
+      "at": "2026-12-22T05:43:54+00:00",
+      "kind": "decision",
+      "id": "DEC-085",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)"
+    },
+    {
+      "at": "2026-12-22T05:43:54+00:00",
+      "kind": "decision",
+      "id": "DEC-086",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)"
+    },
+    {
+      "at": "2026-12-22T05:43:54+00:00",
+      "kind": "decision",
+      "id": "DEC-089",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)"
+    },
+    {
+      "at": "2026-12-22T05:43:54+00:00",
+      "kind": "gate",
+      "phase": "PHASE_05",
+      "verdict": "ACCEPTED",
+      "by": "Bassam (employer)",
+      "note": "chat 2026-12-22 05:05 UTC «پذیرفته است انجام بده»; P0 decisions confirmed by card 05:43 UTC"
     }
   ],
-  "updated_at": "2026-12-21T23:10:42+00:00"
+  "updated_at": "2026-12-22T05:43:54+00:00"
 }
