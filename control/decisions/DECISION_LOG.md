@@ -493,3 +493,4 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 - DEC-098 (OPEN): reversal of a GAP-allocated receipt refused (RECEIPT_ALLOCATED_TO_GAP, REV-0611); GAP re-open not implemented.
 - DEC-104 (OPEN): supply order line needs an approved requisition.
 - Engineering: an ISSUE is corrected by a RETURN, never a REVERSAL. Lot initial state not pinned (DEC-099).
+- 10:25 UTC: DEC-015 asked (card); DEC-068 default at 12:25 UTC = option (a)
