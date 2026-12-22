@@ -23,7 +23,7 @@ included). PHASE_09.md forbids executing a dependent phase before its Gate; so n
 - `docs/discovery/PHASE_09_DECISION_INPUTS.md` — DEC-020 and N9-1 … N9-12; `…_PACKET_DRAFT_FA.md` for the employer.
 - `docs/api/planned/phase-09.yaml` — 53 planned operations on 46 paths, 66 schemas, step 09.4, not routed.
 - `backend/platform_core/dispatch/rules.py` — pure rules prepared for 09.3; imported by tests only.
-- Tests `test_api_contract_planned_phase09.py` (9), `test_phase09_rules_pure.py` (34).
+- Tests `test_api_contract_planned_phase09.py` (9), `test_phase09_rules_pure.py` (35).
 Not touched: status file, lock, shared registers, `openapi-draft.yaml`, permission matrix, CHANGELOG.
 
 ## 3. Migrations
@@ -35,7 +35,7 @@ None.
 | `ruff check .` + `ruff format --check .` (backend) | PASS | `ruff.txt` |
 | `mypy` on the 4 new Python files | PASS | `mypy.txt` |
 | `pytest test_api_contract_planned_phase09.py` (includes OpenAPI validation of the merged contract) | 9 passed | `pytest-contract-planned-phase09.txt` |
-| `pytest test_phase09_rules_pure.py` | 34 passed | `pytest-rules-pure.txt` |
+| `pytest test_phase09_rules_pure.py` | 35 passed | `pytest-rules-pure.txt` |
 | `tools/secret_scan.py` | findings=0 | `secret_scan.txt` |
 
 Not run: the rest of the backend suite, database tests, UI (no existing file was changed).
@@ -45,7 +45,7 @@ Every planned operation needs a session and a permission no role holds. 6 permis
 address or telephone field. Receiver name is optional, masked, never in events.
 
 ## 6. Open
-Answered by the employer on 2026-12-22: N9-2 (a) = DEC-107, N9-1 (b), DEC-020 (b). Still open P0: N9-4 (with DEC-019), N9-7. 09.2 waits for the committed PHASE_07 / 08
+Answered by the employer on 2026-12-22: N9-2 (a) = DEC-107, N9-1 (b), DEC-020 (b). N9-7 (a) PROVISIONAL by DEC-068 since 19:36 UTC. Still open P0: N9-4 (with DEC-019). 09.2 waits for the committed PHASE_07 / 08
 tables. Page texts were read from a low-resolution preview.
 
 ## 6a. Rework 1 (REVIEW R1: REV9-01 … REV9-14)

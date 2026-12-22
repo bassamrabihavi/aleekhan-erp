@@ -21,6 +21,7 @@ from platform_core.dispatch.rules import (
     classify_document,
     delivery_status,
     dispatch_refusals,
+    earlier_delivery_refusals,
     quantity_refusals,
     serial_quantities,
 )
@@ -76,6 +77,14 @@ def test_refused_lost_and_returned_goods_are_owed_again() -> None:
 def test_earlier_deliveries_count() -> None:
     q = serial_quantities(10, [LineFlow(6, received=6)], earlier_delivered=4)
     assert delivery_status(q) == "CLOSED"
+
+
+def test_earlier_delivery_is_limited_to_what_is_outstanding() -> None:
+    q = serial_quantities(10, [LineFlow(6)])
+    assert earlier_delivery_refusals(q, 4) == ()
+    assert earlier_delivery_refusals(q, 5) == (Refusal.SHIP_EXCEEDS_ORDER,)
+    with pytest.raises(ValueError, match="at least 1"):
+        earlier_delivery_refusals(q, 0)
 
 
 def test_impossible_quantities_are_refused() -> None:

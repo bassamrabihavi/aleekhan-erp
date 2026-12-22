@@ -72,7 +72,7 @@ cost, customer credit (PHASE_10); full reconciliation with Rahkaran sales export
 | C9-9 | Quality hold may be set while the goods are being picked | QC-02 | PROPOSED: pick and dispatch lock the QC release row; an event alone is not enough. Asked of PHASE_08 |
 | C9-10 | `Product grade by QC; cannot be overridden` against a dispatch clerk choosing a grade on the shipment line (21_28 field `grade_id` required) | STATE_EVENT; 21_28 DATA_MODEL 27 | RESOLVED (STATE_EVENT): the grade is read from the QC release, never entered |
 | C9-11 | Proof of delivery holds a receiver's name or signature = personal data, while events may not carry it | STATE_EVENT events rule | PROPOSED: only in the document store (sensitivity S2) and one masked field; never in events, logs or exports (N9-9) |
-| C9-12 | Orders already partly delivered before the system starts would never reach "fully delivered" | FG-01 | OPEN → **N9-7** (opening stock and earlier deliveries) |
+| C9-12 | Orders already partly delivered before the system starts would never reach "fully delivered" | FG-01 | PROVISIONAL (DEC-068 default, 2026-12-22 19:36 UTC) → **N9-7** (a): counted opening stock and approved earlier deliveries; a later employer answer wins |
 | C9-14 | After the first partial departure the order would become PARTIAL_FULFILLED. In that state today's code allows no change request (`commercial/changes.py` `check_kind_allowed`), no ON_HOLD (`HOLDABLE`, migration 0020), and the remaining pieces leave firm demand (`planning_demand_v`, migration 0047) | code of PHASE_02 / 05 | PROPOSED: PHASE_09 does not write any order status until PHASE_02 / 05 accept PARTIAL_FULFILLED for hold, quantity change and demand of the **outstanding** quantity. These changes ship together in 09.6. Until then the order stays RELEASED_TO_PLAN, which can still be held. Lowering a released order also needs a DEC-059 extension: `QTY_CHANGE` is not in `AFTER_RELEASE_KINDS`, so N9-3 (a) and N9-12 depend on it |
 | C9-15 | DOMAIN "complete serial only with **reconciled** delivered qty" against STATE_TRANSITIONS, where DELIVERED is only a quantity fact | DOMAIN FG row; STATE_TRANSITIONS §5.4 | DECIDED by the employer (DEC-020, 2026-12-22): a serial closes when its full quantity has left the factory, without waiting for the customer or for reconciliation. This is looser than the DOMAIN text; a later return, refusal or loss re-opens it |
 | C9-13 | Material warehouse locations exist (`warehouse_location`, PHASE_06) while the data model says `warehouse.bin` | 21_28 DATA_MODEL 26 | PROPOSED: separate `fg_location` (different goods and permission; the same people since N9-1), same reasoning as C-221 |
@@ -173,7 +173,8 @@ release), so 09.2 waits for their tables.
 Per shipment line: `shipped`, and of those `received` (accepted by the customer), `refused` (came back before
 acceptance), `lost`. Later returns of accepted goods: `returned`.
 - in transit = shipped − received − refused − lost
-- delivered = Σ received − Σ returned + deliveries recorded from before the system (N9-7)
+- delivered = Σ received − Σ returned + deliveries recorded from before the system (N9-7), each at most what is
+  outstanding when it is approved
 - net shipped = delivered + in transit
 - outstanding = ordered − net shipped
 

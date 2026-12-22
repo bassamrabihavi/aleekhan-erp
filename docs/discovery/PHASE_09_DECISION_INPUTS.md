@@ -68,15 +68,16 @@ Blocks nothing (the strict rule is INV-09-05).
   picked or dispatched: the DEC-058 answer says the required grade is free text without comparison until then.**
   Recommended.
 - (b) The warehouse decides case by case. Contradicts "QC grade cannot be overridden".
-Question: many orders have the required quality as free text (DEC-058). What applies when it is empty?
+Question: many orders have the required quality as free text (DEC-058). What applies when it is empty? Not asked here:
+PHASE_08 built the same refusal and asks where the required grade is set (DEC-019 Q4).
 Until answered: an order without a required grade is refused for dispatch — not defaultable to "anything goes".
 Blocks: `pickShipment`, `dispatchShipment`.
 
 ## N9-5 (P1) — goods that come back
 - (a) **Commercial authorises; the warehouse receives them into quarantine; QC inspects again; only then can they be
-  shipped. The quantity counts as not delivered again, so the serial leaves DELIVERED.** Recommended.
+  shipped. The quantity counts as not delivered again, so the serial re-opens.** Recommended.
 - (b) Returned goods go straight back into stock. Faster, bypasses QC.
-A closed serial is re-opened only by Commercial's manager with a reason.
+A serial re-opens by itself when a return is authorised (DEC-020); authorising it is Commercial's act, with a reason.
 Question: does sending the goods again need a new sales document? Until answered: yes (strict).
 Blocks: `authorizeReturn`, `receiveReturn`, `closeReturn`.
 
@@ -88,6 +89,9 @@ The same rule for a wrong receipt count: the manager reverses it while the goods
 Blocks: `reverseDispatch`, `reverseFgReceipt`.
 
 ## N9-7 (P0) — stock and deliveries from before the system
+**PROVISIONAL, option (a), DEC-068 default.** Card asked 2026-12-22 17:35 UTC, unanswered for two hours, applied 19:36 UTC.
+The card stays open and a later employer answer wins. Reversible: nothing is wired and no data exists. A P0 decision that is
+only provisional still needs the employer's explicit approval before the Gate.
 - (a) **A counted opening list: finished goods per serial, approved by the manager, shippable only after QC has recorded
   a release; and for open serials the quantity already delivered, entered by Commercial and approved by a second
   person.** Recommended.

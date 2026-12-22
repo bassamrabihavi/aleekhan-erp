@@ -135,6 +135,12 @@ def serial_quantities(
     return result
 
 
+def earlier_delivery_refusals(q: SerialQuantities, qty: int) -> tuple[Refusal, ...]:
+    """N9-7: a delivery from before the system may cover at most what is outstanding when it is approved."""
+    _whole("qty", qty, minimum=1)
+    return (Refusal.SHIP_EXCEEDS_ORDER,) if qty > q.outstanding else ()
+
+
 def delivery_status(q: SerialQuantities, *, open_returns: int = 0) -> str | None:
     """Serial status caused by dispatch, or None while nothing has left the factory (INV-09-07).
 
