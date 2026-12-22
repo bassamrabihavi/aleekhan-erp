@@ -502,3 +502,4 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 - 16:09 UTC: employer CORRECTION: the factory currently works ONE shift, 07:50–17:30 (replaces the 14:40 entry of two 06–18/18–06 shifts). Next asked: breaks.
 - 16:10 UTC: employer calendar data: breaks 10:30–10:45, lunch 13:00–13:30, 15:30–15:45 (not line work time; 580 min presence − 60 = 520 min line time/day). Next asked: working days.
 - 16:13 UTC: employer calendar data: working days Sunday–Thursday, all 07:50–17:30 with the same breaks (Saturday and Friday off — asked to correct if wrong). Next asked: meaning of «۱۰/۱۲ نفر».
+- 16:24 UTC: employer: «۱۰/۱۲ نفر» unknown — not to be used; line staff are defined person by person (roster, DEC-086). Next asked: holidays owner + overtime.
