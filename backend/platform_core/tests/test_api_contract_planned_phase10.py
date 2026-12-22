@@ -1,0 +1,220 @@
+"""Rules for the PHASE_10 operations PLANNED in docs/api/phase10-planned.yaml (step 10.1, ahead of the start).
+
+The file is separate from ``openapi-draft.yaml`` while several phases are written in parallel; step 10.4
+merges it. Nothing here is routed. The tests pin what 10.4 may not weaken:
+
+* every reference resolves, in this file or in ``openapi-draft.yaml``, and no path or operation id collides;
+* every operation needs the session and a PHASE_10 permission; mutations are idempotent, actions on an
+  existing resource carry ``If-Match``; approvals and every payroll read need fresh MFA;
+* pay values are reachable only through ``hr.payroll*`` operations, never by a GET (Gate, HR-01, TC20);
+* cost lines name their sources (FIN-01), an incomplete estimate has no total, money is decimal text;
+* metrics carry revision, state and source times; a query takes no free expression.
+"""
+
+from __future__ import annotations
+
+import csv
+import functools
+import re
+from typing import Any
+
+import yaml
+from openapi_schema_validator import OAS31Validator
+
+from . import openapi_contract as oc
+
+PLANNED_PATH = oc.REPO_ROOT / "docs" / "api" / "phase10-planned.yaml"
+PACKET = oc.REPO_ROOT / "docs" / "discovery" / "PHASE_10_DECISION_PACKET_DRAFT.md"
+REGISTER = oc.REPO_ROOT / "handoff" / "11_PROJECT_MANAGEMENT" / "DECISION_REGISTER.csv"
+MAIN_PREFIX = "openapi-draft.yaml#/"
+PERMISSION = re.compile(r"^(costing|hr|analytics)\.[a-z][a-z0-9_]*\.[a-z]+$")
+MFA_PERMISSIONS = {
+    "costing.rate.approve",
+    "costing.material_price.approve",
+    "costing.quote.issue",
+    "hr.skill.approve",
+    "hr.payroll.read",
+    "hr.payroll_request.read",
+    "hr.payroll_request.decide",
+    "analytics.metric.approve",
+}
+# POST operations that only read: the purpose (or query) travels in the body, never in a URL or access log.
+READ_POSTS = {"getMemberPay", "getPayChangeRequest", "queryMetric"}
+ACTION = re.compile(r"/(decide|review|issue|withdraw|revoke|publish)$")
+PAY_WORD = re.compile(r"(^|_)(pay|salary|wage|payroll)(_|$)", re.IGNORECASE)
+MONEY_WORD = re.compile(r"_rial$")
+
+
+@functools.cache
+def planned() -> dict[str, Any]:
+    with PLANNED_PATH.open(encoding="utf-8") as fh:
+        doc: dict[str, Any] = yaml.safe_load(fh)
+    return doc
+
+
+def _follow(ref: str) -> Any:
+    if ref.startswith("#/"):
+        node: Any = planned()
+        parts = ref[2:]
+    else:
+        assert ref.startswith(MAIN_PREFIX), ref
+        node = oc.spec()
+        parts = ref[len(MAIN_PREFIX) :]
+    for part in parts.split("/"):
+        node = node[part]
+    return node
+
+
+def _refs(node: Any) -> list[str]:
+    if isinstance(node, dict):
+        own = [node["$ref"]] if isinstance(node.get("$ref"), str) else []
+        return own + [r for v in node.values() for r in _refs(v)]
+    if isinstance(node, list):
+        return [r for v in node for r in _refs(v)]
+    return []
+
+
+def _operations() -> list[tuple[str, str, dict[str, Any]]]:
+    return [(p, m, item[m]) for p, item in planned()["paths"].items() for m in oc.HTTP_METHODS if m in item]
+
+
+def _schemas() -> dict[str, Any]:
+    schemas: dict[str, Any] = planned()["components"]["schemas"]
+    return schemas
+
+
+def _reachable(node: Any) -> set[str]:
+    seen: set[str] = set()
+    todo = _refs(node)
+    while todo:
+        ref = todo.pop()
+        name = ref.rsplit("/", 1)[-1]
+        if ref.startswith("#/components/schemas/") and name not in seen:
+            seen.add(name)
+            todo += _refs(_schemas()[name])
+    return seen
+
+
+def _params(op: dict[str, Any]) -> set[str]:
+    return {r.rsplit("/", 1)[-1] for r in _refs(op["parameters"])}
+
+
+def test_every_reference_resolves_and_every_schema_is_valid_and_used() -> None:
+    for ref in _refs(planned()):
+        assert _follow(ref) is not None, ref
+    for name, schema in _schemas().items():
+        OAS31Validator.check_schema(schema)
+        if schema.get("type") == "object":
+            assert schema["additionalProperties"] is False, name
+            assert set(schema["required"]) <= set(schema["properties"]), name
+    assert _reachable(planned()["paths"]) == set(_schemas())
+
+
+def test_paths_are_planned_for_10_4_and_do_not_collide_with_the_served_contract() -> None:
+    ops = _operations()
+    ids = [op["operationId"] for _p, _m, op in ops]
+    assert len(ids) == len(set(ids)) == 40
+    assert not set(ids) & {op["operationId"] for _p, _m, op in oc.operations()}
+    for path, item in planned()["paths"].items():
+        assert item["x-aleekhan-status"] == "planned" and item["x-aleekhan-step"] == "10.4", path
+        assert path.startswith(("/costing/", "/hr/", "/analytics/")) and path.isascii(), path
+        assert path not in oc.spec()["paths"], path
+        assert set(re.findall(r"{(\w+)}", path)) == {p["name"] for p in item.get("parameters", [])}, path
+
+
+def test_permissions_mfa_and_concurrency_headers() -> None:
+    assert planned()["security"] == oc.spec()["security"]
+    for path, method, op in _operations():
+        name, permission = op["operationId"], op["x-aleekhan-permission"]
+        assert "security" not in op and PERMISSION.match(permission), name
+        assert op.get("x-aleekhan-mfa-step-up", False) is (permission in MFA_PERMISSIONS), name
+        assert {"401", "403", "429"} <= set(op["responses"]), name
+        writes = method != "get" and name not in READ_POSTS
+        assert ("IdempotencyKey" in _params(op)) is writes, name
+        if ACTION.search(path):
+            assert "IfMatch" in _params(op) and "412" in op["responses"], name
+
+
+def test_blocked_and_pending_operations_name_known_decisions_and_answer_409() -> None:
+    with REGISTER.open(encoding="utf-8-sig", newline="") as fh:
+        registered = {row["decision_id"].strip() for row in csv.DictReader(fh)}
+    packet = PACKET.read_text(encoding="utf-8")
+    for _path, _method, op in _operations():
+        blocked = op.get("x-aleekhan-blocked-by", [])
+        pending = op.get("x-aleekhan-pending-proposal", [])
+        assert set(blocked) <= registered, op["operationId"]
+        assert all(f"## {d} " in packet for d in [*blocked, *pending]), op["operationId"]
+        if blocked or pending:
+            assert "409" in op["responses"], op["operationId"]
+        if op["x-aleekhan-permission"].startswith("hr.payroll"):
+            assert blocked == ["DEC-022"], op["operationId"]
+
+
+def test_pay_values_only_in_payroll_operations_and_never_in_a_get() -> None:
+    """HR-01 / TC20 / Gate: a pay field in any other response is a contract violation."""
+    with_value = {
+        name
+        for name, schema in _schemas().items()
+        if any(r.endswith("/PayValueRial") for r in _refs(schema)) or name == "PayValueRial"
+    }
+    for _path, method, op in _operations():
+        names = _reachable(op)
+        if not op["x-aleekhan-permission"].startswith("hr.payroll"):
+            assert not names & with_value, op["operationId"]
+            fields = {f for n in names for f in _schemas()[n].get("properties", {})}
+            assert not {f for f in fields if PAY_WORD.search(f)}, op["operationId"]
+        elif method == "get":
+            assert not names & with_value, op["operationId"]
+    for name in ("MemberPay", "PayChangeRequest"):
+        assert "access_log_id" in _schemas()[name]["required"], name
+    # nobody outside the workflow can write a pay record: the only pay writes are the request operations
+    writers = {
+        op["operationId"]
+        for _p, m, op in _operations()
+        if m != "get" and _reachable(op.get("requestBody", {})) & with_value
+    }
+    assert writers == {"createPayChangeRequest"}
+
+
+def test_cost_lines_are_traceable_and_money_is_decimal_text() -> None:
+    line = _schemas()["EstimateLine"]
+    assert {
+        "source_kind",
+        "source_id",
+        "source_revision_no",
+        "price_revision_id",
+        "rate_revision_id",
+        "problem",
+    } <= set(line["required"])
+    components = set(_schemas()["CostComponent"]["enum"])
+    assert {"MATERIAL", "LABOUR", "MACHINE", "OVERHEAD"} <= components
+    estimate = _schemas()["Estimate"]
+    assert {"type": "null"} in estimate["properties"]["total_rial"]["anyOf"]
+    # field permissions: absent, not null, for a reader without them
+    assert "lines" not in estimate["required"]
+    assert "margin_rial" not in _schemas()["QuoteRevision"]["required"]
+    for name, schema in _schemas().items():
+        for field, node in schema.get("properties", {}).items():
+            assert node.get("type") != "number", (name, field)
+            if MONEY_WORD.search(field):
+                assert any(r.endswith("/MoneyRial") for r in _refs(node)), (name, field)
+
+
+def test_metrics_carry_revision_state_and_source_times_and_no_free_expression() -> None:
+    value = _schemas()["MetricValue"]
+    assert {"revision_no", "state", "coverage_known", "coverage_total", "source_watermarks"} <= set(
+        value["required"]
+    )
+    assert set(_schemas()["MetricState"]["enum"]) == {"OK", "STALE", "UNAVAILABLE", "NOT_APPROVED"}
+    query = set(_schemas()["MetricQueryRequest"]["properties"])
+    assert query == {"metric_code", "period_from", "period_to", "dimensions"}
+    assert "hidden_row_count" in _schemas()["MetricLineage"]["required"]
+
+
+def test_refusal_reasons_use_existing_top_level_codes() -> None:
+    codes = set(oc.spec()["components"]["schemas"]["ErrorCode"]["enum"])
+    discovery = (PACKET.parent / "PHASE_10_DISCOVERY.md").read_text(encoding="utf-8")
+    for code, reasons in planned()["x-aleekhan-planned-refusals"].items():
+        assert code in codes, code
+        for reason in reasons:
+            assert reason in discovery, reason

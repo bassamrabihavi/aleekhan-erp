@@ -1,0 +1,63 @@
+# DRAFT packet — PHASE_10 decisions (step 10.1, 2026-12-22)
+
+Temporary ids `P10-D*`; real DEC numbers are assigned later. Evidence: `PHASE_10_DISCOVERY.md` §3. Every
+recommendation decides only **how** the system works and contains no factory number. Questions go to the employer one at
+a time. Defaults under DEC-068 are applied only after the question was asked and two hours passed.
+**Never defaulted:** the names of people who may see pay, and every rate, price, margin, target or validity period.
+
+## DEC-022 (P0) — who may see individual pay, and who approves a change
+Asked by card 2026-12-22 16:38 UTC; DEC-068 default (a) from 18:38 UTC if unanswered.
+- (a) Only HR and the approvers the employer names. A change goes through the line manager's review, HR, then management;
+  nobody decides twice. Finance, system admin and supervisors do not see individual pay. The owner sees it only if he
+  gives himself the approver role, and that is recorded. Every view is logged. **Recommended.**
+- (b) No individual pay in the system; page 38 keeps skills and training only. Safest, but the phase's pay part is
+  dropped.
+- (c) The owner and Finance also see all pay.
+Blocks: use of every `hr.payroll.*` operation. Follow-up if (a) or (c): names of the people.
+
+## DEC-021 (P1) — how labour, machine and overhead are priced
+- (a) Finance enters a rate per person-minute for each skill group, a rate per machine-minute for each machine group, and
+  overhead with a named driver; a second person approves; each rate has a start date. Labour rates are not computed from
+  salaries. **Recommended.**
+- (b) One average labour rate for the factory. Simpler, less accurate.
+- (c) Labour rates computed from real salaries. Can reveal pay in small groups.
+Blocks: a complete estimate. Follow-up: overhead drivers; whether set-up and waiting time are charged.
+
+## P10-D1 (P0) — roles
+- (a) Four new roles: cost officer (proposes), finance manager (approves), HR officer (proposes), HR manager (approves).
+  Supply proposes material prices and the supply manager approves them; Commercial drafts quotes and the commercial
+  manager issues them. **Recommended.**
+- (b) Existing roles only; the owner approves.
+Until decided no role holds a PHASE_10 permission.
+
+## P10-D2 (P1) — currency
+- (a) Stored in rial; the screen can show toman, always labelled. **Recommended.** (b) Rial only.
+
+## P10-D3 (P1) — which material price counts
+- (a) Supply enters a price with its basis (last purchase, supplier quotation or agreed standard) and a validity date; the
+  estimate says which basis it used. **Recommended.**
+- (b) Always the last purchase price from Rahkaran; needs a purchase export that is not known to exist.
+
+## P10-D4 (P1) — quotes and margin
+- (a) Margin is entered per quote by Commercial, visible only with its own permission; the validity date is entered each
+  time. **Recommended.** (b) A fixed margin and validity the employer gives.
+
+## P10-D5 (P1, needed after PHASE_07) — individual performance
+- (a) Each person sees himself, a supervisor sees his line, HR sees all; always with quality and stoppages; no ranking and
+  no automatic effect on pay. **Recommended.** (b) Line totals only, no individual figures.
+Follow-up: who sets targets.
+
+## P10-D6 (P1) — skill levels
+- (a) Levels 1 to 5 as HR detail; scheduling keeps using «آموزش‌دیده / کارآموز» from PHASE_05. **Recommended.**
+- (b) Scheduling uses the level; needs a minimum level per operation.
+
+## P10-D7 (P1) — first dashboard metrics
+- (a) Start with what accepted phases already hold (open orders, commitments, capacity load); add output after PHASE_07,
+  quality after PHASE_08, on-time delivery after PHASE_09. Sales collection stays "unavailable". **Recommended.**
+- (b) Wait and publish everything together.
+
+## Owned elsewhere
+SWU scale and rework credit: DEC-012 follow-up, decided in PHASE_07. Time-study method sheet: DEC-011.
+
+## Order of asking
+1) DEC-022, 2) DEC-021, 3) P10-D1, then the P1 items when their part is built.
