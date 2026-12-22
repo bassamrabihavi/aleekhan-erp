@@ -1,0 +1,21 @@
+# PHASE_10 / 10.1 — Discovery & Contract
+1. IDENTITY: branch `claude/project-thread-nqm510`, base `0277598` (PHASE_06 head), commit `276cf33`. **Ahead of the formal
+   start**: PHASE_10 is not ACTIVE, no lock was taken and no status was changed. Machine: cloud, no private sources.
+2. SCOPE: phase file 10.1; pages 34, 35, 37, 38; FIN-01, HR-01, TC15, TC20. Docs, contract and one test file only.
+3. CHANGES: `docs/discovery/PHASE_10_DISCOVERY.md`, `docs/discovery/PHASE_10_DECISION_PACKET_DRAFT.md`,
+   `docs/api/phase10-planned.yaml` (40 planned operations on 30 paths, not routed),
+   `backend/platform_core/tests/test_api_contract_planned_phase10.py`.
+   Shared registers, `openapi-draft.yaml`, the permission matrix and CHANGELOG are untouched on purpose: another thread
+   owns them while phases run in parallel. They are updated when numbers are assigned (temporary ids P10-*).
+4. MIGRATIONS: none.
+5. TEST EVIDENCE (from `backend/`, `logs/`):
+   - `pytest -q platform_core/tests/test_api_contract_planned_phase10.py`: 8 passed (`pytest-contract-phase10.txt`)
+   - `ruff check . && ruff format --check .`: pass (`ruff.txt`); `mypy` on the new file: pass (`mypy.txt`)
+   - `python3 tools/secret_scan.py`: 0 findings (`secret_scan.txt`)
+   - Not run: database, golden, Playwright and full suite (no runtime code changed).
+6. DEMO: none (contract only).
+7. DECISIONS: DEC-022 (P0) asked by card 2026-12-22 16:38 UTC; DEC-021 and P10-D1..D7 not asked yet. SWU scale is owned by
+   PHASE_07. No rate, price, pay, margin or target value was invented.
+8. ROLLBACK: revert the commit.
+9. REVIEW REQUEST: PASS as advisory; formal step state waits for the phase start.
+10. NEXT: tables for the parts independent of PHASE_07 / 09 (discovery §2).

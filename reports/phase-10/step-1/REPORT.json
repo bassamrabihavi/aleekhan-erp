@@ -1,0 +1,53 @@
+{
+  "phase": "PHASE_10",
+  "step": "10.1",
+  "commit_sha": "276cf33",
+  "status": "COMPLETE",
+  "scope": [
+    "Discovery and contract, ahead of the formal start",
+    "Pages 34, 35, 37, 38",
+    "FIN-01, HR-01, TC15, TC20"
+  ],
+  "changes": [
+    "NEW docs/discovery/PHASE_10_DISCOVERY.md",
+    "NEW docs/discovery/PHASE_10_DECISION_PACKET_DRAFT.md",
+    "NEW docs/api/phase10-planned.yaml (40 operations, not routed)",
+    "NEW backend/platform_core/tests/test_api_contract_planned_phase10.py"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "pytest -q platform_core/tests/test_api_contract_planned_phase10.py (8 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-1/logs/pytest-contract-phase10.txt"
+    },
+    {
+      "command": "ruff check . && ruff format --check .",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-1/logs/ruff.txt"
+    },
+    {
+      "command": "mypy on the new test file",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-1/logs/mypy.txt"
+    }
+  ],
+  "security_evidence": [
+    "Pay values reachable only through hr.payroll operations, never by GET (contract test)",
+    "secret_scan findings=0"
+  ],
+  "decisions": [
+    "DEC-022 P0 asked, recommendation (a)",
+    "DEC-021 P1 open",
+    "P10-D1..P10-D7 temporary ids, open"
+  ],
+  "risks": [
+    "P10-R1..P10-R8 in the discovery document"
+  ],
+  "evidence_paths": [
+    "reports/phase-10/step-1/REPORT.md",
+    "reports/phase-10/step-1/logs/"
+  ],
+  "rollback": "Revert the commit.",
+  "review_request": "PASS"
+}
