@@ -34,7 +34,6 @@ OK = DispatchFacts(
     serial_status="PARTIALLY_DELIVERED",
     order_status="PARTIAL_FULFILLED",
     location_in_quarantine=False,
-    receipt_document_missing=False,
     sales_document_state="MATCHED",
     sales_document_fits=True,
 )
@@ -194,7 +193,6 @@ def test_document_lines_are_checked() -> None:
         ({"order_status": "CANCELLED"}, Refusal.SERIAL_NOT_SHIPPABLE),
         ({"order_status": "DRAFT"}, Refusal.SERIAL_NOT_SHIPPABLE),
         ({"location_in_quarantine": True}, Refusal.LOCATION_IN_QUARANTINE),
-        ({"receipt_document_missing": True}, Refusal.ERP_DOCUMENT_REQUIRED),
         ({"release_state": None}, Refusal.RETURN_NOT_REINSPECTED),
         ({"sales_document_state": None}, Refusal.ERP_DOCUMENT_REQUIRED),
         ({"sales_document_state": "ENTERED"}, Refusal.SALES_DOCUMENT_NOT_VALID),
@@ -218,7 +216,7 @@ def test_only_listed_serial_statuses_ship() -> None:
 
 
 def test_all_blocks_are_listed_once() -> None:
-    worst = DispatchFacts("ON_HOLD", False, "CANCELLED", "CANCELLED", True, True, None, False)
+    worst = DispatchFacts("ON_HOLD", False, "CANCELLED", "CANCELLED", True, None, False)
     reasons = dispatch_refusals(worst)
     assert len(reasons) == len(set(reasons)) == 5
 

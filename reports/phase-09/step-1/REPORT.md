@@ -23,7 +23,7 @@ included). PHASE_09.md forbids executing a dependent phase before its Gate; so n
 - `docs/discovery/PHASE_09_DECISION_INPUTS.md` — DEC-020 and N9-1 … N9-12; `…_PACKET_DRAFT_FA.md` for the employer.
 - `docs/api/planned/phase-09.yaml` — 55 planned operations on 48 paths, 66 schemas, step 09.4, not routed.
 - `backend/platform_core/dispatch/rules.py` — pure rules prepared for 09.3; imported by tests only.
-- Tests `test_api_contract_planned_phase09.py` (9), `test_phase09_rules_pure.py` (33).
+- Tests `test_api_contract_planned_phase09.py` (9), `test_phase09_rules_pure.py` (32).
 Not touched: status file, lock, shared registers, `openapi-draft.yaml`, permission matrix, CHANGELOG.
 
 ## 3. Migrations
@@ -35,7 +35,7 @@ None.
 | `ruff check .` + `ruff format --check .` (backend) | PASS | `ruff.txt` |
 | `mypy` on the 4 new Python files | PASS | `mypy.txt` |
 | `pytest test_api_contract_planned_phase09.py` (includes OpenAPI validation of the merged contract) | 9 passed | `pytest-contract-planned-phase09.txt` |
-| `pytest test_phase09_rules_pure.py` | 33 passed | `pytest-rules-pure.txt` |
+| `pytest test_phase09_rules_pure.py` | 32 passed | `pytest-rules-pure.txt` |
 | `tools/secret_scan.py` | findings=0 | `secret_scan.txt` |
 
 Not run: the rest of the backend suite, database tests, UI (no existing file was changed).

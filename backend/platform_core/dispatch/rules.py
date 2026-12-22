@@ -1,7 +1,7 @@
 """Pure quantity, document and state rules of dispatch (PHASE_09, docs/discovery/PHASE_09_DISCOVERY.md s.6-7).
 
 No database, no clock, no permission: callers load the facts under row locks and pass them in. Quantities are
-whole numbers in the unit of the order line. Rules waiting for a decision (grade order, ERP receipt match) are
+whole numbers in the unit of the order line. Rules waiting for a decision (grade order) are
 inputs here, never answered here.
 """
 
@@ -156,7 +156,6 @@ class DispatchFacts:
     serial_status: str
     order_status: str
     location_in_quarantine: bool
-    receipt_document_missing: bool  # no matched Rahkaran receipt, unless N9-2 decides it is not needed
     sales_document_state: str | None  # None = no document
     sales_document_fits: bool  # same customer and serial as the shipment line
 
@@ -185,8 +184,6 @@ def dispatch_refusals(facts: DispatchFacts) -> tuple[Refusal, ...]:
         out.append(Refusal.SERIAL_NOT_SHIPPABLE)
     if facts.location_in_quarantine:
         out.append(Refusal.LOCATION_IN_QUARANTINE)
-    if facts.receipt_document_missing:
-        out.append(Refusal.ERP_DOCUMENT_REQUIRED)
     if facts.sales_document_state is None:
         out.append(Refusal.ERP_DOCUMENT_REQUIRED)
     elif facts.sales_document_state != "MATCHED" or not facts.sales_document_fits:

@@ -62,7 +62,7 @@ cost, customer credit (PHASE_10); full reconciliation with Rahkaran sales export
 | ID | Conflict | Sources | Resolution |
 |---|---|---|---|
 | C9-1 | Paths `/fg/receipts`, `/dispatch/shipments` against `/finished-goods/receipts/commands/…` | STATE_EVENT; 21_28 API | PROPOSED: `/fg/…` and `/dispatch/…`, as already bound in MOCK_UI_BINDING l.44; action style of the repository, no `/commands/` |
-| C9-2 | The Rahkaran receipt reference is optional in the page 26 data model, but the page flow puts «تطبیق راهکاران» before «موجودی قابل ارسال», and PHASE_09 says no dispatch without ERP documentation | 21_28 DATA_MODEL 26; preview 26; PHASE_09 engine line | OPEN → **N9-2**. The dispatch-side document is required in every option; only the receipt-side one is a question |
+| C9-2 | The Rahkaran receipt reference is optional in the page 26 data model, but the page flow puts «تطبیق راهکاران» before «موجودی قابل ارسال», and PHASE_09 says no dispatch without ERP documentation | 21_28 DATA_MODEL 26; preview 26; PHASE_09 engine line | DECIDED by the employer (card, 2026-12-22 17:30 UTC, N9-2): the sales issue is required, the Rahkaran receipt is not; a missing receipt is only listed as a warning |
 | C9-3 | A sales document could be limited to one shipment (unique document key) — but the Gate case itself may use one document of 10 for shipments of 3 and 7 | FG-01, FG-02; 21_28 QA 26 | PROPOSED: the document **line** is unique, shipments draw from it, Σ drawn ≤ document quantity (INV-09-06). A repeated message finds the existing record |
 | C9-4 | STATE_EVENT `Shipment` has no cancel, no reversal and no "left without problem" state between DISPATCHED and RECONCILED | STATE_EVENT l.10 | PROPOSED: add CANCELLED (before departure) and an authorised reversal DISPATCHED → PICKED (N9-6) |
 | C9-5 | `ProductionBatch … → FG_RECEIVED` is a PHASE_07 state caused by a PHASE_09 fact | STATE_EVENT l.8; R09 module ownership | PROPOSED: the receipt transaction calls PHASE_07's service, which moves its own batch (INV-09-13); `fg.receipt.confirmed` is for other readers. Agreed with PHASE_07 on 2026-12-22 |
@@ -136,8 +136,7 @@ release), so 09.2 waits for their tables.
 - **INV-09-04** A pick and a dispatch need, at that moment and under lock: QC release ACTIVE; grade allowed by
   PHASE_08; serial ALLOCATED, IN_PRODUCTION or PARTIALLY_DELIVERED (ALLOCATED: counted opening stock of a serial that
   never started production in the system); order RELEASED_TO_PLAN or PARTIAL_FULFILLED; location not QUARANTINE; sales
-  document MATCHED, for the same customer and serial; the receipt-side ERP match unless N9-2 decides otherwise (opening stock and re-inspected returns have no
-  receipt, so they wait for N9-2). Any other
+  document MATCHED, for the same customer and serial; a missing Rahkaran receipt does not block (N9-2). Any other
   or unknown value blocks.
 - **INV-09-05** For every serial, 0 ≤ net shipped ≤ ordered quantity of the current order version, under parallel
   dispatches (lock order: order line → document line → QC release → balance).
@@ -258,7 +257,7 @@ Consumed: PHASE_08 release / hold events, only to refresh lists; the binding che
 | Mockup element | Binding | Status |
 |---|---|---|
 | 26 KPI «آماده دریافت» / «موجودی قابل ارسال» / «مغایرت دریافت» / «رسیدهای امروز» | `getFgSummary` | BOUND |
-| 26 flow QC → اعلام → شمارش → تطبیق راهکاران → قابل ارسال | receipt state derived from the record | BOUND; the fourth step depends on N9-2 |
+| 26 flow QC → اعلام → شمارش → تطبیق راهکاران → قابل ارسال | receipt state derived from the record | BOUND; the fourth step is a warning, not a condition (N9-2) |
 | 26 table سریال، بچ، گرید، تأیید QC، شمارش انبار، رسید راهکاران، وضعیت | `listFgReceipts`, `listReceivableReleases` | BOUND |
 | 26 ring «۷۴٪ تطبیق فیزیکی و اسنادی» | `getFgSummary.matched_receipts` / `total_receipts` | BOUND as counts; hidden when the total is 0 |
 | 26 «ثبت دریافت فیزیکی» | `postFgReceipt` | BOUND |
