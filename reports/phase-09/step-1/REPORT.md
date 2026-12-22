@@ -21,9 +21,9 @@ included). PHASE_09.md forbids executing a dependent phase before its Gate; so n
 - `docs/discovery/PHASE_09_DISCOVERY.md` — scope, 15 conflicts C9-x, needs from other phases, tables, 13 invariants,
   quantity rules, state machines, UI binding, 9 risks, Gate trace.
 - `docs/discovery/PHASE_09_DECISION_INPUTS.md` — DEC-020 and N9-1 … N9-12; `…_PACKET_DRAFT_FA.md` for the employer.
-- `docs/api/planned/phase-09.yaml` — 53 planned operations on 46 paths, 66 schemas, step 09.4, not routed.
+- `docs/api/planned/phase-09.yaml` — 49 planned operations on 42 paths, 63 schemas, step 09.4, not routed.
 - `backend/platform_core/dispatch/rules.py` — pure rules prepared for 09.3; imported by tests only.
-- Tests `test_api_contract_planned_phase09.py` (10), `test_phase09_rules_pure.py` (37).
+- Tests `test_api_contract_planned_phase09.py` (10), `test_phase09_rules_pure.py` (34).
 Not touched: status file, lock, shared registers, `openapi-draft.yaml`, permission matrix, CHANGELOG.
 
 ## 3. Migrations
@@ -35,17 +35,17 @@ None.
 | `ruff check .` + `ruff format --check .` (backend) | PASS | `ruff.txt` |
 | `mypy` on the 4 new Python files | PASS | `mypy.txt` |
 | `pytest test_api_contract_planned_phase09.py` (includes OpenAPI validation of the merged contract) | 10 passed | `pytest-contract-planned-phase09.txt` |
-| `pytest test_phase09_rules_pure.py` | 37 passed | `pytest-rules-pure.txt` |
+| `pytest test_phase09_rules_pure.py` | 34 passed | `pytest-rules-pure.txt` |
 | `tools/secret_scan.py` | findings=0 | `secret_scan.txt` |
 
 Not run: the rest of the backend suite, database tests, UI (no existing file was changed).
 
 ## 5. Security
-Every planned operation needs a session and a permission no role holds. 6 permissions need fresh MFA. No price, invoice,
+Every planned operation needs a session and a permission no role holds. 5 permissions need fresh MFA. No price, invoice,
 address or telephone field. Receiver name is optional, masked, never in events.
 
 ## 6. Open
-Answered by the employer on 2026-12-22: N9-2 (a) = DEC-107, N9-1 (b) = DEC-108, DEC-020 (b). N9-7 (a) = DEC-109 PROVISIONAL by DEC-068 since 19:36 UTC. Still open P0: N9-4 (with DEC-019). 09.2 waits for the committed PHASE_07 / 08
+Answered by the employer on 2026-12-22: N9-2 (a) = DEC-107, N9-1 (b) = DEC-108, DEC-020 (b). N9-7 (b) = DEC-109, answered 19:54 UTC (see §12). Still open P0: N9-4 (with DEC-019). 09.2 waits for the committed PHASE_07 / 08
 tables. Page texts were read from a low-resolution preview.
 
 ## 6a. Rework 1 (REVIEW R1: REV9-01 … REV9-14)
@@ -89,3 +89,7 @@ in round 3: PASS (advisory) at 2859dd9.
 | REV9-24 | logged by the PHASE_06 thread in b07e5bb: DEC-108, DEC-020, DEC-109. The DEC-020 gate is therefore gone |
 | REV9-25 | (a)–(g) closed in the texts and the fragment |
 These edits were made after R3 and are not re-reviewed.
+
+## 12. Employer answer N9-7 (b), 19:54 UTC (after R3, not re-reviewed)
+Replaces the provisional (a): new production only. Opening counts and earlier deliveries are removed from rules, contract and tables, so
+REV9-22 and REV9-23 no longer apply. New consequence R9-3: orders half delivered before go-live.

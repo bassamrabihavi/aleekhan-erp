@@ -27,7 +27,6 @@ MFA = {
     "fg.count.approve",
     "dispatch.shipment.reverse",
     "dispatch.shipment.reconcile",
-    "dispatch.earlier_delivery.approve",
 }
 BLOCKED = {
     "pickShipment": {"DEC-019"},
@@ -66,7 +65,7 @@ def test_fragment_merges_into_the_shared_contract() -> None:
 
 
 def test_nothing_is_routed_and_every_path_is_planned() -> None:
-    assert len(ops()) == 53 and len(fragment()["paths"]) == 46
+    assert len(ops()) == 49 and len(fragment()["paths"]) == 42
     for path, item in fragment()["paths"].items():
         assert path.startswith(("/fg/", "/dispatch/"))
         assert (item["x-aleekhan-status"], item["x-aleekhan-step"]) == ("planned", "09.4")
@@ -99,7 +98,6 @@ def test_planned_roles_keep_commercial_and_warehouse_apart() -> None:
     for permission in (
         "dispatch.document.enter",
         "dispatch.return.authorize",
-        "dispatch.earlier_delivery.propose",
     ):
         assert roles[permission] == commercial, permission
     for permission in MFA:

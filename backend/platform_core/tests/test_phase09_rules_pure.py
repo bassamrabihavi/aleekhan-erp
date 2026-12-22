@@ -21,7 +21,6 @@ from platform_core.dispatch.rules import (
     classify_document,
     delivery_status,
     dispatch_refusals,
-    earlier_delivery_refusals,
     quantity_refusals,
     return_refusals,
     serial_quantities,
@@ -73,30 +72,6 @@ def test_refused_lost_and_returned_goods_are_owed_again() -> None:
     assert (q.delivered, q.in_transit, q.outstanding) == (7, 0, 3)
     q = serial_quantities(10, [LineFlow(10, received=10, returned=10)])
     assert (q.delivered, q.outstanding, delivery_status(q)) == (0, 10, "PARTIALLY_DELIVERED")
-
-
-def test_earlier_deliveries_count() -> None:
-    q = serial_quantities(10, [LineFlow(6, received=6)], earlier_delivered=4)
-    assert delivery_status(q) == "CLOSED"
-
-
-def test_earlier_delivery_is_limited_to_what_is_outstanding() -> None:
-    q = serial_quantities(10, [LineFlow(6)])
-    assert earlier_delivery_refusals(q, 4) == ()
-    assert earlier_delivery_refusals(q, 5) == (Refusal.SHIP_EXCEEDS_ORDER,)
-    with pytest.raises(ValueError, match="at least 1"):
-        earlier_delivery_refusals(q, 0)
-
-
-def test_correcting_or_returning_an_earlier_delivery_reopens_the_serial() -> None:
-    """REV9-23: 10 typed for 1, then goods from before the system coming back."""
-    assert delivery_status(serial_quantities(10, [], earlier_delivered=10)) == "CLOSED"
-    q = serial_quantities(10, [], earlier_delivered=1)
-    assert (q.outstanding, delivery_status(q)) == (9, "PARTIALLY_DELIVERED")
-    q = serial_quantities(10, [], earlier_delivered=10, earlier_returned=4)
-    assert (q.outstanding, delivery_status(q)) == (4, "PARTIALLY_DELIVERED")
-    with pytest.raises(ValueError, match="earlier_returned exceeds"):
-        serial_quantities(10, [], earlier_delivered=1, earlier_returned=2)
 
 
 def test_a_return_needs_the_receipt_of_its_own_line_only() -> None:
@@ -241,7 +216,7 @@ def test_only_listed_serial_statuses_ship() -> None:
         for status in [*SerialStatus.values, "", "UNKNOWN", "ON_HOLD"]
         if dispatch_refusals(replace(OK, serial_status=status)) == ()
     }
-    assert shippable == {"ALLOCATED", "IN_PRODUCTION", "PARTIALLY_DELIVERED"}
+    assert shippable == {"IN_PRODUCTION", "PARTIALLY_DELIVERED"}
 
 
 def test_all_blocks_are_listed_once() -> None:

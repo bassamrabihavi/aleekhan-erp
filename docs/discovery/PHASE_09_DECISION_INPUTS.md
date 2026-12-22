@@ -43,7 +43,7 @@ Blocks every PHASE_09 operation (deny by default).
 
 ## N9-2 = DEC-107 (P0) — which Rahkaran documents are needed, and how they are checked
 **ANSWERED by the employer (card, 2026-12-22 17:30 UTC): receipt side (a), only the sales issue is required before
-dispatch; a missing Rahkaran receipt is listed as a warning. This also covers opening stock and re-inspected returns.
+dispatch; a missing Rahkaran receipt is listed as a warning. This also covers re-inspected returns.
 Commercial enters the sales issue, the warehouse checks it (N9-1). Still open: the two short questions below. In the
 decision log as DEC-107.**
 Facts: no dispatch without ERP documentation (PHASE_09); Rahkaran is read only; no sales export profile exists yet.
@@ -90,18 +90,15 @@ The same rule for a wrong receipt count: the manager reverses it while the goods
 Blocks: `reverseDispatch`, `reverseFgReceipt`.
 
 ## N9-7 = DEC-109 (P0) — stock and deliveries from before the system
-**PROVISIONAL, option (a), DEC-068 default, logged as DEC-109.** Card asked 2026-12-22 17:35 UTC, unanswered for two hours, applied 19:36 UTC.
-The card stays open and a later employer answer wins. Reversible: nothing is wired and no data exists. A P0 decision that is
-only provisional still needs the employer's explicit approval before the Gate.
+**ANSWERED by the employer (card, 2026-12-22 19:54 UTC): option (b), not the recommended (a). It replaces the provisional
+(a) of 19:36 UTC. The system starts with new production only; older goods are shipped outside it.**
+Removed for it: opening counts, earlier deliveries (4 operations), the request for a QC release without a batch (C9-16).
+Consequence to manage before the pilot: R9-3 (orders already half delivered).
 - (a) **A counted opening list: finished goods per serial, approved by the manager, shippable only after QC has recorded
   a release; and for open serials the quantity already delivered, entered by Commercial and approved by a second
   person.** Recommended.
 - (b) Start with new production only; older goods are shipped outside the system.
-Not defaultable: the real quantities.
-Known gap (C9-16): PHASE_08 cannot yet release goods that have no work batch, so opening stock can be counted but not
-shipped until the two phases agree on such a release.
-Opening stock is a count of kind OPENING, approved by someone who did not count.
-Blocks: approval of an OPENING count, `proposeEarlierDelivery`, `approveEarlierDelivery`.
+Blocks nothing any more.
 
 ## N9-8 (P1) — what may travel together, and swapping between orders
 - (a) **One shipment = one customer, several serials and orders allowed. Goods made for one serial are not given to

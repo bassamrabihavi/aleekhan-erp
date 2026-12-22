@@ -1103,14 +1103,13 @@ paths:
       summary: Approve and post the differences
       description: 'Requires permission `fg.count.approve` (planned roles: warehouse_manager; no role holds it before
         the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED until
-        N9-7, N9-11 is decided; nothing is written. N9-7 for kind OPENING, N9-11 for PERIODIC. The approver is not
-        a counter; a surplus above what QC released is refused (INV-09-02).'
+        N9-11 is decided; nothing is written. The approver is not a counter; a surplus above what QC released is
+        refused (INV-09-02).'
       x-aleekhan-permission: fg.count.approve
       x-aleekhan-planned-roles:
       - warehouse_manager
       x-aleekhan-mfa-step-up: true
       x-aleekhan-pending-proposal:
-      - N9-7
       - N9-11
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2619,231 +2618,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
-  /dispatch/earlier-deliveries:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '09.4'
-    get:
-      tags:
-      - dispatch
-      operationId: listEarlierDeliveries
-      summary: List deliveries made before the system started
-      description: 'Requires permission `dispatch.shipment.read` (planned roles: commercial_officer, commercial_manager,
-        warehouse_officer, warehouse_manager, qa_inspector; no role holds it before the matrix is seeded). A record
-        outside the caller''s scope answers 404.'
-      x-aleekhan-permission: dispatch.shipment.read
-      x-aleekhan-planned-roles:
-      - commercial_officer
-      - commercial_manager
-      - warehouse_officer
-      - warehouse_manager
-      - qa_inspector
-      parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/PageSize'
-      - name: serial_id
-        in: query
-        required: false
-        schema:
-          type: string
-          format: uuid
-      responses:
-        '200':
-          description: Success
-          headers:
-            X-Request-ID:
-              $ref: '#/components/headers/X-Request-ID'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EarlierDeliveryPage'
-        '400':
-          $ref: '#/components/responses/ValidationFailed'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/AccessDenied'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-  /dispatch/serials/{serial_id}/earlier-deliveries:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '09.4'
-    parameters:
-    - name: serial_id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    post:
-      tags:
-      - dispatch
-      operationId: proposeEarlierDelivery
-      summary: Propose a quantity delivered before the system started
-      description: 'Requires permission `dispatch.earlier_delivery.propose` (planned roles: commercial_officer,
-        commercial_manager; no role holds it before the matrix is seeded). A record outside the caller''s scope
-        answers 404. Answers 409 RULE_NOT_APPROVED until N9-7 is decided; nothing is written.'
-      x-aleekhan-permission: dispatch.earlier_delivery.propose
-      x-aleekhan-planned-roles:
-      - commercial_officer
-      - commercial_manager
-      x-aleekhan-pending-proposal:
-      - N9-7
-      parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/EarlierDeliveryRequest'
-      responses:
-        '200':
-          description: Success
-          headers:
-            X-Request-ID:
-              $ref: '#/components/headers/X-Request-ID'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EarlierDelivery'
-        '400':
-          $ref: '#/components/responses/ValidationFailed'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/AccessDenied'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '412':
-          $ref: '#/components/responses/VersionConflict'
-        '422':
-          $ref: '#/components/responses/IdempotencyKeyReused'
-        '428':
-          $ref: '#/components/responses/PreconditionRequired'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-  /dispatch/earlier-deliveries/{earlier_delivery_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '09.4'
-    parameters:
-    - name: earlier_delivery_id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    post:
-      tags:
-      - dispatch
-      operationId: approveEarlierDelivery
-      summary: Approve it
-      description: 'Requires permission `dispatch.earlier_delivery.approve` (planned roles: warehouse_manager; no
-        role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409
-        RULE_NOT_APPROVED until N9-7 is decided; nothing is written. The approver is not the proposer. At most what
-        is outstanding, a corrected record first taken out (SHIP_EXCEEDS_ORDER); a correction below what was already
-        returned is refused (RETURN_EXCEEDS_DELIVERED). It can close or re-open the serial.'
-      x-aleekhan-permission: dispatch.earlier_delivery.approve
-      x-aleekhan-planned-roles:
-      - warehouse_manager
-      x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N9-7
-      parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      - $ref: '#/components/parameters/IfMatch'
-      responses:
-        '200':
-          description: Success
-          headers:
-            X-Request-ID:
-              $ref: '#/components/headers/X-Request-ID'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EarlierDelivery'
-        '400':
-          $ref: '#/components/responses/ValidationFailed'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/AccessDenied'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '412':
-          $ref: '#/components/responses/VersionConflict'
-        '422':
-          $ref: '#/components/responses/IdempotencyKeyReused'
-        '428':
-          $ref: '#/components/responses/PreconditionRequired'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-  /dispatch/earlier-deliveries/{earlier_delivery_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '09.4'
-    parameters:
-    - name: earlier_delivery_id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    post:
-      tags:
-      - dispatch
-      operationId: rejectEarlierDelivery
-      summary: Reject it
-      description: 'Requires permission `dispatch.earlier_delivery.approve` (planned roles: warehouse_manager; no
-        role holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
-      x-aleekhan-permission: dispatch.earlier_delivery.approve
-      x-aleekhan-planned-roles:
-      - warehouse_manager
-      x-aleekhan-mfa-step-up: true
-      parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/FgReasonRequest'
-      responses:
-        '200':
-          description: Success
-          headers:
-            X-Request-ID:
-              $ref: '#/components/headers/X-Request-ID'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EarlierDelivery'
-        '400':
-          $ref: '#/components/responses/ValidationFailed'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/AccessDenied'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '412':
-          $ref: '#/components/responses/VersionConflict'
-        '422':
-          $ref: '#/components/responses/IdempotencyKeyReused'
-        '428':
-          $ref: '#/components/responses/PreconditionRequired'
-        '429':
-          $ref: '#/components/responses/RateLimited'
 components:
   schemas:
     CustomerReceiptRequest:
@@ -2920,7 +2694,6 @@ components:
       - return_id
       - return_no
       - shipment_line_id
-      - earlier_delivery_id
       - serial_id
       - origin
       - qty
@@ -2939,14 +2712,7 @@ components:
           type: string
           maxLength: 32
         shipment_line_id:
-          type:
-          - string
-          - 'null'
-          format: uuid
-        earlier_delivery_id:
-          type:
-          - string
-          - 'null'
+          type: string
           format: uuid
         serial_id:
           type: string
@@ -3028,97 +2794,11 @@ components:
           maximum: 1000000
         as_of:
           $ref: '#/components/schemas/UtcTimestamp'
-    EarlierDelivery:
-      type: object
-      description: Counts as delivered only while APPROVED by another person. An approved correction replaces the
-        record it names, which becomes SUPERSEDED.
-      additionalProperties: false
-      required:
-      - earlier_delivery_id
-      - serial_id
-      - delivered_qty
-      - evidence_note
-      - corrects_id
-      - state
-      - proposed_by
-      - decided_by
-      - row_version
-      properties:
-        earlier_delivery_id:
-          type: string
-          format: uuid
-        serial_id:
-          type: string
-          format: uuid
-        delivered_qty:
-          type: integer
-          minimum: 0
-          maximum: 1000000
-        evidence_note:
-          type: string
-          maxLength: 500
-        corrects_id:
-          type:
-          - string
-          - 'null'
-          format: uuid
-        state:
-          type: string
-          enum:
-          - PROPOSED
-          - APPROVED
-          - REJECTED
-          - SUPERSEDED
-        proposed_by:
-          type: string
-          format: uuid
-        decided_by:
-          type:
-          - string
-          - 'null'
-          format: uuid
-        row_version:
-          type: integer
-          minimum: 1
-    EarlierDeliveryPage:
-      type: object
-      additionalProperties: false
-      required:
-      - items
-      - page
-      properties:
-        items:
-          type: array
-          maxItems: 200
-          items:
-            $ref: '#/components/schemas/EarlierDelivery'
-        page:
-          $ref: '#/components/schemas/PageMeta'
-    EarlierDeliveryRequest:
-      type: object
-      description: Quantity delivered before the system started; needs a second person (N9-7). With corrects_id
-        it is the new full quantity of an approved record; only then may it be 0.
-      additionalProperties: false
-      required:
-      - delivered_qty
-      - evidence_note
-      properties:
-        delivered_qty:
-          type: integer
-          minimum: 0
-          maximum: 1000000
-        evidence_note:
-          type: string
-          minLength: 3
-          maxLength: 500
-        corrects_id:
-          type: string
-          format: uuid
     EligibilityResult:
       type: object
-      description: Information only; a warning never blocks (DEC-107). It is not given for opening stock and returned
-        goods, which have no Rahkaran receipt of ours; pick and dispatch check again under lock. Not eligible while
-        the grade rule (DEC-019) is undecided.
+      description: Information only; a warning never blocks (DEC-107). It is not given for returned goods, which
+        have no Rahkaran receipt of ours; pick and dispatch check again under lock. Not eligible while the grade
+        rule (DEC-019) is undecided.
       additionalProperties: false
       required:
       - shipment_id
@@ -3190,7 +2870,6 @@ components:
       additionalProperties: false
       required:
       - count_id
-      - kind
       - count_no
       - state
       - location_id
@@ -3202,11 +2881,6 @@ components:
         count_id:
           type: string
           format: uuid
-        kind:
-          type: string
-          enum:
-          - PERIODIC
-          - OPENING
         count_no:
           type: string
           maxLength: 32
@@ -3240,16 +2914,10 @@ components:
       additionalProperties: false
       required:
       - location_id
-      - kind
       properties:
         location_id:
           type: string
           format: uuid
-        kind:
-          type: string
-          enum:
-          - PERIODIC
-          - OPENING
     FgCountLine:
       type: object
       additionalProperties: false
@@ -3490,7 +3158,6 @@ components:
     FgLedgerKind:
       type: string
       enum:
-      - OPENING
       - RECEIPT
       - MOVE
       - DISPATCH
@@ -4033,16 +3700,13 @@ components:
           $ref: '#/components/schemas/PageMeta'
     ReturnAuthorizeRequest:
       type: object
-      description: 'Exactly one source: a shipment line, or an approved delivery from before the system.'
       additionalProperties: false
       required:
+      - shipment_line_id
       - qty
       - reason
       properties:
         shipment_line_id:
-          type: string
-          format: uuid
-        earlier_delivery_id:
           type: string
           format: uuid
         qty:
@@ -4341,7 +4005,6 @@ components:
                 - GOODS_LOST
                 - DISPATCH_REVERSED
                 - ORDER_QTY_CHANGED
-                - EARLIER_DELIVERY_APPROVED
               net_shipped_qty:
                 type: integer
                 minimum: 0

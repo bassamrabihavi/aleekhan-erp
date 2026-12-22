@@ -115,25 +115,16 @@ class SerialQuantities:
         return self.ordered - self.net_shipped
 
 
-def serial_quantities(
-    ordered: int, lines: Iterable[LineFlow], *, earlier_delivered: int = 0, earlier_returned: int = 0
-) -> SerialQuantities:
-    """Quantities of one serial from its DISPATCHED lines (reversed and cancelled ones are not passed).
-
-    ``earlier_*`` are the approved deliveries from before the system and what came back of them (N9-7).
-    """
+def serial_quantities(ordered: int, lines: Iterable[LineFlow]) -> SerialQuantities:
+    """Quantities of one serial from its DISPATCHED lines (reversed and cancelled ones are not passed)."""
     _whole("ordered", ordered, minimum=1)
-    _whole("earlier_delivered", earlier_delivered)
-    _whole("earlier_returned", earlier_returned)
-    if earlier_returned > earlier_delivered:
-        raise ValueError("earlier_returned exceeds earlier_delivered")
     flows = list(lines)
-    received = sum(f.received for f in flows) + earlier_delivered
+    received = sum(f.received for f in flows)
     result = SerialQuantities(
         ordered=ordered,
         in_transit=sum(f.in_transit for f in flows),
-        delivered=received - sum(f.returned for f in flows) - earlier_returned,
-        ever_shipped=bool(flows) or earlier_delivered > 0,
+        delivered=received - sum(f.returned for f in flows),
+        ever_shipped=bool(flows),
     )
     if result.outstanding < 0:
         raise ValueError("net shipped exceeds the ordered quantity (INV-09-05)")
@@ -149,12 +140,6 @@ def return_refusals(received: int, *, already_returned: int, qty: int) -> tuple[
     _whole("already_returned", already_returned)
     _whole("qty", qty, minimum=1)
     return (Refusal.RETURN_EXCEEDS_DELIVERED,) if already_returned + qty > received else ()
-
-
-def earlier_delivery_refusals(q: SerialQuantities, qty: int) -> tuple[Refusal, ...]:
-    """N9-7: a delivery from before the system may cover at most what is outstanding when it is approved."""
-    _whole("qty", qty, minimum=1)
-    return (Refusal.SHIP_EXCEEDS_ORDER,) if qty > q.outstanding else ()
 
 
 def delivery_status(q: SerialQuantities, *, open_returns: int = 0) -> str | None:
@@ -182,8 +167,7 @@ class DispatchFacts:
     sales_document_fits: bool  # same customer and serial as the shipment line
 
 
-# ALLOCATED: counted opening stock of a serial that never started production in the system.
-SHIPPABLE_SERIAL: Final = frozenset({"ALLOCATED", "IN_PRODUCTION", "PARTIALLY_DELIVERED"})
+SHIPPABLE_SERIAL: Final = frozenset({"IN_PRODUCTION", "PARTIALLY_DELIVERED"})
 SHIPPABLE_ORDER: Final = frozenset({"RELEASED_TO_PLAN", "PARTIAL_FULFILLED"})
 
 
