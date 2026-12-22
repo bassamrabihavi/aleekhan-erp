@@ -474,7 +474,6 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 - REV-0560: an owner's audited discard of an outbox dead letter clears the PLANNING_INPUT_LOST alarm; the repair need stays OPEN for the planner.
 - Both reversible; listed in the PHASE_05 Gate packet for the employer's confirmation.
 
-## 2026-12-22 — PHASE_05 Gate ACCEPTED
+## 2026-12-22 — PHASE_05 Gate accepted by employer; recording blocked by PROVISIONAL P0 decisions
 - Employer (chat 05:05 UTC): «پذیرفته است انجام بده و سوالت رو هم بپرس راجب شیفت ها».
-- PHASE_05 Gate ACCEPTED (status.py gate). PR 5 merged on the employer's ask.
-- The PROVISIONAL decisions listed in reports/phase-05/GATE_PACKET_FA.md §4 stay PROVISIONAL (DEC-068 default) until the employer confirms or changes them; calendar/shift values asked again.
+- status.py gate REFUSED: P0 decisions DEC-012, DEC-013, DEC-084, DEC-085, DEC-086, DEC-089 are only PROVISIONAL (DEC-068 default). Gate is not recorded yet; the employer is asked to confirm these six (a Gate needs APPROVED P0 decisions and is never defaulted). PR 5 waits for the recorded Gate.
