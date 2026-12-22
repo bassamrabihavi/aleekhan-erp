@@ -1,0 +1,89 @@
+{
+  "phase05_list_endpoints": {
+    "machine": "unknown",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "iterations": 15,
+    "budget_p95_ms": 5000.0,
+    "scenarios_500": {
+      "n": 15.0,
+      "p50_ms": 28.3,
+      "p95_ms": 30.2,
+      "max_ms": 31.2,
+      "first_page_items": 25
+    },
+    "scenario_runs_200": {
+      "n": 15.0,
+      "p50_ms": 31.4,
+      "p95_ms": 34.9,
+      "max_ms": 37.4,
+      "first_page_items": 25
+    },
+    "machines_200": {
+      "n": 15.0,
+      "p50_ms": 25.1,
+      "p95_ms": 30.6,
+      "max_ms": 31.2,
+      "first_page_items": 25
+    },
+    "downtimes_200": {
+      "n": 15.0,
+      "p50_ms": 24.6,
+      "p95_ms": 29.2,
+      "max_ms": 34.9,
+      "first_page_items": 25
+    },
+    "roster_300": {
+      "n": 15.0,
+      "p50_ms": 23.1,
+      "p95_ms": 25.2,
+      "max_ms": 25.3,
+      "first_page_items": 25
+    },
+    "capacity_300_persons_31_days": {
+      "n": 15.0,
+      "p50_ms": 229.4,
+      "p95_ms": 375.5,
+      "max_ms": 385.2,
+      "first_page_items": 300
+    }
+  },
+  "worker_run_end_to_end": {
+    "machine": "unknown",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "serials": 12,
+    "operations": 24,
+    "persons": 6,
+    "machines": 2,
+    "wall_s": 30.11,
+    "state": "SUCCEEDED",
+    "solver_status": "FEASIBLE",
+    "stop_reason": "TIME_LIMIT",
+    "budget_s": 120.0
+  },
+  "solver_mid_size": {
+    "machine": "unknown",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "lines": 3,
+    "days": 5,
+    "persons": 30,
+    "machines": 6,
+    "serials": 40,
+    "operations": 160,
+    "time_limit_s": 30.0,
+    "wall_s": 30.04,
+    "solver_wall_s": 30.0,
+    "cp_status": "FEASIBLE",
+    "solver_status": "FEASIBLE",
+    "stop_reason": "TIME_LIMIT",
+    "scheduled": 14,
+    "unscheduled": 26,
+    "checker_defects": 0,
+    "budget_s": 60.0
+  }
+}

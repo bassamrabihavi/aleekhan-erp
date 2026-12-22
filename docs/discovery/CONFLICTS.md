@@ -164,3 +164,12 @@ C-104 … C-145 (BOM, OPC, time study, PRD.Form / listGH) are recorded with sour
 DEC-031 and the new proposals N-1 … N-7 (inputs: `docs/discovery/PHASE_04_DECISION_INPUTS.md`; draft packet text:
 `docs/discovery/PHASE_04_DECISION_PACKET_DRAFT.md`). Written on `cloud-vm` without the private sources; the facts to
 read on the work machine are listed in DECISION_INPUTS §7.
+
+## PHASE_05 (05.1)
+C-146 … C-200 (planning programs, forecast consumption, calendars and shifts, roster and skills, machines and downtime,
+capacity scenarios and the solver, committed schedules, commitments, FastTrack, resource transfers) are recorded with
+sources and resolutions in `docs/discovery/PHASE_05_DISCOVERY.md` §3, with the same status words. Open items are owned
+by DEC-012, DEC-013, DEC-014, DEC-034, the DEC-011 method-sheet follow-up and the new proposals N5-1 … N5-10 (inputs:
+`docs/discovery/PHASE_05_DECISION_INPUTS.md`; draft packet text: `docs/discovery/PHASE_05_DECISION_PACKET_DRAFT.md`).
+Written on `cloud-vm` without the private sources; the questions for the employer and the work machine are in
+DECISION_INPUTS §6.

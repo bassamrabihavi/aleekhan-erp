@@ -114,3 +114,31 @@ DEC-082,PROVISIONAL,DEC-068 default,2026-12-17,"Asked by card 2026-12-17 16:05 U
 DEC-082,PROVISIONAL,DEC-068 default,2026-12-17T18:20Z,newer BOM/OPC revision needs a new release (recommended; card unanswered 2h)
 DEC-083,APPROVED,Bassam (employer),2026-12-17,Card 2026-12-17 19:41 UTC: per step only related tests + independent review; one full ci_local run on one commit before the Gate packet.
 DEC-083,APPROVED,Bassam (employer),2026-12-17T19:41Z,targeted tests per step; full CI once before Gate
+DEC-084,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-19,"option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+DEC-085,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-19,"option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+DEC-086,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-19,"option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+DEC-087,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-19,"option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+DEC-088,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-19,"option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+DEC-089,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-19,"option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+DEC-090,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-19,"option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+DEC-091,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-19,"option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+DEC-092,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-19,"option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+DEC-093,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-19,"option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+DEC-013,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-19,"option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+DEC-014,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-19,"option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+DEC-034,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-19,"option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+DEC-012,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-19,"option (b) (SWU not fixed to a value; 60 person-minutes stays a proposal until the production manager confirms). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+REV-0538,PROVISIONAL,PROVISIONAL (engineering choice; confirm at PHASE_05 Gate),2026-12-21,"per-person capacity only with resource.workforce.read on the line; others see totals + PERSONS_NOT_VISIBLE (least privilege, rests on DEC-084)"
+REV-0560,PROVISIONAL,PROVISIONAL (engineering choice; confirm at PHASE_05 Gate),2026-12-21,"owner audited discard of an outbox dead letter clears PLANNING_INPUT_LOST; the repair need stays OPEN"
+DEC-012,APPROVED,Bassam (employer),2026-12-22,employer card 2026-12-22 05:43 UTC: confirmed the applied option (b)
+DEC-013,APPROVED,Bassam (employer),2026-12-22,employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)
+DEC-084,APPROVED,Bassam (employer),2026-12-22,employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)
+DEC-085,APPROVED,Bassam (employer),2026-12-22,employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)
+DEC-086,APPROVED,Bassam (employer),2026-12-22,employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)
+DEC-089,APPROVED,Bassam (employer),2026-12-22,employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)
+DEC-012,APPROVED,APPROVED (employer card),2026-12-22,"option (b) confirmed by employer card 2026-12-22 05:43 UTC"
+DEC-013,APPROVED,APPROVED (employer card),2026-12-22,"option (a) confirmed by employer card 2026-12-22 05:43 UTC"
+DEC-084,APPROVED,APPROVED (employer card),2026-12-22,"option (a) confirmed by employer card 2026-12-22 05:43 UTC"
+DEC-085,APPROVED,APPROVED (employer card),2026-12-22,"option (a) confirmed by employer card 2026-12-22 05:43 UTC"
+DEC-086,APPROVED,APPROVED (employer card),2026-12-22,"option (a) confirmed by employer card 2026-12-22 05:43 UTC"
+DEC-089,APPROVED,APPROVED (employer card),2026-12-22,"option (a) confirmed by employer card 2026-12-22 05:43 UTC"

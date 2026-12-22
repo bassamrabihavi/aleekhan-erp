@@ -1,0 +1,29 @@
+# Capacity solver worker pass (PHASE_05 / 05.6). TECHNICAL DEFAULT template: IT confirms user, paths and the
+# environment file on staging. Started by aleekhan-capacity-solves.timer; one pass per start (Type=oneshot: the
+# timer never starts a second pass while one runs). See docs/ops/JOB_MONITORING.md "05.6 additions".
+[Unit]
+Description=Aleekhan capacity solver worker pass (run_capacity_solves)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=aleekhan
+Group=aleekhan
+# runtime DB role connection, ALEEKHAN_ENV, DJANGO settings (root-owned, mode 0640; never in the repository)
+EnvironmentFile=/etc/aleekhan/app.env
+Environment=ALEEKHAN_APP_DIR=/opt/aleekhan
+ExecStart=/opt/aleekhan/ops/jobs/run_capacity_solves.sh
+# a CP-SAT search is bounded by the run's time limit (max_time_limit_seconds) x WorkerPolicy.batch_size
+TimeoutStartSec=45min
+# 05.7 solver DoS bound (TECHNICAL DEFAULT, IT confirms on staging): one CP-SAT search worker per run, so the
+# pass never needs more than a fraction of the host; a runaway model is killed by the kernel (the run stays
+# RUNNING and is failed RUN_STALE after the lease by the next pass) instead of starving the web workers
+MemoryMax=4G
+CPUQuota=200%
+TasksMax=64
+Nice=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes

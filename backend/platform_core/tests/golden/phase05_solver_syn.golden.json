@@ -1,0 +1,54 @@
+{
+  "_note": "SYN golden of the 05.3 CP-SAT model (test_phase05_engine_pure._syn_snapshot; hand-computed optimum, single worker, seed 5303). Synthetic minutes, never a factory value. Regenerate only with a reviewed model change.",
+  "result": {
+    "cp_status": "OPTIMAL",
+    "scheduled": [
+      "S1",
+      "S2"
+    ],
+    "unscheduled": [],
+    "ops": {
+      "S1:a": {
+        "start": 0,
+        "end": 100,
+        "line": "L1",
+        "persons": [
+          "P1"
+        ],
+        "machines": []
+      },
+      "S1:c": {
+        "start": 130,
+        "end": 180,
+        "line": "L1",
+        "persons": [
+          "P1"
+        ],
+        "machines": [
+          [
+            "M1",
+            1
+          ]
+        ]
+      },
+      "S1:w": {
+        "start": 100,
+        "end": 130,
+        "line": "L1",
+        "persons": [],
+        "machines": []
+      },
+      "S2:a": {
+        "start": 300,
+        "end": 420,
+        "line": "L1",
+        "persons": [
+          "P1",
+          "P2"
+        ],
+        "machines": []
+      }
+    },
+    "late_minutes": {}
+  }
+}

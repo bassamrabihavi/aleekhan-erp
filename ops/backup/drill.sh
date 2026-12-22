@@ -28,6 +28,14 @@
 # restore - same counts, and the read-only source / tree / DAG / append-only / dry-run-only / matrix v4.0
 # invariants hold; migrations 0039-0045 are recorded; job_status still sees the column map awaiting decision.
 #
+# PHASE_05 / 05.7: the seed also writes PHASE_05 rows through the engine (a released synthetic order, an approved
+# OPC with published synthetic standards, a line with an APPROVED calendar, a roster entry, a machine, a program
+# version, a COMMIT_CANDIDATE run solved, approved by a second person and applied, an absence, a downtime, the
+# planning input signals and an OPEN repair need); ops/backup/drill_verify_phase05.py runs before the dump and
+# after the restore - same counts, and the zero-overlap / WHAT_IF-never-committed / TENTATIVE-only / maker-checker
+# / minimal-roster / matrix v5.0 invariants hold; migrations 0046-0050 are recorded; job_status still reads the
+# capacity_solve block (no lost input, open repair needs visible).
+#
 # Connection: libpq env (PGHOST/PGPORT/PGUSER/PGPASSWORD or ~/.pgpass); the password is never printed. The
 # dump holds only synthetic rows and is written to a temporary work dir that is deleted at the end (it is
 # never placed in the repository); only its sha256 and size are reported.
@@ -119,6 +127,10 @@ cat "$OUT/phase03_before.json"
 echo "== [1d] PHASE_04 invariants before the dump"
 (cd "$ROOT" && PGDATABASE="$SRC" "$PYTHON" ops/backup/drill_verify_phase04.py) > "$OUT/phase04_before.json" 2>"$WORK/verify04_before.err"   || { echo "FAIL: PHASE_04 invariants of the source"; cat "$OUT/phase04_before.json"; }
 cat "$OUT/phase04_before.json"
+
+echo "== [1e] PHASE_05 invariants before the dump"
+(cd "$ROOT" && PGDATABASE="$SRC" "$PYTHON" ops/backup/drill_verify_phase05.py) > "$OUT/phase05_before.json" 2>"$WORK/verify05_before.err"   || { echo "FAIL: PHASE_05 invariants of the source"; cat "$OUT/phase05_before.json"; }
+cat "$OUT/phase05_before.json"
 
 echo "== [2] fingerprint before"
 fingerprint "$SRC" > "$OUT/fingerprint_before.txt" || { echo "FAIL: fingerprint of $SRC" >&2; exit 1; }
@@ -220,6 +232,20 @@ m04="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'p
 if [ "$m04" = "7" ]; then check "migrations 0039-0045 recorded in the restored DB" PASS; else check "migrations 0039-0045 recorded in the restored DB" FAIL "found $m04"; fi
 d04="$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["bom_dry_run"]["awaiting_decision"])' "$WORK/jobs.json" 2>/dev/null)"
 if [ "$d04" = "1" ]; then check "column map awaiting engineering's decision still visible to job_status after restore (bom_dry_run.awaiting_decision=1)" PASS; else check "column map awaiting decision visible to job_status after restore" FAIL "awaiting_decision=$d04"; fi
+# PHASE_05 / 05.7: roster, calendars, machines, programs, runs, the committed schedule and the 05.6 staging /
+# repair-need queue survive dump + restore
+if (cd "$ROOT" && PGDATABASE="$DST" "$PYTHON" ops/backup/drill_verify_phase05.py) > "$OUT/phase05_after.json" 2>"$WORK/verify05_after.err"; then
+  check "PHASE_05 invariants after restore (one committed version from an approved run, zero resource overlap, WHAT_IF never committed, TENTATIVE only, maker != checker, minimal roster, signals / repair needs, matrix v5.0)" PASS
+else
+  check "PHASE_05 invariants after restore" FAIL "see phase05_after.json"
+fi
+b05="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase05_before.json" 2>/dev/null)"
+a05="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase05_after.json" 2>/dev/null)"
+if [ -n "$b05" ] && [ "$b05" = "$a05" ]; then check "PHASE_05 row counts identical before dump / after restore" PASS; else check "PHASE_05 counts identical" FAIL; fi
+m05="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^00(4[6-9]|50)_'")"
+if [ "$m05" = "5" ]; then check "migrations 0046-0050 recorded in the restored DB" PASS; else check "migrations 0046-0050 recorded in the restored DB" FAIL "found $m05"; fi
+c05="$("$PYTHON" -c 'import json,sys; c=json.load(open(sys.argv[1]))["capacity_solve"]; print("%s/%s/%s" % (c["queued"], c["planning_inputs_lost"], int(c["open_repair_needs"] > 0)))' "$WORK/jobs.json" 2>/dev/null)"
+if [ "$c05" = "0/0/1" ]; then check "capacity_solve health readable after restore (no queued run, no lost input, open repair needs visible)" PASS; else check "capacity_solve health after restore" FAIL "queued/lost/needs=$c05"; fi
 T5="$(ms)"
 
 [ "$FAILS" -eq 0 ] && STATUS="PASS"

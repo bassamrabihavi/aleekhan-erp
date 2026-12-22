@@ -214,3 +214,57 @@ v4.0 role. 04.3 rework (REV-0431, migration `0044_package_release_pins`): `ck_en
 after the release; a newer approved revision needs a new release) and `ck_engineering_production_sheet_released`
 (now: the sheet's BOM / OPC = the pins of its RELEASED package). `PACKAGE_NOT_RELEASED` is also the engine answer for a
 RELEASED package without pins (never a fallback to the currently APPROVED revisions).
+
+## PHASE_05 refusal reasons (05.3 domain engine)
+
+No new top-level code. Source of truth: `backend/platform_core/planning/refusals.py` (`R5`, `REASON_CODE`,
+`REASON_DECISION`); golden: `backend/platform_core/tests/golden/phase05_refusals.golden.json` (42 reasons; 05.3 rework 1 added `FORECAST_LINE_OVERLAP`, `APPLY_SCOPE_INCOMPLETE`; 05.4 added
+`MACHINE_IN_COMMITTED_SCHEDULE`, `PERIOD_OVERLAP`).
+Programs / forecast consumption, calendars, the capacity read model, scenarios, solver runs, apply, transfers,
+planning estimates and FastTrack use the same catalogue. The PHASE_05 decisions are PROVISIONAL (DEC-068 default,
+2026-12-19): DEC-084..093 (a), DEC-013 / DEC-014 / DEC-034 (a), DEC-012 (b). FastTrack approval stays closed
+(`FASTTRACK_RULE_NOT_APPROVED`, DEC-014: no approved cap / ageing / freeze values).
+
+| Top-level code | `errors[].code` reasons |
+|---|---|
+| `VALIDATION_FAILED` (400) | `REQUIRED`, `INVALID`, `QUANTITY_FORMAT`, `INTERVAL_INVALID`, `HORIZON_TOO_LONG`, `OUTSIDE_HORIZON`, `TIME_LIMIT_OUT_OF_RANGE`, `PERIOD_OUTSIDE_PROGRAM`, `UNIT_MISMATCH`, `FORECAST_LINE_OVERLAP` |
+| `STATE_TRANSITION_NOT_ALLOWED` (409) | `STATE_NOT_ALLOWED`, `OPEN_VERSION_EXISTS`, `PROGRAM_VERSION_EMPTY`, `CONSUMPTION_PREVIEW_STALE`, `CALENDAR_REVISION_EMPTY`, `CALENDAR_NOT_APPROVED`, `SCENARIO_NOT_DRAFT`, `SCENARIO_NOT_COMMITTABLE`, `RUN_ALREADY_ACTIVE`, `RUN_NOT_FINISHED`, `RUN_HAS_NO_PLAN`, `RUN_NOT_APPROVED`, `WARNINGS_NOT_ACKNOWLEDGED`, `INPUT_SNAPSHOT_STALE`, `FROZEN_OPERATION_MOVED`, `NO_COMMITTED_SCHEDULE`, `APPLY_SCOPE_INCOMPLETE`, `TRANSFER_EFFECT_NOT_COMPUTED`, `TRANSFER_MEMBER_NOT_ON_DONOR_LINE`, `TRANSFER_MACHINE_NOT_ON_DONOR_LINE`, `TRANSFER_EMPTY`, `ESTIMATE_SCENARIO_NOT_UNVERIFIED`, `FASTTRACK_ALREADY_OPEN`, `FASTTRACK_SERIAL_NOT_IN_DEMAND`, `FASTTRACK_IMPACT_RUN_INVALID`, `MACHINE_IN_COMMITTED_SCHEDULE`, `PERIOD_OVERLAP` |
+| `SELF_APPROVAL_FORBIDDEN` (403) | `APPROVER_IS_MAKER`, `DECIDER_IS_PROPOSER`, `APPROVER_IS_SCENARIO_CREATOR` |
+| `RULE_NOT_APPROVED` (409) | `FASTTRACK_RULE_NOT_APPROVED` (DEC-014) |
+| `IDEMPOTENCY_KEY_REUSED` (422) | `IDEMPOTENCY_PAYLOAD_MISMATCH` |
+
+`INPUT_SNAPSHOT_STALE` (INV-05-15): the snapshot rebuilt at apply with the run's `as_of` no longer hashes to the
+stored input hash (also covers "another version was applied meanwhile"). `FROZEN_OPERATION_MOVED`: an operation of
+the COMMITTED version inside the freeze window is not carried over unchanged (start, end, line, resources).
+`CONSUMPTION_PREVIEW_STALE` (DEC-089 (a)): `applyConsumption` recomputes the preview and refuses another hash.
+`FORECAST_LINE_OVERLAP` (REV-0531, DEC-089 (a)): a forecast line overlaps another line of the same program
+version - same product and unit, overlapping periods (inclusive dates) and overlapping style and customer scopes
+(an empty style / customer overlaps every one). Refused on add / change of a line (`field=period_start`), on
+submit and on consumption preview (`field=lines`, e.g. lines copied from a version written before the check), so
+an order line matches at most one forecast line and its excess over it is counted once, as firm.
+`APPLY_SCOPE_INCOMPLETE` (REV-0532): a COMMIT_CANDIDATE / REPAIR run of a scenario with a demand scope is applied
+while an order line outside that scope (and not carried as frozen) holds a current commitment and is still
+released demand - the apply would silently supersede that commitment. Plan those order lines in the scenario
+(or use an unscoped scenario).
+`WARNINGS_NOT_ACKNOWLEDGED`: a run with WARNING / SOFT diagnostics is approved only with `acknowledge_warnings`.
+`MACHINE_IN_COMMITTED_SCHEDULE` (05.4, DEC-087 (a)): a machine used in the future by the COMMITTED schedule version
+is not retired and its approved slots are not cut below the highest slot that version uses (DB trigger as second
+line). `PERIOD_OVERLAP` (05.4, DEC-086 (a)): an absence overlapping a recorded absence of the same member, an
+approved skill validity overlapping another approved validity of the same member and resource class, or an active
+shift assignment overlapping another active assignment of the member (DB EXCLUDE constraints as second line).
+
+Run outcome codes (`planning_scenario_run.error_code`, not API error codes; the run ends FAILED, nothing of the
+result is kept): `RUN_STALE` (RUNNING / CANCEL_REQUESTED past the worker lease, INV-05-16),
+`RESOURCE_LOCK_TIMEOUT` (the one short result transaction waited longer than `WorkerPolicy.lock_timeout_ms` for a
+resource row, REV-0525), `RESOURCE_DOUBLE_BOOKED` (the independent checker found a defect in the solver plan -
+never written, Gate a), `MODEL_INVALID`, `MODEL_TOO_LARGE` (lexicographic weights would overflow the 64-bit
+objective), `SOLVER_ERROR`. Stop reasons (TC14): `COMPLETED` (OPTIMAL / INFEASIBLE), `TIME_LIMIT` (FEASIBLE /
+UNKNOWN - never reported OPTIMAL), `CANCELLED`, `ERROR`.
+
+Run diagnostics (`planning_constraint_violation.code`, severity HARD / SOFT / WARNING, owner module per code):
+`NO_APPROVED_STANDARD`, `OPC_NOT_RELEASED`, `NO_ELIGIBLE_LINE`, `NO_CALENDAR`, `CALENDAR_NOT_APPROVED`,
+`CALENDAR_UNAPPROVED_USED`, `CALENDAR_SHORT_DAY_UNSPECIFIED`, `OPERATION_WITHOUT_RESOURCE`, `SKILL_NOT_AVAILABLE`,
+`MACHINE_NOT_AVAILABLE`, `TOOL_CAPACITY_NOT_MODELLED`, `CAPACITY_INSUFFICIENT`, `LATE_AGAINST_DUE_DATE`,
+`RULE_SET_TECHNICAL_DEFAULT`, `PLANNING_ESTIMATE_USED`, `FASTTRACK_RULE_NOT_APPROVED`, `FASTTRACK_SIMULATED`.
+Firm-commit blockers of a run (DEC-085 (a); `firm_commit_blockers`): `SCENARIO_NOT_COMMITTABLE`,
+`RULE_SET_NOT_APPROVED`, `CALENDAR_NOT_APPROVED`, `PLANNING_ESTIMATE_USED`, `RUN_HAS_NO_PLAN`.

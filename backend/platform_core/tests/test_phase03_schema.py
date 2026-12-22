@@ -280,6 +280,9 @@ def test_matrix_v30_seed_equals_section_9_of_the_matrix_document_cell_by_cell() 
     v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
     later = {"engineering_officer": "3.1", "engineering_approver": "3.2"}
     later.update({c: v40.MATRIX_VERSION for c in v40.PREVIOUS_VERSIONS})
+    # 0049, DEC-084 = N5-1 (a) PROVISIONAL (section 13): every role re-used by PHASE_05 moved to 5.0
+    v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
+    later.update({c: v50.MATRIX_VERSION for c in v50.PREVIOUS_VERSIONS})
     assert {c: (r.status, r.matrix_version) for c, r in roles.items()} == {
         c: ("ACTIVE", later.get(c, "3.0")) for c in V30_COLUMNS.values()
     }
@@ -347,7 +350,8 @@ def test_owner_decides_engineering_directly_but_no_other_technical_role_can() ->
         )
     )
     assert ba_technical == {("owner_admin", a) for a in P.OWNER_BA_ACTIONS}
-    assert len(P.OWNER_BA_ACTIONS) == 19  # 13 of v3.0 (0033) + 6 of v4.0 (0042, DEC-074 (a) APPROVED)
+    # 13 of v3.0 (0033) + 6 of v4.0 (0042, DEC-074 (a) APPROVED) + 7 of v5.0 (0049, DEC-084 PROVISIONAL)
+    assert len(P.OWNER_BA_ACTIONS) == 26
     tech = Role.objects.create(code="syn_tech_role3", name_fa=f"نقش فنی ساختگی {SYN}", kind="TECHNICAL")
     for action in ("engineering.die.approve", "engineering.package.approve", "engineering.die_code.issue"):
         with refused("ck_role_technical_no_business_approval"):

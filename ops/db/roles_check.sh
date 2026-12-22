@@ -13,6 +13,11 @@
 #      guard triggers not disableable by the app role; 04.7: the 0042-0045 objects (matrix v4.0 rows, the
 #      0043 / 0044 guard functions, the 0045 column-map table) and the PHASE_04 runtime as the app role
 #      (Rahkaran item import, BOM / OPC approval, time study observations, BOM dry-run job, job_status)
+#      PHASE_05 (05.2): no hard delete, append-only ledger / violations / committed rows, draft / open children
+#      keep DELETE, guards and the committed-allocation exclusion not removable by the app role; 05.7: the
+#      0049 / 0050 objects (matrix v5.0 rows, input signals append-only, repair needs no hard delete) and the
+#      PHASE_05 runtime as the app role (solver run, approval, apply, absence, downtime, input consumer,
+#      run_capacity_solves, job_status)
 #   4. as the READONLY role: SELECT works, writes are refused
 #   5. always drop the database and the roles (trap)
 #
@@ -290,7 +295,7 @@ if [ -z "$gap04" ]; then record "PHASE_04 guarded tables: DELETE (and UPDATE on 
 n04="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND (c.relname ~ '^material_' OR c.relname ~ '^engineering_(material_role|colour|finish|print_type|waste_rule|waste_rule_revision|bom_[a-z_]+|resource_class|operation_template|opc_[a-z_]+|time_[a-z_]+|production_sheet)$') AND g.tgname ~ '_(no_delete|append_only)\$'")"
 expected04=$(( $(echo $P04_NO_DELETE | wc -w) + $(echo $P04_APPEND_ONLY | wc -w) ))
 if [ "$n04" = "$expected04" ]; then record "PHASE_04 guarded tables = the probed lists ($n04)" PASS; else record "PHASE_04 guarded tables = the probed lists" FAIL "triggers on $n04, probed $expected04"; fi
-nd04="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND g.tgname ~ '_e_draft_only\$'")"
+nd04="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND g.tgname ~ '_e_draft_only\$' AND c.relname ~ '^engineering_'")"
 if [ "$nd04" = "$(echo $P04_CHILDREN | wc -w)" ]; then record "PHASE_04 draft-only children = the probed list ($nd04)" PASS; else record "PHASE_04 draft-only children" FAIL "found $nd04"; fi
 echo "== app role: PHASE_04 objects of 0042-0045 (04.7)"
 # 0042 matrix v4.0: the catalogue and its grants are migration-only; 0043 / 0044 guard functions and the 0045
@@ -368,6 +373,65 @@ for cmd in "run_dxf_extractions --status" "run_outbox_dispatcher --drain" "job_s
     record "app: manage.py $cmd" PASS
   else
     record "app: manage.py $cmd" FAIL
+  fi
+done
+
+echo "== app role: PHASE_05 tables (05.2 grants)"
+# grants.sql "PHASE_05 / 05.2": no hard delete of any master / revision / run / version / commitment row; the
+# consumption ledger, violations and committed instances / allocations are append-only. Children of a DRAFT
+# calendar revision / program version and of a PROPOSED transfer keep DELETE (0047 triggers, empty tables here).
+P05_NO_DELETE="resource_line resource_calendar resource_calendar_revision workforce_member workforce_skill_validity
+  workforce_planned_absence workforce_shift_assignment maintenance_machine maintenance_downtime planning_program
+  planning_program_version planning_capacity_scenario planning_estimate planning_scenario_run
+  planning_resource_transfer planning_schedule_version planning_commitment planning_fasttrack_request
+  planning_repair_need"
+P05_APPEND_ONLY="planning_forecast_consumption planning_constraint_violation planning_operation_instance
+  planning_committed_allocation planning_input_signal"
+P05_CHILDREN="resource_calendar_shift resource_calendar_break resource_calendar_week_day resource_calendar_rotation_day
+  resource_calendar_exception planning_forecast_line planning_scenario_order_line"
+for t in $P05_NO_DELETE; do
+  expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
+done
+for t in $P05_APPEND_ONLY; do
+  expect_denied "app: UPDATE $t (append-only)" "$APP" "UPDATE $t SET id = id"
+  expect_denied "app: DELETE $t (append-only)" "$APP" "DELETE FROM $t"
+done
+for t in $P05_CHILDREN planning_resource_transfer_member planning_resource_transfer_machine; do
+  expect_ok "app: DELETE $t (draft / open children, trigger-guarded)" "$APP" "DELETE FROM $t WHERE false"
+done
+expect_ok "app: SELECT PHASE_05 tables + demand view" "$APP" "SELECT (SELECT count(*) FROM planning_scenario_run) + (SELECT count(*) FROM planning_committed_allocation) + (SELECT count(*) FROM workforce_member) + (SELECT count(*) FROM planning_demand_v)"
+expect_denied "app: TRUNCATE committed allocations" "$APP" "TRUNCATE planning_committed_allocation"
+expect_denied "app: DISABLE commitment guard" "$APP" "ALTER TABLE planning_commitment DISABLE TRIGGER USER"
+expect_denied "app: DROP committed-allocation overlap exclusion" "$APP" "ALTER TABLE planning_committed_allocation DROP CONSTRAINT ex_planning_committed_allocation_overlap"
+expect_denied "app: replace the 0047 schedule version guard function" "$APP" "CREATE OR REPLACE FUNCTION phase05_schedule_version_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+expect_denied "app: replace the 0047 allocation resource / machine slot check (REV-0521)" "$APP" "CREATE OR REPLACE FUNCTION phase05_allocation_resource_check(text, text, uuid, integer) RETURNS void LANGUAGE plpgsql AS 'BEGIN END'"
+gap05="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(planning|resource|workforce|maintenance)_' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+if [ -z "$gap05" ]; then record "PHASE_05 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_05 guarded tables: privileges revoked" FAIL "$gap05"; fi
+n05="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(planning|resource|workforce|maintenance)_' AND g.tgname ~ '_(no_delete|append_only)\$'")"
+expected05=$(( $(echo $P05_NO_DELETE | wc -w) + $(echo $P05_APPEND_ONLY | wc -w) ))
+if [ "$n05" = "$expected05" ]; then record "PHASE_05 guarded tables = the probed lists ($n05)" PASS; else record "PHASE_05 guarded tables = the probed lists" FAIL "triggers on $n05, probed $expected05"; fi
+echo "== app role: PHASE_05 objects of 0049-0050 and the PHASE_05 runtime (05.7)"
+# 0049 matrix v5.0 rows are migration-only; 0050 guard triggers are not removable by the app role
+expect_refused "app: grant the v5.0 schedule apply to management_viewer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'planning.schedule.apply', 'GLOBAL', '' FROM platform_role r WHERE r.code = 'management_viewer'" ck_role_permission_draft_only
+expect_denied "app: DISABLE repair-need lifecycle trigger (0050)" "$APP" "ALTER TABLE planning_repair_need DISABLE TRIGGER trg_planning_repair_need_c_lifecycle"
+expect_denied "app: DROP input-signal append-only trigger (0050)" "$APP" "DROP TRIGGER trg_planning_input_signal_append_only ON planning_input_signal"
+expect_denied "app: TRUNCATE planning input signals (0050)" "$APP" "TRUNCATE planning_input_signal"
+# the PHASE_05 runtime under least privilege: roster / calendar / machine, program, scenario + solver run
+# (CP-SAT outside a transaction, result in one short transaction), approval, apply (committed schedule),
+# planned absence, downtime, input consumer (signals + repair need), all as the app role on the throw-away DB
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from platform_core.devtools.phase05_engine import seed_phase05
+counts = seed_phase05(label='roles')
+assert counts['schedule_versions'] == 1 and counts['repair_needs'] >= 1 and counts['signals'] >= 1, counts
+" >/dev/null 2>"$OUT/app_phase05_runtime.err"
+); then record "app: PHASE_05 roster + solver run + approval + apply + absence + downtime + input consumer (05.7) as the app role" PASS; else record "app: PHASE_05 runtime as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase05_runtime.err" | tail -n1 | cut -c1-200)"; fi
+for cmd in "run_capacity_solves --status" "run_capacity_solves" "job_status --json"; do
+  # shellcheck disable=SC2086
+  if (cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py $cmd >/dev/null 2>&1); then
+    record "app: manage.py $cmd (05.7)" PASS
+  else
+    record "app: manage.py $cmd (05.7)" FAIL
   fi
 done
 

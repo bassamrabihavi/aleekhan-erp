@@ -67,7 +67,8 @@ echo "platform functions left: $("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_
 # too; every application function family is counted and a leftover fails the round trip
 # PHASE_03 / 03.2: engineering_*, supply_*, toolroom_* and phase03_* functions too
 # PHASE_04 / 04.2: phase04_* and material_* functions too
-for fam in platform identity commercial phase02 engineering supply toolroom phase03 phase04 material; do
+# PHASE_05 / 05.2: phase05_* functions too
+for fam in platform identity commercial phase02 engineering supply toolroom phase03 phase04 material phase05; do
   n="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'public' AND p.proname LIKE '${fam}\_%'" | tr -d '\r')"
   echo "${fam}_% functions left: $n"
   if [ "$n" != "0" ]; then echo "FAIL: ${fam}_% functions left after rollback: $n" >&2; exit 1; fi
@@ -102,6 +103,22 @@ rel_guard="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc WHERE proname =
 echo "after rollback to 0041: DEC-074 permissions $p04_perms, v4.0 roles $p04_roles, owner_admin matrix $owner_v4, 0043 release guard $rel_guard"
 if [ "$p04_perms" != "0" ] || [ "$p04_roles" != "0" ] || [ "$owner_v4" != "3.0" ] || [ "$rel_guard" != "0" ]; then
   echo "FAIL: rollback to 0041 left PHASE_04 / 04.3 objects" >&2; exit 1
+fi
+# PHASE_05 / 05.2: rollback to the PHASE_04 head (0045) leaves no PHASE_05 table / view / function / job type /
+# v5.0 permission or role, and owner_admin is back on matrix 4.0
+manage migrate --noinput >/dev/null
+manage migrate platform_core 0045 --noinput
+p05_tables="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename ~ '^(planning|resource|workforce|maintenance)_'" | tr -d '\r\n')"
+p05_funcs="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc WHERE proname LIKE 'phase05\\_%'" | tr -d '\r\n')"
+p05_view="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_views WHERE viewname = 'planning_demand_v'" | tr -d '\r\n')"
+p05_perms="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM platform_permission WHERE decision_id = 'DEC-084'" | tr -d '\r\n')"
+p05_roles="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM platform_role WHERE code IN ('planning_manager', 'maintenance_officer', 'line_supervisor')" | tr -d '\r\n')"
+p05_job="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM platform_job_definition WHERE job_type = 'capacity_solve'" | tr -d '\r\n')"
+owner_v5="$("$PSQL" -d "$DB" -Atc "SELECT matrix_version FROM platform_role WHERE code = 'owner_admin'" | tr -d '\r\n')"
+echo "after rollback to 0045: PHASE_05 tables $p05_tables, functions $p05_funcs, view $p05_view, DEC-084 permissions $p05_perms, v5.0 roles $p05_roles, solver job type $p05_job, owner_admin matrix $owner_v5"
+if [ "$p05_tables" != "0" ] || [ "$p05_funcs" != "0" ] || [ "$p05_view" != "0" ] || [ "$p05_perms" != "0" ] \
+  || [ "$p05_roles" != "0" ] || [ "$p05_job" != "0" ] || [ "$owner_v5" != "4.0" ]; then
+  echo "FAIL: rollback to 0045 left PHASE_05 objects" >&2; exit 1
 fi
 # PHASE_03 / 03.2: rollback to the last PHASE_02 migration (0029) leaves no PHASE_03 table / function / role
 manage migrate --noinput >/dev/null

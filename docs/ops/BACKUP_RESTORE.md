@@ -151,3 +151,27 @@ archiving above and is not demonstrated by one dump. Repeat on staging with prod
   docs/ops/JOB_MONITORING.md "Slow run swept as stale". A restored database may therefore show a STAGED import
   with a FAILED `RUN_STALE` job run and no map: run `bom_import_dry_run <id>` again (no data was lost).
 - 04.8 (REV-0461): the 0045 reverse is refused while any `bom_import_dry_run` job run exists (ROLLBACK.md 3d).
+
+## 10. PHASE_05 / 05.7 drill additions
+
+- The seed also writes a labelled PHASE_05 row set through the PHASE_05 engine
+  (`platform_core.devtools.phase05_engine.seed_phase05`; synthetic only, year 2030, no factory value): a released
+  order of two lines, an APPROVED package / BOM / OPC with PUBLISHED synthetic standards and the package released,
+  a line with an APPROVED calendar (maker != approver), a roster entry with a shift assignment and an APPROVED skill,
+  a machine, a MONTH program version with a forecast line, a COMMIT_CANDIDATE run solved by the worker entry
+  (`runs.execute_run`), approved by a second person and applied (COMMITTED version, TENTATIVE commitments), a
+  planned absence, a planned service downtime, and - after draining the outbox - the planning input signals and the
+  OPEN `ORDER_CHANGED` repair needs of a synthetic order change. `DRILL_SKIP_PHASE05=1` leaves the set out;
+  `DRILL_SKIP_PHASE05_SIGNALS=1` does not drain the outbox (0050 tables empty); `DRILL_SKIP_PHASE05_V50_ROLES=1`
+  assigns no role created by matrix v5.0 (the run is approved by `owner_admin`).
+- `ops/backup/drill_verify_phase05.py` (read-only, `[test_]aleekhan_drill_*` only, counts and booleans only) runs
+  before the dump and after the restore: one COMMITTED version from an approved, non-WHAT_IF run decided by another
+  person; no WHAT_IF output committed; no two committed allocations of one resource / slot overlap; committed rows
+  belong to their version; no FIRM commitment under a TECHNICAL_DEFAULT rule set; calendars and skills decided by
+  another person; no HR / contact / reason column in the roster tables; signals point to outbox events; OPEN repair
+  needs only on the COMMITTED version; matrix v5.0 = 29 permissions, apply held by `planning_officer` and
+  `planning_manager` only; the `capacity_solve` job type exists. Counts identical before / after
+  (`VERIFY_EXPECT_SIGNALS=0` when the seed did not drain the outbox).
+- Extra checks: migrations `0046`-`0050` recorded; `job_status` reads the `capacity_solve` block after the restore
+  (no queued run, no lost input, the open repair needs visible).
+- Rollback rehearsal of the PHASE_05 migrations: docs/ops/ROLLBACK.md section 3e.

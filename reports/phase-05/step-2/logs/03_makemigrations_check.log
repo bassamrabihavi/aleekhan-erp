@@ -1,0 +1,8 @@
+$ python manage.py makemigrations --check --dry-run
+~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/core/management/commands/makemigrations.py:161: RuntimeWarning: (no aleekhan_dev database on this machine; history consistency check skipped)
+  warnings.warn(
+No changes detected
+exit=0
+$ python manage.py check
+System check identified no issues (0 silenced).
+exit=0

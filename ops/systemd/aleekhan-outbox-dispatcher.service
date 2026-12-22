@@ -1,0 +1,21 @@
+# Outbox dispatcher pass (PHASE_03 / 03.6 command; unit template added in PHASE_05 / 05.6 because the planning
+# input consumer `planning.input_freshness` depends on it). TECHNICAL DEFAULT template: IT confirms on staging.
+# Each pass recovers expired leases, then delivers due events with exponential backoff + jitter; after the last
+# attempt an event is DEAD_LETTER + one compensation record per consumer that did not process it.
+[Unit]
+Description=Aleekhan outbox dispatcher pass (run_outbox_dispatcher)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=aleekhan
+Group=aleekhan
+EnvironmentFile=/etc/aleekhan/app.env
+WorkingDirectory=/opt/aleekhan/backend
+ExecStart=/opt/aleekhan/.venv/bin/python manage.py run_outbox_dispatcher --drain
+TimeoutStartSec=10min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes

@@ -1,0 +1,89 @@
+$ ALEEKHAN_TEST_DB_NAME=test_p052_a pytest test_phase05_migrations.py test_phase04_migrations.py test_phase03_migrations.py --reuse-db -v
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.1.1, pluggy-1.7.0 -- ~/aleekhan-erp/.venv/bin/python
+hypothesis profile 'aleekhan' -> database=None, deadline=None, max_examples=200, derandomize=True
+django: version: 5.2.20, settings: aleekhan.settings_test (from ini)
+rootdir: ~/aleekhan-erp/backend
+configfile: pyproject.toml
+plugins: hypothesis-6.170.4, platformdirs-4.15.1, django-4.14.0
+collecting ... collected 17 items
+
+platform_core/tests/test_phase05_migrations.py::test_0046_0049_reverse_to_0045_and_forward_restore_the_same_schema_and_catalogue PASSED [  5%]
+platform_core/tests/test_phase05_migrations.py::test_reverse_is_refused_while_phase05_rows_exist_and_the_database_stays_at_the_head PASSED [ 11%]
+platform_core/tests/test_phase05_migrations.py::test_0049_reverse_is_refused_while_a_user_holds_a_v50_role PASSED [ 17%]
+platform_core/tests/test_phase04_migrations.py::test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema PASSED [ 23%]
+platform_core/tests/test_phase04_migrations.py::test_reverse_is_refused_while_phase04_rows_exist_and_the_database_stays_at_the_head PASSED [ 29%]
+platform_core/tests/test_phase04_migrations.py::test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matrix PASSED [ 35%]
+platform_core/tests/test_phase04_migrations.py::test_0042_reverse_is_refused_while_a_user_holds_a_v40_role PASSED [ 41%]
+platform_core/tests/test_phase04_migrations.py::test_0044_reverse_to_0043_and_forward_restore_the_same_schema PASSED [ 47%]
+platform_core/tests/test_phase04_migrations.py::test_0044_backfills_the_pins_of_a_package_released_before_it_from_its_release_event PASSED [ 52%]
+platform_core/tests/test_phase04_migrations.py::test_0045_reverse_to_0044_and_forward_restore_the_same_schema_and_sources PASSED [ 58%]
+platform_core/tests/test_phase04_migrations.py::test_0045_reverse_is_refused_while_a_column_map_exists PASSED [ 64%]
+platform_core/tests/test_phase04_migrations.py::test_0045_reverse_is_refused_while_a_dry_run_job_run_exists PASSED [ 70%]
+platform_core/tests/test_phase03_migrations.py::test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix PASSED [ 76%]
+platform_core/tests/test_phase03_migrations.py::test_0034_widens_the_counter_kinds_and_reverses_cleanly PASSED [ 82%]
+platform_core/tests/test_phase03_migrations.py::test_0035_reissue_columns_guard_and_reverse PASSED [ 88%]
+platform_core/tests/test_phase03_migrations.py::test_0036_adds_exactly_four_read_grants_and_reverses_cleanly PASSED [ 94%]
+platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly FAILED [100%]
+
+=================================== FAILURES ===================================
+________ test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly ________
+
+    def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
+        """03.6 / DEC-073 (a) PROVISIONAL: attempt number + predecessor, the four-column input key, the attempt
+        guard and exactly one new grant (engineering_approver, no MFA / BA / SoD flag); reverse restores the
+        three-column key, drops the guard and the columns, removes the permission and puts the role back to
+        3.1."""
+        leaf = _leaf()
+        _drop_synthetic_new_kind_counters()
+        schema_before, matrix_before, grants_leaf = _snapshot(), _matrix(), _grants_with_cap()
+        cons = _run_constraints()
+        assert "attempt_no" in cons["uq_engineering_dxf_run_input"]
+        assert {"ck_engineering_dxf_run_attempt_range", "ck_engineering_dxf_run_attempt_chain"} <= set(cons)
+        assert "fk_engineering_dxf_extraction_run__retry_of_id" in cons
+        v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")  # 04.3, on top of 0038
+        assert _versions([V32.ROLE]) == {V32.ROLE: v40.MATRIX_VERSION}
+        v40_grants = {(role, a, "SCOPE", "") for a, roles in v40.GRANTS.items() for role in roles}
+        try:
+            _migrate((APP, "0037_phase03_integration"))
+            cons = _run_constraints()
+            assert "attempt_no" not in cons["uq_engineering_dxf_run_input"]
+            assert not {c for c in cons if "attempt" in c or "retry_of" in c}
+            cols = {
+                r[0]
+                for r in _rows(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_name = 'engineering_dxf_extraction_run'"
+                )
+            }
+            assert not cols & {"attempt_no", "retry_of_id"}
+            assert not _rows("SELECT 1 FROM pg_proc WHERE proname = 'engineering_dxf_run_attempt_guard'")
+            assert not _rows("SELECT 1 FROM platform_permission WHERE action = %s", [V32.ACTION])
+>           assert grants_leaf - _grants_with_cap() == {(V32.ROLE, V32.ACTION, "SCOPE", "")} | v40_grants
+E           AssertionError: assert {('commercial...PE', ''), ...} == {('engineerin...PE', ''), ...}
+E             
+E             Extra items in the left set:
+E             ('production_manager', 'resource.skill.approve', 'SCOPE', '')
+E             ('planning_manager', 'planning.estimate.approve', 'SCOPE', '')
+E             ('planning_manager', 'planning.fasttrack.request', 'SCOPE', '')
+E             ('line_supervisor', 'resource.absence.manage', 'SCOPE', '')
+E             ('maintenance_officer', 'maintenance.downtime.release', 'SCOPE', '')...
+E             
+E             ...Full output truncated (1224 lines hidden), use '-vv' to show
+
+platform_core/tests/test_phase03_migrations.py:318: AssertionError
+============================= slowest 10 durations =============================
+118.16s call     platform_core/tests/test_phase03_migrations.py::test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix
+83.20s call     platform_core/tests/test_phase03_migrations.py::test_0035_reissue_columns_guard_and_reverse
+81.69s call     platform_core/tests/test_phase03_migrations.py::test_0034_widens_the_counter_kinds_and_reverses_cleanly
+76.44s call     platform_core/tests/test_phase03_migrations.py::test_0036_adds_exactly_four_read_grants_and_reverses_cleanly
+70.85s call     platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly
+54.79s call     platform_core/tests/test_phase04_migrations.py::test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema
+45.34s call     platform_core/tests/test_phase04_migrations.py::test_reverse_is_refused_while_phase04_rows_exist_and_the_database_stays_at_the_head
+43.57s call     platform_core/tests/test_phase04_migrations.py::test_0044_backfills_the_pins_of_a_package_released_before_it_from_its_release_event
+39.55s call     platform_core/tests/test_phase04_migrations.py::test_0044_reverse_to_0043_and_forward_restore_the_same_schema
+39.22s call     platform_core/tests/test_phase04_migrations.py::test_0042_reverse_is_refused_while_a_user_holds_a_v40_role
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly
+=================== 1 failed, 16 passed in 878.56s (0:14:38) ===================
+exit=1

@@ -754,3 +754,125 @@ reason), `test_gate_a_release_shows_only_published_time_values`, `test_package_s
 INV-04-15 `test_production_sheet_only_for_a_released_package_hash_and_supersede`, `test_content_hash_is_canonical`;
 INV-04-16 DB side as above (the engine adds no cost / price / salary field). Every catalogued PHASE_04 event:
 `test_every_phase04_catalogued_event_has_a_service_test`.
+
+# PHASE_05 / 05.1 additions — Planning & finite capacity (logical model for 05.2, DRAFT)
+
+Status: DRAFT logical model (2026-12-19, `cloud-vm`). Nothing here is a migration. Physical DDL is decided in 05.2.
+Sources: `PHASE_05.md` (entity list), `DOMAIN_ENTITY_CATALOG.md` l.12, 15; catalogue `29_36…/DATA_MODEL.md` rows 2–4,
+`DESIGN_CONTRACT.json` P30–P32, `45_52…/DATA_MODEL.md` §51 (all DRAFT, no mockup signed off);
+`time_capacity_v1/03_CAPACITY_AND_SWU_FA.md`, `04_DOMAIN_MODEL_API_EVENTS_FA.md`, `06_SECURITY_PRIVACY_FA.md`,
+`ENGINE_CONTRACT.json` (PROPOSED); conflicts C-146 … C-200 (`docs/discovery/PHASE_05_DISCOVERY.md` §3); decisions in
+`PHASE_05_DECISION_INPUTS.md`. No private source was read; **no calendar value, shift time, headcount, line, machine or
+SWU value is seeded** — every such row is entered by its owner after the decisions.
+
+## 1. Conventions specific to PHASE_05 (in addition to the PHASE_00 … PHASE_04 conventions)
+- **Module ownership.** `planning_*` = Planning (programs, forecast, consumption, scenarios, runs, schedules,
+  commitments, FastTrack, estimates); `resource_*` = Production (lines, calendars; HR takes calendars / skills in
+  PHASE_10 — DEC-013); `workforce_*` = Production interim roster (N5-3; HR in PHASE_10); `maintenance_*` =
+  Maintenance (machines, downtime; N5-4). A module never writes another module's tables; cross-module effects go
+  through the outbox (e.g. `MachineUnavailable` → Planning marks "repair suggested").
+- **Time.** Instants `timestamptz` (UTC); intervals as `tstzrange` `[start, end)` with `CHECK (lower < upper)`;
+  calendar content in local wall time (`time`) + IANA zone (`Asia/Tehran`), materialised to UTC windows with tzdata
+  (C-160); program periods `date` pairs (Jalali labels in the UI, C-161).
+- **Minutes.** `numeric(14,4)` with the unit in the column name (`person_min`, `machine_min`, `available_minutes`);
+  person and machine minutes never in one column (TIME-02); NULL = unknown (no approved calendar / no published
+  standard), 0 = zero.
+- **Quantities.** Order quantities `numeric(18,6)` in the order unit (PIECE / PAIR, DEC-058); never summed across units.
+- **No SWU, cost, price or salary column** anywhere in PHASE_05 (C-151, `TC/06`); no HR field (contract, contact,
+  performance) on roster rows.
+- **Snapshots.** A solver run stores the hash of its full input (demand rows, OPC / standard ids, calendar revision
+  ids, roster / skills / machines / downtime / transfers, rule-set version) and the snapshot itself (jsonb, ≤ size cap);
+  a committed schedule references its run, never a live projection (TC05).
+- **Revisions.** Program versions and calendar revisions follow the PHASE_03/04 revision columns (`revision_no` /
+  `version_no`, `status`, `submitted_by`, `decided_by/at`, `change_reason`); decided rows immutable (trigger);
+  `decided_by <> created_by` (CHECK, DEC-032).
+- **Sensitivity.** Plans, scenarios, commitments S2; roster entries and skills S2; planned absences S3 (kind only);
+  machines / downtime S1.
+- **Every owned table**: `id uuid` PK, `created_at/by`, `updated_at/by`, `row_version`, audit + outbox in the same
+  transaction; every FK PROTECT with a leading index.
+
+## 2. Planning module — programs, forecast, demand
+| Entity (table) | Key fields | Keys and constraints | Prov. | Sens. | Blocked parts |
+|---|---|---|---|---|---|
+| Program (`planning_program`) | id, `kind` (SEASON / MONTH / WEEK / CAMPAIGN), `code` (`PG-<Jalali year>-<n>`), `title_fa`, `parent_program_id`, `period_start`, `period_end` | CHECK start ≤ end; child period inside the parent's (trigger); UNIQUE(code) | SYS | S2 | kinds / week definition **N5-7** |
+| ProgramVersion (`planning_program_version`) | revision columns + `program_id`, `version_no`, `based_on_version_id` | UNIQUE(program_id, version_no); one APPROVED per program (partial UNIQUE); immutable after decision | SYS | S2 | approval **N5-7** |
+| ForecastLine (`planning_forecast_line`) | id, `program_version_id`, `customer_id` (NULL = any customer), `product_id`, `style_id` (NULL = any style), `quantity` > 0, `uom_code` (PIECE / PAIR), `period_start/end`, `note` | CHECK quantity > 0; CHECK period inside the version's program period; frozen with the version | SYS | S2 | none |
+| ForecastConsumption (`planning_forecast_consumption`) | id, `program_version_id`, `forecast_line_id`, `order_line_id`, `serial_id`, `consumed_qty` > 0, `uom_code`, `rule_version`, `preview_hash`, `consumed_at` | UNIQUE(program_version_id, order_line_id) (an order line consumes once per version); CHECK Σ consumed per forecast line ≤ its quantity (trigger); unit equals the forecast line's | SYS | S2 | apply **N5-6** |
+| Demand (read model `planning_demand_v`) | order line (RELEASED_TO_PLAN), serial, product, style revision, quantity, unit, requested due date, package status, OPC revision, standard coverage, FastTrack flag | view over PHASE_02/03/04 tables, no writes (C-194) | — | S2 | none |
+
+## 3. Resources — lines, calendars, roster (Production interim)
+| Entity (table) | Key fields | Keys and constraints | Prov. | Sens. | Blocked parts |
+|---|---|---|---|---|---|
+| LineInstance (`resource_line`) | id, `code`, `title_fa`, `calendar_id`, `status`; link table `resource_line_product_type` (line, product class) | UNIQUE(code); no capacity column (C-154) | SYS | S1 | list from the factory (§6 B) |
+| Calendar (`resource_calendar`) | id, `code`, `title_fa`, `scope_kind` (FACTORY / LINE / CREW) | UNIQUE(code) | SYS | S1 | none |
+| CalendarRevision (`resource_calendar_revision`) | revision columns + `calendar_id`, `time_zone` (= `Asia/Tehran`), `valid_from`, `valid_to` | UNIQUE(calendar_id, revision_no); one APPROVED revision per calendar and date (EXCLUDE on `daterange(valid_from, valid_to)` WHERE APPROVED); immutable after decision | SYS | S1 | approval **DEC-013**, **DEC-034** |
+| Shift / break / week day / rotation / exception (`resource_calendar_shift`, `_break`, `_week_day`, `_rotation_day`, `_exception`) | shift: `shift_code`, `title_fa`, `start_local`, `end_local`, `crosses_midnight`; break: shift, `start_local`, `end_local`, `counts_as_work` (NULL = undecided ⇒ excluded); week day: ISO weekday → shift codes; rotation: crew, cycle day → shift code / off; exception: date, kind (HOLIDAY / CLOSURE / SHORT_DAY / EXTRA_DAY), shift codes, note | children of one revision, frozen with it (trigger); UNIQUE(revision, shift_code); breaks inside their shift; shifts of one day do not overlap (engine `CALENDAR_SHIFTS_OVERLAP`) | SYS | S1 | content **DEC-013** |
+| WorkforceMember (`workforce_member`) | id, `display_label` (may be a pseudonym), `user_id` (NULL; FK platform_user), `home_line_id`, `crew_code`, `status` | UNIQUE(user_id) WHERE NOT NULL; **no** HR / salary / contact columns (INV-05-14) | SYS | S2 | **N5-3** |
+| SkillValidity (`workforce_skill_validity`) | id, `member_id`, `resource_class_id` (PHASE_04 class kind SKILL), `skill_status` (TRAINED / LEARNER), `valid_from`, `valid_to`, `status` (PROPOSED / APPROVED / REJECTED / REVOKED / EXPIRED), `proposed_by`, `decided_by/at` | CHECK class kind = SKILL (trigger); decided_by <> proposed_by; one APPROVED per (member, class) and date (EXCLUDE) | SYS | S2 | **N5-3** |
+| PlannedAbsence (`workforce_planned_absence`) | id, `member_id`, `period` tstzrange, `kind` (PLANNED_LEAVE / TRAINING / OTHER), `status` (RECORDED / CANCELLED) | no reason text column (S3 minimisation); EXCLUDE overlapping RECORDED absences of one member | SYS | S3 | **N5-3** |
+| ShiftAssignment (`workforce_shift_assignment`) | id, `member_id`, `line_id`, `calendar_id`, `crew_code`, `valid_from`, `valid_to`, `status` | EXCLUDE overlapping ACTIVE assignments of one member (a person is on one line at a time; transfers are scenario objects) | SYS | S2 | none |
+
+## 4. Maintenance — machines and downtime (N5-4)
+| Entity (table) | Key fields | Keys and constraints | Prov. | Sens. | Blocked parts |
+|---|---|---|---|---|---|
+| Machine (`maintenance_machine`) | id, `code`, `title_fa`, `resource_class_id` (kind MACHINE_CLASS), `home_line_id`, `shared`, `slots_proposed`, `slots_approved`, `slots_approved_by/at`, `status` (IN_SERVICE / DOWN / RETIRED) | UNIQUE(code); CHECK slots ≥ 1; slots_approved_by <> the proposer; RETIRED refused while a committed allocation uses it in the future (`MACHINE_IN_COMMITTED_SCHEDULE`) | SYS | S1 | register **N5-4** |
+| Downtime (`maintenance_downtime`) | id, `machine_id`, `kind` (PLANNED_SERVICE / BREAKDOWN / CLEANING / RESERVED), `reason_text`, `reported_at`, `start_at`, `estimated_recovery_at` (NULL = open-ended), `actual_recovery_at`, `status` (OPEN / RELEASED / CANCELLED), `recorded_by` | CHECK start < recovery when set; outbox `MachineUnavailable` / `MachineReleasedToProduction` | SYS | S1 | none |
+
+## 5. Planning module — scenarios, runs, schedules, commitments
+| Entity (table) | Key fields | Keys and constraints | Prov. | Sens. | Blocked parts |
+|---|---|---|---|---|---|
+| CapacityScenario (`planning_capacity_scenario`) | id, `code`, `title_fa`, `kind` (WHAT_IF / WHAT_IF_UNVERIFIED / COMMIT_CANDIDATE / REPAIR), `status` (DRAFT / ARCHIVED), `horizon` tstzrange, `program_version_id`, demand scope (link table `planning_scenario_order_line`), `base_schedule_version_id`, repair trigger (kind, ref) | `kind` immutable after insert (trigger); CHECK horizon non-empty | SYS | S2 | none |
+| ResourceTransfer (`planning_resource_transfer` + `_member`, `_machine`) | id, `scenario_id`, `from_line_id`, `to_line_id`, `period` tstzrange, `reason`, `status` (PROPOSED / APPROVED / REJECTED / REMOVED), effects (donor / receiver / net jsonb), `computed_by_run_id`, `proposed_by`, `decided_by/at` | CHECK from ≠ to; members must be assigned to the donor line in the period (engine `TRANSFER_RESOURCE_NOT_ON_DONOR`); APPROVED ⇒ effects and run NOT NULL; decided_by <> proposed_by | SYS | S2 | approval **N5-8** |
+| PlanningEstimate (`planning_estimate`) | id, `scenario_id`, `opc_operation_id`, `style_revision_id`, four typed durations (as PHASE_04 `DurationSet`), `confidence`, `basis_text`, `status`, `proposed_by`, `decided_by` | scenario kind must be WHAT_IF_UNVERIFIED (trigger); never referenced by an engineering table | SYS | S2 | none |
+| ScenarioRun (`planning_scenario_run`) | id, `scenario_id`, `scenario_kind` (copied), `job_run_id` (PHASE_01), `state`, `solver_status`, `stop_reason`, `objective_value`, `best_bound`, `relative_gap`, `time_limit_seconds`, `input_hash`, `input_snapshot` jsonb, `rule_set_version`, `rule_set_status`, `approval_status`, `approved_by/at`, `applied_schedule_version_id`, `firm_commit_eligible`, `error_code` | one active (QUEUED / RUNNING / CANCEL_REQUESTED) run per scenario (partial UNIQUE); CHECK solver_status = OPTIMAL ⇒ stop_reason = COMPLETED (a time limit never yields OPTIMAL, TC14); approved_by <> scenario creator; applied only if kind ∈ {COMMIT_CANDIDATE, REPAIR} (CHECK) | SYS | S2 | apply **N5-2**, **DEC-013** |
+| ResourceAllocation (`planning_resource_allocation`) | id, `run_id`, `order_line_id`, `serial_id`, `opc_operation_id`, `resource_kind` (PERSON / MACHINE / TOOL / RACK), `resource_id`, `slot_no`, `line_id`, `period` tstzrange, `person_min`, `machine_min`, `time_source` (PUBLISHED_STANDARD / PLANNING_ESTIMATE), `fast_track` | per run: EXCLUDE (run_id, resource_kind, resource_id, slot_no WITH =, period WITH &&) — no overlap even in WHAT_IF output (Gate a); CHECK time_source = PLANNING_ESTIMATE ⇒ run kind WHAT_IF_UNVERIFIED | SYS | S2 | none |
+| ConstraintViolation (`planning_constraint_violation`) | id, `run_id`, `code`, `severity` (HARD / SOFT / WARNING), ref kind / id, `message_fa`, `owner_module` | append-only per run | SYS | S2 | none |
+| ScheduleVersion (`planning_schedule_version`) | id, `version_no`, `status` (COMMITTED / SUPERSEDED), `source_run_id`, solver status / gap (copied), `horizon`, `input_hash`, `unverified_constraints` (text[]), `approved_by`, `committed_by`, `committed_at` | one COMMITTED (partial UNIQUE); UNIQUE(source_run_id); immutable except COMMITTED → SUPERSEDED (trigger) | SYS | S2 | **N5-2** |
+| OperationInstance + committed allocation (`planning_operation_instance`, `planning_committed_allocation`) | instance: schedule version, order line, serial, OPC operation, quantity, standard id(s), `frozen`; allocation: as ResourceAllocation | committed allocations: EXCLUDE (resource_kind, resource_id, slot_no WITH =, period WITH &&) **across** the COMMITTED version (Gate a, PLAN-02); frozen instances copied unchanged into the next version (`FROZEN_OPERATION_MOVED`) | SYS | S2 | none |
+| Commitment (`planning_commitment`) | id, `serial_id`, `order_line_id`, `version_no`, `committed_date`, `requested_due_date` (copied), `firmness` (FIRM / TENTATIVE), `schedule_version_id`, `status`, `unverified_constraints` | UNIQUE(serial_id, version_no); one current per serial (partial UNIQUE); FIRM ⇒ schedule_version_id NOT NULL; never written by a WHAT_IF run (only by apply) | SYS | S2 | **N5-2** |
+| FastTrackRequest (`planning_fasttrack_request`) | id, `serial_id`, `order_line_id`, `reason`, `valid_until`, `status` (REQUESTED / APPROVED / REJECTED / WITHDRAWN / EXPIRED), `donor_impact_run_id`, `requested_by`, `decided_by/at` | one open (REQUESTED / APPROVED) request per serial (partial UNIQUE); APPROVED ⇒ impact run NOT NULL; decided_by <> requested_by | SYS | S2 | approval **DEC-014** |
+| Planning rule set (PHASE_01 parameters `planning.solver.*`, `planning.fasttrack.*`) | objective order, time limit, freeze horizon, FastTrack cap, ageing | typed parameter values, versioned, approved by `config_approver` (PHASE_01); no value seeded | SYS | S1 | **N5-5**, **DEC-014** |
+
+## 6. Invariants that 05.2 / 05.3 must prove with tests
+- INV-05-01 Total demand per bucket = firm + max(0, forecast − consumed); an order line consumes a forecast at most once
+  per program version; Σ consumed ≤ forecast (PLAN-01; QA 30: 10000 + 2000 → 10000).
+- INV-05-02 A scenario, a run or an approval never changes the committed schedule or a commitment; only
+  `applyScenarioRun` does, in one transaction (Gate b; QA 32).
+- INV-05-03 WHAT_IF and WHAT_IF_UNVERIFIED runs can never be applied (`SCENARIO_NOT_COMMITTABLE`); planning estimates
+  exist only in WHAT_IF_UNVERIFIED scenarios.
+- INV-05-04 At most one COMMITTED schedule version; a new one supersedes the previous in the same transaction; frozen
+  operations are carried over unchanged.
+- INV-05-05 No person, machine slot, tool copy or rack place holds two overlapping intervals in a run or in the
+  committed schedule — checked by the solver model, an independent checker and a DB EXCLUDE constraint (Gate a,
+  PLAN-02, TC08).
+- INV-05-06 A run that stopped on its time limit reports FEASIBLE or UNKNOWN with gap and stop reason, never OPTIMAL; a
+  cancelled run keeps no allocation as a plan (Gate d, TC14).
+- INV-05-07 A firm commitment exists only for operations with a PUBLISHED standard, a RELEASED package, an APPROVED
+  calendar covering every used window, APPROVED skills / slots and an APPROVED rule set (Gate e, TIME-01, N5-2);
+  otherwise the commitment is TENTATIVE.
+- INV-05-08 Available minutes are calendar-effective: shift windows minus breaks that do not count as work, minus
+  approved exceptions, downtime and planned absences; a person or machine is never counted twice in one window (TC12);
+  no approved calendar ⇒ NULL, never 0.
+- INV-05-09 A transfer is approved only with donor, receiver and net effect from a finished run of the same scenario;
+  the donor's capacity decreases by exactly what the receiver gains for the moved resources (Gate c, PLAN-03, TC09).
+- INV-05-10 An operation requiring a skill class is never assigned to a person without an APPROVED, unexpired validity
+  for that class (TC10); a LEARNER is not a TRAINED substitute.
+- INV-05-11 A machine in downtime (OPEN, inside its interval) has zero capacity; open-ended downtime blocks to the end
+  of the horizon (TC11).
+- INV-05-12 Output quantities are never summed across units (piece / pair) or families; load is in minutes only.
+- INV-05-13 Approver ≠ maker on every approval (programs, calendars, skills, slots, runs, transfers, estimates,
+  FastTrack) (DEC-032; `TC/06` "two roles or four-eyes").
+- INV-05-14 No PHASE_05 table or response carries SWU, cost, price, salary or HR fields; planned absences store no
+  reason text.
+- INV-05-15 Every run stores its input hash and snapshot; apply refuses a run whose inputs changed since it was queued
+  (`INPUT_SNAPSHOT_STALE`); a committed schedule is reproducible from its snapshot (TC05).
+- INV-05-16 Starting a run is idempotent (same key ⇒ same run); one active run per scenario; the job is visible on page
+  36 and cancellable; a crashed worker leaves the run FAILED `RUN_STALE`, never RUNNING forever.
+- INV-05-17 An approved FastTrack never moves a frozen operation and never delays a non-FastTrack serial beyond the
+  approved bound of the rule set (PLAN-04; QA 31); without approved values FastTrack acts only in WHAT_IF runs.
+- INV-05-18 A serial without a RELEASED package is never scheduled (`OPC_NOT_RELEASED`); an operation is scheduled only
+  after all its FINISH_START predecessors (PHASE_04 DAG).
+- INV-05-19 An operation needing a tool starts only when a usable copy exists, or at the supplier promise date with
+  `TOOL_PROMISE` in `unverified_constraints` (C-167).
+- INV-05-20 Every commitment lists the constraints not verified by PHASE_05 (MATERIAL, QUALITY_HOLD, WIP_PROGRESS,
+  TOOL_PROMISE); the UI never presents such a date as fully checked (C-164, C-165).

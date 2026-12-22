@@ -1,0 +1,65 @@
+{
+  "phase": "PHASE_05",
+  "step": "05.6",
+  "status": "COMPLETE",
+  "commit_sha": "43a6b4f",
+  "scope": [
+    "planning input consumer (PHASE_02/03/04 events) -> planning staging signals + repair-need conflict queue, never changes a committed schedule or another module",
+    "idempotency, retries/backoff, dead letter + compensation, carry-over on a new committed version",
+    "input freshness read model + repair-need API (contract 0.15.0-draft)",
+    "capacity solver worker scheduling (ops script, systemd templates, job_status block)",
+    "REV-0537, REV-0539, REV-0551, REV-0552, REV-0554"
+  ],
+  "changes": [
+    "backend/platform_core/planning/{integration,integration_models}.py (new), planning/apply.py, planning/programs.py",
+    "backend/platform_core/api/phase05/integration_views.py (new), urls.py, bodies.py, program_views.py, serializers.py, api/views.py",
+    "backend/platform_core/engine/events.py, integration/dispatcher.py, ops/monitoring.py, management/commands/job_status.py, models.py",
+    "backend/platform_core/workforce/roster.py, maintenance/register.py (REV-0537)",
+    "backend/platform_core/tests: test_phase05_integration.py, test_phase05_line_scope_races.py (new); phase05 migrations/schema/services, api phase05 flows/contract, phase03/04 contract + migrations, phase03 integration jobs, phase05_world.py, golden event catalogue",
+    "ops/jobs/run_capacity_solves.sh, ops/systemd/aleekhan-{capacity-solves,outbox-dispatcher}.{service,timer} (new)",
+    "frontend/src/pages/phase05Gantt.ts (new), phase05Shared.tsx, phase05.test.tsx, api/phase05.ts, e2e/phase05-helpers.ts, e2e/phase05-seed.ts",
+    "docs/api/openapi-draft.yaml, docs/api/API_RUNTIME.md, docs/integration/{README,EVENT_CATALOGUE}.md, docs/ops/JOB_MONITORING.md, ruff.toml"
+  ],
+  "migrations": [
+    "0050_phase05_integration (planning_input_signal, planning_repair_need; reversible, reverse refused while rows exist)"
+  ],
+  "decisions": [
+    "C-167 tool availability not a solver constraint: tool events mark freshness only",
+    "DEC-089 consumption reversal undecided: stale consumption flagged, never reversed",
+    "repair needs are never auto-repaired (PHASE_05.md 05.6 compensation)",
+    "systemd timers TECHNICAL DEFAULT (every minute), IT confirms on staging"
+  ],
+  "test_evidence": [
+    {"command": "ruff check . && ruff format --check .", "outcome": "PASS", "log_path": "reports/phase-05/step-6/logs/ruff.log"},
+    {"command": "cd backend && mypy . (444 files)", "outcome": "PASS", "log_path": "reports/phase-05/step-6/logs/mypy.log"},
+    {"command": "ALEEKHAN_ENV=test manage.py makemigrations --check --dry-run", "outcome": "PASS", "log_path": "reports/phase-05/step-6/logs/makemigrations_check.log"},
+    {"command": "python -m openapi_spec_validator docs/api/openapi-draft.yaml", "outcome": "PASS", "log_path": "reports/phase-05/step-6/logs/openapi_validate.log"},
+    {"command": "PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_s56_full pytest --create-db <phase05 + api phase05 + api phase03/04 contract + api contract + integration_* + phase03 integration jobs + phase04 integration + phase03/04 migrations + phase03/04 schema + ops monitoring + step7 ops>: 1137 passed, 2 failed (stale constants, fixed)", "outcome": "FAIL_THEN_FIXED", "log_path": "reports/phase-05/step-6/logs/pytest_backend_related.log"},
+    {"command": "same env, --reuse-db: REV-0524 catalogue test + test_phase03_migrations.py: 6 passed", "outcome": "PASS", "log_path": "reports/phase-05/step-6/logs/pytest_rerun_fixed.log"},
+    {"command": "same env, --reuse-db: api phase02/03/04 flows + phase03 engine services + perf phase03: 89 passed, 5 deselected", "outcome": "PASS", "log_path": "reports/phase-05/step-6/logs/pytest_dispatch_consumers_other_phases.log"},
+    {"command": "npm run lint", "outcome": "PASS", "log_path": "reports/phase-05/step-6/logs/lint.log"},
+    {"command": "npm run typecheck", "outcome": "PASS", "log_path": "reports/phase-05/step-6/logs/typecheck.log"},
+    {"command": "npm test (vitest): 14 files, 175 passed", "outcome": "PASS", "log_path": "reports/phase-05/step-6/logs/vitest.log"},
+    {"command": "PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PATH=/opt/node24/bin:$PATH PLAYWRIGHT_BROWSERS_PATH=/tmp/pwb E2E_DB=aleekhan_e2e_p56run E2E_STEP=phase-05/step-6 npm run e2e: 56 passed + backend-down 1 passed", "outcome": "PASS", "log_path": "reports/phase-05/step-6/logs/e2e.log"},
+    {"command": "PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PATH=/opt/node24/bin:$PATH PLAYWRIGHT_BROWSERS_PATH=/tmp/pwb E2E_DB=aleekhan_e2e_p56fid FIDELITY_ENFORCE=1 FIDELITY_OUT=../reports/phase-05/step-6/fidelity npm run fidelity: 23 pages x 4 widths >= 95", "outcome": "PASS", "log_path": "reports/phase-05/step-6/logs/fidelity.log"}
+  ],
+  "security_evidence": [
+    "consumer writes only planning tables; other modules read-only (tested: committed schedule rows unchanged)",
+    "repair-need resolve: planning.scenario.manage + reason + If-Match + Idempotency-Key; 403 for roles without it",
+    "freshness per run needs planning.scenario.read (403 without)",
+    "REV-0537 line scope re-checked on the locked row (race tests: 404 after a concurrent move)",
+    "DB guards: append-only signals, no-delete / lifecycle / immutable triggers on repair needs"
+  ],
+  "risks": [
+    "no UI for freshness / repair needs yet",
+    "package-supersede different-route branch covered via monkeypatch only",
+    "systemd units are templates; Celery (ADR D4) not wired"
+  ],
+  "evidence_paths": [
+    "reports/phase-05/step-6/logs/",
+    "reports/phase-05/step-6/screenshots/",
+    "reports/phase-05/step-6/fidelity/"
+  ],
+  "review_request": "PASS",
+  "rollback": "migrate platform_core 0049_dec084_matrix_v50 (refused while rows exist), revert the 05.6 commit"
+}

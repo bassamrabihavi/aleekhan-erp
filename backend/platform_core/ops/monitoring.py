@@ -409,6 +409,94 @@ def bom_dry_run_verdict(h: BomDryRunHealth) -> list[str]:
     return reasons
 
 
+# ------------------------------------------------------------------------------- capacity solver jobs (05.6)
+# TECHNICAL DEFAULT (05.6): a QUEUED solver run waiting longer than this = the ``run_capacity_solves`` timer
+# is not running / not keeping up (same window as the DXF queue). The lease is the worker's RUNNING lease
+# (``planning.runs.WORKER_POLICY.lease``). Ops confirm on staging.
+CAPACITY_QUEUE_BACKLOG_WARN: Final = timedelta(minutes=15)
+
+
+@dataclass(frozen=True)
+class CapacitySolveHealth:
+    queued: int
+    running: int
+    stale_running: int
+    failed_24h: dict[str, int]
+    oldest_queued_age_seconds: int | None
+    last_succeeded_at: datetime | None
+    lease_seconds: int
+    backlog_warn_seconds: int
+    # planning input consumer (05.6): inputs lost to a dead letter and not replayed; open repair needs
+    planning_inputs_lost: int
+    open_repair_needs: int
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "queued": self.queued,
+            "running": self.running,
+            "stale_running": self.stale_running,
+            "failed_24h": dict(sorted(self.failed_24h.items())),
+            "oldest_queued_age_seconds": self.oldest_queued_age_seconds,
+            "last_succeeded_at": _ts(self.last_succeeded_at),
+            "lease_seconds": self.lease_seconds,
+            "backlog_warn_seconds": self.backlog_warn_seconds,
+            "planning_inputs_lost": self.planning_inputs_lost,
+            "open_repair_needs": self.open_repair_needs,
+        }
+
+
+def capacity_solve_health(*, using: str = "default", now: datetime | None = None) -> CapacitySolveHealth:
+    """Counts, ages and machine error codes only (plain SELECTs; no scenario code, title or person)."""
+    from platform_core.planning.integration import _lost_inputs
+    from platform_core.planning.integration_models import PlanningRepairNeed, RepairNeedStatus
+    from platform_core.planning.models import RunState, ScenarioRun
+    from platform_core.planning.runs import WORKER_POLICY
+
+    now = now if now is not None else db_now(using)
+    runs = ScenarioRun.objects.using(using)
+    queued = runs.filter(state=RunState.QUEUED).aggregate(n=Count("id"), oldest=Min("queued_at"))
+    active = (RunState.RUNNING, RunState.CANCEL_REQUESTED)
+    failed: dict[str, int] = {}
+    rows = (
+        runs.filter(state=RunState.FAILED, finished_at__gte=now - timedelta(hours=24))
+        .values("error_code")
+        .annotate(n=Count("id"))
+    )
+    for row in rows:
+        failed[row["error_code"] or "UNKNOWN"] = row["n"]
+    return CapacitySolveHealth(
+        queued=queued["n"],
+        running=runs.filter(state__in=active).count(),
+        stale_running=runs.filter(state__in=active, started_at__lt=now - WORKER_POLICY.lease).count(),
+        failed_24h=failed,
+        oldest_queued_age_seconds=_age(now, queued["oldest"]),
+        last_succeeded_at=runs.filter(state=RunState.SUCCEEDED).aggregate(t=Max("finished_at"))["t"],
+        lease_seconds=int(WORKER_POLICY.lease.total_seconds()),
+        backlog_warn_seconds=int(CAPACITY_QUEUE_BACKLOG_WARN.total_seconds()),
+        planning_inputs_lost=_lost_inputs(using),  # REV-0561: same database as the other counts
+        open_repair_needs=PlanningRepairNeed.objects.using(using)
+        .filter(status=RepairNeedStatus.OPEN)
+        .count(),
+    )
+
+
+def capacity_solve_verdict(h: CapacitySolveHealth) -> list[str]:
+    """Reasons ``CAPACITY_SOLVE_STALE`` (a run RUNNING longer than the worker lease: the worker died; the
+    next pass fails it ``RUN_STALE``), ``CAPACITY_SOLVE_BACKLOG`` (the oldest QUEUED run waits longer than
+    :data:`CAPACITY_QUEUE_BACKLOG_WARN`: the timer is not running) and ``PLANNING_INPUT_LOST`` (an upstream
+    input of planning was dead-lettered and neither replayed nor discarded by the owner: freshness is
+    INPUT_UNKNOWN; REV-0560); all ``warn``. Open
+    repair needs are a planner's queue (page 31), not an ops alarm: counted only."""
+    reasons: list[str] = []
+    if h.stale_running:
+        reasons.append("CAPACITY_SOLVE_STALE")
+    if h.oldest_queued_age_seconds is not None and h.oldest_queued_age_seconds > h.backlog_warn_seconds:
+        reasons.append("CAPACITY_SOLVE_BACKLOG")
+    if h.planning_inputs_lost:
+        reasons.append("PLANNING_INPUT_LOST")
+    return reasons
+
+
 # ------------------------------------------------------------------------------- housekeeping jobs (01.7)
 # TECHNICAL DEFAULT (01.7): a housekeeping job type without a SUCCEEDED run in this window is "overdue". The
 # intended schedule is daily (docs/ops/JOB_MONITORING.md); 26 h leaves 2 h slack. Ops confirm on staging.

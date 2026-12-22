@@ -1,0 +1,3 @@
+# command: openapi validation (tools/ci_local.sh contract stage)
+OpenAPI valid 3.1.0 0.14.0-draft 393 paths 485 operations
+# exit code: 0

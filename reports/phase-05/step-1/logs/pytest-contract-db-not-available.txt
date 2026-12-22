@@ -1,0 +1,9 @@
+# pytest platform_core/tests/test_api_contract.py on cloud-vm 2026-12-19: PostgreSQL 16 running but no test-DB credentials in this session (PGUSER/PGPASSWORD not set; error: fe_sendauth: no password supplied). The 2 DB-backed health tests ERROR; 16 static tests pass. Tail of the run:
+../.venv/lib/python3.12/site-packages/psycopg/connection.py:126: OperationalError
+=============================== warnings summary ===============================
+platform_core/tests/test_api_contract.py::test_contract_health_live
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+ERROR platform_core/tests/test_api_contract.py::test_contract_health_live - d...
+ERROR platform_core/tests/test_api_contract.py::test_contract_health_ready_200_and_503
+16 passed, 1 warning, 2 errors in 9.79s

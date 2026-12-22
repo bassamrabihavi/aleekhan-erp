@@ -1,0 +1,13 @@
+# Every minute (TECHNICAL DEFAULT; a QUEUED run older than 15 min = CAPACITY_SOLVE_BACKLOG in job_status).
+[Unit]
+Description=Aleekhan capacity solver worker timer
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=1min
+AccuracySec=10s
+Persistent=true
+Unit=aleekhan-capacity-solves.service
+
+[Install]
+WantedBy=timers.target

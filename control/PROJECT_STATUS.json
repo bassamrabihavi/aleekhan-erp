@@ -533,91 +533,91 @@
         "PHASE_04"
       ],
       "est_weeks": 4,
-      "state": "NOT_STARTED",
-      "started_at": null,
-      "gate_pending_at": null,
-      "accepted_at": null,
-      "accepted_by": null,
+      "state": "ACCEPTED",
+      "started_at": "2026-12-19T10:52:50+00:00",
+      "gate_pending_at": "2026-12-21T23:10:35+00:00",
+      "accepted_at": "2026-12-22T05:43:54+00:00",
+      "accepted_by": "Bassam (employer)",
       "steps": {
         "05.1": {
           "name": "Discovery & Contract",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
-          "review": null,
+          "state": "PASS",
+          "commit": "00e560a",
+          "report": "reports/phase-05/step-1/REPORT.md",
+          "review": "reports/phase-05/step-1/REVIEW.md",
           "rework_cycles": 0,
-          "started_at": null,
-          "done_at": null
+          "started_at": "2026-12-19T10:53:11+00:00",
+          "done_at": "2026-12-19T11:38:22+00:00"
         },
         "05.2": {
           "name": "Database",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
-          "review": null,
-          "rework_cycles": 0,
-          "started_at": null,
-          "done_at": null
+          "state": "PASS",
+          "commit": "91c13f1",
+          "report": "reports/phase-05/step-2/REPORT.md",
+          "review": "reports/phase-05/step-2/REVIEW.md",
+          "rework_cycles": 1,
+          "started_at": "2026-12-19T13:42:47+00:00",
+          "done_at": "2026-12-19T15:55:18+00:00"
         },
         "05.3": {
           "name": "Domain Engine",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
-          "review": null,
-          "rework_cycles": 0,
-          "started_at": null,
-          "done_at": null
+          "state": "PASS",
+          "commit": "64c71cc",
+          "report": "reports/phase-05/step-3/REPORT.md",
+          "review": "reports/phase-05/step-3/REVIEW.md",
+          "rework_cycles": 1,
+          "started_at": "2026-12-19T15:55:18+00:00",
+          "done_at": "2026-12-19T17:07:17+00:00"
         },
         "05.4": {
           "name": "Backend/API",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
-          "review": null,
+          "state": "PASS",
+          "commit": "0a0b87a",
+          "report": "reports/phase-05/step-4/REPORT.md",
+          "review": "reports/phase-05/step-4/REVIEW.md",
           "rework_cycles": 0,
-          "started_at": null,
-          "done_at": null
+          "started_at": "2026-12-19T17:07:17+00:00",
+          "done_at": "2026-12-19T18:29:37+00:00"
         },
         "05.5": {
           "name": "UI",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
-          "review": null,
+          "state": "PASS",
+          "commit": "816ff6e",
+          "report": "reports/phase-05/step-5/REPORT.md",
+          "review": "reports/phase-05/step-5/REVIEW.md",
           "rework_cycles": 0,
-          "started_at": null,
-          "done_at": null
+          "started_at": "2026-12-19T18:29:37+00:00",
+          "done_at": "2026-12-21T15:53:57+00:00"
         },
         "05.6": {
           "name": "Integration",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
-          "review": null,
+          "state": "PASS",
+          "commit": "43a6b4f",
+          "report": "reports/phase-05/step-6/REPORT.md",
+          "review": "reports/phase-05/step-6/REVIEW.md",
           "rework_cycles": 0,
-          "started_at": null,
-          "done_at": null
+          "started_at": "2026-12-21T15:53:57+00:00",
+          "done_at": "2026-12-21T18:01:57+00:00"
         },
         "05.7": {
           "name": "Security & Ops",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
-          "review": null,
+          "state": "PASS",
+          "commit": "62fdf31",
+          "report": "reports/phase-05/step-7/REPORT.md",
+          "review": "reports/phase-05/step-7/REVIEW.md",
           "rework_cycles": 0,
-          "started_at": null,
-          "done_at": null
+          "started_at": "2026-12-21T18:01:57+00:00",
+          "done_at": "2026-12-21T19:53:36+00:00"
         },
         "05.8": {
           "name": "Report & Review",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
-          "review": null,
+          "state": "PASS",
+          "commit": "d8d11e2",
+          "report": "reports/phase-05/step-8/REPORT.md",
+          "review": "reports/phase-05/step-8/REVIEW.md",
           "rework_cycles": 0,
-          "started_at": null,
-          "done_at": null
+          "started_at": "2026-12-21T19:53:36+00:00",
+          "done_at": "2026-12-21T23:10:35+00:00"
         }
       }
     },
@@ -1721,13 +1721,13 @@
       "gate": "Phase-5",
       "domain": "Capacity",
       "issue": "تعریف رسمی SWU (پیشنهادی ۶۰ نفر-دقیقه استاندارد) و سیاست بازکاری",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "مدیریت تولید + برنامه‌ریزی",
       "phase": "PHASE_05",
       "source": "time capacity spec proposed",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (b)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-22T05:43:53+00:00"
     },
     {
       "id": "DEC-013",
@@ -1735,13 +1735,13 @@
       "gate": "Phase-5",
       "domain": "Capacity",
       "issue": "تقویم و ساعات دقیق شیفت، استراحت، مهارت، تعطیلی/خرابی",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "منابع انسانی + تولید",
       "phase": "PHASE_05",
       "source": "factory time data not supplied",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-22T05:43:54+00:00"
     },
     {
       "id": "DEC-014",
@@ -1749,13 +1749,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "قانون FastTrack priority و جلوگیری از starvation",
-      "status": "PROPOSED",
+      "status": "PROVISIONAL",
       "owner": "برنامه‌ریزی",
       "phase": "PHASE_05",
       "source": "planning architecture",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     },
     {
       "id": "DEC-015",
@@ -2029,13 +2029,13 @@
       "gate": "Phase-5",
       "domain": "Shifts",
       "issue": "دو شیفت چرخشی قابل نگاشت به ۱۰/۱۲ نفر؛ وضعیت واقعی و زمان شیفت",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "تولید + HR",
       "phase": "PHASE_05",
       "source": "factory staffing context not time table",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     },
     {
       "id": "DEC-035",
@@ -2722,6 +2722,146 @@
       "resolution": "Card 2026-12-17 19:41 UTC: per step only related tests + independent review; one full ci_local run on one commit before the Gate packet.",
       "decided_by": "Bassam (employer)",
       "decided_at": "2026-12-17T20:53:44+00:00"
+    },
+    {
+      "id": "DEC-084",
+      "priority": "P0",
+      "gate": "Phase-5",
+      "domain": "Security",
+      "issue": "ماتریس مجوز فاز ۵ نسخه 5.0 (نقش‌های planning_manager، maintenance_officer، line_supervisor) — N5-1",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-22T05:43:54+00:00"
+    },
+    {
+      "id": "DEC-085",
+      "priority": "P0",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "قانون تعهد قطعی: فقط اجرای تأییدشده COMMIT_CANDIDATE/REPAIR با وضعیت OPTIMAL یا FEASIBLE و بدون داده نامصوب — N5-2",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-22T05:43:54+00:00"
+    },
+    {
+      "id": "DEC-086",
+      "priority": "P0",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "فهرست نفرات برنامه‌ریزی (roster) پیش از ماژول منابع انسانی با حداقل داده شخصی — N5-3",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-22T05:43:54+00:00"
+    },
+    {
+      "id": "DEC-087",
+      "priority": "P1",
+      "gate": "Phase-5",
+      "domain": "Maintenance",
+      "issue": "ثبت ماشین‌ها و توقف/خرابی توسط مسئول نت (بخش فاز ۵ صفحه ۵۱) — N5-4",
+      "status": "PROVISIONAL",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
+    },
+    {
+      "id": "DEC-088",
+      "priority": "P1",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "قواعد حل‌کننده: هدف ترتیبی، حد زمان، افق انجماد با پارامترهای مصوب مالک — N5-5",
+      "status": "PROVISIONAL",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
+    },
+    {
+      "id": "DEC-089",
+      "priority": "P0",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "مصرف پیش‌بینی توسط سفارش: همان نسخه برنامه، همان دوره، همان محصول — N5-6",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-22T05:43:54+00:00"
+    },
+    {
+      "id": "DEC-090",
+      "priority": "P1",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "دوره‌های برنامه (فصل/ماه/هفته با تاریخ شروع و پایان صریح) و تأیید برنامه — N5-7",
+      "status": "PROVISIONAL",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
+    },
+    {
+      "id": "DEC-091",
+      "priority": "P1",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "تأیید انتقال منابع بین خطوط توسط مدیر برنامه‌ریزی (غیر از پیشنهاددهنده، با MFA) — N5-8",
+      "status": "PROVISIONAL",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
+    },
+    {
+      "id": "DEC-092",
+      "priority": "P2",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "تقسیم سریال بین خطوط موازی در فاز ۵ نیست (فاز ۷) — N5-9",
+      "status": "PROVISIONAL",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
+    },
+    {
+      "id": "DEC-093",
+      "priority": "P1",
+      "gate": "Phase-5",
+      "domain": "Planning",
+      "issue": "لغو سفارش/خط آزادشده تا فاز ۷ مسدود می‌ماند — N5-10",
+      "status": "PROVISIONAL",
+      "owner": "کارفرما",
+      "phase": "PHASE_05",
+      "source": "05.1 2026-12-19",
+      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
+      "decided_by": "PROVISIONAL (DEC-068 default)",
+      "decided_at": "2026-12-19T13:42:44+00:00"
     }
   ],
   "ready_for_test": [
@@ -2767,6 +2907,15 @@
       "what": "صفحه‌های فاز ۴: مواد، BOM، مسیر عملیات، مطالعه زمان، آزادسازی بسته و برگه تولید",
       "how": "روی Aio-Prog: git pull، سپس طبق reports/phase-04/UAT_HOWTO_FA.md (ساخت کاربران ساختگی، مراحل هر صفحه، کارهایی که باید رد شوند، آزمون طلایی Gate (b))",
       "since": "2026-12-18T02:36:51+00:00",
+      "result": null,
+      "note": null
+    },
+    {
+      "id": "T-006",
+      "phase": "PHASE_05",
+      "what": "UAT فاز ۵: برنامه‌ریزی ظرفیت، سناریو، گانت، ماشین‌ها و تقویم (داده ساختگی)",
+      "how": "راهنما: reports/phase-05/UAT_HOWTO_FA.md — محیط آزمایشی روی Aio-Prog، نشانی http://127.0.0.1:5173/ ، کاربر uat.owner (رمز یک‌بارمصرف جدا داده می‌شود)؛ مراحل بخش ۲ راهنما",
+      "since": "2026-12-21T23:10:42+00:00",
       "result": null,
       "note": null
     }
@@ -5169,7 +5318,522 @@
       "verdict": "ACCEPTED",
       "by": "Bassam (employer)",
       "note": "Employer accepted PHASE_04 Gate in chat 2026-12-18 09:46 UTC. Fidelity exceptions (UIP-005, UIP-008..013) NOT accepted: employer requires every page >= 95% (follow-up work). DEC-081/082 remain PROVISIONAL. Follow-ups on Aio-Prog: Gate (b) golden BOM/DXF, REV-0361, T-005 UAT."
+    },
+    {
+      "at": "2026-12-19T10:52:50+00:00",
+      "kind": "phase_started",
+      "phase": "PHASE_05",
+      "by": "PROVISIONAL (DEC-068 default) — card unanswered >2h, recommended start"
+    },
+    {
+      "at": "2026-12-19T10:53:11+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.1",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-19T11:29:27+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.1",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "00e560a"
+    },
+    {
+      "at": "2026-12-19T11:38:22+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.1",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-19T11:38:43+00:00",
+      "kind": "decision_added",
+      "id": "DEC-084",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:43+00:00",
+      "kind": "decision_added",
+      "id": "DEC-085",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-086",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-087",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-088",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-089",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-090",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-091",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-092",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T11:38:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-093",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-19T13:42:43+00:00",
+      "kind": "decision",
+      "id": "DEC-084",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-085",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-086",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-087",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-088",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-089",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-090",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-091",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-092",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-093",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-013",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-014",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-034",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:44+00:00",
+      "kind": "decision",
+      "id": "DEC-012",
+      "status": "PROVISIONAL",
+      "by": "PROVISIONAL (DEC-068 default)",
+      "note": "option (b) (SWU not fixed to a value; 60 person-minutes stays a proposal until the production manager confirms). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-19T13:42:47+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.2",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-19T15:13:59+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.2",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "8b3beb5"
+    },
+    {
+      "at": "2026-12-19T15:25:50+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.2",
+      "state": "REWORK",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-19T15:25:50+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.2",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-19T15:49:05+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.2",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "91c13f1"
+    },
+    {
+      "at": "2026-12-19T15:55:18+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.2",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-19T15:55:18+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.3",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-19T16:46:35+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.3",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "2bee979"
+    },
+    {
+      "at": "2026-12-19T16:55:11+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.3",
+      "state": "REWORK",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-19T16:55:11+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.3",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-19T17:03:24+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.3",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "64c71cc"
+    },
+    {
+      "at": "2026-12-19T17:07:17+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.3",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-19T17:07:17+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.4",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-19T18:19:48+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.4",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "0a0b87a"
+    },
+    {
+      "at": "2026-12-19T18:29:37+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.4",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-19T18:29:37+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.5",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-21T15:24:26+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.5",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "816ff6e"
+    },
+    {
+      "at": "2026-12-21T15:53:57+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.5",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-21T15:53:57+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.6",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-21T17:27:15+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.6",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "43a6b4f"
+    },
+    {
+      "at": "2026-12-21T18:01:57+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.6",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-21T18:01:57+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.7",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-21T19:39:39+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.7",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "62fdf31"
+    },
+    {
+      "at": "2026-12-21T19:53:36+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.7",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-21T19:53:36+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.8",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-21T23:07:30+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.8",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "d8d11e2"
+    },
+    {
+      "at": "2026-12-21T23:10:35+00:00",
+      "kind": "gate_pending",
+      "phase": "PHASE_05"
+    },
+    {
+      "at": "2026-12-21T23:10:35+00:00",
+      "kind": "step",
+      "phase": "PHASE_05",
+      "step": "05.8",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-21T23:10:42+00:00",
+      "kind": "test_ready",
+      "id": "T-006",
+      "phase": "PHASE_05"
+    },
+    {
+      "at": "2026-12-22T05:43:53+00:00",
+      "kind": "decision",
+      "id": "DEC-012",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (b)"
+    },
+    {
+      "at": "2026-12-22T05:43:54+00:00",
+      "kind": "decision",
+      "id": "DEC-013",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)"
+    },
+    {
+      "at": "2026-12-22T05:43:54+00:00",
+      "kind": "decision",
+      "id": "DEC-084",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)"
+    },
+    {
+      "at": "2026-12-22T05:43:54+00:00",
+      "kind": "decision",
+      "id": "DEC-085",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)"
+    },
+    {
+      "at": "2026-12-22T05:43:54+00:00",
+      "kind": "decision",
+      "id": "DEC-086",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)"
+    },
+    {
+      "at": "2026-12-22T05:43:54+00:00",
+      "kind": "decision",
+      "id": "DEC-089",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)"
+    },
+    {
+      "at": "2026-12-22T05:43:54+00:00",
+      "kind": "gate",
+      "phase": "PHASE_05",
+      "verdict": "ACCEPTED",
+      "by": "Bassam (employer)",
+      "note": "chat 2026-12-22 05:05 UTC «پذیرفته است انجام بده»; P0 decisions confirmed by card 05:43 UTC"
     }
   ],
-  "updated_at": "2026-12-18T09:47:19+00:00"
+  "updated_at": "2026-12-22T05:43:54+00:00"
 }

@@ -1,0 +1,72 @@
+$ ALEEKHAN_TEST_DB_NAME=test_p052_b pytest <matrix-version consumers + phase contracts + privacy> --reuse-db
+F....................................................................... [  7%]
+........................................................................ [ 15%]
+........................................................................ [ 23%]
+........................................................................ [ 31%]
+........................................................................ [ 39%]
+........................................................................ [ 46%]
+........................................................................ [ 54%]
+........................................................................ [ 62%]
+........................................................................ [ 70%]
+........................................................................ [ 78%]
+........................................................................ [ 85%]
+........................................................................ [ 93%]
+...........................................................              [100%]
+=================================== FAILURES ===================================
+__________ test_dec056_owner_holds_approval_read_and_decide_in_the_db __________
+
+    @pytest.mark.django_db
+    def test_dec056_owner_holds_approval_read_and_decide_in_the_db() -> None:
+        owner = Role.objects.get(code="owner_admin")
+        held = set(RolePermission.objects.filter(role=owner).values_list("permission_id", "grant_mode"))
+        assert {("platform.workflow.approval.read", "SCOPE"), (DECIDE, "SCOPE")} <= held
+        # matrix v1.2 (DEC-056 extension, 0015): document.approve + parameter.publish as well
+        assert {("platform.document.approve", "SCOPE"), ("platform.config.parameter.publish", "SCOPE")} <= held
+        # matrix v2.0 (DEC-057, 0022) moved the owner on again (three PHASE_02 decisions, below); v2.1 (0024,
+        # DEC-057 amendment 2026-11-12) added his PHASE_02 read permissions (no business approval)
+        assert owner.matrix_version == "5.0" and owner.kind == "TECHNICAL"  # v4.0 (0042), v5.0 (0049, DEC-084)
+        # no other business-approval permission for the owner, and none at all for it_ops / security_auditor
+>       assert set(
+            RolePermission.objects.filter(
+                role__code="owner_admin", permission__business_approval=True
+            ).values_list("permission_id", flat=True)
+        ) == {
+            DECIDE,
+            "platform.document.approve",
+            "platform.config.parameter.publish",
+            # DEC-057 (matrix v2.0): code-rule approval, order confirm, change-request decision
+            "identity.code_rule.approve",
+            "commercial.order.confirm",
+            "commercial.change.decide",
+            # DEC-062 (matrix v3.0, 0033): the seven PHASE_03 engineering decisions
+            "engineering.die.approve",
+            "engineering.cliche.approve",
+            "engineering.jig.approve",
+            "engineering.skiving.approve",
+            "engineering.change.decide",
+            "engineering.package.approve",
+            "engineering.tool_fabrication.approve",
+            # DEC-074 (a) APPROVED (matrix v4.0, 0042): six PHASE_04 decisions (never time_standard.publish)
+            "material.alias.approve",
+            "material.uom_conversion.approve",
+            "engineering.bom.approve",
+            "engineering.opc.approve",
+            "engineering.time_standard.approve",
+            "engineering.time_policy.approve",
+        }
+E       AssertionError: assert {'commercial....approve', ...} == {'commercial....approve', ...}
+E         
+E         Extra items in the left set:
+E         'maintenance.machine.approve'
+E         'resource.calendar.approve'
+E         'planning.scenario.approve'
+E         'resource.skill.approve'
+E         'planning.fasttrack.approve'...
+E         
+E         ...Full output truncated (3 lines hidden), use '-vv' to show
+
+platform_core/tests/test_phase01_step5_backend.py:59: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase01_step5_backend.py::test_dec056_owner_holds_approval_read_and_decide_in_the_db
+1 failed, 922 passed in 525.58s (0:08:45)
+exit=1

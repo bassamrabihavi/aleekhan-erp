@@ -862,3 +862,125 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   Trace Map, Gate packet and UAT how-to (`reports/phase-04/`).
 - Step commits: 04.1 `04a77e6`, 04.2 `538826f`, 04.3 `f19f40f`, 04.4 `15c1f6a` + `4d18ecd`, speed pass `cd53bc0`,
   04.5 `664b273`, 04.6 `ba8bf83`, 04.7 `8e0afd0`, 04.8 `7df109b`.
+
+## PHASE_05 - Planning & Finite Capacity (started 2026-12-19, PROVISIONAL DEC-068 default)
+
+### 05.1 Discovery & Contract (commit SHAs added by the orchestrator)
+- Written on machine `cloud-vm` without `ALEEKHAN_PRIVATE_DIR`: no private source was read; the factory's calendar,
+  shift and staffing data were never supplied (register DEC-013 / DEC-034). Questions for the employer and the work
+  machine: `PHASE_05_DECISION_INPUTS.md` §6.
+- Discovery: `docs/discovery/PHASE_05_DISCOVERY.md` (scope per entity, C-146 … C-200, decided vs open, ownership per
+  unit, interfaces to PHASE_02 / PHASE_03 / PHASE_04, Gate trace, out of scope), `PHASE_05_DECISION_INPUTS.md`
+  (DEC-012, DEC-013, DEC-034, DEC-014, later-phase DEC-015 / 016 / 017 / 033, DEC-011 method-sheet follow-up, new
+  proposals N5-1 … N5-10, blocking table), `PHASE_05_DECISION_PACKET_DRAFT.md` (packet text for the orchestrator),
+  DATA_TABLE (INV-05-01 … INV-05-20) / STATE_TRANSITIONS §8 / MOCK_UI_BINDING §10 (pages 3, 30, 31, 32, 33, 51) /
+  RISKS R-77 … R-94 / CONFLICTS pointer, PERMISSION_MATRIX_DRAFT §13 (PROPOSED v5.0), API_RUNTIME §20.
+- Contract 0.13.0-draft: 99 planned PHASE_05 operations on 76 paths (tags planning-program / planning-capacity /
+  planning-schedule / resources / maintenance, step 05.4), additive only; `CONTRACT_VERSION` bumped; new contract test
+  `test_api_contract_planned_phase05.py`; `test_api_phase04_contract.py` now asserts that no PHASE_04 path is planned
+  (instead of "nothing is planned"); version assertions of the PHASE_03 / PHASE_04 contract tests updated. No
+  migration, no engine code.
+
+### 05.2 Database (commit SHAs added by the orchestrator)
+- Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (no private source read; nothing real seeded). Decisions
+  applied PROVISIONAL (DEC-068 default): DEC-084 … DEC-093 (N5-1 … N5-10 (a)), DEC-013 / 014 / 034 (a), DEC-012 (b).
+- Added: modules `platform_core/{planning,resources,workforce,maintenance}/`; migrations `0046_phase05_schema` (33
+  tables, constraints / indexes inside CreateModel options), `0047_phase05_db_guards` (`phase05_*` triggers, six
+  btree_gist exclusion constraints, `planning_demand_v`, `fk_` / `uq_` / `ix_` renaming), `0048_phase05_seed_catalogue`
+  (job type `capacity_solve`; reverse refused while PHASE_05 data exists), `0049_dec084_matrix_v50` (matrix v5.0:
+  29 permissions, three BUSINESS roles without users, owner exception 19 -> 26 pairs; reverse refused while a v5.0
+  role is held); `devtools/phase05_factories.py`; tests `test_phase05_schema.py`, `test_phase05_migrations.py`.
+- Changed: `authz/policy.py` OWNER_BA_ACTIONS (+7), schema head 0049 (`engine/events.py`, event catalogue golden),
+  matrix-version expectations of the PHASE_01 … PHASE_04 tests, `ops/db/grants.sql` / `ops/db/roles_check.sh`
+  PHASE_05 sections (PHASE_04 draft-only count limited to `engineering_*`), `backend/scripts/db_roundtrip.sh`
+  (`phase05_%` family, rollback to 0045), `docs/db/ERD.md` §10, `ruff.toml` per-file ignores.
+- Rework 1 (REV-0521 / 0522 / 0523): machine allocations bounded by the approved parallel slots
+  (`slot_no <= coalesce(slots_approved, 1)`, C-179) in both allocation guards through the new
+  `phase05_allocation_resource_check` (machine row read `FOR SHARE`); approved slots never drop below a slot of a
+  future committed allocation; CHECK `ck_*_slot_machine_only` (replaces `ck_*_person_one_slot`: a person, tool copy
+  or rack place is one unit); race test `test_phase05_db_races.py` (retire vs committed allocation, both orders);
+  `PERMISSION_MATRIX_DRAFT.md` §13 records DEC-084 (a) PROVISIONAL seeded by 0049. REV-0524 (event catalogue)
+  deferred to 05.3.
+
+### 05.3 Domain Engine (commit SHAs added by the orchestrator)
+- Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (no private source read; every test value SYNTHETIC).
+  Decisions applied PROVISIONAL (DEC-068 default): DEC-084 … DEC-093 (a), DEC-013 / 014 / 034 (a), DEC-012 (b).
+- Added: engine services `planning/{programs,scenarios,runs,apply,fasttrack,capacity,snapshot,solver,
+  calendar_windows,machines,refusals,p5common}.py` and `resources/calendars.py` (programs / forecast lines /
+  DEC-089 (a) consumption preview + apply + demand buckets; calendar revisions with shifts, breaks, week pattern,
+  crew rotation, exceptions; capacity read model from APPROVED calendars only; scenarios, scope, schedule repair,
+  resource transfers (DEC-091 (a)), planning estimates; solver runs through the `capacity_solve` job with
+  idempotent start, cancel QUEUED / RUNNING, time limit, stale lease, single short result transaction with a
+  bounded lock wait (REV-0525); OR-Tools CP-SAT model (single worker, fixed seed) + independent checker;
+  approve run (creator never decides, warnings acknowledged); apply -> COMMITTED schedule version (stale-input
+  and frozen-window checks, TENTATIVE commitments while the rule set is the TECHNICAL DEFAULT); FastTrack
+  (WHAT_IF only, approval `RULE_NOT_APPROVED` DEC-014)); 42 PHASE_05 event types in `engine/events.py`
+  (REV-0524) + golden + `docs/integration/EVENT_CATALOGUE.md`; refusal golden `phase05_refusals.golden.json`,
+  solver golden `phase05_solver_syn.golden.json`; `jobs.service.cancel_for_owner`; tests
+  `test_phase05_engine_pure.py`, `test_phase05_engine_services.py`, `test_phase05_engine_races.py`, helper
+  `tests/phase05_world.py`; `docs/engine/ERROR_CODES.md` PHASE_05 section.
+- Dependency: `ortools==9.15.6755` (ADR-001 solver; transitive absl-py, immutabledict, pandas, protobuf,
+  python-dateutil pinned in `requirements.lock`; `tzdata` now unconditional).
+- Rework 1 (REV-0531..0534): forecast lines of a program version may not overlap (same product / unit,
+  overlapping period, overlapping style / customer scope, NULL = every one) - refused `FORECAST_LINE_OVERLAP`
+  on add / change / submit / preview, so an order line matches one line and its excess counts once as firm
+  (PLAN-01, no double count); apply of a scoped committable run refused `APPLY_SCOPE_INCOMPLETE` while an order
+  line outside the scope holds a current commitment; a cancel between the job start and QUEUED -> RUNNING now
+  closes the `capacity_solve` job; refusal golden 40 reasons. No migration.
+
+### 05.4 Backend/API (added in 05.8 from `reports/phase-05/step-4/REPORT.md`; commit `0a0b87a`)
+- Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (every value SYNTHETIC). No migration.
+- Added: `api/phase05/` (97 routes over the 05.3 engine: permission per action, fresh MFA on the 9 approval
+  permissions, line record scope, ETag / If-Match, Idempotency-Key, cursor pagination, request id, rate limit,
+  problem+json); engine services `resources/lines.py`, `workforce/roster.py`, `maintenance/register.py`,
+  `resources/calendars.replace_calendar_content`, `planning/capacity.compute_available`, `planning/read_models.py`;
+  `management/commands/run_capacity_solves.py` (worker without Celery: stale leases, queued runs, `--status`);
+  20 event types (catalogue 283 -> 303); refusal reasons `MACHINE_IN_COMMITTED_SCHEDULE`, `PERIOD_OVERLAP` (42);
+  tests `test_api_phase05_contract.py`, `test_api_phase05_flows.py`.
+- Contract 0.14.0-draft: 97 of 99 PHASE_05 operations routed; `getProgramMaterialRequirements` and `screenCapacity`
+  stay PLANNED with a reason; planned 0.13.0 schemas reshaped to the engine (not purely additive; no client before).
+- REV-0536: aggregate `firm` = every matching firm order; `consumption_pending` / WARNING `CONSUMPTION_NOT_APPLIED`.
+
+### 05.5 UI (added in 05.8 from `reports/phase-05/step-5/REPORT.md`; commit `816ff6e`)
+- Frontend only. Pages 3 (`PlanningTowerPage`), 30 (`ProgramsPage`), 31 (`SchedulePage`, accessible Gantt), 32
+  (`ScenariosPage`), 51 (`MachinesPage`, PHASE_05 part) and the calendar editor (`CalendarsPage`); WHAT_IF output in
+  its own zone «تعهد نمی‌سازد»; TENTATIVE / FIRM chips; unknown = «نامشخص»; closed actions disabled with the reason
+  (DEC-014 / DEC-015 / C-33); page 33 unchanged (C-184).
+- Tests: `src/phase05.test.tsx` (15 vitest), `e2e/phase05.spec.ts` (9 flows); fidelity specs pages 03 / 30 / 31 / 32 /
+  51 (`e2e/fidelity`), generated `phase05-fit.css`; 23 pages >= 95 % at 1440 / 1180 / 768 / 390.
+
+### 05.6 Integration (added in 05.8 from `reports/phase-05/step-6/REPORT.md`; commit `43a6b4f`)
+- Added: consumer `planning.input_freshness` (PHASE_02 / 03 / 04 events -> append-only `planning_input_signal`,
+  conflict queue `planning_repair_need`; never edits the committed schedule), retries with backoff, dead letter ->
+  compensation (`INPUT_UNKNOWN`, `INPUT_DELIVERY_FAILED`), carry-over of open needs at apply; migration
+  `0050_phase05_integration` (reverse refused while rows exist); contract 0.15.0-draft (+4 operations: input
+  freshness, repair needs list / read / resolve); events `planning.repair_need.{raised,resolved,dismissed}` (306);
+  `ops/jobs/run_capacity_solves.sh`, systemd templates `ops/systemd/aleekhan-{capacity-solves,outbox-dispatcher}`,
+  `job_status` block `capacity_solve`.
+- Fixed: REV-0537 (line scope re-checked on the locked row), REV-0539 (stale consumption flagged, not subtracted),
+  REV-0551 / REV-0552 (screenshots, Gantt labels), REV-0554 (`phase05_world.approved_policy`).
+
+### 05.7 Security & Ops (commit SHAs added by the orchestrator)
+- Written on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (no private source read; every value SYNTHETIC). No migration.
+- Fixed: REV-0560 (an owner's audited discard of a dead-lettered planning input closes the lost input: freshness
+  leaves `INPUT_UNKNOWN`, `PLANNING_INPUT_LOST` clears, the `INPUT_DELIVERY_FAILED` need stays OPEN), REV-0561
+  (`capacity_solve_health` passes `using` to the lost-input count), REV-0538 (least privilege: per-person capacity
+  only for the lines on which the caller holds `resource.workforce.read`; otherwise a WARNING
+  `PERSONS_NOT_VISIBLE`; scenario page shows "—" with the reason; OpenAPI description only, still 0.15.0-draft);
+  05.6 gap: `planning_input_signal` UPDATE / DELETE and `planning_repair_need` DELETE revoked from the app role.
+- Added: `docs/security/PHASE_05_SECURITY_CHECKLIST.md` (threat table: solver DoS, scenario spam, MFA / SoD on
+  approval and apply, admin rights, line scope, roster minimisation, capacity exposure, input consumer, committed
+  schedule; signature rows blank); tests `test_phase05_step7_privacy.py`, `test_phase05_step7_pii.py`,
+  `test_phase05_step7_ops.py`, `test_perf_phase05.py` (marker `perf`); licence check `tools/licence_check.py` +
+  `tools/licence_policy.json` + unit tests (security stage); `devtools/phase05_engine.py` (`seed_phase05`, used by
+  the drill, the rehearsal and the roles check); drill PHASE_05 seed + `ops/backup/drill_verify_phase05.py`;
+  rollback rehearsal scenarios I / J (0046-0050); roles check: 0049 / 0050 objects and the PHASE_05 runtime as the
+  app role; systemd worker limits `MemoryMax` / `CPUQuota` / `TasksMax` (TECHNICAL DEFAULT); e2e viewer KPI check.
+- Docs: JOB_MONITORING "05.7 additions", BACKUP_RESTORE section 10, ROLLBACK section 3e, DB_ROLES, CI,
+  integration README section 13 (discard path).
+
+### 05.8 Report & Review (report / docs commit by the orchestrator; no code, no migration)
+- Phase report, Trace Map, Gate packet and UAT how-to (`reports/phase-05/`); ERD 10.1 row 0050; CHANGELOG 05.4 / 05.5 /
+  05.6 entries (missing before). Full CI on one commit (DEC-083): result in `reports/phase-05/step-8/logs/`.
+- Step commits: 05.1 `00e560a`, 05.2 `91c13f1`, 05.3 `64c71cc`, 05.4 `0a0b87a`, 05.5 `816ff6e`, 05.6 `43a6b4f`,
+  05.7 `62fdf31`.

@@ -1,0 +1,7 @@
+# PHASE_05 operation count of docs/api/openapi-draft.yaml (05.8, read-only count on HEAD 7d87c8a)
+version: 0.15.0-draft
+paths: 397 operations: 489
+PHASE_05 operations (tags planning-program/-capacity/-schedule, resources, maintenance): 103 on 80 paths
+per tag: {'maintenance': 13, 'planning-capacity': 24, 'planning-program': 19, 'planning-schedule': 17, 'resources': 30}
+kept PLANNED (x-aleekhan-planned-reason): 2 ['getProgramMaterialRequirements', 'screenCapacity']
+routed PHASE_05 operations: 101

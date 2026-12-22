@@ -1,0 +1,4 @@
+$ ALEEKHAN_TEST_DB_NAME=test_p052_a pytest test_phase03_migrations.py -k test_0038 --reuse-db (rerun after v5.0 grants added to expected set)
+.                                                                        [100%]
+1 passed, 4 deselected in 70.84s (0:01:10)
+exit=0

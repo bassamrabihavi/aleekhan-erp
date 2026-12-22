@@ -8,7 +8,9 @@ plus a verdict ``ok|warn``. 02.7: also the operator-run import applies of the ap
 reason ``IMPORT_APPLY_FAILED`` when a batch's apply failed and it is still not APPLIED). 03.7: the DXF
 extraction runner queue (``dxf_extraction``; reasons ``DXF_RUN_STALE`` / ``DXF_QUEUE_BACKLOG``). 04.7: the
 legacy BOM dry-run reader (``bom_dry_run``; reasons ``BOM_DRY_RUN_STALE`` / ``BOM_DRY_RUN_RETRY_NEEDED``); the
-Rahkaran item list import is one of the ``imports`` (``rahkaran_item_list_xlsx``).
+Rahkaran item list import is one of the ``imports`` (``rahkaran_item_list_xlsx``). 05.6: the capacity
+solver worker queue (``capacity_solve``; reasons ``CAPACITY_SOLVE_STALE`` / ``CAPACITY_SOLVE_BACKLOG``) and
+the planning input consumer (``PLANNING_INPUT_LOST``; open repair needs are counted only).
 ``--json`` prints one JSON object; ``--fail-on warn`` exits 1 on ``warn`` (cron / systemd timer / monitoring
 agent). Machine error codes only; no actor ids, hostnames or exception texts.
 """
@@ -23,6 +25,8 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 from platform_core.ops.monitoring import (
     bom_dry_run_health,
     bom_dry_run_verdict,
+    capacity_solve_health,
+    capacity_solve_verdict,
     dxf_extraction_health,
     dxf_extraction_verdict,
     housekeeping_health,
@@ -48,11 +52,13 @@ class Command(BaseCommand):
         imports = import_health(using=options["database"])  # 02.7: operator-run import applies are jobs too
         dxf = dxf_extraction_health(using=options["database"])  # 03.7: the DXF extraction runner
         bom_dry = bom_dry_run_health(using=options["database"])  # 04.7: the legacy BOM dry-run reader
+        solve = capacity_solve_health(using=options["database"])  # 05.6: the capacity solver worker
         reasons = [
             *reasons,
             *import_verdict(imports),
             *dxf_extraction_verdict(dxf),
             *bom_dry_run_verdict(bom_dry),
+            *capacity_solve_verdict(solve),
         ]
         verdict = "warn" if reasons else verdict
         if options["json"]:
@@ -63,6 +69,7 @@ class Command(BaseCommand):
                 "imports": [i.as_dict() for i in imports],
                 "dxf_extraction": dxf.as_dict(),
                 "bom_dry_run": bom_dry.as_dict(),
+                "capacity_solve": solve.as_dict(),
             }
             self.stdout.write(json.dumps(body, sort_keys=True))
         else:
@@ -94,6 +101,14 @@ class Command(BaseCommand):
                 f"oldest_staged_age_seconds={b['oldest_staged_age_seconds']} "
                 f"running={b['running']} stale_running={b['stale_running']} retry_needed={b['retry_needed']} "
                 f"failed_24h={sum(b['failed_24h'].values())} awaiting_decision={b['awaiting_decision']}"
+            )
+            c = solve.as_dict()
+            self.stdout.write(
+                f"capacity_solve: queued={c['queued']} running={c['running']} "
+                f"stale_running={c['stale_running']} "
+                f"oldest_queued_age_seconds={c['oldest_queued_age_seconds']} "
+                f"failed_24h={sum(c['failed_24h'].values())} "
+                f"planning_inputs_lost={c['planning_inputs_lost']} open_repair_needs={c['open_repair_needs']}"
             )
             self.stdout.write(f"verdict: {verdict} {' '.join(reasons)}".rstrip())
         if options["fail_on"] == "warn" and verdict == "warn":

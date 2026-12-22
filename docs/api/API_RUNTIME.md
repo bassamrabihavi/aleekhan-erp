@@ -514,3 +514,87 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   Idempotency-Key / If-Match per write, unknown record 400/404, role x operation HTTP grid incl.
   `time_study_observer` and `production_manager`), `test_api_phase04_flows.py` (DB-backed flows per page),
   `test_api_phase03_flows.py` (release through the 03.4 endpoint); successor of `test_api_contract_planned_phase04.py`.
+
+## 20. PHASE_05 / 05.1 (contract 0.13.0-draft, planned only)
+- 99 PLANNED operations on 76 paths (tags `planning-program` 19, `planning-capacity` 24, `planning-schedule` 13,
+  `resources` 30, `maintenance` 13; `x-aleekhan-step: '05.4'`); none is routed (route parity covers implemented paths
+  only; `test_api_contract_planned_phase05.py` pins the rules for 05.4). Prefixes `/planning/`, `/resources/`,
+  `/maintenance/`. Permission ids are proposals (PERMISSION_MATRIX_DRAFT §13, v5.0, N5-1): no role holds them before the
+  PHASE_05 matrix decision.
+- Blocked → 409 `RULE_NOT_APPROVED` with `decision_id`: `approveCalendarRevision` (DEC-013, DEC-034), `applyScenarioRun`
+  (DEC-013), `approveFastTrackRequest` (DEC-014). Waiting for a NEW proposal (`x-aleekhan-pending-proposal`, also 409
+  until the orchestrator registers and the employer decides it): `applyScenarioRun` (N5-2), `createWorkforceMember`,
+  `proposeMemberSkill`, `approveMemberSkill`, `recordPlannedAbsence` (N5-3), `registerMachine`, `approveMachineSlots`
+  (N5-4), `applyForecastConsumption` (N5-6), `approveProgramVersion` (N5-7), `approveResourceTransfer` (N5-8).
+- Solver: `startScenarioRun` answers **202** with a `ScenarioRun` (input snapshot + hash, PHASE_01 job run
+  `capacity_solve`); `cancelScenarioRun` is the safe cancel (QUEUED → CANCELLED, RUNNING → CANCEL_REQUESTED → CANCELLED
+  at the next solver callback); `SolverStatus` keeps OPTIMAL / FEASIBLE / INFEASIBLE / UNKNOWN / MODEL_INVALID apart and
+  a time limit is never reported as OPTIMAL (`stop_reason`, `relative_gap`). Only `applyScenarioRun` creates a
+  `ScheduleVersion` and commitments; WHAT_IF / WHAT_IF_UNVERIFIED runs are never applicable.
+- Side-effect free POSTs (no Idempotency-Key, no write, no outbox): `previewForecastConsumption`, `screenCapacity`.
+  Removal is an explicit audited action (`POST .../remove`, `.../cancel`, `.../retire`); there is no DELETE.
+- Minutes are `DecimalText` with the unit in the field name (`person_min`, `machine_min`, `available_minutes`), never
+  summed into one figure; `null` = unknown (no approved calendar / no published standard), never 0. No SWU field (DEC-012),
+  no cost / price / salary / HR field (contract test). Calendar content is local wall time + `Asia/Tehran`; instants UTC.
+- Refusal reasons proposed for 05.3 are listed in `x-aleekhan-conventions.planned_phase05.refusal_reasons` under
+  existing top-level codes; `ErrorCode` and `planned_error_codes` are unchanged. `CONTRACT_VERSION` = `0.13.0-draft`
+  (`GET /version`); no implemented operation changed (`getChangeRequestImpact` gets its capacity section in 05.4,
+  additively).
+
+## 21. PHASE_05 implemented (contract 0.14.0-draft, step 05.4)
+- 97 of the 99 PHASE_05 operations on 74 paths are routed (`platform_core/api/phase05/`, tags `planning-program` 18,
+  `planning-capacity` 23, `planning-schedule` 13, `resources` 30, `maintenance` 13); their planned markers are gone and
+  `x-aleekhan-conventions.implemented_phase05` replaces `planned_phase05`. Two stay PLANNED (not routed) with
+  `x-aleekhan-planned-reason`: `getProgramMaterialRequirements` (no approved forecast -> material rule; PHASE_06 MRP,
+  DEC-015) and `screenCapacity` (no approved Level-A screening formula). `CONTRACT_VERSION` = `0.14.0-draft`.
+- Same runtime as 04.4: `ScopedPermission` per action (matrix v5.0, DEC-084 PROVISIONAL, migration 0049; fresh MFA on
+  the 17 `x-aleekhan-mfa-step-up` operations = the 9 approval permissions), problem+json with the R5 refusal reasons
+  in `errors[].code` (`phase05_refusal_reasons`), request id, per-principal throttling, cursor pagination
+  (`page_size` <= 100), `ETag` = `row_version` on versioned reads, `If-Match` mandatory on state changes (428 / 412 /
+  400). Forecast lines are versioned by their program version (the version ETag); calendar content by its revision
+  (`updateCalendarRevision` replaces the sent sections).
+- Record scope: line-bound records (lines, roster, shift assignments, absences, machines, downtimes, committed
+  operations, available capacity) are filtered / checked by the line org unit (`line_supervisor` = ORG_UNIT grant of
+  `resource_line.org_unit_id`); every other PHASE_05 record needs a GLOBAL grant (object 404, list empty).
+- Creating POSTs require `Idempotency-Key` (stored response replay, 422 `IDEMPOTENCY_KEY_REUSED` on another body).
+  `previewForecastConsumption` is side-effect free (no key, no write, no outbox; `preview_hash` must be sent to
+  `applyForecastConsumption`, a changed preview -> `CONSUMPTION_PREVIEW_STALE`).
+- Solver: `startScenarioRun` answers **202** (If-Match on the scenario, the HTTP key is the engine idempotency key) and
+  queues the PHASE_01 job `capacity_solve`. Worker without Celery (ADR D4 not wired): `python manage.py
+  run_capacity_solves` runs the queued runs (`runs.run_queued`) after failing stale leases (`runs.fail_stale_runs`,
+  `RUN_STALE`); `--stale-only` only fails stale runs, `--status` prints the queue as JSON; exit code 1 if a run failed.
+  Poll `getScenarioRun`. WHAT_IF runs are never applicable; `applyScenarioRun` needs an APPROVED COMMIT_CANDIDATE /
+  REPAIR run with no `firm_commit_blockers`.
+- PROVISIONAL (DEC-068 default; `x-aleekhan-provisional-by`): `approveProgramVersion` (DEC-090),
+  `applyForecastConsumption` (DEC-089), `approveCalendarRevision` (DEC-013 / DEC-034), `createWorkforceMember`,
+  `proposeMemberSkill`, `approveMemberSkill`, `recordPlannedAbsence` (DEC-086), `registerMachine`,
+  `approveMachineSlots` (DEC-087), `approveResourceTransfer` (DEC-091), `applyScenarioRun` (DEC-013 / DEC-085). Closed:
+  `approveFastTrackRequest` -> 409 `RULE_NOT_APPROVED` (`FASTTRACK_RULE_NOT_APPROVED`, DEC-014; permission + MFA + body
+  checked first, no write).
+- Aggregate demand (REV-0536): `firm` counts every firm order line matching the forecast line (also those that found
+  the line exhausted), `firm_order_count` = their number; a matching order without a ledger row while forecast remains
+  is the WARNING `CONSUMPTION_NOT_APPLIED` (`consumption_pending: true`). `Commitment.schedule_version_id` is non-null
+  (aligned to the DB, 05.2 gap).
+- Privacy: a roster entry is a display label only (no personnel number / national id / phone / salary); planning reads
+  name persons by `member_id`; an absence is its interval and kind (no reason). No SWU, cost or price field.
+- Not provided in 05.4: the capacity section of `getChangeRequestImpact` (C-184, PHASE_02 operation unchanged);
+  FastTrack impact recording (engine only); Celery wiring.
+- Tests: `test_api_phase05_contract.py` (static rules, body parity, routing parity, seeded permissions and holders =
+  matrix v5.0, If-Match / Idempotency-Key per write, MFA, role x operation grid), `test_api_phase05_flows.py`
+  (DB-backed flows per page group, line scope, privacy, rate limit + request id, worker command); successor of
+  `test_api_contract_planned_phase05.py`.
+
+## 22. PHASE_05 / 05.6 integration (contract 0.15.0-draft)
+- 4 operations added (PHASE_05 total 103, 101 routed): `getPlanningInputFreshness` (`GET /planning/input-freshness`,
+  `planning.schedule.read`; `scenario_run_id` also needs `planning.scenario.read` - 403 without it, 404 for an unknown
+  run; `Cache-Control: no-store`, no ETag), `listRepairNeeds` / `getRepairNeed` (`planning.schedule.read`, filters
+  status / reason / schedule_version_id / serial_id, ETag = `row_version`), `resolveRepairNeed` (`POST
+  /planning/repair-needs/{id}/resolve`, `planning.scenario.manage`, If-Match + Idempotency-Key, body
+  `RepairNeedResolveRequest` outcome RESOLVED / DISMISSED + reason; a closed need -> 409 `STATE_NOT_ALLOWED`). No new
+  permission (matrix v5.0 unchanged).
+- Aggregate demand (REV-0539): rows add `forecast_consumed_stale_qty` and `consumption_stale`; a ledger row whose
+  order no longer matches the forecast line is not subtracted from the remaining forecast and the WARNING problem
+  `CONSUMPTION_STALE` is listed (consumption reversal itself stays undecided, DEC-089).
+- `CONTRACT_VERSION` = `0.15.0-draft`. Tests: `test_api_phase05_contract.py` (counts, grid),
+  `test_phase05_integration.py` (HTTP contract of the 4 operations), `test_api_phase05_flows.py` (stale consumption).
+

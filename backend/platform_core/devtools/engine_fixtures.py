@@ -193,6 +193,11 @@ def ensure_catalogue() -> None:
     from .phase04_factories import ensure_phase04_catalogue
 
     ensure_phase04_catalogue()
+    # PHASE_05 / 05.2: solver job type of 0048 and matrix v5.0 of 0049 (DEC-084 PROVISIONAL),
+    # same frozen values
+    from .phase05_factories import ensure_phase05_catalogue
+
+    ensure_phase05_catalogue()
 
 
 # 04.7: the data seeds of migrations 0003 / 0006 / 0026 that ``ensure_catalogue`` does not cover; re-run with

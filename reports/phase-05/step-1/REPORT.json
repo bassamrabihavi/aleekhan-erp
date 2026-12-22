@@ -1,0 +1,63 @@
+{
+  "phase": "PHASE_05",
+  "step": "05.1",
+  "commit_sha": "00e560a",
+  "status": "COMPLETE",
+  "scope": [
+    "Discovery & contract for planning/capacity/scheduling: program, demand, forecast, commit, shift, skill, machine, calendar, capacity scenario, schedule version, solver run (timeout/cancel), resource transfer, downtime read model",
+    "Pages 3, 30, 31, 32, 33 (shared PHASE_02), 51 (shared PHASE_07)",
+    "Acceptance: PLAN-01..PLAN-04, TIME-01 (consumer), TC08-14/TC19/TC24, Gate items a-e",
+    "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set on cloud-vm"
+  ],
+  "changes": [
+    "NEW docs/discovery/PHASE_05_DISCOVERY.md (conflicts C-146..C-200, 55)",
+    "NEW docs/discovery/PHASE_05_DECISION_INPUTS.md (DEC-012/013/014/015/016/017/033/034, N5-1..N5-10)",
+    "NEW docs/discovery/PHASE_05_DECISION_PACKET_DRAFT.md",
+    "NEW backend/platform_core/tests/test_api_contract_planned_phase05.py (11 tests)",
+    "MOD docs/api/openapi-draft.yaml 0.12.0-draft -> 0.13.0-draft, +99 planned operations on 76 paths (additive)",
+    "MOD backend/platform_core/api/views.py CONTRACT_VERSION 0.13.0-draft",
+    "MOD backend/platform_core/tests/test_api_phase03_contract.py, test_api_phase04_contract.py (version; no PHASE_04 path planned)",
+    "MOD (append-only) docs/discovery/DATA_TABLE.md (INV-05-01..20), STATE_TRANSITIONS.md s8, MOCK_UI_BINDING.md s10, RISKS.md (R-77..R-94), CONFLICTS.md, docs/security/PERMISSION_MATRIX_DRAFT.md s13 (PROPOSED v5.0), docs/api/API_RUNTIME.md s20, CHANGELOG.md"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {"command": "ruff check . && ruff format --check .", "outcome": "PASS", "log_path": "reports/phase-05/step-1/logs/ruff.txt"},
+    {"command": "mypy . (backend)", "outcome": "PASS", "log_path": "reports/phase-05/step-1/logs/mypy.txt"},
+    {"command": "manage.py makemigrations --check --dry-run (settings_test)", "outcome": "PASS", "log_path": "reports/phase-05/step-1/logs/makemigrations-check.txt"},
+    {"command": "OpenAPI validation (ci_local contract stage)", "outcome": "PASS", "log_path": "reports/phase-05/step-1/logs/openapi-validate.txt"},
+    {"command": "pytest -q platform_core/tests/test_api_contract_planned_phase05.py (11 passed)", "outcome": "PASS", "log_path": "reports/phase-05/step-1/logs/pytest-contract-planned-phase05.txt"},
+    {"command": "pytest -q contract files -k 'not django_db' (75 passed, 833 deselected)", "outcome": "PASS", "log_path": "reports/phase-05/step-1/logs/pytest-contract-static-all.txt"},
+    {"command": "pytest -q platform_core/tests/test_api_contract.py full (16 passed, 2 errors: DB credentials unavailable)", "outcome": "SKIPPED", "log_path": "reports/phase-05/step-1/logs/pytest-contract-db-not-available.txt"},
+    {"command": "python3 tools/secret_scan.py", "outcome": "PASS", "log_path": "reports/phase-05/step-1/logs/secret_scan.txt"},
+    {"command": "DB-backed tests, full backend suite, frontend, E2E, golden tests", "outcome": "SKIPPED"}
+  ],
+  "security_evidence": [
+    "All planned operations require session + proposed permission (contract test)",
+    "9 MFA step-up approval permissions, one flag per permission (contract test)",
+    "No cost/price/salary/wage/SWU property in PHASE_05 schemas; WorkforceMember field set pinned (contract test)",
+    "Secret scan findings=0"
+  ],
+  "decisions": [
+    "DEC-013 recommend (a); BLOCKING firm commit/apply and Gate",
+    "DEC-034 recommend (a) via DEC-013; BLOCKING with DEC-013",
+    "DEC-012 recommend (b) provisional, (a) on production manager's word; not blocking build, Gate-linked",
+    "DEC-014 recommend (a) FastTrack WHAT_IF-only; partly blocking (PLAN-04)",
+    "DEC-015/016/017/033 PHASE_06; not blocking PHASE_05; DEC-017 mechanism settled by DEC-058/DEC-076",
+    "DEC-011 method sheet unsigned: no PUBLISHED standard -> no firm commit on real data (C-169/R-77)",
+    "N5-1..N5-10 recommend (a); blocking 05.2: N5-1/2/3/4/6/8; next free id DEC-084"
+  ],
+  "risks": [
+    "R-77..R-94 in docs/discovery/RISKS.md",
+    "Private-source facts unread (no ALEEKHAN_PRIVATE_DIR)",
+    "OR-Tools and Celery not installed (ADR-001 D4/D6)"
+  ],
+  "evidence_paths": [
+    "docs/discovery/PHASE_05_DISCOVERY.md",
+    "docs/discovery/PHASE_05_DECISION_INPUTS.md",
+    "docs/discovery/PHASE_05_DECISION_PACKET_DRAFT.md",
+    "docs/api/openapi-draft.yaml",
+    "reports/phase-05/step-1/logs/"
+  ],
+  "rollback": "Revert the step commit; docs/contract/tests only, no data, no migration.",
+  "review_request": "PASS"
+}

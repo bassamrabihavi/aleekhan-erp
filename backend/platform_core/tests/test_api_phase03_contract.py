@@ -163,7 +163,7 @@ def test_every_phase03_operation_is_implemented_and_nothing_is_planned() -> None
         assert "x-aleekhan-step" not in item and oc.PLANNED_MARKER not in item, path
     ids = set(_ops())
     assert ADDED_IN_03_4 <= ids and ADDED_IN_03_6 <= ids and not REMOVED & ids
-    assert oc.spec()["info"]["version"] == "0.12.0-draft"
+    assert oc.spec()["info"]["version"] == "0.15.0-draft"  # 05.1: planned PHASE_05 paths (additive); 05.6
 
 
 def test_contract_conventions_name_the_phase03_rules() -> None:

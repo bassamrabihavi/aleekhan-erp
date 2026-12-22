@@ -88,7 +88,16 @@ for key, role in ROLES.items():
     start = mfa.start_enrolment(c)
     b32 = parse_qs(urlparse(start.provisioning_uri).query)["secret"][0]
     secret = base64.b32decode(b32 + "=" * (-len(b32) % 8))
-    mfa.confirm_enrolment(c, totp.totp(secret, time.time() - 30))
+    # previous time step (the current one stays free for the UI login: replay guard). A step boundary crossed
+    # between computing and checking the code is refused once -> recompute and retry (same as phase05-helpers)
+    for attempt in range(3):
+        try:
+            mfa.confirm_enrolment(c, totp.totp(secret, time.time() - 30))
+            break
+        except Exception:
+            if attempt == 2:
+                raise
+            time.sleep(1)
     people[key] = {"username": u.username, "secret": b32, "user_id": str(u.pk)}
     users[key] = u
 eng, enga, enga2 = (caller(users[k]) for k in ("eng", "enga", "enga2"))

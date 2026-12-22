@@ -77,6 +77,10 @@ def expected_matrix_versions() -> dict[str, str]:
     # 0042 (04.3, DEC-074 (a) APPROVED) moved the PHASE_04 re-used roles on to 4.0 and added two roles
     out.update(dict.fromkeys(_V40.PREVIOUS_VERSIONS, _V40.MATRIX_VERSION))
     out.update(dict.fromkeys(_V40.ROLES, _V40.MATRIX_VERSION))
+    # 0049 (05.2, DEC-084 (a) PROVISIONAL) moved the PHASE_05 re-used roles on to 5.0 (its new roles are not
+    # PHASE_03 / 04 roles and are checked by the PHASE_05 schema tests)
+    v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
+    out.update(dict.fromkeys(v50.PREVIOUS_VERSIONS, v50.MATRIX_VERSION))
     return out
 
 
@@ -124,7 +128,9 @@ def test_migrated_grants_equal_the_seed_constants() -> None:
         db[role].add(action)
     assert {r: frozenset(a) for r, a in db.items()} == MATRIX
     # the two PHASE_04 roles of 0042 hold no PHASE_03 permission (checked by the matrix above)
-    assert set(Role.objects.values_list("code", flat=True)) == set(ROLES) | set(_V40.ROLES)
+    # the three PHASE_05 roles of 0049 (matrix v5.0, DEC-084) exist too
+    v50_roles = set(import_module("platform_core.migrations.0049_dec084_matrix_v50").ROLES)
+    assert set(Role.objects.values_list("code", flat=True)) == set(ROLES) | set(_V40.ROLES) | v50_roles
     assert not RolePermission.objects.filter(
         role__code__in=list(_V40.ROLES), permission__action__in=PHASE03_ACTIONS
     ).exists()

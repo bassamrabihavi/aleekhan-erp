@@ -35,4 +35,5 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("", include("platform_core.api.phase02.urls")),
     path("", include("platform_core.api.phase03.urls")),
     path("", include("platform_core.api.phase04.urls")),
+    path("", include("platform_core.api.phase05.urls")),
 ]

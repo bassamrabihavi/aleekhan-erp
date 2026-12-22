@@ -54,7 +54,7 @@ def test_dec056_owner_holds_approval_read_and_decide_in_the_db() -> None:
     assert {("platform.document.approve", "SCOPE"), ("platform.config.parameter.publish", "SCOPE")} <= held
     # matrix v2.0 (DEC-057, 0022) moved the owner on again (three PHASE_02 decisions, below); v2.1 (0024,
     # DEC-057 amendment 2026-11-12) added his PHASE_02 read permissions (no business approval)
-    assert owner.matrix_version == "4.0" and owner.kind == "TECHNICAL"  # v3.0 (0033), v4.0 (0042, DEC-074)
+    assert owner.matrix_version == "5.0" and owner.kind == "TECHNICAL"  # v4.0 (0042), v5.0 (0049, DEC-084)
     # no other business-approval permission for the owner, and none at all for it_ops / security_auditor
     assert set(
         RolePermission.objects.filter(
@@ -83,6 +83,14 @@ def test_dec056_owner_holds_approval_read_and_decide_in_the_db() -> None:
         "engineering.opc.approve",
         "engineering.time_standard.approve",
         "engineering.time_policy.approve",
+        # DEC-084 = N5-1 (a) PROVISIONAL (matrix v5.0, 0049): seven PHASE_05 decisions
+        "planning.program.approve",
+        "planning.scenario.approve",
+        "planning.transfer.approve",
+        "planning.fasttrack.approve",
+        "resource.calendar.approve",
+        "resource.skill.approve",
+        "maintenance.machine.approve",
     }
     assert not RolePermission.objects.filter(
         role__code__in=["it_ops", "security_auditor"], permission__business_approval=True

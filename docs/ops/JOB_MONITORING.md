@@ -226,3 +226,51 @@ the winner's map (`already`). Invariant kept: every VALIDATED import has a SUCCE
 
 Operator rule (unchanged): console imports run under the operator's own server account and as the runtime DB role
 (`ops/db/roles_check.sh` runs a Rahkaran import, BOM / OPC approval, observations and a BOM dry run as that role).
+
+## 05.6 additions (capacity solver worker scheduling, planning input freshness)
+
+`run_capacity_solves` (05.4) had no schedule; 05.6 adds the worker entry point and its monitoring block.
+
+- **Script** `ops/jobs/run_capacity_solves.sh [--status | --stale-only]`: one pass at a time per host (`flock -n` on
+  `$ALEEKHAN_LOCK_DIR/aleekhan-capacity-solves.lock`; an overlapping start prints `{"skipped": "PASS_ALREADY_RUNNING"}`
+  and exits 0), then `manage.py run_capacity_solves` (fail stale leases `RUN_STALE`, execute up to the worker batch of
+  QUEUED runs). Exit 1 when a run of the pass FAILED; any other argument exits 2. Env `ALEEKHAN_APP_DIR`, `PYTHON`,
+  `ALEEKHAN_LOCK_DIR`; the DB connection comes from the service environment only.
+- **systemd templates** (TECHNICAL DEFAULT, every minute; IT confirms on staging): `ops/systemd/aleekhan-capacity-solves.{service,timer}`
+  and `ops/systemd/aleekhan-outbox-dispatcher.{service,timer}` (the dispatcher delivers the planning input events).
+- **`job_status` block `capacity_solve`** (`ops.monitoring.capacity_solve_health`): queued / running / stale runs, the
+  oldest queued age, failed in 24 h, dead-lettered planning inputs, open repair needs. Counts and ages only.
+
+| Verdict | Reason code | Meaning / action |
+|---|---|---|
+| warn | `CAPACITY_SOLVE_STALE` | a run is RUNNING longer than its lease: the worker died; the next pass fails it `RUN_STALE` - check the timer is active |
+| warn | `CAPACITY_SOLVE_BACKLOG` | a run waits QUEUED longer than 15 min (`CAPACITY_QUEUE_BACKLOG_WARN`): the timer is not running or the batch is too small |
+| warn | `PLANNING_INPUT_LOST` | an upstream event relevant to planning is dead-lettered: fix the cause and replay it (`replay_dead_letter`); until then freshness reads `INPUT_UNKNOWN` |
+
+Evidence: `backend/platform_core/tests/test_phase05_integration.py` (job_status block, script `--status`, flock skip,
+real pass, bad argument).
+
+
+## 05.7 additions (lost planning input discarded, monitoring alias, solver DoS bounds)
+
+- **Discard path of `PLANNING_INPUT_LOST` (REV-0560).** Two ways close a lost planning input:
+  1. *replay* (IT or owner, `manage.py outbox_dead_letter replay ...`): the event is delivered, the signal becomes
+     PROCESSED, freshness leaves `INPUT_UNKNOWN`;
+  2. *discard* (owner only, `manage.py outbox_dead_letter discard ... --reason ...`; audited `platform.outbox.discard`
+     with the reason): the owner states the event will never be delivered. The lost input is then **acknowledged**:
+     it no longer counts in `planning_inputs_lost`, freshness leaves `INPUT_UNKNOWN` and `PLANNING_INPUT_LOST`
+     clears. The business consequence stays with the planner: the `INPUT_DELIVERY_FAILED` repair need raised by the
+     compensation stays OPEN (freshness `REPAIR_NEEDED`, page 31) until it is resolved (for example by a REPAIR
+     scenario) or dismissed with a reason; the DEAD_LETTERED signal row stays (append-only evidence).
+  Before discarding, check with the planner which order / serial / standard the event was about (`outbox_status`
+  lists families only; the event id is in the dead-letter list of the console).
+- **`capacity_solve_health(using=...)` (REV-0561)**: every count of the block, including the lost inputs, is read
+  from the same database alias (`job_status --database`).
+- **Solver DoS bounds** (TECHNICAL DEFAULTS, IT confirms on staging): horizon <= 92 days, time limit 1..300 s
+  (default 30 s), one active run per scenario, per-principal rate limit on `startScenarioRun`, worker batch 5 per
+  pass; the systemd template of the worker sets `MemoryMax=4G`, `CPUQuota=200%`, `TasksMax=64` - a pass killed by
+  a limit leaves its run RUNNING; the next pass fails it `RUN_STALE` after the lease (`CAPACITY_SOLVE_STALE` meanwhile).
+  A persistent `CAPACITY_SOLVE_BACKLOG` with many runs of one user: talk to the planning manager (the queue is
+  audited per user); a per-user queue cap is a proposal in docs/security/PHASE_05_SECURITY_CHECKLIST.md section 0.
+
+Evidence: `backend/platform_core/tests/test_phase05_step7_ops.py`.

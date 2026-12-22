@@ -1,0 +1,83 @@
+Operations to perform:
+  Target specific migration: 0037_phase03_integration, from platform_core
+Running migrations:
+  Rendering model states... DONE
+  Unapplying platform_core.0050_phase05_integration... OK
+  Unapplying platform_core.0049_dec084_matrix_v50... OK
+  Unapplying platform_core.0048_phase05_seed_catalogue... OK
+  Unapplying platform_core.0047_phase05_db_guards... OK
+  Unapplying platform_core.0046_phase05_schema... OK
+  Unapplying platform_core.0045_phase04_integration... OK
+  Unapplying platform_core.0044_package_release_pins... OK
+  Unapplying platform_core.0043_phase04_engine_guards... OK
+  Unapplying platform_core.0042_dec074_matrix_v40... OK
+  Unapplying platform_core.0041_phase04_seed_catalogue... OK
+  Unapplying platform_core.0040_phase04_db_guards... OK
+  Unapplying platform_core.0039_phase04_schema... OK
+  Unapplying platform_core.0038_dec073_dxf_run_retry...Traceback (most recent call last):
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 103, in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UniqueViolation: could not create unique index "uq_engineering_dxf_run_input"
+DETAIL:  Key (dxf_artifact_id, rule_version, parser_version)=(9ef6fe37-f767-4804-b9dc-59061a9a5d2f, LEGACY_ACI1_V1, aleekhan-dxf-1/ezdxf-1.4.5) is duplicated.
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<worktree>/backend/manage.py", line 16, in <module>
+    main()
+  File "<worktree>/backend/manage.py", line 12, in main
+    execute_from_command_line(sys.argv)
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/core/management/__init__.py", line 442, in execute_from_command_line
+    utility.execute()
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/core/management/__init__.py", line 436, in execute
+    self.fetch_command(subcommand).run_from_argv(self.argv)
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/core/management/base.py", line 420, in run_from_argv
+    self.execute(*args, **cmd_options)
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/core/management/base.py", line 464, in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/core/management/base.py", line 111, in wrapper
+    res = handle_func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/core/management/commands/migrate.py", line 353, in handle
+    post_migrate_state = executor.migrate(
+                         ^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/migrations/executor.py", line 141, in migrate
+    state = self._migrate_all_backwards(plan, full_plan, fake=fake)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/migrations/executor.py", line 219, in _migrate_all_backwards
+    self.unapply_migration(states[migration], migration, fake=fake)
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/migrations/executor.py", line 282, in unapply_migration
+    state = migration.unapply(state, schema_editor)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/migrations/migration.py", line 193, in unapply
+    operation.database_backwards(
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/migrations/operations/models.py", line 1277, in database_backwards
+    schema_editor.add_constraint(model, constraint)
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/backends/base/schema.py", line 596, in add_constraint
+    self.execute(sql, params=None)
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/backends/postgresql/schema.py", line 45, in execute
+    return super().execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/backends/base/schema.py", line 204, in execute
+    cursor.execute(sql, params)
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "<worktree>/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 103, in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/.venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+django.db.utils.IntegrityError: could not create unique index "uq_engineering_dxf_run_input"
+DETAIL:  Key (dxf_artifact_id, rule_version, parser_version)=(9ef6fe37-f767-4804-b9dc-59061a9a5d2f, LEGACY_ACI1_V1, aleekhan-dxf-1/ezdxf-1.4.5) is duplicated.

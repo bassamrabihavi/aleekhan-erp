@@ -1,0 +1,169 @@
+/* PHASE_05 page 3 shell (05.5, DEC-061): the catalogue sheet 03_planning has a full-width top bar (brand at the right
+   edge, above the side menu), the side menu starting under it, the date and the user block further in from the left
+   edge, and the content starting at the top of the page under the fixed bar (main padding 82px / 72px on a phone).
+   The environment notice (rule 6) keeps its text and becomes a thin strip under the bar, like the sheet's
+   «داده نمایشی» marker; its full text stays in the DOM (screen readers) when a narrow screen shortens it. */
+.shell--p5t .topbar {
+  position: fixed;
+  top: 0;
+  inset-inline: 0;
+  z-index: 28;
+}
+.shell--p5t .rail {
+  inset-block-start: 62px;
+}
+.shell--p5t .banner--env {
+  position: absolute;
+  top: 62px;
+  inset-inline: var(--rail-width) 0;
+  z-index: 18;
+  height: 20px;
+  padding: 0 22px;
+  font-size: 11px;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shell--p5t .main {
+  padding-top: 82px;
+}
+.shell--p5t .topbar__end {
+  display: contents;
+}
+.shell--p5t .usermenu .avatar {
+  width: 100%;
+  height: 100%;
+}
+.shell--p5t .topbar__date {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (min-width: 1201px) {
+  .shell--p5t .topsearch-wrap {
+    position: absolute;
+    left: 38.2vw;
+    top: 12px;
+    width: 31.9vw;
+    height: 38px;
+    margin: 0;
+  }
+  .shell--p5t .usermenu {
+    position: absolute;
+    left: 8.3vw;
+    top: 16px;
+    width: 29px;
+    height: 29px;
+    margin: 0;
+  }
+  .shell--p5t .topbar__date {
+    position: absolute;
+    left: 14.2vw;
+    top: 23px;
+    width: 6.1vw;
+    height: 14px;
+    margin: 0;
+  }
+  .shell--p5t .topbar__inbox {
+    position: absolute;
+    left: 11.6vw;
+    top: 15px;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+  }
+}
+@media (min-width: 901px) and (max-width: 1200px) {
+  .shell--p5t .topbar {
+    height: 62px;
+  }
+  .shell--p5t .topsearch-wrap {
+    position: absolute;
+    left: 37.3vw;
+    top: 12px;
+    width: 39vw;
+    height: 38px;
+    margin: 0;
+  }
+  .shell--p5t .usermenu {
+    position: absolute;
+    left: 10.1vw;
+    top: 16px;
+    width: 29px;
+    height: 29px;
+    margin: 0;
+  }
+  .shell--p5t .topbar__date {
+    position: absolute;
+    left: 17.3vw;
+    top: 23px;
+    width: 7.5vw;
+    height: 14px;
+    margin: 0;
+  }
+  .shell--p5t .topbar__inbox {
+    position: absolute;
+    left: 13.6vw;
+    top: 15px;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+  }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .shell--p5t .nav-toggle {
+    top: 75px;
+  }
+  .shell--p5t .topsearch-wrap {
+    position: absolute;
+    left: 34.4vw;
+    top: 12px;
+    width: 39.6vw;
+    height: 38px;
+    margin: 0;
+  }
+  .shell--p5t .topbar__date {
+    position: absolute;
+    left: 8.6vw;
+    top: 23px;
+    width: 11.5vw;
+    height: 14px;
+    margin: 0;
+  }
+  .shell--p5t .usermenu {
+    position: absolute;
+    left: 2vw;
+    top: 15px;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+  }
+  .shell--p5t .topbar__inbox {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .shell--p5t .topbar {
+    height: 57px;
+  }
+  .shell--p5t .rail {
+    inset-block-start: 57px;
+  }
+  .shell--p5t .banner--env {
+    top: 57px;
+    inset-inline: 0;
+    height: 15px;
+    padding: 0 10px;
+    font-size: 10px;
+    line-height: 15px;
+  }
+  .shell--p5t .main {
+    padding-top: 72px;
+  }
+  .shell--p5t .nav-toggle {
+    top: 11px;
+    right: 12px;
+    width: 34px;
+    height: 34px;
+  }
+}

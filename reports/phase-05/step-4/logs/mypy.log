@@ -1,0 +1,4 @@
+# command: python -m mypy . (ALEEKHAN_ENV=test)
+# env: cloud-vm, Ubuntu, PostgreSQL 127.0.0.1:5432 (user postgres, trust), ALEEKHAN_ENV=test, venv .venv, ALEEKHAN_PRIVATE_DIR not set; run from backend/
+Success: no issues found in 438 source files
+exit=0
