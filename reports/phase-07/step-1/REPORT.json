@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_07",
   "step": "07.1",
-  "commit_sha": "PENDING",
+  "commit_sha": "a4894b5",
   "status": "PARTIAL",
   "scope": [
     "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is still open",
@@ -10,17 +10,18 @@
     "Private sources not read: ALEEKHAN_PRIVATE_DIR not set on cloud-vm"
   ],
   "changes": [
-    "NEW docs/discovery/PHASE_07_DISCOVERY.md (P07-C-01..26, P07-INV-01..14, P07-R-01..13)",
+    "NEW docs/discovery/PHASE_07_DISCOVERY.md (P07-C-01..30, P07-INV-01..16, P07-R-01..14)",
     "NEW docs/discovery/PHASE_07_DECISION_INPUTS.md (DEC-018, N7-1..N7-13)",
     "NEW docs/discovery/PHASE_07_DECISION_PACKET_DRAFT.md (Persian)",
-    "NEW docs/api/planned/phase-07.yaml (98 planned operations, 89 paths)",
-    "NEW backend/platform_core/tests/test_api_contract_planned_phase07.py (19 tests)",
+    "NEW docs/api/planned/phase-07.yaml (101 planned operations, 92 paths)",
+    "NEW backend/platform_core/tests/test_api_contract_planned_phase07.py (22 tests)",
+    "REWORK 1: REV-0901..REV-0908 addressed, points of the PHASE_06 and PHASE_09 threads added (REPORT.md section 11); commit_sha is the reviewed commit, the rework is committed by the orchestrator",
     "Shared registers, openapi-draft.yaml and control/ not touched; their content is in the discovery document section 17"
   ],
   "migrations": [],
   "test_evidence": [
     {
-      "command": "ruff check . && ruff format --check . (785 files)",
+      "command": "ruff check . && ruff format --check . (786 files)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-1/logs/ruff.txt"
     },
@@ -35,12 +36,12 @@
       "log_path": "reports/phase-07/step-1/logs/openapi-validate.txt"
     },
     {
-      "command": "pytest test_api_contract_planned_phase07.py (19 passed)",
+      "command": "pytest test_api_contract_planned_phase07.py (22 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-1/logs/pytest-contract-planned-phase07.txt"
     },
     {
-      "command": "pytest contract files -m 'not django_db' (105 passed, 1111 deselected)",
+      "command": "pytest contract files -m 'not django_db' (108 passed, 1111 deselected)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-1/logs/pytest-contract-static-all.txt"
     },
@@ -48,6 +49,11 @@
       "command": "tools/secret_scan.py (0 findings)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-1/logs/secret_scan.txt"
+    },
+    {
+      "command": "Throw-away simulation of the replacement rule (synthetic, no split / merge / Quality steps)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-1/logs/replacement-rule-simulation.txt"
     },
     {
       "command": "DB tests, golden tests, Playwright, migration round trip (no PostgreSQL, no fixture, no UI, no migration)",
@@ -66,7 +72,7 @@
     "P2 open: N7-13"
   ],
   "risks": [
-    "P07-R-01..P07-R-13 in the discovery document",
+    "P07-R-01..P07-R-14 in the discovery document",
     "Collisions with the PHASE_08 / PHASE_11 parts not checkable on this branch",
     "PHASE_06 may still change; recheck discovery section 5 when it is accepted"
   ],

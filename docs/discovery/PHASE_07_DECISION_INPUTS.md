@@ -53,21 +53,36 @@ PROPOSED and are not asked here.
 - **Facts.** WIP-01 refuses more output than input. PHASE_06 reserves at most the BOM need of a serial, so extra leather
   has no path yet (P07-C-12). The BOM has a separate cut quantity per part (P07-C-02). The factory's practice is unknown.
 - **Options.** (a) Operator records scrap with a reason; new pieces only after the production manager approves a request,
-  at most as many as were scrapped; no cutting extra. (b) As (a), with a limit below which the supervisor approves.
+  at most as many as were scrapped (converted into parts by the BOM and rounded up to whole pieces, discovery 7.3); a
+  scrap entry that is being replaced cannot be undone; no cutting extra. (b) As (a), with a limit below which the supervisor approves.
   (c) A fixed extra-cut percentage.
 - **Consequences.** (a) each replacement waits for a person; (b) and (c) need a number only the employer can give.
 - **Recommendation «فقط پیشنهاد»:** (a), change to (b) when the number is known.
 - **Safe as PROVISIONAL:** (a) yes; numbers no. **Blocks:** `recordScrap`, `requestReplacement`, `approveReplacement`.
 
 ## 5. N7-5 (P0) — what must be ready before work starts
-- **Question.** Which missing things stop the start and which only warn?
-- **Facts.** TC13: held batch or missing material blocks. A plan can be committed only with published standards, and none
-  exists (P07-C-17). Skills are recorded in PHASE_05; how complete the records are is unknown.
-- **Options.** (a) Stop: no released technical package, material not accepted, earlier operation not done, machine
-  stopped, order on hold. Warn, supervisor confirms with a reason: no committed plan, no skill record. (b) Everything
-  stops. (c) Everything warns.
-- **Consequences.** (b) stops production today; (c) loses the material and package control the Gate needs.
-- **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes. **Blocks:** `releaseWorkOrder`, `startOperation`.
+- **Fixed, not a question.** These always stop the start and no option changes them: tool, die, cliche or last not
+  ready; batch or material lot on quality hold; machine stopped; material short or not accepted; no released technical
+  package; earlier operation not done; order on hold; a skill record that is expired, revoked or only "learner".
+  Sources: TC/03 (ResourceEligibility, «شرایط خاص»), TC/06 l.18–20, TC10, TC13, WIP-01. Table: discovery 8.1.
+- **Question.** What happens when (1) the person has **no skill record at all** for an operation that asks for one, and
+  (2) there is **no committed plan**?
+- **Facts.** (1) The handoff says it stops: a less skilled person does not replace a skilled one because he is free
+  (TC/03), qualification is not bypassed (TC/06). Skill records exist since PHASE_05, proposed and approved by two
+  people; on day one they may be incomplete, then qualified people would be stopped too. (2) A plan can be committed
+  only with published time standards; none exists (P07-C-17), so requiring it stops production today. The handoff demands
+  a committed plan for a delivery promise, not for a start.
+- **Options.**
+  (a) No skill record: stops. No committed plan: warning, supervisor confirms with a reason.
+  (b) As (a), but during a start-up period the supervisor may confirm by name that a person without a record can do the
+  work; the case goes on a list and the record must follow. **This departs from the handoff** and needs the employer's
+  word and an end date.
+  (c) Both stop.
+- **Consequences.** (a) skill records of the pilot line must be entered before the first day (F-8). (b) starts faster,
+  but an unqualified person may be at a machine: a safety risk carried by a named person. (c) production stops today.
+- **Recommendation «فقط پیشنهاد»:** (a), it does not contradict the handoff.
+- **Safe as PROVISIONAL:** (a) yes. **Not defaultable:** (b). **Blocks:** `releaseWorkOrder`, `startOperation`,
+  `startReworkActivity`.
 
 ## 6. N7-6 (P0) — correcting a wrong entry
 - **Question.** Who may undo, and until when?
@@ -99,15 +114,16 @@ PROPOSED and are not asked here.
 
 ## 9. N7-9 (P1) — personal figures and presence
 - **Question.** Who sees the figures of one person, and how long are they kept?
-- **Facts.** ROLES: supervisor sees anonymised KPIs. Page 28 shows a table by operator name: the two contradict. Raw
+- **Facts.** The handoff contradicts itself: ROLES gives the supervisor anonymised KPIs only; TC/05 «ماتریس حداقل مجوز»
+  gives him individual figures of his own line, and page 28 shows a table by operator name. Raw
   piece counts of different operations must not be compared (21_28 QA 28).
 - **Options.** (a) Each person sees his own; the supervisor his own line; the production manager all; no ranking, no
   export, no link to pay; presence yes / no without a reason. (b) Supervisor sees only line totals. (c) Management
   too.
 - **Consequences.** (b) follows ROLES literally, but line staffing and help for a person become blind; (c) widens
   personal data without a stated need.
-- **Recommendation «فقط پیشنهاد»:** (a). Because it departs from ROLES it needs the employer's own word;
-  until then (b).
+- **Recommendation «فقط پیشنهاد»:** (a). It follows TC/05 but not ROLES, so it needs the employer's own
+  word; until then the narrower (b).
 - **Safe as PROVISIONAL:** only (b). **Not defaultable:** retention period. **Blocks:** `getOperatorPerformance`,
   `recordShiftPresence`.
 
@@ -174,7 +190,7 @@ PROPOSED and are not asked here.
 | Item | P | Answer needed before | Default allowed | Gate item |
 |---|---|---|---|---|
 | N7-1 | P0 | 07.4 | (a) | matrix |
-| N7-5 | P0 | 07.3 | (a) | WIP-01 |
+| N7-5 (skill record, committed plan) | P0 | 07.3 | (a) only | WIP-01, TC10 |
 | N7-4 | P0 | 07.3 | (a) | WIP-01 |
 | N7-3 | P0 | 07.3 | (a) | WIP-02 |
 | N7-2 | P0 | 07.3 | "no SWU, no rework credit" | WIP-03 |
@@ -207,3 +223,4 @@ None of these is guessed; the tables stay empty until they come.
 | F-11 | Measuring instruments with certificate and date | N7-13 |
 | F-12 | Number of terminals and entries per day expected | load test |
 | F-13 | Who keeps the defect list | PHASE_08, `defect_code` |
+| F-14 | Which tools, and which shoe lasts, are not registered in the toolroom yet | tool check before a start (N7-5) |

@@ -399,6 +399,63 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /production/work-orders/{work_order_id}/close:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/WorkOrderId'
+    post:
+      tags:
+      - production-order
+      operationId: closeWorkOrder
+      summary: Close a COMPLETED work order (accepts a remaining short quantity)
+      description: Requires permission `production.order.manage` (deny by default; no role holds it before the PHASE_07
+        permission matrix is approved - docs/discovery/PHASE_07_DISCOVERY.md section 9, proposal N7-1). COMPLETED only,
+        every released unit received as finished goods, no open replacement or material return request (WORK_ORDER_NOT_SETTLED).
+        If-Match = the row version (ETag) of the resource.
+      x-aleekhan-permission: production.order.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrder'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /production/work-orders/{work_order_id}/progress:
     x-aleekhan-status: planned
     x-aleekhan-step: '07.4'
@@ -993,6 +1050,62 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /production/line-split-requests/{line_split_request_id}/withdraw:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/LineSplitRequestId'
+    post:
+      tags:
+      - production-batch
+      operationId: withdrawLineSplit
+      summary: Withdraw an undecided request (requester only)
+      description: Requires permission `production.line_split.request` (deny by default; no role holds it before the PHASE_07
+        permission matrix is approved - docs/discovery/PHASE_07_DISCOVERY.md section 9, proposal N7-1). If-Match = the row
+        version (ETag) of the resource.
+      x-aleekhan-permission: production.line_split.request
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LineSplitRequest'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /production/batches/{work_batch_id}/bundles:
     x-aleekhan-status: planned
     x-aleekhan-step: '07.4'
@@ -1359,8 +1472,10 @@ paths:
       operationId: startOperation
       summary: Start work on an operation
       description: 'Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is approved - docs/discovery/PHASE_07_DISCOVERY.md section 9, proposal N7-1). PENDING NEW DECISION
-        N7-5: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        permission matrix is approved - docs/discovery/PHASE_07_DISCOVERY.md section 9, proposal N7-1). The fixed start
+        blockers apply (start_blocker_rule): tool, quality hold of the batch or its lots, machine, material, package, earlier
+        operation, order on hold. PENDING NEW DECISION N7-5: 409 RULE_NOT_APPROVED until the orchestrator registers and
+        the employer decides it.'
       x-aleekhan-permission: production.activity.record
       x-aleekhan-pending-proposal:
       - N7-5
@@ -1508,9 +1623,10 @@ paths:
       - production-execution
       operationId: resumeActivity
       summary: Resume
-      description: Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is approved - docs/discovery/PHASE_07_DISCOVERY.md section 9, proposal N7-1). If-Match = the row
-        version (ETag) of the resource.
+      description: 'Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
+        permission matrix is approved - docs/discovery/PHASE_07_DISCOVERY.md section 9, proposal N7-1). The fixed start
+        blockers apply (start_blocker_rule): tool, quality hold of the batch or its lots, machine, material, package, earlier
+        operation, order on hold. If-Match = the row version (ETag) of the resource.'
       x-aleekhan-permission: production.activity.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2149,9 +2265,14 @@ paths:
       - production-rework
       operationId: startReworkActivity
       summary: Start rework (real time kept apart, pass REWORK)
-      description: Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is approved - docs/discovery/PHASE_07_DISCOVERY.md section 9, proposal N7-1).
+      description: 'Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
+        permission matrix is approved - docs/discovery/PHASE_07_DISCOVERY.md section 9, proposal N7-1). The fixed start
+        blockers apply (start_blocker_rule): tool, quality hold of the batch or its lots, machine, material, package, earlier
+        operation, order on hold. PENDING NEW DECISION N7-5: 409 RULE_NOT_APPROVED until the orchestrator registers and
+        the employer decides it.'
       x-aleekhan-permission: production.activity.record
+      x-aleekhan-pending-proposal:
+      - N7-5
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2354,6 +2475,64 @@ paths:
       x-aleekhan-mfa-step-up: true
       x-aleekhan-pending-proposal:
       - N7-4
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplacementRequest'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /production/replacement-requests/{replacement_request_id}/cancel:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/ReplacementRequestId'
+    post:
+      tags:
+      - production-rework
+      operationId: cancelReplacement
+      summary: Take back an approved replacement that is not used yet
+      description: Requires permission `production.replacement.approve` (deny by default; no role holds it before the PHASE_07
+        permission matrix is approved - docs/discovery/PHASE_07_DISCOVERY.md section 9, proposal N7-1). Refused with REPLACEMENT_ALREADY_USED
+        when any operation already took in more than it may without the replacement. If-Match = the row version (ETag) of
+        the resource.
+      x-aleekhan-permission: production.replacement.approve
+      x-aleekhan-mfa-step-up: true
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5225,7 +5404,8 @@ components:
     BatchOperation:
       type: object
       additionalProperties: false
-      description: intake_qty never exceeds input_limit_qty (WIP-01). start_blockers lists refusal reasons that hold now.
+      description: intake_qty never exceeds input_limit_qty (WIP-01). start_blockers lists refusal reasons that hold now
+        (start_blocker_rule).
       required:
       - batch_operation_id
       - work_batch_id
@@ -7563,6 +7743,20 @@ components:
         note:
           type: string
           maxLength: 500
+    ReplacementAllowance:
+      type: object
+      additionalProperties: false
+      description: Extra intake of one operation = ceil(approved x units_per_output(operation) / units_per_output(scrapped
+        operation)), in units of that operation.
+      required:
+      - batch_operation_id
+      - qty
+      properties:
+        batch_operation_id:
+          type: string
+          format: uuid
+        qty:
+          $ref: '#/components/schemas/PieceCount'
     ReplacementCreateRequest:
       type: object
       additionalProperties: false
@@ -7590,14 +7784,16 @@ components:
     ReplacementRequest:
       type: object
       additionalProperties: false
-      description: Permission to make scrapped units again. Raises the input limit of the operations that built the scrapped
-        node, by the approved quantity only; never above the recorded scrap.
+      description: Permission to make scrapped units again. qty counts units of the scrapped operation and is never above
+        the scrap entries, all of one operation. allowances shows the extra intake it gives to the scrapped operation and
+        every operation before it. While it is REQUESTED or APPROVED its scrap entries cannot be reversed (SCRAP_USED_BY_REPLACEMENT).
       required:
       - replacement_request_id
       - work_batch_id
+      - scrapped_batch_operation_id
       - scrap_entry_ids
-      - bom_node_id
       - qty
+      - allowances
       - status
       - needs_material
       - requested_by
@@ -7611,6 +7807,9 @@ components:
         work_batch_id:
           type: string
           format: uuid
+        scrapped_batch_operation_id:
+          type: string
+          format: uuid
         scrap_entry_ids:
           type: array
           minItems: 1
@@ -7618,19 +7817,20 @@ components:
           items:
             type: string
             format: uuid
-        bom_node_id:
-          type:
-          - string
-          - 'null'
-          format: uuid
         qty:
           $ref: '#/components/schemas/PieceCount'
+        allowances:
+          type: array
+          maxItems: 300
+          items:
+            $ref: '#/components/schemas/ReplacementAllowance'
         status:
           type: string
           enum:
           - REQUESTED
           - APPROVED
           - REJECTED
+          - CANCELLED
         needs_material:
           type: boolean
         requested_by:
@@ -8123,8 +8323,10 @@ components:
       enum:
       - PUBLISHED
       - NO_APPROVED_STANDARD
+      - NOT_DECIDED
       description: 'NO_APPROVED_STANDARD: no PUBLISHED time standard; minutes are null, never 0 and never a draft value
-        (TIME-01).'
+        (TIME-01). NOT_DECIDED: the credit policy N7-2 is open; earned minutes are null even where a standard is PUBLISHED.
+        The server answers NOT_DECIDED for every earned figure until N7-2 is decided.'
     StartOperationRequest:
       type: object
       additionalProperties: false
@@ -8392,7 +8594,8 @@ components:
       type: object
       additionalProperties: false
       description: planned_qty falls when units are split out. complete_sets_qty = whole output units for which every cut
-        part exists (page 21).
+        part exists (page 21). fg_received_qty is kept from the PHASE_09 receipt events and never exceeds the quantity released
+        by Quality.
       required:
       - work_batch_id
       - batch_no
@@ -8404,6 +8607,8 @@ components:
       - status
       - line_ids
       - complete_sets_qty
+      - attainable_qty
+      - fg_received_qty
       - open_wip
       - row_version
       properties:
@@ -8436,6 +8641,10 @@ components:
             format: uuid
         complete_sets_qty:
           $ref: '#/components/schemas/PieceBalance'
+        attainable_qty:
+          $ref: '#/components/schemas/PieceBalance'
+        fg_received_qty:
+          $ref: '#/components/schemas/PieceBalance'
         open_wip:
           type: boolean
         row_version:
@@ -8467,10 +8676,13 @@ components:
       - REWORK
       - HOLD
       - FG_RECEIVED
+      - SCRAPPED
       - MERGED
       - CANCELLED
-      description: STATE_EVENT ProductionBatch plus MERGED and CANCELLED. A batch leaves QC_PENDING only through quality
-        dispositions; FG_RECEIVED is set by the PHASE_09 event.
+      description: STATE_EVENT ProductionBatch plus SCRAPPED, MERGED and CANCELLED. A batch leaves QC_PENDING only through
+        quality dispositions. SCRAPPED = no unit of the batch can be delivered any more (HOLD -> SCRAPPED when the held
+        units are scrapped); an approved replacement brings it back to WORK_IN_PROGRESS until the work order is CLOSED.
+        FG_RECEIVED is set and unset only by the PHASE_09 receipt event and its reversal.
     WorkOrder:
       type: object
       additionalProperties: false
@@ -8604,10 +8816,14 @@ components:
     WorkOrderProgress:
       type: object
       additionalProperties: false
+      description: attainable_qty = output units that can still be or already are released; short_qty = quantity - attainable_qty
+        (scrapped and not replaced).
       required:
       - work_order_id
       - quantity
       - released_by_quality_qty
+      - attainable_qty
+      - short_qty
       - operations
       - as_of
       properties:
@@ -8617,6 +8833,10 @@ components:
         quantity:
           $ref: '#/components/schemas/PieceCount'
         released_by_quality_qty:
+          $ref: '#/components/schemas/PieceBalance'
+        attainable_qty:
+          $ref: '#/components/schemas/PieceBalance'
+        short_qty:
           $ref: '#/components/schemas/PieceBalance'
         operations:
           type: array
@@ -8739,6 +8959,8 @@ x-aleekhan-conventions:
       - N7-4
       reverseProductionEntry:
       - N7-6
+      startReworkActivity:
+      - N7-5
       requestReplacement:
       - N7-4
       approveReplacement:
@@ -8772,9 +8994,22 @@ x-aleekhan-conventions:
       - N7-13
       recordCalibration:
       - N7-13
+    start_blocker_rule: 'Fixed by the handoff (TC/03, TC/06, TC13), never overridden: TOOL_NOT_READY, BATCH_ON_QUALITY_HOLD,
+      LOT_ON_QUALITY_HOLD, MACHINE_DOWN, MATERIAL_NOT_ACCEPTED, PACKAGE_NOT_RELEASED, OUTPUT_EXCEEDS_INPUT, WORK_ORDER_ON_HOLD,
+      TRANSFER_NOT_RECEIVED. SKILL_NOT_VALID (expired, revoked or learner) blocks too. SKILL_NOT_APPROVED (no record) blocks
+      as the default of N7-5.'
+    earned_figures_pending:
+      getLineBoard:
+      - N7-2
+      getOperatorPerformance:
+      - N7-2
+    replacement_rule: allowance(o) = sum over scrapped operations s at or after o of ceil(approved(s) x units_per_output(o)
+      / units_per_output(s)); approved(s) <= scrap(s) at all times.
+    finished_goods_rule: FG_RECEIVED follows the PHASE_09 receipt event and its reversal, exactly once per receipt id, never
+      above the quantity released by Quality. A PARTIALLY_DELIVERED serial does not stop production postings.
     quantity_rule: 'WIP-01: for every edge p -> s of the pinned OPC, intake(s) x units_per_output(p) <= output(p) x units_per_output(s);
-      for a first operation intake <= planned x units_per_output + approved replacement. Piece quantities are JSON integers;
-      material quantities are StockQuantityText.'
+      for every operation intake <= planned x units_per_output + allowance (replacement_rule). Piece quantities are JSON
+      integers; material quantities are StockQuantityText.'
     ledger_rule: Append-only; corrections are REVERSAL entries; every posting has a permanent unique key besides the 24
       h Idempotency-Key record.
     quality_rule: Production never sets a grade or a disposition over HTTP. Dispositions arrive only through the service
@@ -8797,7 +9032,14 @@ x-aleekhan-conventions:
       MATERIAL_NOT_ACCEPTED: STATE_TRANSITION_NOT_ALLOWED
       TRANSFER_NOT_RECEIVED: STATE_TRANSITION_NOT_ALLOWED
       MACHINE_DOWN: STATE_TRANSITION_NOT_ALLOWED
+      TOOL_NOT_READY: STATE_TRANSITION_NOT_ALLOWED
+      BATCH_ON_QUALITY_HOLD: STATE_TRANSITION_NOT_ALLOWED
+      LOT_ON_QUALITY_HOLD: STATE_TRANSITION_NOT_ALLOWED
       SKILL_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
+      SKILL_NOT_VALID: STATE_TRANSITION_NOT_ALLOWED
+      WORK_ORDER_NOT_SETTLED: STATE_TRANSITION_NOT_ALLOWED
+      SCRAP_USED_BY_REPLACEMENT: STATE_TRANSITION_NOT_ALLOWED
+      REPLACEMENT_ALREADY_USED: STATE_TRANSITION_NOT_ALLOWED
       PARALLEL_LINE_NEEDS_SPLIT_APPROVAL: STATE_TRANSITION_NOT_ALLOWED
       SPLIT_POINT_NOT_UNIFORM: STATE_TRANSITION_NOT_ALLOWED
       BATCH_HAS_OPEN_WORK: STATE_TRANSITION_NOT_ALLOWED
@@ -8837,4 +9079,5 @@ x-aleekhan-conventions:
     - Finished-goods receipt and dispatch (PHASE_09)
     - Payroll, costing and HR master data (PHASE_10)
     - AI actions (PHASE_11)
+    - 'Customer returns: open item, no operation here (PHASE_07_DISCOVERY.md section 15)'
     - Import of old ReportFlow records (PHASE_12)

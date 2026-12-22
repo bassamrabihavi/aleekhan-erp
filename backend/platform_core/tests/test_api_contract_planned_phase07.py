@@ -44,6 +44,7 @@ REQUIRED_BLOCKS = {
 REQUIRED_PENDING = {
     "releaseWorkOrder": {"N7-5"},
     "startOperation": {"N7-5"},
+    "startReworkActivity": {"N7-5"},
     "cancelWorkOrder": {"N7-12"},
     "requestLineSplit": {"N7-3"},
     "approveLineSplit": {"N7-3"},
@@ -198,7 +199,7 @@ def test_part_is_valid_openapi_and_marked_as_planned_work_ahead() -> None:
     assert part()["servers"] == oc.spec()["servers"]
     assert _conv()["formally_started"] is False and _conv()["step"] == STEP
     assert "not formally started" in part()["info"]["summary"]
-    assert (len(list(_ops())), len(part()["paths"])) == (98, 89)
+    assert (len(list(_ops())), len(part()["paths"])) == (101, 92)
     for path, item in part()["paths"].items():
         assert item[oc.PLANNED_MARKER] == oc.PLANNED_VALUE and item["x-aleekhan-step"] == STEP, path
         assert path.startswith(PREFIXES), path
@@ -338,6 +339,53 @@ def test_refusal_reasons_map_to_existing_error_codes() -> None:
     assert {"OUTPUT_EXCEEDS_INPUT", "PARALLEL_LINE_NEEDS_SPLIT_APPROVAL", "OFFLINE_ACTOR_MISMATCH"} <= set(
         reasons
     )
+
+
+FIXED_BLOCKERS = {"TOOL_NOT_READY", "BATCH_ON_QUALITY_HOLD", "LOT_ON_QUALITY_HOLD", "MACHINE_DOWN"}
+
+
+def test_tool_and_quality_hold_are_fixed_start_blockers() -> None:
+    """REV-0901: TC/03 and TC13 block the start; no option of N7-5 may weaken them."""
+    reasons, rule = _conv()["refusal_reasons"], _conv()["start_blocker_rule"]
+    for reason in FIXED_BLOCKERS | {"SKILL_NOT_APPROVED", "SKILL_NOT_VALID"}:
+        assert reasons[reason] == "STATE_TRANSITION_NOT_ALLOWED" and reason in rule, reason
+    fixed = rule.split("SKILL_NOT_VALID")[0]
+    assert "never overridden" in fixed and all(r in fixed for r in FIXED_BLOCKERS)
+    for op_id in ("startOperation", "startReworkActivity", "resumeActivity"):
+        assert "start_blocker_rule" in _by_id()[op_id]["description"], op_id
+
+
+def test_no_earned_figure_is_readable_without_a_state_while_n7_2_is_open() -> None:
+    """REV-0904: earned minutes are a credit; nobody approved a credit policy yet."""
+    assert "NOT_DECIDED" in _schema("StandardState")["enum"]
+    assert "N7-2" in _schema("StandardState")["description"]
+    earned = set()
+    for name, schema in _own_schemas().items():
+        for prop, node in schema.get("properties", {}).items():
+            if prop.startswith(("earned", "credited")):
+                assert "standard_state" in schema["required"], (name, prop)
+                assert {"type": "null"} in node["oneOf"], (name, prop)
+                earned.add(name)
+    readers = {i for i, op in _by_id().items() if earned & _reachable(op["responses"])}
+    assert readers == set(_conv()["earned_figures_pending"]) == {"getLineBoard", "getOperatorPerformance"}
+    assert all(v == ["N7-2"] for v in _conv()["earned_figures_pending"].values())
+
+
+def test_replacement_and_final_batch_state() -> None:
+    """REV-0902 / REV-0903 / REV-0905."""
+    reasons = _conv()["refusal_reasons"]
+    assert {"SCRAP_USED_BY_REPLACEMENT", "REPLACEMENT_ALREADY_USED", "REPLACEMENT_EXCEEDS_SCRAP"} <= set(
+        reasons
+    )
+    assert (
+        "ceil(" in _conv()["replacement_rule"] and "allowances" in _schema("ReplacementRequest")["required"]
+    )
+    assert {"SCRAPPED", "FG_RECEIVED"} <= set(_schema("WorkBatchStatus")["enum"])
+    # a state with a human decision has a command
+    assert {"closeWorkOrder", "withdrawLineSplit", "cancelReplacement"} <= set(_by_id())
+    # finished goods and customer returns enter through events / other phases, never through an operation here
+    assert not {p for p, _m, _op in _ops() if re.search(r"finished|receipts/fg|customer|return-batch", p)}
+    assert "PARTIALLY_DELIVERED" in _conv()["finished_goods_rule"]
 
 
 # ------------------------------------------------------------------------------- Gate rules

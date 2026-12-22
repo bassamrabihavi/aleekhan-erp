@@ -7,27 +7,30 @@ django: version: 5.2.20, settings: aleekhan.settings_test (from ini)
 rootdir: ~/aleekhan-erp/backend
 configfile: pyproject.toml
 plugins: platformdirs-4.16.0, hypothesis-6.170.4, django-4.14.0
-collecting ... collected 19 items
+collecting ... collected 22 items
 
-platform_core/tests/test_api_contract_planned_phase07.py::test_part_is_valid_openapi_and_marked_as_planned_work_ahead PASSED [  5%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_part_has_no_duplicate_mapping_key PASSED [ 10%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_part_merges_into_the_shared_contract_without_collision PASSED [ 15%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_every_component_is_used PASSED [ 21%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_every_operation_needs_session_and_a_proposed_permission PASSED [ 26%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_mutations_require_idempotency_and_actions_require_if_match PASSED [ 31%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_lists_are_paged PASSED [ 36%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_blocked_operations_name_open_registered_decisions PASSED [ 42%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_pending_operations_name_a_documented_proposal PASSED [ 47%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_mfa_belongs_to_the_permission PASSED [ 52%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_refusal_reasons_map_to_existing_error_codes PASSED [ 57%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_piece_quantities_are_integers PASSED [ 63%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_wip_rules_are_visible_in_the_contract PASSED [ 68%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_the_ledger_is_append_only PASSED [ 73%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_production_writes_no_quality_result_and_no_stock PASSED [ 78%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_no_money_field PASSED [ 84%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_public_board_and_terminal_show_no_personal_data PASSED [ 89%]
-platform_core/tests/test_api_contract_planned_phase07.py::test_performance_never_adds_raw_counts_of_different_operations PASSED [ 94%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_part_is_valid_openapi_and_marked_as_planned_work_ahead PASSED [  4%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_part_has_no_duplicate_mapping_key PASSED [  9%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_part_merges_into_the_shared_contract_without_collision PASSED [ 13%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_every_component_is_used PASSED [ 18%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_every_operation_needs_session_and_a_proposed_permission PASSED [ 22%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_mutations_require_idempotency_and_actions_require_if_match PASSED [ 27%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_lists_are_paged PASSED [ 31%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_blocked_operations_name_open_registered_decisions PASSED [ 36%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_pending_operations_name_a_documented_proposal PASSED [ 40%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_mfa_belongs_to_the_permission PASSED [ 45%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_refusal_reasons_map_to_existing_error_codes PASSED [ 50%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_tool_and_quality_hold_are_fixed_start_blockers PASSED [ 54%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_no_earned_figure_is_readable_without_a_state_while_n7_2_is_open PASSED [ 59%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_replacement_and_final_batch_state PASSED [ 63%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_piece_quantities_are_integers PASSED [ 68%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_wip_rules_are_visible_in_the_contract PASSED [ 72%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_the_ledger_is_append_only PASSED [ 77%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_production_writes_no_quality_result_and_no_stock PASSED [ 81%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_no_money_field PASSED [ 86%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_public_board_and_terminal_show_no_personal_data PASSED [ 90%]
+platform_core/tests/test_api_contract_planned_phase07.py::test_performance_never_adds_raw_counts_of_different_operations PASSED [ 95%]
 platform_core/tests/test_api_contract_planned_phase07.py::test_discovery_document_covers_every_operation_and_permission PASSED [100%]
 
-============================== 19 passed in 8.16s ==============================
+============================== 22 passed in 8.13s ==============================
 exit=0
