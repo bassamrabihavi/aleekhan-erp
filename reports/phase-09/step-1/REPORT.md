@@ -95,3 +95,4 @@ Replaces the provisional (a): new production only. Opening counts and earlier de
 REV9-22 and REV9-23 no longer apply. New consequence R9-3: orders half delivered before go-live.
 N9-5 answered (a) at 19:58 UTC, as recommended; texts only, nothing else changed.
 N9-10 answered (a) at 19:59 UTC, as recommended; texts only.
+N9-12 answered (a) at 20:01 UTC, as recommended; texts only.

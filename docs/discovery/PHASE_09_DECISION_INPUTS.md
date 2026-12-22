@@ -127,6 +127,8 @@ Blocks: `postFgReceipt`, `resolveFgDiscrepancy`.
 Blocks: `approveFgCount`.
 
 ## N9-12 (P1) — goods lost on the way
+**ANSWERED by the employer (card, 2026-12-22 20:01 UTC): option (a), still owed.** Not yet in the decision log; the contract
+keeps its N9-12 gate until it has a DEC id. The rules already count it this way (`LineFlow.lost`).
 - (a) **Still owed to the customer: the serial stays open and the pieces are produced or sent again, unless the order is
   lowered.** Recommended.
 - (b) Settled with the customer outside the system; the serial counts as complete with a recorded loss.
