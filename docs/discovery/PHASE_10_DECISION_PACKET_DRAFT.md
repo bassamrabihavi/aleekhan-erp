@@ -13,7 +13,8 @@ Asked by card 2026-12-22 16:38 UTC; DEC-068 default (a) from 18:38 UTC if unansw
 - (b) No individual pay in the system; page 38 keeps skills and training only. Safest, but the phase's pay part is
   dropped.
 - (c) The owner and Finance also see all pay.
-Blocks: use of every `hr.payroll.*` operation. Follow-up if (a) or (c): names of the people.
+Difference to know: the handoff role table lets Finance read an "approved payroll subset"; (a) removes that, because
+pricing uses rates, not salaries. Blocks: use of every `hr.payroll*` operation. Follow-up if (a) or (c): names of the people.
 
 ## DEC-021 (P1) — how labour, machine and overhead are priced
 - (a) Finance enters a rate per person-minute for each skill group, a rate per machine-minute for each machine group, and
@@ -21,7 +22,8 @@ Blocks: use of every `hr.payroll.*` operation. Follow-up if (a) or (c): names of
   salaries. **Recommended.**
 - (b) One average labour rate for the factory. Simpler, less accurate.
 - (c) Labour rates computed from real salaries. Can reveal pay in small groups.
-Blocks: a complete estimate. Follow-up: overhead drivers; whether set-up and waiting time are charged.
+Blocks: a complete estimate. Follow-up: overhead drivers; whether set-up and waiting time are charged;
+how tooling, packaging and the fixed cost of an order are charged (until then an estimate says it is incomplete).
 
 ## P10-D1 (P0) — roles
 - (a) Four new roles: cost officer (proposes), finance manager (approves), HR officer (proposes), HR manager (approves).
@@ -39,8 +41,8 @@ Until decided no role holds a PHASE_10 permission.
 - (b) Always the last purchase price from Rahkaran; needs a purchase export that is not known to exist.
 
 ## P10-D4 (P1) — quotes and margin
-- (a) Margin is entered per quote by Commercial, visible only with its own permission; the validity date is entered each
-  time. **Recommended.** (b) A fixed margin and validity the employer gives.
+- (a) Commercial enters the price and the basis of its margin; the system shows price minus cost. Cost and margin are
+  visible only with their own permission; the validity date is entered each time. **Recommended.** (b) A fixed margin and validity the employer gives.
 
 ## P10-D5 (P1, needed after PHASE_07) — individual performance
 - (a) Each person sees himself, a supervisor sees his line, HR sees all; always with quality and stoppages; no ranking and

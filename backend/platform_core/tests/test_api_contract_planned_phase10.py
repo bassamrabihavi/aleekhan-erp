@@ -21,6 +21,8 @@ from typing import Any
 import yaml
 from openapi_schema_validator import OAS31Validator
 
+from platform_core.engine.redaction import is_sensitive_key
+
 from . import openapi_contract as oc
 
 PLANNED_PATH = oc.REPO_ROOT / "docs" / "api" / "phase10-planned.yaml"
@@ -40,8 +42,8 @@ MFA_PERMISSIONS = {
 }
 # POST operations that only read: the purpose (or query) travels in the body, never in a URL or access log.
 READ_POSTS = {"getMemberPay", "getPayChangeRequest", "queryMetric"}
-ACTION = re.compile(r"/(decide|review|issue|withdraw|revoke|publish)$")
-PAY_WORD = re.compile(r"(^|_)(pay|salary|wage|payroll)(_|$)", re.IGNORECASE)
+ACTION = re.compile(r"/(decide|review|issue|withdraw|revoke|publish|submit|retire)$")
+PAY_WORD = re.compile(r"(^|_)(pay|salary|wage|payroll|income|earnings|bonus|compensation)(_|$)", re.I)
 MONEY_WORD = re.compile(r"_rial$")
 
 
@@ -113,7 +115,7 @@ def test_every_reference_resolves_and_every_schema_is_valid_and_used() -> None:
 def test_paths_are_planned_for_10_4_and_do_not_collide_with_the_served_contract() -> None:
     ops = _operations()
     ids = [op["operationId"] for _p, _m, op in ops]
-    assert len(ids) == len(set(ids)) == 40
+    assert len(ids) == len(set(ids)) == 42
     assert not set(ids) & {op["operationId"] for _p, _m, op in oc.operations()}
     for path, item in planned()["paths"].items():
         assert item["x-aleekhan-status"] == "planned" and item["x-aleekhan-step"] == "10.4", path
@@ -176,6 +178,27 @@ def test_pay_values_only_in_payroll_operations_and_never_in_a_get() -> None:
     assert writers == {"createPayChangeRequest"}
 
 
+def test_every_pay_and_money_field_is_known_to_the_redaction_guard() -> None:
+    """REV-1001: audit and outbox protection works by key name, so the names must match its deny-list."""
+    covered = set()
+    for name, schema in _schemas().items():
+        for field, node in schema.get("properties", {}).items():
+            if any(r.endswith(("/PayValueRial", "MoneyRial")) for r in _refs(node)):
+                assert is_sensitive_key(field), (name, field)
+                covered.add(field)
+    assert {"salary_value", "proposed_salary_value", "amount_rial", "margin_amount_rial"} <= covered
+
+
+def test_pay_writes_answer_without_the_value() -> None:
+    """REV-1005: idempotency records store response bodies; only the two logged reads return a value."""
+    returning = {
+        op["operationId"]
+        for _p, _m, op in _operations()
+        if any(r.endswith("/PayValueRial") for n in _reachable(op["responses"]) for r in _refs(_schemas()[n]))
+    }
+    assert returning == {"getMemberPay", "getPayChangeRequest"}
+
+
 def test_cost_lines_are_traceable_and_money_is_decimal_text() -> None:
     line = _schemas()["EstimateLine"]
     assert {
@@ -189,15 +212,16 @@ def test_cost_lines_are_traceable_and_money_is_decimal_text() -> None:
     components = set(_schemas()["CostComponent"]["enum"])
     assert {"MATERIAL", "LABOUR", "MACHINE", "OVERHEAD"} <= components
     estimate = _schemas()["Estimate"]
-    assert {"type": "null"} in estimate["properties"]["total_rial"]["anyOf"]
+    assert {"type": "null"} in estimate["properties"]["total_amount_rial"]["anyOf"]
     # field permissions: absent, not null, for a reader without them
-    assert "lines" not in estimate["required"]
-    assert "margin_rial" not in _schemas()["QuoteRevision"]["required"]
+    assert not {"lines", "total_amount_rial", "unit_cost_rial"} & set(estimate["required"])
+    assert {"TOOLING", "PACKAGING", "FIXED_ORDER"} <= components
+    assert "margin_amount_rial" not in _schemas()["QuoteRevision"]["required"]
     for name, schema in _schemas().items():
         for field, node in schema.get("properties", {}).items():
             assert node.get("type") != "number", (name, field)
             if MONEY_WORD.search(field):
-                assert any(r.endswith("/MoneyRial") for r in _refs(node)), (name, field)
+                assert any(r.endswith("MoneyRial") for r in _refs(node)), (name, field)
 
 
 def test_metrics_carry_revision_state_and_source_times_and_no_free_expression() -> None:
