@@ -296,7 +296,8 @@ paths:
       summary: Post a physical receipt of goods released by QC
       description: Requires permission `fg.receipt.post` (proposal N9-1; no role holds it until decided). A record
         outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-10 is decided; nothing is
-        written. Only an ACTIVE release that does not come from a return; more than QC released is refused (INV-09-02).
+        written. Only an ACTIVE release that does not come from a return; more than receivable_qty is refused (INV-09-02,
+        -13).
       x-aleekhan-permission: fg.receipt.post
       x-aleekhan-pending-proposal:
       - N9-10
@@ -2779,6 +2780,7 @@ components:
       - RECOUNTED
       - GOODS_FOUND
       - CONFIRMED_MISSING
+      - SPOILED_AFTER_RELEASE
     DiscrepancyResolveRequest:
       type: object
       additionalProperties: false
@@ -3808,7 +3810,8 @@ components:
           maxLength: 64
     ReceivableRelease:
       type: object
-      description: Read model of a PHASE_08 release. The grade is owned by QC and never entered here (C9-10).
+      description: Read model of a PHASE_08 release. The grade is owned by QC and never entered here (C9-10). receivable_qty
+        is limited by the release and by the good output of the batch (INV-09-13).
       additionalProperties: false
       required:
       - qc_release_id
