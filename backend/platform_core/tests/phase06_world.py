@@ -94,7 +94,17 @@ def open_rules(monkeypatch: pytest.MonkeyPatch, *decisions: str) -> None:
     )
 
 
-ALL_GATES = ("DEC-015", "DEC-016", "DEC-017", "DEC-106")
+ALL_GATES = (
+    "DEC-015",
+    "DEC-016",
+    "DEC-017",
+    "DEC-095",
+    "DEC-096",
+    "DEC-097",
+    "DEC-098",
+    "DEC-101",
+    "DEC-106",
+)
 
 
 @dataclass(frozen=True)

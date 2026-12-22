@@ -1,0 +1,4 @@
+# 06.3 R1 rework: migration tests whose head pin moved to 0055 (PHASE_03 / 04 / 05) (PG 16, --create-db, DB test_rw0631_d)
+...................                                                      [100%]
+19 passed in 1760.05s (0:29:20)
+exit=0

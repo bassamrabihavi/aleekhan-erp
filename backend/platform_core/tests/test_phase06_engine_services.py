@@ -21,6 +21,8 @@ from typing import Any
 import pytest
 
 from platform_core.devtools import phase06_factories as f6
+from platform_core.devtools.phase01_factories import user as p6user
+from platform_core.engine.context import db_now
 from platform_core.engine.errors import AleekhanError
 from platform_core.engine.events import CATALOGUE
 from platform_core.integration import phase06_import as imp
@@ -36,7 +38,7 @@ from platform_core.material.models import MaterialItem
 from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.supply import requirements
 from platform_core.supply.material_models import RequirementRow
-from platform_core.warehouse import gaps, holds, postings, separations, snapshots
+from platform_core.warehouse import gaps, gates, holds, postings, separations, snapshots
 from platform_core.warehouse.models import (
     CycleCount,
     GapCase,
@@ -50,8 +52,8 @@ from platform_core.warehouse.models import (
     StockLedgerEntry,
     WarehouseLocation,
 )
-from platform_core.warehouse.pure import NetInput
-from platform_core.warehouse.refusals import R6, REASON_CODE
+from platform_core.warehouse.pure import NetInput, freshness
+from platform_core.warehouse.refusals import GATE_REASON, R6, REASON_CODE
 
 from . import phase06_world as w
 from .phase06_world import T0, People
@@ -420,7 +422,9 @@ def test_count_approver_counter_maker_and_stale_count(p: People, gates_open: Non
     emitted("warehouse.cycle_count.cancelled", id=str(c3.pk))
 
 
-def test_opening_balance_from_an_approved_opening_count_once(p: People, gates_open: None) -> None:
+def test_opening_balance_from_an_approved_opening_count_once(
+    p: People, gates_open: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     mat, _u = w.stock_material()
     a = w.bin_()
     c = postings.start_count(p.who.caller, kind="OPENING")
@@ -460,18 +464,34 @@ def test_opening_balance_from_an_approved_opening_count_once(p: People, gates_op
         cycle_count_id=c.pk,
         idempotency_key=k,
     ).replayed
+    before = counts()
+    refused(
+        lambda: postings.post_opening_balance(
+            p.whm2.caller, method="PHYSICAL_COUNT", reason="افتتاحیه دیگر ساختگی", cycle_count_id=c.pk,
+            idempotency_key=k,
+        ),
+        R6.IDEMPOTENCY_PAYLOAD_MISMATCH,
+    )  # fmt: skip
+    assert counts() == before
     refused(
         lambda: postings.post_opening_balance(
             p.whm2.caller, method="PHYSICAL_COUNT", reason="افتتاحیه ساختگی", cycle_count_id=c.pk
         ),
         R6.OPENING_BALANCE_EXISTS,
     )
-    exc = refused(
+    # DEC-095 open = its recommended option (a) PHYSICAL_COUNT; option (b) SNAPSHOT_UNLOTTED is not built
+    refused(
         lambda: postings.post_opening_balance(p.whm2.caller, method="SNAPSHOT_UNLOTTED", reason="ساختگی"),
-        R6.OPENING_RULE_NOT_APPROVED,
-        code="RULE_NOT_APPROVED",
+        R6.STATE_NOT_ALLOWED,
     )
-    assert exc.decision_id == "DEC-095"
+    w.open_rules(monkeypatch, *(d for d in w.ALL_GATES if d != "DEC-095"))
+    for method in ("PHYSICAL_COUNT", "SNAPSHOT_UNLOTTED"):
+        exc = refused(
+            lambda m=method: postings.post_opening_balance(p.whm2.caller, method=m, reason="ساختگی"),  # type: ignore[misc]
+            R6.OPENING_RULE_NOT_APPROVED,
+            code="RULE_NOT_APPROVED",
+        )
+        assert exc.decision_id == "DEC-095"
 
 
 # ---------------------------------------------------------------------------------------------- separation
@@ -778,9 +798,26 @@ def test_synthetic_golden_import_keeps_raw_cells_and_formulas_and_never_the_pric
     )
     assert not again.created and again.batch.pk == res.batch.pk and again.snapshot_id == snap.pk
     assert (ImportBatch.objects.count(), SourceSnapshot.objects.count(), SourceCell.objects.count()) == before
-    # raw cells only with integration.raw_cell.read
+    # raw cells: showing them is gated by DEC-101 (06.3 R1, REV-0631), then only integration.raw_cell.read
+    exc = refused(lambda: imp.raw_cells(p.dio.caller, res.batch.pk), R6.RAW_CELL_RULE_NOT_APPROVED)
+    assert exc.decision_id == "DEC-101"
+    w.open_rules(monkeypatch, "DEC-101")
     assert any(c["formula_text"] == "=E3+F3-G3" for c in imp.raw_cells(p.dio.caller, res.batch.pk))
     refused(lambda: imp.raw_cells(p.who.caller, res.batch.pk), code="ACCESS_DENIED")
+    # REV-0635: offset >= 0, 1 <= limit <= 100 (400 VALIDATION_FAILED, never a queryset error)
+    page = imp.raw_cells(p.dio.caller, res.batch.pk, limit=5, offset=2)
+    assert len(page) == 5
+    assert page == imp.raw_cells(p.dio.caller, res.batch.pk, limit=100)[2:7]
+    for bad in (
+        {"offset": -1},
+        {"limit": -1},
+        {"limit": 0},
+        {"limit": 101},
+        {"offset": "1"},
+        {"limit": True},
+    ):
+        exc = refused(lambda b=bad: imp.raw_cells(p.dio.caller, res.batch.pk, **b), R6.INVALID)  # type: ignore[misc]
+        assert exc.errors[0].field == next(iter(bad)), bad
     # nothing about a price in audit / outbox
     assert not AuditEvent.objects.filter(after__icontains="1234").exists()
 
@@ -862,10 +899,11 @@ def test_import_refuses_unmapped_headers_missing_sheet_and_unreadable_files_writ
 
 
 def _imported(
-    p: People, prof: Any, known: MaterialItem, known2: MaterialItem, as_of: dt.datetime
+    p: People, prof: Any, known: MaterialItem, known2: MaterialItem, as_of: dt.datetime, variant: int = 0
 ) -> SourceSnapshot:
     rows = _rows(known, known2)[:2]
     rows[0][4] = as_of.day  # a different file per instant
+    rows[1][4], rows[1][7] = variant, 3 + variant  # same instant, other (balanced) file: DEC-016 (c)
     rows[0][7] = ("=", as_of.day + 1)
     res = imp.import_stock_workbook(
         p.dio.caller,
@@ -892,11 +930,17 @@ def test_snapshot_accounting_is_gated_dated_four_eyes_and_never_older(
     s1 = snapshots.account_snapshot(p.whm.caller, s1.pk, expected_version=s1.row_version)
     emitted("warehouse.source_snapshot.accounted", id=str(s1.pk))
     status = snapshots.snapshot_status(p.who.caller)
-    # WH-01 stale banner: the allowed age is not configured (DEC-016) -> UNKNOWN, never a default number
+    # WH-01 stale banner (06.3 R1, REV-0634): the allowed age is not configured (DEC-016) -> the source's
+    # labelled TECHNICAL_DEFAULT (0006: 24 h; DEC-016 (c) of the DEC-094 packet), never presented as decided
+    tech = dt.timedelta(hours=24)
     assert status == {
-        "snapshot_id": str(s1.pk), "as_of": T0.isoformat(), "freshness": "UNKNOWN",
-        "threshold_configured": False, "blocked_by_decisions": ["DEC-016"],
+        "snapshot_id": str(s1.pk), "as_of": T0.isoformat(),
+        "freshness": str(freshness(T0, tech, db_now())), "threshold_hours": "24",
+        "threshold_basis": "TECHNICAL_DEFAULT", "threshold_configured": False, "flags": [],
+        "blocked_by_decisions": ["DEC-016"],
     }  # fmt: skip
+    assert freshness(T0 - dt.timedelta(hours=25), tech, T0) == "STALE"
+    assert freshness(T0 - dt.timedelta(hours=24), tech, T0) == "FRESH"
     older = _imported(p, prof, known, known2, T0 - dt.timedelta(days=1))
     refused(
         lambda: snapshots.account_snapshot(p.whm.caller, older.pk, expected_version=older.row_version),
@@ -911,6 +955,19 @@ def test_snapshot_accounting_is_gated_dated_four_eyes_and_never_older(
     s1.refresh_from_db()
     assert s1.status == "SUPERSEDED" and s1.superseded_by_id == newer.pk
     emitted("warehouse.source_snapshot.superseded", id=str(s1.pk))
+    # DEC-016 (c) (06.3 R1, REV-0634; DB rule 0055): a second export with the SAME date is accepted and
+    # flagged, never refused; it supersedes the current one
+    newer = SourceSnapshot.objects.get(pk=newer.pk)
+    same = _imported(p, prof, known, known2, T0 + dt.timedelta(days=1), variant=1)
+    assert same.pk != newer.pk and same.as_of == newer.as_of
+    assert snapshots.snapshot_flags(same) == ["SAME_AS_OF"]
+    same = snapshots.account_snapshot(p.whm.caller, same.pk, expected_version=same.row_version)
+    newer.refresh_from_db()
+    assert same.status == "ACCOUNTED" and newer.status == "SUPERSEDED" and newer.superseded_by_id == same.pk
+    audit = AuditEvent.objects.filter(action="warehouse.source_snapshot.account", resource_id=str(same.pk))
+    after = audit.get().after
+    assert after is not None and after["flags"] == ["SAME_AS_OF"]
+    assert snapshots.snapshot_status(p.who.caller)["flags"] == ["SAME_AS_OF"]
     undated_res = imp.import_stock_workbook(
         p.dio.caller, prof.pk, content=w.synthetic_stock_workbook(_rows(known, known2)[1:2]),
         original_name="u.xlsx", source_as_of=None,
@@ -1055,3 +1112,242 @@ def test_no_phase06_event_payload_carries_a_quantity_code_name_or_price() -> Non
         if s.producer == "platform_core.warehouse" or s.event_type.startswith("integration."):
             fields = set(s.versions[max(s.versions)])
             assert not fields & {"qty", "quantity", "lot_no", "item_code", "name_fa", "grade_text", "price"}
+
+
+# ---------------------------------------------------------------------------------------------- 06.3 R1
+# REV-0631: every operation the DEC-094 packet lists as "blocked while open" is gated by its own decision.
+def _graded_demand(mat: MaterialItem, q: str = "2") -> tuple[Any, SeparationLine]:
+    ser, pkg = f6.serial_with_package()
+    sep = f6.separation(ser, pkg, p6user(), required_grade_text="SYN-GRADE-A")
+    return sep, f6.separation_line(sep, mat, q)
+
+
+def _packet_calls(p: People, lt: MaterialLot, graded_sep: Any) -> list[tuple[str, Callable[[], Any], str]]:
+    x = uuid.uuid4()
+    return [
+        ("setLotGrade", lambda: holds.set_lot_grade(
+            p.qa.caller, lt.pk, grade_text="SYN-G", expected_version=lt.row_version), "DEC-096"),
+        ("closeGapCase", lambda: gaps.close_gap(p.who.caller, x, expected_version=1, note="ساختگی"),
+         "DEC-098"),
+        ("cancelGapCase", lambda: gaps.cancel_gap(
+            p.who.caller, x, expected_version=1, reason="لغو ساختگی"), "DEC-098"),
+        ("listRawCells", lambda: imp.raw_cells(p.dio.caller, x), "DEC-101"),
+        ("postOpeningBalance", lambda: postings.post_opening_balance(
+            p.whm.caller, method="PHYSICAL_COUNT", reason="افتتاحیه ساختگی", cycle_count_id=x), "DEC-095"),
+        ("reserveSeparation", lambda: separations.reserve_separation(p.who.caller, x), "DEC-097"),
+        ("reserveSeparation (graded line)", lambda: separations.reserve_separation(
+            p.who.caller, graded_sep.pk), "DEC-096"),
+    ]  # fmt: skip
+
+
+def test_r1_every_packet_blocked_operation_is_refused_by_its_own_decision_writing_nothing(
+    p: People, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lt, _loc, _e = f6.received_lot("5", by=p.who.user)
+    graded_sep, _line = _graded_demand(lt.material)
+    grade_before = lt.grade_text
+    before = counts()
+    # 1) the registry is empty (production): every call answers 409 RULE_NOT_APPROVED, nothing written
+    for name, fn, _own in _packet_calls(p, lt, graded_sep):
+        exc = refused(fn, code="RULE_NOT_APPROVED")
+        assert exc.decision_id in gates.OPERATION_GATES[name.split(" ")[0]], name
+    assert counts() == before
+    # 2) every OTHER gate open: each call is refused naming exactly its own packet decision
+    for name, fn, own in _packet_calls(p, lt, graded_sep):
+        w.open_rules(monkeypatch, *(d for d in w.ALL_GATES if d != own))
+        exc = refused(fn, GATE_REASON[own], code="RULE_NOT_APPROVED")
+        assert exc.decision_id == own, name
+    assert counts() == before
+    lt.refresh_from_db()
+    assert lt.grade_text == grade_before  # the reviewer probe: no grade written with the gate closed
+    assert not MaterialReservation.objects.filter(separation=graded_sep).exists()
+
+
+def test_r1_opening_only_dec015_does_not_open_the_unasked_dec095_096_097_rules(
+    p: People, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lt, _loc, _e = f6.received_lot("5", by=p.who.user)
+    graded_sep, _line = _graded_demand(lt.material)
+    calls = {name: fn for name, fn, _own in _packet_calls(p, lt, graded_sep)}
+    before = counts()
+    w.open_rules(monkeypatch, "DEC-015")
+    assert refused(calls["postOpeningBalance"], R6.OPENING_RULE_NOT_APPROVED).decision_id == "DEC-095"
+    assert refused(calls["setLotGrade"], R6.GRADE_RULE_NOT_APPROVED).decision_id == "DEC-096"
+    assert refused(calls["reserveSeparation"], R6.UOM_RULE_NOT_APPROVED).decision_id == "DEC-017"
+    w.open_rules(monkeypatch, "DEC-015", "DEC-017")  # the decisions being asked / of the contract
+    assert refused(calls["reserveSeparation"], R6.RESERVATION_RULE_NOT_APPROVED).decision_id == "DEC-097"
+    w.open_rules(monkeypatch, "DEC-015", "DEC-017", "DEC-097")
+    for name in ("reserveSeparation", "reserveSeparation (graded line)"):
+        assert refused(calls[name], R6.GRADE_RULE_NOT_APPROVED).decision_id == "DEC-096", name
+    assert counts() == before
+
+
+def test_r1_packet_and_contract_pending_p0_decisions_are_all_gated() -> None:
+    """The DEC-094 packet's "What is blocked while open" (P0, not yet decided) -> the engine operation and
+    the decision that gates it; the contract's ``pending_new_decisions`` (N6-n = DEC-(093+n)) of P0
+    decisions are covered too."""
+    packet = {
+        "DEC-095": {"postOpeningBalance"},
+        "DEC-096": {"setLotGrade", "reserveSeparation"},
+        "DEC-097": {"reserveSeparation"},
+        "DEC-098": {"closeGapCase"},
+        "DEC-101": {"listRawCells"},
+        "DEC-106": {"startRequirementRun"},
+        "DEC-016": {"accountSourceSnapshot", "createReconciliation"},
+    }
+    for decision, ops in packet.items():
+        for op in ops:
+            assert decision in gates.OPERATION_GATES[op], (decision, op)
+    assert "DEC-096" in gates.OPERATION_GATES["reserveSeparation"]  # reserving for a graded order
+    p0 = {"DEC-095", "DEC-096", "DEC-097", "DEC-098", "DEC-101", "DEC-106"}
+    from . import openapi_contract as oc
+
+    pending = oc.spec()["x-aleekhan-conventions"]["planned_phase06"]["pending_new_decisions"]
+    for op, ns in pending.items():
+        for n in ns:
+            dec = f"DEC-{93 + int(n.split('-')[1]):03d}"
+            if dec in p0:
+                assert dec in gates.OPERATION_GATES[op], (op, dec)
+
+
+# REV-0632: a replay compares the full canonical request; any other field under the same key -> 422.
+def test_r1_receipt_replay_with_any_other_field_is_a_payload_mismatch(p: People, gates_open: None) -> None:
+    mat, _u = w.stock_material()
+    loc, loc2 = w.bin_(), w.bin_()
+    k = uuid.uuid4()
+    line = {
+        "material_id": mat.pk, "lot_no": "SYN-L-K1", "lot_kind": "ROLL", "qty": "4", "uom": mat.base_uom_id,
+        "to_location_id": loc.pk, "nominal_qty": "4", "usable_qty": "3.5", "physical_tag": "SYN-T1",
+        "expiry_date": dt.date(2031, 1, 1),
+    }  # fmt: skip
+    head: dict[str, Any] = {"received_at": T0, "external_ref": "SYN-REF-1", "note": "ورود ساختگی"}
+    rc, _res = postings.post_receipt(p.who.caller, lines=[line], idempotency_key=k, **head)
+    before = counts()
+    _rc2, again = postings.post_receipt(p.who.caller, lines=[dict(line)], idempotency_key=k, **head)
+    assert again.replayed and _rc2.pk == rc.pk and counts() == before
+    # the same instant in another time zone is the same request
+    tehran = dt.timezone(dt.timedelta(hours=3, minutes=30))
+    assert postings.post_receipt(
+        p.who.caller, lines=[line], idempotency_key=k, **{**head, "received_at": T0.astimezone(tehran)}
+    )[1].replayed
+    changes: list[tuple[dict[str, Any], dict[str, Any]]] = [
+        ({"lot_no": "SYN-L-K2"}, {}),  # the reviewer probe
+        ({"lot_kind": "LOT"}, {}),
+        ({"qty": "5"}, {}),
+        ({"to_location_id": loc2.pk}, {}),
+        ({"nominal_qty": "5"}, {}),
+        ({"usable_qty": "3"}, {}),
+        ({"physical_tag": "SYN-T2"}, {}),
+        ({"expiry_date": dt.date(2031, 2, 1)}, {}),
+        ({}, {"received_at": T0 + dt.timedelta(seconds=1)}),
+        ({}, {"external_ref": "SYN-REF-2"}),
+        ({}, {"note": "ورود دیگر ساختگی"}),
+    ]
+    for line_change, head_change in changes:
+        refused(
+            lambda lc=line_change, hc=head_change: postings.post_receipt(  # type: ignore[misc]
+                p.who.caller, lines=[{**line, **lc}], idempotency_key=k, **{**head, **hc}
+            ),
+            R6.IDEMPOTENCY_PAYLOAD_MISMATCH,
+        )
+    refused(
+        lambda: postings.post_receipt(
+            p.who.caller, lines=[line, {**line, "lot_no": "SYN-L-K3"}], idempotency_key=k, **head
+        ),
+        R6.IDEMPOTENCY_PAYLOAD_MISMATCH,
+    )
+    assert counts() == before
+    assert not MaterialLot.objects.filter(lot_no__in=["SYN-L-K2", "SYN-L-K3"]).exists()
+
+
+def test_r1_move_return_reversal_issue_replays_compare_every_field(p: People, gates_open: None) -> None:
+    mat, _u = w.stock_material()
+    a, b, c = w.bin_(), w.bin_(), w.bin_()
+    lt, _l, _e = released_lot(p, "10", loc=a, mat=mat)
+    lt_other, _l, _e = released_lot(p, "10", loc=a, mat=mat)
+    # move: lot, quantity, from, to, reason
+    k = uuid.uuid4()
+    mv = {"lot_id": lt.pk, "qty_": "2", "uom": lt.uom_id, "from_location_id": a.pk, "to_location_id": b.pk}
+    postings.move_stock(p.who.caller, **mv, reason="جابه‌جایی ساختگی", idempotency_key=k)
+    before = counts()
+    assert postings.move_stock(p.who.caller, **mv, reason="جابه‌جایی ساختگی", idempotency_key=k).replayed
+    for change in (
+        {"lot_id": lt_other.pk},
+        {"qty_": "1"},
+        {"to_location_id": c.pk},
+        {"reason": "دیگر ساختگی"},
+    ):
+        kw = {**mv, "reason": "جابه‌جایی ساختگی", **change}
+        refused(
+            lambda kw=kw: postings.move_stock(p.who.caller, **kw, idempotency_key=k),  # type: ignore[misc]
+            R6.IDEMPOTENCY_PAYLOAD_MISMATCH,
+        )
+    # a key of one kind is never replayed as another kind
+    refused(
+        lambda: postings.reverse_entry(p.who.caller, _e.pk, reason="اصلاح ساختگی", idempotency_key=k),
+        R6.IDEMPOTENCY_PAYLOAD_MISMATCH,
+    )
+    assert counts() == before
+    # reversal: the entry and the reason
+    k = uuid.uuid4()
+    lt_r, _l, rec = released_lot(p, "1", loc=a, mat=mat)
+    _lt_r2, _l, rec2 = released_lot(p, "1", loc=a, mat=mat)
+    postings.reverse_entry(p.who.caller, rec.pk, reason="ثبت اشتباه ساختگی", idempotency_key=k)
+    before = counts()
+    assert postings.reverse_entry(
+        p.who.caller, rec.pk, reason="ثبت اشتباه ساختگی", idempotency_key=k
+    ).replayed
+    for eid, why in ((rec2.pk, "ثبت اشتباه ساختگی"), (rec.pk, "دلیل دیگر ساختگی")):
+        refused(
+            lambda e=eid, r=why: postings.reverse_entry(p.who.caller, e, reason=r, idempotency_key=k),  # type: ignore[misc]
+            R6.IDEMPOTENCY_PAYLOAD_MISMATCH,
+        )
+    assert counts() == before
+    # issue: the separation, the items, the note
+    ser = w.released_demand(p.po, [(mat, "2")], quantity=2)  # needs 4
+    sep = separations.create_separation(p.po.caller, serial_id=ser.pk)
+    (line,) = SeparationLine.objects.filter(separation=sep)
+    separations.reserve_separation(
+        p.who.caller, sep.pk,
+        picks=[{"separation_line_id": line.pk, "lot_id": lt_other.pk, "location_id": a.pk, "qty": "4"}],
+    )  # fmt: skip
+    r = MaterialReservation.objects.get(separation=sep)
+    k = uuid.uuid4()
+    items = [{"reservation_id": r.pk, "qty": "2"}]
+    separations.issue_separation(p.who.caller, sep.pk, items=items, note="صدور ساختگی", idempotency_key=k)
+    before = counts()
+    assert separations.issue_separation(
+        p.who.caller, sep.pk, items=items, note="صدور ساختگی", idempotency_key=k
+    ).replayed
+    for its, note in (
+        ([{"reservation_id": r.pk, "qty": "1"}], "صدور ساختگی"),
+        (items, "یادداشت دیگر ساختگی"),
+    ):
+        refused(
+            lambda i=its, n=note: separations.issue_separation(  # type: ignore[misc]
+                p.who.caller, sep.pk, items=i, note=n, idempotency_key=k
+            ),
+            R6.IDEMPOTENCY_PAYLOAD_MISMATCH,
+        )
+    assert counts() == before
+    # return: lot, serial, quantity, place, remnant flag / usable quantity, reason
+    k = uuid.uuid4()
+    ret = {
+        "lot_id": lt_other.pk, "serial_id": ser.pk, "qty_": "0.5", "uom": lt_other.uom_id,
+        "to_location_id": a.pk, "as_remnant": True, "remnant_usable_qty": "0.4", "reason": "باقیمانده ساختگی",
+    }  # fmt: skip
+    postings.post_return(p.who.caller, **ret, idempotency_key=k)
+    before = counts()
+    assert postings.post_return(p.who.caller, **ret, idempotency_key=k).replayed
+    for change in (
+        {"lot_id": lt.pk}, {"qty_": "0.25"}, {"to_location_id": b.pk}, {"as_remnant": False},
+        {"remnant_usable_qty": "0.3"}, {"reason": "دلیل دیگر ساختگی"}, {"serial_id": uuid.uuid4()},
+    ):  # fmt: skip
+        refused(
+            lambda kw={**ret, **change}: postings.post_return(  # type: ignore[misc]
+                p.who.caller, **kw, idempotency_key=k
+            ),
+            R6.IDEMPOTENCY_PAYLOAD_MISMATCH,
+        )
+    assert counts() == before
+    assert lt_r.pk  # the reversed lot keeps its history (nothing else written)

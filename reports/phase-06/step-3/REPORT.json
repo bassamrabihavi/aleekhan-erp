@@ -1,11 +1,11 @@
 {
   "phase": "PHASE_06",
   "step": "06.3",
-  "commit_sha": "b309221",
+  "commit_sha": "pending-orchestrator",
   "status": "COMPLETE",
   "scope": [
     "PHASE_06 domain engine (service layer, no API views, no UI): ledger postings (receipt / move / return / reversal / count / opening) idempotent by key, QA holds and grades, separation (BOM-02), reservation and issue, GAP lifecycle, Rahkaran workbook import (profiles, raw cells + formulas, staging, validation, snapshot), snapshot accounting and freshness, reconciliation (differences only), requirement run",
-    "single rule switch (engine/rules registry): operations blocked by DEC-015 / DEC-016 / DEC-017 / DEC-106 answer 409 RULE_NOT_APPROVED",
+    "single rule switch (engine/rules registry): every operation blocked by DEC-015 / 016 / 017 / 095 / 096 / 097 / 098 / 101 / 106 (contract + DEC-094 packet 'blocked while open') answers 409 RULE_NOT_APPROVED",
     "machine cloud-vm without ALEEKHAN_PRIVATE_DIR (no private source read; every test value SYNTHETIC)"
   ],
   "changes": [
@@ -16,17 +16,80 @@
     "backend/platform_core/engine/redaction.py (price / amount / tax / discount / value-added deny-list words, R-104)",
     "backend/platform_core/tests/golden/event_catalogue.golden.json (additive), backend/platform_core/tests/golden/phase06_refusals.golden.json (new)",
     "tests: test_phase06_engine_pure.py, test_phase06_engine_services.py, test_phase06_engine_races.py, phase06_world.py (new)",
-    "docs/engine/ERROR_CODES.md (PHASE_06 section), docs/integration/EVENT_CATALOGUE.md (358 rows), CHANGELOG.md (06.3)"
+    "docs/engine/ERROR_CODES.md (PHASE_06 section), docs/integration/EVENT_CATALOGUE.md (358 rows), CHANGELOG.md (06.3)",
+    "rework cycle 1: warehouse/{gates,refusals,postings,separations,gaps,holds,snapshots,pure}.py, integration/phase06_import.py (REV-0631..0635)",
+    "rework cycle 1: migration 0055_phase06_snapshot_same_as_of; head pins (engine/events.SCHEMA_MIGRATION_HEAD, event_catalogue.golden.json schema_migration_head, EVENT_CATALOGUE.md, test_phase03/04/05/06_migrations.py, test_phase06_matrix.py)",
+    "rework cycle 1: tests test_phase06_engine_services.py (5 new R1 tests + adjusted raw-cell / opening / snapshot tests), test_phase06_engine_pure.py (label test), phase06_world.ALL_GATES, phase06_refusals.golden.json (62 reasons + 9 gates), docs/engine/ERROR_CODES.md, CHANGELOG.md"
   ],
-  "migrations": [],
+  "migrations": [
+    "backend/platform_core/migrations/0055_phase06_snapshot_same_as_of.py (RunSQL: CREATE OR REPLACE phase06_snapshot_guard(); reverse restores the 0052 body verbatim)"
+  ],
   "test_evidence": [
-    {"command": "ruff check . + ruff format --check . (766 files)", "outcome": "PASS", "log_path": "reports/phase-06/step-3/logs/01_ruff.log"},
-    {"command": "mypy platform_core (strict, 473 files)", "outcome": "PASS", "log_path": "reports/phase-06/step-3/logs/02_mypy.log"},
-    {"command": "ALEEKHAN_ENV=test manage.py makemigrations --check --dry-run", "outcome": "PASS", "log_path": "reports/phase-06/step-3/logs/03_makemigrations_check.log"},
-    {"command": "PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_p063_engine pytest --create-db test_phase06_engine_pure (81) + test_phase06_engine_services (26) + test_phase06_engine_races (7): 114 passed", "outcome": "PASS", "log_path": "reports/phase-06/step-3/logs/04_pytest_phase06_engine.log"},
-    {"command": "same env, ALEEKHAN_TEST_DB_NAME=test_p063_phase06 pytest --create-db test_phase06_schema + test_phase06_db_races + test_phase06_matrix + test_phase06_migrations + test_api_contract_planned_phase06: 59 passed", "outcome": "PASS", "log_path": "reports/phase-06/step-3/logs/05_pytest_phase06_schema_matrix_migrations_contract.log"},
-    {"command": "same env, ALEEKHAN_TEST_DB_NAME=test_p063_events pytest --create-db test_integration_events + test_engine_rules_state + test_redaction_persian + test_log_redaction + PHASE_01..05 step7 privacy / PII + test_phase04_privacy_grid: 290 passed", "outcome": "PASS", "log_path": "reports/phase-06/step-3/logs/06_pytest_events_rules_redaction_privacy.log"},
-    {"command": "full unit suite / API / E2E / Playwright / perf / golden from private sources", "outcome": "SKIPPED", "log_path": "reports/phase-06/step-3/REPORT.md"}
+    {
+      "command": "ruff check . + ruff format --check . (766 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-3/logs/01_ruff.log"
+    },
+    {
+      "command": "mypy platform_core (strict, 473 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-3/logs/02_mypy.log"
+    },
+    {
+      "command": "ALEEKHAN_ENV=test manage.py makemigrations --check --dry-run",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-3/logs/03_makemigrations_check.log"
+    },
+    {
+      "command": "PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_p063_engine pytest --create-db test_phase06_engine_pure (81) + test_phase06_engine_services (26) + test_phase06_engine_races (7): 114 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-3/logs/04_pytest_phase06_engine.log"
+    },
+    {
+      "command": "same env, ALEEKHAN_TEST_DB_NAME=test_p063_phase06 pytest --create-db test_phase06_schema + test_phase06_db_races + test_phase06_matrix + test_phase06_migrations + test_api_contract_planned_phase06: 59 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-3/logs/05_pytest_phase06_schema_matrix_migrations_contract.log"
+    },
+    {
+      "command": "same env, ALEEKHAN_TEST_DB_NAME=test_p063_events pytest --create-db test_integration_events + test_engine_rules_state + test_redaction_persian + test_log_redaction + PHASE_01..05 step7 privacy / PII + test_phase04_privacy_grid: 290 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-3/logs/06_pytest_events_rules_redaction_privacy.log"
+    },
+    {
+      "command": "full unit suite / API / E2E / Playwright / perf / golden from private sources",
+      "outcome": "SKIPPED",
+      "log_path": "reports/phase-06/step-3/REPORT.md"
+    },
+    {
+      "command": "R1: ruff check . + ruff format --check . (769 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-3/logs/08_r1_ruff.log"
+    },
+    {
+      "command": "R1: mypy platform_core (474 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-3/logs/09_r1_mypy.log"
+    },
+    {
+      "command": "R1: ALEEKHAN_ENV=test manage.py makemigrations --check --dry-run",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-3/logs/10_r1_makemigrations_check.log"
+    },
+    {
+      "command": "R1: PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_rw0631_b pytest --create-db test_phase06_engine_pure + test_phase06_engine_services + test_phase06_engine_races + test_integration_events + test_redaction_persian + test_log_redaction + test_engine_rules_state: 252 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-3/logs/11_r1_pytest_engine_events_redaction.log"
+    },
+    {
+      "command": "R1: same env, ALEEKHAN_TEST_DB_NAME=test_rw0631_c pytest --create-db test_phase06_schema + test_phase06_db_races + test_phase06_matrix + test_phase06_migrations + test_api_contract_planned_phase06: 59 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-3/logs/12_r1_pytest_phase06_schema_matrix_migrations_contract.log"
+    },
+    {
+      "command": "R1: same env, ALEEKHAN_TEST_DB_NAME=test_rw0631_d pytest --create-db test_phase03_migrations + test_phase04_migrations + test_phase05_migrations (head pin 0055): 19 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-3/logs/13_r1_pytest_phase03_05_migrations_head.log"
+    }
   ],
   "security_evidence": [
     "permission first in every use case; Gate (d) RECEIPT_NOT_BY_SUPPLY / QA_RELEASE_NOT_BY_WAREHOUSE tested; maker != checker on profile revision, snapshot accounting, count approval, opening, QA release, lot grade, reconciliation sign-off",
@@ -36,24 +99,36 @@
     "Rahkaran read only: nothing written to Rahkaran; reconciliation never adjusts"
   ],
   "decisions": [
-    "gates closed (RULE_NOT_APPROVED): DEC-015, DEC-016, DEC-017, DEC-106; DEC-095 option (b); DEC-096 non-exact grade",
-    "DEC-015 (a) implemented behind its gate (asked to the employer)",
-    "PROVISIONAL (a): DEC-095, DEC-096, DEC-097, DEC-098, DEC-099, DEC-100, DEC-101, DEC-102, DEC-103, DEC-105, DEC-106 (formula only, run gated)",
-    "DEC-016: manager accounting, strictly newer as_of, allowed age parameter not defined -> freshness UNKNOWN (no default number)",
-    "DEC-094 APPROVED (a): matrix v6.0 used as is"
+    "gates closed (RULE_NOT_APPROVED, registry empty): DEC-015, DEC-016, DEC-017, DEC-095, DEC-096, DEC-097, DEC-098, DEC-101, DEC-106; opening one never opens another",
+    "DEC-094 APPROVED (a): matrix v6.0 used as is",
+    "DEC-015 asked 2026-12-22 10:25 UTC (pending): recommendation (a) implemented behind its gate",
+    "DEC-095, DEC-096, DEC-097, DEC-098, DEC-099, DEC-100, DEC-101, DEC-102, DEC-103, DEC-105, DEC-106: recommended option implemented behind its closed gate; not yet asked (NOT a DEC-068 default)",
+    "DEC-016 (c) as written: same-date export accepted + flagged SAME_AS_OF; banner = labelled TECHNICAL_DEFAULT 24 h until the employer's parameter; two questions for the employer inside DEC-016 (same-date accept vs refuse; technical default vs UNKNOWN + the allowed age)"
   ],
   "risks": [
     "suspended reservations cannot be released / closed while the lot is not RELEASED (06.2 schema); REJECT_LOT refused while suspended reservations exist",
     "ConversionCheck.MISSING never written: separation refused UOM_CONVERSION_MISSING instead",
     "requirement run input assembly (demand x BOM, forecast without style as not covered, open supply) not in 06.3",
     "DEC-096 colour / finish match and DEC-099 QA exemptions not implemented; supply engine (DEC-104) not implemented",
-    "contract reason UOM_CONVERSION_MISSING used instead of the brief's UOM_CONVERSION_NOT_APPROVED; DEC-017 gates receipt / reservation as a whole (contract) rather than only when units differ (discovery section 4)"
+    "contract reason UOM_CONVERSION_MISSING used instead of the brief's UOM_CONVERSION_NOT_APPROVED; DEC-017 gates receipt / reservation as a whole (contract) rather than only when units differ (discovery section 4)",
+    "0055 relaxes the 0052 snapshot rule for same as_of (accounting still gated by DEC-016); if the employer answers 'refuse same-date' in DEC-016, reverse 0055 (migrate platform_core 0054) and restore the engine check",
+    "contract x-aleekhan-blocked-by does not yet list the R1 gates (engine stricter than contract); align in 06.4"
   ],
   "evidence_paths": [
     "reports/phase-06/step-3/logs/",
     "backend/platform_core/tests/golden/phase06_refusals.golden.json",
     "backend/platform_core/tests/golden/event_catalogue.golden.json"
   ],
-  "rollback": "revert the step commit (no migration, no seed, no dependency change)",
-  "review_request": "PASS"
+  "rollback": "revert the step commit after `migrate platform_core 0054` (0055 restores the 0052 snapshot guard body); no seed, no dependency change",
+  "review_request": "PASS",
+  "rework_cycle_1": {
+    "review": "reports/phase-06/step-3/REVIEW.md (R1 REWORK)",
+    "fixed": {
+      "REV-0631": "gates per packet decision: setLotGrade DEC-096; reserveSeparation + DEC-097 + DEC-096; postOpeningBalance + DEC-095; closeGapCase / cancelGapCase DEC-098; listRawCells DEC-101; new reasons RESERVATION_RULE_NOT_APPROVED, GAP_RULE_NOT_APPROVED, RAW_CELL_RULE_NOT_APPROVED; tests per operation with closed registry + only-DEC-015 test",
+      "REV-0632": "replay compares the full canonical request per kind (receipt / move / return / reversal / opening / issue) rebuilt from stored rows; 422 IDEMPOTENCY_PAYLOAD_MISMATCH; tests per kind",
+      "REV-0633": "DEC-095..106 labelled 'recommended option implemented behind its closed gate; not yet asked' (gates.PROVISIONAL_LABEL, DECISION_STATE); only DEC-094 APPROVED; DEC-015 asked (pending)",
+      "REV-0634": "DEC-016 (c): same-date export accepted + flagged SAME_AS_OF (migration 0055); banner uses the source's labelled TECHNICAL_DEFAULT 24 h (packet DEC-016 (c) l.63-64; migration 0006 l.16-20, l.48) until the parameter exists; both points listed as DEC-016 questions",
+      "REV-0635": "raw_cells offset >= 0, 1 <= limit <= 100 else 400 VALIDATION_FAILED / INVALID; tested"
+    }
+  }
 }

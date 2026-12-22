@@ -100,6 +100,9 @@ class R6(StrEnum):
     OPENING_RULE_NOT_APPROVED = "OPENING_RULE_NOT_APPROVED"  # DEC-095 (N6-2) opening method
     GRADE_RULE_NOT_APPROVED = "GRADE_RULE_NOT_APPROVED"  # DEC-096 (N6-3) grade / owner eligibility
     REQUIREMENT_RULE_NOT_APPROVED = "REQUIREMENT_RULE_NOT_APPROVED"  # DEC-106 (N6-13) net requirement
+    RESERVATION_RULE_NOT_APPROVED = "RESERVATION_RULE_NOT_APPROVED"  # 06.3 R1: DEC-097 (N6-4) reserving
+    GAP_RULE_NOT_APPROVED = "GAP_RULE_NOT_APPROVED"  # 06.3 R1: DEC-098 (N6-5) closing / cancelling a GAP
+    RAW_CELL_RULE_NOT_APPROVED = "RAW_CELL_RULE_NOT_APPROVED"  # 06.3 R1: DEC-101 (N6-8) showing raw cells
     # --- idempotency (422 IDEMPOTENCY_KEY_REUSED)
     IDEMPOTENCY_PAYLOAD_MISMATCH = "IDEMPOTENCY_PAYLOAD_MISMATCH"  # 06.3
 
@@ -173,13 +176,16 @@ _BY_CODE: dict[ErrorCode, tuple[R6, ...]] = {
         R6.OPENING_RULE_NOT_APPROVED,
         R6.GRADE_RULE_NOT_APPROVED,
         R6.REQUIREMENT_RULE_NOT_APPROVED,
+        R6.RESERVATION_RULE_NOT_APPROVED,
+        R6.GAP_RULE_NOT_APPROVED,
+        R6.RAW_CELL_RULE_NOT_APPROVED,
     ),
     _I: (R6.IDEMPOTENCY_PAYLOAD_MISMATCH,),
 }
 REASON_CODE: Final[Mapping[R6, ErrorCode]] = MappingProxyType(
     {reason: code for code, reasons in _BY_CODE.items() for reason in reasons}
 )
-# rule-gate reason -> its decision (the only decisions whose gates stay closed in 06.3)
+# rule-gate reason -> its decision (every P0 decision of the DEC-094 packet that blocks an engine operation)
 GATE_REASON: Final[Mapping[str, R6]] = MappingProxyType(
     {
         "DEC-015": R6.STOCK_RULE_NOT_APPROVED,
@@ -187,6 +193,9 @@ GATE_REASON: Final[Mapping[str, R6]] = MappingProxyType(
         "DEC-017": R6.UOM_RULE_NOT_APPROVED,
         "DEC-095": R6.OPENING_RULE_NOT_APPROVED,
         "DEC-096": R6.GRADE_RULE_NOT_APPROVED,
+        "DEC-097": R6.RESERVATION_RULE_NOT_APPROVED,
+        "DEC-098": R6.GAP_RULE_NOT_APPROVED,
+        "DEC-101": R6.RAW_CELL_RULE_NOT_APPROVED,
         "DEC-106": R6.REQUIREMENT_RULE_NOT_APPROVED,
     }
 )

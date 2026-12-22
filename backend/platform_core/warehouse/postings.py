@@ -116,11 +116,14 @@ class Replayed(Exception):
         self.result = result
 
 
-def guard_replay(scope: str, key: uuid.UUID | None, kinds: Sequence[str], expected: Any) -> None:
+def guard_replay(
+    scope: str, key: uuid.UUID | None, kinds: Sequence[str], expected: Mapping[str, Any]
+) -> None:
+    """``expected`` = the canonical request of ``scope`` (``*_doc``); compared field by field on a replay."""
     if key is None:
         return
     idempotency_lock(scope, key)
-    again = _replay(key, kinds, expected)
+    again = _replay(scope, key, kinds, expected)
     if again is not None:
         raise Replayed(again)
 
@@ -156,24 +159,176 @@ class PostingResult:
     replayed: bool = False
 
 
-def _fingerprint(entries: Sequence[StockLedgerEntry]) -> list[tuple[str, str, str, str, str]]:
-    return sorted(
-        (e.kind, str(e.material_id), text6(e.qty) or "", str(e.from_location_id), str(e.to_location_id))
-        for e in entries
+# ------------------------------------------------------------------------------------------- idempotency
+# REV-0632 (06.3 R1): a replay compares the FULL canonical request of its scope, rebuilt from what the first
+# request stored (receipt + lots + entries); any differing field under the same key -> 422
+# IDEMPOTENCY_PAYLOAD_MISMATCH, nothing written. Quantities are compared in the stock unit (normalised
+# decimal text), instants in UTC, ids as text.
+REPLAY_SCOPES: Final = ("receipt", "move", "return", "reversal", "opening", "issue")
+
+
+def canon(v: Any) -> Any:
+    """Canonical text of one request value (None stays None)."""
+    if v is None:
+        return None
+    if isinstance(v, Decimal):
+        return text6(v)
+    if isinstance(v, dt.datetime):
+        return v.astimezone(dt.UTC).isoformat()
+    if isinstance(v, dt.date):
+        return v.isoformat()
+    return str(v)
+
+
+def receipt_line_doc(
+    *,
+    material_id: Any,
+    lot_no: Any,
+    lot_kind: Any,
+    qty_: Any,
+    to_location_id: Any,
+    expiry_date: Any,
+    owner_kind: Any,
+    owner_customer_id: Any,
+    nominal_qty: Any,
+    usable_qty: Any,
+    physical_tag: Any,
+    supply_order_line_id: Any,
+) -> tuple[Any, ...]:
+    return tuple(
+        canon(v)
+        for v in (
+            material_id,
+            lot_no,
+            lot_kind,
+            qty_,
+            to_location_id,
+            expiry_date,
+            owner_kind,
+            owner_customer_id,
+            nominal_qty,
+            usable_qty,
+            physical_tag,
+            supply_order_line_id,
+        )
     )
 
 
+def receipt_doc(
+    received_at: Any, supply_order_id: Any, external_ref: Any, note: Any, lines: Sequence[tuple[Any, ...]]
+) -> dict[str, Any]:
+    return {
+        "received_at": canon(received_at),
+        "supply_order_id": canon(supply_order_id),
+        "external_ref": canon(external_ref or None),
+        "note": canon(note or ""),
+        "lines": sorted(lines, key=repr),
+    }
+
+
+def move_doc(lot_id: Any, q: Any, frm: Any, to: Any, reason: Any) -> dict[str, Any]:
+    return {
+        "lot_id": canon(lot_id),
+        "qty": canon(q),
+        "from": canon(frm),
+        "to": canon(to),
+        "reason": canon(reason),
+    }
+
+
+def return_doc(
+    lot_id: Any, serial_id: Any, q: Any, to: Any, as_remnant: bool, remnant_usable: Any, reason: Any
+) -> dict[str, Any]:
+    return {
+        "lot_id": canon(lot_id),
+        "serial_id": canon(serial_id),
+        "qty": canon(q),
+        "to": canon(to),
+        "as_remnant": bool(as_remnant),
+        "remnant_usable_qty": canon(remnant_usable) if as_remnant else None,
+        "reason": canon(reason),
+    }
+
+
+def reversal_doc(entry_id: Any, reason: Any) -> dict[str, Any]:
+    return {"entry_id": canon(entry_id), "reason": canon(reason)}
+
+
+def opening_doc(method: Any, cycle_count_id: Any, reason: Any) -> dict[str, Any]:
+    return {"method": canon(method), "cycle_count_id": canon(cycle_count_id), "reason": canon(reason)}
+
+
+def issue_doc(separation_id: Any, items: Sequence[tuple[Any, Any]], note: Any) -> dict[str, Any]:
+    return {
+        "separation_id": canon(separation_id),
+        "items": sorted((canon(r), canon(q)) for r, q in items),
+        "note": canon(note or ""),
+    }
+
+
+def stored_doc(scope: str, entries: Sequence[StockLedgerEntry]) -> dict[str, Any]:
+    """The canonical request of ``scope`` rebuilt from the entries (and lots / receipt) it stored."""
+    e0 = entries[0]
+    if scope == "receipt":
+        if e0.receipt_id is None:  # pragma: no cover - a RECEIPT entry always names its receipt (0052)
+            return {}
+        rc = MaterialReceipt.objects.get(pk=e0.receipt_id)
+        lots = {lt.pk: lt for lt in MaterialLot.objects.filter(pk__in=[e.lot_id for e in entries])}
+        return receipt_doc(
+            rc.received_at,
+            rc.supply_order_id,
+            rc.external_ref,
+            rc.note,
+            [
+                receipt_line_doc(
+                    material_id=e.material_id,
+                    lot_no=lots[e.lot_id].lot_no,
+                    lot_kind=lots[e.lot_id].lot_kind,
+                    qty_=e.qty,
+                    to_location_id=e.to_location_id,
+                    expiry_date=lots[e.lot_id].expiry_date,
+                    owner_kind=lots[e.lot_id].owner_kind,
+                    owner_customer_id=lots[e.lot_id].owner_customer_id,
+                    nominal_qty=lots[e.lot_id].nominal_qty,
+                    usable_qty=lots[e.lot_id].usable_qty,
+                    physical_tag=lots[e.lot_id].physical_tag,
+                    supply_order_line_id=lots[e.lot_id].supply_order_line_id,
+                )
+                for e in entries
+            ],
+        )
+    if scope == "move":
+        return move_doc(e0.lot_id, e0.qty, e0.from_location_id, e0.to_location_id, e0.reason)
+    if scope == "return":
+        lt = MaterialLot.objects.get(pk=e0.lot_id)
+        remnant = lt.lot_kind == LotKind.REMNANT
+        return return_doc(
+            lt.parent_lot_id if remnant else lt.pk,
+            e0.serial_id,
+            e0.qty,
+            e0.to_location_id,
+            remnant,
+            lt.usable_qty if remnant else None,
+            e0.reason,
+        )
+    if scope == "reversal":
+        return reversal_doc(e0.reverses_entry_id, e0.reason)
+    if scope == "opening":
+        return opening_doc("PHYSICAL_COUNT", e0.cycle_count_id, e0.reason)
+    if scope == "issue":
+        return issue_doc(e0.separation_id, [(e.reservation_id, e.qty) for e in entries], e0.reason)
+    raise ValueError(f"unknown replay scope {scope!r}")  # pragma: no cover - programming error
+
+
 def _replay(
-    key: uuid.UUID | None, kinds: Sequence[str], expected: list[tuple[str, str, str, str, str]] | None
+    scope: str, key: uuid.UUID | None, kinds: Sequence[str], expected: Mapping[str, Any]
 ) -> PostingResult | None:
     if key is None:
         return None
     entries = list(StockLedgerEntry.objects.filter(idempotency_key=key).order_by("recorded_at", "id"))
     if not entries:
         return None
-    if any(e.kind not in kinds for e in entries) or (
-        expected is not None and _fingerprint(entries) != expected
-    ):
+    if any(e.kind not in kinds for e in entries) or stored_doc(scope, entries) != dict(expected):
         refuse(R6.IDEMPOTENCY_PAYLOAD_MISMATCH, field="idempotency_key")
     lots = list(MaterialLot.objects.filter(pk__in={e.lot_id for e in entries}).order_by("lot_no"))
     return PostingResult(entries[0].transaction_id, entries, lots, replayed=True)
@@ -414,8 +569,28 @@ def post_receipt(
     parsed = [_receipt_line(raw, i) for i, raw in enumerate(lines)]
     ref = optional_text(external_ref, field="external_ref", max_len=64)
     memo = text(note, field="note", max_len=500)
-    expected = sorted(
-        ("RECEIPT", str(ln.material.pk), text6(ln.qty) or "", "None", str(ln.to_location.pk)) for ln in parsed
+    expected = receipt_doc(
+        received_at,
+        uuid6(supply_order_id, field="supply_order_id") if supply_order_id else None,
+        ref,
+        memo,
+        [
+            receipt_line_doc(
+                material_id=ln.material.pk,
+                lot_no=ln.lot_no,
+                lot_kind=ln.lot_kind,
+                qty_=ln.qty,
+                to_location_id=ln.to_location.pk,
+                expiry_date=ln.expiry_date,
+                owner_kind=ln.owner_kind,
+                owner_customer_id=ln.owner_customer_id,
+                nominal_qty=ln.nominal_qty,
+                usable_qty=ln.usable_qty,
+                physical_tag=ln.physical_tag,
+                supply_order_line_id=ln.supply_order_line_id,
+            )
+            for ln in parsed
+        ],
     )
     try:
         return _post_receipt(
@@ -562,8 +737,7 @@ def _move(
         to = _active_location(to_location_id, field="to_location_id")
         if frm == to.pk:
             refuse(R6.INVALID, field="to_location_id", detail="a move changes the location")
-        expected = [("MOVE", str(lt.material_id), text6(q) or "", str(frm), str(to.pk))]
-        guard_replay("move", idempotency_key, ("MOVE",), expected)
+        guard_replay("move", idempotency_key, ("MOVE",), move_doc(lt.pk, q, frm, to.pk, why))
         tx = uuid.uuid4()
         row = {
             "kind": LedgerKind.MOVE,
@@ -627,21 +801,21 @@ def post_return(
                 refuse(R6.INVALID, field="lot_id", detail="return against the issued (parent) lot")
             _same_unit(uom, lt.uom_id)
             to = _active_location(to_location_id, field="to_location_id")
+            usable = (
+                None
+                if not as_remnant or remnant_usable_qty is None
+                else qty(remnant_usable_qty, field="remnant_usable_qty")
+            )
             guard_replay(
                 "return",
                 idempotency_key,
                 ("RETURN",),
-                [("RETURN", str(lt.material_id), text6(q) or "", "None", str(to.pk))],
+                return_doc(lt.pk, ser, q, to.pk, bool(as_remnant), usable, why),
             )
             if q > _issued_to(ser, lt):
                 refuse(R6.RETURN_EXCEEDS_ISSUE, field="qty")
             target = lt
             if as_remnant:
-                usable = (
-                    None
-                    if remnant_usable_qty is None
-                    else qty(remnant_usable_qty, field="remnant_usable_qty")
-                )
                 released = lt.quality_status == LotQualityStatus.RELEASED
                 target = MaterialLot.objects.create(
                     material_id=lt.material_id,
@@ -725,20 +899,7 @@ def reverse_entry(
     why = reason6(reason)
     try:
         with unit_of_work(caller.context(request_id)) as uow:
-            guard_replay(
-                "reversal",
-                idempotency_key,
-                ("REVERSAL",),
-                [
-                    (
-                        "REVERSAL",
-                        str(orig.material_id),
-                        text6(orig.qty) or "",
-                        str(orig.to_location_id),
-                        str(orig.from_location_id),
-                    )
-                ],
-            )
+            guard_replay("reversal", idempotency_key, ("REVERSAL",), reversal_doc(eid, why))
             lock(MaterialLot, orig.lot_id)  # REV-0611: same lot lock as the GAP allocation guard
             if StockLedgerEntry.objects.filter(reverses_entry_id=eid).exists():
                 refuse(R6.ENTRY_ALREADY_REVERSED, field="entry_id")
@@ -1130,12 +1291,13 @@ def post_opening_balance(
 ) -> PostingResult:
     """DEC-095 (a) PHYSICAL_COUNT: the counted quantity of every lot line of an APPROVED OPENING count becomes
     one OPENING entry, posted by a person other than the count's approver; once per count and only for lots
-    without any earlier entry (``OPENING_BALANCE_EXISTS``). SNAPSHOT_UNLOTTED (option b) stays gated."""
+    without any earlier entry (``OPENING_BALANCE_EXISTS``). The whole operation is gated by DEC-015 and
+    DEC-095 (06.3 R1, REV-0631); SNAPSHOT_UNLOTTED (option b) is not built."""
     authorize(caller, OPENING_POST)
     gates.require_operation("postOpeningBalance")
     if method == "SNAPSHOT_UNLOTTED":
         gates.require_condition("opening_snapshot_unlotted", field="method")
-        refuse(R6.STATE_NOT_ALLOWED, field="method")  # pragma: no cover - not built while DEC-095 (b) is open
+        refuse(R6.STATE_NOT_ALLOWED, field="method")  # option (b) is not built (DEC-095 (a) recommended)
     if method != "PHYSICAL_COUNT":
         refuse(R6.INVALID, field="method")
     if source_snapshot_id is not None:
@@ -1143,7 +1305,8 @@ def post_opening_balance(
     why = reason6(reason)
     try:
         with unit_of_work(caller.context(request_id)) as uow:
-            guard_replay("opening", idempotency_key, ("OPENING",), None)
+            cc_id = uuid6(cycle_count_id, field="cycle_count_id") if cycle_count_id is not None else None
+            guard_replay("opening", idempotency_key, ("OPENING",), opening_doc(method, cc_id, why))
             if cycle_count_id is None:
                 refuse(R6.REQUIRED, field="cycle_count_id")
             c = lock(CycleCount, uuid6(cycle_count_id, field="cycle_count_id"))
@@ -1197,10 +1360,4 @@ def post_opening_balance(
             )
         return PostingResult(tx, entries, out_lots)
     except Replayed as r:
-        return _opening_replay(r.result, cycle_count_id)
-
-
-def _opening_replay(result: PostingResult, cycle_count_id: Any) -> PostingResult:
-    if result.entries[0].cycle_count_id != uuid6(cycle_count_id, field="cycle_count_id"):
-        refuse(R6.IDEMPOTENCY_PAYLOAD_MISMATCH, field="idempotency_key")
-    return result
+        return r.result  # type: ignore[no-any-return]

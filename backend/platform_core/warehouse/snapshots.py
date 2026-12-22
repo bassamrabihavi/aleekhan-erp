@@ -8,12 +8,18 @@
 * ``account_snapshot`` (``warehouse.snapshot.account``; **gated by DEC-016**, 409 RULE_NOT_APPROVED until
   the employer approves snapshot validity): another person than the uploader (DB CHECK), dated
   (``SNAPSHOT_AS_OF_MISSING``), batch without row errors, consistent control totals, not older than the
-  current ACCOUNTED snapshot of the source; the previous current one becomes SUPERSEDED first. Accounting
-  never writes the ledger (DEC-015 (a) PROVISIONAL: the Rahkaran official dated total and the system
-  ledger stay separate; differences go to reconciliation only).
+  current ACCOUNTED snapshot of the source (06.3 R1, REV-0634, DEC-016 (c) as written in the DEC-094 packet:
+  a second export with the **same** ``as_of`` is accepted and **flagged** ``SAME_AS_OF`` - audit ``after`` and
+  :func:`snapshot_flags` - never refused; DB rule 0055); the previous current one becomes SUPERSEDED first.
+  Accounting never writes the ledger (DEC-015 (a), behind its gate: the Rahkaran official dated total and the
+  system ledger stay separate; differences go to reconciliation only).
 * ``snapshot_status``: the stale banner (WH-01). The allowed age is the parameter
-  ``warehouse.snapshot.max_age_hours`` - **not defined** until the employer gives the number (DEC-016);
-  without it every snapshot is ``UNKNOWN`` (never a made-up default).
+  ``warehouse.snapshot.max_age_hours`` once the employer gives the number (DEC-016, basis ``PARAMETER``);
+  until then the **labelled technical default** of the source applies (06.3 R1, REV-0634): DEC-016 (c) in
+  ``control/decisions/DEC-094_PHASE06_PACKET.md`` ("until you give it, the technical default of 24 hours stays
+  labelled as such") and the seeded ``rahkaran_excel.staleness_threshold`` = 24 h with ``threshold_basis =
+  TECHNICAL_DEFAULT`` (migration 0006). The banner always returns the basis and ``blocked_by_decisions``.
+  No accounted snapshot (or no ``as_of``) -> ``UNKNOWN``.
 * ``stock_availability`` (``warehouse.stock.read``; gated by DEC-015): on hand / reserved / free per lot
   and location from the ledger balances, beside the snapshot banner.
 """
@@ -33,7 +39,13 @@ from platform_core.authz.policy import Caller
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import EngineContractError, NotFound
 from platform_core.engine.uow import unit_of_work
-from platform_core.integration.models import BatchStatus, ImportBatch, RowStatus, StagingRow
+from platform_core.integration.models import (
+    BatchStatus,
+    ImportBatch,
+    IntegrationSource,
+    RowStatus,
+    StagingRow,
+)
 from platform_core.material.models import RAHKARAN_ITEM_NAMESPACE, MaterialItem, MaterialStatus, MaterialUom
 from platform_core.params.values import effective_hours
 
@@ -65,6 +77,8 @@ STOCK_READ: Final = "warehouse.stock.read"
 UPLOAD: Final = "integration.import.upload"
 RES: Final = "warehouse.source_snapshot"
 MAX_AGE_PARAM: Final = "warehouse.snapshot.max_age_hours"
+SAME_AS_OF: Final = "SAME_AS_OF"  # DEC-016 (c): two exports with the same date are flagged
+THRESHOLD_PARAMETER: Final = "PARAMETER"
 
 
 def _payload(s: SourceSnapshot) -> dict[str, Any]:
@@ -197,13 +211,13 @@ def account_snapshot(
             .filter(source_id=s.source_id, status=SourceSnapshotStatus.ACCOUNTED)
             .first()
         )
-        newer = SourceSnapshot.objects.filter(
+        earlier = SourceSnapshot.objects.filter(
             source_id=s.source_id,
             status__in=[SourceSnapshotStatus.ACCOUNTED, SourceSnapshotStatus.SUPERSEDED],
-            as_of__gte=s.as_of,
         ).exclude(pk=s.pk)
-        if newer.exists():  # = 0052 ck_warehouse_source_snapshot_not_older (strictly newer as_of)
+        if earlier.filter(as_of__gt=s.as_of).exists():  # = 0055 ck_warehouse_source_snapshot_not_older
             refuse(R6.SNAPSHOT_OLDER_THAN_CURRENT, field="as_of")
+        flags = [SAME_AS_OF] if earlier.filter(as_of=s.as_of).exists() else []  # DEC-016 (c): flagged
         if current is not None:
             edge6(SNAPSHOT, current.status, SourceSnapshotStatus.SUPERSEDED)
             with db_guard(field="snapshot"):
@@ -231,8 +245,29 @@ def account_snapshot(
                 updated_at=Now(),
             )
         s.refresh_from_db()
-        record6(uow, resource=RES, verb="account", event="accounted", obj=s, payload=_payload(s))
+        record6(
+            uow,
+            resource=RES,
+            verb="account",
+            event="accounted",
+            obj=s,
+            payload=_payload(s),
+            after={"status": s.status, "flags": flags},
+        )
     return s
+
+
+def snapshot_flags(s: SourceSnapshot) -> list[str]:
+    """DEC-016 (c): ``SAME_AS_OF`` when another (not rejected) export of the source carries the same
+    ``as_of`` - shown to the warehouse manager who accepts the export; never a refusal."""
+    if s.as_of is None:
+        return []
+    same = (
+        SourceSnapshot.objects.filter(source_id=s.source_id, as_of=s.as_of)
+        .exclude(pk=s.pk)
+        .exclude(status=SourceSnapshotStatus.REJECTED)
+    )
+    return [SAME_AS_OF] if same.exists() else []
 
 
 def reject_snapshot(
@@ -261,32 +296,50 @@ def reject_snapshot(
 
 
 def max_age() -> dt.timedelta | None:
-    """The employer's allowed snapshot age (DEC-016) or None while it is not configured (no default)."""
+    """The employer's allowed snapshot age (DEC-016) or None while the parameter is not configured."""
     try:
         return effective_hours(MAX_AGE_PARAM)
     except (EngineContractError, ValueError):
         return None
 
 
+def threshold_of(source_code: str) -> tuple[dt.timedelta | None, str]:
+    """(allowed age, basis): the employer's parameter (``PARAMETER``) or, until DEC-016 gives the number, the
+    source's seeded threshold with its own label (``TECHNICAL_DEFAULT``, migration 0006 = 24 h for
+    ``rahkaran_excel``; DEC-016 (c) of the DEC-094 packet). ``UNKNOWN`` only if the source does not exist."""
+    configured = max_age()
+    if configured is not None:
+        return configured, THRESHOLD_PARAMETER
+    src = IntegrationSource.objects.filter(code=source_code).first()
+    if src is None:
+        return None, "UNKNOWN"
+    return src.staleness_threshold, str(src.threshold_basis)
+
+
 def _banner(source_code: str) -> dict[str, Any]:
     current = SourceSnapshot.objects.filter(
         source__code=source_code, status=SourceSnapshotStatus.ACCOUNTED
     ).first()
-    threshold = max_age()
+    threshold, basis = threshold_of(source_code)
     as_of = current.as_of if current is not None else None
     fresh = freshness(as_of, threshold, db_now()) if current is not None else SnapshotFreshness.UNKNOWN
+    configured = basis == THRESHOLD_PARAMETER
     return {
         "snapshot_id": str(current.pk) if current is not None else None,
         "as_of": as_of.isoformat() if as_of is not None else None,
         "freshness": str(fresh),
-        "threshold_configured": threshold is not None,
-        "blocked_by_decisions": [] if threshold is not None else ["DEC-016"],
+        "threshold_hours": text6(Decimal(threshold.total_seconds()) / 3600) if threshold else None,
+        "threshold_basis": basis,
+        "threshold_configured": configured,
+        "flags": snapshot_flags(current) if current is not None else [],
+        "blocked_by_decisions": [] if configured else ["DEC-016"],
     }
 
 
 def snapshot_status(caller: Caller, *, source_code: str = "rahkaran_excel") -> dict[str, Any]:
-    """The stale banner (WH-01): the current ACCOUNTED snapshot (or none), its as_of and its freshness
-    (FRESH / STALE / UNKNOWN; UNKNOWN while the allowed age is not configured or nothing is accounted)."""
+    """The stale banner (WH-01): the current ACCOUNTED snapshot (or none), its as_of, its freshness
+    (FRESH / STALE; UNKNOWN when nothing is accounted) against the allowed age and its basis (PARAMETER or
+    the labelled TECHNICAL_DEFAULT while DEC-016 is open), and its flags (SAME_AS_OF)."""
     authorize(caller, READ)
     return _banner(source_code)
 

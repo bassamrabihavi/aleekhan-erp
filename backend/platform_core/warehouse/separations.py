@@ -70,7 +70,7 @@ from .models import (
     SeparationStatus,
     StockLedgerEntry,
 )
-from .postings import PostingResult, Replayed, _post, book_for, guard_replay
+from .postings import PostingResult, Replayed, _post, book_for, guard_replay, issue_doc
 from .pure import (
     ZERO,
     Balance,
@@ -568,10 +568,6 @@ def issue_separation(
         return _issue(caller, separation_id, parsed, memo, idempotency_key, request_id)
     except Replayed as rp:
         result: PostingResult = rp.result
-        if sorted((str(e.reservation_id), dtext(e.qty)) for e in result.entries) != sorted(
-            (str(a), dtext(b)) for a, b in parsed
-        ):
-            refuse(R6.IDEMPOTENCY_PAYLOAD_MISMATCH, field="idempotency_key")
         return result
 
 
@@ -584,8 +580,9 @@ def _issue(
     request_id: uuid.UUID | None,
 ) -> PostingResult:
     with unit_of_work(caller.context(request_id)) as uow:
-        guard_replay("issue", key, ("ISSUE",), None)
-        sep = lock(Separation, uuid6(separation_id, field="separation_id"))
+        sid = uuid6(separation_id, field="separation_id")
+        guard_replay("issue", key, ("ISSUE",), issue_doc(sid, parsed, memo))
+        sep = lock(Separation, sid)
         if sep.status != SeparationStatus.OPEN:
             refuse(R6.STATE_NOT_ALLOWED, field="status")
         rows: list[dict[str, Any]] = []

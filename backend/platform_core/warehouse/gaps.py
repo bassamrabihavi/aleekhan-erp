@@ -30,6 +30,7 @@ from platform_core.engine.uow import unit_of_work
 from platform_core.material.models import MaterialItem
 from platform_core.product_identity.models import Serial
 
+from . import gates
 from .machines import GAP
 from .models import (
     GapCase,
@@ -206,6 +207,7 @@ def close_gap(
     caller: Caller, gap_id: Any, *, expected_version: int, note: Any = "", request_id: uuid.UUID | None = None
 ) -> GapCase:
     authorize(caller, CLOSE)
+    gates.require_operation("closeGapCase")  # DEC-098 (N6-5): closing a GAP is blocked while open
     memo = text6(note, field="note", max_len=500)
     with unit_of_work(caller.context(request_id)) as uow:
         g = _step(caller, gap_id, expected_version, CLOSE)
@@ -231,6 +233,7 @@ def cancel_gap(
     caller: Caller, gap_id: Any, *, expected_version: int, reason: Any, request_id: uuid.UUID | None = None
 ) -> GapCase:
     authorize(caller, CLOSE)
+    gates.require_operation("cancelGapCase")  # DEC-098 (N6-5) question C: who may cancel a GAP
     why = reason6(reason)
     with unit_of_work(caller.context(request_id)) as uow:
         g = _step(caller, gap_id, expected_version, CLOSE)

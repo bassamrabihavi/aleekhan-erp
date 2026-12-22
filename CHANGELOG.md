@@ -1047,3 +1047,13 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   `test_phase06_engine_pure.py` (incl. hypothesis properties), `test_phase06_engine_services.py` (incl. the
   synthetic golden workbook import), `test_phase06_engine_races.py`, helper `tests/phase06_world.py`;
   `docs/engine/ERROR_CODES.md` PHASE_06 section. No migration.
+- Rework cycle 1 (review R1 REWORK): REV-0631 every operation the DEC-094 packet lists as blocked while open is
+  gated by its own decision (`setLotGrade` / `reserveSeparation` DEC-096, `reserveSeparation` DEC-097,
+  `postOpeningBalance` DEC-095, `closeGapCase` / `cancelGapCase` DEC-098, `listRawCells` DEC-101; reasons
+  `RESERVATION_RULE_NOT_APPROVED`, `GAP_RULE_NOT_APPROVED`, `RAW_CELL_RULE_NOT_APPROVED`); REV-0632 idempotent
+  replays compare the full canonical request per posting kind (422 `IDEMPOTENCY_PAYLOAD_MISMATCH`); REV-0633
+  DEC-095..106 labelled "recommended option implemented behind its closed gate; not yet asked" (no DEC-068
+  default); REV-0634 DEC-016 (c): same-date export accepted and flagged `SAME_AS_OF`, banner uses the labelled 24 h
+  TECHNICAL_DEFAULT of the source until the parameter exists - migration `0055_phase06_snapshot_same_as_of`
+  (function body of `phase06_snapshot_guard()` only, reversible; head pins moved); REV-0635 `raw_cells`
+  offset / limit validated.

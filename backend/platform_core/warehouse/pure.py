@@ -254,8 +254,8 @@ class SnapshotFreshness(StrEnum):
 def freshness(
     as_of: dt.datetime | None, threshold: dt.timedelta | None, now: dt.datetime
 ) -> SnapshotFreshness:
-    """DEC-016: the employer gives the allowed age. Until then (``threshold`` None) every snapshot is UNKNOWN
-    (the stale banner shows "freshness unknown"); a snapshot without ``as_of`` is UNKNOWN too."""
+    """DEC-016: the employer gives the allowed age; until then the banner passes the source's labelled
+    TECHNICAL_DEFAULT (06.3 R1, REV-0634). Without a threshold (``None``) or without ``as_of`` -> UNKNOWN."""
     if as_of is None or threshold is None:
         return SnapshotFreshness.UNKNOWN
     if threshold <= dt.timedelta(0):

@@ -39,6 +39,7 @@ from platform_core.engine.errors import NotFound
 from platform_core.engine.redaction import is_sensitive_key, normalize_key
 from platform_core.engine.uow import unit_of_work
 from platform_core.material.models import MaterialUom
+from platform_core.warehouse import gates
 from platform_core.warehouse.machines import PROFILE, PROFILE_REVISION
 from platform_core.warehouse.pure import signed
 from platform_core.warehouse.pure import text6 as dtext
@@ -71,6 +72,7 @@ PROFILE_MANAGE: Final = "integration.import_profile.manage"
 PROFILE_APPROVE: Final = "integration.import_profile.approve"
 UPLOAD: Final = "integration.import.upload"
 RAW_READ: Final = "integration.raw_cell.read"
+RAW_CELLS_MAX_LIMIT: Final = 100
 PRF_RES: Final = "integration.import_profile"
 REV_RES: Final = "integration.import_profile_revision"
 BATCH_RES: Final = "platform.import_batch"
@@ -595,12 +597,19 @@ def _normalized(c: CellIn | None, layout: Layout) -> str | None:
 
 
 def raw_cells(caller: Caller, batch_id: Any, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
-    """DEC-101 (a) PROVISIONAL: raw cells incl. formula text only with ``integration.raw_cell.read``."""
+    """DEC-101 (N6-8) recommended option (a), behind its closed gate (not yet asked): raw cells incl.
+    formula text only with ``integration.raw_cell.read``. ``offset`` >= 0 and 1 <= ``limit`` <= 100
+    (400 VALIDATION_FAILED otherwise, REV-0635)."""
     authorize(caller, RAW_READ)
+    gates.require_operation("listRawCells")
+    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+        refuse(R6.INVALID, field="offset", detail="offset is a non-negative integer")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= RAW_CELLS_MAX_LIMIT:
+        refuse(R6.INVALID, field="limit", detail="limit is an integer between 1 and 100")
     b = ImportBatch.objects.filter(pk=uuid6(batch_id, field="batch_id")).first()
     if b is None:
         raise NotFound()
-    qs = SourceCell.objects.filter(batch=b).order_by("sheet_name", "id")[offset : offset + min(limit, 100)]
+    qs = SourceCell.objects.filter(batch=b).order_by("sheet_name", "id")[offset : offset + limit]
     return [
         {
             "sheet_name": c.sheet_name,

@@ -205,6 +205,7 @@ def set_lot_grade(
     request_id: uuid.UUID | None = None,
 ) -> MaterialLot:
     authorize(caller, GRADE)
+    gates.require_operation("setLotGrade")  # DEC-096 (N6-3): recording a lot grade is blocked while open
     grade = text6(grade_text, field="grade_text", max_len=64, required=True)
     memo = text6(note, field="note", max_len=500)
     with unit_of_work(caller.context(request_id)) as uow:

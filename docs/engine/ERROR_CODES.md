@@ -273,18 +273,21 @@ Firm-commit blockers of a run (DEC-085 (a); `firm_commit_blockers`): `SCENARIO_N
 
 No new top-level code. Source of truth: `backend/platform_core/warehouse/refusals.py` (`R6`, `REASON_CODE`,
 `GATE_REASON`, `CONTRACT_REASONS` = the 30 reasons of `x-aleekhan-conventions.planned_phase06.refusal_reasons`);
-golden: `backend/platform_core/tests/golden/phase06_refusals.golden.json` (59 reasons + 6 gates).
+golden: `backend/platform_core/tests/golden/phase06_refusals.golden.json` (62 reasons + 9 gates).
 Warehouse ledger (receipt / move / return / reversal / count / opening), QA holds and grades, separations and
 reservations, GAP cases, Rahkaran import profiles / workbook import / snapshots, reconciliation and the
 requirement run use this catalogue (services under `warehouse/`, `integration/phase06_import.py`,
 `integration/reconciliation.py`, `supply/requirements.py`).
 
 **Single rule switch** (`warehouse/gates.py`): every operation of `OPERATION_GATES` (= the contract's
-`x-aleekhan-blocked-by`, plus `reverseEntry` DEC-015 and `startRequirementRun` DEC-106) answers 409
-`RULE_NOT_APPROVED` with the decision id and the reason below, and writes nothing, until the decision is in the
-reviewed registry `engine/rules._APPROVED_RULE_DECISIONS` (one reviewed line per decision; no env / DB toggle,
-REV-0010). In 06.3 the registry is empty: DEC-015, DEC-016, DEC-017, DEC-095 (option b only), DEC-096
-(non-exact grade only) and DEC-106 are closed.
+`x-aleekhan-blocked-by`, plus `reverseEntry` DEC-015 and `startRequirementRun` DEC-106, plus - 06.3 R1,
+REV-0631 - every operation the DEC-094 packet lists as "blocked while open" gated by its own decision:
+`postOpeningBalance` DEC-095, `setLotGrade` and `reserveSeparation` DEC-096, `reserveSeparation` DEC-097,
+`closeGapCase` / `cancelGapCase` DEC-098, `listRawCells` DEC-101) answers 409 `RULE_NOT_APPROVED` with the
+decision id and the reason below, and writes nothing, until the decision is in the reviewed registry
+`engine/rules._APPROVED_RULE_DECISIONS` (one reviewed line per decision; no env / DB toggle, REV-0010). In 06.3
+the registry is empty: DEC-015, DEC-016, DEC-017, DEC-095, DEC-096, DEC-097, DEC-098, DEC-101 and DEC-106 are
+closed; opening one of them never opens another.
 
 | Top-level code | `errors[].code` reasons |
 |---|---|
@@ -292,7 +295,7 @@ REV-0010). In 06.3 the registry is empty: DEC-015, DEC-016, DEC-017, DEC-095 (op
 | `STATE_TRANSITION_NOT_ALLOWED` (409) | `STATE_NOT_ALLOWED`, `INSUFFICIENT_AVAILABLE_STOCK`, `NEGATIVE_STOCK_REFUSED`, `RESERVED_STOCK_NOT_FREE`, `LOT_IN_QUARANTINE`, `LOT_ON_QUALITY_HOLD`, `LOT_REJECTED`, `LOT_GRADE_INELIGIBLE`, `LOT_OWNER_INELIGIBLE`, `LOT_EXPIRED`, `LOT_MATERIAL_MISMATCH`, `RESERVATION_EXCEEDS_REQUIREMENT`, `RESERVATION_SUSPENDED`, `ISSUE_EXCEEDS_RESERVATION`, `UOM_CONVERSION_MISSING`, `PACKAGE_NOT_RELEASED`, `BOM_INCOMPLETE`, `SERIAL_NOT_IN_DEMAND`, `SEPARATION_ALREADY_OPEN`, `GAP_UNCONFIRMED_RECEIPT`, `GAP_ALREADY_CLOSED`, `GAP_ALLOCATION_EXCEEDS`, `RECEIPT_ALLOCATED_TO_GAP`, `ENTRY_ALREADY_REVERSED`, `SNAPSHOT_ALREADY_ACCOUNTED`, `SNAPSHOT_OLDER_THAN_CURRENT`, `SNAPSHOT_AS_OF_MISSING`, `SNAPSHOT_CONTROL_TOTALS_FAILED`, `BATCH_NOT_VALIDATED`, `PROFILE_NOT_APPROVED`, `OPENING_BALANCE_EXISTS`, `COUNT_NOT_SUBMITTED`, `COUNT_EMPTY`, `COUNT_STALE`, `RETURN_EXCEEDS_ISSUE`, `GAP_EXCEEDS_SHORTAGE`, `LOCATION_NOT_EMPTY`, `LOCATION_NOT_ACTIVE`, `FINDINGS_STILL_OPEN` |
 | `SELF_APPROVAL_FORBIDDEN` (403) | `APPROVER_IS_MAKER`, `SIGNER_IS_CREATOR`, `COUNT_APPROVER_IS_COUNTER` |
 | `ACCESS_DENIED` (403) | `QA_RELEASE_NOT_BY_WAREHOUSE`, `RECEIPT_NOT_BY_SUPPLY` |
-| `RULE_NOT_APPROVED` (409) | `STOCK_RULE_NOT_APPROVED` (DEC-015), `SNAPSHOT_RULE_NOT_APPROVED` (DEC-016), `UOM_RULE_NOT_APPROVED` (DEC-017), `OPENING_RULE_NOT_APPROVED` (DEC-095), `GRADE_RULE_NOT_APPROVED` (DEC-096), `REQUIREMENT_RULE_NOT_APPROVED` (DEC-106) |
+| `RULE_NOT_APPROVED` (409) | `STOCK_RULE_NOT_APPROVED` (DEC-015), `SNAPSHOT_RULE_NOT_APPROVED` (DEC-016), `UOM_RULE_NOT_APPROVED` (DEC-017), `OPENING_RULE_NOT_APPROVED` (DEC-095), `GRADE_RULE_NOT_APPROVED` (DEC-096), `RESERVATION_RULE_NOT_APPROVED` (DEC-097), `GAP_RULE_NOT_APPROVED` (DEC-098), `RAW_CELL_RULE_NOT_APPROVED` (DEC-101), `REQUIREMENT_RULE_NOT_APPROVED` (DEC-106) |
 | `IDEMPOTENCY_KEY_REUSED` (422) | `IDEMPOTENCY_PAYLOAD_MISMATCH` |
 
 `RECEIPT_NOT_BY_SUPPLY` / `QA_RELEASE_NOT_BY_WAREHOUSE` (Gate d): the permission check of
@@ -307,7 +310,15 @@ receipt unit and the stock unit (DEC-017; the PHASE_04 code of the same rule is 
 `SNAPSHOT_CONTROL_TOTALS_FAILED`: a complete unit group of the export does not balance
 (opening + inbound - outbound != closing); `BATCH_NOT_VALIDATED` also refuses accounting a batch with row errors.
 `IDEMPOTENCY_PAYLOAD_MISMATCH`: a stock posting key reused with another payload (same payload = replay of the first
-result, nothing written).
+result, nothing written). 06.3 R1 (REV-0632): the comparison is the full canonical request of the posting kind,
+rebuilt from what the first request stored - receipt: received_at (UTC), supply order, external ref, note and per
+line material, lot no, lot kind, quantity (stock unit), place, expiry, owner, customer, nominal / usable quantity,
+physical tag, supply order line; move: lot, quantity, from, to, reason; return: lot, serial, quantity, place,
+remnant flag + usable quantity, reason; reversal: entry, reason; opening: method, count, reason; issue:
+separation, items (reservation, quantity), note. A key of one kind is never replayed as another kind.
+`SNAPSHOT_OLDER_THAN_CURRENT` (06.3 R1, REV-0634, DEC-016 (c), migration 0055): only a strictly older export is
+refused; an export with the same `as_of` is accepted and flagged `SAME_AS_OF`. `INVALID` on `listRawCells`:
+`offset` < 0 or `limit` outside 1..100 (REV-0635).
 
 Row-level import codes of the Rahkaran stock profile (`platform_import_staging_row.error_codes`, not API codes):
 `ITEM_CODE_MISSING`, `ITEM_CODE_NUMERIC` (a code cell typed as a number may have lost leading zeros, C-127),

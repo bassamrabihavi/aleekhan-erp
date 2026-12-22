@@ -351,6 +351,13 @@ def test_every_gate_is_closed_in_the_registry_and_opens_by_the_registry_only(
 def test_provisional_choices_name_only_open_decisions_of_phase06() -> None:
     assert set(gates.PROVISIONAL) <= {f"DEC-{n:03d}" for n in (15, *range(95, 107))}
     assert "DEC-094" not in gates.PROVISIONAL
+    # REV-0633: an implemented recommendation is neither an approval nor a DEC-068 default
+    assert set(gates.PROVISIONAL) <= set(gates.DECISION_STATE)
+    assert gates.DECISION_STATE["DEC-015"] == "ASKED_PENDING"
+    assert {gates.DECISION_STATE[d] for d in gates.PROVISIONAL if d != "DEC-015"} == {"NOT_YET_ASKED"}
+    assert "DEC-068" not in gates.PROVISIONAL_LABEL and "approved" not in gates.PROVISIONAL_LABEL.lower()
+    assert not any("DEC-068" in v for v in gates.PROVISIONAL.values())
+    assert not any(rules.is_rule_approved(d) for d in gates.PROVISIONAL)
 
 
 # ------------------------------------------------------------------------------------------- import mapping

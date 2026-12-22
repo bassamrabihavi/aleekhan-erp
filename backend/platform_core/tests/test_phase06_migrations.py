@@ -1,7 +1,7 @@
-"""PHASE_06 / 06.2 migrations 0051-0054: reverse to 0050 (the PHASE_05 head) and forward again on the test
-database. Reverse leaves no PHASE_06 table, view, function or trigger and keeps every PHASE_05 object and the
-catalogue except the matrix v6.0 rows of 0054 (0053 seeds nothing; the reverse of 0054 is pinned by
-test_phase06_matrix.py); forward restores a schema and catalogue identical to
+"""PHASE_06 / 06.2 migrations 0051-0054 (+ 06.3 R1 0055): reverse to 0050 (the PHASE_05 head) and forward
+again on the test database. Reverse leaves no PHASE_06 table, view, function or trigger and keeps every
+PHASE_05 object and the catalogue except the matrix v6.0 rows of 0054 (0053 seeds nothing; the reverse of
+0054 is pinned by test_phase06_matrix.py); forward restores a schema and catalogue identical to
 the one before (columns, constraint / index / FK definitions and names, triggers, function bodies). A reverse
 with a PHASE_06 row is refused and the database stays at the head. The database is always migrated back to the
 leaf migration (finally block). Synthetic data only."""
@@ -31,7 +31,7 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 from platform_core.tests.test_phase05_migrations import without_v60
 
 P05_HEAD = (APP, "0050_phase05_integration")
-HEAD = (APP, "0054_dec094_matrix_v60")
+HEAD = (APP, "0055_phase06_snapshot_same_as_of")  # 06.3 R1: 0055 on top of 0054
 GUARDS06 = import_module("platform_core.migrations.0052_phase06_db_guards")
 SEED06 = import_module("platform_core.migrations.0053_phase06_rollback_guard")
 GUARDS05 = import_module("platform_core.migrations.0047_phase05_db_guards")
@@ -41,6 +41,7 @@ P06_MIGRATIONS = {
     "0052_phase06_db_guards",
     "0053_phase06_rollback_guard",
     "0054_dec094_matrix_v60",
+    "0055_phase06_snapshot_same_as_of",
 }
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("phase04_tx")]
@@ -90,8 +91,8 @@ def test_reverse_is_refused_while_a_phase06_row_exists_and_the_database_stays_at
     try:
         with pytest.raises(RuntimeError, match=r"PHASE06_ROLLBACK_REFUSED: .*supply_supplier"):
             _migrate(P05_HEAD)
-        # 0054 (no v6.0 role holder) reverses first, then 0053 refuses: the PHASE_06 tables stay
-        assert P06_MIGRATIONS - {"0054_dec094_matrix_v60"} <= _applied()
+        # 0055 and 0054 (no v6.0 role holder) reverse first, then 0053 refuses: the PHASE_06 tables stay
+        assert P06_MIGRATIONS - {"0054_dec094_matrix_v60", "0055_phase06_snapshot_same_as_of"} <= _applied()
         assert _rows("SELECT count(*) FROM supply_supplier WHERE code = 'SYN-RB'") == [(1,)]
     finally:
         # TEST-ONLY: the throw-away test DB owner removes the synthetic row (no-delete trigger by design)
