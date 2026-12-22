@@ -501,3 +501,4 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 - 14:40 UTC: employer supplied calendar data (DEC-013 (a), entered as calendar data in the system, not code): two shifts, 06:00–18:00 and 18:00–06:00. Still asked: breaks, working days/days off, crew rotation, «۱۰/۱۲ نفر», holidays, overtime, approver.
 - 16:09 UTC: employer CORRECTION: the factory currently works ONE shift, 07:50–17:30 (replaces the 14:40 entry of two 06–18/18–06 shifts). Next asked: breaks.
 - 16:10 UTC: employer calendar data: breaks 10:30–10:45, lunch 13:00–13:30, 15:30–15:45 (not line work time; 580 min presence − 60 = 520 min line time/day). Next asked: working days.
+- 16:13 UTC: employer calendar data: working days Sunday–Thursday, all 07:50–17:30 with the same breaks (Saturday and Friday off — asked to correct if wrong). Next asked: meaning of «۱۰/۱۲ نفر».
