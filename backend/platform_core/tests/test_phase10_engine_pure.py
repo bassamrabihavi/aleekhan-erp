@@ -1,0 +1,375 @@
+"""PHASE_10 / 10.3 costing: the calculation without a database (INV-10-01, -03, -04, -06, FIN-01). Every
+number is SYNTHETIC and every expected amount is computed by hand in the comment next to it."""
+
+from __future__ import annotations
+
+import dataclasses
+import datetime as dt
+import random
+import uuid
+from decimal import Decimal
+from importlib import import_module
+from typing import Any
+
+import pytest
+from hypothesis import given
+from hypothesis import settings as hyp
+from hypothesis import strategies as st
+
+from platform_core.costing import machines, policy, pure, refusals
+from platform_core.costing.models import CostComponent as C
+from platform_core.costing.models import EstimateProblem as P
+from platform_core.costing.pure import (
+    CostInputs,
+    MaterialIn,
+    OperationIn,
+    PriceIn,
+    RateIn,
+    StandardIn,
+    calculate,
+)
+from platform_core.engine.errors import ErrorCode
+from platform_core.engineering.bom_aggregate import LineIn, NodeIn, aggregate
+from platform_core.material.units import Factor
+from platform_core.tests.phase10_world import POLICY
+
+D = Decimal
+DAY = dt.date(2020, 2, 1)
+START = dt.date(2020, 1, 1)
+RULE = "syn-rule"
+
+
+def uid(n: int) -> uuid.UUID:
+    return uuid.UUID(int=n)
+
+
+ROOT, PART, LINE_A, LINE_B, MAT_A, MAT_B = (uid(n) for n in range(1, 7))
+OP_L, OP_M, STD_L, STD_M, SKILL, TOOL = (uid(n) for n in range(11, 17))
+PRICE_A, PRICE_B, RATE_L, RATE_M = (uid(n) for n in range(21, 25))
+
+
+def material(pk: uuid.UUID, mat: uuid.UUID, net: str | None = "1", waste: str | None = "0") -> MaterialIn:
+    line = LineIn(pk, PART, str(mat), None, None, "SQM", D(net) if net else None, D(waste) if waste else None)
+    return MaterialIn(line, 1)
+
+
+def standard(pk: uuid.UUID, person: Any = 0, machine: Any = 0, sp: Any = 0, sm: Any = 0) -> StandardIn:
+    def d(v: Any) -> Decimal | None:
+        return None if v is None else D(str(v))
+
+    return StandardIn(pk, 1, None, d(person), d(machine), d(sp), d(sm), D(0))
+
+
+def base(**over: Any) -> CostInputs:
+    """Quantity 3, two parts per product:
+
+    A   2 x 1.5 x 1.1 x 3 = 9.9     at 7       = 69.3
+    B   2 x 0.25 x 1 x 3  = 1.5     at 3.3333  = 4.99995 -> 5.0000 (half up)
+    labour  1.25 x 3      = 3.75    at 10      = 37.5
+    machine 0.5 x 3       = 1.5     at 20      = 30
+    set-up  4 x 1 batch   = 4       at 20      = 80
+    total 221.8, per product 73.9333
+    """
+    data: dict[str, Any] = {
+        "style_revision_id": uid(101),
+        "bom_revision_id": uid(102),
+        "opc_revision_id": uid(103),
+        "output_unit": "PIECE",
+        "quantity": D(3),
+        "as_of": DAY,
+        "nodes": (NodeIn(ROOT, None, D(1)), NodeIn(PART, ROOT, D(2))),
+        "materials": (material(LINE_A, MAT_A, "1.5", "0.1"), material(LINE_B, MAT_B, "0.25")),
+        "operations": (
+            OperationIn(OP_L, "MANUAL", standard(STD_L, person="1.25"), (SKILL,)),
+            OperationIn(OP_M, "MACHINE", standard(STD_M, machine="0.5", sm=4), (), (TOOL,), 0),
+        ),
+        "prices": (
+            PriceIn(PRICE_A, str(MAT_A), "SQM", D(7), START),
+            PriceIn(PRICE_B, str(MAT_B), "SQM", D("3.3333"), START),
+        ),
+        "rates": (
+            RateIn(RATE_L, "LABOUR", SKILL, D(10), START),
+            RateIn(RATE_M, "MACHINE", TOOL, D(20), START),
+        ),
+        "units": {"SQM": "AREA", "SQDM": "AREA", "KG": "MASS"},
+        "factors": (),
+    }
+    return CostInputs(**{**data, **over})
+
+
+def run(pol: policy.CostPolicy = POLICY, **over: Any) -> pure.Calculation:
+    return calculate(base(**over), pol, rule_version=RULE)
+
+
+def problems(result: pure.Calculation) -> list[tuple[C, P]]:
+    if result.problems:
+        assert result.total is None and not result.complete
+    return [(ln.component, ln.problem) for ln in result.lines if ln.problem]
+
+
+# ------------------------------------------------------------------------------------------------ golden
+def test_golden_every_line_and_the_total() -> None:
+    result = run()
+    assert [(ln.component, ln.source_id, ln.input_qty, ln.amount) for ln in result.lines] == [
+        (C.MATERIAL, LINE_A, D("9.9"), D("69.3000")),
+        (C.MATERIAL, LINE_B, D("1.5"), D("5.0000")),
+        (C.LABOUR, STD_L, D("3.75"), D("37.5000")),
+        (C.MACHINE, STD_M, D("1.5"), D("30.0000")),
+        (C.SETUP_MACHINE, STD_M, D(4), D("80.0000")),
+    ]
+    assert result.total == D("221.8") and result.complete
+    assert pure.unit_cost(result.total, D(3)) == D("73.9333")
+
+
+def test_waste_counts_once_and_the_quantity_equals_the_bom_aggregate() -> None:
+    inp = base()
+    lines = [m.line for m in inp.materials]
+    gross = pure.gross_quantities(inp.nodes, lines, inp.quantity)
+    rows = aggregate(inp.nodes, lines, multiplier=inp.quantity)
+    assert {r.material_key: r.gross_total for r in rows} == {
+        str(MAT_A): gross[LINE_A],
+        str(MAT_B): gross[LINE_B],
+    }
+    assert gross[LINE_A] == D("9.9")  # not 2 x 1.5 x 1.1 x 1.1 x 3 = 10.89
+
+
+@pytest.mark.parametrize(
+    ("exact", "stored"),
+    [("0.00005", "0.0001"), ("0.00004999", "0.0000"), ("2.00015", "2.0002"), ("2.00025", "2.0003")],
+)
+def test_money_is_rounded_half_up_at_the_stored_amount(exact: str, stored: str) -> None:
+    assert pure.round_money(D(exact)) == D(stored)
+
+
+def test_only_the_stored_amount_is_rounded() -> None:
+    # 3 x 2 x 0.0000004 = 0.0000024 (shown 0.000002) at 1000000 = 2.4, not 2.0
+    m = material(LINE_A, MAT_A, "0.0000004")
+    line = run(materials=(m,), prices=(PriceIn(PRICE_A, str(MAT_A), "SQM", D(1_000_000), START),)).lines[0]
+    assert (line.stored_qty, line.amount) == (D("0.000002"), D("2.4000"))
+
+
+def test_a_result_that_does_not_fit_is_an_error() -> None:
+    with pytest.raises(pure.OutOfRange):
+        run(quantity=D(10) ** 17, rates=(RateIn(RATE_L, "LABOUR", SKILL, D(10) ** 6, START),))
+    with pytest.raises(ValueError, match="positive"):
+        run(quantity=D(0))
+
+
+def test_unit_conversion_uses_the_exact_factor() -> None:
+    price = PriceIn(PRICE_A, str(MAT_A), "SQDM", D("0.07"), START)
+    b = base().prices[1]
+    result = run(prices=(price, b), factors=(Factor("SQM", "SQDM", D(100)),))
+    assert (result.lines[0].input_qty, result.lines[0].input_unit) == (D(990), "SQDM")
+    assert result.lines[0].amount == D("69.3")  # 990 x 0.07
+    assert problems(run(prices=(price, b))) == [(C.MATERIAL, P.UOM_CONVERSION_MISSING)]
+
+
+# ------------------------------------------------------------------------------------------------ problems
+def test_each_missing_material_input_is_one_named_problem() -> None:
+    a, b = base().prices
+    price = dataclasses.replace
+    M = C.MATERIAL
+    assert problems(run(prices=(b,))) == [(M, P.MATERIAL_PRICE_MISSING)]
+    assert problems(run(prices=(price(a, effective_from=dt.date(2020, 2, 2)), b))) == [
+        (M, P.MATERIAL_PRICE_MISSING)
+    ]
+    expired = run(prices=(price(a, valid_until=dt.date(2020, 1, 31)), b))
+    assert problems(expired) == [(M, P.MATERIAL_PRICE_EXPIRED)]
+    assert [ln.price_id for ln in expired.lines if ln.problem] == [PRICE_A]
+    assert run(prices=(price(a, valid_until=DAY), b)).complete  # the last valid day counts
+    # the end of a period does not
+    assert problems(run(prices=(price(a, effective_to=DAY), b))) == [(M, P.MATERIAL_PRICE_MISSING)]
+    # two bases are usable and nothing says which one counts (P10-D3)
+    assert problems(run(prices=(a, b, price(a, id=uid(99))))) == [(M, P.COMPONENT_POLICY_MISSING)]
+
+
+def test_an_incomplete_bom_is_named() -> None:
+    b = base().materials[1]
+    for broken in (material(LINE_A, MAT_A, None), material(LINE_A, MAT_A, "1", None)):
+        assert problems(run(materials=(broken, b))) == [(C.MATERIAL, P.BOM_INCOMPLETE)]
+    assert problems(run(materials=())) == [(C.MATERIAL, P.BOM_INCOMPLETE)]
+    assert problems(run(nodes=())) == [(C.MATERIAL, P.BOM_INCOMPLETE)] * 2
+    pair = tuple(dataclasses.replace(m, alternative_set="x") for m in base().materials)
+    assert problems(run(materials=pair)) == [(C.MATERIAL, P.COMPONENT_POLICY_MISSING)] * 2
+
+
+def test_each_missing_operation_input_is_one_named_problem() -> None:
+    op_l, op_m = base().operations
+    rate_l, rate_m = base().rates
+    change = dataclasses.replace
+    missing = P.TIME_STANDARD_MISSING
+    assert problems(run(rates=(rate_m,))) == [(C.LABOUR, P.RATE_MISSING)]
+    assert problems(run(rates=(rate_l,))) == [(C.MACHINE, P.RATE_MISSING), (C.SETUP_MACHINE, P.RATE_MISSING)]
+    assert problems(run(rates=(change(rate_l, kind="MACHINE"), rate_m))) == [(C.LABOUR, P.RATE_MISSING)]
+    assert problems(run(rates=(change(rate_l, effective_to=DAY), rate_m))) == [(C.LABOUR, P.RATE_MISSING)]
+    assert problems(run(operations=(change(op_l, standard=None), op_m))) == [(C.LABOUR, missing)]
+    assert problems(run(operations=(change(op_l, skill_classes=()), op_m))) == [(C.LABOUR, P.RATE_MISSING)]
+    assert problems(run(operations=())) == [(C.LABOUR, missing)]
+    # not measured is not zero
+    for std, component in (
+        (standard(STD_L, person=None), C.LABOUR),
+        (standard(STD_L, person=1, sp=None), C.SETUP_LABOUR),
+    ):
+        assert problems(run(operations=(change(op_l, standard=std), op_m))) == [(component, missing)]
+    other_unit = change(standard(STD_L, person=1), output_unit="PAIR")
+    assert problems(run(operations=(change(op_l, standard=other_unit), op_m))) == [
+        (C.LABOUR, P.UOM_CONVERSION_MISSING)
+    ]
+    # what nobody decided: optional work, alternatives, minutes divided over two classes
+    undecided = [(C.LABOUR, P.COMPONENT_POLICY_MISSING)]
+    assert problems(run(operations=(change(op_l, optional=True), op_m))) == undecided
+    assert problems(run(operations=(change(op_l, skill_classes=(SKILL, TOOL)), op_m))) == undecided
+    twins = (change(op_l, alternative_group="g"), change(op_l, id=uid(98), alternative_group="g"), op_m)
+    assert problems(run(operations=twins)) == undecided * 2
+
+
+def test_the_shipped_policy_names_every_open_component_and_never_gives_a_total() -> None:
+    assert policy.CURRENT.setup_batches is None and policy.SMALL_GROUP_BELOW is None
+    assert set(policy.CURRENT.charges.values()) == {policy.Charge.NOT_APPROVED}
+    op_l, op_m = base().operations
+    waiting = OperationIn(uid(97), "WAIT", None)
+    found = problems(run(policy.CURRENT, operations=(op_l, op_m, waiting)))
+    missing = P.COMPONENT_POLICY_MISSING
+    assert sorted(found) == sorted(
+        [
+            (C.SETUP_MACHINE, missing),
+            (C.OVERHEAD, missing),  # the overhead driver
+            (C.OVERHEAD, missing),  # waiting time
+            (C.TOOLING, missing),
+            (C.PACKAGING, missing),
+            (C.FIXED_ORDER, missing),
+        ]
+    )
+    assert all(ln.amount is None for ln in run(policy.CURRENT).lines if ln.problem)
+
+
+# ------------------------------------------------------------------------------------------------ properties
+amounts = st.decimals(min_value=0, max_value=10**6, places=4)
+minutes = st.none() | st.decimals(min_value=0, max_value=500, places=4)
+
+
+@st.composite
+def cases(draw: st.DrawFn) -> CostInputs:
+    n = draw(st.integers(1, 5))
+    m = draw(st.integers(1, 4))
+    nets = st.none() | st.decimals(min_value=0, max_value=50, places=6)
+    waste = st.none() | st.decimals(min_value=0, max_value=1, places=6)
+    materials, prices = [], []
+    for i in range(n):
+        net, rate = draw(nets), draw(waste)
+        line = LineIn(uid(1000 + i), PART, str(uid(2000 + i)), None, None, "SQM", net, rate)
+        materials.append(MaterialIn(line, 1))
+        if draw(st.integers(0, 9)):
+            prices.append(PriceIn(uid(3000 + i), str(uid(2000 + i)), "SQM", draw(amounts), START))
+    operations = tuple(
+        OperationIn(
+            uid(4000 + i),
+            draw(st.sampled_from(["MANUAL", "MACHINE", "SETUP"])),
+            StandardIn(
+                uid(5000 + i), 1, None, draw(minutes), draw(minutes), draw(minutes), draw(minutes), D(0)
+            ),
+            (SKILL,),
+            (TOOL,),
+        )
+        for i in range(m)
+    )
+    return base(
+        materials=tuple(materials),
+        prices=tuple(prices),
+        operations=operations,
+        quantity=draw(st.decimals(min_value="0.000001", max_value=10**5, places=6)),
+        rates=(
+            RateIn(RATE_L, "LABOUR", SKILL, draw(amounts), START),
+            RateIn(RATE_M, "MACHINE", TOOL, draw(amounts), START),
+        ),
+    )
+
+
+@hyp(max_examples=150, deadline=None)
+@given(cases(), st.randoms(use_true_random=False), st.booleans())
+def test_order_never_matters_and_the_total_is_the_sum_of_the_lines(
+    inp: CostInputs, rnd: random.Random, closed: bool
+) -> None:
+    pol = POLICY if closed else policy.CURRENT
+    result = calculate(inp, pol, rule_version=RULE)
+
+    def mixed(rows: Any) -> tuple[Any, ...]:
+        out = list(rows)
+        rnd.shuffle(out)
+        return tuple(out)
+
+    names = ("nodes", "materials", "operations", "prices", "rates")
+    shuffled: dict[str, Any] = {n: mixed(getattr(inp, n)) for n in names}
+    again = dataclasses.replace(inp, **shuffled)
+    assert calculate(again, pol, rule_version=RULE) == result
+    for ln in result.lines:
+        assert (ln.amount is None) is (ln.problem is not None)
+        assert ln.amount is None or ln.amount == ln.amount.quantize(D("0.0001"))
+    if result.problems:
+        assert result.total is None
+    else:
+        assert result.total == sum((ln.amount for ln in result.lines if ln.amount is not None), D(0))
+    if not closed:
+        assert result.total is None
+
+
+@hyp(max_examples=100, deadline=None)
+@given(
+    st.lists(st.tuples(amounts, st.decimals(min_value=1, max_value=10**5, places=4)), min_size=1, max_size=9)
+)
+def test_a_group_rate_lies_between_the_rates_of_its_members(rows: list[tuple[Decimal, Decimal]]) -> None:
+    rate = pure.group_rate(rows)
+    assert rate == pure.group_rate(reversed(rows))
+    each = [a / m for a, m in rows]
+    assert min(each) - D("0.0001") <= rate <= max(each) + D("0.0001")
+
+
+def test_golden_group_rate() -> None:
+    # (1000 + 2000) / (100 + 50) = 20, not the mean of 10 and 40
+    assert pure.group_rate([(D(1000), D(100)), (D(2000), D(50))]) == D("20.0000")
+    assert pure.group_rate([(D(2), D(3))]) == D("0.6667")
+    bad: list[list[tuple[Decimal, Decimal]]] = [[], [(D(1), D(0))], [(D(-1), D(1))], [(D("NaN"), D(1))]]
+    for rows in bad:
+        with pytest.raises(ValueError, match=r"group|amounts"):
+            pure.group_rate(rows)
+
+
+# ------------------------------------------------------------------------------------------------ hash
+def test_the_hash_names_the_inputs_but_no_amount() -> None:
+    first = run().input_hash
+    assert run().input_hash == first and len(first) == 64
+    rate_l, rate_m = base().rates
+    # an amount could be found by trying, so it is not covered; its revision id is
+    assert run(rates=(dataclasses.replace(rate_l, amount=D(11)), rate_m)).input_hash == first
+    changes: list[dict[str, Any]] = [
+        {"rates": (dataclasses.replace(rate_l, id=uid(96)), rate_m)},
+        {"quantity": D(4)},
+        {"as_of": dt.date(2020, 2, 2)},
+        {"bom_revision_id": uid(95)},
+        {"materials": base().materials[:1]},
+    ]
+    hashes = {run(**c).input_hash for c in changes}
+    hashes.add(calculate(base(), POLICY, rule_version="other").input_hash)
+    assert len(hashes | {first}) == len(changes) + 2
+
+
+# ------------------------------------------------------------------------------------------------ contracts
+def test_state_machines_and_reasons_match_the_database_and_the_error_codes() -> None:
+    m1002: Any = next(
+        import_module(f"platform_core.migrations.{p.stem}")
+        for p in (import_module("pathlib").Path(__file__).parents[1] / "migrations").glob("1002_*.py")
+    )
+    assert machines.EDGES == {t: tuple(m1002.LIFECYCLES[t]) for t in machines.EDGES}
+    assert set(refusals.REASON_CODE) == set(refusals.R10)
+    for reason, code in refusals.REASON_CODE.items():
+        exc = refusals.error(reason, field="x")
+        assert exc.code == code and [e.code for e in exc.errors] == [reason.value]
+    assert refusals.REASON_CODE[refusals.R10.COSTING_METHOD_NOT_APPROVED] == ErrorCode.RULE_NOT_APPROVED
+
+
+def test_the_group_threshold_is_one_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert policy.pay_restricted(1000, flagged_small=False)  # nothing approved: every group
+    monkeypatch.setattr(policy, "SMALL_GROUP_BELOW", 5)
+    got = [policy.pay_restricted(n, flagged_small=False) for n in (1, 4, 5, 6)]
+    assert got == [True, True, False, False]
+    assert policy.pay_restricted(6, flagged_small=True)

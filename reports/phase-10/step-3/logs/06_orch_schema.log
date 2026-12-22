@@ -1,0 +1,4 @@
+$ pytest -q platform_core/tests/test_phase10_schema.py platform_core/tests/test_api_contract_planned_phase10.py (orchestrator run)
+................................................................         [100%]
+64 passed in 112.80s (0:01:52)
+exit=0

@@ -116,6 +116,8 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
 - Coverage of an estimate beyond section 3: which alternative is used and that only one is, optional operations, waiting
   time, the machine and set-up lines of an operation that already has its labour line, several skill classes in one
   operation (one line per component and source), tooling, packaging, fixed cost and overhead: 10.3.
+- An approved BOM revision without any line: the guard has nothing to look for; the engine names it `BOM_INCOMPLETE`
+  (REV-1032, tested).
 - An end date of today or later that an estimate with a later `as_of` already uses.
 - `margin_amount_rial` = unit price minus unit cost: engine.
 - `TOOLING`, `PACKAGING` and `FIXED_ORDER` lines take a rate or price of any kind until their policy exists.

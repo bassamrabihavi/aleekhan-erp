@@ -1,0 +1,316 @@
+"""Quotes and their revisions (PHASE_10 / 10.3; discovery 6.3, INV-10-05).
+
+DRAFT -> REVIEWED -> ISSUED -> EXPIRED | REVISED | WITHDRAWN. The content of a revision never changes after
+its insert; a change is a new revision. The price and the margin basis are typed (P10-D4 is open: no fixed
+margin or validity); the margin is price minus unit cost, stored only when the estimate is COMPLETE. The
+author neither reviews nor issues. Issuing needs a REVIEWED estimate and a last valid day that is not past;
+it closes the revision issued before, and an older revision never replaces a newer one. After the validity
+of an issued revision has ended, a new one needs an estimate of a later date (fresh prices), nothing is
+extended in place.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from decimal import Decimal
+from typing import Any, Final
+
+from django.db.models import Max
+from django.db.models.functions import Now
+
+from platform_core.authz.policy import Caller
+from platform_core.engine.uow import UnitOfWork, unit_of_work
+from platform_core.product_identity.models import Customer, PartyStatus
+
+from . import machines
+from .models import (
+    QUOTE_ISSUED,
+    Completeness,
+    Estimate,
+    EstimateStatus,
+    Quote,
+    QuoteRevision,
+    QuoteStatus,
+)
+from .p10common import (
+    authorize,
+    check_version,
+    day,
+    decimal_in,
+    document_no,
+    edge,
+    lock,
+    not_maker,
+    one,
+    text,
+    today,
+    write,
+)
+from .pure import exact, unit_cost
+from .refusals import R10, refuse
+
+MANAGE: Final = "costing.quote.manage"
+ISSUE: Final = "costing.quote.issue"
+QUOTE: Final = "costing.quote"
+REVISION: Final = "costing.quote_revision"
+
+
+def _write(uow: UnitOfWork, verb: str, event: str, rev: QuoteRevision, before: str | None = None) -> None:
+    write(
+        uow,
+        REVISION,
+        verb,
+        event,
+        rev,
+        before=before,
+        quote_id=rev.quote_id,
+        estimate_id=rev.estimate_id,
+        revision_no=rev.revision_no,
+    )
+
+
+def _touch(quote_id: uuid.UUID, caller: Caller) -> None:
+    """The quote is shown with its revisions, so every change of one moves the version of the quote."""
+    Quote.objects.filter(pk=quote_id).update(updated_by_id=caller.user_id)
+
+
+def _fresh_prices(quote_id: uuid.UUID, estimate: Estimate, on: dt.date) -> None:
+    ended = QuoteRevision.objects.filter(
+        quote_id=quote_id,
+        status__in=(QuoteStatus.ISSUED, QuoteStatus.EXPIRED),
+        valid_until__lt=on,
+        valid_until__gte=estimate.as_of,
+    )
+    if ended.exists():
+        refuse(
+            R10.QUOTE_EXPIRED,
+            field="estimate_id",
+            detail="the validity has ended: a new revision needs an estimate of a later date",
+        )
+
+
+def _margin(price: Decimal, estimate: Estimate) -> Decimal | None:
+    if estimate.completeness != Completeness.COMPLETE or estimate.total_amount_rial is None:
+        return None
+    with exact():
+        return price - unit_cost(estimate.total_amount_rial, estimate.quantity)
+
+
+def _insert(
+    uow: UnitOfWork,
+    caller: Caller,
+    quote: Quote,
+    *,
+    estimate_id: Any,
+    unit_price_rial: Any,
+    margin_basis: Any,
+    valid_until: Any,
+) -> QuoteRevision:
+    price = decimal_in(unit_price_rial, field="unit_price_rial", places=4)
+    basis = text(margin_basis, field="margin_basis")
+    last_day = None if valid_until is None else day(valid_until, field="valid_until")
+    estimate = one(
+        Estimate.objects.filter(status__in=(EstimateStatus.CALCULATED, EstimateStatus.REVIEWED)),
+        estimate_id,
+        field="estimate_id",
+    )
+    _fresh_prices(quote.pk, estimate, today())
+    last = QuoteRevision.objects.filter(quote=quote).aggregate(m=Max("revision_no"))["m"] or 0
+    rev = QuoteRevision.objects.create(
+        quote=quote,
+        revision_no=last + 1,
+        estimate=estimate,
+        unit_price_rial=price,
+        margin_amount_rial=_margin(price, estimate),
+        margin_basis=basis,
+        valid_until=last_day,
+        created_by_id=caller.user_id,
+        updated_by_id=caller.user_id,
+    )
+    rev.refresh_from_db()
+    _write(uow, "create", "created", rev)
+    return rev
+
+
+def create_quote(
+    caller: Caller,
+    *,
+    customer_id: Any,
+    estimate_id: Any,
+    unit_price_rial: Any,
+    margin_basis: Any,
+    valid_until: Any = None,
+    request_id: uuid.UUID | None = None,
+) -> Quote:
+    authorize(caller, MANAGE)
+    with unit_of_work(caller.context(request_id)) as uow:
+        customer = one(Customer.objects.filter(status=PartyStatus.ACTIVE), customer_id, field="customer_id")
+        quote = Quote.objects.create(
+            quote_no=document_no("QT"),
+            customer=customer,
+            created_by_id=caller.user_id,
+            updated_by_id=caller.user_id,
+        )
+        quote.refresh_from_db()
+        write(uow, QUOTE, "create", "created", quote)
+        _insert(
+            uow,
+            caller,
+            quote,
+            estimate_id=estimate_id,
+            unit_price_rial=unit_price_rial,
+            margin_basis=margin_basis,
+            valid_until=valid_until,
+        )
+    return quote
+
+
+def revise_quote(
+    caller: Caller,
+    quote_id: uuid.UUID,
+    *,
+    estimate_id: Any,
+    unit_price_rial: Any,
+    margin_basis: Any,
+    valid_until: Any = None,
+    expected_version: int | None,
+    request_id: uuid.UUID | None = None,
+) -> QuoteRevision:
+    authorize(caller, MANAGE)
+    with unit_of_work(caller.context(request_id)) as uow:
+        quote = lock(Quote, quote_id)
+        check_version(quote, expected_version)
+        rev = _insert(
+            uow,
+            caller,
+            quote,
+            estimate_id=estimate_id,
+            unit_price_rial=unit_price_rial,
+            margin_basis=margin_basis,
+            valid_until=valid_until,
+        )
+        _touch(quote.pk, caller)
+    return rev
+
+
+def _locked(revision_id: uuid.UUID, expected_version: int | None) -> QuoteRevision:
+    rev = lock(QuoteRevision, revision_id)
+    check_version(rev, expected_version)
+    return rev
+
+
+def _not_issued(rev: QuoteRevision) -> None:
+    if rev.status in QUOTE_ISSUED:
+        refuse(R10.QUOTE_ISSUED_IMMUTABLE, field="status", detail="make a new revision")
+
+
+def review_quote_revision(
+    caller: Caller,
+    revision_id: uuid.UUID,
+    *,
+    note: Any,
+    expected_version: int | None,
+    request_id: uuid.UUID | None = None,
+) -> QuoteRevision:
+    authorize(caller, MANAGE)
+    why = text(note, field="note")
+    with unit_of_work(caller.context(request_id)) as uow:
+        rev = _locked(revision_id, expected_version)
+        not_maker(caller, rev.created_by_id)
+        _not_issued(rev)
+        edge(machines.QUOTE, rev.status, QuoteStatus.REVIEWED)
+        if rev.margin_amount_rial is None:
+            refuse(R10.ESTIMATE_INCOMPLETE, field="estimate_id")
+        QuoteRevision.objects.filter(pk=rev.pk).update(
+            status=QuoteStatus.REVIEWED,
+            reviewed_by_id=caller.user_id,
+            reviewed_at=Now(),
+            review_note=why,
+            updated_by_id=caller.user_id,
+        )
+        rev.refresh_from_db()
+        _touch(rev.quote_id, caller)
+        _write(uow, "review", "reviewed", rev, before=QuoteStatus.DRAFT)
+    return rev
+
+
+def _close(uow: UnitOfWork, caller: Caller, rev: QuoteRevision, to: QuoteStatus, reason: str = "") -> None:
+    edge(machines.QUOTE, rev.status, to)
+    QuoteRevision.objects.filter(pk=rev.pk).update(
+        status=to, closed_at=Now(), close_reason=reason, updated_by_id=caller.user_id
+    )
+    rev.refresh_from_db()
+    verb, event = {
+        QuoteStatus.REVISED: ("revise", "revised"),
+        QuoteStatus.EXPIRED: ("expire", "expired"),
+        QuoteStatus.WITHDRAWN: ("withdraw", "withdrawn"),
+    }[to]
+    _write(uow, verb, event, rev, before=QuoteStatus.ISSUED)
+
+
+def issue_quote_revision(
+    caller: Caller,
+    revision_id: uuid.UUID,
+    *,
+    valid_until: Any,
+    note: Any,
+    expected_version: int | None,
+    request_id: uuid.UUID | None = None,
+) -> QuoteRevision:
+    authorize(caller, ISSUE)
+    last_day = day(valid_until, field="valid_until")
+    why = text(note, field="note")
+    with unit_of_work(caller.context(request_id)) as uow:
+        rev = _locked(revision_id, expected_version)
+        not_maker(caller, rev.created_by_id)
+        _not_issued(rev)
+        edge(machines.QUOTE, rev.status, QuoteStatus.ISSUED)
+        on = today()
+        if last_day < on:
+            refuse(R10.QUOTE_EXPIRED, field="valid_until", detail="the last valid day is past")
+        estimate = lock(Estimate, rev.estimate_id)
+        if estimate.status != EstimateStatus.REVIEWED:
+            refuse(R10.ESTIMATE_NOT_REVIEWED, field="estimate_id")
+        _fresh_prices(rev.quote_id, estimate, on)
+        if QuoteRevision.objects.filter(
+            quote_id=rev.quote_id, revision_no__gt=rev.revision_no, status__in=QUOTE_ISSUED
+        ).exists():
+            refuse(R10.STATE_NOT_ALLOWED, field="revision_no", detail="a newer revision was already issued")
+        old = QuoteRevision.objects.select_for_update().filter(
+            quote_id=rev.quote_id, status=QuoteStatus.ISSUED
+        )
+        for issued in old:
+            assert issued.valid_until is not None  # ck_costing_quote_revision_validity
+            ended = issued.valid_until < on
+            _close(uow, caller, issued, QuoteStatus.EXPIRED if ended else QuoteStatus.REVISED)
+        QuoteRevision.objects.filter(pk=rev.pk).update(
+            status=QuoteStatus.ISSUED,
+            valid_until=last_day,
+            issued_by_id=caller.user_id,
+            issued_at=Now(),
+            issue_note=why,
+            updated_by_id=caller.user_id,
+        )
+        rev.refresh_from_db()
+        _touch(rev.quote_id, caller)
+        _write(uow, "issue", "issued", rev, before=QuoteStatus.REVIEWED)
+    return rev
+
+
+def withdraw_quote_revision(
+    caller: Caller,
+    revision_id: uuid.UUID,
+    *,
+    note: Any,
+    expected_version: int | None,
+    request_id: uuid.UUID | None = None,
+) -> QuoteRevision:
+    """Ends an issued offer. The author may do it with the issue permission: it approves nothing."""
+    authorize(caller, ISSUE)
+    why = text(note, field="note")
+    with unit_of_work(caller.context(request_id)) as uow:
+        rev = _locked(revision_id, expected_version)
+        _close(uow, caller, rev, QuoteStatus.WITHDRAWN, why)
+        _touch(rev.quote_id, caller)
+    return rev

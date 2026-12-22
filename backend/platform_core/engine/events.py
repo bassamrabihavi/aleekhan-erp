@@ -1527,7 +1527,59 @@ _PHASE06: tuple[EventSpec, ...] = (
 )
 
 
-CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06))
+# ------------------------------------------------------------------------------------------------ PHASE_10
+# costing slice of 10.3, built ahead of the formal start. S1: ids and revision numbers only - never an amount,
+# a quantity, a state, a name or a free text (P10-C16). Described in docs/integration/PHASE_10_EVENTS.md.
+CST: Final = "platform_core.costing"
+_EST = {"id": U, "style_revision_id": U, "bom_revision_id": U, "opc_revision_id": U}
+
+_PHASE10: tuple[EventSpec, ...] = (
+    _spec(
+        "costing.rate_card.created",
+        CST,
+        "costing.rate_card",
+        "rate card created",
+        {"id": U, "resource_class_id": U},
+    ),
+    *(
+        _spec(
+            f"costing.rate_revision.{v}",
+            CST,
+            "costing.rate_revision",
+            f"cost rate revision {v} (approver != maker)",
+            {"id": U, "card_id": U, "revision_no": N},
+        )
+        for v in ("proposed", "approved", "rejected", "superseded")
+    ),
+    *(
+        _spec(
+            f"costing.material_price.{v}",
+            CST,
+            "costing.material_price",
+            f"material price revision {v} (approver != maker)",
+            {"id": U, "material_id": U, "revision_no": N},
+        )
+        for v in ("proposed", "approved", "rejected", "superseded")
+    ),
+    *(
+        _spec(f"costing.estimate.{v}", CST, "costing.estimate", f"standard cost estimate {v}", _EST)
+        for v in ("calculated", "reviewed")
+    ),
+    _spec("costing.quote.created", CST, "costing.quote", "quote created", {"id": U}),
+    *(
+        _spec(
+            f"costing.quote_revision.{v}",
+            CST,
+            "costing.quote_revision",
+            f"quote revision {v} (INV-10-05)",
+            {"id": U, "quote_id": U, "estimate_id": U, "revision_no": N},
+        )
+        for v in ("created", "reviewed", "issued", "revised", "expired", "withdrawn")
+    ),
+)
+
+
+CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06, *_PHASE10))
 
 
 def _synthetic_allowed(event_type: str) -> bool:

@@ -1,0 +1,172 @@
+"""Rows of the costing tables in the shape of ``docs/api/phase10-planned.yaml``. A field the reader may not
+see is absent, never null (``access``). Money and quantities are decimal text."""
+
+from __future__ import annotations
+
+from collections.abc import Collection, Sequence
+from decimal import Decimal
+from typing import Any
+
+from platform_core.engine.redaction import REDACTED
+
+from .access import Access, run_restricted
+from .models import (
+    Estimate,
+    EstimateLine,
+    MaterialPriceRevision,
+    Quote,
+    QuoteRevision,
+    RateCard,
+    RateRevision,
+)
+from .pure import exact, unit_cost
+
+
+def dec(value: Decimal | None) -> str | None:
+    if value is None:
+        return None
+    with exact():
+        return "0" if value == 0 else format(value.normalize(), "f")
+
+
+def _id(value: Any) -> str | None:
+    return None if value is None else str(value)
+
+
+def _iso(value: Any) -> str | None:
+    return None if value is None else value.isoformat()
+
+
+def _head(row: Any) -> dict[str, Any]:
+    return {"id": str(row.pk), "row_version": row.row_version}
+
+
+def rate_card(c: RateCard) -> dict[str, Any]:
+    return {
+        **_head(c),
+        "code": c.code,
+        "name_fa": c.name_fa,
+        "kind": c.kind,
+        "resource_class_id": _id(c.resource_class_id),
+        "rate_unit": c.rate_unit,
+        "overhead_driver": c.overhead_driver,
+    }
+
+
+def _period(r: RateRevision | MaterialPriceRevision) -> dict[str, Any]:
+    return {
+        **_head(r),
+        "amount_rial": dec(r.amount_rial),
+        "effective_from": _iso(r.effective_from),
+        "effective_to": _iso(r.effective_to),
+        "status": r.status,
+        "reason": r.reason,
+        "proposed_by": str(r.proposed_by_id),
+        "decided_by": _id(r.decided_by_id),
+        "decided_at": _iso(r.decided_at),
+    }
+
+
+def rate_revision(r: RateRevision, access: Access) -> dict[str, Any]:
+    """``small_group`` tells how the rate is treated: true while no threshold is approved (P10-D8)."""
+    small = run_restricted(r.labour_rate_run)
+    out = {
+        **_period(r),
+        "card_id": str(r.card_id),
+        "revision_no": r.revision_no,
+        "labour_rate_run_id": _id(r.labour_rate_run_id),
+        "small_group": small,
+    }
+    if small and not access.payroll:
+        del out["amount_rial"]
+        out["reason"] = REDACTED
+    return out
+
+
+def material_price(p: MaterialPriceRevision) -> dict[str, Any]:
+    return {
+        **_period(p),
+        "material_id": str(p.material_id),
+        "uom_id": str(p.uom_id),
+        "basis": p.basis,
+        "valid_until": _iso(p.valid_until),
+        "supplier_id": _id(p.supplier_id),
+    }
+
+
+def _line(ln: EstimateLine) -> dict[str, Any]:
+    return {
+        "component": ln.component,
+        "source_kind": ln.source_kind,
+        "source_id": _id(ln.source_id),
+        "source_revision_no": ln.source_revision_no,
+        "input_qty": dec(ln.input_qty),
+        "input_unit": ln.input_unit,
+        "price_revision_id": _id(ln.price_revision_id),
+        "rate_revision_id": _id(ln.rate_revision_id),
+        "amount_rial": dec(ln.amount_rial),
+        "problem": ln.problem,
+    }
+
+
+def shows_cost(access: Access, restricted: bool) -> bool:
+    return access.margin and (access.payroll or not restricted)
+
+
+def estimate(
+    e: Estimate, lines: Sequence[EstimateLine], access: Access, *, restricted: bool
+) -> dict[str, Any]:
+    out = {
+        **_head(e),
+        "estimate_no": e.estimate_no,
+        "style_revision_id": str(e.style_revision_id),
+        "bom_revision_id": str(e.bom_revision_id),
+        "opc_revision_id": str(e.opc_revision_id),
+        "quantity": dec(e.quantity),
+        "as_of": _iso(e.as_of),
+        "status": e.status,
+        "completeness": e.completeness,
+        "input_hash": e.input_hash,
+        "rule_version": e.rule_version,
+        "problem_count": sum(1 for ln in lines if ln.problem),
+    }
+    if shows_cost(access, restricted):
+        total = e.total_amount_rial
+        out["total_amount_rial"] = dec(total)
+        out["unit_cost_rial"] = None if total is None else dec(unit_cost(total, e.quantity))
+        if access.breakdown:
+            out["lines"] = [_line(ln) for ln in lines]
+    return out
+
+
+def quote_revision(r: QuoteRevision, access: Access, *, restricted: bool) -> dict[str, Any]:
+    """The margin is absent as well while it is unknown (INCOMPLETE estimate): the contract has no null
+    margin."""
+    out = {
+        **_head(r),
+        "quote_id": str(r.quote_id),
+        "revision_no": r.revision_no,
+        "estimate_id": str(r.estimate_id),
+        "unit_price_rial": dec(r.unit_price_rial),
+        "valid_until": _iso(r.valid_until),
+        "status": r.status,
+        "created_by": str(r.created_by_id),
+        "issued_by": _id(r.issued_by_id),
+        "issued_at": _iso(r.issued_at),
+    }
+    if shows_cost(access, restricted):
+        out["margin_basis"] = r.margin_basis
+        if r.margin_amount_rial is not None:
+            out["margin_amount_rial"] = dec(r.margin_amount_rial)
+    return out
+
+
+def quote(
+    q: Quote, revisions: Sequence[QuoteRevision], access: Access, *, restricted: Collection[Any]
+) -> dict[str, Any]:
+    return {
+        **_head(q),
+        "quote_no": q.quote_no,
+        "customer_id": str(q.customer_id),
+        "revisions": [quote_revision(r, access, restricted=r.estimate_id in restricted) for r in revisions],
+    }

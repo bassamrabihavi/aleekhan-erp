@@ -1,3 +1,35 @@
+VERDICT: PASS (R2, advisory: ahead of the formal start, DEC-036 open; no P0 / P1 / P2 left)
+PHASE/STEP: PHASE_10 / 10.2 COMMIT: 63f1f9e (diff 7d25e0e..63f1f9e, read and run in the worktree /tmp/wt102); reviewed 2026-12-22
+
+CHECKS R2 (R01-R14 as in R1 below; only what changed):
+- R01 ✔ `git diff --stat`: only the PHASE_10 modules, 1001 / 1002, factories, PHASE_10 tests and docs, logs.
+- R03 ✔ `pytest test_phase10_schema.py test_api_contract_planned_phase10.py`: 64 passed in 102.74 s, including 0056 <-> 1003 with an empty schema diff. `makemigrations --check`: no changes.
+- R12 ✔ ruff, format and mypy (505 files) re-run clean. Logs r1_05 / 06 / 07 read, not re-run: 156, 164 and 15 passed. Migration sets 06a / 06b not run again after the change (the report says so); the from-zero round trip still covers only the 18-table version.
+- R13 ✔ TABLES.md sections 3 and 4 match what the probes showed, except REV-1031 / 1032.
+
+R1 ISSUES, attacks repeated with own SQL / ORM:
+- REV-1021 CLOSED: backdated `issued_at` refused; all time stamps come from the database, also NULL or rewritten ones.
+- REV-1022 CLOSED: repeated BOM line, omitted BOM line and uncovered operation refused. What stays open is listed in section 4.
+- REV-1023 CLOSED: time standard of another style or OPC revision refused.
+- REV-1024 CLOSED: NaN refused in the raw SQL cases of R1; 12 `_finite` CHECKs match the live numeric columns (tested).
+- REV-1025 CLOSED: empty lineage of an OK value, index names, undeclared source, missing row, rate / estimate / quote tables refused.
+- REV-1026 CLOSED: values of 7 and 9 digits both give 64 bytes; padding and key rotation are written rules.
+- REV-1027 CLOSED: row writer or author refused for rate, estimate and quote by own probe; price, skill and metric by the re-run test. NULL author and `updated_by` stay open and are listed for 10.3.
+- REV-1028 CLOSED: past end date under an existing estimate refused, also in the race (the line now waits, then is refused). Future end dates are listed.
+- REV-1029 CLOSED: gaps listed; `key_ref` has a pattern.
+- REV-1030 PARTLY: docs and docstrings corrected, REPORT.md section 7 not (REV-1031).
+
+NEW HOLES / OVER-STRICT GUARDS LOOKED FOR: the clock triggers keep a 24-digit amount and the pay ciphertext exact (decrypts after insert). A proper successor and an end date after `as_of` are still accepted. Refused on purpose and documented: several skill classes in one operation, standards of an older OPC revision, a true zero metric without source rows. PostgreSQL tables without a uuid `id` cannot be a lineage source; today these are five lookup tables, `integration_source_cell` and platform tables such as the outbox.
+
+ISSUES:
+- REV-1031 [P3] reports/phase-10/step-2/REPORT.md section 7 and 11 — section 11 says REV-1030 is fixed, but section 7 still gives "owner sees pay, Finance does not" as the employer's answer; it is the narrower reading of an ambiguous sentence. Fix: say so. No regression test (text).
+- REV-1032 [P3] 1002 `phase10_estimate_guard` — an approved BOM revision without any line gives a COMPLETE estimate with no material cost; not in TABLES section 4. Repro: `_timed_inputs()`, one LABOUR line, calculate. Fix: refuse COMPLETE for an empty BOM or list it as a 10.3 duty. Regression test in 10.3.
+
+EMPLOYER ATTENTION: همان سه مورد گزارش R1 در پایین (معنای پاسخ DEC-022، حداقل تعداد گروه در P10-D8، مبنای دقیقه و نام تأییدکنندگان) تا زمانی که پاسخ داده نشده‌اند.
+
+---
+# R1 (commit df02e27)
+
 VERDICT: PASS (advisory: ahead of the formal start, DEC-036 open; six P2 to settle before 10.3 uses the tables)
 PHASE/STEP: PHASE_10 / 10.2 COMMIT: df02e27 (base c01d6e9, includes acdce34); reviewed 2026-12-22
 

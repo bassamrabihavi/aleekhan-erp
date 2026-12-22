@@ -1,0 +1,37 @@
+# PHASE_10 events: costing (step 10.3)
+
+Work ahead of the formal start: PHASE_10 is not ACTIVE. The types are registered in
+`backend/platform_core/engine/events.py`; the shared `EVENT_CATALOGUE.md` is not changed. Each event is
+written to the outbox in the transaction of its change, together with one audit row.
+
+**Payload rule (P10-C16).** Ids and revision numbers only: no amount, quantity, margin, state, name, reason,
+note or margin basis. A consumer that needs a figure reads it through the API with its own permission.
+
+| Event | Written when | Ids besides `id` |
+|---|---|---|
+| `costing.rate_card.created` | a rate card is created | `resource_class_id` |
+| `costing.rate_revision.proposed` | a rate is proposed | `card_id`, `revision_no` |
+| `costing.rate_revision.approved` | another person approves it | same |
+| `costing.rate_revision.rejected` | another person rejects it | same |
+| `costing.rate_revision.superseded` | the approval of a later rate ends it, same transaction | same |
+| `costing.material_price.proposed` | a material price is proposed | `material_id`, `revision_no` |
+| `costing.material_price.approved` | another person approves it | same |
+| `costing.material_price.rejected` | another person rejects it | same |
+| `costing.material_price.superseded` | the approval of a later price ends it, same transaction | same |
+| `costing.estimate.calculated` | an estimate is stored, complete or not | `style_revision_id`, `bom_revision_id`, `opc_revision_id` |
+| `costing.estimate.reviewed` | another person reviews a complete estimate | same |
+| `costing.quote.created` | a quote is created; its first revision has its own event | none |
+| `costing.quote_revision.created` | a revision is added | `quote_id`, `estimate_id`, `revision_no` |
+| `costing.quote_revision.reviewed` | another person reviews it | same |
+| `costing.quote_revision.issued` | another person issues it | same |
+| `costing.quote_revision.revised` | the issue of a newer revision closes it, same transaction | same |
+| `costing.quote_revision.expired` | a newer revision is issued after its last valid day, same transaction | same |
+| `costing.quote_revision.withdrawn` | an issued revision is withdrawn | same |
+
+Limits today:
+
+- No job expires a quote. The status stays `ISSUED` after the last valid day until a newer revision is
+  issued, so a consumer compares `valid_until` itself.
+- With the shipped policy every estimate is incomplete (open follow-ups of DEC-021), so `estimate.reviewed` and
+  the quote events from `reviewed` on do not occur yet.
+- Reading a pay-restricted figure writes the audit action `costing.restricted_rate.read`, not an event.
