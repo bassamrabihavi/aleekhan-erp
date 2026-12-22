@@ -624,6 +624,37 @@ def test_wh04_gap_falls_only_by_warehouse_receipts_and_closes_at_zero() -> None:
         f.allocate(gap, entry2, "1", by)
 
 
+def test_rev0611_receipt_allocated_to_a_gap_is_never_reversed_and_the_gap_stays_unchanged() -> None:
+    """REV-0611 (WH-04 / INV-06-07): a RECEIPT entry with a GAP allocation cannot be reversed, so a GAP is
+    never closed by a receipt declared wrong. Re-opening the GAP on reversal is DEC-098 (open): not built."""
+    by = user()
+    mat, _u = f.material()
+    sep, ln = f.demand(mat, "10")
+    gap = GapCase.objects.create(
+        gap_no=f"SYN-GP-{f._n()}", serial_id=sep.serial_id, material=mat, separation_line=ln,
+        qty_original=D("6"), qty_open=D("6"), uom_id=mat.base_uom_id, raised_by=by,
+    )  # fmt: skip
+    lt, where, entry = f.received_lot("6", material=mat, by=by)
+    f.allocate(gap, entry, "6", by)
+    with refused("RECEIPT_ALLOCATED_TO_GAP"):
+        f.post("REVERSAL", lt, "6", by, from_location=where, reverses_entry=entry, reason="synthetic")
+    gap.refresh_from_db()
+    assert gap.qty_open == D("0")
+    assert not StockLedgerEntry.objects.filter(reverses_entry=entry).exists()
+    assert _bal(lt, where) == (D("6"), D("0"))
+    # a not allocated receipt is still reversible, and a reversed receipt is never allocated afterwards
+    gap2 = GapCase.objects.create(
+        gap_no=f"SYN-GP-{f._n()}", serial_id=sep.serial_id, material=mat, qty_original=D("2"),
+        qty_open=D("2"), uom_id=mat.base_uom_id, raised_by=by,
+    )  # fmt: skip
+    lt2, w2, entry2 = f.received_lot("2", material=mat, by=by)
+    f.post("REVERSAL", lt2, "2", by, from_location=w2, reverses_entry=entry2, reason="synthetic")
+    with refused("ck_warehouse_gap_receipt_allocation_entry"):
+        f.allocate(gap2, entry2, "1", by)
+    gap2.refresh_from_db()
+    assert gap2.qty_open == D("2")
+
+
 # ======================================================================================== snapshot / raw
 # cells
 def test_wh01_one_snapshot_per_rahkaran_batch_accounted_by_another_person_never_older() -> None:

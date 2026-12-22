@@ -1,0 +1,7 @@
+## 2026-12-22 rework R1 (REV-0611/0612/0613), machine cloud-vm
+$ ruff check .
+All checks passed!
+exit=0
+$ ruff format --check .
+464 files already formatted
+exit=0

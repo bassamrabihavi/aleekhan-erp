@@ -1025,3 +1025,7 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   PHASE_01 – 05 schema, authz and privacy tests follow matrix v6.0; the test catalogue helper re-creates v6.0.
 - Fixed (06.1 review P3): REV-0602 (the PHASE_05 contract test asserts `x-aleekhan-decided-by` on the operations no
   longer PROVISIONAL), REV-0604 (rationale in `PHASE_06_DISCOVERY.md` §10).
+- Fixed (06.2 review R1): REV-0611 (0052 edited in place, not yet released: a REVERSAL of a RECEIPT entry with a GAP
+  allocation is refused, `RECEIPT_ALLOCATED_TO_GAP`; reversal locks the lot `FOR UPDATE`; the allocation guard locks
+  the lot before its "not reversed" check; regression + two-connection race tests), REV-0612 (PROVISIONAL DB guards
+  listed in `PHASE_06_DISCOVERY.md` §4.1), REV-0613 (report §6 aligned with the decision log).

@@ -14,6 +14,8 @@ commits.
 * two issues of one reservation: the second waits and is refused (ISSUE_EXCEEDS_RESERVATION);
 * two opposite moves of one lot: the second waits, both succeed, no deadlock, exact balances;
 * two receipt allocations to one GAP: the second waits and is refused (never below zero).
+* GAP allocation vs reversal of the same receipt entry, both orders (REV-0611): the second waits on the lot
+  row and is refused (RECEIPT_ALLOCATED_TO_GAP / not reversed RECEIPT entry).
 
 Raw ORM inserts (no engine) so the DB guards are proven on their own. Synthetic data only; committed rows are
 removed by the transactional flush (``audit_cleanup``)."""
@@ -174,3 +176,51 @@ def test_wh04_two_receipt_allocations_to_one_gap_second_waits_and_is_refused() -
     GapCase.objects.filter(pk=gap.pk).update(
         state="CANCELLED", closed_by=by, closed_at=Now(), close_reason="synthetic"
     )
+
+
+def _gap_with_receipt(qty: str = "6") -> tuple[Any, GapCase, MaterialLot, Any, StockLedgerEntry]:
+    by = user()
+    mat, _u = f.material()
+    sep, _ln = f.demand(mat, "10")
+    gap = GapCase.objects.create(
+        gap_no=f"SYN-GP-{f._n()}", serial_id=sep.serial_id, material=mat, qty_original=D(qty),
+        qty_open=D(qty), uom_id=mat.base_uom_id, raised_by=by,
+    )  # fmt: skip
+    lt, where, entry = f.received_lot(qty, material=mat, by=by)
+    return by, gap, lt, where, entry
+
+
+def _cancel(gap: GapCase, by: Any) -> None:
+    GapCase.objects.filter(pk=gap.pk).update(
+        state="CANCELLED", closed_by=by, closed_at=Now(), close_reason="synthetic"
+    )
+
+
+def test_rev0611_allocation_first_then_reversal_of_the_receipt_waits_and_is_refused() -> None:
+    by, gap, lt, where, entry = _gap_with_receipt("6")
+
+    def reverse() -> StockLedgerEntry:
+        return f.post("REVERSAL", lt, "6", by, from_location=where, reverses_entry=entry, reason="synthetic")
+
+    result = _second_session_waits_for_first(reverse, lambda: f.allocate(gap, entry, "4", by))
+    _refused(result, "RECEIPT_ALLOCATED_TO_GAP")
+    gap.refresh_from_db()
+    assert gap.qty_open == D("2")
+    assert not StockLedgerEntry.objects.filter(reverses_entry=entry).exists()
+    assert _bal(lt, where) == (D("6"), D("0"))
+    _cancel(gap, by)
+
+
+def test_rev0611_reversal_first_then_allocation_of_the_receipt_waits_and_is_refused() -> None:
+    by, gap, lt, where, entry = _gap_with_receipt("6")
+
+    def reverse() -> StockLedgerEntry:
+        return f.post("REVERSAL", lt, "6", by, from_location=where, reverses_entry=entry, reason="synthetic")
+
+    result = _second_session_waits_for_first(lambda: f.allocate(gap, entry, "4", by), reverse)
+    _refused(result, "ck_warehouse_gap_receipt_allocation_entry")
+    gap.refresh_from_db()
+    assert gap.qty_open == D("6")
+    assert not GapReceiptAllocation.objects.filter(receipt_entry=entry).exists()
+    assert _bal(lt, where) == (D("0"), D("0"))
+    _cancel(gap, by)

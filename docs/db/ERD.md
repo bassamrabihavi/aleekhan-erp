@@ -759,6 +759,13 @@ supply_order_line_received_v = Σ not reversed RECEIPT entries of the line's lot
   `NEGATIVE_STOCK_REFUSED` (on_hand would go below 0 at any location, also the source of a MOVE),
   `RESERVED_STOCK_NOT_FREE` (an outflow would take reserved quantity), `ISSUE_EXCEEDS_RESERVATION`; REVERSAL mirrors
   the original entry exactly once; OPENING needs an ACCOUNTED snapshot, COUNT_* an APPROVED count line.
+- GAP allocation vs receipt reversal (REV-0611): a REVERSAL locks its lot `FOR UPDATE` (other postings `FOR
+  SHARE`) before reading the original entry and is refused when the original RECEIPT entry has any
+  `warehouse_gap_receipt_allocation` (`RECEIPT_ALLOCATED_TO_GAP`); `phase06_gap_allocation_guard` locks the GAP row,
+  then the receipt entry's lot `FOR UPDATE` BEFORE checking "not reversed". Either order of a concurrent reversal and
+  allocation therefore serialises on the lot row and the second is refused (`test_phase06_db_races.py`). Re-opening a
+  GAP when its receipt is reversed is DEC-098 (open) and not implemented. The PROVISIONAL guards pinning an option
+  of an OPEN decision are listed in `docs/discovery/PHASE_06_DISCOVERY.md` §4.1.
 - `phase06_balance_guard`: `on_hand_qty` / `reserved_qty` change only at trigger depth >= 2 (from the ledger /
   reservation triggers), a balance row is never deleted; the CHECKs remain the last line.
 - `phase06_reservation_guard`: lot `FOR SHARE` (must be RELEASED, no ACTIVE hold), separation line and balance

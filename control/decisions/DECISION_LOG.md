@@ -485,3 +485,11 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 ## 2026-12-22 06:40 UTC — DEC-094 (N6-1) asked (card); DEC-068 default at 08:40 UTC = option (a)
 - 06:40 UTC: DEC-094 APPROVED (a) by employer card.
 - 2026-12-22 (06.2, engineering choices, PROVISIONAL, confirm at PHASE_06 Gate): matrix v6.0 withholds grants of 5 permissions whose every operation is blocked by DEC-015/DEC-017 (warehouse.receipt.post, warehouse.issue.post, warehouse.opening.post, qa.material_hold.release, supply.requirement.run) until those close (v6.1); QA hold release and grade set carry MFA + business approval + four-eyes (stricter reading, DB constraint ck_permission_ba_is_sod_and_mfa).
+
+## 2026-12-22 — PHASE_06 06.2 review R1 (REV-0612): DB guards that follow a recommended option of an OPEN decision — PROVISIONAL engineering choices, confirm at PHASE_06 Gate
+- Migration 0052_phase06_db_guards keeps these guards; if the employer picks another option, a NEW migration changes/drops the guard (no data change). Full table: docs/discovery/PHASE_06_DISCOVERY.md §4.1.
+- DEC-016 (OPEN): snapshot not older than current; accounter != uploader; superseded by newer; batch validated; reconciliation needs accounted snapshot.
+- DEC-102 / DEC-095 (OPEN): count approver != counter; COUNT/OPENING only from an APPROVED count; OPENING only from an ACCOUNTED snapshot.
+- DEC-098 (OPEN): reversal of a GAP-allocated receipt refused (RECEIPT_ALLOCATED_TO_GAP, REV-0611); GAP re-open not implemented.
+- DEC-104 (OPEN): supply order line needs an approved requisition.
+- Engineering: an ISSUE is corrected by a RETURN, never a REVERSAL. Lot initial state not pinned (DEC-099).

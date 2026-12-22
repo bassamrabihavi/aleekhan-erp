@@ -15,7 +15,8 @@ check_violation, the rule name always in the message). Generic functions reused:
 2. Lifecycles (``phase03_state_guard``, edges = PHASE_06_DISCOVERY section 8), terminal states immutable,
    decided content frozen (profile revisions, counts, snapshots, reconciliations, separation lines).
 3. Stock (INV-06-01 / -02 / -03, WH-02): every ledger insert updates ``warehouse_lot_balance`` in the same
-   statement (``phase06_ledger_post``): the lot is read ``FOR SHARE``, the balance rows are locked ``FOR UPDATE``
+   statement (``phase06_ledger_post``): the lot is read ``FOR SHARE`` (``FOR UPDATE`` for a REVERSAL, see 5.),
+   the balance rows are locked ``FOR UPDATE``
    in location order (no deadlock), a posting that would make ``on_hand_qty`` negative is refused
    (``NEGATIVE_STOCK_REFUSED``) and so is one that would take reserved stock (``RESERVED_STOCK_NOT_FREE``; no
    location may go negative or lose covered reservations on a MOVE). Balances are written only from inside
@@ -29,7 +30,11 @@ check_violation, the rule name always in the message). Generic functions reused:
    active reservations are suspended; it returns to RELEASED only without an ACTIVE hold.
 5. GAP (WH-04, INV-06-07): ``qty_open`` falls only through ``warehouse_gap_receipt_allocation`` rows (trigger
    lowers it under the GAP row lock); an allocation names a RECEIPT ledger entry of the same material that is
-   not reversed and never allocates more than that entry received.
+   not reversed and never allocates more than that entry received. Allocation and reversal of one receipt
+   entry serialise on its lot row (``FOR UPDATE``, taken BEFORE either check): a receipt entry with any GAP
+   allocation is never reversed (``RECEIPT_ALLOCATED_TO_GAP``, REV-0611) and a reversed one is never
+   allocated. Whether an allocated receipt may be reversed with the GAP re-opened is DEC-098 (open): not
+   implemented here.
 6. Rahkaran snapshot (WH-01, INV-06-09, DEC-016 open): one snapshot per batch of source ``rahkaran_excel``;
    ACCOUNTED only from a VALIDATED / APPLIED batch, with ``as_of``, by a person other than the uploader and
    never older than an accounted one; content frozen after STAGED; lines append-only while STAGED. Raw cells
@@ -670,8 +675,14 @@ DECLARE
     rs record;
     b record;
 BEGIN
-    SELECT material_id, uom_id, quality_status, lot_kind, receipt_id INTO lt
-      FROM public.warehouse_material_lot WHERE id = NEW.lot_id FOR SHARE;
+    IF NEW.kind = 'REVERSAL' THEN
+        -- REV-0611: the same lot lock as phase06_gap_allocation_guard, taken before the allocation check
+        SELECT material_id, uom_id, quality_status, lot_kind, receipt_id INTO lt
+          FROM public.warehouse_material_lot WHERE id = NEW.lot_id FOR UPDATE;
+    ELSE
+        SELECT material_id, uom_id, quality_status, lot_kind, receipt_id INTO lt
+          FROM public.warehouse_material_lot WHERE id = NEW.lot_id FOR SHARE;
+    END IF;
     IF NOT FOUND OR lt.material_id <> NEW.material_id OR lt.uom_id <> NEW.uom_id THEN
         RAISE EXCEPTION 'ck_warehouse_stock_ledger_lot_material_unit: an entry has the material and unit of its lot (INV-06-04)'
             USING ERRCODE = 'check_violation';
@@ -707,6 +718,11 @@ BEGIN
            OR NEW.from_location_id IS DISTINCT FROM o.to_location_id
            OR NEW.to_location_id IS DISTINCT FROM o.from_location_id THEN
             RAISE EXCEPTION 'ck_warehouse_stock_ledger_reversal_mirror: a reversal mirrors its entry (same lot and quantity, locations swapped)'
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF o.kind = 'RECEIPT' AND EXISTS (
+            SELECT 1 FROM public.warehouse_gap_receipt_allocation WHERE receipt_entry_id = NEW.reverses_entry_id) THEN
+            RAISE EXCEPTION 'ck_warehouse_stock_ledger_reversal_allocated_receipt: RECEIPT_ALLOCATED_TO_GAP - a receipt entry allocated to a GAP is not reversed (WH-04; re-opening the GAP is DEC-098, open)'
                 USING ERRCODE = 'check_violation';
         END IF;
     END IF;
@@ -843,6 +859,7 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     g record;
     e record;
+    e_found boolean;
     used numeric;
 BEGIN
     SELECT state, material_id, uom_id, qty_open INTO g FROM public.warehouse_gap_case WHERE id = NEW.gap_case_id FOR UPDATE;
@@ -852,14 +869,18 @@ BEGIN
     END IF;
     SELECT kind, receipt_id, material_id, uom_id, lot_id, qty INTO e
       FROM public.warehouse_stock_ledger WHERE id = NEW.receipt_entry_id;
-    IF NOT FOUND OR e.kind <> 'RECEIPT' OR e.receipt_id <> NEW.receipt_id OR e.material_id <> g.material_id
+    -- allocations and reversals of one receipt entry serialise on its lot row; the lock is taken BEFORE the
+    -- "not reversed" check so a concurrent reversal is seen after it commits (REV-0611, READ COMMITTED)
+    e_found := FOUND;
+    IF e_found THEN
+        PERFORM 1 FROM public.warehouse_material_lot WHERE id = e.lot_id FOR UPDATE;
+    END IF;
+    IF NOT e_found OR e.kind <> 'RECEIPT' OR e.receipt_id <> NEW.receipt_id OR e.material_id <> g.material_id
        OR e.uom_id <> g.uom_id
        OR EXISTS (SELECT 1 FROM public.warehouse_stock_ledger WHERE reverses_entry_id = NEW.receipt_entry_id) THEN
         RAISE EXCEPTION 'ck_warehouse_gap_receipt_allocation_entry: the allocation names a not reversed RECEIPT entry of the receipt, of the GAP''s material and unit'
             USING ERRCODE = 'check_violation';
     END IF;
-    -- concurrent allocations of one receipt entry serialise on its lot row
-    PERFORM 1 FROM public.warehouse_material_lot WHERE id = e.lot_id FOR UPDATE;
     SELECT coalesce(sum(qty), 0) INTO used FROM public.warehouse_gap_receipt_allocation
      WHERE receipt_entry_id = NEW.receipt_entry_id;
     IF used + NEW.qty > e.qty THEN

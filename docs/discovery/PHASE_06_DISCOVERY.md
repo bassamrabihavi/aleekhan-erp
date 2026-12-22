@@ -174,6 +174,32 @@ confirm), OPEN (cites the decision that closes it), NOTED (no business effect).
 | DEC-064 toolroom in PHASE_03 | APPROVED | tools stay in the toolroom | — | — |
 | N6-1 … N6-13 | NEW (orchestrator assigns ids) | see §7 of DECISION_INPUTS | — | §7 |
 
+### 4.1 PROVISIONAL DB guards of 06.2 (engineering choices pending an OPEN decision; REV-0612)
+These guards of migration `0052_phase06_db_guards` follow the recommended option of an OPEN decision (packet
+`control/decisions/DEC-094_PHASE06_PACKET.md`). They are **PROVISIONAL engineering choices**, listed in
+`control/decisions/DECISION_LOG.md` and to be confirmed in the PHASE_06 Gate packet. If the employer picks another
+option, the guard is changed or dropped by a **new migration** (re-creating the `phase06_*` function; no data
+change needed, the tables stay).
+
+| Guard (rule name in the error) | Decision | What it pins | If another option is chosen |
+|---|---|---|---|
+| `ck_warehouse_source_snapshot_not_older` (`SNAPSHOT_OLDER_THAN_CURRENT`) | DEC-016 | an older export is never accounted after a newer one (options a / c) | option (b) "the last imported file always wins" contradicts it → drop the check |
+| `ck_warehouse_source_snapshot_accounted_not_uploader` | DEC-016 | the uploader does not account his own snapshot (option c, maker ≠ checker); a SYSTEM-actor batch (`actor_id` NULL) is not affected | option (a) "accepted automatically" → accounting by a system actor; option (b) → drop |
+| `ck_warehouse_source_snapshot_superseded_by_newer` | DEC-016 | a snapshot is superseded only by a newer STAGED one of its source | option (b) → relax to "any later import" |
+| `ck_warehouse_source_snapshot_batch_validated`, `ck_integration_reconciliation_snapshot_accounted` | DEC-016 | accounting needs a VALIDATED / APPLIED batch; reconciliation starts on an ACCOUNTED snapshot | re-scope with the chosen re-import policy |
+| `ck_warehouse_cycle_count_approver_not_counter` | DEC-102 (and DEC-095 (a) for the opening count) | the approver of a count counted none of its lines (maker ≠ checker) | if the employer allows the counter to approve → drop |
+| `ck_warehouse_stock_ledger_count_approved` | DEC-102 / DEC-095 | COUNT / OPENING entries post only an APPROVED count (an OPENING entry an OPENING count) | DEC-095 (b) / (c) opening from Rahkaran totals → allow an OPENING without count |
+| `ck_warehouse_stock_ledger_snapshot_accounted` | DEC-095 | an OPENING from a snapshot names an ACCOUNTED snapshot | follows DEC-016 / DEC-095 |
+| `ck_warehouse_stock_ledger_reversal_allocated_receipt` (`RECEIPT_ALLOCATED_TO_GAP`, REV-0611) | DEC-098 | a RECEIPT entry with a GAP allocation is never reversed (safe blocked behaviour; no GAP re-open logic) | if an allocated receipt may be reversed with the GAP re-opened → new migration with the re-open rule |
+| `ck_supply_order_line_requisition_approved` | DEC-104 | a supply order line follows an APPROVED requisition | DEC-104 other option → relax |
+| `ck_warehouse_stock_ledger_reversal_kind` (an ISSUE is corrected by a RETURN, not a REVERSAL) | engineering (DEC-015 / DEC-097 context) | correction path of an issue | new migration if a reversal of an issue is wanted |
+| Lot initial state: QUARANTINE **or** RELEASED both allowed (no guard pins it) | DEC-099 | nothing pinned; the 06.3 engine follows DEC-099 | — |
+| Matrix v6.0: five WITHHELD grants; QA `material_hold.release` / `material_grade.set` = MFA + BA + four-eyes (SoD) | DEC-015 / DEC-017; §14 | stricter reading (0054) | new matrix version (v6.1) |
+
+Not PROVISIONAL (handoff P0 acceptance, not a decision option): `GAP_UNCONFIRMED_RECEIPT` / `ck_warehouse_gap_case_closed_zero`
+(WH-04: a GAP falls only by warehouse receipts), no negative stock / no double reservation (Gate c, WH-02), hold blocks
+reserve / issue (WH-03), raw cells immutable (WH-05), one accounted snapshot per batch (WH-01).
+
 ## 5. Ownership per unit
 | Unit | Writes | Reads | Never |
 |---|---|---|---|
