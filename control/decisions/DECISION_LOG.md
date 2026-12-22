@@ -496,3 +496,4 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 - 10:25 UTC: DEC-015 asked (card); DEC-068 default at 12:25 UTC = option (a)
 - 12:31 UTC: DEC-015 PROVISIONAL (DEC-068 default) option (a) — card asked 10:25 UTC, unanswered 2 h. Engine gate opens in 06.4 together with the contract alignment.
 - Status note: DEC-095..DEC-106 not yet asked (recommended option built behind closed gates). DEC-016 sub-questions to ask with DEC-016: same-date export accepted+flagged (built, 0055) or refused; allowed age = labelled 24 h technical default (seed 0006) until the employer gives a value.
+- 13:16 UTC: DEC-095 asked (card); DEC-068 default at 15:16 UTC = option (a)
