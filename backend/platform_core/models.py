@@ -442,8 +442,10 @@ class CompensationRecord(models.Model):
 # module per area: identity, org, workflow, documents, params, jobs; same app, same migration history) are
 # registered here so Django's app loading sees them. PHASE_02 / 02.2 adds the Identity (product registry,
 # serials) and Commercial (orders) modules the same way; PHASE_03 / 03.2 adds Engineering, Supply and the
-# toolroom (Warehouse, tools only).
+# toolroom (Warehouse, tools only). PHASE_10 / 10.2 adds costing, hr (with the pay tables) and analytics.
+from platform_core.analytics import models as _analytics_models  # noqa: E402,F401
 from platform_core.commercial import models as _commercial_models  # noqa: E402,F401
+from platform_core.costing import models as _costing_models  # noqa: E402,F401
 from platform_core.documents import models as _documents_models  # noqa: E402,F401
 
 # PHASE_04 / 04.2: BOM, OPC, time study and production sheet (Engineering) + the minimal material master.
@@ -452,6 +454,7 @@ from platform_core.engineering import models as _engineering_models  # noqa: E40
 from platform_core.engineering import opc_models as _engineering_opc_models  # noqa: E402,F401
 from platform_core.engineering import sheet_models as _engineering_sheet_models  # noqa: E402,F401
 from platform_core.engineering import time_models as _engineering_time_models  # noqa: E402,F401
+from platform_core.hr import models as _hr_models  # noqa: E402,F401
 from platform_core.identity import models as _identity_models  # noqa: E402,F401
 from platform_core.integration import models as _integration_models  # noqa: E402,F401
 

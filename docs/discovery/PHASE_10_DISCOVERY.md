@@ -62,8 +62,8 @@ Status words as in `CONFLICTS.md`.
 | ID | Conflict | Sources | Resolution |
 |---|---|---|---|
 | P10-C1 | The phase file calls the rate entity `CostRateRevision`; P34 splits it into `LaborRateVersion`, `MaterialPriceVersion`, overhead | `PHASE_10.md`; P34 `DATA_MODEL.md` | PROPOSED: `CostRateRevision` for labour / machine / overhead, separate `MaterialPriceRevision` because its owner is Supply, not Finance (P34 permissions). |
-| P10-C2 | P34 «HR: مالک نرخ واقعی حقوق» suggests the labour cost rate comes from salaries; `TC/06` says costing keeps an aggregate rate; the phase rule is "no employee pay exposure" | as cited | OPEN → DEC-021. PROPOSED: Finance enters a rate per person-minute per skill class; the system never computes it from individual pay, so no pay can be derived from a cost sheet. |
-| P10-C3 | A rate for a class with one or two people reveals their pay even when labelled aggregate | derived from C2 | OPEN → DEC-021 / DEC-022. PROPOSED: the rate form warns when the class has few active members; the smallest group size is an owner parameter with no default. |
+| P10-C2 | P34 «HR: مالک نرخ واقعی حقوق» suggests the labour cost rate comes from salaries; `TC/06` says costing keeps an aggregate rate; the phase rule is "no employee pay exposure" | as cited | RESOLVED (employer card 2026-12-22 17:29 UTC, DEC-021 (c), not the recommended (a)): labour rates are computed from the real pay of the members of each skill group. Machine and overhead rates stay entered by Finance. The computation runs inside HR; costing receives only the group rate and the run id. |
+| P10-C3 | A rate for a class with one or two people reveals their pay even when labelled aggregate | derived from C2 | OPEN → P10-D8. This conflicts with DEC-022 (Finance sees no individual pay): in a group of one the rate is that person's pay. PROPOSED safe default: a small group is flagged, and its rate, its cost lines and any total from which it can be subtracted are shown only to readers with `hr.payroll.read`. The group size is an owner parameter; one member is always small. |
 | P10-C4 | Skill level: PHASE_05 stores TRAINED / LEARNER per resource class; page 38 uses levels 1 to 5 with certificates | `workforce/models.py`; P38 | PROPOSED (P10-D6): keep the PHASE_05 row as the only thing scheduling reads; add level, certificate and training as HR detail that refers to it. A level never makes a LEARNER schedulable. |
 | P10-C5 | PHASE_05 forbids pay, contact and performance columns in the roster (DEC-086 APPROVED, INV-05-14) | `workforce/models.py` | RESOLVED: PHASE_10 adds separate tables in a separate module; `workforce_member` stays unchanged. |
 | P10-C6 | SWU: 60 person-minutes is only a proposal. DEC-012 (b) APPROVED: no fixed value yet, decide before PHASE_07 | DEC-012; `TC/03`; `ENGINE_CONTRACT.json` | OPEN, owned by the PHASE_07 thread. PHASE_10 reads the approved scale revision; without one every SWU figure answers `RULE_NOT_APPROVED` (Gate b). |
@@ -106,6 +106,7 @@ no float. Sensitivity: S2 operational, S3 confidential, **S4 pay**.
 |---|---|---|---|
 | `costing_rate_card` | code, kind (LABOUR / MACHINE / OVERHEAD), rate_unit, resource_class FK NULL, driver NULL | UNIQUE(code); LABOUR ⇒ class kind SKILL; MACHINE ⇒ class kind MACHINE_CLASS; OVERHEAD ⇒ driver set | S3 |
 | `costing_rate_revision` | card FK, revision_no, amount_rial ≥ 0, effective_from, effective_to NULL, status, proposed_by, decided_by / at, reason | UNIQUE(card, revision_no); no overlapping APPROVED periods (exclusion); decided_by ≠ proposed_by; once APPROVED only `effective_to` and `status` may change, once, set by the superseding revision; overlap is checked over APPROVED and SUPERSEDED rows so a past date still finds one row | S3 |
+| `hr_labour_rate_run` / `_input` | run: resource_class FK (SKILL), pay_as_of, member_count ≥ 1, total_minutes > 0, rule_version, input_hash, small_group; input: run FK, member FK, pay_record FK, minutes > 0 | immutable; member_count = number of inputs; one input per member; each pay record in force on pay_as_of; no pay value stored in clear; LABOUR rate revisions must name a run of their class, other kinds none | **S4** |
 | `costing_material_price_revision` | material FK, uom FK, amount_rial ≥ 0, basis, effective_from / to, valid_until NULL, supplier FK NULL, status, proposed_by, decided_by / at | as above per (material, uom, basis) | S3 |
 | `costing_estimate` | estimate_no, style_revision FK, bom_revision FK, opc_revision FK, quantity > 0, as_of date, status, completeness, input_hash, rule_version, total_amount_rial NULL | total NULL ⇔ completeness = INCOMPLETE; immutable after CALCULATED | S3 |
 | `costing_estimate_line` | estimate FK, component, source_kind, source_id, source_revision, input_qty, input_unit, rate_revision FK / price_revision FK NULL, amount_rial NULL, problem NULL | amount NULL ⇔ problem set; immutable | S3 |
@@ -157,6 +158,8 @@ show its number.
   never replaced by zero, an average or an expired value.
 - **INV-10-07** Pay values exist only in `hr_pay_*` tables and only in responses of `hr.payroll.*` operations; they are
   absent from logs, audit values, events, metrics, search and exports.
+- **INV-10-16** A labour rate names the run that produced it; the run names its pay records, so the rate can be recomputed.
+  Inputs are readable only with `hr.payroll.read`. A labour rate is never typed in by hand.
 - **INV-10-08** Every read of an individual pay value writes one access-log row; if the log cannot be written, the read
   fails. A refused attempt is audited too.
 - **INV-10-09** Time is removed from a performance denominator only with an approved stoppage reason.
@@ -203,6 +206,7 @@ Prototype API names map as follows: `/costing/estimates`, `/costing/quotes` and 
 | P10-R1 | No operation has a published standard time yet (DEC-011 method sheet unsigned), so every real estimate is INCOMPLETE | H | H | show it plainly; ask for the method sheet; never fill with averages | Employer + Engineering |
 | P10-R2 | No verified rate or price exists (register DEC-021) | H | H | entry screens first; values only from Finance / Supply | Finance + Supply |
 | P10-R3 | Pay leaks through a side path (log, export, metric, small group) | M | H | field names known to the redaction guard (P10-C16), INV-10-07 contract and database tests, small-group warning, 10.7 privacy tests | Implementer + Reviewer |
+| P10-R9 | Finance learns a person's pay from the rate of a small skill group (follows from DEC-021 (c)) | H | H | P10-D8 hiding rule, small-group flag, test that subtraction does not reveal it | Employer + HR |
 | P10-R4 | PHASE_06 / 07 / 09 change tables this design reads | H | M | only read models at the boundary; rebase and re-check at the formal start | PHASE_10 thread |
 | P10-R5 | Migrations written early collide with other phases | H | M | temporary numbers; renumber after 09 is merged | PHASE_10 thread |
 | P10-R6 | Individual performance figures used as automatic discipline | M | H | P10-D5; context always shown; no ranking | Employer + HR |

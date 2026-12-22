@@ -20,6 +20,8 @@ Difference to know: the handoff role table lets Finance read an "approved payrol
 pricing uses rates, not salaries. Blocks: use of every `hr.payroll*` operation. Follow-up if (a) or (c): names of the people.
 
 ## DEC-021 (P1) — how labour, machine and overhead are priced
+**Answered by employer card 2026-12-22 17:29 UTC: option (c)** (labour rates computed from real pay), not the recommended
+(a). Machine and overhead rates are still entered. The options as asked:
 - (a) Finance enters a rate per person-minute for each skill group, a rate per machine-minute for each machine group, and
   overhead with a named driver; a second person approves; each rate has a start date. Labour rates are not computed from
   salaries. **Recommended.**
@@ -60,6 +62,17 @@ Follow-up: who sets targets.
 - (a) Start with what accepted phases already hold (open orders, commitments, capacity load); add output after PHASE_07,
   quality after PHASE_08, on-time delivery after PHASE_09. Sales collection stays "unavailable". **Recommended.**
 - (b) Wait and publish everything together.
+
+## P10-D8 (P0) — hiding the rate of a small skill group
+Follows from DEC-021 (c) together with DEC-022 (Finance sees no individual pay).
+- (a) The rate of a small group, and figures that reveal it, are visible only to people who may see pay. The smallest
+  group size is given by the employer. **Recommended.**
+- (b) Everybody with cost access sees every rate, with a warning; Finance can then learn some people's pay.
+
+## P10-D9 (P1) — what counts as pay in the labour rate
+- (a) The full cost to the employer: base pay, benefits, employer insurance and year-end provisions. **Recommended.**
+- (b) Base pay and benefits only. (c) Base pay only.
+Blocks: the labour rate computation. Follow-up: which minutes it is divided by.
 
 ## Owned elsewhere
 SWU scale and rework credit: DEC-012 follow-up, decided in PHASE_07. Time-study method sheet: DEC-011.
