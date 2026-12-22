@@ -668,11 +668,11 @@
         },
         "06.3": {
           "name": "Domain Engine",
-          "state": "IN_REVIEW",
+          "state": "IN_PROGRESS",
           "commit": "b309221",
           "report": "reports/phase-06/step-3/REPORT.md",
-          "review": null,
-          "rework_cycles": 0,
+          "review": "reports/phase-06/step-3/REVIEW.md",
+          "rework_cycles": 1,
           "started_at": "2026-12-22T10:24:10+00:00",
           "done_at": null
         },
@@ -6206,7 +6206,25 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "b309221"
+    },
+    {
+      "at": "2026-12-22T11:42:07+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.3",
+      "state": "REWORK",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-22T11:42:07+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.3",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-22T11:33:37+00:00"
+  "updated_at": "2026-12-22T11:42:07+00:00"
 }
