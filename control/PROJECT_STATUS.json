@@ -2862,6 +2862,188 @@
       "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
       "decided_by": "PROVISIONAL (DEC-068 default)",
       "decided_at": "2026-12-19T13:42:44+00:00"
+    },
+    {
+      "id": "DEC-094",
+      "priority": "P0",
+      "gate": "Phase-6",
+      "domain": "Security",
+      "issue": "ماتریس مجوز فاز ۶ نسخه 6.0 — N6-1",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_06",
+      "source": "06.1 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-095",
+      "priority": "P0",
+      "gate": "Phase-6",
+      "domain": "Inventory",
+      "issue": "مانده افتتاحیه دفتر موجودی عملیاتی — N6-2",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_06",
+      "source": "06.1 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-096",
+      "priority": "P0",
+      "gate": "Phase-6",
+      "domain": "Inventory",
+      "issue": "شرایط مجاز بودن لات برای سفارش (گرید، مالک، ویژگی) پیش از DEC-019 — N6-3",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_06",
+      "source": "06.1 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-097",
+      "priority": "P0",
+      "gate": "Phase-6",
+      "domain": "Inventory",
+      "issue": "قانون رزرو و تخصیص مواد به سریال (WH-02) — N6-4",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_06",
+      "source": "06.1 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-098",
+      "priority": "P0",
+      "gate": "Phase-6",
+      "domain": "Supply",
+      "issue": "چرخه عمر و بستن پرونده GAP (WH-04) — N6-5",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_06",
+      "source": "06.1 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-099",
+      "priority": "P1",
+      "gate": "Phase-6",
+      "domain": "Quality",
+      "issue": "قرنطینه مواد ورودی و آزادسازی QA — N6-6",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_06",
+      "source": "06.1 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-100",
+      "priority": "P1",
+      "gate": "Phase-6",
+      "domain": "Integration",
+      "issue": "بارگذاری فایل از مرورگر و پروفایل‌های ورود — N6-7",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_06",
+      "source": "06.1 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-101",
+      "priority": "P0",
+      "gate": "Phase-6",
+      "domain": "Integration",
+      "issue": "نگهداری سلول‌ها و فرمول‌های خام اکسل (WH-05) — N6-8",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_06",
+      "source": "06.1 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-102",
+      "priority": "P1",
+      "gate": "Phase-6",
+      "domain": "Inventory",
+      "issue": "بستن اختلاف‌ها: اصلاح شمارش، امضای تطبیق، درخواست اصلاح در ERP — N6-9",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_06",
+      "source": "06.1 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-103",
+      "priority": "P1",
+      "gate": "Phase-6",
+      "domain": "Security",
+      "issue": "محرمانگی قیمت و مالیات (بدون قیمت در فاز ۶) — N6-10",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_06",
+      "source": "06.1 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-104",
+      "priority": "P1",
+      "gate": "Phase-6",
+      "domain": "Supply",
+      "issue": "ثبت تأمین‌کننده و پیگیری خرید — N6-11",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_06",
+      "source": "06.1 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-105",
+      "priority": "P2",
+      "gate": "Phase-6",
+      "domain": "Inventory",
+      "issue": "رول چرم، پرت، سطح قابل‌استفاده، انقضا/FEFO — N6-12",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_06",
+      "source": "06.1 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-106",
+      "priority": "P0",
+      "gate": "Phase-6",
+      "domain": "Planning",
+      "issue": "قانون نیاز خالص (صفحه ۲۰، PLAN-01) — N6-13",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_06",
+      "source": "06.1 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
     }
   ],
   "ready_for_test": [
@@ -5866,7 +6048,85 @@
       "state": "PASS",
       "note": null,
       "commit": null
+    },
+    {
+      "at": "2026-12-22T06:37:18+00:00",
+      "kind": "decision_added",
+      "id": "DEC-094",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-22T06:37:18+00:00",
+      "kind": "decision_added",
+      "id": "DEC-095",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-22T06:37:18+00:00",
+      "kind": "decision_added",
+      "id": "DEC-096",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-22T06:37:19+00:00",
+      "kind": "decision_added",
+      "id": "DEC-097",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-22T06:37:19+00:00",
+      "kind": "decision_added",
+      "id": "DEC-098",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-22T06:37:19+00:00",
+      "kind": "decision_added",
+      "id": "DEC-099",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-22T06:37:19+00:00",
+      "kind": "decision_added",
+      "id": "DEC-100",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-22T06:37:19+00:00",
+      "kind": "decision_added",
+      "id": "DEC-101",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-22T06:37:19+00:00",
+      "kind": "decision_added",
+      "id": "DEC-102",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-22T06:37:19+00:00",
+      "kind": "decision_added",
+      "id": "DEC-103",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-22T06:37:19+00:00",
+      "kind": "decision_added",
+      "id": "DEC-104",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-22T06:37:19+00:00",
+      "kind": "decision_added",
+      "id": "DEC-105",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-22T06:37:19+00:00",
+      "kind": "decision_added",
+      "id": "DEC-106",
+      "status": "OPEN"
     }
   ],
-  "updated_at": "2026-12-22T06:37:02+00:00"
+  "updated_at": "2026-12-22T06:37:19+00:00"
 }

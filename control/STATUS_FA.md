@@ -8,7 +8,7 @@
 - **گام جاری:** 06.2 Database (در صف)
 - **پیشرفت:** 49/120 گام قبول‌شده
 - **آماده تست شما:** 2 مورد
-- **تصمیم P0 باز (کل پروژه):** 9
+- **تصمیم P0 باز (کل پروژه):** 16
 - **شروع پایلوت (PHASE_13):** خوش‌بینانه ۱۰ بهمن ۱۴۰۵ · مبنا **۲۵ بهمن ۱۴۰۵** · بدبینانه ۲۴ اسفند ۱۴۰۵
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
@@ -27,6 +27,19 @@
 | DEC-016 | P0 | مدت اعتبار Snapshot راهکاران و سیاست reimport/تطبیق | انبار + IT | OPEN |
 | DEC-017 | P0 | جدول تبدیل واحدها فوت/متر/رول/جفت/عدد با owner | انبار + مهندسی | OPEN |
 | DEC-033 | P1 | نحوه ثبت تأمین ساخت ابزار جدا از خرید ماده | تأمین + مهندسی | PROPOSED |
+| DEC-094 | P0 | ماتریس مجوز فاز ۶ نسخه 6.0 — N6-1 | کارفرما | OPEN |
+| DEC-095 | P0 | مانده افتتاحیه دفتر موجودی عملیاتی — N6-2 | کارفرما | OPEN |
+| DEC-096 | P0 | شرایط مجاز بودن لات برای سفارش (گرید، مالک، ویژگی) پیش از DEC-019 — N6-3 | کارفرما | OPEN |
+| DEC-097 | P0 | قانون رزرو و تخصیص مواد به سریال (WH-02) — N6-4 | کارفرما | OPEN |
+| DEC-098 | P0 | چرخه عمر و بستن پرونده GAP (WH-04) — N6-5 | کارفرما | OPEN |
+| DEC-099 | P1 | قرنطینه مواد ورودی و آزادسازی QA — N6-6 | کارفرما | OPEN |
+| DEC-100 | P1 | بارگذاری فایل از مرورگر و پروفایل‌های ورود — N6-7 | کارفرما | OPEN |
+| DEC-101 | P0 | نگهداری سلول‌ها و فرمول‌های خام اکسل (WH-05) — N6-8 | کارفرما | OPEN |
+| DEC-102 | P1 | بستن اختلاف‌ها: اصلاح شمارش، امضای تطبیق، درخواست اصلاح در ERP — N6-9 | کارفرما | OPEN |
+| DEC-103 | P1 | محرمانگی قیمت و مالیات (بدون قیمت در فاز ۶) — N6-10 | کارفرما | OPEN |
+| DEC-104 | P1 | ثبت تأمین‌کننده و پیگیری خرید — N6-11 | کارفرما | OPEN |
+| DEC-105 | P2 | رول چرم، پرت، سطح قابل‌استفاده، انقضا/FEFO — N6-12 | کارفرما | OPEN |
+| DEC-106 | P0 | قانون نیاز خالص (صفحه ۲۰، PLAN-01) — N6-13 | کارفرما | OPEN |
 
 ## گراف وابستگی فازها
 
@@ -118,18 +131,18 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-22T06:37:19+00:00` decision_added id=DEC-106 status=OPEN
+- `2026-12-22T06:37:19+00:00` decision_added id=DEC-105 status=OPEN
+- `2026-12-22T06:37:19+00:00` decision_added id=DEC-104 status=OPEN
+- `2026-12-22T06:37:19+00:00` decision_added id=DEC-103 status=OPEN
+- `2026-12-22T06:37:19+00:00` decision_added id=DEC-102 status=OPEN
+- `2026-12-22T06:37:19+00:00` decision_added id=DEC-101 status=OPEN
+- `2026-12-22T06:37:19+00:00` decision_added id=DEC-100 status=OPEN
+- `2026-12-22T06:37:19+00:00` decision_added id=DEC-099 status=OPEN
+- `2026-12-22T06:37:19+00:00` decision_added id=DEC-098 status=OPEN
+- `2026-12-22T06:37:19+00:00` decision_added id=DEC-097 status=OPEN
+- `2026-12-22T06:37:18+00:00` decision_added id=DEC-096 status=OPEN
+- `2026-12-22T06:37:18+00:00` decision_added id=DEC-095 status=OPEN
+- `2026-12-22T06:37:18+00:00` decision_added id=DEC-094 status=OPEN
 - `2026-12-22T06:37:02+00:00` step phase=PHASE_06 step=06.1 state=PASS
 - `2026-12-22T06:32:15+00:00` step phase=PHASE_06 step=06.1 state=IN_REVIEW commit=1880982
-- `2026-12-22T05:46:51+00:00` step phase=PHASE_06 step=06.1 state=IN_PROGRESS
-- `2026-12-22T05:46:38+00:00` phase_started phase=PHASE_06 by=Bassam (employer, card 2026-12-22 05:46 UTC)
-- `2026-12-22T05:43:54+00:00` gate phase=PHASE_05 verdict=ACCEPTED by=Bassam (employer) note=chat 2026-12-22 05:05 UTC «پذیرفته است انجام بده»; P0 decisions confirmed by card 05:43 UTC
-- `2026-12-22T05:43:54+00:00` decision id=DEC-089 status=APPROVED by=Bassam (employer) note=employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)
-- `2026-12-22T05:43:54+00:00` decision id=DEC-086 status=APPROVED by=Bassam (employer) note=employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)
-- `2026-12-22T05:43:54+00:00` decision id=DEC-085 status=APPROVED by=Bassam (employer) note=employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)
-- `2026-12-22T05:43:54+00:00` decision id=DEC-084 status=APPROVED by=Bassam (employer) note=employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)
-- `2026-12-22T05:43:54+00:00` decision id=DEC-013 status=APPROVED by=Bassam (employer) note=employer card 2026-12-22 05:43 UTC: confirmed the applied option (a)
-- `2026-12-22T05:43:53+00:00` decision id=DEC-012 status=APPROVED by=Bassam (employer) note=employer card 2026-12-22 05:43 UTC: confirmed the applied option (b)
-- `2026-12-21T23:10:42+00:00` test_ready id=T-006 phase=PHASE_05
-- `2026-12-21T23:10:35+00:00` step phase=PHASE_05 step=05.8 state=PASS
-- `2026-12-21T23:10:35+00:00` gate_pending phase=PHASE_05
-- `2026-12-21T23:07:30+00:00` step phase=PHASE_05 step=05.8 state=IN_REVIEW commit=d8d11e2
