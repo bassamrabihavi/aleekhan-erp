@@ -18,6 +18,8 @@ The tests need no database. They pin what step 11.4 may not weaken:
   account, ceiling). The rules hold before and after DEC-023 is APPROVED in the decision log;
 * N11-5 was answered (2026-12-22): orders, serials, plan and stock without customer names may be sent. The
   outbound allow-list is pinned field by field; anything the card did not name is not sendable;
+* review REV-1101..1107: names only for readers of the customer, no history, local resolution of typed codes,
+  owner-set cost ceiling, closed trace / audit fields, closed list of read functions;
 * shared components restated here stay equal to the main contract.
 """
 
@@ -61,6 +63,7 @@ REQUIRED_PENDING = {
     "askAiQuestion": {"N11-6", "N11-9"},
     "confirmAiQuestion": {"N11-6", "N11-9"},
     "enableAiGateway": {"N11-9"},
+    "setAiBudget": {"N11-9"},
     "createAiActionProposal": {"N11-7"},
     "replayDeadLetter": {"N11-8"},
     "discardDeadLetter": {"N11-8"},
@@ -127,6 +130,58 @@ IDENTITY_OR_TEXT = re.compile(
     re.IGNORECASE,
 )
 PROVIDER_DECIDED = {"createAiConversation", "askAiQuestion", "confirmAiQuestion", "enableAiGateway"}
+# Pinned word for word (REV-1105): a changed sentence is a changed promise and needs a review.
+OUTBOUND_RULE: dict[str, str] = {
+    "egress": (
+        "Only the server calls the provider, at one address from server configuration. No "
+        "redirect, no second provider, no call from the browser."
+    ),
+    "fields": "Allow-list per tool (ai_outbound_allow_list); everything else is withheld.",
+    "customer_identity": (
+        "Customer and brand names, customer order numbers and other customer identifiers become "
+        "random placeholders, new for each question, before sending; the mapping stays local."
+    ),
+    "name_display": (
+        "Question and answer are stored with placeholders. At display time a placeholder becomes "
+        "a name only if the reader holds identity.customer.read for that record at that moment; "
+        "otherwise the placeholder is shown."
+    ),
+    "typed_name_without_permission": (
+        "If the asking user does not hold identity.customer.read, every word the filter does not "
+        "recognise is replaced by one fixed marker, with the same message, whether or not such a "
+        "customer exists. No placeholder is issued for it."
+    ),
+    "history": (
+        "Each question is sent alone. No earlier question, answer, tool result or conversation title is sent."
+    ),
+    "free_text": "No factory free-text field is sent.",
+    "user_question": (
+        "Filtered locally; blocked when it contains contact, payroll or price data; confirmed by "
+        "the user when the filter changed it or is unsure."
+    ),
+    "offline": "The request fails with PROVIDER_UNREACHABLE; nothing is queued for later.",
+    "budget": "No ceiling set or ceiling reached: refused before sending (ai_budget_rule).",
+    "open": "Nothing is sent until N11-6 and N11-9 are decided.",
+}
+BUDGET_RULE: dict[str, str] = {
+    "set_by": "setAiBudget: owner only, MFA step-up, reason, audited with old and new values.",
+    "measured_by": (
+        "Token usage reported by the provider for each call, multiplied by the tariff the owner "
+        "entered. No usage reported: the reserved upper bound is charged."
+    ),
+    "before_sending": (
+        "The upper bound of the call is reserved in one transaction with a row lock. Spent + "
+        "reserved + this call above the ceiling: refused with BUDGET_REACHED, nothing is sent."
+    ),
+    "at_the_ceiling": (
+        "Every question is refused until the next period or a new budget by the owner. It does not only warn."
+    ),
+    "values": "None proposed; the owner enters them (N11-9).",
+}
+# The only cost words allowed in AI schemas: the tariff of the AI provider (REV-1104), never a factory price.
+PROVIDER_TARIFF = {
+    (name, prop) for name in ("AiBudget", "AiBudgetUpdateRequest") for prop in ("input_price", "output_price")
+}
 MFA_PERMISSIONS = {
     "platform.rule.approve",
     "platform.rule.publish",
@@ -138,6 +193,7 @@ MFA_PERMISSIONS = {
     "platform.ops.job.retry",
     "platform.ops.job.force_cancel",
     "ai.gateway.enable",
+    "ai.budget.set",
     "ai.tool_policy.approve",
     "ai.audit.read",
 }
@@ -409,7 +465,7 @@ def test_ai_has_no_confidential_domain_field_or_free_query() -> None:
     ]
     for name in _reachable(nodes):
         for prop in _schema(name).get("properties", {}):
-            assert not CONFIDENTIAL.search(prop), (name, prop)
+            assert (name, prop) in PROVIDER_TARIFF or not CONFIDENTIAL.search(prop), (name, prop)
     assert set(_schema("AiQuestionRequest")["properties"]) == {
         "question"
     }  # no scope, tool or role from the client
@@ -480,10 +536,7 @@ def test_no_unapproved_category_or_customer_name_is_sendable() -> None:
 def test_only_filtered_data_may_leave_the_company() -> None:
     """DEC-023 (b): egress, allow-list, placeholders, the user's own text, ceiling and outage."""
     rule = _conv()["ai_outbound_rule"]
-    assert "one address from server configuration" in rule["egress"]
-    assert "Allow-list" in rule["fields"] and "No factory free-text field is sent" in rule["free_text"]
-    assert "mapping stays local" in rule["customer_identity"]
-    assert "PROVIDER_UNREACHABLE" in rule["offline"] and "nothing is queued" in rule["offline"]
+    assert rule == OUTBOUND_RULE
     assert "NEEDS_CONFIRMATION" in _schema("AiRequestState")["enum"]
     assert "outbound_question" in _schema("AiRequest")["properties"]  # the user sees what is sent
     assert {"PERSONAL_DATA_IN_QUESTION", "BUDGET_REACHED"} <= set(_schema("AiRefusalReason")["enum"])
@@ -491,6 +544,115 @@ def test_only_filtered_data_may_leave_the_company() -> None:
     assert "never their values" in call["fields_sent"]["description"] and "pseudonym_count" in call
     budget = _schema("AiGatewayStatus")["properties"]["budget_state"]
     assert "NOT_SET" in budget["enum"] and "refuse every question" in budget["description"]
+
+
+def test_names_are_shown_only_to_readers_of_the_customer() -> None:
+    """REV-1101: placeholders become names at display time, for holders of identity.customer.read only."""
+    rule = _conv()["ai_outbound_rule"]
+    main = {op["operationId"]: op for _p, _m, op in oc.operations()}
+    assert main["getCustomer"]["x-aleekhan-permission"] == "identity.customer.read"
+    assert "only if the reader holds identity.customer.read" in rule["name_display"]
+    answer = _schema("AiRequest")["properties"]["answer_text"]["description"]
+    assert "Stored with placeholders" in answer and "otherwise the placeholder is shown" in answer
+    assert "whether or not such a customer exists" in rule["typed_name_without_permission"]
+
+
+def test_a_question_is_sent_without_history() -> None:
+    """REV-1102: no earlier turn leaves the company again."""
+    assert _conv()["ai_outbound_rule"]["history"].startswith("Each question is sent alone.")
+    assert "Each question is sent alone" in _ops()["askAiQuestion"]["description"]
+    assert set(_schema("AiQuestionRequest")["properties"]) == {"question"}  # no way to attach a history
+
+
+def test_typed_codes_are_resolved_locally_with_the_users_permission() -> None:
+    """REV-1103: order, serial and material codes -> internal id, before anything is sent."""
+    rule = _conv()["ai_local_resolution"]
+    main = {op["operationId"]: (m, op) for _p, m, op in oc.operations()}
+    got = {k: (r["source_operation"], r["match_field"], r["returns"]) for k, r in rule["resolvers"].items()}
+    assert got == {
+        "ORDER": ("listCustomerOrders", "order_no", "order_id"),
+        "SERIAL": ("listSerials", "serial_number", "serial_id"),
+        "MATERIAL": ("listMaterials", "code", "material_id"),
+    }
+    assert set(got) == set(_schema("AiLocalReference")["properties"]["kind"]["enum"])
+    for resolver in rule["resolvers"].values():
+        method, op = main[resolver["source_operation"]]
+        assert method == "get" and resolver["effect"] == "READ", resolver
+        assert op["x-aleekhan-permission"] == resolver["required_permission"], resolver
+        body = op["responses"]["200"]["content"]["application/json"]["schema"]
+        _source_field(body, f"items.{resolver['match_field']}")
+        _source_field(body, f"items.{resolver['returns']}")
+    assert rule["when"].startswith("Before anything is sent") and rule["match"].startswith("Exact equality")
+    assert set(_schema("AiLocalReference")["properties"]["outcome"]["enum"]) == {"RESOLVED", "NOT_FOUND"}
+    assert "never sent" in rule["output"] and "asking user" in rule["access"]
+
+
+def test_cost_ceiling_is_set_by_the_owner_and_stops_the_gateway() -> None:
+    """REV-1104: where the ceiling is set, how use is measured, what happens at the ceiling. No values."""
+    assert _conv()["ai_budget_rule"] == BUDGET_RULE
+    op = _ops()["setAiBudget"]
+    assert op["x-aleekhan-permission"] == "ai.budget.set" and op["x-aleekhan-mfa-step-up"] is True
+    assert "audited" in op["description"] and op["x-aleekhan-writes"] == ["platform_ai_budget"]
+    body = _schema("AiBudgetUpdateRequest")
+    assert {"ceiling_amount", "input_price", "output_price", "currency", "period", "reason"} <= set(
+        body["required"]
+    )
+    for name in ("AiBudget", "AiBudgetUpdateRequest"):  # no value is proposed anywhere
+        assert not re.search(r"'(default|example|examples|const)':", str(_schema(name))), name
+    assert {"input_tokens", "output_tokens", "unreported_count", "spent_amount"} <= set(
+        _schema("AiUsageRow")["properties"]
+    )
+    assert "setAiBudget" in _ops()["enableAiGateway"]["description"]
+
+
+def test_trace_and_audit_rows_carry_no_returned_values() -> None:
+    """REV-1105: the exact property sets; a new field needs a review."""
+    assert set(_schema("AiToolCall")["properties"]) == {
+        "call_no",
+        "tool_key",
+        "outcome",
+        "permission_checked",
+        "record_count",
+        "fields_sent",
+        "pseudonym_count",
+        "fields_withheld",
+        "started_at",
+        "duration_ms",
+    }
+    assert set(_schema("AiAuditRow")["properties"]) == {
+        "request_id",
+        "user_id",
+        "state",
+        "refusal_reason",
+        "tool_call_count",
+        "denied_call_count",
+        "created_at",
+    }
+    assert set(_schema("AiTrace")["properties"]) == {
+        "request_id",
+        "provider_key",
+        "model_ref",
+        "policy_version",
+        "tool_calls",
+        "refusal_reason",
+    }
+    for name in ("AiToolCall", "AiAuditRow", "AiTrace"):
+        assert _schema(name)["additionalProperties"] is False, name
+
+
+def test_tools_call_only_the_listed_read_functions() -> None:
+    """REV-1107: a closed list of read functions, each call in a READ ONLY transaction."""
+    rule = _conv()["ai_tool_execution"]
+    sendable = set(_conv()["ai_outbound_allow_list"]["tools"])
+    assert set(rule["read_functions"]) == sendable | {"resolve_order", "resolve_serial", "resolve_material"}
+    for key, entry in rule["read_functions"].items():
+        assert entry["exists"] or entry["needed"], key
+        if entry["exists"]:  # the named function is really there
+            module, name = entry["exists"].rsplit(".", 1)
+            source = oc.REPO_ROOT / "backend" / "platform_core" / (module.replace(".", "/") + ".py")
+            assert f"\ndef {name}(" in source.read_text(encoding="utf-8"), key
+    assert "READ ONLY transaction" in rule["rule"] and "in its own transaction" in rule["rule"]
+    assert "without the representative name" in rule["order_lookup"]
 
 
 # ------------------------------------------------------------------------------------------- rules / layouts

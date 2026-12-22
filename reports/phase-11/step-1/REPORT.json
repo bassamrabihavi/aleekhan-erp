@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_11",
   "step": "11.1",
-  "commit_sha": "075ce5d",
+  "commit_sha": "PENDING_COMMIT_SHA",
   "status": "COMPLETE",
   "scope": [
     "PREPARATORY work: PHASE_11 is not formally started; it depends on PHASE_06 (in progress) and PHASE_07 (not started). COMPLETE refers to the preparatory documents only; no step status, PASS or Gate is claimed",
@@ -12,8 +12,10 @@
     "NEW docs/discovery/PHASE_11_DISCOVERY.md",
     "NEW docs/discovery/PHASE_11_DECISION_INPUTS.md",
     "NEW docs/discovery/PHASE_11_DECISION_PACKET_DRAFT.md",
-    "NEW docs/api/planned/phase-11.yaml (0.3.0-planned; 70 planned operations on 61 paths, not routed)",
-    "NEW backend/platform_core/tests/test_api_contract_planned_phase11.py (20 test cases)",
+    "NEW docs/api/planned/phase-11.yaml (0.4.0-planned; 72 planned operations on 62 paths, not routed)",
+    "NEW backend/platform_core/tests/test_api_contract_planned_phase11.py (26 test cases)",
+    "NEW reports/phase-11/step-1/negative_check.py (31 mutations)",
+    "REWORK of 075ce5d after REVIEW.md: REV-1101 names only for readers of the customer; REV-1102 no history; REV-1103 local lookup of typed codes; REV-1104 owner-set cost ceiling; REV-1105 closed trace and audit fields; REV-1106 exact card texts (log entry at integration); REV-1107 closed list of read functions in READ ONLY transactions",
     "No existing file changed"
   ],
   "migrations": [],
@@ -29,7 +31,7 @@
       "log_path": "reports/phase-11/step-1/logs/mypy.txt"
     },
     {
-      "command": "pytest platform_core/tests/test_api_contract_planned_phase11.py (20 passed)",
+      "command": "pytest platform_core/tests/test_api_contract_planned_phase11.py (26 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-1/logs/pytest-planned-phase11.txt"
     },
@@ -44,7 +46,7 @@
       "log_path": "reports/phase-11/step-1/logs/openapi-validate.txt"
     },
     {
-      "command": "17 deliberate contract violations, each caught",
+      "command": "python reports/phase-11/step-1/negative_check.py (31 deliberate contract violations, each caught)",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-1/logs/negative-check.txt"
     },
@@ -68,7 +70,7 @@
     "Outbound design: one server address, field allow-list, customer placeholders, no factory free text, filtered question shown to the user"
   ],
   "decisions": [
-    "DEC-023 answered by the employer 2026-12-22 16:46 UTC: (b) external cloud service, provider kind only; decision log entry pending in the PHASE_06 thread",
+    "DEC-023 answered by the employer 2026-12-22 16:46 UTC: (b) external cloud service, provider kind only; decision log entry follows at integration",
     "DEC-024 PROPOSED, recommendation (a) no force stop",
     "N11-5 answered by the employer 2026-12-22 16:47 UTC: option 1, orders, serials, plan and stock without customer names; read narrowly",
     "N11-1 ... N11-4, N11-6 ... N11-8 proposals, recommendation (a) each",

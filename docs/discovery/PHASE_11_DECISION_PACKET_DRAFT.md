@@ -23,7 +23,8 @@ No default. Asked one by one:
 2. Will the account belong to the company, and who keeps the key?
 3. Do its written terms say that your data is not used for training, how long it is kept and how it is deleted?
 4. In which country is the data stored, and do you accept that?
-5. What is the highest cost per period? At that amount the assistant stops.
+5. What is the highest cost per period? At that amount the assistant stops. You enter it
+   yourself, with the price list of the service, its currency, and whether the period is a day or a month (which calendar?).
 
 Without internet the assistant does not work; the rest of the system does.
 Blocked while open: turning the assistant on.

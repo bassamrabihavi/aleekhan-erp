@@ -6,14 +6,18 @@ state it. Evidence and ids: `PHASE_11_DISCOVERY.md`. Register rows: `handoff/11_
 (DEC-023 P0, answered 2026-12-22; DEC-024 P1 PROPOSED). `N11-x` numbers are temporary.
 
 ## DEC-023 (P0) — where the AI model runs: ANSWERED (b)
+**Exact card text.** Question: «دستیار هوشمند سیستم با کدام مدل کار کند؟ (DEC-023)». Chosen: «سرویس ابری بیرونی».
+Consequence text of that option: «پاسخ‌ها قوی‌ترند، ولی بخشی از داده کارخانه به بیرون از شرکت فرستاده می‌شود.»
 **Answer.** External cloud service, chosen by the employer on the decision card, 2026-12-22 16:46 UTC. The options were (a)
 company server (it had been recommended), (b) external cloud service, (c) no model for now.
 **It covers the kind of provider only.** Which data may be sent is answered in N11-5. Not covered: how long text is kept (N11-6), which
-provider, account and ceiling (N11-9). The PHASE_06 thread writes the decision log.
+provider, account and ceiling (N11-9). The decision log entry and the CHANGELOG line follow at integration.
 
 **Consequences for the design** (details: Discovery §4.1, P11-INV-14…19):
 - only the server connects, to one configured address;
-- only allow-listed fields are sent; customer names become placeholders and are put back locally;
+- only allow-listed fields are sent; customer names become placeholders and are put back locally, only for a reader who may
+  see that customer;
+- each question is sent alone, without earlier questions or answers;
 - factory free text is not sent;
 - the user's own question is filtered locally and confirmed by him when the filter changed it;
 - without internet the assistant answers "not reachable"; nothing is sent later by itself;
@@ -78,7 +82,10 @@ stop a runner process from the web.
 **Default?** (a) yes. **Blocks:** publish / retire field, approve / reject / publish / rollback layout, change values.
 
 ## N11-5 (P0) — which data may be sent to the cloud provider: ANSWERED (option 1)
-**Answer (2026-12-22 16:47 UTC):** "orders, serials, plan and stock without customer names; price, payroll and contact data
+**Exact card text.** Question: «چه داده‌ای اجازه دارد به سرویس ابری دستیار فرستاده شود؟». Chosen: «سفارش و برنامه، بی‌نام».
+Consequence text of that option: «سفارش، سریال، برنامه و موجودی بدون نام مشتری؛ قیمت، حقوق و تماس هرگز.» The short label names
+orders and plan only; serials and stock come from the consequence text. The DEC id and log entry follow at integration.
+**Answer (2026-12-22 16:47 UTC), translated:** "orders, serials, plan and stock without customer names; price, payroll and contact data
 never". Not chosen: the same with customer names; help about the program only.
 
 **How it is read here: narrowly, because the data leaves the company.**
@@ -128,10 +135,12 @@ suitable or available.
    processes them; what happens at the end of the contract.
 4. **Data location.** In which country the data is processed and stored, and whether the employer accepts it.
 5. **Cost ceiling** per period, stated by the employer. At the ceiling the assistant stops; it does not only warn.
+   The owner enters it on the administration page with MFA, together with the provider's price list; needed too: currency,
+   day or month, and which calendar the month follows. Use is counted from the tokens the provider reports.
 6. **Outage.** The employer accepts that the assistant is unavailable without internet.
 
 If no provider meets points 1 and 3, the gateway stays OFF and DEC-023 goes back to the employer.
-**Blocks:** `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`, `enableAiGateway`.
+**Blocks:** `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`, `enableAiGateway`, `setAiBudget`.
 
 ## N11-10 (P1, later) — may more data be sent?
 **Question.** May available capacity, machine downtime, GAP cases and, once PHASE_07 exists, production status also be sent,

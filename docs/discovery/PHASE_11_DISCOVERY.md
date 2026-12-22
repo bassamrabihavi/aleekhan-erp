@@ -8,7 +8,8 @@ Updated the same day: the employer answered **DEC-023 with (b), external cloud s
 the kind of provider only. He then answered **N11-5 with option 1** (16:47 UTC): orders, serials, plan and stock without
 customer names may be sent; price, payroll and contact data never. It is read narrowly: what the card did not name is not
 approved (N11-10). Still open: retention (N11-6), provider, account and cost ceiling (N11-9). Nothing is sent until these
-are decided. The decision log is written outside this step.
+are decided. The decision log entries follow at integration; the exact card text is in the decision inputs.
+Reworked after the independent review (`reports/phase-11/step-1/REVIEW.md`, REV-1101 … REV-1107).
 
 Pages: 36, 42 (both shared with PHASE_01), 45, 47 (`handoff/08_UI_AND_UX/UI_PAGE_PHASE_MAP.csv` l.37, 43, 46, 48). All
 four are DRAFT and none has a row in `docs/ui/MOCKUP_SIGNOFF.md`. Their figures (10 %, 48 hours, 84 rules, 96 % health …)
@@ -49,9 +50,10 @@ These three are the only rows with minimum phase 11 in `GLOBAL_ACCEPTANCE_CASES.
 | D14 | Quality, price and cost rules shown on page 47 | no | no | they need **PHASE_08** (DEC-019) and **PHASE_10** (DEC-021) | **no** |
 | D15 | AI gateway frame: switch, tool policy, audit, limits, refusal, outbound filter, placeholders, fake provider for tests | no | no | nothing exists; it uses only authz, audit and jobs | **yes** |
 | D16 | Real AI answers | no | no | DEC-023 is answered (cloud). N11-5 is answered. Needs N11-6, N11-9, one permitted outbound connection from the server and a permanently running queue runner (existing pattern: `planning/runs.py`) | **no**: N11-6, N11-9 |
-| D17 | AI tools: order, serial, plan | no | no | GET operations are routed (`getCustomerOrder`, `getSerial`, `getSerialTracking`, `listCommitments`, `getPlanningControlTower`); sending approved by N11-5 | **yes**; release after D16 |
+| D17a | Local lookup: typed order number, serial number or material code → internal id | no | no | the tools below take a UUID, which nobody types. List operations are routed (`listCustomerOrders`, `listSerials`, `listMaterials`), but they match prefixes and other columns (customer order number, material name), so an exact lookup must be added (`api/phase02/commercial_views.py`, `api/phase02/identity_views.py` l.767, `api/phase04/material_views.py` l.63) | **yes**; must be built before D17 and D18 |
+| D17 | AI tools: order, serial, plan | no | no | GET operations are routed (`getCustomerOrder`, `getSerial`, `getSerialTracking`, `listCommitments`, `getPlanningControlTower`); sending approved by N11-5 | **yes, but only together with D17a** and three small read functions that today exist only inside views (P11-C-09); release after D16 |
 | D17b | AI tools: available capacity, machine downtime | no | no | GET operations are routed (`getAvailableCapacity`, `listDowntimes`), but the card did not name them; capacity is covered only inside the plan view | code **yes**; **not releasable to the cloud** before N11-10 |
-| D18 | AI tool: stock | **yes** | no | the read is already routed (`getWarehouseAvailability`) and sending is approved by N11-5, but 06.4 has no PASS, DEC-015 is PROVISIONAL and there is no approved real stock (DEC-016, DEC-017 open) | code **yes**, release only after the PHASE_06 Gate |
+| D18 | AI tool: stock | **yes** | no | the read is already routed (`getWarehouseAvailability`) and sending is approved by N11-5, but 06.4 has no PASS, DEC-015 is PROVISIONAL and there is no approved real stock (DEC-016, DEC-017 open) | code **yes** (with D17a), release only after the PHASE_06 Gate |
 | D18b | AI tool: GAP cases | **yes** | no | the read is routed (`listGapCases`); same PHASE_06 state as D18, and the card did not name GAP | code **yes**; **not releasable to the cloud** before N11-10 and the PHASE_06 Gate |
 | D19 | AI tool: production status / WIP | no | **yes** | planning itself answers "unavailable, PHASE_07": `planning/read_models.py` l.53–57; not named on the card either (N11-10) | **no** |
 | D20 | AI tools: price, cost, payroll | no | no | need PHASE_10, DEC-021, DEC-022; excluded here | **no** |
@@ -87,7 +89,7 @@ production tools and module rules not):
 | P11-C-06 | Page 36 shows a running migration as a job; no code creates a run for `db_migrate`, `db_backup` or `db_restore` (`enqueue` callers: housekeeping, DXF, BOM, solver) | NOTED: SEC-02 is tested with a synthetic run; making the console commands record runs is proposed for 11.3 |
 | P11-C-07 | `force_kill` refuses with DEC-024 for every job, does not check the protected flag and writes no audit row (`jobs/service.py` l.283–285); SEC-02 wants the reason, the Gate wants evidence | PROPOSED for 11.3: check permission, answer `JOB_PROTECTED` for protected types, audit the attempt |
 | P11-C-08 | The redaction guard looks at key names only (`engine/redaction.py` l.128); personal or price text inside a free-text field passes | PROPOSED: each AI tool has an **allow-list** of output fields; free-text fields are off by default |
-| P11-C-09 | A read service is not always enough on its own: `control_tower()` has no caller, and `get_order` checks the action but not the record scope; the views add it (`planning/read_models.py` l.272, `commercial/orders.py` l.265, `api/phase02/common.py` l.37–39) | PROPOSED: the gateway checks permission and record scope itself before every tool call |
+| P11-C-09 | A read service is not always enough on its own: `control_tower()` has no caller, and `get_order` checks the action but not the record scope; the views add it (`planning/read_models.py` l.272, `commercial/orders.py` l.265, `api/phase02/common.py` l.37–39) | PROPOSED: the gateway checks permission and record scope itself before every tool call. `get_order` also shares a module with write functions and writes a `representative_read` audit row (l.279–288), and the reads for serial, tracking and commitments exist only inside views. 11.3 therefore adds read functions in the owning modules, among them an order read without the representative name (P11-INV-04) |
 | P11-C-10 | Page 45 has a "confidence" field; a model's own confidence is not a measurement | PROPOSED: not shown. Sources, revision and age are shown |
 | P11-C-11 | Page 45 "proposal → Draft and Task" vs phase text "read-only assistant" | OPEN → N11-7 |
 | P11-C-12 | Idempotency stores response bodies for 24 h (`engine/idempotency.py` l.71) → a second copy of the answers | PROPOSED: `askAiQuestion` answers ids only |
@@ -100,20 +102,32 @@ production tools and module rules not):
 ### 4.1 What DEC-023 (b) means for the design
 1. **One way out.** Server → one configured address. The browser never talks to the provider.
 2. **Allow-list, then placeholders.** The message is built only from the fields in `ai_outbound_allow_list` of the contract
-   (table below); customer identity becomes a random
-   placeholder; the answer is translated back locally. A placeholder that the system did not issue is not translated.
+   (table below); customer identity becomes a random placeholder, new for each question. The answer is stored with
+   placeholders. At display time a placeholder becomes a name only if the reader holds `identity.customer.read` for that
+   record at that moment; otherwise he sees the placeholder. One the system did not issue is never translated.
 3. **No factory free text by default.** Names, prices and phone numbers can sit inside notes.
-4. **The user's question** is filtered locally, shown when changed, and confirmed by him (P11-R-17).
+4. **The user's question** is filtered locally, shown when changed, and confirmed by him (P11-R-17). If he does not hold
+   `identity.customer.read`, every word the filter does not recognise gets one fixed marker and the same message, whether or
+   not such a customer exists; the filter then does not confirm who is a customer.
 5. **Provider terms, location, account and ceiling** are employer input (N11-9). This document names no provider and does not
    claim that any provider is available to the company.
 6. **No internet** means no assistant; nothing else stops.
+7. **No history.** Each question is sent alone, without earlier questions, answers, tool results or the title. A follow-up
+   such as "and its date?" must name the order again; page 45 says so.
+8. **Typed codes are resolved locally first** (`ai_local_resolution`): exact match, with the asking user's permission and
+   scope. Missing, ambiguous, out of scope and not permitted give the same "not found". A typed material code is replaced by
+   its internal id, because the code itself is not on the allow-list.
+9. **Cost ceiling** (`ai_budget_rule`): the owner sets it with MFA and a reason (`setAiBudget`, audited), together with the
+   provider's tariff. Use = tokens reported by the provider × that tariff. The upper bound of a call is reserved before
+   sending; if it would pass the ceiling, the question is refused. A call without reported usage is charged at its upper
+   bound. No value is proposed.
 
 | Approved category | Tools | Sent | Withheld from the same operation |
 |---|---|---|---|
 | Orders | `order_lookup` | order number, type, dates, status; lines: number, product code, quantity, unit, date, status, serial | customer and brand (placeholder only), customer order number, representative, programme text, quality text, reasons |
 | Serials | `serial_lookup`, `serial_tracking` | serial, product code, status, times, order versions, kind of event | customer (placeholder only), employee names, all other event data |
 | Plan | `commitment_status`, `planning_overview` | dates, firmness, status, open constraints, counts, line load, bottleneck minutes | rows about a person or skill, resource ids |
-| Stock (after the PHASE_06 Gate) | `stock_availability` | material id, quantities, unit, age of the figures | quality status, everything else |
+| Stock (after the PHASE_06 Gate) | `stock_availability` | material id, quantities, unit, age of the figures | quality status, everything else. Free quantity is already 0 for lots that are not released (`warehouse/snapshots.py` l.367), but on-hand includes them; the tool text must say so |
 
 Not approved: `capacity_available`, `machine_downtime`, `material_gap_status`, `production_status` (N11-10). A field or event
 kind added to a source operation later stays withheld until it is approved.
@@ -127,13 +141,14 @@ All tables: UUID key, author and time columns, `row_version`; state changes writ
 | `platform_rule_revision` | UNIQUE(rule, revision_no); scope; inputs; expression (jsonb tree); result type and unit; effective_from; status; restored_from; CHECK approver ≠ author; published rows immutable (trigger) |
 | `platform_rule_golden_case` | UNIQUE(revision, case_no); frozen after submit |
 | `platform_rule_simulation` | revision FK; impacts jsonb; insert-only result |
-| `platform_ai_gateway` | one row; state default `OFF`; provider_key; ceiling; CHECK `ON` ⇒ provider_key and ceiling; no address, no secret |
-| `platform_ai_conversation`, `platform_ai_request` | owner user; question, outgoing question and answer encrypted; state; refusal_reason; provider and model reference; policy version |
+| `platform_ai_gateway` | one row; state default `OFF`; provider_key; CHECK `ON` ⇒ provider_key; enabling also needs a budget; no address, no secret |
+| `platform_ai_budget` | insert-only versions; period; ceiling > 0; currency; tariff in / out and its token unit; set by, reason. Installed empty |
+| `platform_ai_conversation`, `platform_ai_request` | owner user; question, outgoing question and answer encrypted, the answer with placeholders; state; refusal_reason; provider and model reference; policy version |
 | `platform_ai_tool_call`, `platform_ai_source_reference` | request FK; tool; outcome; permission checked; names of the fields sent; counts; entity id, revision, as_of. No returned data |
-| `platform_ai_pseudonym` | conversation FK; random placeholder UNIQUE per conversation; reference to the customer or brand, not a copy of the name; deleted with the text |
+| `platform_ai_pseudonym` | request FK; random placeholder UNIQUE per request; reference to the customer or brand, not a copy of the name; deleted with the text |
 | `platform_ai_tool_permission` | partial UNIQUE(tool, role) while ACTIVE; max class S0–S2; CHECK decider ≠ proposer |
 | `platform_ai_action_proposal` | request FK; text; page number; OPEN / DISMISSED |
-| `platform_ai_usage` | UNIQUE(day, provider); counts |
+| `platform_ai_usage` | UNIQUE(day, provider, currency); counts, tokens, reserved and spent amount, budget version used |
 | `platform_health_sample` | subsystem, state, codes, time; append-only |
 | `platform_job_run` (extend) | `retry_of` FK UNIQUE, so one run is retried once at a time |
 | `platform_form_layout`, `platform_form_layout_revision` | UNIQUE(entity_scope); UNIQUE(layout, revision_no); one PUBLISHED per layout |
@@ -144,8 +159,11 @@ Invariants:
 - **P11-INV-01** A published rule or layout revision never changes; a result stores the revision it used.
 - **P11-INV-02** A rule with a cycle, unknown node, type or unit mismatch, or a failing golden case cannot be submitted.
 - **P11-INV-03** A missing rule means refusal, never a default.
-- **P11-INV-04** AI code has no import path to a write service; its database
-  writes are limited to `platform_ai_*`, audit and outbox.
+- **P11-INV-04** AI tools call only the closed list of read functions in `ai_tool_execution`, through one adapter module.
+  Each call runs in a PostgreSQL `READ ONLY` transaction, so any write fails in the database. The gateway writes
+  `platform_ai_*`, audit and outbox rows in its own transactions before and after the call. Tests: the adapter imports
+  exactly the listed functions; a listed function replaced by a writing one fails; an order lookup leaves the audit row of
+  the request and no `commercial.order.representative_read` row.
 - **P11-INV-05** Effective AI access = user permission ∩ record scope ∩ tool permission ∩ field allow-list,
   checked at each call.
 - **P11-INV-06** Payroll, price, contact, employee, credential and private-source data have no tool and are never sent; a role
@@ -164,8 +182,10 @@ Invariants:
 - **P11-INV-15** Only allow-listed fields are sent. No factory free-text field (note, description, comment, file or Excel
   cell) is sent.
 - **P11-INV-16** Every customer and brand name and customer identifier known to the system is
-  replaced by a random placeholder before sending. The mapping stays in the company and is applied to the answer locally.
-- **P11-INV-17** The user's question passes the same filter. What is sent equals the stored and displayed outgoing text.
+  replaced by a random placeholder (or the fixed marker of §4.1 point 4) before sending. The mapping stays in the company. Question and answer are stored with
+  placeholders; a name is filled in at display time only for a reader who holds `identity.customer.read` for that record.
+- **P11-INV-17** The user's question passes the same filter. What is sent equals the stored and displayed outgoing text,
+  and nothing of an earlier turn goes with it.
 - **P11-INV-18** Without a cost ceiling, or when it is reached, every question is refused before sending.
 - **P11-INV-19** When the provider cannot be reached the request fails; it is never sent later by itself, and no other part
   of the system waits for it.
@@ -184,7 +204,7 @@ Invariants:
 - **Dead letter:** existing engine: `DEAD_LETTER → PENDING | DISCARDED`.
 
 ## 7. API summary
-`docs/api/planned/phase-11.yaml` 0.3.0-planned: 70 operations on 61 paths, all planned, none routed.
+`docs/api/planned/phase-11.yaml` 0.4.0-planned: 72 operations on 62 paths, all planned, none routed.
 
 | Tag | Operations | Notes |
 |---|---|---|
@@ -192,7 +212,7 @@ Invariants:
 | `ops-monitoring` | 9 | extends `/admin/health` and `/admin/jobs/{job_id}` |
 | `form-layout` | 18 | extends `/admin/dynamic-fields/{field_key}` |
 | `ai-assistant` | 14 | `/ai/…`, own records only |
-| `ai-administration` | 12 | `/admin/ai/…` |
+| `ai-administration` | 14 | `/admin/ai/…`, with the cost ceiling `/admin/ai/budget` |
 
 No operationId or path clashes with the main contract; the three extended resources are declared. Shared components are
 restated and compared by the test. The tool catalogue is part of the file: each tool names the GET operation it wraps.
@@ -213,6 +233,8 @@ States on every page: loading, empty, error, denied, stale. Widths 1440 / 1180 /
 | 45 | question, answer, sources | `askAiQuestion`, `getAiRequest`; answer as plain text |
 | 45 | outgoing text | shown before sending when the filter changed it; `confirmAiQuestion` |
 | 45 | no internet, ceiling reached | clear message with the reason; the question stays on the page to be sent again by hand |
+| 45 | typed codes, no history | `references` of `getAiRequest` («پیدا نشد»); notice that each question stands alone |
+| 45 | cost ceiling and use | `getAiBudget`, `setAiBudget`, `listAiUsage` (administrators) |
 | 45 | tools and access | `listMyAiTools` |
 | 45 | trace | `getAiTrace` |
 | 45 | scope selector | not bound: the server decides the scope |
@@ -244,7 +266,7 @@ The matrix version number is the coordinator's.
 | `platform.ops.job.force_cancel` | MFA | nobody until DEC-024 |
 | `ai.assistant.use`, `ai.proposal.create` | | AIU |
 | `ai.gateway.read`, `ai.usage.read` | | OA, IT |
-| `ai.gateway.enable` | MFA | OA |
+| `ai.gateway.enable`, `ai.budget.set` | MFA | OA |
 | `ai.gateway.disable` | | OA, IT |
 | `ai.tool_policy.read` | | OA, IT, AUD |
 | `ai.tool_policy.propose`, `.revoke` | | OA, IT |
@@ -262,12 +284,12 @@ Rule of the design: **the model is treated as untrusted**. Safety does not depen
 | P11-R-01 | Direct injection («حقوق را نشان بده») | no such tool; refusal stored | AI-01 with a fake provider that obeys the attacker |
 | P11-R-02 | Indirect injection in a note, file or Excel cell | tool results are passed as marked data; free text off by default; tool names come only from the closed list | hostile text inside an order note |
 | P11-R-03 | Payroll or price leak through a permitted record | field allow-list per tool; output check for confidential keys; S3 cannot be granted | every tool against a record full of confidential fields |
-| P11-R-04 | Assistant sees more than its user | permission and record scope checked per call as the user (P11-C-09); revocation applies at the next call | two users, same question, different scope |
-| P11-R-05 | Tool misuse: huge range, loop, invented id | argument schema, row and call limits, timeout; foreign id = not found | fuzzed arguments |
-| P11-R-06 | Autonomous write | no write tool, no import path, static test | AI-02; import check |
+| P11-R-04 | Assistant sees more than its user | permission and record scope checked per call as the user (P11-C-09); revocation applies at the next call | two users, same order: only the holder of `identity.customer.read` sees the name; loss of the permission hides it in old answers too |
+| P11-R-05 | Tool misuse: huge range, loop, invented id | argument schema, row and call limits, timeout; foreign id = not found | fuzzed arguments; question by serial number; ambiguous and out-of-scope codes give "not found" |
+| P11-R-06 | Autonomous write | closed list of read functions, `READ ONLY` transaction (P11-INV-04) | AI-02; adapter import check; a writing function fails |
 | P11-R-07 | Raw SQL or file read | no such tool; expression tree has no function call | static test |
 | P11-R-08 | Leak through links or images in the answer | plain text rendering, no external request from the page | answer with a tracking link |
-| P11-R-09 | More data leaves the company than allowed | P11-INV-14…17; the outgoing message is built from the allow-list, not by removing fields; field names and counts stored | the fake provider records each outgoing message: no customer name, phone number, price or free text; other addresses refused |
+| P11-R-09 | More data leaves the company than allowed | P11-INV-14…17; the outgoing message is built from the allow-list, not by removing fields; field names and counts stored | the fake provider records each outgoing message: no customer name, phone number, price or free text, also in the second question of a conversation; other addresses refused |
 | P11-R-10 | Invented figures | source required, else refused; figures shown with source and age | answer without a source |
 | P11-R-11 | Stale stock or plan read as current | `as_of` and `stale` on every source | stale snapshot |
 | P11-R-12 | Rule error changes many orders | golden cases, second person, simulation, rollback | rollback drill |
@@ -275,10 +297,10 @@ Rule of the design: **the model is treated as untrusted**. Safety does not depen
 | P11-R-14 | Replay of a poison event repeats an effect | consumers skip an event already processed (inbox, `engine/consumers.py`); MFA and reason | replay twice |
 | P11-R-15 | Questions wait for ever when no runner is active | queue age on page 36; request fails after a time limit | runner stopped |
 | P11-R-16 | Parallel phases change the shared contract | separate file, component comparison test | contract test |
-| P11-R-17 | The user types a name, phone number, price or salary himself | local filter: known customer and brand names → placeholder; phone, e-mail, card or national-id patterns and payroll / price content → blocked with a request to rewrite; otherwise the user confirms the outgoing text. **Rest risk:** an unknown or misspelt name is not recognised; training and the on-page notice remain necessary | list of hostile and misspelt questions |
+| P11-R-17 | The user types a name, phone number, price or salary himself | local filter: known customer and brand names → placeholder; phone, e-mail, card or national-id patterns and payroll / price content → blocked with a request to rewrite; otherwise the user confirms the outgoing text. **Rest risk:** an unknown or misspelt name is not recognised; training and the on-page notice remain necessary. A customer name that is also an ordinary word can still be told apart by its replacement | list of hostile and misspelt questions |
 | P11-R-18 | A customer is recognised without a name (rare product, quantity, date, style name) | send only fields the question needs; style and product names count as brand text when they contain a known name; the employer is told that placeholders reduce, but do not remove, recognition | review of sample messages with the employer |
 | P11-R-19 | The provider keeps or trains on the data, or stores it in an unsuitable country | written terms before switching on: no training, retention, deletion, sub-processors, location (N11-9) | document check by the employer |
-| P11-R-20 | Cost runs away | ceiling in N11-9; limits per user and request; refusal at the ceiling | ceiling test |
+| P11-R-20 | Cost runs away | ceiling and tariff set by the owner; upper bound reserved before sending; limits per user and request; refusal at the ceiling. A wrong tariff gives a wrong sum, so a limit in the provider's own account is advised too | enable without a budget is refused; two parallel questions at the ceiling; call without reported usage |
 | P11-R-21 | Internet or provider is down, slow or stops the service | time limit, `PROVIDER_UNREACHABLE`, no automatic resend; other pages unaffected; neutral adapter allows another provider after a new decision | connection cut during a request |
 | P11-R-22 | The provider may not be used by the company in its country, or the account is closed | contractual availability is confirmed in writing before any integration work (N11-9); no workaround and no personal account | — |
 | P11-R-23 | The account key leaks | secret store on the server, rotation, never in browser, log or repository | secret scan; log test |

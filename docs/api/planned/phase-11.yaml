@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan PHASE_11 planned API (preparatory draft)
-  version: 0.3.0-planned
+  version: 0.4.0-planned
   description: PREPARATORY DRAFT. PHASE_11 is not formally started (depends on PHASE_06, in progress, and PHASE_07,
     not started). Nothing is routed; no step status, PASS or Gate is claimed.
   license:
@@ -2285,10 +2285,11 @@ paths:
       - N11-9
       x-aleekhan-decided-by:
       - DEC-023
-      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
         Answers 409 RULE_NOT_APPROVED until N11-6, N11-9 is decided. Own records only; another user record is 404.
-        The question passes the local outbound filter first; if the filter changed the text or is unsure, the request
-        waits in NEEDS_CONFIRMATION and nothing is sent.
+        Typed order, serial and material codes are resolved locally first. The question then passes the local outbound
+        filter; if the filter changed the text or is unsure, the request waits in NEEDS_CONFIRMATION and nothing
+        is sent. Each question is sent alone: no earlier question or answer goes with it.'
       x-aleekhan-writes:
       - platform_ai_request
       - platform_ai_pseudonym
@@ -2762,7 +2763,7 @@ paths:
       - DEC-023
       description: Requires permission `ai.gateway.enable` (PROPOSED, N11-1; deny by default, no role holds it).
         Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-9 is decided. Refused while no cost ceiling is
-        set. Provider address and secret come from server configuration, never from this API.
+        set (setAiBudget). Provider address and secret come from server configuration, never from this API.
       x-aleekhan-writes:
       - platform_ai_gateway
       parameters:
@@ -3189,6 +3190,96 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /admin/ai/budget:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    get:
+      tags:
+      - ai-administration
+      operationId: getAiBudget
+      summary: Cost ceiling, provider tariff and use in the current period
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.usage.read
+      description: Requires permission `ai.usage.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiBudget'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    patch:
+      tags:
+      - ai-administration
+      operationId: setAiBudget
+      summary: Set the cost ceiling and the provider tariff
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.budget.set
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N11-9
+      description: Requires permission `ai.budget.set` (PROPOSED, N11-1; deny by default, no role holds it). Fresh
+        MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-9 is decided. Owner only, with a reason; old and new
+        values are audited and earlier versions are kept.
+      x-aleekhan-writes:
+      - platform_ai_budget
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiBudgetUpdateRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiBudget'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /admin/ai/usage:
     x-aleekhan-status: planned
     x-aleekhan-step: '11.4'
@@ -3196,7 +3287,7 @@ paths:
       tags:
       - ai-administration
       operationId: listAiUsage
-      summary: Daily counts
+      summary: Daily counts, tokens and cost
       x-aleekhan-status: planned
       x-aleekhan-permission: ai.usage.read
       description: Requires permission `ai.usage.read` (PROPOSED, N11-1; deny by default, no role holds it).
@@ -4937,6 +5028,32 @@ components:
           $ref: '#/components/schemas/UtcTimestamp'
         stale:
           type: boolean
+    AiLocalReference:
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - typed
+      - outcome
+      properties:
+        kind:
+          type: string
+          enum:
+          - ORDER
+          - SERIAL
+          - MATERIAL
+        typed:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The code as the user typed it.
+        outcome:
+          type: string
+          enum:
+          - RESOLVED
+          - NOT_FOUND
+      description: Result of the local lookup before sending. NOT_FOUND is the same answer for a missing, ambiguous,
+        out-of-scope or not permitted record.
     AiRequest:
       type: object
       additionalProperties: false
@@ -4945,6 +5062,7 @@ components:
       - conversation_id
       - question
       - outbound_question
+      - references
       - state
       - answer_text
       - sources
@@ -4972,6 +5090,11 @@ components:
           - 'null'
           maxLength: 4000
           description: 'The exact question text after the local filter: what is or would be sent to the provider.'
+        references:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/AiLocalReference'
         state:
           $ref: '#/components/schemas/AiRequestState'
         answer_text:
@@ -4979,7 +5102,9 @@ components:
           - string
           - 'null'
           maxLength: 20000
-          description: Plain text; the client never renders HTML, links or images from it.
+          description: Stored with placeholders. A placeholder becomes a name only at display time and only when
+            the reader holds identity.customer.read for that record; otherwise the placeholder is shown. Plain text;
+            the client never renders HTML, links or images from it.
         sources:
           type: array
           maxItems: 50
@@ -5250,6 +5375,138 @@ components:
           type: integer
           minimum: 1
       description: Never contains an endpoint address or a secret.
+    AiBudget:
+      type: object
+      additionalProperties: false
+      required:
+      - period
+      - ceiling_amount
+      - currency
+      - input_price
+      - output_price
+      - tariff_unit_tokens
+      - period_started_at
+      - spent_amount
+      - reserved_amount
+      - state
+      - set_by
+      - set_at
+      - row_version
+      properties:
+        period:
+          oneOf:
+          - type: string
+            enum:
+            - DAY
+            - MONTH
+            description: Chosen by the owner; the calendar of MONTH is part of N11-9.
+          - type: 'null'
+        ceiling_amount:
+          oneOf:
+          - type: string
+            maxLength: 32
+            pattern: ^[0-9]{1,18}(\.[0-9]{1,6})?$
+          - type: 'null'
+        currency:
+          oneOf:
+          - type: string
+            pattern: ^[A-Z]{3}$
+          - type: 'null'
+        input_price:
+          oneOf:
+          - type: string
+            maxLength: 32
+            pattern: ^[0-9]{1,18}(\.[0-9]{1,6})?$
+          - type: 'null'
+        output_price:
+          oneOf:
+          - type: string
+            maxLength: 32
+            pattern: ^[0-9]{1,18}(\.[0-9]{1,6})?$
+          - type: 'null'
+        tariff_unit_tokens:
+          oneOf:
+          - type: integer
+            minimum: 1
+            description: Number of tokens the two prices refer to, as in the price list of the provider.
+          - type: 'null'
+        period_started_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        spent_amount:
+          oneOf:
+          - type: string
+            maxLength: 32
+            pattern: ^[0-9]{1,18}(\.[0-9]{1,6})?$
+          - type: 'null'
+        reserved_amount:
+          oneOf:
+          - type: string
+            maxLength: 32
+            pattern: ^[0-9]{1,18}(\.[0-9]{1,6})?$
+          - type: 'null'
+        state:
+          type: string
+          enum:
+          - NOT_SET
+          - WITHIN
+          - REACHED
+        set_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        set_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        row_version:
+          type: integer
+          minimum: 1
+      description: Installed empty (NOT_SET); no value is proposed. Prices are the tariff of the AI provider, never
+        a factory price.
+    AiBudgetUpdateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - period
+      - ceiling_amount
+      - currency
+      - input_price
+      - output_price
+      - tariff_unit_tokens
+      - reason
+      properties:
+        period:
+          type: string
+          enum:
+          - DAY
+          - MONTH
+          description: Chosen by the owner; the calendar of MONTH is part of N11-9.
+        ceiling_amount:
+          type: string
+          maxLength: 32
+          pattern: ^[0-9]{1,18}(\.[0-9]{1,6})?$
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        input_price:
+          type: string
+          maxLength: 32
+          pattern: ^[0-9]{1,18}(\.[0-9]{1,6})?$
+        output_price:
+          type: string
+          maxLength: 32
+          pattern: ^[0-9]{1,18}(\.[0-9]{1,6})?$
+        tariff_unit_tokens:
+          type: integer
+          minimum: 1
+          description: Number of tokens the two prices refer to, as in the price list of the provider.
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
     AiEnableRequest:
       type: object
       additionalProperties: false
@@ -5360,6 +5617,11 @@ components:
       - request_count
       - refused_count
       - failed_count
+      - input_tokens
+      - output_tokens
+      - unreported_count
+      - spent_amount
+      - currency
       properties:
         day:
           type: string
@@ -5377,6 +5639,24 @@ components:
         failed_count:
           type: integer
           minimum: 0
+        input_tokens:
+          type: integer
+          minimum: 0
+        output_tokens:
+          type: integer
+          minimum: 0
+        unreported_count:
+          type: integer
+          minimum: 0
+          description: Calls for which the provider reported no usage; they are charged at their reserved upper
+            bound.
+        spent_amount:
+          type: string
+          maxLength: 32
+          pattern: ^[0-9]{1,18}(\.[0-9]{1,6})?$
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
     AiUsagePage:
       type: object
       additionalProperties: false
@@ -5722,6 +6002,8 @@ x-aleekhan-conventions:
     - N11-7
     enableAiGateway:
     - N11-9
+    setAiBudget:
+    - N11-9
   sub_collections:
   - action-proposals
   - golden-cases
@@ -5746,15 +6028,23 @@ x-aleekhan-conventions:
   provider_decision:
     decision_id: DEC-023
     answer: (b) external cloud service, provider kind only
+    card_fa:
+      question: دستیار هوشمند سیستم با کدام مدل کار کند؟ (DEC-023)
+      chosen: سرویس ابری بیرونی
+      consequence: پاسخ‌ها قوی‌ترند، ولی بخشی از داده کارخانه به بیرون از شرکت فرستاده می‌شود.
     answered_at: '2026-12-22T16:46:00Z'
     still_open:
     - N11-6
     - N11-9
-    note: Recorded in the decision log by the PHASE_06 thread. The main contract accepts x-aleekhan-decided-by only
-      for APPROVED decisions, so the log entry must exist before the merge in 11.4.
+    note: The decision log entry follows at integration. The main contract accepts x-aleekhan-decided-by only for
+      APPROVED decisions, so the log entry must exist before the merge in 11.4.
   outbound_data_decision:
     proposal_id: N11-5
     answer: (1) orders, serials, plan and stock without customer names; price, payroll and contact data never
+    card_fa:
+      question: چه داده‌ای اجازه دارد به سرویس ابری دستیار فرستاده شود؟
+      chosen: سفارش و برنامه، بی‌نام
+      consequence: سفارش، سریال، برنامه و موجودی بدون نام مشتری؛ قیمت، حقوق و تماس هرگز.
     answered_at: '2026-12-22T16:47:00Z'
     reading: 'Narrow: a category the card did not name is not approved.'
   ai_outbound_allow_list:
@@ -5871,13 +6161,94 @@ x-aleekhan-conventions:
       provider, no call from the browser.
     fields: Allow-list per tool (ai_outbound_allow_list); everything else is withheld.
     customer_identity: Customer and brand names, customer order numbers and other customer identifiers become random
-      per-conversation placeholders before sending; the mapping stays local.
+      placeholders, new for each question, before sending; the mapping stays local.
+    name_display: Question and answer are stored with placeholders. At display time a placeholder becomes a name
+      only if the reader holds identity.customer.read for that record at that moment; otherwise the placeholder
+      is shown.
+    typed_name_without_permission: If the asking user does not hold identity.customer.read, every word the filter
+      does not recognise is replaced by one fixed marker, with the same message, whether or not such a customer
+      exists. No placeholder is issued for it.
+    history: Each question is sent alone. No earlier question, answer, tool result or conversation title is sent.
     free_text: No factory free-text field is sent.
     user_question: Filtered locally; blocked when it contains contact, payroll or price data; confirmed by the user
       when the filter changed it or is unsure.
     offline: The request fails with PROVIDER_UNREACHABLE; nothing is queued for later.
-    budget: 'No ceiling set or ceiling reached: refused.'
+    budget: 'No ceiling set or ceiling reached: refused before sending (ai_budget_rule).'
     open: Nothing is sent until N11-6 and N11-9 are decided.
+  ai_budget_rule:
+    set_by: 'setAiBudget: owner only, MFA step-up, reason, audited with old and new values.'
+    measured_by: 'Token usage reported by the provider for each call, multiplied by the tariff the owner entered.
+      No usage reported: the reserved upper bound is charged.'
+    before_sending: 'The upper bound of the call is reserved in one transaction with a row lock. Spent + reserved
+      + this call above the ceiling: refused with BUDGET_REACHED, nothing is sent.'
+    at_the_ceiling: Every question is refused until the next period or a new budget by the owner. It does not only
+      warn.
+    values: None proposed; the owner enters them (N11-9).
+  ai_local_resolution:
+    when: Before anything is sent, and again for a code the model passes to a tool.
+    resolvers:
+      ORDER:
+        source_operation: listCustomerOrders
+        match_field: order_no
+        returns: order_id
+        required_permission: commercial.order.read
+        effect: READ
+        sent_as: the order number (allow-listed)
+      SERIAL:
+        source_operation: listSerials
+        match_field: serial_number
+        returns: serial_id
+        required_permission: identity.serial.read
+        effect: READ
+        sent_as: the serial number (allow-listed)
+      MATERIAL:
+        source_operation: listMaterials
+        match_field: code
+        returns: material_id
+        required_permission: material.master.read
+        effect: READ
+        sent_as: material_id only; the typed code is replaced
+    match: Exact equality on match_field only. The list operations also match prefixes, the customer order number
+      and the material name; such a hit does not count.
+    access: 'Runs as the asking user: permission and record scope are checked at every lookup.'
+    not_found: Missing, ambiguous, out of scope and not permitted give the same NOT_FOUND. Nothing is guessed; the
+      request waits in NEEDS_CONFIRMATION.
+    tool_ids: A tool accepts only an id resolved or returned within the same request.
+    output: Rows of the list operations are never sent; only the id is used.
+  ai_tool_execution:
+    read_functions:
+      order_lookup:
+        exists: commercial.orders.get_order
+        needed: a variant without the representative name
+      serial_lookup:
+        exists: null
+        needed: read function in product_identity (logic is in SerialView)
+      serial_tracking:
+        exists: null
+        needed: read function in product_identity (logic is in SerialTrackingView)
+      commitment_status:
+        exists: null
+        needed: read function in planning (logic is in CommitmentsView)
+      planning_overview:
+        exists: planning.read_models.control_tower
+        needed: null
+      stock_availability:
+        exists: warehouse.snapshots.stock_availability
+        needed: null
+      resolve_order:
+        exists: null
+        needed: exact lookup by order_no in commercial
+      resolve_serial:
+        exists: null
+        needed: exact lookup by serial_number in product_identity
+      resolve_material:
+        exists: null
+        needed: exact lookup by code in material
+    rule: The gateway calls only these functions, through one adapter module. Each call runs in a PostgreSQL READ
+      ONLY transaction, so a write of any table fails in the database. The gateway writes platform_ai_* and audit
+      rows in its own transaction before and after the call, also when the call fails.
+    order_lookup: Uses a read without the representative name, so no commercial.order.representative_read audit
+      row arises.
   ai_tool_catalogue:
   - tool_key: order_lookup
     domain: ORDERS
