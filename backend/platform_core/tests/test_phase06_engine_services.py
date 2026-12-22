@@ -147,8 +147,12 @@ def released_lot(p: People, q: str = "10", loc: WarehouseLocation | None = None,
 
 
 # ---------------------------------------------------------------------------------------------- the switch
-def test_every_gated_operation_answers_rule_not_approved_and_writes_nothing(p: People) -> None:
-    """One switch (engine/rules registry, empty in production): 409 RULE_NOT_APPROVED naming the decision."""
+def test_every_gated_operation_answers_rule_not_approved_and_writes_nothing(
+    p: People, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One switch (engine/rules registry): with every gate closed, 409 RULE_NOT_APPROVED naming the decision.
+    06.4: the production registry opens DEC-015 (PROVISIONAL, DEC-068 default), so the test closes it."""
+    w.open_rules(monkeypatch)
     lt, loc, entry = f6.received_lot("5", by=p.who.user)
     x = uuid.uuid4()
     before = counts()
@@ -479,10 +483,10 @@ def test_opening_balance_from_an_approved_opening_count_once(
         ),
         R6.OPENING_BALANCE_EXISTS,
     )
-    # DEC-095 open = its recommended option (a) PHYSICAL_COUNT; option (b) SNAPSHOT_UNLOTTED is not built
+    # DEC-095 (c) APPROVED: SNAPSHOT_UNLOTTED is built and names its snapshot and location
     refused(
         lambda: postings.post_opening_balance(p.whm2.caller, method="SNAPSHOT_UNLOTTED", reason="ساختگی"),
-        R6.STATE_NOT_ALLOWED,
+        R6.REQUIRED,
     )
     w.open_rules(monkeypatch, *(d for d in w.ALL_GATES if d != "DEC-095"))
     for method in ("PHYSICAL_COUNT", "SNAPSHOT_UNLOTTED"):
@@ -1147,7 +1151,9 @@ def test_r1_every_packet_blocked_operation_is_refused_by_its_own_decision_writin
     graded_sep, _line = _graded_demand(lt.material)
     grade_before = lt.grade_text
     before = counts()
-    # 1) the registry is empty (production): every call answers 409 RULE_NOT_APPROVED, nothing written
+    # 1) an empty registry (06.4 production opens DEC-015 and DEC-095): every call answers 409
+    # RULE_NOT_APPROVED, nothing written
+    w.open_rules(monkeypatch)
     for name, fn, _own in _packet_calls(p, lt, graded_sep):
         exc = refused(fn, code="RULE_NOT_APPROVED")
         assert exc.decision_id in gates.OPERATION_GATES[name.split(" ")[0]], name
@@ -1202,12 +1208,27 @@ def test_r1_packet_and_contract_pending_p0_decisions_are_all_gated() -> None:
     p0 = {"DEC-095", "DEC-096", "DEC-097", "DEC-098", "DEC-101", "DEC-106"}
     from . import openapi_contract as oc
 
-    pending = oc.spec()["x-aleekhan-conventions"]["planned_phase06"]["pending_new_decisions"]
-    for op, ns in pending.items():
-        for n in ns:
-            dec = f"DEC-{93 + int(n.split('-')[1]):03d}"
-            if dec in p0:
-                assert dec in gates.OPERATION_GATES[op], (op, dec)
+    # 06.4: the contract names the gates per operation (blocked = closed, provisional = DEC-015)
+    impl = oc.spec()["x-aleekhan-conventions"]["implemented_phase06"]
+    named: dict[str, set[str]] = {}
+    for key in ("blocked_by_decisions", "provisional_operations"):
+        for op, decs in impl[key].items():
+            named.setdefault(op, set()).update(decs)
+    # DEC-095 is APPROVED option (c) (06.4): the contract names it by x-aleekhan-decided-by
+    decided = {
+        o["operationId"]: set(o.get("x-aleekhan-decided-by", []))
+        for item in oc.spec()["paths"].values()
+        for o in item.values()
+        if isinstance(o, dict) and "operationId" in o
+    }
+    assert decided["postOpeningBalance"] == {"DEC-094", "DEC-095"}
+    for decision, ops in packet.items():
+        for op in ops:
+            if op not in impl["planned_operations"]:
+                assert decision in named.get(op, set()) | decided[op], (decision, op)
+    for op, decs in named.items():
+        assert decs <= set(gates.OPERATION_GATES[op]), op
+        assert decs & p0 <= set(gates.OPERATION_GATES[op]), op
 
 
 # REV-0632: a replay compares the full canonical request; any other field under the same key -> 422.
@@ -1242,6 +1263,11 @@ def test_r1_receipt_replay_with_any_other_field_is_a_payload_mismatch(p: People,
         ({}, {"received_at": T0 + dt.timedelta(seconds=1)}),
         ({}, {"external_ref": "SYN-REF-2"}),
         ({}, {"note": "ورود دیگر ساختگی"}),
+        # REV-0637: owner, customer, supply order and supply order line are part of the canonical request too
+        # (synthetic ids: the replay guard answers before any reference is resolved)
+        ({"owner_kind": "CUSTOMER_SUPPLIED", "owner_customer_id": uuid.uuid4()}, {}),
+        ({"supply_order_line_id": uuid.uuid4()}, {}),
+        ({}, {"supply_order_id": uuid.uuid4()}),
     ]
     for line_change, head_change in changes:
         refused(
@@ -1351,3 +1377,314 @@ def test_r1_move_return_reversal_issue_replays_compare_every_field(p: People, ga
         )
     assert counts() == before
     assert lt_r.pk  # the reversed lot keeps its history (nothing else written)
+
+
+# ---------------------------------------------------------------------------------------------- DEC-095 (c)
+# APPROVED option (c) by the employer (2026-12-22 13:33 UTC): unlotted opening from the accounted Rahkaran
+# totals now, physical counts of material groups in waves (every figure below is SYNTHETIC).
+def _unlotted_world(p: People) -> dict[str, Any]:
+    m1, _u = w.stock_material()  # two store lines, both OK -> 4 + 6 = 10
+    m2, _u = w.stock_material()  # one MISMATCH line -> excluded as a whole
+    m3, _u = w.stock_material()  # a line in another unit -> excluded (never converted)
+    m4, _u = w.stock_material()  # already has stock entries -> excluded (no double count)
+    m5, _u = w.stock_material()  # zero total -> excluded
+    other = w.stock_material()[1]
+    receive(p, m4, "2", w.bin_())
+    snap = w.accounted_snapshot(
+        [
+            w.SnapLine(m1, "4", opening="4"),
+            w.SnapLine(m1, "6", opening="1", inbound="7", outbound="2"),
+            w.SnapLine(m2, "9", opening="1"),
+            w.SnapLine(m3, "3", opening="3", uom=other.code),
+            w.SnapLine(m4, "5", opening="5"),
+            w.SnapLine(m5, "0"),
+            w.SnapLine(None, "8", opening="8"),
+        ],
+        uploader=p.dio,
+        accountant=p.whm,
+    )
+    return {"m1": m1, "m2": m2, "m3": m3, "m4": m4, "m5": m5, "snap": snap, "root": w.warehouse_root()}
+
+
+def _unlotted(p: People, x: dict[str, Any], *, by: Any = None, key: uuid.UUID | None = None) -> Any:
+    return postings.post_opening_balance(
+        (by or p.whm2).caller,
+        method="SNAPSHOT_UNLOTTED",
+        reason="افتتاحیه ساختگی از مانده راهکاران",
+        source_snapshot_id=x["snap"].pk,
+        location_id=x["root"].pk,
+        idempotency_key=key,
+    )
+
+
+def test_dec095c_unlotted_opening_from_the_accounted_snapshot_once(p: People, gates_open: None) -> None:
+    x = _unlotted_world(p)
+    snap, root = x["snap"], x["root"]
+    base: dict[str, Any] = {"method": "SNAPSHOT_UNLOTTED", "reason": "افتتاحیه ساختگی از مانده راهکاران"}
+    refused(lambda: postings.post_opening_balance(p.whm2.caller, **base, location_id=root.pk), R6.REQUIRED)
+    refused(
+        lambda: postings.post_opening_balance(p.whm2.caller, **base, source_snapshot_id=snap.pk),
+        R6.REQUIRED,
+    )
+    refused(
+        lambda: postings.post_opening_balance(
+            p.whm2.caller,
+            **base,
+            source_snapshot_id=snap.pk,
+            location_id=root.pk,
+            cycle_count_id=uuid.uuid4(),
+        ),
+        R6.INVALID,
+    )
+    # maker != checker: the snapshot's accountant does not post the opening from it
+    refused(lambda: _unlotted(p, x, by=p.whm), R6.APPROVER_IS_MAKER)
+    # no place inside the warehouse: a BIN is refused, a WAREHOUSE-level location is required
+    refused(
+        lambda: postings.post_opening_balance(
+            p.whm2.caller, **base, source_snapshot_id=snap.pk, location_id=w.bin_().pk
+        ),
+        R6.INVALID,
+    )
+    staged = w.accounted_snapshot([w.SnapLine(x["m1"], "1", opening="1")], uploader=p.dio, accountant=p.whm,
+                                  account=False)  # fmt: skip
+    refused(
+        lambda: postings.post_opening_balance(
+            p.whm2.caller, **base, source_snapshot_id=staged.pk, location_id=root.pk
+        ),
+        R6.STATE_NOT_ALLOWED,
+    )
+    k = uuid.uuid4()
+    res = _unlotted(p, x, key=k)
+    assert [lt.material_id for lt in res.lots] == [x["m1"].pk]
+    (lt,) = res.lots
+    assert (lt.lot_kind, lt.lot_no, lt.quality_status, lt.grade_text) == (
+        "UNLOTTED",
+        "UNLOTTED",
+        "QUARANTINE",
+        None,
+    )
+    assert QualityHold.objects.filter(lot=lt, kind="INCOMING_QUARANTINE", status="ACTIVE").exists()
+    (e,) = res.entries
+    assert (e.kind, e.qty, e.to_location_id, e.source_snapshot_id, e.cycle_count_id) == (
+        "OPENING", D(10), root.pk, snap.pk, None,
+    )  # fmt: skip
+    assert bal(lt, root) == (D(10), D(0))
+    emitted("warehouse.stock_transaction.opening_posted", id=str(res.transaction_id), kind="OPENING")
+    audit = AuditEvent.objects.get(action="warehouse.stock_transaction.unlotted_opening")
+    after = audit.after
+    assert after is not None
+    assert after["excluded_by_cause"] == {
+        "BALANCE_NOT_OK": 1, "UNIT_DIFFERS": 1, "HAS_STOCK_ENTRIES": 1, "ZERO_TOTAL": 1,
+    }  # fmt: skip
+    assert set(after["excluded_material_ids"]) == {str(x[n].pk) for n in ("m2", "m3", "m4", "m5")}
+    # idempotent replay; another payload under the same key -> 422, nothing written
+    before = counts()
+    again = _unlotted(p, x, key=k)
+    assert again.replayed and again.transaction_id == res.transaction_id and counts() == before
+    refused(
+        lambda: postings.post_opening_balance(
+            p.whm2.caller, method="SNAPSHOT_UNLOTTED", reason="دلیل دیگر ساختگی", source_snapshot_id=snap.pk,
+            location_id=root.pk, idempotency_key=k,
+        ),
+        R6.IDEMPOTENCY_PAYLOAD_MISMATCH,
+    )  # fmt: skip
+    # once for the system
+    refused(lambda: _unlotted(p, x), R6.OPENING_BALANCE_EXISTS)
+    assert counts() == before
+    # the unlotted lot is never counted itself and carries no grade
+    c = postings.start_count(p.who.caller, kind="OPENING", scope_material_ids=[x["m1"].pk])
+    refused(
+        lambda: postings.record_count_line(
+            p.who.caller, c.pk, material_id=x["m1"].pk, location_id=root.pk, counted_qty="10",
+            uom=x["m1"].base_uom_id, lot_id=lt.pk,
+        ),
+        R6.INVALID,
+    )  # fmt: skip
+    lt.refresh_from_db()
+    refused(
+        lambda: holds.set_lot_grade(p.qa.caller, lt.pk, grade_text="SYN-G", expected_version=lt.row_version),
+        R6.STATE_NOT_ALLOWED,
+    )
+
+
+def test_dec095c_unlotted_lot_never_serves_a_graded_line(p: People, gates_open: None) -> None:
+    x = _unlotted_world(p)
+    (lt,) = _unlotted(p, x).lots
+    h = QualityHold.objects.get(lot=lt)
+    holds.release_quality_hold(
+        p.qa.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
+    )
+    graded, gline = _graded_demand(x["m1"], "3")
+    separations.reserve_separation(p.who.caller, graded.pk)
+    assert not MaterialReservation.objects.filter(separation_line=gline).exists()
+    refused(
+        lambda: separations.reserve_separation(
+            p.who.caller, graded.pk,
+            picks=[{"separation_line_id": gline.pk, "lot_id": lt.pk, "location_id": x["root"].pk,
+                    "qty": "3"}],
+        ),
+        R6.LOT_GRADE_INELIGIBLE,
+    )  # fmt: skip
+    plain, pline = f6.demand(x["m1"], "3")
+    separations.reserve_separation(p.who.caller, plain.pk)
+    r = MaterialReservation.objects.get(separation_line=pline)
+    assert (r.lot_id, r.qty) == (lt.pk, D(3))
+
+
+def _group_count(p: People, mats: list[MaterialItem], lines: list[tuple[Any, Any, Any, str]]) -> CycleCount:
+    """An APPROVED OPENING count of the material group ``mats`` (no single place); ``lines`` = (material,
+    location, lot or None = register a new lot, counted)."""
+    c = postings.start_count(p.who.caller, kind="OPENING", scope_material_ids=[m.pk for m in mats])
+    for mat, loc, lot, q in lines:
+        lt = lot or postings.register_count_lot(
+            p.who.caller, c.pk, material_id=mat.pk, lot_no=f"SYN-W-{uuid.uuid4().hex[:6]}", lot_kind="ROLL"
+        )
+        postings.record_count_line(
+            p.who2.caller, c.pk, material_id=mat.pk, location_id=loc.pk, counted_qty=q, uom=mat.base_uom_id,
+            lot_id=lt.pk,
+        )  # fmt: skip
+    c.refresh_from_db()
+    c = postings.submit_count(p.who.caller, c.pk, expected_version=c.row_version)
+    c, _res = postings.approve_count(p.whm.caller, c.pk, expected_version=c.row_version)
+    return c
+
+
+def _material_total(mat: MaterialItem) -> Decimal:
+    return sum((b.on_hand_qty for b in LotBalance.objects.filter(lot__material=mat)), D(0))
+
+
+def test_dec095c_group_count_replaces_the_unlotted_opening_never_unlotted_plus_counted(
+    p: People, gates_open: None
+) -> None:
+    x = _unlotted_world(p)
+    m1, root = x["m1"], x["root"]
+    (unl,) = _unlotted(p, x).lots
+    a = w.bin_()
+    _rc, rres = receive(p, m1, "3", a)  # a receipt after the opening (a real lot of the group)
+    (rlot,) = rres.lots
+    assert _material_total(m1) == D(13)
+    # a count of one place (or without the group) is refused while the material holds unlotted stock
+    c_place = postings.start_count(p.who.caller, kind="OPENING", scope_location_id=a.pk)
+    nl = postings.register_count_lot(
+        p.who.caller, c_place.pk, material_id=m1.pk, lot_no="SYN-PL-1", lot_kind="ROLL"
+    )
+    postings.record_count_line(
+        p.who2.caller, c_place.pk, material_id=m1.pk, location_id=a.pk, counted_qty="5", uom=m1.base_uom_id,
+        lot_id=nl.pk,
+    )  # fmt: skip
+    c_place.refresh_from_db()
+    c_place = postings.submit_count(p.who.caller, c_place.pk, expected_version=c_place.row_version)
+    c_place, _r = postings.approve_count(p.whm.caller, c_place.pk, expected_version=c_place.row_version)
+    before = counts()
+    refused(
+        lambda: postings.post_opening_balance(
+            p.whm2.caller, method="PHYSICAL_COUNT", reason="افتتاحیه ساختگی", cycle_count_id=c_place.pk
+        ),
+        R6.STATE_NOT_ALLOWED,
+    )
+    assert counts() == before
+    # the group count: two new rolls (6 at a, 1 at the root) and the received lot found with 2
+    c = _group_count(p, [m1], [(m1, a, None, "6"), (m1, root, None, "1"), (m1, a, rlot, "2")])
+    refused(
+        lambda: postings.post_opening_balance(
+            p.whm.caller, method="PHYSICAL_COUNT", reason="افتتاحیه ساختگی", cycle_count_id=c.pk
+        ),
+        R6.APPROVER_IS_MAKER,
+    )
+    k = uuid.uuid4()
+    res = postings.post_opening_balance(
+        p.whm2.caller,
+        method="PHYSICAL_COUNT",
+        reason="جایگزینی ساختگی",
+        cycle_count_id=c.pk,
+        idempotency_key=k,
+    )
+    kinds = sorted((e.kind, e.qty) for e in res.entries)
+    assert kinds == [
+        ("COUNT_ADJUSTMENT_OUT", D(1)), ("COUNT_ADJUSTMENT_OUT", D(10)), ("OPENING", D(1)), ("OPENING", D(6)),
+    ]  # fmt: skip
+    assert all(e.cycle_count_id == c.pk and e.source_snapshot_id is None for e in res.entries)
+    assert bal(unl, root) == (D(0), D(0)) and bal(rlot, a) == (D(2), D(0))
+    assert _material_total(m1) == D(9)  # = counted (6 + 1 + 2), never 10 unlotted + 9 counted
+    assert MaterialLot.objects.filter(pk=unl.pk, lot_kind="UNLOTTED").exists()  # closed out, never deleted
+    emitted("warehouse.stock_transaction.opening_posted", id=str(res.transaction_id))
+    before = counts()
+    again = postings.post_opening_balance(
+        p.whm2.caller,
+        method="PHYSICAL_COUNT",
+        reason="جایگزینی ساختگی",
+        cycle_count_id=c.pk,
+        idempotency_key=k,
+    )
+    assert again.replayed and counts() == before
+    refused(
+        lambda: postings.post_opening_balance(
+            p.whm2.caller, method="PHYSICAL_COUNT", reason="جایگزینی ساختگی", cycle_count_id=c.pk
+        ),
+        R6.OPENING_BALANCE_EXISTS,
+    )
+    # a later wave of the same group is again the truth: the group ends at the new counted total
+    c2 = _group_count(p, [m1], [(m1, a, None, "4")])
+    postings.post_opening_balance(
+        p.whm2.caller, method="PHYSICAL_COUNT", reason="موج دوم ساختگی", cycle_count_id=c2.pk
+    )
+    assert _material_total(m1) == D(4)
+    assert all(b.on_hand_qty >= 0 for b in LotBalance.objects.filter(lot__material=m1))
+
+
+def test_dec095c_replacement_never_uncovers_reserved_unlotted_stock(p: People, gates_open: None) -> None:
+    x = _unlotted_world(p)
+    m1, root = x["m1"], x["root"]
+    (unl,) = _unlotted(p, x).lots
+    h = QualityHold.objects.get(lot=unl)
+    holds.release_quality_hold(
+        p.qa.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
+    )
+    _sep, line = f6.demand(m1, "4")
+    f6.reserve(line, unl, root, "4")
+    c = _group_count(p, [m1], [(m1, w.bin_(), None, "7")])
+    before = counts()
+    refused(
+        lambda: postings.post_opening_balance(
+            p.whm2.caller, method="PHYSICAL_COUNT", reason="جایگزینی ساختگی", cycle_count_id=c.pk
+        ),
+        R6.RESERVED_STOCK_NOT_FREE,
+    )
+    assert counts() == before and bal(unl, root) == (D(10), D(4))
+
+
+def test_dec095c_db_keeps_the_unlotted_lot_shape_and_the_two_openings_apart(
+    p: People, gates_open: None
+) -> None:
+    """0056 underneath the engine: one UNLOTTED lot per material, no grade on it, an opening from a snapshot
+    only into an UNLOTTED lot, no count gain into it."""
+    from django.db import IntegrityError, transaction
+
+    x = _unlotted_world(p)
+    (unl,) = _unlotted(p, x).lots
+    with pytest.raises(IntegrityError, match="uq_warehouse_material_lot_one_unlotted"), transaction.atomic():
+        f6.lot(x["m1"], p.who.user, quality="QUARANTINE", lot_kind="UNLOTTED", lot_no="UNLOTTED-2")
+    with (
+        pytest.raises(IntegrityError, match="ck_warehouse_material_lot_unlotted_shape"),
+        transaction.atomic(),
+    ):
+        f6.lot(
+            x["m2"], p.who.user, quality="QUARANTINE", lot_kind="UNLOTTED", lot_no="UNLOTTED", grade_text="G"
+        )
+    plain = f6.lot(x["m2"], p.who.user)
+    with (
+        pytest.raises(IntegrityError, match="ck_warehouse_stock_ledger_unlotted_opening"),
+        transaction.atomic(),
+    ):
+        f6.post("OPENING", plain, "1", p.who.user, to_location=x["root"], source_snapshot=x["snap"])
+    with (
+        pytest.raises(IntegrityError, match="ck_warehouse_stock_ledger_unlotted_opening"),
+        transaction.atomic(),
+    ):
+        f6.post("OPENING", unl, "1", p.who.user, to_location=x["root"], source_snapshot=x["snap"])
+    c = _group_count(p, [x["m2"]], [(x["m2"], x["root"], None, "1")])
+    with (
+        pytest.raises(IntegrityError, match="ck_warehouse_stock_ledger_unlotted_no_inflow"),
+        transaction.atomic(),
+    ):
+        f6.post("COUNT_ADJUSTMENT_IN", unl, "1", p.who.user, to_location=x["root"], cycle_count=c)

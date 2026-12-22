@@ -171,6 +171,10 @@ _DB_RULES: Final[tuple[tuple[str, R6], ...]] = (
     ("ck_warehouse_source_snapshot_accounted_not_uploader", R6.APPROVER_IS_MAKER),
     ("ck_warehouse_cycle_count_approver_not_counter", R6.COUNT_APPROVER_IS_COUNTER),
     ("ck_warehouse_stock_ledger_to_location_active", R6.LOCATION_NOT_ACTIVE),
+    # 0056 (DEC-095 (c)): one unlotted lot per material, opened once
+    ("uq_warehouse_material_lot_one_unlotted", R6.OPENING_BALANCE_EXISTS),
+    ("ck_warehouse_stock_ledger_unlotted_opening_once", R6.OPENING_BALANCE_EXISTS),
+    ("ck_warehouse_stock_ledger_unlotted", R6.STATE_NOT_ALLOWED),
 )
 
 

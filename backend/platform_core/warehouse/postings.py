@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Final
@@ -56,10 +56,25 @@ from .models import (
     MaterialReceipt,
     QualityHold,
     QualityHoldKind,
+    SourceSnapshot,
+    SourceSnapshotLine,
+    SourceSnapshotStatus,
     StockLedgerEntry,
     WarehouseLocation,
 )
-from .pure import ZERO, Balance, Book, Entry, ceil6, qty, text6
+from .pure import (
+    ZERO,
+    Balance,
+    Book,
+    Entry,
+    SnapshotTotalLine,
+    UnlottedExclusion,
+    ceil6,
+    qty,
+    replacement_plan,
+    text6,
+    unlotted_totals,
+)
 from .refusals import R6, refuse
 from .w6common import (
     authorize,
@@ -254,8 +269,16 @@ def reversal_doc(entry_id: Any, reason: Any) -> dict[str, Any]:
     return {"entry_id": canon(entry_id), "reason": canon(reason)}
 
 
-def opening_doc(method: Any, cycle_count_id: Any, reason: Any) -> dict[str, Any]:
-    return {"method": canon(method), "cycle_count_id": canon(cycle_count_id), "reason": canon(reason)}
+def opening_doc(
+    method: Any, cycle_count_id: Any, reason: Any, source_snapshot_id: Any = None, location_id: Any = None
+) -> dict[str, Any]:
+    return {
+        "method": canon(method),
+        "cycle_count_id": canon(cycle_count_id),
+        "reason": canon(reason),
+        "source_snapshot_id": canon(source_snapshot_id),
+        "location_id": canon(location_id),
+    }
 
 
 def issue_doc(separation_id: Any, items: Sequence[tuple[Any, Any]], note: Any) -> dict[str, Any]:
@@ -314,6 +337,8 @@ def stored_doc(scope: str, entries: Sequence[StockLedgerEntry]) -> dict[str, Any
     if scope == "reversal":
         return reversal_doc(e0.reverses_entry_id, e0.reason)
     if scope == "opening":
+        if e0.source_snapshot_id is not None:  # DEC-095 (c) SNAPSHOT_UNLOTTED
+            return opening_doc("SNAPSHOT_UNLOTTED", None, e0.reason, e0.source_snapshot_id, e0.to_location_id)
         return opening_doc("PHYSICAL_COUNT", e0.cycle_count_id, e0.reason)
     if scope == "issue":
         return issue_doc(e0.separation_id, [(e.reservation_id, e.qty) for e in entries], e0.reason)
@@ -1076,6 +1101,9 @@ def record_count_line(
         lot = uuid6(lot_id, field="lot_id") if lot_id is not None else None
         if lot is not None and not MaterialLot.objects.filter(pk=lot, material=m).exists():
             refuse(R6.LOT_MATERIAL_MISMATCH, field="lot_id")
+        if lot is not None and MaterialLot.objects.filter(pk=lot, lot_kind=LotKind.UNLOTTED).exists():
+            # DEC-095 (c): the unlotted opening is replaced by counting the rolls, never counted itself
+            refuse(R6.INVALID, field="lot_id", detail="the unlotted lot is not counted; count its rolls")
         existing = CycleCountLine.objects.filter(cycle_count=c, material=m, lot_id=lot, location=loc).first()
         if existing is None:
             ln = CycleCountLine.objects.create(
@@ -1279,6 +1307,10 @@ def cancel_count(
 
 
 # ------------------------------------------------------------------------------------------- opening
+OPENING_KINDS: Final = ("OPENING", "COUNT_ADJUSTMENT_IN", "COUNT_ADJUSTMENT_OUT")
+UNLOTTED_LOT_NO: Final = "UNLOTTED"  # one per material (uq_warehouse_material_lot_one_unlotted, 0056)
+
+
 def post_opening_balance(
     caller: Caller,
     *,
@@ -1286,78 +1318,301 @@ def post_opening_balance(
     reason: Any,
     cycle_count_id: Any = None,
     source_snapshot_id: Any = None,
+    location_id: Any = None,
     idempotency_key: uuid.UUID | None = None,
     request_id: uuid.UUID | None = None,
 ) -> PostingResult:
-    """DEC-095 (a) PHYSICAL_COUNT: the counted quantity of every lot line of an APPROVED OPENING count becomes
-    one OPENING entry, posted by a person other than the count's approver; once per count and only for lots
-    without any earlier entry (``OPENING_BALANCE_EXISTS``). The whole operation is gated by DEC-015 and
-    DEC-095 (06.3 R1, REV-0631); SNAPSHOT_UNLOTTED (option b) is not built."""
+    """DEC-095 option (c) APPROVED (employer 2026-12-22 13:33 UTC): "(b) now, (a) in waves".
+
+    * ``SNAPSHOT_UNLOTTED`` - the closing totals of the ACCOUNTED Rahkaran snapshot become one UNLOTTED lot
+      per material (:func:`_post_unlotted_opening`), once.
+    * ``PHYSICAL_COUNT`` - the counted quantity of an APPROVED OPENING count, posted by a person other than
+      the count's approver, once per count. A count naming its material group (``scope_material_ids``) and no
+      single place replaces the group (:func:`_replace_group`): its unlotted lot is closed out and every lot
+      of the group ends at its counted quantity. Any other opening count posts only lots registered by it
+      (``OPENING_BALANCE_EXISTS`` for a lot with earlier entries) and is refused while a counted material
+      still has unlotted stock (it must be replaced as a group).
+
+    Gated by DEC-015 (PROVISIONAL) and DEC-095 (APPROVED, registry line open); accounting the snapshot stays
+    behind DEC-016."""
     authorize(caller, OPENING_POST)
     gates.require_operation("postOpeningBalance")
-    if method == "SNAPSHOT_UNLOTTED":
-        gates.require_condition("opening_snapshot_unlotted", field="method")
-        refuse(R6.STATE_NOT_ALLOWED, field="method")  # option (b) is not built (DEC-095 (a) recommended)
-    if method != "PHYSICAL_COUNT":
+    if method not in ("PHYSICAL_COUNT", "SNAPSHOT_UNLOTTED"):
         refuse(R6.INVALID, field="method")
-    if source_snapshot_id is not None:
-        refuse(R6.INVALID, field="source_snapshot_id", detail="a physical opening names its count only")
     why = reason6(reason)
     try:
-        with unit_of_work(caller.context(request_id)) as uow:
-            cc_id = uuid6(cycle_count_id, field="cycle_count_id") if cycle_count_id is not None else None
-            guard_replay("opening", idempotency_key, ("OPENING",), opening_doc(method, cc_id, why))
-            if cycle_count_id is None:
-                refuse(R6.REQUIRED, field="cycle_count_id")
-            c = lock(CycleCount, uuid6(cycle_count_id, field="cycle_count_id"))
-            if c.kind != CycleCountKind.OPENING or c.status != CycleCountStatus.APPROVED:
+        if method == "SNAPSHOT_UNLOTTED":
+            gates.require_condition("opening_snapshot_unlotted", field="method")
+            if cycle_count_id is not None:
                 refuse(
-                    R6.STATE_NOT_ALLOWED,
-                    field="cycle_count_id",
-                    detail="an APPROVED OPENING count is required",
+                    R6.INVALID, field="cycle_count_id", detail="a snapshot opening names its snapshot only"
                 )
-            not_same(caller, c.approved_by_id, R6.APPROVER_IS_MAKER, field="cycle_count_id")
-            if StockLedgerEntry.objects.filter(cycle_count=c, kind=LedgerKind.OPENING).exists():
-                refuse(R6.OPENING_BALANCE_EXISTS, field="cycle_count_id")
-            lines = list(CycleCountLine.objects.filter(cycle_count=c, counted_qty__gt=0).order_by("id"))
-            if any(ln.lot_id is None for ln in lines):
-                refuse(R6.INVALID, field="cycle_count_id", detail="every opening line names its lot")
-            lots = {ln.lot_id for ln in lines}
-            if StockLedgerEntry.objects.filter(lot_id__in=lots).exists():
-                refuse(
-                    R6.OPENING_BALANCE_EXISTS,
-                    field="cycle_count_id",
-                    detail="a counted lot already has stock entries",
-                )
-            if not lines:
-                refuse(R6.COUNT_EMPTY, field="cycle_count_id")
-            rows = [
-                {
-                    "kind": LedgerKind.OPENING,
-                    "material_id": ln.material_id,
-                    "lot_id": ln.lot_id,
-                    "qty": ln.counted_qty,
-                    "uom_id": ln.uom_id,
-                    "to_location_id": ln.location_id,
-                    "cycle_count_id": c.pk,
-                    "reason": why,
-                }
-                for ln in lines
-            ]
-            tx = uuid.uuid4()
-            entries = _post(
-                uow,
-                caller,
-                Book(),
-                rows,
-                tx=tx,
-                key=idempotency_key,
-                event="opening_posted",
-                kind_code="OPENING",
+            return _post_unlotted_opening(
+                caller, why, source_snapshot_id, location_id, idempotency_key, request_id
             )
-            out_lots = list(
-                MaterialLot.objects.filter(pk__in=[x for x in lots if x is not None]).order_by("lot_no")
-            )
-        return PostingResult(tx, entries, out_lots)
+        if source_snapshot_id is not None:
+            refuse(R6.INVALID, field="source_snapshot_id", detail="a physical opening names its count only")
+        if location_id is not None:
+            refuse(R6.INVALID, field="location_id", detail="a physical opening posts at the counted places")
+        return _post_physical_opening(caller, why, cycle_count_id, idempotency_key, request_id)
     except Replayed as r:
         return r.result  # type: ignore[no-any-return]
+
+
+def _post_unlotted_opening(
+    caller: Caller,
+    why: str,
+    source_snapshot_id: Any,
+    location_id: Any,
+    idempotency_key: uuid.UUID | None,
+    request_id: uuid.UUID | None,
+) -> PostingResult:
+    """One UNLOTTED lot per material of the ACCOUNTED snapshot: the sum of the closing figures of its MATCHED,
+    balanced lines in its base unit (``pure.unlotted_totals``; a material with any unusable line, a total
+    <= 0 or earlier ledger entries is excluded as a whole and named in the audit record). The lots start in
+    QUARANTINE with an INCOMING_QUARANTINE hold like every opening lot (DEC-099 (a)); they sit at a
+    WAREHOUSE-level location (no place inside the warehouse) and never serve a graded line. Posted by a
+    person other than the snapshot's accountant; once for the system (``OPENING_BALANCE_EXISTS``)."""
+    with unit_of_work(caller.context(request_id)) as uow:
+        snap_id = uuid6(source_snapshot_id, field="source_snapshot_id") if source_snapshot_id else None
+        loc_id = uuid6(location_id, field="location_id") if location_id is not None else None
+        doc = opening_doc("SNAPSHOT_UNLOTTED", None, why, snap_id, loc_id)
+        guard_replay("opening", idempotency_key, OPENING_KINDS, doc)
+        if snap_id is None:
+            refuse(R6.REQUIRED, field="source_snapshot_id")
+        if loc_id is None:
+            refuse(R6.REQUIRED, field="location_id")
+        idempotency_lock("opening_unlotted", uuid.UUID(int=0))  # one unlotted opening at a time
+        snap = lock(SourceSnapshot, snap_id)
+        if snap.status != SourceSnapshotStatus.ACCOUNTED:
+            refuse(
+                R6.STATE_NOT_ALLOWED,
+                field="source_snapshot_id",
+                detail="the opening starts from the current ACCOUNTED snapshot",
+            )
+        not_same(caller, snap.accounted_by_id, R6.APPROVER_IS_MAKER, field="source_snapshot_id")
+        loc = _active_location(loc_id, field="location_id")
+        if loc.kind != LocationKind.WAREHOUSE:
+            refuse(
+                R6.INVALID,
+                field="location_id",
+                detail="unlotted stock has no place inside the warehouse: name a WAREHOUSE-level location",
+            )
+        if MaterialLot.objects.filter(lot_kind=LotKind.UNLOTTED).exists():
+            refuse(
+                R6.OPENING_BALANCE_EXISTS, field="source_snapshot_id", detail="the unlotted opening is done"
+            )
+        lines = [
+            SnapshotTotalLine(ln.material_id, ln.match_status, ln.balance_check, ln.uom_id, ln.closing_qty)
+            for ln in SourceSnapshotLine.objects.filter(snapshot=snap).order_by("id")
+        ]
+        mats: dict[Any, MaterialItem] = {
+            m.pk: m
+            for m in MaterialItem.objects.filter(pk__in={ln.material_id for ln in lines if ln.material_id})
+        }
+        usable = [
+            pk
+            for pk, m in mats.items()
+            if m.status in (MaterialStatus.ACTIVE, MaterialStatus.IMPORTED_UNVERIFIED)
+        ]
+        totals, excluded = unlotted_totals(lines, {pk: m.base_uom_id for pk, m in mats.items()}, usable)
+        stocked = set(
+            StockLedgerEntry.objects.filter(material_id__in=list(totals)).values_list(
+                "material_id", flat=True
+            )
+        )
+        for stocked_id in stocked:
+            totals.pop(stocked_id, None)
+            excluded[stocked_id] = UnlottedExclusion.HAS_STOCK_ENTRIES
+        if not totals:
+            refuse(R6.COUNT_EMPTY, field="source_snapshot_id", detail="no material of the snapshot can open")
+        rows: list[dict[str, Any]] = []
+        lots: list[MaterialLot] = []
+        for m_id in sorted(totals, key=str):
+            m = mats[m_id]
+            with db_guard(field="source_snapshot_id"):
+                lt = MaterialLot.objects.create(
+                    material=m,
+                    lot_no=UNLOTTED_LOT_NO,
+                    lot_kind=LotKind.UNLOTTED,
+                    uom_id=m.base_uom_id,
+                    quality_status=LotQualityStatus.QUARANTINE,
+                    created_by_id=caller.user_id,
+                    updated_by_id=caller.user_id,
+                )
+            QualityHold.objects.create(
+                lot=lt,
+                kind=QualityHoldKind.INCOMING_QUARANTINE,
+                reason="لات بدون شماره افتتاحیه از مانده راهکاران؛ در قرنطینه تا آزادسازی کنترل کیفیت",
+                applied_by_id=caller.user_id,
+                created_by_id=caller.user_id,
+                updated_by_id=caller.user_id,
+            )
+            lots.append(lt)
+            rows.append(
+                {
+                    "kind": LedgerKind.OPENING,
+                    "material_id": m.pk,
+                    "lot_id": lt.pk,
+                    "qty": totals[m_id],
+                    "uom_id": m.base_uom_id,
+                    "to_location_id": loc.pk,
+                    "source_snapshot_id": snap.pk,
+                    "reason": why,
+                }
+            )
+        tx = uuid.uuid4()
+        entries = _post(
+            uow, caller, Book(), rows, tx=tx, key=idempotency_key, event="opening_posted", kind_code="OPENING"
+        )
+        causes: dict[str, int] = {}
+        for c in excluded.values():
+            causes[c.value] = causes.get(c.value, 0) + 1
+        uow.audit(
+            action=f"{TX_RES}.unlotted_opening",
+            resource_type=TX_RES,
+            resource_id=str(tx),
+            resource_version=1,
+            after={
+                "method": "SNAPSHOT_UNLOTTED",
+                "source_snapshot_id": str(snap.pk),
+                "location_id": str(loc.pk),
+                "lot_count": len(lots),
+                "excluded_by_cause": causes,
+                "excluded_material_ids": sorted(str(m) for m in excluded),
+            },
+        )
+    return PostingResult(tx, entries, sorted(lots, key=lambda x: (x.lot_no, str(x.pk))))
+
+
+def _post_physical_opening(
+    caller: Caller,
+    why: str,
+    cycle_count_id: Any,
+    idempotency_key: uuid.UUID | None,
+    request_id: uuid.UUID | None,
+) -> PostingResult:
+    with unit_of_work(caller.context(request_id)) as uow:
+        cc_id = uuid6(cycle_count_id, field="cycle_count_id") if cycle_count_id is not None else None
+        guard_replay("opening", idempotency_key, OPENING_KINDS, opening_doc("PHYSICAL_COUNT", cc_id, why))
+        if cc_id is None:
+            refuse(R6.REQUIRED, field="cycle_count_id")
+        c = lock(CycleCount, cc_id)
+        if c.kind != CycleCountKind.OPENING or c.status != CycleCountStatus.APPROVED:
+            refuse(
+                R6.STATE_NOT_ALLOWED,
+                field="cycle_count_id",
+                detail="an APPROVED OPENING count is required",
+            )
+        not_same(caller, c.approved_by_id, R6.APPROVER_IS_MAKER, field="cycle_count_id")
+        if StockLedgerEntry.objects.filter(cycle_count=c).exists():
+            refuse(R6.OPENING_BALANCE_EXISTS, field="cycle_count_id")
+        lines = list(CycleCountLine.objects.filter(cycle_count=c).order_by("id"))
+        if any(ln.lot_id is None for ln in lines if ln.counted_qty > 0):
+            refuse(R6.INVALID, field="cycle_count_id", detail="every opening line names its lot")
+        if c.scope_material_ids and c.scope_location_id is None:
+            rows = _replace_group(c, lines, why)
+        else:
+            rows = _count_only_rows(c, lines, why)
+        if not rows:
+            refuse(R6.COUNT_EMPTY, field="cycle_count_id")
+        tx = uuid.uuid4()
+        entries = _post(
+            uow,
+            caller,
+            book_for(sorted({r["lot_id"] for r in rows}, key=str)),
+            rows,
+            tx=tx,
+            key=idempotency_key,
+            event="opening_posted",
+            kind_code="OPENING",
+        )
+        out_lots = list(
+            MaterialLot.objects.filter(pk__in={r["lot_id"] for r in rows}).order_by("lot_no", "id")
+        )
+    return PostingResult(tx, entries, out_lots)
+
+
+def _count_only_rows(c: CycleCount, lines: Sequence[CycleCountLine], why: str) -> list[dict[str, Any]]:
+    """DEC-095 (a) part: every counted lot is new (no earlier entry); refused while a counted material still
+    holds unlotted stock (only a material-group count replaces it, never unlotted + counted)."""
+    counted = [ln for ln in lines if ln.counted_qty > 0]
+    lots = {ln.lot_id for ln in counted}
+    if StockLedgerEntry.objects.filter(lot_id__in=lots).exists():
+        refuse(
+            R6.OPENING_BALANCE_EXISTS,
+            field="cycle_count_id",
+            detail="a counted lot already has stock entries",
+        )
+    mats = {ln.material_id for ln in counted}
+    if LotBalance.objects.filter(
+        lot__material_id__in=mats, lot__lot_kind=LotKind.UNLOTTED, on_hand_qty__gt=0
+    ).exists():
+        refuse(
+            R6.STATE_NOT_ALLOWED,
+            field="cycle_count_id",
+            detail="a counted material holds unlotted stock: count its whole material group "
+            "(scope_material_ids, no single place) to replace it",
+        )
+    return [
+        {
+            "kind": LedgerKind.OPENING,
+            "material_id": ln.material_id,
+            "lot_id": ln.lot_id,
+            "qty": ln.counted_qty,
+            "uom_id": ln.uom_id,
+            "to_location_id": ln.location_id,
+            "cycle_count_id": c.pk,
+            "reason": why,
+        }
+        for ln in counted
+    ]
+
+
+def _replace_group(c: CycleCount, lines: Sequence[CycleCountLine], why: str) -> list[dict[str, Any]]:
+    """DEC-095 (c) wave: the count of a material group (no single place) is the group's whole stock. The
+    group's materials are locked (a second replacement of the same group waits and then sees this one), the
+    current balances of every lot of the group are read under row locks, and ``pure.replacement_plan`` makes
+    every (lot, location) end at its counted quantity: lots registered by the count open, other lots move by
+    their difference, the UNLOTTED lot is closed out (COUNT_ADJUSTMENT_OUT, never deleted). Reserved stock is
+    never uncovered (RESERVED_STOCK_NOT_FREE). A receipt posted after the count stays (a later arrival)."""
+    group = sorted({uuid.UUID(str(m)) for m in c.scope_material_ids}, key=str)
+    list(MaterialItem.objects.select_for_update().filter(pk__in=group).order_by("pk"))
+    balances = list(
+        LotBalance.objects.select_for_update()
+        .filter(lot__material_id__in=group)
+        .order_by("location_id", "lot_id")
+    )
+    lot_rows: dict[Any, MaterialLot] = {lt.pk: lt for lt in MaterialLot.objects.filter(material_id__in=group)}
+    with_entries = set(
+        StockLedgerEntry.objects.filter(material_id__in=group).values_list("lot_id", flat=True).distinct()
+    )
+    new_lots = [pk for pk in lot_rows if pk not in with_entries]
+    unlotted = [pk for pk, lt in lot_rows.items() if lt.lot_kind == LotKind.UNLOTTED]
+    on_hand: dict[tuple[Hashable, Hashable], Decimal] = {
+        (b.lot_id, b.location_id): b.on_hand_qty for b in balances if b.on_hand_qty != 0
+    }
+    counted: dict[tuple[Hashable, Hashable], Decimal] = {}
+    for ln in lines:
+        if ln.lot_id is not None:
+            counted[(ln.lot_id, ln.location_id)] = (
+                counted.get((ln.lot_id, ln.location_id), ZERO) + ln.counted_qty
+            )
+    plan = replacement_plan(on_hand, counted, new_lots, unlotted)
+    rows: list[dict[str, Any]] = []
+    for pe in plan:
+        lt = lot_rows[pe.lot]
+        direction = "from_location_id" if pe.kind == "COUNT_ADJUSTMENT_OUT" else "to_location_id"
+        rows.append(
+            {
+                "kind": LedgerKind(pe.kind),
+                "material_id": lt.material_id,
+                "lot_id": lt.pk,
+                "qty": pe.qty,
+                "uom_id": lt.uom_id,
+                direction: pe.location,
+                "cycle_count_id": c.pk,
+                "reason": why,
+            }
+        )
+    return rows

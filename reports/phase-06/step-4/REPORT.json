@@ -1,0 +1,144 @@
+{
+  "phase": "PHASE_06",
+  "step": "06.4",
+  "commit_sha": "pending-orchestrator",
+  "status": "COMPLETE",
+  "scope": [
+    "PHASE_06 HTTP API over the 06.3 engine: 63 of 81 contract operations routed (api/phase06, 62 URL routes); 18 kept PLANNED with x-aleekhan-planned-reason (13 supply operations of DEC-104, listRequirementRuns / startRequirementRun, validateImportBatch, requestErpAdjustment, updateWarehouseLocation)",
+    "session + matrix v6.0 permission per action (GLOBAL scope, BOLA 404), fresh MFA on 7 permissions, rate limit, ETag / If-Match, Idempotency-Key, cursor pagination, request id, RFC7807 problems with R6 reasons",
+    "DEC-015 (a) PROVISIONAL (DEC-068 default) opened in the rule registry (REV-0636); REV-0637 receipt replay cases; raw-cell bounds and snapshot banner fields in the contract",
+    "machine cloud-vm without ALEEKHAN_PRIVATE_DIR (no private source read; every test value SYNTHETIC)",
+    "DEC-095 APPROVED option (c) (employer card 2026-12-22 13:33 UTC): SNAPSHOT_UNLOTTED opening (one UNLOTTED lot per material from the ACCOUNTED Rahkaran totals, WAREHOUSE-level location, once, maker != checker) and PHYSICAL_COUNT wave replacement of a material group (unlotted lot closed out by ledger entries; group total = counted total); migration 0056"
+  ],
+  "changes": [
+    "backend/platform_core/api/phase06/{__init__,common,bodies,serializers,import_views,stock_views,reservation_views,urls}.py (new)",
+    "backend/platform_core/api/urls.py, backend/platform_core/api/views.py (CONTRACT_VERSION 0.17.0-draft)",
+    "backend/platform_core/engine/rules.py (DEC-015 PROVISIONAL line), backend/platform_core/warehouse/gates.py (DECISION_STATE DEC-015 PROVISIONAL, is_open, closed_decisions)",
+    "docs/api/openapi-draft.yaml (0.16.0 -> 0.17.0-draft; implemented_phase06 conventions; schema alignment)",
+    "tests: test_api_phase06_contract.py, test_api_phase06_flows.py (new); test_api_contract_planned_phase06.py (removed); test_engine_rules_state.py, test_phase06_engine_pure.py, test_phase06_engine_services.py (REV-0637), test_phase06_matrix.py, test_api_phase03/04/05_contract.py (version) updated",
+    "docs/api/API_RUNTIME.md section 24, CHANGELOG.md 06.4",
+    "backend/platform_core/warehouse/{postings,pure,gates,models,holds,separations,w6common}.py (DEC-095 (c) engine: _post_unlotted_opening, _post_physical_opening, _replace_group, _count_only_rows; pure.unlotted_totals / replacement_plan / UnlottedExclusion / LotFacts.lot_kind)",
+    "backend/platform_core/migrations/0056_phase06_unlotted_opening.py (new, reversible; refused while an UNLOTTED lot exists)",
+    "backend/platform_core/engine/rules.py (DEC-095 APPROVED line), backend/platform_core/engine/events.py (SCHEMA_MIGRATION_HEAD 0056)",
+    "backend/platform_core/api/phase06/{bodies,stock_views,serializers}.py (location_id; entry_count / lot_count; source_snapshot_id)",
+    "docs/api/openapi-draft.yaml (postOpeningBalance decided-by DEC-095, OpeningBalanceMethod / OpeningBalanceRequest.location_id / LotKind UNLOTTED / StockLedgerEntry.source_snapshot_id / StockPostingResult counts / ReceiptLineRequest.lot_kind inline enum / opening_rule convention)",
+    "tests: test_phase06_engine_pure.py, test_phase06_engine_services.py, test_phase06_engine_races.py, test_api_phase06_flows.py, test_api_phase06_contract.py, test_phase06_migrations.py, test_phase06_schema.py (permission source), test_engine_rules_state.py, phase06_world.py; head pins in test_phase03/04/05_migrations.py, test_phase06_matrix.py, golden/event_catalogue.golden.json",
+    "docs/api/API_RUNTIME.md section 24, CHANGELOG.md 06.4 (DEC-095 (c))"
+  ],
+  "migrations": [
+    "0056_phase06_unlotted_opening (lot_kind UNLOTTED; uq_warehouse_material_lot_one_unlotted; ck_warehouse_material_lot_unlotted_shape; trg_warehouse_stock_ledger_a_unlotted / phase06_ledger_unlotted_guard(); reverse refused while an UNLOTTED lot exists, otherwise restores 0055 exactly)"
+  ],
+  "test_evidence": [
+    {
+      "command": "ruff check . && ruff format --check . (backend)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/ruff.log"
+    },
+    {
+      "command": "mypy . (backend, strict)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/mypy.log"
+    },
+    {
+      "command": "manage.py makemigrations --check --dry-run",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/makemigrations_check.log"
+    },
+    {
+      "command": "openapi-spec-validator docs/api/openapi-draft.yaml",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/openapi_validate.log"
+    },
+    {
+      "command": "pytest test_api_contract.py test_api_contract_planned.py test_api_phase01..06_contract.py --create-db (1196 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/pytest_contract.log"
+    },
+    {
+      "command": "pytest test_authz_route_parity.py test_api_phase06_flows.py test_phase06_engine_pure.py test_phase06_engine_services.py test_phase06_engine_races.py test_engine_rules_state.py test_phase06_matrix.py --create-db (4626 passed, 1 failed in test_phase06_matrix before its fix)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-06/step-4/logs/pytest_phase06.log"
+    },
+    {
+      "command": "pytest test_phase06_matrix.py --create-db after the fix (8 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/pytest_phase06_matrix_rerun.log"
+    },
+    {
+      "command": "DEC-095 (c): ruff check . && ruff format --check . (backend)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/dec095c_ruff.log"
+    },
+    {
+      "command": "DEC-095 (c): mypy . (backend, strict)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/dec095c_mypy.log"
+    },
+    {
+      "command": "DEC-095 (c): manage.py makemigrations --check --dry-run",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/dec095c_makemigrations_check.log"
+    },
+    {
+      "command": "DEC-095 (c): openapi-spec-validator docs/api/openapi-draft.yaml",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/dec095c_openapi_validate.log"
+    },
+    {
+      "command": "DEC-095 (c): pytest test_phase06_engine_pure/services/races, test_phase06_matrix/migrations/schema/db_races, test_api_phase06_flows, test_engine_rules_state, test_integration_events, test_authz_route_parity --create-db (4695 passed, 1 failed: test_phase06_schema permission source read x-aleekhan-step markers that the 06.4 contract removed; test-only fix, rerun PASS)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-06/step-4/logs/dec095c_pytest_phase06.log"
+    },
+    {
+      "command": "DEC-095 (c): pytest test_phase06_schema.py after its test-only fix",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/dec095c_pytest_phase06_schema_rerun.log"
+    },
+    {
+      "command": "DEC-095 (c): pytest all contract tests (first run, before two test/contract fixes) (1195 passed, 2 failed: markers test did not know decided-by, ReceiptLineRequest.lot_kind shared LotKind)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-06/step-4/logs/dec095c_pytest_contract.log"
+    },
+    {
+      "command": "DEC-095 (c): pytest all contract tests + test_api_phase06_flows --create-db (rerun after fixes) (1207 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/dec095c_pytest_contract_rerun.log"
+    },
+    {
+      "command": "DEC-095 (c): pytest test_phase03/04/05_migrations.py --create-db (head pins 0056) (19 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/dec095c_pytest_head_pin_migrations.log"
+    }
+  ],
+  "security_evidence": [
+    "routing parity: every routed PHASE_06 operation uses ScopedPermission with exactly its contract permission",
+    "seeded permissions / MFA flags / holders == matrix v6.0; five WITHHELD permissions held by nobody",
+    "role x operation grid (12 roles) validated against the contract",
+    "flows: 401 no session / no fresh MFA, 403 SoD (Supply receipt, Warehouse QA release, applier release SELF_APPROVAL_FORBIDDEN), 404 unknown record, 412 / 428 If-Match, 422 replay mismatch, 429 rate limit, request id echo",
+    "no price / tax / cost field in any PHASE_06 schema; workbook price column never in a response; Rahkaran import only"
+  ],
+  "decisions": [
+    "DEC-094 APPROVED -> x-aleekhan-decided-by",
+    "DEC-015 (a) PROVISIONAL (DEC-068 default, DECISION_LOG 2026-12-22 12:31 UTC) opened in engine/rules registry; reversible",
+    "still closed (409 RULE_NOT_APPROVED): DEC-016, DEC-017, DEC-096, DEC-097, DEC-098, DEC-101",
+    "recommended options of not-yet-asked P1/P2 decisions used and labelled: DEC-099, DEC-100, DEC-102, DEC-103, DEC-105",
+    "open question: WITHHELD permissions need a matrix v6.1 grant to make return / issue / QA release / opening usable",
+    "DEC-095 APPROVED option (c) by the employer (card 2026-12-22 13:33 UTC) opened in engine/rules registry; gates.DECISION_STATE APPROVED; contract x-aleekhan-decided-by [DEC-094, DEC-095]",
+    "open question Q1: place-by-place waves are not built (a single-place count cannot know its share of the unlotted total); only material-group counts (no single place) replace, place counts are refused while unlotted stock remains",
+    "open question Q2: unlotted lots start in QUARANTINE + hold (DEC-099 (a)); QA must release them before use - confirm or start RELEASED",
+    "open question Q3: a group count is the group's truth - existing received lots are adjusted to their counted quantity, uncounted ones to 0"
+  ],
+  "risks": [
+    "createImportBatch does not check a document-read permission on the document revision (BOM import precedent)",
+    "engine functions without a route: gaps.allocate_receipt, postings.reverse_entry, register_count_lot, cancel_reconciliation",
+    "unlotted opening reachable on real data only after DEC-016 (snapshot accounting) is decided and warehouse.opening.post is granted (WITHHELD in matrix v6.0)",
+    "posting response lists capped at 200 entries / lots (entry_count / lot_count give the totals)"
+  ],
+  "evidence_paths": [
+    "reports/phase-06/step-4/REPORT.md",
+    "reports/phase-06/step-4/logs/",
+    "reports/phase-06/step-4/logs/dec095c_*.log"
+  ],
+  "rollback": "Revert the 06.4 commit; migration 0056 reverses cleanly while no UNLOTTED lot exists (refused otherwise). Close DEC-015 / DEC-095 again by removing their lines from engine/rules._APPROVED_RULE_DECISIONS.",
+  "review_request": "PASS"
+}

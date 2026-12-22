@@ -314,13 +314,15 @@ def test_every_reason_has_one_top_level_code_and_the_golden_pins_it() -> None:
 
 
 def test_contract_refusal_reasons_are_implemented_with_the_contract_codes() -> None:
-    reasons = oc.spec()["x-aleekhan-conventions"]["planned_phase06"]["refusal_reasons"]
-    assert set(reasons) == set(CONTRACT_REASONS)
+    reasons = oc.spec()["x-aleekhan-conventions"]["phase06_refusal_reasons"]
+    # 06.4: the contract lists the whole engine catalogue (the 06.1 contract reasons included)
+    assert set(CONTRACT_REASONS) <= set(reasons) == {r.value for r in REASON_CODE}
     for name, code in reasons.items():
         assert str(REASON_CODE[R6(name)]) == code, name
 
 
-def test_gate_reasons_are_rule_not_approved_and_name_their_decision() -> None:
+def test_gate_reasons_are_rule_not_approved_and_name_their_decision(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rules, "APPROVED_RULE_DECISIONS", MappingProxyType({}))  # 06.4: DEC-015 open
     for decision, reason in GATE_REASON.items():
         assert REASON_CODE[reason] == ErrorCode.RULE_NOT_APPROVED
         exc = refused(lambda d=decision: gates.require((d,)), reason)
@@ -328,15 +330,31 @@ def test_gate_reasons_are_rule_not_approved_and_name_their_decision() -> None:
 
 
 def test_operation_gates_cover_the_contract_blocked_by_decisions() -> None:
-    blocked = oc.spec()["x-aleekhan-conventions"]["planned_phase06"]["blocked_by_decisions"]
-    for op, decisions in blocked.items():
-        assert set(decisions) <= set(gates.OPERATION_GATES[op]), op
+    impl = oc.spec()["x-aleekhan-conventions"]["implemented_phase06"]
+    for key in ("blocked_by_decisions", "provisional_operations"):
+        for op, decisions in impl[key].items():
+            assert set(decisions) <= set(gates.OPERATION_GATES[op]), op
+    for op, decisions in impl["blocked_by_decisions"].items():
+        assert set(decisions) == set(gates.closed_decisions(op)), op
     assert set(gates.OPERATION_GATES["startRequirementRun"]) == {"DEC-015", "DEC-017", "DEC-106"}
 
 
 def test_every_gate_is_closed_in_the_registry_and_opens_by_the_registry_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # 06.4: the production registry opens DEC-015 (PROVISIONAL, DEC-068 default) and DEC-095 (APPROVED (c))
+    opened = {"DEC-015", "DEC-095"}
+    assert {d for d in gates.DECISION_STATE if gates.is_open(d)} == opened
+    for op, decisions in gates.OPERATION_GATES.items():
+        if set(decisions) <= opened:
+            gates.require_operation(op)  # gated by open decisions only: usable
+            continue
+        with pytest.raises(AleekhanError) as exc:
+            gates.require_operation(op)
+        assert str(exc.value.code) == "RULE_NOT_APPROVED"
+        assert exc.value.decision_id not in opened, op
+    gates.require_condition("opening_snapshot_unlotted")  # DEC-095 (c): SNAPSHOT_UNLOTTED is built
+    monkeypatch.setattr(rules, "APPROVED_RULE_DECISIONS", MappingProxyType({}))
     for op in gates.OPERATION_GATES:
         with pytest.raises(AleekhanError) as exc:
             gates.require_operation(op)
@@ -353,11 +371,19 @@ def test_provisional_choices_name_only_open_decisions_of_phase06() -> None:
     assert "DEC-094" not in gates.PROVISIONAL
     # REV-0633: an implemented recommendation is neither an approval nor a DEC-068 default
     assert set(gates.PROVISIONAL) <= set(gates.DECISION_STATE)
-    assert gates.DECISION_STATE["DEC-015"] == "ASKED_PENDING"
-    assert {gates.DECISION_STATE[d] for d in gates.PROVISIONAL if d != "DEC-015"} == {"NOT_YET_ASKED"}
-    assert "DEC-068" not in gates.PROVISIONAL_LABEL and "approved" not in gates.PROVISIONAL_LABEL.lower()
-    assert not any("DEC-068" in v for v in gates.PROVISIONAL.values())
-    assert not any(rules.is_rule_approved(d) for d in gates.PROVISIONAL)
+    # REV-0636 (06.4): DEC-015 is PROVISIONAL (DEC-068 default, DECISION_LOG 2026-12-22 12:31 UTC) and its
+    # registry line is open; DEC-095 is APPROVED option (c) by the employer (2026-12-22 13:33 UTC) and open;
+    # every other PHASE_06 decision is not yet asked and stays closed
+    assert gates.DECISION_STATE["DEC-015"] == "PROVISIONAL"
+    assert gates.DECISION_STATE["DEC-095"] == "APPROVED"
+    opened = {"DEC-015", "DEC-095"}
+    assert {gates.DECISION_STATE[d] for d in gates.PROVISIONAL if d not in opened} == {"NOT_YET_ASKED"}
+    assert "approved" not in gates.PROVISIONAL_LABEL.lower()
+    assert not any(rules.is_rule_approved(d) for d in gates.PROVISIONAL if d not in opened)
+    assert rules.is_rule_approved("DEC-015") and rules.is_rule_approved("DEC-095")
+    assert rules.APPROVED_RULE_DECISIONS["DEC-015"].startswith("PROVISIONAL (DEC-068 default)")
+    assert rules.APPROVED_RULE_DECISIONS["DEC-095"].startswith("APPROVED option (c)")
+    assert gates.PROVISIONAL["DEC-095"].startswith("APPROVED option (c)")
 
 
 # ------------------------------------------------------------------------------------------- import mapping
@@ -416,3 +442,92 @@ def test_error_codes_doc_lists_every_phase06_reason() -> None:
     section = doc.split("## PHASE_06 refusal reasons", 1)[1]
     missing = [r.value for r in R6 if f"`{r.value}`" not in section]
     assert missing == []
+
+
+# ------------------------------------------------------------------------------------------- DEC-095 (c)
+def _snap_line(
+    m: Any, closing: str | None, *, uom: str | None = "U", match: str = "MATCHED", check: str = "OK"
+):
+    return pure.SnapshotTotalLine(m, match, check, uom, None if closing is None else Decimal(closing))
+
+
+def test_unlotted_totals_sum_every_store_line_or_exclude_the_material_as_a_whole() -> None:
+    lines = [
+        _snap_line("m1", "4"),
+        _snap_line("m1", "6.5"),
+        _snap_line("m2", "3"),
+        _snap_line("m2", "1", check="MISMATCH"),
+        _snap_line("m3", "2", uom="OTHER"),
+        _snap_line("m4", "-1"),
+        _snap_line("m5", "0"),
+        _snap_line("m6", "5", match="DISPUTED"),
+        _snap_line("m7", None, check="INCOMPLETE"),
+        _snap_line("m8", "2"),  # not usable (e.g. RETIRED)
+        _snap_line(None, "9", match="UNMATCHED", uom=None),  # never creates a material
+    ]
+    base = {f"m{i}": "U" for i in range(1, 9)}
+    totals, excluded = pure.unlotted_totals(lines, base, usable=[f"m{i}" for i in range(1, 8)])
+    E = pure.UnlottedExclusion
+    assert totals == {"m1": Decimal("10.5")}
+    assert excluded == {
+        "m2": E.BALANCE_NOT_OK, "m3": E.UNIT_DIFFERS, "m4": E.NEGATIVE_TOTAL, "m5": E.ZERO_TOTAL,
+        "m6": E.MATERIAL_DISPUTED, "m7": E.BALANCE_NOT_OK, "m8": E.MATERIAL_DISPUTED,
+    }  # fmt: skip
+
+
+def test_an_unlotted_lot_serves_only_lines_without_a_grade_requirement() -> None:
+    day = dt.date(2030, 1, 1)
+    unl = pure.LotFacts("u", "m", "RELEASED", None, None, "COMPANY", None, lot_kind=pure.UNLOTTED)
+    assert pure.lot_refusal(unl, pure.LineFacts("m", None, "c"), day) is None
+    assert pure.lot_refusal(unl, pure.LineFacts("m", "  ", "c"), day) is None
+    assert pure.lot_refusal(unl, pure.LineFacts("m", "SYN-A", "c"), day) == R6.LOT_GRADE_INELIGIBLE
+
+
+def test_replacement_plan_closes_the_unlotted_lot_and_opens_the_counted_rolls() -> None:
+    on_hand = {("U", "root"): Decimal(10), ("R", "a"): Decimal(3), ("R", "b"): Decimal(1)}
+    counted = {("N1", "a"): Decimal(6), ("R", "a"): Decimal(2), ("N2", "b"): Decimal(0)}
+    plan = pure.replacement_plan(on_hand, counted, new_lots={"N1", "N2"}, unlotted_lots={"U"})
+    assert [(e.kind, e.lot, e.location, e.qty) for e in plan] == [
+        ("COUNT_ADJUSTMENT_OUT", "R", "a", Decimal(1)),
+        ("COUNT_ADJUSTMENT_OUT", "R", "b", Decimal(1)),
+        ("COUNT_ADJUSTMENT_OUT", "U", "root", Decimal(10)),
+        ("OPENING", "N1", "a", Decimal(6)),
+    ]
+    refused(lambda: pure.replacement_plan(on_hand, {("U", "root"): Decimal(1)}, (), {"U"}), R6.INVALID)
+
+
+_QTY = st.decimals(min_value=0, max_value=1000, places=6, allow_nan=False, allow_infinity=False)
+_LOTS = ("U", "R1", "R2", "N1", "N2")
+_LOCS = ("root", "a", "b")
+
+
+@settings(max_examples=300, deadline=None)
+@given(
+    existing=st.dictionaries(st.tuples(st.sampled_from(("U", "R1", "R2")), st.sampled_from(_LOCS)), _QTY),
+    counted=st.dictionaries(
+        st.tuples(st.sampled_from(("R1", "R2", "N1", "N2")), st.sampled_from(_LOCS)), _QTY
+    ),
+)
+def test_property_replacement_conserves_the_counted_total_never_double_counts_never_negative(
+    existing: dict[tuple[str, str], Decimal], counted: dict[tuple[str, str], Decimal]
+) -> None:
+    """DEC-095 (c): whatever the group held (unlotted + received lots) and whatever was counted, after the
+    plan the group's total = the counted total (never unlotted + counted), every pair = its counted quantity,
+    the unlotted lot is 0, no balance is negative and every entry passes the book check."""
+    book = pure.Book({k: pure.Balance(v, Decimal(0)) for k, v in existing.items()})
+    plan = pure.replacement_plan(existing, counted, new_lots={"N1", "N2"}, unlotted_lots={"U"})
+    for e in plan:
+        assert e.qty > 0
+        book.post(e.entry())  # refuses negative / uncovered reservations
+    assert book.invariant_violations() == []
+    total = sum((b.on_hand for b in book.balances.values()), Decimal(0))
+    assert total == sum(counted.values(), Decimal(0))
+    assert book.lot_total("U") == 0
+    for k in set(existing) | set(counted):
+        assert book.get(*k).on_hand == counted.get(k, Decimal(0)), k
+    assert (
+        pure.replacement_plan(  # applying the same count again changes nothing
+            {k: b.on_hand for k, b in book.balances.items() if b.on_hand}, counted, (), {"U"}
+        )
+        == []
+    )

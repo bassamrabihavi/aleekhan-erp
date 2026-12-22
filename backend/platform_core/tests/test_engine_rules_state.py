@@ -21,9 +21,22 @@ GOLDEN_DIR = Path(__file__).parent / "golden"
 
 
 # ------------------------------------------------------------------------------------------- rule gate
+# PHASE_06 / 06.4: decisions applied as PROVISIONAL (DEC-068 default) in control/decisions/DECISION_LOG.md
+# whose implementation was reviewed; a reviewed commit adds a line here (removing it closes the gate again)
+PROVISIONAL_DEC068 = {"DEC-015"}
+# decisions APPROVED by the employer (DECISION_LOG.csv) whose implementation is in the reviewed commit
+APPROVED_BY_EMPLOYER = {"DEC-095"}  # 06.4: option (c), card 2026-12-22 13:33 UTC
+
+
 def test_no_business_rule_approved_in_phase_00() -> None:
-    """PHASE_00 Gate: code/die/stock and every other business rule stay locked."""
-    assert dict(rules.APPROVED_RULE_DECISIONS) == {}
+    """PHASE_00 Gate: code/die/stock and every other business rule stay locked; 06.4 opens only the
+    PROVISIONAL (DEC-068 default) DEC-015, labelled as such (not APPROVED), and DEC-095 approved by the
+    employer (option (c)), labelled APPROVED."""
+    assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | APPROVED_BY_EMPLOYER
+    for decision in PROVISIONAL_DEC068:
+        assert rules.APPROVED_RULE_DECISIONS[decision].startswith("PROVISIONAL (DEC-068 default)"), decision
+    for decision in APPROVED_BY_EMPLOYER:
+        assert rules.APPROVED_RULE_DECISIONS[decision].startswith("APPROVED option (c)"), decision
 
 
 def test_approved_rule_registry_is_immutable_at_runtime() -> None:
@@ -38,7 +51,7 @@ def test_approved_rule_registry_is_immutable_at_runtime() -> None:
     assert not rules.is_rule_approved("DEC-005")
 
 
-@pytest.mark.parametrize("decision_id", ["DEC-005", "DEC-006", "DEC-008", "DEC-015", "DEC-999"])
+@pytest.mark.parametrize("decision_id", ["DEC-005", "DEC-006", "DEC-008", "DEC-016", "DEC-999"])
 def test_require_approved_rule_blocks_unapproved(decision_id: str) -> None:
     with pytest.raises(RuleNotApproved) as exc:
         rules.require_approved_rule(decision_id, rule="synthetic.rule")

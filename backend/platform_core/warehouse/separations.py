@@ -295,6 +295,7 @@ def _lot_facts(lt: MaterialLot) -> LotFacts:
         lt.owner_kind,
         lt.owner_customer_id,
         lt.created_at,
+        lt.lot_kind,
     )
 
 

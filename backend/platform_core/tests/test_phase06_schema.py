@@ -217,12 +217,14 @@ def test_no_phase06_data_is_seeded_and_the_v60_roles_are_held_by_nobody() -> Non
     for t in TABLES:
         assert _rows(f"SELECT count(*) FROM public.{t}") == [(0,)], t  # noqa: S608 - fixed table names
     spec = yaml.safe_load(open(f"{_repo()}/docs/api/openapi-draft.yaml", encoding="utf-8"))
+    # 06.4: implemented operations carry no x-aleekhan-step marker any more; the PHASE_06 tags of the
+    # implemented_phase06 convention name them (routed and still-planned alike)
+    tags = set(spec["x-aleekhan-conventions"]["implemented_phase06"]["tags"])
     perms = {
         op["x-aleekhan-permission"]
         for item in spec["paths"].values()
-        if str(item.get("x-aleekhan-step", "")).startswith("06.")
         for op in item.values()
-        if isinstance(op, dict) and op.get("x-aleekhan-permission")
+        if isinstance(op, dict) and op.get("x-aleekhan-permission") and tags & set(op.get("tags", []))
     }
     assert len(perms) >= 20
     # DEC-094 APPROVED: the PHASE_06 permissions are the 0054 matrix v6.0 rows; no user holds a v6.0 role

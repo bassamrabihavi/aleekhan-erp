@@ -620,3 +620,51 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
 - Refusal reasons proposed for 06.3: `x-aleekhan-conventions.planned_phase06.refusal_reasons` (30, under existing
   top-level codes); `ErrorCode` and `planned_error_codes` unchanged. `CONTRACT_VERSION` = `0.16.0-draft`
   (`GET /version`); no implemented operation changed.
+
+## 24. PHASE_06 implemented (contract 0.17.0-draft, step 06.4)
+- 63 of the 81 PHASE_06 operations are routed (`platform_core/api/phase06/`, 62 URL routes under `/integration/`,
+  `/warehouse/`, `/qa/`, `/supply/requirement-runs/{id}`) on the 06.3 engine; their planned markers are gone and
+  `x-aleekhan-conventions.implemented_phase06` replaces `planned_phase06` (`phase06_refusal_reasons` = the engine
+  catalogue under the existing top-level codes; `ErrorCode` unchanged). 18 stay PLANNED (not routed) with
+  `x-aleekhan-planned-reason`: the 13 supply operations (suppliers, requisitions, supply orders, ETA, delivery
+  notice: no engine yet, DEC-104), `listRequirementRuns` / `startRequirementRun` (no input assembly from the
+  database), `validateImportBatch` (the import validates in one step), `requestErpAdjustment` (no task engine
+  path), `updateWarehouseLocation` (no rename / move rule). `CONTRACT_VERSION` = `0.17.0-draft`.
+- Same runtime as 05.4: `ScopedPermission` per action (matrix v6.0, DEC-094 APPROVED = `x-aleekhan-decided-by`,
+  GLOBAL scope: object 404, list empty), fresh MFA on the 7 MFA permissions, problem+json with the R6 refusal
+  reasons in `errors[].code`, request id, per-principal throttling, cursor pagination (`page_size` <= 100), `ETag` =
+  `row_version`, `If-Match` on every action on an existing record (428 / 412 / 400), `Idempotency-Key` on every
+  POST (replay = the stored response with `Idempotent-Replayed: true`, another body 422 `IDEMPOTENCY_KEY_REUSED`).
+  The five postings (`postMaterialReceipt`, `moveStock`, `postMaterialReturn`, `postOpeningBalance`,
+  `issueSeparation`) pass the HTTP key to the engine as its idempotency key (their response has no ETag).
+- Rule gates = `warehouse/gates.py OPERATION_GATES`: `x-aleekhan-blocked-by` lists the CLOSED decisions of the
+  operation (409 `RULE_NOT_APPROVED` with `decision_id`, nothing written), `x-aleekhan-provisional-by` DEC-015 (a)
+  - PROVISIONAL (DEC-068 default, decision log 2026-12-22 12:31 UTC) and open in the reviewed registry
+  `engine/rules._APPROVED_RULE_DECISIONS` (REV-0636). Usable through DEC-015 alone: `getWarehouseAvailability`,
+  `postMaterialReturn`, `approveCountAdjustment`, `releaseQualityHold`, `issueSeparation`, and - with DEC-095
+  APPROVED - `postOpeningBalance`. Still closed: DEC-016 (`accountSourceSnapshot`, `createReconciliation`),
+  DEC-017 (`postMaterialReceipt`, `reserveSeparation`), DEC-096 (`setLotGrade`, `reserveSeparation`), DEC-097 (`reserveSeparation`), DEC-098
+  (`closeGapCase`, `cancelGapCase`), DEC-101 (`listRawCells`). P1 / P2 options not yet asked are named by
+  `x-aleekhan-recommended-option` (DEC-099, 100, 102, 103, 105).
+- DEC-095 (N6-2) APPROVED option (c) by the employer (2026-12-22 13:33 UTC; `x-aleekhan-decided-by: [DEC-094,
+  DEC-095]`, convention `opening_rule`, migration `0056_phase06_unlotted_opening`): `postOpeningBalance`
+  `SNAPSHOT_UNLOTTED` (`source_snapshot_id` of the ACCOUNTED snapshot + a WAREHOUSE-level `location_id`) opens,
+  once, one `UNLOTTED` lot per material from the matched, balanced closing totals in the base unit (other
+  materials are left out and named in the audit record `warehouse.stock_transaction.unlotted_opening`); the lots
+  start in QUARANTINE with a hold, carry no grade and never serve a line with a grade requirement; poster !=
+  snapshot accountant. `PHYSICAL_COUNT` of an APPROVED OPENING count that names its material group and no single
+  place replaces the group: the unlotted lot is closed out by `COUNT_ADJUSTMENT_OUT` (never deleted) and every lot
+  of the group ends at exactly its counted quantity; other opening counts are refused while a counted material
+  still holds unlotted stock. Posting results carry `entry_count` / `lot_count` (lists capped at 200); ledger
+  entries carry `source_snapshot_id`.
+- Five permissions of matrix v6.0 are WITHHELD (granted to nobody by 0054): `warehouse.receipt.post`,
+  `warehouse.issue.post`, `warehouse.opening.post`, `qa.material_hold.release`, `supply.requirement.run`. Their
+  operations answer 403 to every role until a later matrix version grants them.
+- Rahkaran stays import only: `createImportBatch` reads a CLEAN xlsx document revision (sha256 must match) from the
+  encrypted store; raw cells are an offset page (`offset` >= 0, 1 <= `limit` <= 100, `next_offset`); the snapshot
+  list and the availability carry the stale banner (`as_of`, `freshness`, `threshold_hours`, `threshold_basis`
+  incl. `TECHNICAL_DEFAULT`, `flags` incl. `SAME_AS_OF`, `blocked_by_decisions`). No price / cost / tax field.
+- Tests: `test_api_phase06_contract.py` (static rules, gate parity with the engine, body parity, routing parity,
+  seeded permissions and holders = matrix v6.0, Idempotency-Key / If-Match per write, unknown record 404, role x
+  operation grid), `test_api_phase06_flows.py` (DB-backed flows); successor of
+  `test_api_contract_planned_phase06.py`.

@@ -285,3 +285,76 @@ def _with_cached(content: bytes, cached: Mapping[str, str]) -> bytes:
 
 def key() -> uuid.UUID:
     return uuid.uuid4()
+
+
+# ------------------------------------------------------------------------------------------- DEC-095 (c)
+@dataclass(frozen=True)
+class SnapLine:
+    """One SYNTHETIC snapshot line: ``material`` None = UNMATCHED; ``closing`` None = INCOMPLETE."""
+
+    material: MaterialItem | None
+    closing: str | None
+    opening: str = "0"
+    inbound: str = "0"
+    outbound: str = "0"
+    uom: str | None = None  # default: the material's base unit
+    match: str | None = None  # default: MATCHED / UNMATCHED by material
+
+
+def accounted_snapshot(
+    lines: Sequence[SnapLine], *, uploader: Who, accountant: Who, account: bool = True
+) -> Any:
+    """A SYNTHETIC Rahkaran snapshot of a VALIDATED batch uploaded by ``uploader`` with ``lines``, then
+    ACCOUNTED by ``accountant`` (the DEC-016 accounting itself is exercised elsewhere; here only its result
+    is needed for the DEC-095 (c) opening). Returns the snapshot."""
+    import hashlib
+
+    from django.db.models.functions import Now
+
+    from platform_core.integration.models import StagingRow
+    from platform_core.warehouse.models import SourceSnapshot, SourceSnapshotLine
+
+    batch, row0 = f6.rahkaran_batch(uploader.user, status="VALIDATED")
+    snap = f6.snapshot(batch, line_count=len(lines))
+    for i, ln in enumerate(lines, start=2):
+        row = (
+            row0
+            if i == 2
+            else StagingRow.objects.create(
+                batch=batch,
+                sheet_name="SyntheticSheet",
+                row_number=i,
+                payload={"synthetic": True, "n": i},
+                payload_sha256=hashlib.sha256(f"synthetic-{i}".encode()).hexdigest(),
+            )
+        )
+        o, inn, out = Decimal(ln.opening), Decimal(ln.inbound), Decimal(ln.outbound)
+        c = Decimal(ln.closing) if ln.closing is not None else None
+        check = "INCOMPLETE" if c is None else ("OK" if c == o + inn - out else "MISMATCH")
+        unit = ln.uom if ln.uom is not None else (ln.material.base_uom_id if ln.material else None)
+        SourceSnapshotLine.objects.create(
+            snapshot=snap,
+            staging_row=row,
+            source_cell_ref=f"H{i}",
+            material=ln.material,
+            item_code_text=ln.material.code if ln.material else f"SYN-UNKNOWN-{i}",
+            uom_label=UNIT_LABEL,
+            uom_id=unit,
+            store_code_text="SYN-ST",
+            opening_qty=o,
+            inbound_qty=inn,
+            outbound_qty=out,
+            closing_qty=c,
+            balance_check=check,
+            match_status=ln.match or ("MATCHED" if ln.material else "UNMATCHED"),
+        )
+    if account:
+        SourceSnapshot.objects.filter(pk=snap.pk).update(
+            status="ACCOUNTED", accounted_by_id=accountant.user.pk, accounted_at=Now()
+        )
+    snap.refresh_from_db()
+    return snap
+
+
+def warehouse_root() -> WarehouseLocation:
+    return f6.location("WAREHOUSE")

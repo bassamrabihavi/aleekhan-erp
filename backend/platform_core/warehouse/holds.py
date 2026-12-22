@@ -33,6 +33,7 @@ from . import gates
 from .machines import HOLD, LOT
 from .models import (
     ACTIVE_RESERVATION_STATES,
+    LotKind,
     LotQualityStatus,
     MaterialLot,
     MaterialReservation,
@@ -214,6 +215,8 @@ def set_lot_grade(
         not_same(caller, lt.created_by_id, R6.APPROVER_IS_MAKER, field="lot")
         if lt.quality_status == LotQualityStatus.REJECTED:
             refuse(R6.LOT_REJECTED, field="lot_id")
+        if lt.lot_kind == LotKind.UNLOTTED:  # DEC-095 (c): the unlotted opening carries no grade (0056 CHECK)
+            refuse(R6.STATE_NOT_ALLOWED, field="lot_id", detail="an unlotted lot carries no grade")
         if MaterialReservation.objects.filter(lot=lt, state__in=ACTIVE_RESERVATION_STATES).exists():
             refuse(R6.STATE_NOT_ALLOWED, field="lot_id", detail="a reserved lot keeps its grade")
         before = {"grade_set": lt.grade_text is not None}

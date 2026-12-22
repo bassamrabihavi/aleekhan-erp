@@ -2,12 +2,12 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API
-  version: 0.16.0-draft
+  version: 0.17.0-draft
   summary: PHASE_00 + PHASE_01 platform contract + PHASE_02 identity/commercial + PHASE_03 engineering/supply/toolroom
     operations (all implemented; 03.4) + PHASE_04 materials/BOM/OPC/time/production-sheet operations (all implemented; 04.4)
     + PHASE_05 planning / resources / maintenance operations (implemented; 05.4) + PHASE_05 integration read models
     (input freshness, repair needs; 05.6) + PHASE_06 warehouse / supply / Rahkaran snapshot / reconciliation
-    operations (PLANNED; 06.4).
+    operations (implemented; 06.4).
   description: |
     Status: DRAFT (PHASE_00 / 00.1 Discovery & Contract, implemented in 00.4). Not approved. This hand-written
     document is the contract (contract-first): the backend is tested against it (route parity, security
@@ -302,6 +302,29 @@ info:
     unchanged. No implemented operation changes. Rules pinned by
     `backend/platform_core/tests/test_api_contract_planned_phase06.py`.
 
+    0.17.0-draft (PHASE_06 / 06.4 Backend/API): 63 of the 81 PHASE_06 operations are IMPLEMENTED and routed (the
+    `x-aleekhan-status: planned` / `x-aleekhan-step` markers are removed); 18 stay PLANNED with
+    `x-aleekhan-planned-reason` (the supply engine of DEC-104 - suppliers, requisitions, supply orders, ETA, delivery
+    notices -, requirement-run input assembly and its list, batch re-validation, the ERP adjustment task, location
+    update; not routed). Permissions = matrix v6.0 (DEC-094 APPROVED, `x-aleekhan-decided-by`). Rule gates = the
+    engine (`warehouse/gates.py` OPERATION_GATES): DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22) and its
+    gate is open (`x-aleekhan-provisional-by`); every other closed decision of an operation is named by
+    `x-aleekhan-blocked-by` (409 RULE_NOT_APPROVED: DEC-016 snapshot accounting / reconciliation, DEC-017 receipt /
+    reserve, DEC-095 opening, DEC-096 grade / reserve, DEC-097 reserve, DEC-098 GAP close / cancel, DEC-101 raw
+    cells). Operations implementing the recommended option of a P1 / P2 decision not yet asked (DEC-099, DEC-100,
+    DEC-102, DEC-103, DEC-105) carry `x-aleekhan-recommended-option`; `x-aleekhan-pending-proposal` is gone. The
+    planned PHASE_06 shapes were reshaped to the 06.3 engine before being served (no client existed): import profile
+    without `source_code` in the request, batch summary with `source_snapshot_id` (no profile revision link),
+    findings per row error code (not paginated), staging row states of the framework, raw cells as an offset page
+    (offset >= 0, 1 <= limit <= 100), the stale banner `SnapshotBanner` (threshold_hours, threshold_basis
+    TECHNICAL_DEFAULT / PARAMETER, flags SAME_AS_OF) on the snapshot list and on availability, snapshot `flags`,
+    availability per material with lot / location balances, reconciliation findings with a text entity reference and
+    `material_id`, no `material_ids` / `note` on reconciliation create, no evidence on a finding decision, lot
+    balances with `reserved_qty`, an immutable receipt (no row version), `bom_qty` of a separation line, `suspended`
+    of a reservation, no body on submit / account / sign-off. Refusal reasons:
+    `x-aleekhan-conventions.phase06_refusal_reasons` (= the engine catalogue); `ErrorCode` unchanged. Rules pinned by
+    `backend/platform_core/tests/test_api_phase06_contract.py`.
+
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
     within v1. Security is declared top-level (`sessionCookie`, deny by default); only the platform probes
@@ -416,26 +439,26 @@ tags:
     description: 'PHASE_05 (PLANNED, 05.4): machine register, parallel slots, downtime calendar and release to production (Maintenance;
       page 51 PHASE_05 part, N5-4).'
   - name: integration-import
-    description: 'PHASE_06 (PLANNED, 06.4): import profiles, staged batches, findings, raw cells (pages 43; read-only sources,
+    description: 'PHASE_06 (06.4): import profiles, staged batches, findings, raw cells (pages 43; read-only sources,
       ADR-001).'
   - name: integration-reconciliation
-    description: 'PHASE_06 (PLANNED, 06.4): Rahkaran snapshot vs operational ledger findings, decisions, owner sign-off (page
+    description: 'PHASE_06 (06.4): Rahkaran snapshot vs operational ledger findings, decisions, owner sign-off (page
       44).'
   - name: warehouse-snapshot
-    description: 'PHASE_06 (PLANNED, 06.4): Rahkaran stock snapshots (ListData) as dated official evidence; never available-to-promise.'
+    description: 'PHASE_06 (06.4): Rahkaran stock snapshots (ListData) as dated official evidence; never available-to-promise.'
   - name: warehouse-stock
-    description: 'PHASE_06 (PLANNED, 06.4): locations, lots / rolls / remnants, append-only stock ledger, receipts, moves, returns,
+    description: 'PHASE_06 (06.4): locations, lots / rolls / remnants, append-only stock ledger, receipts, moves, returns,
       opening balance, counts, availability (page 49).'
   - name: material-quality
-    description: 'PHASE_06 (PLANNED, 06.4): quarantine and quality holds of material lots, lot grade text (page 24 PHASE_06
+    description: 'PHASE_06 (06.4): quarantine and quality holds of material lots, lot grade text (page 24 PHASE_06
       part; inspection is PHASE_08).'
   - name: warehouse-reservation
-    description: 'PHASE_06 (PLANNED, 06.4): separation per serial, atomic lot reservation, release, issue to production (page
+    description: 'PHASE_06 (06.4): separation per serial, atomic lot reservation, release, issue to production (page
       18).'
   - name: warehouse-gap
-    description: 'PHASE_06 (PLANNED, 06.4): shortage (GAP) cases closed only by warehouse-confirmed receipts (page 19).'
+    description: 'PHASE_06 (06.4): shortage (GAP) cases closed only by warehouse-confirmed receipts (page 19).'
   - name: supply-material
-    description: 'PHASE_06 (PLANNED, 06.4): suppliers, purchase requisitions, supply follow-up with versioned ETA, requirement
+    description: 'PHASE_06 (06.4): suppliers, purchase requisitions, supply follow-up with versioned ETA, requirement
       runs (page 20; no price).'
 paths:
   /health/live:
@@ -23280,15 +23303,13 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /integration/import-profiles:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     get:
       tags:
       - integration-import
       operationId: listImportProfiles
       summary: List import profiles (sheet / header mapping per source; page 43)
-      description: Requires permission `integration.import.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `integration.import.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: integration.import.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -23317,17 +23338,16 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
     post:
       tags:
       - integration-import
       operationId: createImportProfile
       summary: Create an import profile (no mapping yet)
-      description: 'Requires permission `integration.import_profile.manage` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). PENDING NEW DECISION
-        N6-7: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+      description: Requires permission `integration.import_profile.manage` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope
+        - a record outside it answers 404). Implements the recommended option (a) of DEC-100 (P1 / P2, not yet asked; reversible).
       x-aleekhan-permission: integration.import_profile.manage
-      x-aleekhan-pending-proposal:
-      - N6-7
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -23355,6 +23375,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -23363,9 +23385,11 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-recommended-option:
+      - DEC-100
+      x-aleekhan-decided-by:
+      - DEC-094
   /integration/import-profiles/{import_profile_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/ImportProfileId'
     get:
@@ -23373,8 +23397,8 @@ paths:
       - integration-import
       operationId: getImportProfile
       summary: Get an import profile with its revisions
-      description: Requires permission `integration.import.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `integration.import.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: integration.import.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -23400,9 +23424,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /integration/import-profiles/{import_profile_id}/revisions:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/ImportProfileId'
     post:
@@ -23410,12 +23434,10 @@ paths:
       - integration-import
       operationId: proposeImportProfileRevision
       summary: Propose a mapping revision (sheet, header row, header -> field, declared units; sensitive columns IGNORED)
-      description: 'Requires permission `integration.import_profile.manage` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). PENDING NEW DECISION
-        N6-7: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+      description: Requires permission `integration.import_profile.manage` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope
+        - a record outside it answers 404). Implements the recommended option (a) of DEC-100, DEC-103 (P1 / P2, not yet asked;
+        reversible).
       x-aleekhan-permission: integration.import_profile.manage
-      x-aleekhan-pending-proposal:
-      - N6-7
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -23453,9 +23475,12 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-recommended-option:
+      - DEC-100
+      - DEC-103
+      x-aleekhan-decided-by:
+      - DEC-094
   /integration/import-profile-revisions/{import_profile_revision_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/ImportProfileRevisionId'
     post:
@@ -23463,14 +23488,11 @@ paths:
       - integration-import
       operationId: approveImportProfileRevision
       summary: Approve a mapping revision (approver != proposer)
-      description: 'Requires permission `integration.import_profile.approve` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). Fresh MFA step-up
-        (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. PENDING NEW DECISION N6-7: 409 RULE_NOT_APPROVED
-        until the orchestrator registers and the employer decides it.'
+      description: Requires permission `integration.import_profile.approve` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope
+        - a record outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag)
+        of the resource (412 on a stale version). Implements the recommended option (a) of DEC-100 (P1 / P2, not yet asked; reversible).
       x-aleekhan-permission: integration.import_profile.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N6-7
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -23511,16 +23533,18 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-recommended-option:
+      - DEC-100
+      x-aleekhan-decided-by:
+      - DEC-094
   /integration/import-batches:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     get:
       tags:
       - integration-import
       operationId: listImportBatches
       summary: List import batches with provenance and validation counts
-      description: Requires permission `integration.import.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `integration.import.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: integration.import.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -23554,18 +23578,16 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
     post:
       tags:
       - integration-import
       operationId: createImportBatch
       summary: Stage a CLEAN quarantined upload (document revision) as an import batch; the file is never executed
-      description: 'Requires permission `integration.import.upload` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). The same file (SHA-256) returns
-        the existing batch (WH-01: one batch per file). Nothing is written to Rahkaran. PENDING NEW DECISION N6-7: 409 RULE_NOT_APPROVED
-        until the orchestrator registers and the employer decides it.'
+      description: Requires permission `integration.import.upload` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404). Implements the recommended option (a) of DEC-100, DEC-103 (P1 / P2, not yet asked; reversible).
       x-aleekhan-permission: integration.import.upload
-      x-aleekhan-pending-proposal:
-      - N6-7
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -23576,6 +23598,17 @@ paths:
             schema:
               $ref: '#/components/schemas/ImportBatchCreateRequest'
       responses:
+        '200':
+          description: 'The same file again: the existing batch (WH-01)'
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatchSummary'
         '201':
           description: Success
           headers:
@@ -23593,6 +23626,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -23601,9 +23636,12 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-recommended-option:
+      - DEC-100
+      - DEC-103
+      x-aleekhan-decided-by:
+      - DEC-094
   /integration/import-batches/{import_batch_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/ImportBatchId'
     get:
@@ -23611,8 +23649,8 @@ paths:
       - integration-import
       operationId: getImportBatch
       summary: Get an import batch
-      description: Requires permission `integration.import.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `integration.import.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: integration.import.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -23638,9 +23676,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /integration/import-batches/{import_batch_id}/findings:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/ImportBatchId'
     get:
@@ -23648,13 +23686,11 @@ paths:
       - integration-import
       operationId: listImportFindings
       summary: 'Validation findings of a batch (value-free: cell refs and counts)'
-      description: Requires permission `integration.import.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `integration.import.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: integration.import.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/PageSize'
       responses:
         '200':
           description: Success
@@ -23664,7 +23700,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ImportFindingPage'
+                $ref: '#/components/schemas/ImportFindingList'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -23675,9 +23711,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /integration/import-batches/{import_batch_id}/staging-rows:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/ImportBatchId'
     get:
@@ -23685,13 +23721,18 @@ paths:
       - integration-import
       operationId: previewStagingRows
       summary: Preview staged rows (mapped values, row status, error codes)
-      description: Requires permission `integration.import.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `integration.import.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: integration.import.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/PageSize'
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/StagingRowStatus'
       responses:
         '200':
           description: Success
@@ -23712,9 +23753,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /integration/import-batches/{import_batch_id}/raw-cells:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/ImportBatchId'
     get:
@@ -23722,27 +23763,29 @@ paths:
       - integration-import
       operationId: listRawCells
       summary: Raw cells of a batch (sheet, cell, raw value, cell type, formula text, cached value, normalised value; WH-05)
-      description: 'Requires permission `integration.raw_cell.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). PENDING NEW DECISION N6-8:
-        409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+      description: 'Requires permission `integration.raw_cell.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404). Rule gate: 409 RULE_NOT_APPROVED until DEC-101 is decided (permission, MFA and body are checked
+        first; nothing is written).'
       x-aleekhan-permission: integration.raw_cell.read
-      x-aleekhan-pending-proposal:
-      - N6-8
       parameters:
       - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/PageSize'
-      - name: sheet_name
+      - name: offset
         in: query
         required: false
+        description: First cell (0-based); offset >= 0 (REV-0635, 400 VALIDATION_FAILED otherwise).
         schema:
-          type: string
-          maxLength: 100
-      - name: formulas_only
+          type: integer
+          minimum: 0
+          default: 0
+      - name: limit
         in: query
         required: false
+        description: Cells per page, 1..100 (400 otherwise).
         schema:
-          type: boolean
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 100
       responses:
         '200':
           description: Success
@@ -23765,6 +23808,10 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-blocked-by:
+      - DEC-101
+      x-aleekhan-decided-by:
+      - DEC-094
   /integration/import-batches/{import_batch_id}/validate:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -23776,8 +23823,8 @@ paths:
       operationId: validateImportBatch
       summary: Validate a staged batch (control totals, row errors); never applies business data
       description: Requires permission `integration.import.upload` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version
-        (ETag) of the resource.
+        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version (ETag)
+        of the resource.
       x-aleekhan-permission: integration.import.upload
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -23819,9 +23866,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 06.4: the 06.3 engine validates a batch inside createImportBatch (one transaction:
+      receive, raw cells, staging, validation, snapshot); there is no separate re-validation use case. Stays PLANNED (not routed).'
   /integration/import-batches/{import_batch_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/ImportBatchId'
     post:
@@ -23829,9 +23876,8 @@ paths:
       - integration-import
       operationId: rejectImportBatch
       summary: Reject a batch before accounting (kept for audit)
-      description: Requires permission `integration.import.upload` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version
-        (ETag) of the resource.
+      description: Requires permission `integration.import.upload` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version).
       x-aleekhan-permission: integration.import.upload
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -23873,16 +23919,17 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/source-snapshots:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     get:
       tags:
       - warehouse-snapshot
       operationId: listSourceSnapshots
-      summary: List Rahkaran stock snapshots (official evidence as of the export time; never available-to-promise)
-      description: Requires permission `warehouse.snapshot.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      summary: List Rahkaran stock snapshots (official evidence as of the export time; never available-to-promise); the page carries
+        the stale banner (as_of, freshness, threshold basis, flags)
+      description: Requires permission `warehouse.snapshot.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: warehouse.snapshot.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -23911,9 +23958,9 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/source-snapshots/{source_snapshot_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/SourceSnapshotId'
     get:
@@ -23921,8 +23968,8 @@ paths:
       - warehouse-snapshot
       operationId: getSourceSnapshot
       summary: Get a snapshot with control totals, as_of and freshness
-      description: Requires permission `warehouse.snapshot.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.snapshot.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: warehouse.snapshot.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -23948,9 +23995,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/source-snapshots/{source_snapshot_id}/lines:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/SourceSnapshotId'
     get:
@@ -23958,8 +24005,8 @@ paths:
       - warehouse-snapshot
       operationId: listSourceSnapshotLines
       summary: Snapshot lines (opening / inbound / outbound / closing as signed evidence)
-      description: Requires permission `warehouse.snapshot.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.snapshot.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: warehouse.snapshot.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24001,9 +24048,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/source-snapshots/{source_snapshot_id}/account:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/SourceSnapshotId'
     post:
@@ -24011,24 +24058,16 @@ paths:
       - warehouse-snapshot
       operationId: accountSourceSnapshot
       summary: Account a validated snapshot as the current official one (exactly once per batch; older ones SUPERSEDED)
-      description: 'Requires permission `warehouse.snapshot.account` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). Fresh MFA step-up
-        (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id
-        DEC-016) until the decision is approved.'
+      description: 'Requires permission `warehouse.snapshot.account` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource
+        (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED until DEC-016 is decided (permission, MFA and body are checked
+        first; nothing is written).'
       x-aleekhan-permission: warehouse.snapshot.account
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
-      - DEC-016
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/OptionalNoteRequest'
       responses:
         '200':
           description: Success
@@ -24059,9 +24098,11 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-blocked-by:
+      - DEC-016
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/source-snapshots/{source_snapshot_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/SourceSnapshotId'
     post:
@@ -24069,9 +24110,9 @@ paths:
       - warehouse-snapshot
       operationId: rejectSourceSnapshot
       summary: Reject a snapshot (never accounted; kept for audit)
-      description: Requires permission `warehouse.snapshot.account` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+      description: Requires permission `warehouse.snapshot.account` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource
+        (412 on a stale version).
       x-aleekhan-permission: warehouse.snapshot.account
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -24114,16 +24155,16 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /integration/reconciliations:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     get:
       tags:
       - integration-reconciliation
       operationId: listReconciliations
       summary: List reconciliations
-      description: Requires permission `integration.reconciliation.read` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `integration.reconciliation.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope -
+        a record outside it answers 404).
       x-aleekhan-permission: integration.reconciliation.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24152,18 +24193,18 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
     post:
       tags:
       - integration-reconciliation
       operationId: createReconciliation
       summary: Compare an accounted Rahkaran snapshot with the operational ledger (findings only; nothing is corrected)
-      description: 'Requires permission `integration.reconciliation.manage` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). BLOCKED: 409 RULE_NOT_APPROVED
-        (decision_id DEC-015, DEC-016) until the decision is approved.'
+      description: 'Requires permission `integration.reconciliation.manage` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope
+        - a record outside it answers 404). Rule gate: 409 RULE_NOT_APPROVED until DEC-016 is decided (permission, MFA and body
+        are checked first; nothing is written). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later
+        employer answer wins. Implements the recommended option (a) of DEC-102 (P1 / P2, not yet asked; reversible).'
       x-aleekhan-permission: integration.reconciliation.manage
-      x-aleekhan-blocked-by:
-      - DEC-015
-      - DEC-016
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -24191,6 +24232,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -24199,9 +24242,15 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-blocked-by:
+      - DEC-016
+      x-aleekhan-provisional-by:
+      - DEC-015
+      x-aleekhan-recommended-option:
+      - DEC-102
+      x-aleekhan-decided-by:
+      - DEC-094
   /integration/reconciliations/{reconciliation_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/ReconciliationId'
     get:
@@ -24209,8 +24258,8 @@ paths:
       - integration-reconciliation
       operationId: getReconciliation
       summary: Get a reconciliation with its control totals
-      description: Requires permission `integration.reconciliation.read` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `integration.reconciliation.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope -
+        a record outside it answers 404).
       x-aleekhan-permission: integration.reconciliation.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24236,9 +24285,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /integration/reconciliations/{reconciliation_id}/findings:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/ReconciliationId'
     get:
@@ -24246,8 +24295,8 @@ paths:
       - integration-reconciliation
       operationId: listReconciliationFindings
       summary: Findings of a reconciliation
-      description: Requires permission `integration.reconciliation.read` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `integration.reconciliation.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope -
+        a record outside it answers 404).
       x-aleekhan-permission: integration.reconciliation.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24278,9 +24327,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /integration/reconciliation-findings/{reconciliation_finding_id}/decide:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/ReconciliationFindingId'
     post:
@@ -24288,9 +24337,8 @@ paths:
       - integration-reconciliation
       operationId: recordFindingDecision
       summary: Record the decision on a finding (with note / evidence; history is never rewritten)
-      description: Requires permission `integration.reconciliation.manage` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the
-        row version (ETag) of the resource.
+      description: Requires permission `integration.reconciliation.manage` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope
+        - a record outside it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version).
       x-aleekhan-permission: integration.reconciliation.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24332,6 +24380,8 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /integration/reconciliation-findings/{reconciliation_finding_id}/request-erp-adjustment:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -24343,9 +24393,9 @@ paths:
       operationId: requestErpAdjustment
       summary: Open a task for the Rahkaran document owner (outside the platform); no write-back to Rahkaran
       description: 'Requires permission `integration.reconciliation.manage` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the
-        row version (ETag) of the resource. PENDING NEW DECISION N6-9: 409 RULE_NOT_APPROVED until the orchestrator registers
-        and the employer decides it.'
+        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row
+        version (ETag) of the resource. PENDING NEW DECISION N6-9: 409 RULE_NOT_APPROVED until the orchestrator registers and the
+        employer decides it.'
       x-aleekhan-permission: integration.reconciliation.manage
       x-aleekhan-pending-proposal:
       - N6-9
@@ -24389,9 +24439,10 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 06.4: an ERP adjustment request needs a work task for the Rahkaran document
+      owner (DB CHECK); the 06.3 engine creates no such task (DEC-102 / N6-9 not yet asked). Stays PLANNED (not routed); recordFindingDecision
+      refuses ERP_ADJUSTMENT_REQUESTED.'
   /integration/reconciliations/{reconciliation_id}/sign-off:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/ReconciliationId'
     post:
@@ -24399,24 +24450,15 @@ paths:
       - integration-reconciliation
       operationId: signOffReconciliation
       summary: Owner sign-off (only with zero open findings; signer != creator)
-      description: 'Requires permission `integration.reconciliation.signoff` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). Fresh MFA step-up
-        (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. PENDING NEW DECISION N6-9: 409 RULE_NOT_APPROVED
-        until the orchestrator registers and the employer decides it.'
+      description: Requires permission `integration.reconciliation.signoff` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope
+        - a record outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag)
+        of the resource (412 on a stale version). Implements the recommended option (a) of DEC-102 (P1 / P2, not yet asked; reversible).
       x-aleekhan-permission: integration.reconciliation.signoff
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N6-9
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/OptionalNoteRequest'
       responses:
         '200':
           description: Success
@@ -24447,16 +24489,18 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-recommended-option:
+      - DEC-102
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/locations:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     get:
       tags:
       - warehouse-stock
       operationId: listWarehouseLocations
       summary: List warehouse locations (warehouse > zone > rack > bin)
-      description: Requires permission `warehouse.stock.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404).
       x-aleekhan-permission: warehouse.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24491,13 +24535,15 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
     post:
       tags:
       - warehouse-stock
       operationId: createWarehouseLocation
       summary: Register a location (no location is seeded)
-      description: Requires permission `warehouse.location.manage` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.location.manage` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: warehouse.location.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24526,6 +24572,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -24534,6 +24582,8 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/locations/{warehouse_location_id}:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -24545,8 +24595,8 @@ paths:
       operationId: updateWarehouseLocation
       summary: Rename / retire a location (retire refused while stock lies in it)
       description: Requires permission `warehouse.location.manage` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version
-        (ETag) of the resource.
+        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version (ETag)
+        of the resource.
       x-aleekhan-permission: warehouse.location.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24588,16 +24638,16 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 06.4: the 06.3 engine retires an empty location only and has no rename or reason
+      for it; a partial PATCH would silently drop fields. Stays PLANNED (not routed).'
   /warehouse/lots:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     get:
       tags:
       - warehouse-stock
       operationId: listMaterialLots
       summary: List material lots / rolls / remnants with quality status, owner, location balances
-      description: Requires permission `warehouse.stock.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404).
       x-aleekhan-permission: warehouse.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24650,9 +24700,9 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/lots/{material_lot_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/MaterialLotId'
     get:
@@ -24660,8 +24710,8 @@ paths:
       - warehouse-stock
       operationId: getMaterialLot
       summary: Get a lot
-      description: Requires permission `warehouse.stock.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404).
       x-aleekhan-permission: warehouse.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24687,9 +24737,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/lots/{material_lot_id}/ledger:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/MaterialLotId'
     get:
@@ -24697,8 +24747,8 @@ paths:
       - warehouse-stock
       operationId: listLotLedger
       summary: Append-only ledger of one lot
-      description: Requires permission `warehouse.stock.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404).
       x-aleekhan-permission: warehouse.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24724,16 +24774,16 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/ledger:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     get:
       tags:
       - warehouse-stock
       operationId: listStockLedger
       summary: Query the stock ledger
-      description: Requires permission `warehouse.stock.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404).
       x-aleekhan-permission: warehouse.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24784,27 +24834,23 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/availability:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     get:
       tags:
       - warehouse-stock
       operationId: getWarehouseAvailability
-      summary: 'Availability per material: on hand, quarantine, hold, reserved, available, next to the snapshot (as_of shown)'
-      description: 'Requires permission `warehouse.stock.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). BLOCKED: 409 RULE_NOT_APPROVED
-        (decision_id DEC-015) until the decision is approved.'
+      summary: Free stock per lot and location (RELEASED on hand - reserved, DEC-015 (a)) next to the Rahkaran snapshot banner
+        (as_of, freshness); the snapshot is never available-to-promise
+      description: Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer answer wins.
       x-aleekhan-permission: warehouse.stock.read
-      x-aleekhan-blocked-by:
-      - DEC-015
       parameters:
       - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/PageSize'
       - name: material_id
         in: query
-        required: false
+        required: true
         schema:
           type: string
           format: uuid
@@ -24817,27 +24863,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WarehouseAvailabilityPage'
+                $ref: '#/components/schemas/WarehouseAvailability'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-015
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/receipts:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     get:
       tags:
       - warehouse-stock
       operationId: listMaterialReceipts
       summary: List physical receipts
-      description: Requires permission `warehouse.stock.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404).
       x-aleekhan-permission: warehouse.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24867,21 +24917,19 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
     post:
       tags:
       - warehouse-stock
       operationId: postMaterialReceipt
       summary: Post a physical receipt (Warehouse only; creates lots and RECEIPT ledger entries)
-      description: 'Requires permission `warehouse.receipt.post` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). BLOCKED: 409 RULE_NOT_APPROVED
-        (decision_id DEC-015, DEC-017) until the decision is approved. PENDING NEW DECISION N6-6: 409 RULE_NOT_APPROVED until
-        the orchestrator registers and the employer decides it.'
+      description: 'Requires permission `warehouse.receipt.post` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404). Stock posting: the Idempotency-Key is the ledger key (same key + same payload = the first result;
+        another payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). Rule gate: 409 RULE_NOT_APPROVED until DEC-017 is decided (permission,
+        MFA and body are checked first; nothing is written). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate
+        is open; a later employer answer wins. Implements the recommended option (a) of DEC-099 (P1 / P2, not yet asked; reversible).'
       x-aleekhan-permission: warehouse.receipt.post
-      x-aleekhan-blocked-by:
-      - DEC-015
-      - DEC-017
-      x-aleekhan-pending-proposal:
-      - N6-6
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -24897,8 +24945,6 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
-            ETag:
-              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -24909,6 +24955,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -24917,16 +24965,23 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-blocked-by:
+      - DEC-017
+      x-aleekhan-provisional-by:
+      - DEC-015
+      x-aleekhan-recommended-option:
+      - DEC-099
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/moves:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     post:
       tags:
       - warehouse-stock
       operationId: moveStock
       summary: Move a quantity of a lot between locations (no status change)
-      description: Requires permission `warehouse.stock.move` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: 'Requires permission `warehouse.stock.move` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404). Stock posting: the Idempotency-Key is the ledger key (same key + same payload = the first result; another
+        payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH).'
       x-aleekhan-permission: warehouse.stock.move
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24953,6 +25008,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -24961,23 +25018,19 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/returns:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     post:
       tags:
       - warehouse-stock
       operationId: postMaterialReturn
       summary: Return material from production (optionally as a remnant lot)
-      description: 'Requires permission `warehouse.issue.post` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). BLOCKED: 409 RULE_NOT_APPROVED
-        (decision_id DEC-015) until the decision is approved. PENDING NEW DECISION N6-12: 409 RULE_NOT_APPROVED until the orchestrator
-        registers and the employer decides it.'
+      description: 'Requires permission `warehouse.issue.post` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404). Stock posting: the Idempotency-Key is the ledger key (same key + same payload = the first result; another
+        payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open;
+        a later employer answer wins. Implements the recommended option (a) of DEC-105 (P1 / P2, not yet asked; reversible).'
       x-aleekhan-permission: warehouse.issue.post
-      x-aleekhan-blocked-by:
-      - DEC-015
-      x-aleekhan-pending-proposal:
-      - N6-12
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -25003,6 +25056,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -25011,24 +25066,33 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-015
+      x-aleekhan-recommended-option:
+      - DEC-105
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/opening-balances:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     post:
       tags:
       - warehouse-stock
       operationId: postOpeningBalance
-      summary: Post the opening balance (method per N6-2; once per material and location)
-      description: 'Requires permission `warehouse.opening.post` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-015) until the decision is approved. PENDING NEW DECISION
-        N6-2: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+      summary: Post the opening balance (DEC-095 (c) - unlotted from the Rahkaran totals now, physical counts in waves)
+      description: 'Requires permission `warehouse.opening.post` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). Stock posting: the Idempotency-Key is the ledger
+        key (same key + same payload = the first result; another payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). DEC-095 (N6-2) is APPROVED,
+        option (c) (employer, 2026-12-22 13:33 UTC): SNAPSHOT_UNLOTTED opens, once, one UNLOTTED lot per material from the closing
+        totals of the ACCOUNTED Rahkaran snapshot (matched, balanced lines in the base unit; a material with an unusable line,
+        a total <= 0 or earlier stock entries is left out and named in the audit record) at a WAREHOUSE-level location, in QUARANTINE
+        with a hold, posted by a person other than the snapshot''s accountant (403 SELF_APPROVAL_FORBIDDEN); an unlotted lot never
+        serves a line with a grade requirement. PHYSICAL_COUNT posts an APPROVED OPENING count, by a person other than its approver,
+        once per count; a count naming its material group (scope_material_ids) and no single place replaces the group: the unlotted
+        lot is closed out by COUNT_ADJUSTMENT_OUT and every lot of the group ends at exactly its counted quantity (never unlotted
+        + counted; reserved stock is never uncovered); any other opening count is refused (409 STATE_TRANSITION_NOT_ALLOWED) while
+        a counted material still holds unlotted stock. Accounting the snapshot stays gated by DEC-016. Rule gate: DEC-015 (a) is
+        PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer answer wins.'
       x-aleekhan-permission: warehouse.opening.post
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
-      - DEC-015
-      x-aleekhan-pending-proposal:
-      - N6-2
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -25054,6 +25118,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -25062,16 +25128,19 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-015
+      x-aleekhan-decided-by:
+      - DEC-094
+      - DEC-095
   /warehouse/cycle-counts:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     get:
       tags:
       - warehouse-stock
       operationId: listCycleCounts
       summary: List counts
-      description: Requires permission `warehouse.stock.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404).
       x-aleekhan-permission: warehouse.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25100,13 +25169,15 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
     post:
       tags:
       - warehouse-stock
       operationId: startCycleCount
       summary: 'Start a count (blind by default: counters do not see the expected quantity)'
-      description: Requires permission `warehouse.count.manage` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.count.manage` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: warehouse.count.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25135,6 +25206,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -25143,9 +25216,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/cycle-counts/{cycle_count_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/CycleCountId'
     get:
@@ -25153,8 +25226,8 @@ paths:
       - warehouse-stock
       operationId: getCycleCount
       summary: Get a count with its lines
-      description: Requires permission `warehouse.stock.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404).
       x-aleekhan-permission: warehouse.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25180,9 +25253,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/cycle-counts/{cycle_count_id}/lines:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/CycleCountId'
     post:
@@ -25190,8 +25263,8 @@ paths:
       - warehouse-stock
       operationId: recordCountLine
       summary: Record a counted quantity
-      description: Requires permission `warehouse.count.manage` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.count.manage` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: warehouse.count.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25230,9 +25303,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/cycle-counts/{cycle_count_id}/submit:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/CycleCountId'
     post:
@@ -25240,20 +25313,13 @@ paths:
       - warehouse-stock
       operationId: submitCycleCount
       summary: Submit a count for approval
-      description: Requires permission `warehouse.count.manage` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version
-        (ETag) of the resource.
+      description: Requires permission `warehouse.count.manage` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version).
       x-aleekhan-permission: warehouse.count.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/OptionalNoteRequest'
       responses:
         '200':
           description: Success
@@ -25284,28 +25350,22 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/cycle-counts/{cycle_count_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/CycleCountId'
     post:
       tags:
       - warehouse-stock
       operationId: approveCountAdjustment
-      summary: 'Approve the count: variances become COUNT_ADJUSTMENT ledger entries (approver != counter); never a Rahkaran
-        write'
-      description: 'Requires permission `warehouse.count.approve` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-015)
-        until the decision is approved. PENDING NEW DECISION N6-9: 409 RULE_NOT_APPROVED until the orchestrator registers and
-        the employer decides it.'
+      summary: 'Approve the count: variances become COUNT_ADJUSTMENT ledger entries (approver != counter); never a Rahkaran write'
+      description: Requires permission `warehouse.count.approve` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource
+        (412 on a stale version). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer
+        answer wins. Implements the recommended option (a) of DEC-102 (P1 / P2, not yet asked; reversible).
       x-aleekhan-permission: warehouse.count.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
-      - DEC-015
-      x-aleekhan-pending-proposal:
-      - N6-9
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -25346,9 +25406,13 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-015
+      x-aleekhan-recommended-option:
+      - DEC-102
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/cycle-counts/{cycle_count_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/CycleCountId'
     post:
@@ -25356,9 +25420,9 @@ paths:
       - warehouse-stock
       operationId: rejectCycleCount
       summary: Reject a submitted count (no ledger effect)
-      description: Requires permission `warehouse.count.approve` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+      description: Requires permission `warehouse.count.approve` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource
+        (412 on a stale version).
       x-aleekhan-permission: warehouse.count.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -25401,16 +25465,16 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /qa/material-holds:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     get:
       tags:
       - material-quality
       operationId: listQualityHolds
       summary: List quarantines and quality holds of material lots
-      description: Requires permission `qa.material_hold.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `qa.material_hold.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404).
       x-aleekhan-permission: qa.material_hold.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25445,13 +25509,15 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
     post:
       tags:
       - material-quality
       operationId: applyQualityHold
       summary: 'Put a lot on quality hold (always allowed: adds a restriction; reservations of the lot are suspended)'
-      description: Requires permission `qa.material_hold.apply` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `qa.material_hold.apply` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: qa.material_hold.apply
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25480,6 +25546,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -25488,9 +25556,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /qa/material-holds/{quality_hold_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/QualityHoldId'
     get:
@@ -25498,8 +25566,8 @@ paths:
       - material-quality
       operationId: getQualityHold
       summary: Get a hold
-      description: Requires permission `qa.material_hold.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `qa.material_hold.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404).
       x-aleekhan-permission: qa.material_hold.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25525,9 +25593,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /qa/material-holds/{quality_hold_id}/release:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/QualityHoldId'
     post:
@@ -25535,17 +25603,12 @@ paths:
       - material-quality
       operationId: releaseQualityHold
       summary: Release or reject the held lot (QA only, never Warehouse alone)
-      description: 'Requires permission `qa.material_hold.release` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-015)
-        until the decision is approved. PENDING NEW DECISION N6-6: 409 RULE_NOT_APPROVED until the orchestrator registers and
-        the employer decides it.'
+      description: Requires permission `qa.material_hold.release` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource
+        (412 on a stale version). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer
+        answer wins. Implements the recommended option (a) of DEC-099 (P1 / P2, not yet asked; reversible).
       x-aleekhan-permission: qa.material_hold.release
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
-      - DEC-015
-      x-aleekhan-pending-proposal:
-      - N6-6
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -25586,9 +25649,13 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-015
+      x-aleekhan-recommended-option:
+      - DEC-099
+      x-aleekhan-decided-by:
+      - DEC-094
   /qa/material-lots/{material_lot_id}/grade:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/MaterialLotId'
     post:
@@ -25596,14 +25663,12 @@ paths:
       - material-quality
       operationId: setLotGrade
       summary: Record the lot grade as text (no grade table before DEC-019; eligibility per N6-3)
-      description: 'Requires permission `qa.material_grade.set` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). Fresh MFA step-up (401 MFA_REQUIRED
-        -> stepUpMfa). If-Match = the row version (ETag) of the resource. PENDING NEW DECISION N6-3: 409 RULE_NOT_APPROVED until
-        the orchestrator registers and the employer decides it.'
+      description: 'Requires permission `qa.material_grade.set` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource
+        (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED until DEC-096 is decided (permission, MFA and body are checked
+        first; nothing is written).'
       x-aleekhan-permission: qa.material_grade.set
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N6-3
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -25644,16 +25709,18 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-blocked-by:
+      - DEC-096
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/separations:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     get:
       tags:
       - warehouse-reservation
       operationId: listSeparations
       summary: List separations (material picking per serial)
-      description: Requires permission `warehouse.reservation.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.reservation.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: warehouse.reservation.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25688,13 +25755,15 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
     post:
       tags:
       - warehouse-reservation
       operationId: createSeparation
       summary: Open a separation for a serial from its RELEASED package BOM aggregate (requirement lines only, nothing reserved)
-      description: Requires permission `warehouse.reservation.request` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.reservation.request` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a
+        record outside it answers 404).
       x-aleekhan-permission: warehouse.reservation.request
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25723,6 +25792,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -25731,9 +25802,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/separations/{separation_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/SeparationId'
     get:
@@ -25741,8 +25812,8 @@ paths:
       - warehouse-reservation
       operationId: getSeparation
       summary: Get a separation with lines, reservations and shortages
-      description: Requires permission `warehouse.reservation.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.reservation.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: warehouse.reservation.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25768,9 +25839,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/separations/{separation_id}/reserve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/SeparationId'
     post:
@@ -25778,18 +25849,11 @@ paths:
       - warehouse-reservation
       operationId: reserveSeparation
       summary: Reserve lots atomically for the open lines (no overbooking, no held / ineligible lot; remainder = SHORTAGE)
-      description: 'Requires permission `warehouse.reservation.confirm` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the
-        row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-015, DEC-017) until the decision
-        is approved. PENDING NEW DECISION N6-3, N6-4: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer
-        decides it.'
+      description: 'Requires permission `warehouse.reservation.confirm` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a
+        record outside it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule gate:
+        409 RULE_NOT_APPROVED until DEC-017, DEC-097, DEC-096 is decided (permission, MFA and body are checked first; nothing is
+        written). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer answer wins.'
       x-aleekhan-permission: warehouse.reservation.confirm
-      x-aleekhan-blocked-by:
-      - DEC-015
-      - DEC-017
-      x-aleekhan-pending-proposal:
-      - N6-3
-      - N6-4
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -25830,9 +25894,15 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-blocked-by:
+      - DEC-017
+      - DEC-097
+      - DEC-096
+      x-aleekhan-provisional-by:
+      - DEC-015
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/separations/{separation_id}/issue:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/SeparationId'
     post:
@@ -25840,12 +25910,11 @@ paths:
       - warehouse-reservation
       operationId: issueSeparation
       summary: Hand reserved material over to production (ISSUE ledger; partial issue allowed)
-      description: 'Requires permission `warehouse.issue.post` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version
-        (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-015) until the decision is approved.'
+      description: 'Requires permission `warehouse.issue.post` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). Stock posting: the Idempotency-Key
+        is the ledger key (same key + same payload = the first result; another payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). DEC-015
+        (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer answer wins.'
       x-aleekhan-permission: warehouse.issue.post
-      x-aleekhan-blocked-by:
-      - DEC-015
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -25886,9 +25955,11 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-provisional-by:
+      - DEC-015
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/separations/{separation_id}/cancel:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/SeparationId'
     post:
@@ -25896,9 +25967,8 @@ paths:
       - warehouse-reservation
       operationId: cancelSeparation
       summary: Cancel a separation (releases its open reservations; issued stock unchanged)
-      description: Requires permission `warehouse.reservation.confirm` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the
-        row version (ETag) of the resource.
+      description: Requires permission `warehouse.reservation.confirm` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a
+        record outside it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version).
       x-aleekhan-permission: warehouse.reservation.confirm
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25940,16 +26010,16 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/reservations:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     get:
       tags:
       - warehouse-reservation
       operationId: listReservations
       summary: List reservations
-      description: Requires permission `warehouse.reservation.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.reservation.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: warehouse.reservation.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25996,9 +26066,9 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/reservations/{reservation_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/ReservationId'
     get:
@@ -26006,8 +26076,8 @@ paths:
       - warehouse-reservation
       operationId: getReservation
       summary: Get a reservation
-      description: Requires permission `warehouse.reservation.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.reservation.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: warehouse.reservation.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26033,9 +26103,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/reservations/{reservation_id}/release:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/ReservationId'
     post:
@@ -26043,9 +26113,8 @@ paths:
       - warehouse-reservation
       operationId: releaseReservation
       summary: Release the unissued part of a reservation
-      description: Requires permission `warehouse.reservation.confirm` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the
-        row version (ETag) of the resource.
+      description: Requires permission `warehouse.reservation.confirm` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a
+        record outside it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version).
       x-aleekhan-permission: warehouse.reservation.confirm
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26087,16 +26156,16 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/gaps:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     get:
       tags:
       - warehouse-gap
       operationId: listGapCases
       summary: List GAP (shortage) cases
-      description: Requires permission `warehouse.gap.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.gap.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404).
       x-aleekhan-permission: warehouse.gap.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26137,13 +26206,15 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
     post:
       tags:
       - warehouse-gap
       operationId: raiseGapCase
       summary: Raise a GAP from a SHORTAGE line (or manually for a serial and material)
-      description: Requires permission `warehouse.gap.manage` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.gap.manage` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404).
       x-aleekhan-permission: warehouse.gap.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26172,6 +26243,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -26180,9 +26253,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/gaps/{gap_case_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/GapCaseId'
     get:
@@ -26190,8 +26263,8 @@ paths:
       - warehouse-gap
       operationId: getGapCase
       summary: Get a GAP with the supply ETA history (read-only) and warehouse receipt allocations
-      description: Requires permission `warehouse.gap.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `warehouse.gap.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404).
       x-aleekhan-permission: warehouse.gap.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26217,9 +26290,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/gaps/{gap_case_id}/refer:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/GapCaseId'
     post:
@@ -26227,9 +26300,8 @@ paths:
       - warehouse-gap
       operationId: referGapToSupply
       summary: Refer a GAP to Supply (creates no receipt, changes no stock)
-      description: Requires permission `warehouse.gap.manage` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version
-        (ETag) of the resource.
+      description: Requires permission `warehouse.gap.manage` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version).
       x-aleekhan-permission: warehouse.gap.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26271,9 +26343,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/gaps/{gap_case_id}/close:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/GapCaseId'
     post:
@@ -26281,13 +26353,10 @@ paths:
       - warehouse-gap
       operationId: closeGapCase
       summary: Close a GAP covered by warehouse-confirmed receipts (never by a supply announcement or ETA)
-      description: 'Requires permission `warehouse.gap.close` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version
-        (ETag) of the resource. PENDING NEW DECISION N6-5: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer
-        decides it.'
+      description: 'Requires permission `warehouse.gap.close` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED
+        until DEC-098 is decided (permission, MFA and body are checked first; nothing is written).'
       x-aleekhan-permission: warehouse.gap.close
-      x-aleekhan-pending-proposal:
-      - N6-5
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -26328,9 +26397,11 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-blocked-by:
+      - DEC-098
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/gaps/{gap_case_id}/cancel:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/GapCaseId'
     post:
@@ -26338,9 +26409,9 @@ paths:
       - warehouse-gap
       operationId: cancelGapCase
       summary: Cancel a GAP that is no longer needed (reason mandatory)
-      description: Requires permission `warehouse.gap.close` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version
-        (ETag) of the resource.
+      description: 'Requires permission `warehouse.gap.close` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED
+        until DEC-098 is decided (permission, MFA and body are checked first; nothing is written).'
       x-aleekhan-permission: warehouse.gap.close
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26382,6 +26453,10 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-blocked-by:
+      - DEC-098
+      x-aleekhan-decided-by:
+      - DEC-094
   /supply/suppliers:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -26421,8 +26496,8 @@ paths:
       operationId: createSupplier
       summary: Register a supplier
       description: 'Requires permission `supply.supplier.manage` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). PENDING NEW DECISION N6-11:
-        409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). PENDING NEW DECISION N6-11: 409
+        RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
       x-aleekhan-permission: supply.supplier.manage
       x-aleekhan-pending-proposal:
       - N6-11
@@ -26461,6 +26536,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+      requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+      exist). Stays PLANNED (not routed).'
   /supply/purchase-requisitions:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -26548,6 +26626,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+      requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+      exist). Stays PLANNED (not routed).'
   /supply/purchase-requisitions/{purchase_requisition_id}:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -26585,6 +26666,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+      requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+      exist). Stays PLANNED (not routed).'
   /supply/purchase-requisitions/{purchase_requisition_id}/approve:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -26595,10 +26679,10 @@ paths:
       - supply-material
       operationId: approvePurchaseRequisition
       summary: Approve a requisition (approver != requester)
-      description: 'Requires permission `supply.requisition.approve` (deny by default; no role holds it before the PHASE_06
-        permission matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). Fresh MFA step-up
-        (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. PENDING NEW DECISION N6-11: 409
-        RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+      description: 'Requires permission `supply.requisition.approve` (deny by default; no role holds it before the PHASE_06 permission
+        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). Fresh MFA step-up (401 MFA_REQUIRED
+        -> stepUpMfa). If-Match = the row version (ETag) of the resource. PENDING NEW DECISION N6-11: 409 RULE_NOT_APPROVED until
+        the orchestrator registers and the employer decides it.'
       x-aleekhan-permission: supply.requisition.approve
       x-aleekhan-mfa-step-up: true
       x-aleekhan-pending-proposal:
@@ -26643,6 +26727,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+      requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+      exist). Stays PLANNED (not routed).'
   /supply/purchase-requisitions/{purchase_requisition_id}/cancel:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -26654,8 +26741,8 @@ paths:
       operationId: cancelPurchaseRequisition
       summary: Cancel a requisition
       description: Requires permission `supply.requisition.manage` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version
-        (ETag) of the resource.
+        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version (ETag)
+        of the resource.
       x-aleekhan-permission: supply.requisition.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26697,6 +26784,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+      requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+      exist). Stays PLANNED (not routed).'
   /supply/supply-orders:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -26705,8 +26795,8 @@ paths:
       - supply-material
       operationId: listSupplyOrders
       summary: List supply orders (follow-up of purchases; the official PO lives in Rahkaran)
-      description: Requires permission `supply.order.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `supply.order.read` (deny by default; no role holds it before the PHASE_06 permission matrix
+        is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
       x-aleekhan-permission: supply.order.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26747,8 +26837,8 @@ paths:
       operationId: createSupplyOrder
       summary: Open a supply follow-up for approved requisitions (Rahkaran PO number as a text reference)
       description: 'Requires permission `supply.order.manage` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). PENDING NEW DECISION N6-11:
-        409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). PENDING NEW DECISION N6-11: 409
+        RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
       x-aleekhan-permission: supply.order.manage
       x-aleekhan-pending-proposal:
       - N6-11
@@ -26787,6 +26877,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+      requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+      exist). Stays PLANNED (not routed).'
   /supply/supply-orders/{supply_order_id}:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -26797,8 +26890,8 @@ paths:
       - supply-material
       operationId: getSupplyOrder
       summary: Get a supply order (received quantity = warehouse receipts only)
-      description: Requires permission `supply.order.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `supply.order.read` (deny by default; no role holds it before the PHASE_06 permission matrix
+        is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
       x-aleekhan-permission: supply.order.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26824,6 +26917,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+      requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+      exist). Stays PLANNED (not routed).'
   /supply/supply-orders/{supply_order_id}/eta-revisions:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -26874,6 +26970,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+      requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+      exist). Stays PLANNED (not routed).'
   /supply/supply-orders/{supply_order_id}/delivery-notice:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -26885,8 +26984,8 @@ paths:
       operationId: announceSupplyDelivery
       summary: Record that the supplier announced a delivery (announced quantity only; no stock)
       description: Requires permission `supply.order.manage` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version
-        (ETag) of the resource.
+        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version (ETag)
+        of the resource.
       x-aleekhan-permission: supply.order.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26928,6 +27027,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+      requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+      exist). Stays PLANNED (not routed).'
   /supply/supply-orders/{supply_order_id}/cancel:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -26939,8 +27041,8 @@ paths:
       operationId: cancelSupplyOrder
       summary: Cancel a supply order
       description: Requires permission `supply.order.manage` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version
-        (ETag) of the resource.
+        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). If-Match = the row version (ETag)
+        of the resource.
       x-aleekhan-permission: supply.order.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26982,6 +27084,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+      requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+      exist). Stays PLANNED (not routed).'
   /supply/requirement-runs:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -27071,9 +27176,12 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+    x-aleekhan-planned-reason: 'Not implemented in 06.4: no requirement run can be started through the API yet (startRequirementRun
+      stays PLANNED), so the list shares its path; getRequirementRun is routed. Stays PLANNED. Not implemented in 06.4: the 06.3
+      engine computes the net formula from assembled inputs only; assembling firm demand x released BOM, remaining forecast, eligible
+      free stock and open supply from the database is not built, and the rule is gated by DEC-017 / DEC-106 (not yet decided).
+      Stays PLANNED (not routed).'
   /supply/requirement-runs/{requirement_run_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '06.4'
     parameters:
     - $ref: '#/components/parameters/RequirementRunId'
     get:
@@ -27081,8 +27189,8 @@ paths:
       - supply-material
       operationId: getRequirementRun
       summary: Get a requirement run with its rows
-      description: Requires permission `supply.requirement.read` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1).
+      description: Requires permission `supply.requirement.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+        outside it answers 404).
       x-aleekhan-permission: supply.requirement.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -27092,8 +27200,6 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
-            ETag:
-              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -27108,6 +27214,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
 components:
   securitySchemes:
     sessionCookie:
@@ -46396,7 +46504,6 @@ components:
       required:
       - code
       - name_fa
-      - source_code
       - target
       properties:
         code:
@@ -46405,8 +46512,6 @@ components:
           type: string
           minLength: 2
           maxLength: 200
-        source_code:
-          $ref: '#/components/schemas/SourceCode'
         target:
           $ref: '#/components/schemas/ImportTarget'
     ImportTargetField:
@@ -46574,7 +46679,6 @@ components:
       required:
       - import_batch_id
       - source_code
-      - import_profile_revision_id
       - file_sha256
       - byte_size
       - original_name
@@ -46586,17 +46690,13 @@ components:
       - finding_count
       - control_totals
       - row_version
+      - source_snapshot_id
       properties:
         import_batch_id:
           type: string
           format: uuid
         source_code:
           $ref: '#/components/schemas/SourceCode'
-        import_profile_revision_id:
-          type:
-          - string
-          - 'null'
-          format: uuid
         file_sha256:
           type: string
           pattern: ^[0-9a-f]{64}$
@@ -46631,6 +46731,11 @@ components:
         row_version:
           type: integer
           minimum: 1
+        source_snapshot_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
     ImportBatchSummaryPage:
       type: object
       additionalProperties: false
@@ -46676,18 +46781,16 @@ components:
       type: object
       additionalProperties: false
       required:
-      - finding_id
       - kind
       - severity
       - row_count
       - cell_refs
       - cell_refs_truncated
       properties:
-        finding_id:
-          type: string
-          format: uuid
         kind:
-          $ref: '#/components/schemas/SystemKey'
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]{2,63}$
+          description: Row error code of the validation (value-free).
         severity:
           $ref: '#/components/schemas/FindingSeverity'
         row_count:
@@ -46701,28 +46804,16 @@ components:
             maxLength: 40
         cell_refs_truncated:
           type: boolean
-    ImportFindingPage:
-      type: object
-      additionalProperties: false
-      required:
-      - items
-      - page
-      properties:
-        items:
-          type: array
-          maxItems: 100
-          items:
-            $ref: '#/components/schemas/ImportFinding'
-        page:
-          $ref: '#/components/schemas/PageMeta'
     StagingRowStatus:
       type: string
       enum:
       - NEW
-      - VALID
+      - PENDING_REVIEW
       - ERROR
-      - DUPLICATE
-      - IGNORED
+      - MATCHED
+      - REJECTED
+      - APPROVED
+      description: = integration framework staging row states (00.6).
     StagingRowPreview:
       type: object
       additionalProperties: false
@@ -46732,6 +46823,7 @@ components:
       - status
       - error_codes
       - mapped
+      - uom
       properties:
         row_no:
           type: integer
@@ -46756,6 +46848,10 @@ components:
             - 'null'
             maxLength: 500
           description: target_field -> raw text; IGNORED_SENSITIVE fields are never present.
+        uom:
+          oneOf:
+          - $ref: '#/components/schemas/UomCode'
+          - type: 'null'
     StagingRowPreviewPage:
       type: object
       additionalProperties: false
@@ -46835,15 +46931,28 @@ components:
       additionalProperties: false
       required:
       - items
-      - page
+      - offset
+      - limit
+      - next_offset
       properties:
         items:
           type: array
           maxItems: 100
           items:
             $ref: '#/components/schemas/RawCell'
-        page:
-          $ref: '#/components/schemas/PageMeta'
+        offset:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        next_offset:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+      description: Offset page of the raw cells (offset >= 0, 1 <= limit <= 100; REV-0635).
     SourceSnapshotStatus:
       type: string
       enum:
@@ -46870,6 +46979,7 @@ components:
       - accounted_at
       - superseded_by_id
       - row_version
+      - flags
       properties:
         source_snapshot_id:
           type: string
@@ -46921,12 +47031,18 @@ components:
         row_version:
           type: integer
           minimum: 1
+        flags:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/SnapshotFlag'
     SourceSnapshotPage:
       type: object
       additionalProperties: false
       required:
       - items
       - page
+      - banner
       properties:
         items:
           type: array
@@ -46935,6 +47051,8 @@ components:
             $ref: '#/components/schemas/SourceSnapshot'
         page:
           $ref: '#/components/schemas/PageMeta'
+        banner:
+          $ref: '#/components/schemas/SnapshotBanner'
     SnapshotLineMatchStatus:
       type: string
       enum:
@@ -46979,7 +47097,7 @@ components:
           format: uuid
         item_code_text:
           type: string
-          maxLength: 32
+          maxLength: 64
         uom_label:
           type: string
           maxLength: 64
@@ -47114,15 +47232,6 @@ components:
         source_snapshot_id:
           type: string
           format: uuid
-        material_ids:
-          type: array
-          maxItems: 500
-          items:
-            type: string
-            format: uuid
-        note:
-          type: string
-          maxLength: 500
     ReconciliationFindingStatus:
       type: string
       enum:
@@ -47136,7 +47245,8 @@ components:
       - ERP_ADJUSTMENT_REQUESTED
       - OPERATIONAL_CORRECTION_REQUESTED
       - DUPLICATE_SOURCE_ROW
-      description: No type rewrites history or changes Rahkaran.
+      description: No type rewrites history or changes Rahkaran; ERP_ADJUSTMENT_REQUESTED is refused in 06.4 (needs a work task,
+        requestErpAdjustment PLANNED).
     ReconciliationFinding:
       type: object
       additionalProperties: false
@@ -47156,6 +47266,7 @@ components:
       - decided_at
       - note
       - row_version
+      - material_id
       properties:
         reconciliation_finding_id:
           type: string
@@ -47164,7 +47275,9 @@ components:
           type: string
           format: uuid
         entity_reference:
-          $ref: '#/components/schemas/EntityRef'
+          type: string
+          maxLength: 200
+          description: Item code / unit (and the cell of an unmatched export line) as text; never a name or price.
         erp_value:
           oneOf:
           - $ref: '#/components/schemas/DecimalText'
@@ -47210,10 +47323,15 @@ components:
           type:
           - string
           - 'null'
-          maxLength: 500
+          maxLength: 1000
         row_version:
           type: integer
           minimum: 1
+        material_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
     ReconciliationFindingPage:
       type: object
       additionalProperties: false
@@ -47241,11 +47359,6 @@ components:
           type: string
           minLength: 3
           maxLength: 500
-        evidence_document_id:
-          type:
-          - string
-          - 'null'
-          format: uuid
     ErpAdjustmentRequest:
       type: object
       additionalProperties: false
@@ -47368,7 +47481,11 @@ components:
       - LOT
       - ROLL
       - REMNANT
-      description: A roll is a lot with its own measured quantity, never a conversion factor (DEC-017).
+      - UNLOTTED
+      description: A roll is a lot with its own measured quantity, never a conversion factor (DEC-017). UNLOTTED (DEC-095
+        (c) APPROVED, migration 0056) = the one lot per material opened from the ACCOUNTED Rahkaran snapshot total; no grade,
+        never serves a line with a grade requirement, never counted itself; closed out when its material group is replaced
+        by an approved physical opening count.
     LotQualityStatus:
       type: string
       enum:
@@ -47388,11 +47505,14 @@ components:
       required:
       - location_id
       - on_hand_qty
+      - reserved_qty
       properties:
         location_id:
           type: string
           format: uuid
         on_hand_qty:
+          $ref: '#/components/schemas/StockQuantityText'
+        reserved_qty:
           $ref: '#/components/schemas/StockQuantityText'
     MaterialLot:
       type: object
@@ -47490,7 +47610,8 @@ components:
         row_version:
           type: integer
           minimum: 1
-      description: available_qty is null while DEC-015 is open (never computed from an unapproved rule).
+      description: available_qty = RELEASED on hand - reserved (DEC-015 (a), PROVISIONAL); null while the DEC-015 gate is closed
+        (never computed from an unapproved rule).
     MaterialLotPage:
       type: object
       additionalProperties: false
@@ -47535,6 +47656,7 @@ components:
       - reservation_id
       - receipt_id
       - cycle_count_id
+      - source_snapshot_id
       - external_ref
       - reverses_entry_id
       - reason
@@ -47594,6 +47716,12 @@ components:
           - string
           - 'null'
           format: uuid
+        source_snapshot_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The ACCOUNTED Rahkaran snapshot of an unlotted OPENING entry (DEC-095 (c)); null otherwise.
         external_ref:
           type:
           - string
@@ -47631,77 +47759,6 @@ components:
             $ref: '#/components/schemas/StockLedgerEntry'
         page:
           $ref: '#/components/schemas/PageMeta'
-    WarehouseAvailabilityRow:
-      type: object
-      additionalProperties: false
-      required:
-      - material_id
-      - uom
-      - on_hand_qty
-      - quarantine_qty
-      - on_hold_qty
-      - reserved_qty
-      - available_qty
-      - lot_count
-      - snapshot_closing_qty
-      - snapshot_as_of
-      - snapshot_freshness
-      - difference_to_snapshot
-      properties:
-        material_id:
-          type: string
-          format: uuid
-        uom:
-          $ref: '#/components/schemas/UomCode'
-        on_hand_qty:
-          $ref: '#/components/schemas/StockQuantityText'
-        quarantine_qty:
-          $ref: '#/components/schemas/StockQuantityText'
-        on_hold_qty:
-          $ref: '#/components/schemas/StockQuantityText'
-        reserved_qty:
-          $ref: '#/components/schemas/StockQuantityText'
-        available_qty:
-          $ref: '#/components/schemas/StockQuantityText'
-        lot_count:
-          type: integer
-          minimum: 0
-        snapshot_closing_qty:
-          oneOf:
-          - $ref: '#/components/schemas/DecimalText'
-          - type: 'null'
-        snapshot_as_of:
-          oneOf:
-          - $ref: '#/components/schemas/UtcTimestamp'
-          - type: 'null'
-        snapshot_freshness:
-          $ref: '#/components/schemas/SnapshotFreshness'
-        difference_to_snapshot:
-          oneOf:
-          - $ref: '#/components/schemas/DecimalText'
-          - type: 'null'
-    WarehouseAvailabilityPage:
-      type: object
-      additionalProperties: false
-      required:
-      - items
-      - page
-      - snapshot_as_of
-      - snapshot_stale
-      properties:
-        items:
-          type: array
-          maxItems: 100
-          items:
-            $ref: '#/components/schemas/WarehouseAvailabilityRow'
-        page:
-          $ref: '#/components/schemas/PageMeta'
-        snapshot_as_of:
-          oneOf:
-          - $ref: '#/components/schemas/UtcTimestamp'
-          - type: 'null'
-        snapshot_stale:
-          type: boolean
     ReceiptLineRequest:
       type: object
       additionalProperties: false
@@ -47722,7 +47779,13 @@ components:
           minLength: 1
           maxLength: 64
         lot_kind:
-          $ref: '#/components/schemas/LotKind'
+          type: string
+          enum:
+          - LOT
+          - ROLL
+          - REMNANT
+          description: A receipt creates LOT / ROLL lots (REMNANT is refused, a remnant comes from a return); an UNLOTTED
+            lot comes only from the DEC-095 (c) opening.
         qty:
           $ref: '#/components/schemas/StockQuantityText'
         uom:
@@ -47800,7 +47863,6 @@ components:
       - posted_by
       - lots
       - gap_allocations
-      - row_version
       properties:
         receipt_id:
           type: string
@@ -47835,9 +47897,7 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/GapReceiptAllocation'
-        row_version:
-          type: integer
-          minimum: 1
+      description: Immutable (no row version); corrections are REVERSAL entries.
     MaterialReceiptPage:
       type: object
       additionalProperties: false
@@ -47920,7 +47980,10 @@ components:
       enum:
       - PHYSICAL_COUNT
       - SNAPSHOT_UNLOTTED
-      description: Options of N6-2.
+      description: 'DEC-095 (N6-2) APPROVED option (c) "(b) now, (a) in waves". SNAPSHOT_UNLOTTED = one UNLOTTED lot per material
+        from the closing totals of the ACCOUNTED Rahkaran snapshot (source_snapshot_id + a WAREHOUSE-level location_id), once.
+        PHYSICAL_COUNT = an APPROVED OPENING count (cycle_count_id); a count naming its material group and no single place
+        replaces the group (its unlotted lot is closed out, the group ends at exactly the counted quantity).' 
     OpeningBalanceRequest:
       type: object
       additionalProperties: false
@@ -47940,6 +48003,14 @@ components:
           - string
           - 'null'
           format: uuid
+          description: SNAPSHOT_UNLOTTED only - the current ACCOUNTED Rahkaran snapshot.
+        location_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: SNAPSHOT_UNLOTTED only - the ACTIVE WAREHOUSE-level location that holds the unlotted lots (no place
+            inside the warehouse).
         reason:
           type: string
           minLength: 3
@@ -47949,12 +48020,22 @@ components:
       additionalProperties: false
       required:
       - transaction_id
+      - entry_count
+      - lot_count
       - entries
       - lots
       properties:
         transaction_id:
           type: string
           format: uuid
+        entry_count:
+          type: integer
+          minimum: 1
+          description: Entries of the transaction; entries lists the first 200 (the stock ledger list shows all).
+        lot_count:
+          type: integer
+          minimum: 0
+          description: Lots touched by the transaction; lots lists the first 200.
         entries:
           type: array
           maxItems: 200
@@ -48313,6 +48394,7 @@ components:
       - state
       - gap_case_id
       - reservation_ids
+      - bom_qty
       properties:
         separation_line_id:
           type: string
@@ -48352,6 +48434,8 @@ components:
           items:
             type: string
             format: uuid
+        bom_qty:
+          $ref: '#/components/schemas/StockQuantityText'
     Separation:
       type: object
       additionalProperties: false
@@ -48490,6 +48574,7 @@ components:
       - released_at
       - release_reason
       - row_version
+      - suspended
       properties:
         reservation_id:
           type: string
@@ -48544,6 +48629,9 @@ components:
         row_version:
           type: integer
           minimum: 1
+        suspended:
+          type: boolean
+          description: Suspended while its lot is not RELEASED (QA hold).
     ReservationPage:
       type: object
       additionalProperties: false
@@ -49236,12 +49324,15 @@ components:
       - rule_version
       - rows
       - uncovered
+      - source_snapshot_id
       properties:
         requirement_run_id:
           type: string
           format: uuid
         program_version_id:
-          type: string
+          type:
+          - string
+          - 'null'
           format: uuid
         computed_at:
           $ref: '#/components/schemas/UtcTimestamp'
@@ -49271,6 +49362,11 @@ components:
           maxItems: 2000
           items:
             $ref: '#/components/schemas/UncoveredDemand'
+        source_snapshot_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
       description: Immutable stored snapshot; net = max(0, gross - eligible stock - open supply) per material x unit x grade under
         the rule of N6-13; forecast already consumed by firm orders is never added again (PLAN-01).
     RequirementRunPage:
@@ -49299,6 +49395,126 @@ components:
         note:
           type: string
           maxLength: 500
+    ImportFindingList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ImportFinding'
+      description: One finding per row error code (a handful per batch; not paginated).
+    SnapshotFlag:
+      type: string
+      enum:
+      - SAME_AS_OF
+      description: 'SAME_AS_OF: another (not rejected) export of the source carries the same as_of; accepted and flagged, never
+        refused (DEC-016 (c) as built behind the DEC-016 gate).'
+    SnapshotThresholdBasis:
+      type: string
+      enum:
+      - PARAMETER
+      - TECHNICAL_DEFAULT
+      - OWNER_APPROVED
+      - UNKNOWN
+      description: PARAMETER = warehouse.snapshot.max_age_hours given by the employer (DEC-016); TECHNICAL_DEFAULT = the labelled
+        24 h seed of the source (migration 0006) while DEC-016 is open; UNKNOWN = no source.
+    SnapshotBanner:
+      type: object
+      additionalProperties: false
+      required:
+      - snapshot_id
+      - as_of
+      - freshness
+      - threshold_hours
+      - threshold_basis
+      - threshold_configured
+      - flags
+      - blocked_by_decisions
+      properties:
+        snapshot_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        as_of:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        freshness:
+          $ref: '#/components/schemas/SnapshotFreshness'
+        threshold_hours:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
+        threshold_basis:
+          $ref: '#/components/schemas/SnapshotThresholdBasis'
+        threshold_configured:
+          type: boolean
+        flags:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/SnapshotFlag'
+        blocked_by_decisions:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+            pattern: ^DEC-[0-9]{3}$
+      description: 'Stale banner of the current ACCOUNTED Rahkaran snapshot (WH-01): UNKNOWN when nothing is accounted; while threshold_basis
+        is TECHNICAL_DEFAULT the UI shows it labelled as such (DEC-016 open).'
+    WarehouseAvailabilityBalance:
+      type: object
+      additionalProperties: false
+      required:
+      - lot_id
+      - location_id
+      - quality_status
+      - on_hand_qty
+      - reserved_qty
+      - free_qty
+      - uom
+      properties:
+        lot_id:
+          type: string
+          format: uuid
+        location_id:
+          type: string
+          format: uuid
+        quality_status:
+          $ref: '#/components/schemas/LotQualityStatus'
+        on_hand_qty:
+          $ref: '#/components/schemas/StockQuantityText'
+        reserved_qty:
+          $ref: '#/components/schemas/StockQuantityText'
+        free_qty:
+          $ref: '#/components/schemas/StockQuantityText'
+        uom:
+          $ref: '#/components/schemas/UomCode'
+      description: free_qty = on hand - reserved for a RELEASED lot, 0 otherwise (DEC-015 (a)).
+    WarehouseAvailability:
+      type: object
+      additionalProperties: false
+      required:
+      - material_id
+      - balances
+      - snapshot
+      properties:
+        material_id:
+          type: string
+          format: uuid
+        balances:
+          type: array
+          maxItems: 2000
+          items:
+            $ref: '#/components/schemas/WarehouseAvailabilityBalance'
+        snapshot:
+          $ref: '#/components/schemas/SnapshotBanner'
+      description: System ledger figures next to the Rahkaran snapshot banner; the two are never mixed (DEC-015 (a)).
 x-aleekhan-conventions:
   status: DRAFT
   error_codes:
@@ -49780,7 +49996,7 @@ x-aleekhan-conventions:
   - SWU credit ledger, rework / setup credit, person performance, HR skill master, salary, costing (PHASE_07 / PHASE_10; DEC-012)
   - maintenance orders, spare parts, calibration records of page 51 (PHASE_07 part of page 51)
   - any write to Rahkaran or to the legacy Planning / WH workbooks (ADR-001)
-  planned_phase06:
+  implemented_phase06:
     step: '06.4'
     tags:
     - integration-import
@@ -49796,23 +50012,40 @@ x-aleekhan-conventions:
     - /supply/
     - /qa/
     - /integration/
-    permission_matrix: PROPOSED v6.0 - docs/security/PERMISSION_MATRIX_DRAFT.md section 14 (proposal N6-1)
+    permissions: 'matrix v6.0 (DEC-094 APPROVED, migration 0054): 37 permissions, GLOBAL scope (one material warehouse); the five
+      WITHHELD grants (warehouse.receipt.post, warehouse.issue.post, warehouse.opening.post, qa.material_hold.release, supply.requirement.run)
+      are held by nobody until a later matrix version (403 for every role).'
     side_effect_free_operations: []
     sub_collections:
     - eta-revisions
     - lines
     - revisions
     blocked_by_decisions:
+      listRawCells:
+      - DEC-101
       accountSourceSnapshot:
       - DEC-016
       createReconciliation:
-      - DEC-015
       - DEC-016
+      postMaterialReceipt:
+      - DEC-017
+      setLotGrade:
+      - DEC-096
+      reserveSeparation:
+      - DEC-017
+      - DEC-097
+      - DEC-096
+      closeGapCase:
+      - DEC-098
+      cancelGapCase:
+      - DEC-098
+    provisional_operations:
+      createReconciliation:
+      - DEC-015
       getWarehouseAvailability:
       - DEC-015
       postMaterialReceipt:
       - DEC-015
-      - DEC-017
       postMaterialReturn:
       - DEC-015
       postOpeningBalance:
@@ -49823,95 +50056,172 @@ x-aleekhan-conventions:
       - DEC-015
       reserveSeparation:
       - DEC-015
-      - DEC-017
       issueSeparation:
       - DEC-015
-      startRequirementRun:
-      - DEC-015
-      - DEC-017
-    pending_new_decisions:
+    recommended_option_operations:
       createImportProfile:
-      - N6-7
+      - DEC-100
       proposeImportProfileRevision:
-      - N6-7
+      - DEC-100
+      - DEC-103
       approveImportProfileRevision:
-      - N6-7
+      - DEC-100
       createImportBatch:
-      - N6-7
-      listRawCells:
-      - N6-8
-      requestErpAdjustment:
-      - N6-9
+      - DEC-100
+      - DEC-103
+      createReconciliation:
+      - DEC-102
       signOffReconciliation:
-      - N6-9
+      - DEC-102
       postMaterialReceipt:
-      - N6-6
+      - DEC-099
       postMaterialReturn:
-      - N6-12
-      postOpeningBalance:
-      - N6-2
+      - DEC-105
       approveCountAdjustment:
-      - N6-9
+      - DEC-102
       releaseQualityHold:
-      - N6-6
-      setLotGrade:
-      - N6-3
-      reserveSeparation:
-      - N6-3
-      - N6-4
-      closeGapCase:
-      - N6-5
-      createSupplier:
-      - N6-11
-      approvePurchaseRequisition:
-      - N6-11
-      createSupplyOrder:
-      - N6-11
-      startRequirementRun:
-      - N6-13
-    receipt_rule: Only postMaterialReceipt (permission warehouse.receipt.post, Warehouse roles) creates a receipt, a lot or
-      a RECEIPT ledger entry. No supply-material operation creates or returns stock; an ETA revision or a delivery notice never
-      closes a GAP (WH-04, Gate).
-    rahkaran_rule: 'Rahkaran is read only (ADR-001): snapshots are imported Excel evidence with as_of; no operation writes to
-      Rahkaran; requestErpAdjustment opens a task for a person who owns the Rahkaran document; reconciliation never rewrites
-      history.'
+      - DEC-099
+    planned_operations:
+      validateImportBatch: 'Not implemented in 06.4: the 06.3 engine validates a batch inside createImportBatch (one transaction:
+        receive, raw cells, staging, validation, snapshot); there is no separate re-validation use case. Stays PLANNED (not routed).'
+      requestErpAdjustment: 'Not implemented in 06.4: an ERP adjustment request needs a work task for the Rahkaran document owner
+        (DB CHECK); the 06.3 engine creates no such task (DEC-102 / N6-9 not yet asked). Stays PLANNED (not routed); recordFindingDecision
+        refuses ERP_ADJUSTMENT_REQUESTED.'
+      updateWarehouseLocation: 'Not implemented in 06.4: the 06.3 engine retires an empty location only and has no rename or reason
+        for it; a partial PATCH would silently drop fields. Stays PLANNED (not routed).'
+      listRequirementRuns: 'Not implemented in 06.4: no requirement run can be started through the API yet (startRequirementRun
+        stays PLANNED), so the list shares its path; getRequirementRun is routed. Stays PLANNED.'
+      startRequirementRun: 'Not implemented in 06.4: the 06.3 engine computes the net formula from assembled inputs only; assembling
+        firm demand x released BOM, remaining forecast, eligible free stock and open supply from the database is not built, and
+        the rule is gated by DEC-017 / DEC-106 (not yet decided). Stays PLANNED (not routed).'
+      listSuppliers: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase requisitions,
+        supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines exist). Stays
+        PLANNED (not routed).'
+      createSupplier: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase requisitions,
+        supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines exist). Stays
+        PLANNED (not routed).'
+      listPurchaseRequisitions: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+        requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+        exist). Stays PLANNED (not routed).'
+      createPurchaseRequisition: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+        requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+        exist). Stays PLANNED (not routed).'
+      getPurchaseRequisition: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+        requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+        exist). Stays PLANNED (not routed).'
+      approvePurchaseRequisition: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+        requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+        exist). Stays PLANNED (not routed).'
+      cancelPurchaseRequisition: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+        requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+        exist). Stays PLANNED (not routed).'
+      listSupplyOrders: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase requisitions,
+        supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines exist). Stays
+        PLANNED (not routed).'
+      createSupplyOrder: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase requisitions,
+        supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines exist). Stays
+        PLANNED (not routed).'
+      getSupplyOrder: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase requisitions,
+        supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines exist). Stays
+        PLANNED (not routed).'
+      recordSupplierEta: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase requisitions,
+        supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines exist). Stays
+        PLANNED (not routed).'
+      announceSupplyDelivery: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase
+        requisitions, supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines
+        exist). Stays PLANNED (not routed).'
+      cancelSupplyOrder: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase requisitions,
+        supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines exist). Stays
+        PLANNED (not routed).'
+    idempotent_postings:
+    - postMaterialReceipt
+    - moveStock
+    - postMaterialReturn
+    - postOpeningBalance
+    - issueSeparation
+    versioned_actions: reserveSeparation / issueSeparation take the separation's row version and rejectImportBatch the batch's
+      (If-Match checked inside the write transaction); every other action passes its If-Match to the engine.
+    raw_cells: listRawCells is an offset page (offset >= 0, 1 <= limit <= 100, REV-0635) behind the DEC-101 gate and the field
+      permission integration.raw_cell.read.
+    receipt_rule: Only postMaterialReceipt (permission warehouse.receipt.post, Warehouse roles) creates a receipt, a lot or a RECEIPT
+      ledger entry. No supply-material operation creates or returns stock; an ETA revision or a delivery notice never closes a
+      GAP (WH-04, Gate).
+    rahkaran_rule: 'Rahkaran is read only (ADR-001): snapshots are imported Excel evidence with as_of; no operation writes to Rahkaran;
+      requestErpAdjustment opens a task for a person who owns the Rahkaran document; reconciliation never rewrites history.'
+    opening_rule: 'DEC-095 (N6-2) APPROVED option (c) (employer 2026-12-22 13:33 UTC; migration 0056): postOpeningBalance SNAPSHOT_UNLOTTED
+      opens one UNLOTTED lot per material from the ACCOUNTED Rahkaran snapshot totals (no grade, WAREHOUSE-level location,
+      never for a graded line), once; then PHYSICAL_COUNT of a material group (APPROVED OPENING count, scope_material_ids, no
+      single place) replaces the group: the unlotted lot is closed out by ledger entries (never deleted) and the group ends
+      at exactly the counted quantity (never unlotted + counted).'
     snapshot_rule: A validated batch becomes at most one accounted snapshot (WH-01); the official snapshot is never available-to-promise
-      and every view that shows it shows as_of and freshness (stale banner, Gate).
-    quantity_rule: Operational quantities are StockQuantityText (non-negative decimal text with a unit); snapshot values and
-      variances are signed DecimalText evidence. Units are converted only with an APPROVED material_uom_conversion (DEC-017);
-      no float.
+      and every view that shows it shows as_of and freshness (stale banner, Gate). The banner (SnapshotBanner) names threshold_hours,
+      threshold_basis (TECHNICAL_DEFAULT while DEC-016 is open) and flags (SAME_AS_OF).
+    quantity_rule: Operational quantities are StockQuantityText (non-negative decimal text with a unit); snapshot values and variances
+      are signed DecimalText evidence. Units are converted only with an APPROVED material_uom_conversion (DEC-017); no float.
     money_rule: No price, cost, tax, value or salary property in any PHASE_06 schema (Gate; N6-10).
-    refusal_reasons:
-      INSUFFICIENT_AVAILABLE_STOCK: STATE_TRANSITION_NOT_ALLOWED
-      NEGATIVE_STOCK_REFUSED: STATE_TRANSITION_NOT_ALLOWED
-      LOT_IN_QUARANTINE: STATE_TRANSITION_NOT_ALLOWED
-      LOT_ON_QUALITY_HOLD: STATE_TRANSITION_NOT_ALLOWED
-      LOT_REJECTED: STATE_TRANSITION_NOT_ALLOWED
-      LOT_GRADE_INELIGIBLE: STATE_TRANSITION_NOT_ALLOWED
-      LOT_OWNER_INELIGIBLE: STATE_TRANSITION_NOT_ALLOWED
-      LOT_EXPIRED: STATE_TRANSITION_NOT_ALLOWED
-      RESERVATION_EXCEEDS_REQUIREMENT: STATE_TRANSITION_NOT_ALLOWED
-      ISSUE_EXCEEDS_RESERVATION: STATE_TRANSITION_NOT_ALLOWED
-      UOM_CONVERSION_MISSING: STATE_TRANSITION_NOT_ALLOWED
-      UOM_MISMATCH: VALIDATION_FAILED
-      PACKAGE_NOT_RELEASED: STATE_TRANSITION_NOT_ALLOWED
-      SEPARATION_ALREADY_OPEN: STATE_TRANSITION_NOT_ALLOWED
-      GAP_UNCONFIRMED_RECEIPT: STATE_TRANSITION_NOT_ALLOWED
-      GAP_ALREADY_CLOSED: STATE_TRANSITION_NOT_ALLOWED
-      SNAPSHOT_ALREADY_ACCOUNTED: STATE_TRANSITION_NOT_ALLOWED
-      SNAPSHOT_OLDER_THAN_CURRENT: STATE_TRANSITION_NOT_ALLOWED
-      SNAPSHOT_AS_OF_MISSING: STATE_TRANSITION_NOT_ALLOWED
-      SNAPSHOT_CONTROL_TOTALS_FAILED: STATE_TRANSITION_NOT_ALLOWED
-      OPENING_BALANCE_EXISTS: STATE_TRANSITION_NOT_ALLOWED
-      COUNT_NOT_SUBMITTED: STATE_TRANSITION_NOT_ALLOWED
-      LOCATION_NOT_EMPTY: STATE_TRANSITION_NOT_ALLOWED
-      FINDINGS_STILL_OPEN: STATE_TRANSITION_NOT_ALLOWED
-      HEADER_NOT_MAPPED: VALIDATION_FAILED
-      APPROVER_IS_MAKER: SELF_APPROVAL_FORBIDDEN
-      SIGNER_IS_CREATOR: SELF_APPROVAL_FORBIDDEN
-      COUNT_APPROVER_IS_COUNTER: SELF_APPROVAL_FORBIDDEN
-      QA_RELEASE_NOT_BY_WAREHOUSE: ACCESS_DENIED
-      RECEIPT_NOT_BY_SUPPLY: ACCESS_DENIED
+  phase06_refusal_reasons:
+    REQUIRED: VALIDATION_FAILED
+    INVALID: VALIDATION_FAILED
+    QUANTITY_FORMAT: VALIDATION_FAILED
+    UOM_MISMATCH: VALIDATION_FAILED
+    HEADER_NOT_MAPPED: VALIDATION_FAILED
+    SHEET_NOT_FOUND: VALIDATION_FAILED
+    WORKBOOK_UNREADABLE: VALIDATION_FAILED
+    MAPPING_INVALID: VALIDATION_FAILED
+    STATE_NOT_ALLOWED: STATE_TRANSITION_NOT_ALLOWED
+    INSUFFICIENT_AVAILABLE_STOCK: STATE_TRANSITION_NOT_ALLOWED
+    NEGATIVE_STOCK_REFUSED: STATE_TRANSITION_NOT_ALLOWED
+    RESERVED_STOCK_NOT_FREE: STATE_TRANSITION_NOT_ALLOWED
+    LOT_IN_QUARANTINE: STATE_TRANSITION_NOT_ALLOWED
+    LOT_ON_QUALITY_HOLD: STATE_TRANSITION_NOT_ALLOWED
+    LOT_REJECTED: STATE_TRANSITION_NOT_ALLOWED
+    LOT_GRADE_INELIGIBLE: STATE_TRANSITION_NOT_ALLOWED
+    LOT_OWNER_INELIGIBLE: STATE_TRANSITION_NOT_ALLOWED
+    LOT_EXPIRED: STATE_TRANSITION_NOT_ALLOWED
+    LOT_MATERIAL_MISMATCH: STATE_TRANSITION_NOT_ALLOWED
+    RESERVATION_EXCEEDS_REQUIREMENT: STATE_TRANSITION_NOT_ALLOWED
+    RESERVATION_SUSPENDED: STATE_TRANSITION_NOT_ALLOWED
+    ISSUE_EXCEEDS_RESERVATION: STATE_TRANSITION_NOT_ALLOWED
+    UOM_CONVERSION_MISSING: STATE_TRANSITION_NOT_ALLOWED
+    PACKAGE_NOT_RELEASED: STATE_TRANSITION_NOT_ALLOWED
+    BOM_INCOMPLETE: STATE_TRANSITION_NOT_ALLOWED
+    SERIAL_NOT_IN_DEMAND: STATE_TRANSITION_NOT_ALLOWED
+    SEPARATION_ALREADY_OPEN: STATE_TRANSITION_NOT_ALLOWED
+    GAP_UNCONFIRMED_RECEIPT: STATE_TRANSITION_NOT_ALLOWED
+    GAP_ALREADY_CLOSED: STATE_TRANSITION_NOT_ALLOWED
+    GAP_ALLOCATION_EXCEEDS: STATE_TRANSITION_NOT_ALLOWED
+    RECEIPT_ALLOCATED_TO_GAP: STATE_TRANSITION_NOT_ALLOWED
+    ENTRY_ALREADY_REVERSED: STATE_TRANSITION_NOT_ALLOWED
+    SNAPSHOT_ALREADY_ACCOUNTED: STATE_TRANSITION_NOT_ALLOWED
+    SNAPSHOT_OLDER_THAN_CURRENT: STATE_TRANSITION_NOT_ALLOWED
+    SNAPSHOT_AS_OF_MISSING: STATE_TRANSITION_NOT_ALLOWED
+    SNAPSHOT_CONTROL_TOTALS_FAILED: STATE_TRANSITION_NOT_ALLOWED
+    BATCH_NOT_VALIDATED: STATE_TRANSITION_NOT_ALLOWED
+    PROFILE_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
+    OPENING_BALANCE_EXISTS: STATE_TRANSITION_NOT_ALLOWED
+    COUNT_NOT_SUBMITTED: STATE_TRANSITION_NOT_ALLOWED
+    COUNT_EMPTY: STATE_TRANSITION_NOT_ALLOWED
+    COUNT_STALE: STATE_TRANSITION_NOT_ALLOWED
+    RETURN_EXCEEDS_ISSUE: STATE_TRANSITION_NOT_ALLOWED
+    GAP_EXCEEDS_SHORTAGE: STATE_TRANSITION_NOT_ALLOWED
+    LOCATION_NOT_EMPTY: STATE_TRANSITION_NOT_ALLOWED
+    LOCATION_NOT_ACTIVE: STATE_TRANSITION_NOT_ALLOWED
+    FINDINGS_STILL_OPEN: STATE_TRANSITION_NOT_ALLOWED
+    APPROVER_IS_MAKER: SELF_APPROVAL_FORBIDDEN
+    SIGNER_IS_CREATOR: SELF_APPROVAL_FORBIDDEN
+    COUNT_APPROVER_IS_COUNTER: SELF_APPROVAL_FORBIDDEN
+    QA_RELEASE_NOT_BY_WAREHOUSE: ACCESS_DENIED
+    RECEIPT_NOT_BY_SUPPLY: ACCESS_DENIED
+    STOCK_RULE_NOT_APPROVED: RULE_NOT_APPROVED
+    SNAPSHOT_RULE_NOT_APPROVED: RULE_NOT_APPROVED
+    UOM_RULE_NOT_APPROVED: RULE_NOT_APPROVED
+    OPENING_RULE_NOT_APPROVED: RULE_NOT_APPROVED
+    GRADE_RULE_NOT_APPROVED: RULE_NOT_APPROVED
+    REQUIREMENT_RULE_NOT_APPROVED: RULE_NOT_APPROVED
+    RESERVATION_RULE_NOT_APPROVED: RULE_NOT_APPROVED
+    GAP_RULE_NOT_APPROVED: RULE_NOT_APPROVED
+    RAW_CELL_RULE_NOT_APPROVED: RULE_NOT_APPROVED
+    IDEMPOTENCY_PAYLOAD_MISMATCH: IDEMPOTENCY_KEY_REUSED
   out_of_scope_phase_06:
   - any write to Rahkaran or to the legacy WH / Planning workbooks (ADR-001); applying WH-.xlsm history (DEC-025, PHASE_12)
   - incoming inspection measurements, sampling plans, grade table and deviation permits of page 24 (PHASE_08; DEC-019)

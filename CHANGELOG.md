@@ -1057,3 +1057,26 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   TECHNICAL_DEFAULT of the source until the parameter exists - migration `0055_phase06_snapshot_same_as_of`
   (function body of `phase06_snapshot_guard()` only, reversible; head pins moved); REV-0635 `raw_cells`
   offset / limit validated.
+
+### 06.4 Backend/API (commit SHAs added by the orchestrator)
+- Written on machine `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (no private source read; every test value
+  SYNTHETIC). Contract 0.17.0-draft: 63 of 81 PHASE_06 operations routed (`platform_core/api/phase06/`), 18 kept
+  PLANNED with `x-aleekhan-planned-reason` (13 supply operations, requirement-run list / start, batch
+  re-validation, ERP adjustment task, location update); `implemented_phase06` conventions; listRawCells bounds and
+  the snapshot banner (threshold_hours, threshold_basis, flags) in the schemas (`docs/api/API_RUNTIME.md` §24).
+- DEC-015 (a) PROVISIONAL (DEC-068 default) opened in `engine/rules._APPROVED_RULE_DECISIONS`;
+  `warehouse/gates.DECISION_STATE["DEC-015"] = "PROVISIONAL"` (REV-0636); `gates.is_open` / `closed_decisions`.
+- REV-0637: receipt replay changing owner, customer, supply order or supply order line -> 422.
+- Tests: `test_api_phase06_contract.py`, `test_api_phase06_flows.py` (new); `test_api_contract_planned_phase06.py`
+  removed; registry / gate tests of `test_engine_rules_state.py`, `test_phase06_engine_pure.py`,
+  `test_phase06_engine_services.py` updated for the open DEC-015; version asserts of the PHASE_03 / 04 / 05 contract
+  tests.
+- DEC-095 APPROVED option (c) by the employer (2026-12-22 13:33 UTC): registry line in `engine/rules`,
+  `gates.DECISION_STATE["DEC-095"] = "APPROVED"`; `postOpeningBalance` SNAPSHOT_UNLOTTED (one UNLOTTED lot per
+  material from the ACCOUNTED Rahkaran totals, WAREHOUSE-level location, once, poster != accountant) and
+  PHYSICAL_COUNT wave replacement of a material group (unlotted lot closed out by COUNT_ADJUSTMENT_OUT, the group
+  ends at exactly the counted quantity); an unlotted lot never serves a graded line. Migration
+  `0056_phase06_unlotted_opening` (lot kind UNLOTTED, `uq_warehouse_material_lot_one_unlotted`,
+  `ck_warehouse_material_lot_unlotted_shape`, ledger guard `trg_warehouse_stock_ledger_a_unlotted`; reverse refused
+  while an UNLOTTED lot exists); head pins moved. Contract: method / location_id / LotKind UNLOTTED /
+  StockLedgerEntry.source_snapshot_id / StockPostingResult entry_count + lot_count; `opening_rule` convention.

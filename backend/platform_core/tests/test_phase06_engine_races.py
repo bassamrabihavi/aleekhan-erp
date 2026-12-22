@@ -11,7 +11,10 @@ double reservation, never negative stock, never a duplicate posting, never a 500
 * two issues of one reservation: the second is refused ISSUE_EXCEEDS_RESERVATION;
 * a quality hold and a reservation of the same lot: the reservation is refused LOT_ON_QUALITY_HOLD;
 * two GAP allocations of one receipt entry: the second is refused GAP_ALLOCATION_EXCEEDS;
-* a count approval after a concurrent move: refused COUNT_STALE.
+* a count approval after a concurrent move: refused COUNT_STALE;
+* DEC-095 (c): two unlotted openings from the accounted snapshot - the second is refused
+  OPENING_BALANCE_EXISTS (one UNLOTTED lot per material); two replacements of the same material group - the
+  second sees the first and the group ends at exactly the second count (never counted twice, never negative).
 
 Synthetic data only; committed rows are removed by the transactional flush (``audit_cleanup``)."""
 
@@ -214,3 +217,62 @@ def test_count_approval_after_a_concurrent_move_is_stale(p: People) -> None:
     )  # fmt: skip
     _refused(result, R6.COUNT_STALE)
     assert _bal(lt, a) == (D(9), D(0))
+
+
+# ------------------------------------------------------------------------------------------- DEC-095 (c)
+def _snap(p: People, mat: Any, closing: str) -> Any:
+    return w.accounted_snapshot([w.SnapLine(mat, closing, opening=closing)], uploader=p.dio, accountant=p.whm)
+
+
+def _unlotted(p: People, who: Any, snap: Any, root: Any) -> Any:
+    return postings.post_opening_balance(
+        who.caller, method="SNAPSHOT_UNLOTTED", reason="افتتاحیه ساختگی", source_snapshot_id=snap.pk,
+        location_id=root.pk, idempotency_key=uuid.uuid4(),
+    )  # fmt: skip
+
+
+def test_two_unlotted_openings_post_one_unlotted_lot(p: People) -> None:
+    mat, _u = w.stock_material()
+    snap, root = _snap(p, mat, "10"), w.warehouse_root()
+    third = w.holder_whm()
+    result = _race(lambda: _unlotted(p, p.whm2, snap, root), lambda: _unlotted(p, third, snap, root))
+    _refused(result, R6.OPENING_BALANCE_EXISTS)
+    (lt,) = MaterialLot.objects.filter(material=mat, lot_kind="UNLOTTED")
+    assert _bal(lt, root) == (D(10), D(0))
+    assert StockLedgerEntry.objects.filter(lot=lt).count() == 1
+
+
+def _approved_group_count(p: People, mat: Any, loc: Any, q: str) -> Any:
+    c = postings.start_count(p.who.caller, kind="OPENING", scope_material_ids=[mat.pk])
+    lt = postings.register_count_lot(
+        p.who.caller, c.pk, material_id=mat.pk, lot_no=f"SYN-W-{uuid.uuid4().hex[:6]}", lot_kind="ROLL"
+    )
+    postings.record_count_line(
+        p.who2.caller, c.pk, material_id=mat.pk, location_id=loc.pk, counted_qty=q, uom=mat.base_uom_id,
+        lot_id=lt.pk,
+    )  # fmt: skip
+    c.refresh_from_db()
+    c = postings.submit_count(p.who.caller, c.pk, expected_version=c.row_version)
+    c, _r = postings.approve_count(p.whm.caller, c.pk, expected_version=c.row_version)
+    return c
+
+
+def test_two_replacements_of_one_group_end_at_the_second_count(p: People) -> None:
+    mat, _u = w.stock_material()
+    snap, root = _snap(p, mat, "10"), w.warehouse_root()
+    _unlotted(p, p.whm2, snap, root)
+    a, b = w.bin_(), w.bin_()
+    c1, c2 = _approved_group_count(p, mat, a, "6"), _approved_group_count(p, mat, b, "4")
+
+    def replace(c: Any) -> Any:
+        return postings.post_opening_balance(
+            p.whm2.caller, method="PHYSICAL_COUNT", reason="جایگزینی ساختگی", cycle_count_id=c.pk,
+            idempotency_key=uuid.uuid4(),
+        )  # fmt: skip
+
+    result = _race(lambda: replace(c1), lambda: replace(c2))
+    assert not isinstance(result, BaseException), result
+    balances = list(LotBalance.objects.filter(lot__material=mat))
+    assert all(x.on_hand_qty >= 0 for x in balances)
+    assert sum((x.on_hand_qty for x in balances), D(0)) == D(4)  # the later count is the group's stock
+    assert sum((x.on_hand_qty for x in balances if x.location_id == a.pk), D(0)) == D(0)

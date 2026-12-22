@@ -33,7 +33,7 @@ from django.conf import settings
 from django.db import IntegrityError, connection, transaction
 
 from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission
-from platform_core.tests import test_api_contract_planned_phase06 as c06
+from platform_core.tests import test_api_phase06_contract as c06
 from platform_core.tests.conftest import assert_throwaway_test_db
 from platform_core.tests.migration_helpers import (
     drop_all_added_kind_counters as _drop_synthetic_new_kind_counters,
@@ -44,7 +44,7 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 APP = "platform_core"
-HEAD = (APP, "0055_phase06_snapshot_same_as_of")  # 06.3 R1: 0055 on top of 0054
+HEAD = (APP, "0056_phase06_unlotted_opening")  # 06.4: DEC-095 (c) 0056 on top of 0055
 BEFORE = (APP, "0053_phase06_rollback_guard")
 OWNER_GUARDS = ("platform_role_permission_guard", "platform_role_kind_guard", "platform_permission_ba_guard")
 
@@ -67,7 +67,7 @@ OWNER_PHASE06_BA = {
 
 def _planned() -> dict[str, list[dict[str, Any]]]:
     out: dict[str, list[dict[str, Any]]] = {}
-    for _p, _m, op in c06.phase06_operations():
+    for _p, _m, op in c06.all_phase06_operations():  # the 81 operations (63 routed + 18 planned)
         out.setdefault(op["x-aleekhan-permission"], []).append(op)
     return out
 
@@ -104,7 +104,8 @@ def test_v60_permissions_are_the_planned_phase06_permissions_with_the_same_mfa_f
             V60.PERMISSIONS[action][1]
         }, action
     mfa = {a for a, (_d, m, _b, _s) in V60.PERMISSIONS.items() if m}
-    assert mfa == c06.MFA_PERMISSIONS and len(mfa) == 8
+    # 06.4: supply.requisition.approve is used only by PLANNED operations (not in the routed MFA set)
+    assert mfa == c06.MFA_PERMISSIONS | {"supply.requisition.approve"} and len(mfa) == 8
     # every approval / sign-off / posting with a business decision: MFA + BA + SoD (DB CHECK, DEC-032)
     ba = {a for a, (_d, _m, b, _s) in V60.PERMISSIONS.items() if b}
     assert ba == mfa
@@ -113,14 +114,27 @@ def test_v60_permissions_are_the_planned_phase06_permissions_with_the_same_mfa_f
     assert {a for a in V60.PERMISSIONS if a.endswith((".approve", ".account", ".signoff"))} <= mfa
 
 
+# 0054 (06.2) withheld a permission when every operation of it was blocked by one of the decisions the 06.1
+# contract named (DEC-015 / 016 / 017); the per-operation gates of DEC-095 .. DEC-101 came into the contract
+# in 06.3 / 06.4 and were never a withholding reason (those permissions are granted; the engine gate refuses).
+MATRIX_ERA_GATES = {"DEC-015", "DEC-016", "DEC-017"}
+
+
 def test_withheld_permissions_are_exactly_those_whose_every_operation_is_blocked_by_an_open_decision() -> (
     None
 ):
     status = c06._decision_status()
     blocked_by: dict[str, set[str]] = {}
     for action, ops in _planned().items():
+        # 06.4: DEC-015 is PROVISIONAL (x-aleekhan-provisional-by), still not APPROVED - a WITHHELD permission
+        # stays withheld until a later matrix version grants it (06.4 report: gap)
         per_op = [
-            {d for d in op.get("x-aleekhan-blocked-by", []) if status.get(d) != "APPROVED"} for op in ops
+            {
+                d
+                for d in op.get("x-aleekhan-blocked-by", []) + op.get("x-aleekhan-provisional-by", [])
+                if status.get(d) != "APPROVED" and d in MATRIX_ERA_GATES
+            }
+            for op in ops
         ]
         if all(per_op):
             blocked_by[action] = set().union(*per_op)

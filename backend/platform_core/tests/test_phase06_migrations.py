@@ -1,5 +1,6 @@
-"""PHASE_06 / 06.2 migrations 0051-0054 (+ 06.3 R1 0055): reverse to 0050 (the PHASE_05 head) and forward
-again on the test database. Reverse leaves no PHASE_06 table, view, function or trigger and keeps every
+"""PHASE_06 / 06.2 migrations 0051-0054 (+ 06.3 R1 0055, + 06.4 0056 DEC-095 (c)): reverse to 0050 (the
+PHASE_05 head) and forward again on the test database. Reverse leaves no PHASE_06 table, view, function or
+trigger and keeps every
 PHASE_05 object and the catalogue except the matrix v6.0 rows of 0054 (0053 seeds nothing; the reverse of
 0054 is pinned by test_phase06_matrix.py); forward restores a schema and catalogue identical to
 the one before (columns, constraint / index / FK definitions and names, triggers, function bodies). A reverse
@@ -31,7 +32,7 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 from platform_core.tests.test_phase05_migrations import without_v60
 
 P05_HEAD = (APP, "0050_phase05_integration")
-HEAD = (APP, "0055_phase06_snapshot_same_as_of")  # 06.3 R1: 0055 on top of 0054
+HEAD = (APP, "0056_phase06_unlotted_opening")  # 06.4: DEC-095 (c) 0056 on top of 0055
 GUARDS06 = import_module("platform_core.migrations.0052_phase06_db_guards")
 SEED06 = import_module("platform_core.migrations.0053_phase06_rollback_guard")
 GUARDS05 = import_module("platform_core.migrations.0047_phase05_db_guards")
@@ -42,6 +43,7 @@ P06_MIGRATIONS = {
     "0053_phase06_rollback_guard",
     "0054_dec094_matrix_v60",
     "0055_phase06_snapshot_same_as_of",
+    "0056_phase06_unlotted_opening",
 }
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("phase04_tx")]
@@ -91,8 +93,16 @@ def test_reverse_is_refused_while_a_phase06_row_exists_and_the_database_stays_at
     try:
         with pytest.raises(RuntimeError, match=r"PHASE06_ROLLBACK_REFUSED: .*supply_supplier"):
             _migrate(P05_HEAD)
-        # 0055 and 0054 (no v6.0 role holder) reverse first, then 0053 refuses: the PHASE_06 tables stay
-        assert P06_MIGRATIONS - {"0054_dec094_matrix_v60", "0055_phase06_snapshot_same_as_of"} <= _applied()
+        # 0056, 0055 and 0054 (no v6.0 role holder, no UNLOTTED lot) reverse first, then 0053 refuses
+        assert (
+            P06_MIGRATIONS
+            - {
+                "0054_dec094_matrix_v60",
+                "0055_phase06_snapshot_same_as_of",
+                "0056_phase06_unlotted_opening",
+            }
+            <= _applied()
+        )
         assert _rows("SELECT count(*) FROM supply_supplier WHERE code = 'SYN-RB'") == [(1,)]
     finally:
         # TEST-ONLY: the throw-away test DB owner removes the synthetic row (no-delete trigger by design)
@@ -109,3 +119,58 @@ def test_reverse_is_refused_while_a_phase06_row_exists_and_the_database_stays_at
 def test_the_rollback_guard_covers_every_phase06_table() -> None:
     assert set(SEED06.DATA_TABLES) == set(GUARDS06.PHASE06_TABLES)
     assert len(SEED06.DATA_TABLES) == 27
+
+
+U56_BEFORE = (APP, "0055_phase06_snapshot_same_as_of")
+
+
+def test_0056_reverse_restores_0055_and_forward_restores_the_unlotted_schema() -> None:
+    """DEC-095 (c): 0056 reverses cleanly while no UNLOTTED lot exists (constraints, trigger and function go,
+    the 0051 lot-kind CHECK is back) and forward restores the identical schema."""
+    assert _leaf() == HEAD
+    _drop_synthetic_new_kind_counters()
+    schema_before = _snapshot()
+    try:
+        _migrate(U56_BEFORE)
+        assert "0056_phase06_unlotted_opening" not in _applied()
+        assert not _rows("SELECT 1 FROM pg_proc WHERE proname = 'phase06_ledger_unlotted_guard'")
+        assert not _rows(
+            "SELECT 1 FROM pg_constraint WHERE conname IN "
+            "('uq_warehouse_material_lot_one_unlotted', 'ck_warehouse_material_lot_unlotted_shape')"
+        )
+        ((src,),) = _rows(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+            "WHERE conname = 'ck_warehouse_material_lot_lot_kind'"
+        )
+        assert "UNLOTTED" not in src and "REMNANT" in src
+    finally:
+        _migrate(_leaf())
+    assert _snapshot() == schema_before
+
+
+def test_0056_reverse_is_refused_while_an_unlotted_lot_exists() -> None:
+    from platform_core.devtools import phase06_factories as f6
+    from platform_core.devtools.phase01_factories import user
+
+    assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+    _drop_synthetic_new_kind_counters()
+    f6.ensure_phase06_catalogue()
+    mat, _unit = f6.material()
+    lt = f6.lot(mat, user(), quality="QUARANTINE", lot_kind="UNLOTTED", lot_no="UNLOTTED")
+    try:
+        with pytest.raises(Exception, match=r"PHASE06_UNLOTTED_ROLLBACK_REFUSED"):
+            _migrate(U56_BEFORE)
+        assert "0056_phase06_unlotted_opening" in _applied()
+        assert _rows("SELECT lot_kind FROM warehouse_material_lot WHERE id = %s", [str(lt.pk)]) == [
+            ("UNLOTTED",)
+        ]
+    finally:
+        # TEST-ONLY: the throw-away test DB owner removes the synthetic lot (no-delete trigger by design)
+        with connection.cursor() as cur:
+            cur.execute("ALTER TABLE warehouse_material_lot DISABLE TRIGGER USER")
+            try:
+                cur.execute("DELETE FROM warehouse_material_lot WHERE id = %s", [str(lt.pk)])
+            finally:
+                cur.execute("ALTER TABLE warehouse_material_lot ENABLE TRIGGER USER")
+        _migrate(_leaf())
+    assert _leaf() == HEAD

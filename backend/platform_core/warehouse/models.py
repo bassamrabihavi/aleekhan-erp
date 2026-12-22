@@ -138,6 +138,9 @@ class LotKind(models.TextChoices):
     LOT = "LOT", "Lot / batch"
     ROLL = "ROLL", "Roll (own measured quantity, never a unit factor, C-228)"
     REMNANT = "REMNANT", "Remnant of a parent lot (DEC-105 open)"
+    # DEC-095 (c) APPROVED (0056): one per material, opened from the ACCOUNTED Rahkaran snapshot total;
+    # no grade, no owner customer, no receipt; replaced group by group by an APPROVED opening count
+    UNLOTTED = "UNLOTTED", "Unlotted opening from the Rahkaran total (DEC-095 (c))"
 
 
 class LotQualityStatus(models.TextChoices):
@@ -206,6 +209,24 @@ class MaterialLot(AuditColumns):
             CheckConstraint(
                 condition=Q(supply_order_line__isnull=True) | Q(receipt__isnull=False),
                 name="ck_warehouse_material_lot_order_line_needs_receipt",
+            ),
+            # DEC-095 (c) (0056): at most one UNLOTTED lot per material; it carries no grade, no expiry, no
+            # customer owner and no receipt (it serves only lines without a grade requirement)
+            UniqueConstraint(
+                fields=["material"],
+                condition=Q(lot_kind=LotKind.UNLOTTED),
+                name="uq_warehouse_material_lot_one_unlotted",
+            ),
+            CheckConstraint(
+                condition=~Q(lot_kind=LotKind.UNLOTTED)
+                | Q(
+                    grade_text__isnull=True,
+                    expiry_date__isnull=True,
+                    owner_kind=LotOwnerKind.COMPANY,
+                    receipt__isnull=True,
+                    supply_order_line__isnull=True,
+                ),
+                name="ck_warehouse_material_lot_unlotted_shape",
             ),
             _row_version("warehouse_material_lot"),
         ]

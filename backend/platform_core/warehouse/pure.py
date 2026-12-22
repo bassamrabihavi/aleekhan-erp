@@ -17,6 +17,9 @@ no float anywhere. The services (``postings`` / ``separations`` / ``holds`` / ``
 * :func:`separation_requirements` - BOM-02: each BOM line counts once per (material, role, colour, finish,
   unit); a different stock unit only through an APPROVED factor (DEC-017 / INV-04-08).
 * :func:`net_requirement` - DEC-106 (a) PROVISIONAL (behind its gate).
+* :func:`unlotted_totals` / :func:`replacement_plan` - DEC-095 option (c) APPROVED (06.4): the opening
+  from the accounted Rahkaran totals (one UNLOTTED lot per material) and its replacement by an approved
+  physical count of a material group (the group's stock afterwards is exactly the counted quantity).
 """
 
 from __future__ import annotations
@@ -167,6 +170,9 @@ class Book:
 
 
 # ------------------------------------------------------------------------------------------- eligibility
+UNLOTTED: Final = "UNLOTTED"  # lot kind of the DEC-095 (c) opening from the Rahkaran totals (0056)
+
+
 @dataclass(frozen=True)
 class LotFacts:
     id: Hashable
@@ -177,6 +183,7 @@ class LotFacts:
     owner_kind: str
     owner_customer_id: Hashable | None
     created_at: dt.datetime | None = None
+    lot_kind: str = "LOT"
 
 
 @dataclass(frozen=True)
@@ -204,10 +211,116 @@ def lot_refusal(lot: LotFacts, line: LineFacts, today: dt.date) -> R6 | None:
     if lot.owner_kind == "CUSTOMER_SUPPLIED" and lot.owner_customer_id != line.customer_id:
         return R6.LOT_OWNER_INELIGIBLE
     want = (line.required_grade_text or "").strip()
+    if want and lot.lot_kind == UNLOTTED:  # DEC-095 (c): the unlotted opening serves ungraded lines only
+        return R6.LOT_GRADE_INELIGIBLE
     have = (lot.grade_text or "").strip()
     if want and have != want:  # exact match; an ungraded lot never serves a graded line
         return R6.LOT_GRADE_INELIGIBLE
     return None
+
+
+# ------------------------------------------------------------------------------------------- DEC-095 (c)
+
+
+class UnlottedExclusion(StrEnum):
+    """Why a material of the accounted snapshot gets no unlotted opening (it waits for its physical count)."""
+
+    MATERIAL_DISPUTED = "MATERIAL_DISPUTED"  # a line matched a DISPUTED material / the material is not usable
+    BALANCE_NOT_OK = "BALANCE_NOT_OK"  # a line's opening + in - out != closing, or a figure is missing
+    UNIT_DIFFERS = "UNIT_DIFFERS"  # a line is not in the material's base unit (never converted, DEC-017)
+    NEGATIVE_TOTAL = "NEGATIVE_TOTAL"  # the summed closing total is below zero (no negative stock)
+    ZERO_TOTAL = "ZERO_TOTAL"  # nothing to open
+    HAS_STOCK_ENTRIES = "HAS_STOCK_ENTRIES"  # the material already has ledger entries (no double count)
+
+
+@dataclass(frozen=True)
+class SnapshotTotalLine:
+    """One accounted snapshot line as the unlotted opening reads it (an UNMATCHED line has no material)."""
+
+    material_id: Hashable | None
+    match_status: str
+    balance_check: str
+    uom: str | None
+    closing_qty: Decimal | None
+
+
+def unlotted_totals(
+    lines: Iterable[SnapshotTotalLine], base_unit: Mapping[Any, str], usable: Iterable[Hashable] = ()
+) -> tuple[dict[Hashable, Decimal], dict[Hashable, UnlottedExclusion]]:
+    """DEC-095 (c): per material the sum of the closing figures of its snapshot lines (every store), or the
+    reason it is excluded as a whole (never a partial total). UNMATCHED lines name no material and are
+    ignored (an import never creates a material, C-209). ``usable`` = materials that may take stock (a
+    material not in it is excluded as MATERIAL_DISPUTED). Returns ``(totals, excluded)``, totals > 0."""
+    ok = set(usable)
+    by: dict[Hashable, list[SnapshotTotalLine]] = defaultdict(list)
+    for ln in lines:
+        if ln.material_id is not None:
+            by[ln.material_id].append(ln)
+    totals: dict[Hashable, Decimal] = {}
+    excluded: dict[Hashable, UnlottedExclusion] = {}
+    for m, group in by.items():
+        if m not in ok or any(ln.match_status != "MATCHED" for ln in group):
+            excluded[m] = UnlottedExclusion.MATERIAL_DISPUTED
+        elif any(ln.balance_check != "OK" or ln.closing_qty is None for ln in group):
+            excluded[m] = UnlottedExclusion.BALANCE_NOT_OK
+        elif any(ln.uom is None or ln.uom != base_unit.get(m) for ln in group):
+            excluded[m] = UnlottedExclusion.UNIT_DIFFERS
+        else:
+            total = sum((ln.closing_qty for ln in group if ln.closing_qty is not None), ZERO)
+            if total < 0:
+                excluded[m] = UnlottedExclusion.NEGATIVE_TOTAL
+            elif total == 0:
+                excluded[m] = UnlottedExclusion.ZERO_TOTAL
+            else:
+                totals[m] = total
+    return totals, excluded
+
+
+@dataclass(frozen=True)
+class PlannedEntry:
+    kind: str  # OPENING / COUNT_ADJUSTMENT_IN / COUNT_ADJUSTMENT_OUT
+    lot: Hashable
+    location: Hashable
+    qty: Decimal
+
+    def entry(self) -> Entry:
+        if self.kind == "COUNT_ADJUSTMENT_OUT":
+            return Entry(self.lot, self.qty, frm=self.location)
+        return Entry(self.lot, self.qty, to=self.location)
+
+
+def replacement_plan(
+    on_hand: Mapping[tuple[Any, Any], Decimal],
+    counted: Mapping[tuple[Any, Any], Decimal],
+    new_lots: Iterable[Hashable],
+    unlotted_lots: Iterable[Hashable] = (),
+) -> list[PlannedEntry]:
+    """DEC-095 (c) wave replacement for one material group: ``on_hand`` = every (lot, location) balance of
+    the group now (incl. its UNLOTTED lots), ``counted`` = the approved physical count per (lot, location),
+    ``new_lots`` = lots registered by the count (no ledger entry yet). Every pair ends at exactly its counted
+    quantity (0 if not counted): a new lot opens (OPENING), an existing lot moves by its difference
+    (COUNT_ADJUSTMENT_IN / _OUT), an UNLOTTED lot is closed out (it is never counted). So the group's total
+    after the plan = the counted total, never unlotted + counted. Deterministic order (outflows first)."""
+    fresh, unl = set(new_lots), set(unlotted_lots)
+    if any(k[0] in unl and q != 0 for k, q in counted.items()):
+        refuse(R6.INVALID, field="lines", detail="the unlotted lot is never counted; count its rolls")
+    if any(q < 0 for q in counted.values()) or any(q < 0 for q in on_hand.values()):
+        refuse(R6.INVALID, field="lines")
+    out: list[PlannedEntry] = []
+    inn: list[PlannedEntry] = []
+    for k in sorted(set(on_hand) | set(counted), key=lambda x: (str(x[0]), str(x[1]))):
+        have, want = on_hand.get(k, ZERO), counted.get(k, ZERO)
+        lot, loc = k
+        if lot in fresh:
+            if have != 0:  # pragma: no cover - a lot without entries has no balance
+                refuse(R6.OPENING_BALANCE_EXISTS, field="lines")
+            if want > 0:
+                inn.append(PlannedEntry("OPENING", lot, loc, want))
+        elif want > have:
+            inn.append(PlannedEntry("COUNT_ADJUSTMENT_IN", lot, loc, want - have))
+        elif want < have:
+            out.append(PlannedEntry("COUNT_ADJUSTMENT_OUT", lot, loc, have - want))
+    return out + inn
 
 
 _FAR: Final = dt.date.max
