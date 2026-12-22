@@ -1,0 +1,5 @@
+$ bash -c /tmp/p08/venv/bin/ruff check . && /tmp/p08/venv/bin/ruff format --check .
+cwd: backend; Python 3.13.18; base commit 0277598 + uncommitted 08.1 files
+All checks passed!
+493 files already formatted
+exit=0

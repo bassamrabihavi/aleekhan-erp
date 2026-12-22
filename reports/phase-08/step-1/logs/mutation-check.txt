@@ -1,0 +1,11 @@
+Mutation check: each edit of a copy of phase-08.yaml must make the test file fail
+edit: s/minItems: 1$/minItems: 0/
+2 failed, 21 passed in 4.39s
+edit: 0,/IdempotencyKey'/s/#\/components\/parameters\/IdempotencyKey'/#\/components\/parameters\/RequestId'/
+2 failed, 21 passed in 4.20s
+edit: 0,/x-aleekhan-mfa-step-up: true/s//x-aleekhan-mfa-step-up: false/
+1 failed, 22 passed in 5.53s
+edit: 0,/x-aleekhan-blocked-by:/s//x-aleekhan-ignored:/
+1 failed, 22 passed in 5.61s
+restored copy:
+23 passed in 4.48s

@@ -1,0 +1,183 @@
+# PHASE_08 / 08.1 — Decision packet inputs (DRAFT): DEC-019 in seven questions + proposals N8-1 … N8-9
+
+Status: DRAFT inputs for the orchestrator. **Work-ahead: PHASE_08 is not formally started.** Nothing here decides anything. Recommendations
+are marked **«فقط پیشنهاد»**. DEC ids are assigned by the orchestrator (this file assigns none).
+Register: `handoff/11_PROJECT_MANAGEMENT/DECISION_REGISTER.csv` l.20 — DEC-019, P0, OPEN: grade table A+ / A / B / C and customer deviation permit
+per revision; owner QA/QC + Commercial. The spec pack calls the same gap D-06, "blocks the real Quality Gate"
+(`DECISIONS_PENDING_FA.md` l.10). Conflicts P08-C-xx: `PHASE_08_DISCOVERY.md` §3.
+
+Written without `ALEEKHAN_PRIVATE_DIR`; no private file was read. **No criterion, defect code, sample size, AQL figure, tolerance or severity
+threshold is proposed here. Those are questions for the factory and are never defaulted (DEC-068 can default a method, not a number).**
+
+"Provisional safe?" = may the recommendation be applied under DEC-068 after two unanswered hours without risk: yes only if it adds a restriction
+or can be reversed without data loss.
+
+## 1. DEC-019 (P0) — separately answerable questions
+
+### DEC-019 Q1 — when may a product ship if its actual grade differs from the required one? **DECIDED BY THE EMPLOYER**
+- **Answer (decision card, 2026-12-22 16:46 UTC, reported by the orchestrator): (a) the same grade or higher ships freely; a lower grade only
+  with a deviation permit.** It replaces our recommendation, which was the stricter option (b).
+- Options shown: (a) same or higher; (b) exact grade only, any difference needs a permit; (c) per customer.
+- Scope: products only. Material lots stay with DEC-096.
+- Consequence: the grades need an approved order (Q2). Until a grade has one, or when a grade is unknown, the comparison refuses. Higher-grade
+  goods can go out for a lower order; quality does not prevent that (P08-R-14).
+- Blocks: nothing any more. QC-01 now depends on Q2 and Q3.
+
+### DEC-019 Q2 — which grades exist, in which order, and are they the same for material and product? **ASKED, UNANSWERED**
+- **Asked:** by card, 2026-12-22 about 16:54 UTC (time from the orchestrator). The two-hour DEC-068 mark is about 18:54 UTC. This step applied
+  nothing.
+- (a) exactly A+ / A / B / C for both. (b) **products: A+ > A > B > C; material: a separate list. Recommended «فقط پیشنهاد»** (this is what was
+  asked). (c) as (b) plus an explicit "not acceptable" grade.
+- Consequence: (a) forces one meaning on leather and bags; (b) costs one extra list. The material list has no order (DEC-096).
+- Blocks: `approveQualityGrade`, `proposeActualGrades`, `decideQcDisposition`, `correctReleaseRecord`,
+  `decideReturnDisposition`; every positive answer of
+  `getGradeAllowance`.
+- Provisional safe? **For records yes, for shipping no:** a list and its order can be replaced, a shipped product cannot be called back. If the
+  default is applied, confirm it before the first real dispatch. The codes of the material list are never defaulted.
+
+### DEC-019 Q3 — what does each grade require, and who writes it?
+- (a) one factory standard per product family. (b) **a standard per family, and a separate one for a customer who has his own; written by QA,
+  approved by a second person, with the customer's document attached. Recommended «فقط پیشنهاد»**. (c) only per customer.
+- Factory must supply: the existing standards (paper, Excel, customer files), limits and units. Question: is there a written standard today?
+- Blocks: `approveQualitySpecRevision`; every golden test of the grade engine. Provisional safe? Method yes; **content never**.
+
+### DEC-019 Q4 — where is the required grade set?
+Today it is one free text on the whole order (P08-C-04).
+- (a) one grade per order, chosen from the approved list. (b) **per order line, pre-filled from the order; only Commercial sets it.
+  Recommended «فقط پیشنهاد»** if orders really mix grades, otherwise (a). (c) keep free text.
+- Consequence: (b) changes the accepted PHASE_02 (own change request and migration); (c) leaves texts that match no grade, and those stop.
+- Sub-question: what if an order has no grade? Proposal: QC records the grade; release is refused until Commercial states the requirement or
+  "no requirement".
+- Blocks: correct comparison for mixed orders. Provisional safe? Exact text match, unmatched = stop: yes. Option (b): no.
+
+### DEC-019 Q5 — which version of the standard applies to an order already running?
+- (a) always the newest. (b) **the version valid when the technical package was released; later versions apply only by an explicit decision
+  per serial. Recommended «فقط پیشنهاد»**. (c) the version valid at the order date.
+- Facts: "a change is not retroactive for a released serial" (21_28 `QA_TESTS.md` l.36); the quality spec belongs to the release package
+  (DOMAIN l.30). (a) therefore contradicts the handoff.
+- Blocks: `getEffectiveQualitySpec`; the `QUALITY_SPEC` item of the package. Provisional safe? Yes: two candidates give AMBIGUOUS, not a guess.
+
+### DEC-019 Q6 — who approves a deviation permit, and must the customer agree?
+- (a) the quality manager alone. (b) **the quality manager and the commercial manager; the customer's written consent is
+  attached for a lower grade; engineering is added when construction or material changes. Recommended «فقط پیشنهاد»**. (c) QA + Engineering + Planning for every
+  permit (page 50 text).
+- After Q1 a grade permit exists only for a **lower** grade. Without one these units stay on hold.
+- Limits already given: one serial, a quantity, a revision, a time window (45_52 `QA_TESTS.md` l.46). Longest window: a factory number, not defaulted.
+- Blocks: `approveDeviationPermit`. Provisional safe? Yes (requires more approvals than (a)).
+
+### DEC-019 Q7 — what happens to pieces of a lower grade without a permit?
+- (a) always rework. (b) **they stay on hold; the quality manager decides rework, scrap or permit case by case. Recommended «فقط پیشنهاد»**.
+  (c) free stock for another order of that grade.
+- Consequence: (c) needs finished-goods stock without a serial (PHASE_09, DEC-020) and must not be built now.
+- Blocks: no operation by itself (they stay HOLD in the submission). Provisional safe? Yes (nothing leaves).
+
+## 2. New proposals
+
+### N8-1 (P0) — who inspects, who decides
+- (a) **new roles QC inspector and quality manager next to the existing QA inspector; the inspector never decides on his own inspection; the
+  quality manager approves standards, grades, permits and closures (with MFA). Recommended «فقط پیشنهاد»**. (b) one quality role that does
+  everything — contradicts "maker-checker … grade" (SEC l.7). (c) the owner decides — admin is not a business approval (DEC-003).
+- Question: how many people work in quality, and who decides when the manager himself inspected?
+- Also needed: a later matrix version that grants `qa.material_hold.release` (WITHHELD today, migration 0054).
+- Blocks: every PHASE_08 operation. Provisional safe? Yes (nobody is assigned by a migration).
+
+### N8-2 (P0) — defect list and severity
+- (a) **the factory supplies the list; every defect has one class (critical / major / minor), approved by the quality manager; a critical defect
+  always needs a hold and a case. Recommended «فقط پیشنهاد»**. (b) free text without a list — no statistics, page 50 not possible.
+  (c) the severity is chosen per inspection — the same defect is judged differently.
+- Factory must supply: the list, and in its own words what critical, major and minor mean.
+- Blocks: `approveDefectCode` (and so recording defects). Provisional safe? Method yes; **list no**.
+
+### N8-3 (P0) — how many pieces are inspected
+- (a) **every product is inspected until the factory approves a sampling table; for material the inspector writes down how much he inspected.
+  Recommended «فقط پیشنهاد»**. (b) a factory table by quantity. (c) a named public standard; the factory names the standard and its limits.
+- Consequence: (a) costs the most QC time and is the strictest. The platform ships no table.
+- Question: today, all pieces or a sample? If a sample, how many?
+- Blocks: `approveSamplePlanRevision`. Provisional safe? (a) yes; (b) / (c) numbers no.
+
+### N8-4 (P1) — material: is an inspection record compulsory before release?
+- (a) **yes for a lot in quarantine: release only from a submitted inspection by another person; QA can later exempt material groups (same list as
+  DEC-099). Recommended «فقط پیشنهاد»**. (b) optional; release stays a single PHASE_06 action. (c) only for leather.
+- Consequence: under (a) the direct PHASE_06 release needs an agreed guard in PHASE_06; without it the rule could be bypassed.
+- Depends on: DEC-015 (PROVISIONAL), DEC-096 and DEC-099 (open). Blocks: `decideIncomingInspection`. Provisional safe? Yes.
+
+### N8-5 (P0) — hand-over with production
+- (a) **production submits a counted quantity; QC divides it into released / rework / hold / scrap so that the parts never exceed it; reworked pieces come
+  back under a new number and are inspected again; production books scrap and rework. Recommended «فقط پیشنهاد»**. (b) one result for the whole
+  batch — one bad piece stops the batch. (c) QC books production quantities — two owners of one ledger.
+- A decision may cover a part; the rest stays undecided. Held units are not final: a later disposition names and moves them (DISCOVERY §4.1). What is released gets a release record per grade; a later hold,
+  withdrawal or correction works on that record. Who may lift a hold or withdraw: the quality manager, not the person who applied it.
+- Submissions of intermediate gates get a decision but no grade and no release record (P08-C-36).
+- Returned goods are inspected again under the same rules (agreed by both threads); whether returns are accepted this way is asked by PHASE_09
+  as N9-5, not here.
+- A decision is taken back only as a whole and only before the finished-goods store has received the goods. Goods already in the store are held;
+  Quality then decides rework or scrap, and only then may they leave.
+- **Interface agreed by both threads, subject to the 07.1 and 09.1 reviews** (DISCOVERY §4; one gap: P08-C-40). Mostly technical; the employer only
+  confirms "every reworked piece returns to QC".
+- Blocks: `startProductInspection`, `decideQcDisposition`, `releaseProductHold`, `withdrawReleaseRecord`, `correctReleaseRecord`,
+  `startReturnInspection`, `decideReturnDisposition`, `reverseQcDisposition`, `decideBlockedGoods`.
+  Provisional safe? Only after the 07.1 review.
+
+### N8-6 (P1) — non-conformity cases
+- (a) **a case is compulsory for a rejected lot, a critical defect and a deviation permit, otherwise voluntary; at least one action; the
+  person who checks the effect is not the one who did the action; closing needs a file as evidence; an ineffective action returns the case
+  to analysis; number `NCR-` + Jalali year + running number as in DEC-058. Recommended «فقط پیشنهاد»**. (b) as (a) but small cases may close
+  without an action, with a reason. (c) one person may do and check — weakens QC-03.
+- Question: how is a case that was opened by mistake ended? Proposal: closed with that reason and evidence, never deleted.
+- Not fixed by the handoff: that the two persons differ. Fixed: evidence and verification.
+- Blocks: `approveNcrAction`, `verifyNcr`, `closeNcr`, `recordCapaEffectiveness`. Provisional safe? Yes (strictest).
+
+### N8-7 (P1) — effect of a missing or expired calibration on a measurement
+- **Ownership is not asked here.** The instrument list, certificates and `calibration_state` belong to PHASE_07 (page 51) and are asked there as
+  **N7-13**. If N7-13 chooses "leave out", option (a) below stays at its first half.
+- (a) **until that list is live, a measurement is stored as "calibration not checked" and shown so; afterwards only an instrument with a valid
+  calibration is accepted (expired, failed or never calibrated = refused). Recommended «فقط پیشنهاد»**. (b) warn only, the measurement counts.
+  (c) no measurement before the list exists — stops material inspection.
+- Blocks: nothing. Provisional safe? Yes, with the label visible.
+
+### N8-8 (P1) — permits for material, appearance and process
+- (a) **the same permit form for all kinds; a material or process change also needs engineering; an unlimited change is an engineering change,
+  not a permit; a permit has no effect on material reservation until DEC-096 is decided. Recommended «فقط پیشنهاد»**. (b) grade permits only.
+  (c) permits also open lots of a lower grade now — contradicts DEC-096 (a).
+- Blocks: `approveDeviationPermit` for the three page 50 kinds. Provisional safe? Yes.
+
+### N8-9 (P1) — evidence and reworked pieces
+- (a) **a photo or file is compulsory for critical defects, rejected lots, permits and closures; a reworked piece may get any grade it really
+  reaches, and its rework history stays visible. Recommended «فقط پیشنهاد»**. (b) a file for every inspection. (c) reworked pieces never get
+  the highest grade.
+- Consequence: (c) is a commercial rule only the factory can state. Files: PDF / PNG / JPG through the existing quarantined upload.
+- Blocks: nothing (a stricter check can be switched on later). Provisional safe? Yes.
+
+## 3. Decisions of other phases that touch PHASE_08
+| Decision | State (`DECISION_LOG.csv`) | Effect |
+|---|---|---|
+| DEC-015 stock meaning | PROVISIONAL (a), 2026-12-22 | release of a lot |
+| DEC-096 exact grade of a lot | not yet asked; gate closed | recording a lot grade; permit effect on lots |
+| DEC-099 every receipt in quarantine | not yet asked; built with option (a) | N8-4 |
+| DEC-058 Q7 order grade is text | default applies | Q4 |
+| DEC-020 closing a serial | register PROPOSED | PHASE_09, Q7 (c) |
+| N7-13 instruments (PHASE_07 draft) | not yet asked | N8-7 |
+| N9-5 returns, N9-4 order without grade (PHASE_09 draft) | not yet asked | re-inspection; Q4 sub-question |
+| DEC-053 file types and scan | APPROVED | evidence files |
+
+## 4. Summary
+| Item | Prio | Recommendation | Blocks use of | Provisional safe? | Content only the factory can give |
+|---|---|---|---|---|---|
+| DEC-019 Q1 | P0 | **DECIDED: (a) same or higher free, lower with permit** | — | — | — |
+| DEC-019 Q2 | P0 | (b) A+ > A > B > C, separate material list — **ASKED** | grades, release, shipping | records yes, shipping no | codes and order |
+| DEC-019 Q3 | P0 | (b) per family + customer | standards | method only | criteria, limits |
+| DEC-019 Q4 | P0 | (b) per line, if orders mix grades | mixed orders | exact match only | are orders mixed? |
+| DEC-019 Q5 | P0 | (b) version at release | effective standard | yes | — |
+| DEC-019 Q6 | P0 | (b) quality + commercial | permits | yes | longest window |
+| DEC-019 Q7 | P0 | (b) hold, case by case | — | yes | — |
+| N8-1 roles | P0 | (a) | everything | yes | people |
+| N8-2 defects | P0 | (a) | defect codes | method only | list, meaning of classes |
+| N8-3 sampling | P0 | (a) all pieces first | sampling | (a) yes | table |
+| N8-4 incoming | P1 | (a) compulsory | lot decision | yes | exempt groups |
+| N8-5 hand-over | P0 | (a) exact split | product QC | after the 07.1 review | — |
+| N8-6 cases | P1 | (a) | approve, verify, close | yes | — |
+| N8-7 effect of calibration | P1 | (a) label, later refuse | — | yes | — (instrument list: N7-13) |
+| N8-8 other permits | P1 | (a) one form | those permits | yes | — |
+| N8-9 evidence | P1 | (a) | — | yes | — |
+
+None of these stops building 08.2 core and the 08.3 machines: gates are built closed. All open P0 items stop the Gate.

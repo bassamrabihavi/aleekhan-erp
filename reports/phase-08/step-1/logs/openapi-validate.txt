@@ -1,0 +1,13 @@
+$ /tmp/p08/venv/bin/python /tmp/p08/val.py
+cwd: aleekhan-erp; Python 3.13.18; base commit 0277598 + uncommitted 08.1 files
+phase-08.yaml: valid OpenAPI 3.1.0 0.4.0-planned
+paths 76 operations 94 writes 57
+path collisions set() operationId collisions set()
+build order {'INDEPENDENT': 68, 'WAITS_PHASE_06': 2, 'WAITS_PHASE_07': 17, 'WAITS_PHASE_09': 7}
+independent without open rule gate 58
+permissions 41 mfa 16
+trial merge in memory with openapi-draft.yaml: valid, 664 operations
+against phase-09.yaml (6f34746): paths set() operationIds set() own schemas set()
+phase-07.yaml (3afadde): paths set() operationIds set() own schemas set()
+phase-11.yaml (b2d13ab): paths set() operationIds set() own schemas set()
+exit=0
