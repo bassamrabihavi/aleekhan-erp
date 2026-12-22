@@ -640,8 +640,8 @@
         "PHASE_04"
       ],
       "est_weeks": 4,
-      "state": "NOT_STARTED",
-      "started_at": null,
+      "state": "ACTIVE",
+      "started_at": "2026-12-22T05:46:38+00:00",
       "gate_pending_at": null,
       "accepted_at": null,
       "accepted_by": null,
@@ -5833,7 +5833,13 @@
       "verdict": "ACCEPTED",
       "by": "Bassam (employer)",
       "note": "chat 2026-12-22 05:05 UTC «پذیرفته است انجام بده»; P0 decisions confirmed by card 05:43 UTC"
+    },
+    {
+      "at": "2026-12-22T05:46:38+00:00",
+      "kind": "phase_started",
+      "phase": "PHASE_06",
+      "by": "Bassam (employer, card 2026-12-22 05:46 UTC)"
     }
   ],
-  "updated_at": "2026-12-22T05:43:54+00:00"
+  "updated_at": "2026-12-22T05:46:38+00:00"
 }
