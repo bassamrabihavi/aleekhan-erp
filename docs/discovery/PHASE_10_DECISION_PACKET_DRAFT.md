@@ -64,8 +64,8 @@ Follow-up: who sets targets.
 - (b) Wait and publish everything together.
 
 ## P10-D8 (P0) — hiding the rate of a small skill group
-Asked by card 2026-12-22 20:00 UTC with the group size as options: fewer than 3 people (recommended), fewer than 5, or no
-hiding. DEC-068 default from 22:00 UTC.
+Asked by card 2026-12-22 20:13 UTC with the group size as options: fewer than 3 people (recommended), fewer than 5, or no
+hiding. DEC-068 default from 22:13 UTC.
 Follows from DEC-021 (c) together with DEC-022 (Finance sees no individual pay).
 - (a) The rate of a small group, and figures that reveal it, are visible only to people who may see pay. The smallest
   group size is given by the employer. **Recommended.**

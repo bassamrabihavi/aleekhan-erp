@@ -12,7 +12,7 @@
    Round trip from zero: empty diff, but on the earlier 18-table version (05). The current 20 tables rely on the 0056 <-> 1003
    round-trip test in log 04. Full suite not run (DEC-083).
 6. DEMO: none.
-7. DECISIONS: DEC-022 answered (owner sees pay, Finance does not); DEC-021 answered (c); P10-D9 answered (a); P10-D8 asked. Open
+7. DECISIONS: DEC-022 answered in words (owner sees pay); "Finance does not" is our narrower reading, not yet confirmed; DEC-021 answered (c); P10-D9 answered (a); P10-D8 asked. Open
    points: discovery section 11a.
 8. ROLLBACK: `migrate platform_core 0056`; refused while PHASE_10 rows exist.
 9. REVIEW REQUEST: PASS (advisory).
