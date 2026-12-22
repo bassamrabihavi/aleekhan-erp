@@ -3,7 +3,7 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_09   STEP: 09.1
-COMMIT SHA: 1e4b2bb (rework 1; first version 1805452)
+COMMIT SHA: 00c068f (rework 1; first version 1805452)
 BRANCH: claude/project-thread-3syo2e (base: claude/project-thread-gezt1z at 0277598)
 STATUS: PARTIAL — documents, planned contract and pure rules done; PHASE_07 / 08 have not confirmed the interface;
         the phase is not formally started, so no step state is recorded in PROJECT_STATUS.json

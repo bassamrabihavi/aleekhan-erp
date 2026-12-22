@@ -1,11 +1,3 @@
-E501 Line too long (119 > 110)
-  --> platform_core/dispatch/rules.py:83:111
-   |
-82 |     ``refused`` was not accepted at delivery; ``returned`` is what arrived back after acceptance.
-83 |     Refused goods arriving at the factory are never added to ``returned`` (DISCOVERY s.6.3), or they would count twice.
-   |                                                                                                               ^^^^^^^^^
-84 |     """
-   |
-
-Found 1 error.
+All checks passed!
 496 files already formatted
+exit 0

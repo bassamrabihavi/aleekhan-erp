@@ -1,5 +1,5 @@
 {
-  "phase": "PHASE_09", "step": "09.1", "commit_sha": "1e4b2bb", "status": "PARTIAL",
+  "phase": "PHASE_09", "step": "09.1", "commit_sha": "00c068f", "status": "PARTIAL",
   "scope": ["Discovery and planned contract for finished goods and dispatch, pages 26 and 27", "Work-ahead: phase not formally started; status file, lock and shared registers untouched"],
   "changes": ["NEW docs/discovery/PHASE_09_DISCOVERY.md", "NEW docs/discovery/PHASE_09_DECISION_INPUTS.md", "NEW docs/discovery/PHASE_09_DECISION_PACKET_DRAFT_FA.md", "NEW docs/api/planned/phase-09.yaml (53 operations, 46 paths)", "NEW backend/platform_core/dispatch/rules.py (pure, not wired)", "NEW 2 test files"],
   "migrations": [],
