@@ -1029,3 +1029,21 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   allocation is refused, `RECEIPT_ALLOCATED_TO_GAP`; reversal locks the lot `FOR UPDATE`; the allocation guard locks
   the lot before its "not reversed" check; regression + two-connection race tests), REV-0612 (PROVISIONAL DB guards
   listed in `PHASE_06_DISCOVERY.md` §4.1), REV-0613 (report §6 aligned with the decision log).
+
+### 06.3 Domain Engine (commit SHAs added by the orchestrator)
+- Written on machine `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (no private source read; every test value
+  SYNTHETIC). DEC-094 APPROVED (a); DEC-015 asked, implemented per recommendation (a) behind the rule switch;
+  DEC-095..106 (a) PROVISIONAL where they decide only HOW (list in `reports/phase-06/step-3/REPORT.md`).
+- Added: engine services `warehouse/{refusals,gates,pure,machines,w6common,postings,holds,separations,gaps,
+  snapshots}.py`, `integration/phase06_import.py` (import profiles + revisions, Rahkaran workbook import: raw
+  cells with formula text and cached value, IGNORED_SENSITIVE columns never stored / staged, staging + validation
+  through the 00.6 framework, snapshot), `integration/reconciliation.py` (differences only, never adjusts),
+  `supply/requirements.py` (DEC-106 (a) formula, gated); one rule switch = the reviewed registry
+  `engine/rules._APPROVED_RULE_DECISIONS` (empty: every operation blocked by DEC-015 / 016 / 017 / 106 answers 409
+  `RULE_NOT_APPROVED`); snapshot freshness `UNKNOWN` while the allowed age (parameter
+  `warehouse.snapshot.max_age_hours`) is not configured; 52 PHASE_06 event types in `engine/events.py` + golden +
+  `docs/integration/EVENT_CATALOGUE.md`; refusal golden `phase06_refusals.golden.json`; price / amount / tax /
+  discount words in the sensitive-key deny-list (`engine/redaction.py`, R-104); tests
+  `test_phase06_engine_pure.py` (incl. hypothesis properties), `test_phase06_engine_services.py` (incl. the
+  synthetic golden workbook import), `test_phase06_engine_races.py`, helper `tests/phase06_world.py`;
+  `docs/engine/ERROR_CODES.md` PHASE_06 section. No migration.

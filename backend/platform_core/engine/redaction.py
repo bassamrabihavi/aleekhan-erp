@@ -85,11 +85,38 @@ SENSITIVE_KEY_FRAGMENTS: tuple[str, ...] = (
     "حساببانکی",  # bank account
     "کدملی",  # national id
     "شمارهملی",  # national id
+    # PHASE_06 / 06.3 (R-104, Gate (e) "tax / price confidential"): money words of supplier / Rahkaran data
+    "price",
+    "amount",
+    "unitcost",
+    "totalcost",
+    "costprice",
+    "taxrate",
+    "taxamount",
+    "taxcode",
+    "vatrate",
+    "vatamount",
+    "valueadded",
+    "discount",
+    "invoicevalue",
+    "قیمت",  # price
+    "مبلغ",  # amount
+    "ریال",  # rial
+    "تومان",  # toman
+    "مالیات",  # tax
+    "ارزشافزوده",  # value added (tax)
+    "بهایتمام",  # full cost
+    "فیبها",  # unit price (فی بها)
+    "تخفیف",  # discount
 )
 
 # Short names matched only as the whole normalised key (as substrings they would hit innocent keys, e.g.
 # "otp" in "footprint", "رمز" in "قرمز", "شبا" in "شبانه", "مزد" in "مزدا").
-SENSITIVE_KEY_EXACT: frozenset[str] = frozenset({"otp", "pin", "mfacode", "totp", "رمز", "مزد", "شبا"})
+SENSITIVE_KEY_EXACT: frozenset[str] = frozenset(
+    # "vat" / "tax" / "cost" / "فی" / "بها" / "ارزش" only as the whole key: as substrings they hit
+    # "reservation", "syntax", "فیلد", ... (06.3)
+    {"otp", "pin", "mfacode", "totp", "رمز", "مزد", "شبا", "vat", "tax", "cost", "فی", "بها", "ارزش"}
+)
 
 
 def normalize_key(key: str) -> str:

@@ -1,4 +1,4 @@
-# Event catalogue — PHASE_00 + PHASE_01 platform events (PHASE_01 / 01.6) + PHASE_02 (02.2 serial allocation, 02.3 domain engine, 02.6 Planning import) + PHASE_03 (03.3 domain engine: engineering, supply, toolroom, Commercial artwork) + PHASE_04 (04.3 domain engine: material master, BOM, OPC, time, release, production sheet; 04.6: legacy BOM dry run, column-map decision) + PHASE_05 (05.3 domain engine: programs, forecast consumption, calendars, scenarios, solver runs, schedule versions, commitments, transfers, estimates, FastTrack; 05.4: production lines, planning roster, machine register; 05.6: repair-need queue of the committed schedule)
+# Event catalogue — PHASE_00 + PHASE_01 platform events (PHASE_01 / 01.6) + PHASE_02 (02.2 serial allocation, 02.3 domain engine, 02.6 Planning import) + PHASE_03 (03.3 domain engine: engineering, supply, toolroom, Commercial artwork) + PHASE_04 (04.3 domain engine: material master, BOM, OPC, time, release, production sheet; 04.6: legacy BOM dry run, column-map decision) + PHASE_05 (05.3 domain engine: programs, forecast consumption, calendars, scenarios, solver runs, schedule versions, commitments, transfers, estimates, FastTrack; 05.4: production lines, planning roster, machine register; 05.6: repair-need queue of the committed schedule) + PHASE_06 (06.3 domain engine: warehouse ledger, receipts, counts, opening, QA holds, separations, reservations, GAP, Rahkaran snapshot import, reconciliation, requirement run)
 
 Source of truth: `backend/platform_core/engine/events.py` (`CATALOGUE`); reviewed golden copy:
 `backend/platform_core/tests/golden/event_catalogue.golden.json` (JSON Schema per version). This table is
@@ -7,7 +7,7 @@ generated from the code and must be regenerated with it. Status: DRAFT (part of 
 Envelope (every event, `platform_outbox_event`): `event_id` (consumer dedupe key), `event_type`, `schema_version`,
 `aggregate_type`, `aggregate_id`, `aggregate_version`, `occurred_at` (UTC), `actor_type` / `actor_id`, `request_id`,
 `correlation_id`, `causation_id`, `payload`, and the provenance of the producing code (migration `0016`):
-`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0050_phase05_integration`
+`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0054_dec094_matrix_v60`
 in this build). Source system: `aleekhan-erp`. Rows written before migration 0016 carry `''` (unknown).
 
 Rules: producers emit only catalogued types, the matching aggregate type and the **current** version, with an exact
@@ -198,6 +198,16 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `identity.style_revision.activated` | 1 | `platform_core.product_identity` | `identity.style_revision` | `id`:uuid, `style_id`:uuid, `revision_no`:count, `status`:code | style revision activated |
 | `identity.style_revision.created` | 1 | `platform_core.product_identity` | `identity.style_revision` | `id`:uuid, `style_id`:uuid, `revision_no`:count, `status`:code | style revision created |
 | `identity.style_revision.status_changed` | 1 | `platform_core.product_identity` | `identity.style_revision` | `id`:uuid, `style_id`:uuid, `revision_no`:count, `status`:code | style revision status changed |
+| `integration.import_profile.activated` | 1 | `platform_core.integration` | `integration.import_profile` | `id`:uuid, `target`:code, `status`:code | import profile activated |
+| `integration.import_profile.created` | 1 | `platform_core.integration` | `integration.import_profile` | `id`:uuid, `target`:code, `status`:code | import profile created |
+| `integration.import_profile_revision.approved` | 1 | `platform_core.integration` | `integration.import_profile_revision` | `id`:uuid, `profile_id`:uuid, `revision_no`:count, `status`:code | import profile revision approved (approver != maker) |
+| `integration.import_profile_revision.proposed` | 1 | `platform_core.integration` | `integration.import_profile_revision` | `id`:uuid, `profile_id`:uuid, `revision_no`:count, `status`:code | import profile revision proposed (approver != maker) |
+| `integration.import_profile_revision.rejected` | 1 | `platform_core.integration` | `integration.import_profile_revision` | `id`:uuid, `profile_id`:uuid, `revision_no`:count, `status`:code | import profile revision rejected (approver != maker) |
+| `integration.import_profile_revision.retired` | 1 | `platform_core.integration` | `integration.import_profile_revision` | `id`:uuid, `profile_id`:uuid, `revision_no`:count, `status`:code | import profile revision retired (approver != maker) |
+| `integration.reconciliation.cancelled` | 1 | `platform_core.integration` | `integration.reconciliation` | `id`:uuid, `source_snapshot_id`:uuid, `status`:code | reconciliation cancelled |
+| `integration.reconciliation.created` | 1 | `platform_core.integration` | `integration.reconciliation` | `id`:uuid, `source_snapshot_id`:uuid, `status`:code, `finding_count`:count | snapshot vs ledger reconciliation created; differences only, nothing adjusted (DEC-102 (a)) |
+| `integration.reconciliation.signed_off` | 1 | `platform_core.integration` | `integration.reconciliation` | `id`:uuid, `source_snapshot_id`:uuid, `status`:code | reconciliation signed_off |
+| `integration.reconciliation_finding.decided` | 1 | `platform_core.integration` | `integration.reconciliation_finding` | `id`:uuid, `reconciliation_id`:uuid, `status`:code | reconciliation finding decided (never adjusts stock) |
 | `maintenance.downtime.cancelled` | 1 | `platform_core.maintenance` | `maintenance.downtime` | `id`:uuid, `machine_id`:uuid, `kind`:code, `status`:code | machine downtime cancelled (MachineUnavailable / MachineReleasedToProduction for planning repair) |
 | `maintenance.downtime.changed` | 1 | `platform_core.maintenance` | `maintenance.downtime` | `id`:uuid, `machine_id`:uuid, `kind`:code, `status`:code | machine downtime changed (MachineUnavailable / MachineReleasedToProduction for planning repair) |
 | `maintenance.downtime.recorded` | 1 | `platform_core.maintenance` | `maintenance.downtime` | `id`:uuid, `machine_id`:uuid, `kind`:code, `status`:code | machine downtime recorded (MachineUnavailable / MachineReleasedToProduction for planning repair) |
@@ -289,6 +299,7 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `platform.integration.compensation_recorded` | 1 | `platform_core.integration` | `platform.compensation_record` | `compensation_id`:uuid, `event_id`:uuid, `consumer`:name, `outcome`:code | compensation recorded for a dead-lettered event |
 | `platform.integration.conflict_raised` | 1 | `platform_core.integration` | `platform.conflict_item` | `conflict_id`:uuid, `source_code`:key, `kind`:key, `batch_id`:uuid? | conflict queue item opened |
 | `platform.integration.conflict_resolved` | 1 | `platform_core.integration` | `platform.conflict_item` | `conflict_id`:uuid, `source_code`:key, `status`:code | conflict queue item resolved / dismissed |
+| `platform.integration.source_cells_stored` | 1 | `platform_core.integration` | `platform.import_batch` | `batch_id`:uuid, `cell_count`:count, `formula_count`:count | raw cells (value, formula text, cached value) of an import stored, sensitive columns never (WH-05) |
 | `platform.ops.job.changed` | 1 | `platform_core.jobs` | `platform.job_run` | `id`:uuid, `job_type`:key, `state`:code | job run queued/started/cancel requested/finished |
 | `platform.org.position.created` | 1 | `platform_core.org` | `platform.position` | `id`:uuid | position created |
 | `platform.org.position.updated` | 1 | `platform_core.org` | `platform.position` | `id`:uuid | position changed |
@@ -306,6 +317,9 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `platform.workflow.approval.withdrawn` | 1 | `platform_core.workflow` | `platform.approval_request` | `id`:uuid, `status`:code, `resource_type`:name, `resource_id`:ref | approval request withdrawn (DEC-032) |
 | `platform.workflow.instance.changed` | 1 | `platform_core.workflow` | `platform.workflow_instance` | `id`:uuid, `status`:code | workflow instance started/advanced/finished |
 | `platform.workflow.task.changed` | 1 | `platform_core.workflow` | `platform.work_task` | `id`:uuid, `status`:code, `verb`:key | work task state changed (verb = transition) |
+| `qa.material_hold.applied` | 1 | `platform_core.warehouse` | `qa.material_hold` | `id`:uuid, `lot_id`:uuid, `kind`:code, `status`:code | QA hold applied (four-eyes on release) |
+| `qa.material_hold.lot_rejected` | 1 | `platform_core.warehouse` | `qa.material_hold` | `id`:uuid, `lot_id`:uuid, `kind`:code, `status`:code | QA hold lot_rejected (four-eyes on release) |
+| `qa.material_hold.released` | 1 | `platform_core.warehouse` | `qa.material_hold` | `id`:uuid, `lot_id`:uuid, `kind`:code, `status`:code | QA hold released (four-eyes on release) |
 | `resource.calendar.created` | 1 | `platform_core.resources` | `resource.calendar` | `id`:uuid, `scope_kind`:code | working calendar created (no content seeded, DEC-013 (a)) |
 | `resource.calendar_revision.approved` | 1 | `platform_core.resources` | `resource.calendar_revision` | `id`:uuid, `calendar_id`:uuid, `revision_no`:count, `status`:code | calendar revision approved (DEC-013 / DEC-034 (a); approver != maker) |
 | `resource.calendar_revision.content_changed` | 1 | `platform_core.resources` | `resource.calendar_revision` | `id`:uuid, `calendar_id`:uuid, `revision_no`:count, `status`:code, `change`:code, `ref_id`:uuid | draft calendar content changed (change = SHIFT_* / BREAK_* / WEEK_DAY_* / ROTATION_* / EXCEPTION_*) |
@@ -315,10 +329,48 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `resource.calendar_revision.superseded` | 1 | `platform_core.resources` | `resource.calendar_revision` | `id`:uuid, `calendar_id`:uuid, `revision_no`:count, `status`:code | calendar revision superseded (DEC-013 / DEC-034 (a); approver != maker) |
 | `resource.line.changed` | 1 | `platform_core.resources` | `resource.line` | `id`:uuid, `status`:code | production line changed (no capacity figure, C-154) |
 | `resource.line.created` | 1 | `platform_core.resources` | `resource.line` | `id`:uuid, `status`:code | production line created (no capacity figure, C-154) |
+| `supply.requirement_run.computed` | 1 | `platform_core.supply` | `supply.requirement_run` | `id`:uuid, `row_count`:count | net requirement run stored (gated by DEC-015 / DEC-017 / DEC-106) |
 | `supply.tool_fabrication.follow_up_added` | 1 | `platform_core.supply` | `supply.follow_up` | `id`:uuid, `fabrication_request_id`:uuid, `kind`:code | supply follow-up note on a fabrication request (text not in the payload) |
 | `supply.tool_fabrication.promise_recorded` | 1 | `platform_core.supply` | `supply.promise` | `id`:uuid, `fabrication_request_id`:uuid, `seq`:count | dated supplier promise (contiguous seq, SUP-02) |
 | `toolroom.instance.moved` | 1 | `platform_core.toolroom` | `toolroom.instance` | `id`:uuid, `tool_kind`:code, `tool_id`:uuid, `movement_kind`:code, `seq`:count, `condition`:code | tool copy movement: move / issue / return / inspection (contiguous seq, ENG-05) |
 | `toolroom.receipt.posted` | 1 | `platform_core.toolroom` | `toolroom.receipt` | `id`:uuid, `fabrication_request_id`:uuid, `tool_kind`:code, `tool_id`:uuid, `received_quantity`:count, `quarantined_quantity`:count | physical receipt of tool copies by the toolroom (DEC-064, ENG-05) |
+| `warehouse.cycle_count.approved` | 1 | `platform_core.warehouse` | `warehouse.cycle_count` | `id`:uuid, `kind`:code, `status`:code | cycle count approved |
+| `warehouse.cycle_count.cancelled` | 1 | `platform_core.warehouse` | `warehouse.cycle_count` | `id`:uuid, `kind`:code, `status`:code | cycle count cancelled |
+| `warehouse.cycle_count.line_recorded` | 1 | `platform_core.warehouse` | `warehouse.cycle_count` | `id`:uuid, `kind`:code, `status`:code | cycle count line_recorded |
+| `warehouse.cycle_count.lot_registered` | 1 | `platform_core.warehouse` | `warehouse.cycle_count` | `id`:uuid, `kind`:code, `status`:code | cycle count lot_registered |
+| `warehouse.cycle_count.rejected` | 1 | `platform_core.warehouse` | `warehouse.cycle_count` | `id`:uuid, `kind`:code, `status`:code | cycle count rejected |
+| `warehouse.cycle_count.started` | 1 | `platform_core.warehouse` | `warehouse.cycle_count` | `id`:uuid, `kind`:code, `status`:code | cycle count started |
+| `warehouse.cycle_count.submitted` | 1 | `platform_core.warehouse` | `warehouse.cycle_count` | `id`:uuid, `kind`:code, `status`:code | cycle count submitted |
+| `warehouse.gap_case.cancelled` | 1 | `platform_core.warehouse` | `warehouse.gap_case` | `id`:uuid, `serial_id`:uuid, `material_id`:uuid, `state`:code | GAP case cancelled (closed only by receipts, DEC-098) |
+| `warehouse.gap_case.closed` | 1 | `platform_core.warehouse` | `warehouse.gap_case` | `id`:uuid, `serial_id`:uuid, `material_id`:uuid, `state`:code | GAP case closed (closed only by receipts, DEC-098) |
+| `warehouse.gap_case.raised` | 1 | `platform_core.warehouse` | `warehouse.gap_case` | `id`:uuid, `serial_id`:uuid, `material_id`:uuid, `state`:code | GAP case raised (closed only by receipts, DEC-098) |
+| `warehouse.gap_case.receipt_allocated` | 1 | `platform_core.warehouse` | `warehouse.gap_case` | `id`:uuid, `serial_id`:uuid, `material_id`:uuid, `state`:code | GAP case receipt_allocated (closed only by receipts, DEC-098) |
+| `warehouse.gap_case.referred` | 1 | `platform_core.warehouse` | `warehouse.gap_case` | `id`:uuid, `serial_id`:uuid, `material_id`:uuid, `state`:code | GAP case referred (closed only by receipts, DEC-098) |
+| `warehouse.location.created` | 1 | `platform_core.warehouse` | `warehouse.location` | `id`:uuid, `kind`:code, `status`:code | warehouse location created |
+| `warehouse.location.retired` | 1 | `platform_core.warehouse` | `warehouse.location` | `id`:uuid, `kind`:code, `status`:code | warehouse location retired |
+| `warehouse.material_lot.grade_set` | 1 | `platform_core.warehouse` | `warehouse.material_lot` | `id`:uuid, `quality_status`:code | lot grade text set by QA (the grade itself is never in the payload) |
+| `warehouse.material_lot.status_changed` | 1 | `platform_core.warehouse` | `warehouse.material_lot` | `id`:uuid, `quality_status`:code | lot quality status changed (QA hold / release / reject) |
+| `warehouse.receipt.posted` | 1 | `platform_core.warehouse` | `warehouse.receipt` | `id`:uuid, `receipt_no`:ref, `transaction_id`:uuid | material receipt posted by Warehouse; lots in QUARANTINE (DEC-099 (a)) |
+| `warehouse.reservation.closed` | 1 | `platform_core.warehouse` | `warehouse.reservation` | `id`:uuid, `separation_id`:uuid, `lot_id`:uuid, `state`:code | material reservation closed |
+| `warehouse.reservation.created` | 1 | `platform_core.warehouse` | `warehouse.reservation` | `id`:uuid, `separation_id`:uuid, `lot_id`:uuid, `state`:code | material reservation created |
+| `warehouse.reservation.released` | 1 | `platform_core.warehouse` | `warehouse.reservation` | `id`:uuid, `separation_id`:uuid, `lot_id`:uuid, `state`:code | material reservation released |
+| `warehouse.reservation.resumed` | 1 | `platform_core.warehouse` | `warehouse.reservation` | `id`:uuid, `separation_id`:uuid, `lot_id`:uuid, `state`:code | material reservation resumed |
+| `warehouse.reservation.suspended` | 1 | `platform_core.warehouse` | `warehouse.reservation` | `id`:uuid, `separation_id`:uuid, `lot_id`:uuid, `state`:code | material reservation suspended |
+| `warehouse.separation.cancelled` | 1 | `platform_core.warehouse` | `warehouse.separation` | `id`:uuid, `serial_id`:uuid, `status`:code, `line_count`:count | separation (BOM-02) cancelled |
+| `warehouse.separation.closed` | 1 | `platform_core.warehouse` | `warehouse.separation` | `id`:uuid, `serial_id`:uuid, `status`:code, `line_count`:count | separation (BOM-02) closed |
+| `warehouse.separation.created` | 1 | `platform_core.warehouse` | `warehouse.separation` | `id`:uuid, `serial_id`:uuid, `status`:code, `line_count`:count | separation (BOM-02) created |
+| `warehouse.separation.reserved` | 1 | `platform_core.warehouse` | `warehouse.separation` | `id`:uuid, `status`:code, `reservation_count`:count, `shortage_line_count`:count | reservation run of a separation (no double reservation, WH-02) |
+| `warehouse.source_snapshot.accounted` | 1 | `platform_core.warehouse` | `warehouse.source_snapshot` | `id`:uuid, `import_batch_id`:uuid, `status`:code, `line_count`:count | Rahkaran dated snapshot accounted (WH-01; accounting gated by DEC-016) |
+| `warehouse.source_snapshot.rejected` | 1 | `platform_core.warehouse` | `warehouse.source_snapshot` | `id`:uuid, `import_batch_id`:uuid, `status`:code, `line_count`:count | Rahkaran dated snapshot rejected (WH-01; accounting gated by DEC-016) |
+| `warehouse.source_snapshot.staged` | 1 | `platform_core.warehouse` | `warehouse.source_snapshot` | `id`:uuid, `import_batch_id`:uuid, `status`:code, `line_count`:count | Rahkaran dated snapshot staged (WH-01; accounting gated by DEC-016) |
+| `warehouse.source_snapshot.superseded` | 1 | `platform_core.warehouse` | `warehouse.source_snapshot` | `id`:uuid, `import_batch_id`:uuid, `status`:code, `line_count`:count | Rahkaran dated snapshot superseded (WH-01; accounting gated by DEC-016) |
+| `warehouse.stock_transaction.count_adjusted` | 1 | `platform_core.warehouse` | `warehouse.stock_transaction` | `id`:uuid, `kind`:code, `entry_count`:count, `lot_count`:count | stock ledger transaction (count_adjusted); idempotent by key, one DB transaction (INV-06-14, WH-02) |
+| `warehouse.stock_transaction.issued` | 1 | `platform_core.warehouse` | `warehouse.stock_transaction` | `id`:uuid, `kind`:code, `entry_count`:count, `lot_count`:count | stock ledger transaction (issued); idempotent by key, one DB transaction (INV-06-14, WH-02) |
+| `warehouse.stock_transaction.moved` | 1 | `platform_core.warehouse` | `warehouse.stock_transaction` | `id`:uuid, `kind`:code, `entry_count`:count, `lot_count`:count | stock ledger transaction (moved); idempotent by key, one DB transaction (INV-06-14, WH-02) |
+| `warehouse.stock_transaction.opening_posted` | 1 | `platform_core.warehouse` | `warehouse.stock_transaction` | `id`:uuid, `kind`:code, `entry_count`:count, `lot_count`:count | stock ledger transaction (opening_posted); idempotent by key, one DB transaction (INV-06-14, WH-02) |
+| `warehouse.stock_transaction.received` | 1 | `platform_core.warehouse` | `warehouse.stock_transaction` | `id`:uuid, `kind`:code, `entry_count`:count, `lot_count`:count | stock ledger transaction (received); idempotent by key, one DB transaction (INV-06-14, WH-02) |
+| `warehouse.stock_transaction.returned` | 1 | `platform_core.warehouse` | `warehouse.stock_transaction` | `id`:uuid, `kind`:code, `entry_count`:count, `lot_count`:count | stock ledger transaction (returned); idempotent by key, one DB transaction (INV-06-14, WH-02) |
+| `warehouse.stock_transaction.reversed` | 1 | `platform_core.warehouse` | `warehouse.stock_transaction` | `id`:uuid, `kind`:code, `entry_count`:count, `lot_count`:count | stock ledger transaction (reversed); idempotent by key, one DB transaction (INV-06-14, WH-02) |
 | `workforce.absence.cancelled` | 1 | `platform_core.workforce` | `workforce.absence` | `id`:uuid, `member_id`:uuid, `status`:code | planned absence cancelled (kind and interval stay in the row; no reason, S3) |
 | `workforce.absence.recorded` | 1 | `platform_core.workforce` | `workforce.absence` | `id`:uuid, `member_id`:uuid, `status`:code | planned absence recorded (kind and interval stay in the row; no reason, S3) |
 | `workforce.member.changed` | 1 | `platform_core.workforce` | `workforce.member` | `id`:uuid, `status`:code | planning roster entry changed (DEC-086 (a); no HR / contact field, never the label) |
@@ -330,6 +382,6 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `workforce.skill.rejected` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity rejected (approver != proposer, DEC-086 (a)) |
 | `workforce.skill.revoked` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity revoked (approver != proposer, DEC-086 (a)) |
 
-306 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
+358 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
 table + reviewed commit; a payload change that is not additive-compatible needs a new version with an upcaster from
 the previous one (consumers keep accepting N-1 for one release).
