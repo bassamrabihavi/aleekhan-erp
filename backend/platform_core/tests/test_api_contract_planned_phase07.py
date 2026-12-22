@@ -388,6 +388,62 @@ def test_replacement_and_final_batch_state() -> None:
     assert "PARTIALLY_DELIVERED" in _conv()["finished_goods_rule"]
 
 
+def test_quality_interface_with_reversal_final_gate_and_customer_returns() -> None:
+    """Points agreed with PHASE_08 / PHASE_09: services only, never an HTTP operation of Production."""
+    services = {"apply_quality_disposition", "reverse_quality_disposition", "open_customer_return_rework"}
+    assert set(_conv()["service_interfaces"]) == services
+    discovery = DISCOVERY.read_text(encoding="utf-8")
+    assert all(f"\n{s}(caller, *," in discovery for s in services)
+    reasons = _conv()["refusal_reasons"]
+    for reason in (
+        "DISPOSITION_GOODS_RECEIVED",
+        "DISPOSITION_REWORK_STARTED",
+        "DISPOSITION_UNITS_MOVED",
+        "DISPOSITION_REVERSED",
+        "QUALITY_ENTRY_NOT_REVERSIBLE",
+        "FINAL_GATE_UNCLEAR",
+        "RETURN_EXCEEDS_RETURNED_QTY",
+        "RETURN_BATCH_NOT_ALLOWED",
+        "WORK_ORDER_CLOSED",
+    ):
+        assert reasons[reason] == "STATE_TRANSITION_NOT_ALLOWED" and f"`{reason}`" in discovery, reason
+    assert "QUALITY_ENTRY_NOT_REVERSIBLE" in _by_id()["reverseProductionEntry"]["description"]
+    assert {"reversal_id", "reversed_at"} <= set(_schema("QcDispositionLine")["required"])
+    submission = _schema("QcSubmission")
+    assert {"is_final_gate", "parent_submission_id", "customer_return_id"} <= set(submission["required"])
+    assert submission["properties"]["is_final_gate"] == {"type": "boolean"}
+    assert _schema("WorkBatchKind")["enum"] == ["STANDARD", "CUSTOMER_RETURN"]
+    assert {"batch_kind", "customer_return_id", "source_work_batch_id"} <= set(
+        _schema("WorkBatch")["required"]
+    )
+    for op in (
+        o for _p, m, o in _ops() if m in MUTATING
+    ):  # nobody opens a return batch or sets a gate by HTTP
+        body = _properties(_reachable(op.get("requestBody", {})))
+        assert not body & {"batch_kind", "customer_return_id", "is_final_gate", "reversal_id"}, op[
+            "operationId"
+        ]
+    assert "fg.receipt.confirmed" in _conv()["finished_goods_rule"]
+    assert "fg.receipt.reversed" in _conv()["finished_goods_rule"]
+
+
+def test_a_failed_calibration_is_its_own_state() -> None:
+    states = _schema("CalibrationState")
+    assert set(states["enum"]) == {"VALID", "EXPIRED", "FAILED", "NEVER_CALIBRATED"}
+    assert "ranks above EXPIRED" in states["description"]
+    assert "null" in _schema("CalibrationRecordRequest")["properties"]["valid_until"]["type"]
+
+
+def test_numbers_quoted_in_the_documents_match_the_contract() -> None:
+    conv, text = _conv(), " ".join(DISCOVERY.read_text(encoding="utf-8").split())
+    ops, permissions = list(_ops()), {op["x-aleekhan-permission"] for _p, _m, op in _ops()}
+    assert f"({len(ops)} operations on {len(part()['paths'])} paths, {len(part()['tags'])} tags, " in text
+    assert f"{len(permissions)} permissions)" in text
+    assert f"{len(conv['blocked_by_decisions'])} operations blocked by DEC-018" in text
+    assert f"{len(conv['pending_new_decisions'])} wait for N7 proposals" in text
+    assert f"{len(conv['refusal_reasons'])} refusal reasons" in text
+
+
 # ------------------------------------------------------------------------------- Gate rules
 def test_piece_quantities_are_integers() -> None:
     assert _schema("PieceCount")["type"] == "integer" and _schema("PieceCount")["minimum"] == 1
@@ -412,7 +468,7 @@ def test_wip_rules_are_visible_in_the_contract() -> None:
     assert "WIP-01" in _conv()["quantity_rule"]
     split = _schema("LineSplitRequest")["properties"]
     assert split["shares"]["minItems"] == 2 and {"requested_by", "decided_by"} <= set(split)  # WIP-02
-    assert _schema("GenealogyLink")["properties"]["kind"]["enum"] == ["SPLIT", "MERGE"]
+    assert _schema("GenealogyLink")["properties"]["kind"]["enum"] == ["SPLIT", "MERGE", "CUSTOMER_RETURN"]
     kinds = set(_schema("ProductionLedgerKind")["enum"])  # WIP-03: a rework return is its own kind
     assert {"OUTPUT", "REWORK_RETURN", "REVERSAL"} <= kinds and "REWORK_OUTPUT" not in kinds
     event = _schema("OfflineEvent")  # WIP-04

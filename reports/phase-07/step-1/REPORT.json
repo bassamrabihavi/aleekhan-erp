@@ -10,12 +10,13 @@
     "Private sources not read: ALEEKHAN_PRIVATE_DIR not set on cloud-vm"
   ],
   "changes": [
-    "NEW docs/discovery/PHASE_07_DISCOVERY.md (P07-C-01..30, P07-INV-01..16, P07-R-01..14)",
+    "NEW docs/discovery/PHASE_07_DISCOVERY.md (P07-C-01..30, P07-INV-01..18, P07-R-01..14)",
     "NEW docs/discovery/PHASE_07_DECISION_INPUTS.md (DEC-018, N7-1..N7-13)",
     "NEW docs/discovery/PHASE_07_DECISION_PACKET_DRAFT.md (Persian)",
     "NEW docs/api/planned/phase-07.yaml (101 planned operations, 92 paths)",
-    "NEW backend/platform_core/tests/test_api_contract_planned_phase07.py (22 tests)",
-    "REWORK 1: REV-0901..REV-0908 addressed, points of the PHASE_06 and PHASE_09 threads added (REPORT.md section 11); commit_sha is the reviewed commit, the rework is committed by the orchestrator",
+    "NEW backend/platform_core/tests/test_api_contract_planned_phase07.py (25 tests)",
+    "REWORK 1b: quality disposition reversal, customer-return batch, is_final_gate, calibration FAILED, PHASE_09 event names (REPORT.md section 12)",
+    "REWORK 1: REV-0901..REV-0908 addressed, points of the PHASE_06 and PHASE_09 threads added (REPORT.md section 11); commit_sha is the first reviewed commit, rework 1 is 3afadde, rework 1b is committed by the orchestrator",
     "Shared registers, openapi-draft.yaml and control/ not touched; their content is in the discovery document section 17"
   ],
   "migrations": [],
@@ -36,12 +37,12 @@
       "log_path": "reports/phase-07/step-1/logs/openapi-validate.txt"
     },
     {
-      "command": "pytest test_api_contract_planned_phase07.py (22 passed)",
+      "command": "pytest test_api_contract_planned_phase07.py (25 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-1/logs/pytest-contract-planned-phase07.txt"
     },
     {
-      "command": "pytest contract files -m 'not django_db' (108 passed, 1111 deselected)",
+      "command": "pytest contract files -m 'not django_db' (111 passed, 1111 deselected)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-1/logs/pytest-contract-static-all.txt"
     },

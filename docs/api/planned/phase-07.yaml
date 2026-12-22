@@ -554,6 +554,11 @@ paths:
           type: string
           format: uuid
       - $ref: '#/components/parameters/LineIdFilter'
+      - name: batch_kind
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/WorkBatchKind'
       - name: status
         in: query
         required: false
@@ -1882,8 +1887,9 @@ paths:
       description: 'Requires permission `production.ledger.reverse` (deny by default; no role holds it before the PHASE_07
         permission matrix is approved - docs/discovery/PHASE_07_DISCOVERY.md section 9, proposal N7-1). If-Match carries
         the version of the batch operation; refused when a later operation already used the units. QC_* entries are never
-        reversed here. If-Match = the row version (ETag) of the resource. PENDING NEW DECISION N7-6: 409 RULE_NOT_APPROVED
-        until the orchestrator registers and the employer decides it.'
+        reversed here; an entry that carries a disposition answers QUALITY_ENTRY_NOT_REVERSIBLE and is taken back only by
+        Quality (reverse_quality_disposition). If-Match = the row version (ETag) of the resource. PENDING NEW DECISION N7-6:
+        409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
       x-aleekhan-permission: production.ledger.reverse
       x-aleekhan-pending-proposal:
       - N7-6
@@ -4821,7 +4827,7 @@ paths:
       tags:
       - maintenance-work
       operationId: listMeasuringInstruments
-      summary: List measuring instruments; filter expired for alerts
+      summary: List measuring instruments; filter expired or failed for alerts
       description: Requires permission `maintenance.instrument.read` (deny by default; no role holds it before the PHASE_07
         permission matrix is approved - docs/discovery/PHASE_07_DISCOVERY.md section 9, proposal N7-1).
       x-aleekhan-permission: maintenance.instrument.read
@@ -4833,11 +4839,7 @@ paths:
         in: query
         required: false
         schema:
-          type: string
-          enum:
-          - VALID
-          - EXPIRED
-          - NEVER_CALIBRATED
+          $ref: '#/components/schemas/CalibrationState'
       responses:
         '200':
           description: Success
@@ -5414,6 +5416,7 @@ components:
       - title_fa
       - op_kind
       - quality_gate
+      - is_final_gate
       - optional
       - alternative_group
       - line_id
@@ -5449,6 +5452,8 @@ components:
         op_kind:
           $ref: '#/components/schemas/OperationKind'
         quality_gate:
+          type: boolean
+        is_final_gate:
           type: boolean
         optional:
           type: boolean
@@ -5696,7 +5701,9 @@ components:
           type: string
           format: date
         valid_until:
-          type: string
+          type:
+          - string
+          - 'null'
           format: date
         certificate_document_revision_id:
           type:
@@ -5714,7 +5721,8 @@ components:
     CalibrationRecordRequest:
       type: object
       additionalProperties: false
-      description: valid_until is typed from the certificate; the system computes no interval.
+      description: valid_until is typed from the certificate, required for PASS and null for FAIL; the system computes no
+        interval.
       required:
       - calibrated_on
       - valid_until
@@ -5725,7 +5733,9 @@ components:
           type: string
           format: date
         valid_until:
-          type: string
+          type:
+          - string
+          - 'null'
           format: date
         certificate_document_revision_id:
           type:
@@ -5737,6 +5747,16 @@ components:
           enum:
           - PASS
           - FAIL
+    CalibrationState:
+      type: string
+      enum:
+      - VALID
+      - EXPIRED
+      - FAILED
+      - NEVER_CALIBRATED
+      description: 'Of the latest calibration by calibrated_on. NEVER_CALIBRATED: none. FAILED: its result is FAIL; ranks
+        above EXPIRED, whatever the dates say, and ends only with a later PASS. EXPIRED: PASS but the validity is over.
+        VALID: PASS and in force. Only VALID may be used for a measurement.'
     ConsumptionRequest:
       type: object
       additionalProperties: false
@@ -5886,6 +5906,7 @@ components:
           enum:
           - SPLIT
           - MERGE
+          - CUSTOMER_RETURN
         source_batch_id:
           type: string
           format: uuid
@@ -6433,7 +6454,8 @@ components:
     MeasuringInstrument:
       type: object
       additionalProperties: false
-      description: PHASE_08 reads calibration_state before a measurement counts (C-158).
+      description: PHASE_08 reads calibration_state before a measurement counts (C-158). calibration_valid_until is null
+        unless the latest result is PASS.
       required:
       - instrument_id
       - instrument_no
@@ -6458,11 +6480,7 @@ components:
           - 'null'
           format: date
         calibration_state:
-          type: string
-          enum:
-          - VALID
-          - EXPIRED
-          - NEVER_CALIBRATED
+          $ref: '#/components/schemas/CalibrationState'
         status:
           type: string
           enum:
@@ -7266,6 +7284,7 @@ components:
       - SPLIT_IN
       - MERGE_OUT
       - MERGE_IN
+      - RETURN_IN
       - QC_SUBMIT
       - QC_RELEASE
       - QC_REWORK
@@ -7273,8 +7292,9 @@ components:
       - QC_HOLD
       - REVERSAL
       description: Kind of one append-only quantity movement. OUTPUT, SCRAP, REWORK_OPEN and the first QC_SUBMIT of a unit
-        are its intake; REWORK_RETURN brings failed units back and is never new intake; QC_* are written only for a submission
-        or by apply_quality_disposition.
+        are its intake; REWORK_RETURN brings failed units back and is never new intake; RETURN_IN brings units of a customer
+        return into a CUSTOMER_RETURN batch and is never credited; QC_* are written only for a submission or by apply_quality_disposition;
+        reverse_quality_disposition writes REVERSAL entries.
     ProductionMaterialReceipt:
       type: object
       additionalProperties: false
@@ -7490,8 +7510,9 @@ components:
     QcDispositionLine:
       type: object
       additionalProperties: false
-      description: Written by the production service apply_quality_disposition on the call of Quality; no HTTP operation
-        of Production writes it.
+      description: Written by the production service apply_quality_disposition on the call of Quality and taken back only
+        by reverse_quality_disposition (then reversal_id and reversed_at are set and the line no longer counts); no HTTP
+        operation of Production writes it.
       required:
       - disposition_id
       - outcome
@@ -7499,6 +7520,8 @@ components:
       - qty
       - defect_code
       - applied_at
+      - reversal_id
+      - reversed_at
       properties:
         disposition_id:
           type: string
@@ -7521,17 +7544,31 @@ components:
           $ref: '#/components/schemas/DefectCodeRef'
         applied_at:
           $ref: '#/components/schemas/UtcTimestamp'
+        reversal_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        reversed_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
     QcSubmission:
       type: object
       additionalProperties: false
-      description: undecided + released + rework + scrap + held = submitted_qty, always.
+      description: 'undecided + released + rework + scrap + held = submitted_qty, always; reversed dispositions do not count.
+        is_final_gate is copied from the batch operation, fixed at work-order release; only a final gate leads to a release
+        record in PHASE_08. Origin REWORK has a parent, except submission 1 of a CUSTOMER_RETURN batch: parent null and
+        customer_return_id set.'
       required:
       - qc_submission_id
       - work_batch_id
       - batch_operation_id
+      - is_final_gate
       - submission_no
       - origin
       - parent_submission_id
+      - customer_return_id
       - submitted_qty
       - uom_code
       - ledger_entry_id
@@ -7553,12 +7590,19 @@ components:
         batch_operation_id:
           type: string
           format: uuid
+        is_final_gate:
+          type: boolean
         submission_no:
           type: integer
           minimum: 1
         origin:
           $ref: '#/components/schemas/PassKind'
         parent_submission_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        customer_return_id:
           type:
           - string
           - 'null'
@@ -7919,6 +7963,7 @@ components:
           enum:
           - STATION
           - QUALITY
+          - CUSTOMER_RETURN
         qc_submission_id:
           type:
           - string
@@ -8594,10 +8639,14 @@ components:
       type: object
       additionalProperties: false
       description: planned_qty falls when units are split out. complete_sets_qty = whole output units for which every cut
-        part exists (page 21). fg_received_qty is kept from the PHASE_09 receipt events and never exceeds the quantity released
-        by Quality.
+        part exists (page 21). customer_return_id and source_work_batch_id are set exactly for a CUSTOMER_RETURN batch;
+        its work_order_id is the order of the source batch, for its pinned revisions only. fg_received_qty is kept from
+        the PHASE_09 receipt events and never exceeds the quantity released by Quality.
       required:
       - work_batch_id
+      - batch_kind
+      - customer_return_id
+      - source_work_batch_id
       - batch_no
       - work_order_id
       - serial_id
@@ -8614,6 +8663,18 @@ components:
       properties:
         work_batch_id:
           type: string
+          format: uuid
+        batch_kind:
+          $ref: '#/components/schemas/WorkBatchKind'
+        customer_return_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        source_work_batch_id:
+          type:
+          - string
+          - 'null'
           format: uuid
         batch_no:
           type: string
@@ -8650,6 +8711,13 @@ components:
         row_version:
           type: integer
           minimum: 1
+    WorkBatchKind:
+      type: string
+      enum:
+      - STANDARD
+      - CUSTOMER_RETURN
+      description: STANDARD = part of the work order quantity. CUSTOMER_RETURN = returned units of an earlier batch, outside
+        the order quantity, never credited; opened only by the service open_customer_return_rework.
     WorkBatchPage:
       type: object
       additionalProperties: false
@@ -9005,15 +9073,23 @@ x-aleekhan-conventions:
       - N7-2
     replacement_rule: allowance(o) = sum over scrapped operations s at or after o of ceil(approved(s) x units_per_output(o)
       / units_per_output(s)); approved(s) <= scrap(s) at all times.
-    finished_goods_rule: FG_RECEIVED follows the PHASE_09 receipt event and its reversal, exactly once per receipt id, never
-      above the quantity released by Quality. A PARTIALLY_DELIVERED serial does not stop production postings.
+    finished_goods_rule: FG_RECEIVED follows fg.receipt.confirmed and fg.receipt.reversed (PHASE_09), exactly once per receipt
+      id, never above the quantity released by Quality. A PARTIALLY_DELIVERED serial does not stop production postings.
     quantity_rule: 'WIP-01: for every edge p -> s of the pinned OPC, intake(s) x units_per_output(p) <= output(p) x units_per_output(s);
       for every operation intake <= planned x units_per_output + allowance (replacement_rule). Piece quantities are JSON
       integers; material quantities are StockQuantityText.'
     ledger_rule: Append-only; corrections are REVERSAL entries; every posting has a permanent unique key besides the 24
       h Idempotency-Key record.
     quality_rule: Production never sets a grade or a disposition over HTTP. Dispositions arrive only through the service
-      apply_quality_disposition, idempotent on disposition_id.
+      apply_quality_disposition, idempotent on disposition_id, and are taken back only through reverse_quality_disposition,
+      whole and idempotent on reversal_id.
+    service_interfaces:
+    - apply_quality_disposition
+    - reverse_quality_disposition
+    - open_customer_return_rework
+    customer_return_rule: A CUSTOMER_RETURN batch is outside the work order quantity and completion, earns no output or
+      SWU credit, and enters QC as submission 1 with origin REWORK, no parent and customer_return_id. Split, merge, line
+      split and replacement are refused (RETURN_BATCH_NOT_ALLOWED).
     material_rule: Production never writes warehouse_stock_ledger. ISSUE and RETURN stay Warehouse postings (PHASE_06).
     machine_stop_rule: Machine stops stay in maintenance_downtime (recordDowntime); production_downtime only references
       them.
@@ -9040,6 +9116,15 @@ x-aleekhan-conventions:
       WORK_ORDER_NOT_SETTLED: STATE_TRANSITION_NOT_ALLOWED
       SCRAP_USED_BY_REPLACEMENT: STATE_TRANSITION_NOT_ALLOWED
       REPLACEMENT_ALREADY_USED: STATE_TRANSITION_NOT_ALLOWED
+      DISPOSITION_GOODS_RECEIVED: STATE_TRANSITION_NOT_ALLOWED
+      DISPOSITION_REWORK_STARTED: STATE_TRANSITION_NOT_ALLOWED
+      DISPOSITION_UNITS_MOVED: STATE_TRANSITION_NOT_ALLOWED
+      DISPOSITION_REVERSED: STATE_TRANSITION_NOT_ALLOWED
+      QUALITY_ENTRY_NOT_REVERSIBLE: STATE_TRANSITION_NOT_ALLOWED
+      WORK_ORDER_CLOSED: STATE_TRANSITION_NOT_ALLOWED
+      FINAL_GATE_UNCLEAR: STATE_TRANSITION_NOT_ALLOWED
+      RETURN_EXCEEDS_RETURNED_QTY: STATE_TRANSITION_NOT_ALLOWED
+      RETURN_BATCH_NOT_ALLOWED: STATE_TRANSITION_NOT_ALLOWED
       PARALLEL_LINE_NEEDS_SPLIT_APPROVAL: STATE_TRANSITION_NOT_ALLOWED
       SPLIT_POINT_NOT_UNIFORM: STATE_TRANSITION_NOT_ALLOWED
       BATCH_HAS_OPEN_WORK: STATE_TRANSITION_NOT_ALLOWED
@@ -9079,5 +9164,5 @@ x-aleekhan-conventions:
     - Finished-goods receipt and dispatch (PHASE_09)
     - Payroll, costing and HR master data (PHASE_10)
     - AI actions (PHASE_11)
-    - 'Customer returns: open item, no operation here (PHASE_07_DISCOVERY.md section 15)'
+    - 'Customer returns over HTTP: PHASE_08 / PHASE_09 own the case; Production offers only the service open_customer_return_rework'
     - Import of old ReportFlow records (PHASE_12)
