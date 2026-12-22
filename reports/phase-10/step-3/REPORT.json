@@ -1,0 +1,68 @@
+{
+  "phase": "PHASE_10",
+  "step": "10.3",
+  "commit_sha": "bfea8fc",
+  "status": "PARTIAL",
+  "scope": [
+    "Costing engine (part 1 of 10.3), ahead of the formal start"
+  ],
+  "changes": [
+    "NEW platform_core/costing services",
+    "MOD engine/events.py: 18 event types",
+    "NEW docs/integration/PHASE_10_EVENTS.md"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "pytest engine (53 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-3/logs/06_orch_engine.log"
+    },
+    {
+      "command": "pytest schema + contract (64 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-3/logs/06_orch_schema.log"
+    },
+    {
+      "command": "pytest related (115 passed, implementer run)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-3/logs/05_pytest_related.log"
+    },
+    {
+      "command": "pytest REV-1032 (1 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-3/logs/07_rev1032.log"
+    },
+    {
+      "command": "ruff check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-3/logs/01_ruff.log"
+    },
+    {
+      "command": "mypy",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-3/logs/02_mypy.log"
+    },
+    {
+      "command": "makemigrations --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-3/logs/03_makemigrations_check.log"
+    }
+  ],
+  "security_evidence": [
+    "Cost, margin and labour rate absent without permission",
+    "Restricted reads audited",
+    "No amount in events or stored answers"
+  ],
+  "decisions": [
+    "DEC-021 (c)",
+    "P10-D9 (a)",
+    "P10-D8 open, fail closed"
+  ],
+  "risks": [
+    "No estimate can be COMPLETE until the open cost rules are decided",
+    "P10-D1 permissions missing: all use cases 403"
+  ],
+  "rollback": "revert the commit; no migration",
+  "review_request": "PASS"
+}
