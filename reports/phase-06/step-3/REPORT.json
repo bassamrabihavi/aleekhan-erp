@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_06",
   "step": "06.3",
-  "commit_sha": "pending-orchestrator",
+  "commit_sha": "3afb13d",
   "status": "COMPLETE",
   "scope": [
     "PHASE_06 domain engine (service layer, no API views, no UI): ledger postings (receipt / move / return / reversal / count / opening) idempotent by key, QA holds and grades, separation (BOM-02), reservation and issue, GAP lifecycle, Rahkaran workbook import (profiles, raw cells + formulas, staging, validation, snapshot), snapshot accounting and freshness, reconciliation (differences only), requirement run",

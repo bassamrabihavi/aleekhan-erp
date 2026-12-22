@@ -668,8 +668,8 @@
         },
         "06.3": {
           "name": "Domain Engine",
-          "state": "IN_PROGRESS",
-          "commit": "b309221",
+          "state": "IN_REVIEW",
+          "commit": "3afb13d",
           "report": "reports/phase-06/step-3/REPORT.md",
           "review": "reports/phase-06/step-3/REVIEW.md",
           "rework_cycles": 1,
@@ -6232,7 +6232,16 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "option (a); card asked 2026-12-22 10:25 UTC, unanswered 2h; applied 12:31 UTC; packet control/decisions/DEC-094_PHASE06_PACKET.md; a later employer answer wins"
+    },
+    {
+      "at": "2026-12-22T12:34:41+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.3",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "3afb13d"
     }
   ],
-  "updated_at": "2026-12-22T12:32:00+00:00"
+  "updated_at": "2026-12-22T12:34:41+00:00"
 }
