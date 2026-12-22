@@ -150,3 +150,13 @@ DEC-095,APPROVED,Bassam (employer),2026-12-22,"card 2026-12-22 13:33 UTC: option
 DEC-095,APPROVED,APPROVED (employer card),2026-12-22,"option (c): unlotted opening from Rahkaran totals now, physical counts in waves; card 13:33 UTC"
 DEC-107,APPROVED,Bassam (employer),2026-12-22,card in PHASE_09 thread 2026-12-22 17:30 UTC: option (a) only the sales issue (حواله) required before dispatch; missing Rahkaran product receipt = warning
 DEC-107,APPROVED,APPROVED (employer card, PHASE_09 thread),2026-12-22,"N9-2 (a): only sales issue required before dispatch; missing Rahkaran receipt = warning"
+DEC-108,APPROVED,Bassam (employer),2026-12-22,PHASE_09 card 17:31 UTC option (b): no new roles
+DEC-020,APPROVED,Bassam (employer),2026-12-22,PHASE_09 card 17:33 UTC option (b): serial closes automatically when full qty has left the factory; a later return re-opens it
+DEC-109,PROVISIONAL,DEC-068 default,2026-12-22,PHASE_09 card asked 17:35 UTC unanswered 2h: option (a); later answer wins
+DEC-110,APPROVED,Bassam (employer),2026-12-22,PHASE_11 card 16:47 UTC
+DEC-111,APPROVED,Bassam (employer),2026-12-22,"PHASE_11 card 17:29 UTC: second person or owner, never the author"
+DEC-108,APPROVED,APPROVED (employer card PHASE_09),2026-12-22,"N9-1 (b)"
+DEC-020,APPROVED,APPROVED (employer card PHASE_09),2026-12-22,"(b) auto close on full exit; return re-opens"
+DEC-109,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-22,"N9-7 (a)"
+DEC-110,APPROVED,APPROVED (employer card PHASE_11),2026-12-22,"N11-5 data scope"
+DEC-111,APPROVED,APPROVED (employer card PHASE_11),2026-12-22,"N11-3 four-eyes rule publish"
