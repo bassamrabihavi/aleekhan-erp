@@ -80,7 +80,8 @@ class LineFlow:
     """One dispatched shipment line.
 
     ``refused`` was not accepted at delivery; ``returned`` is what arrived back after acceptance.
-    Refused goods arriving at the factory are never added to ``returned`` (DISCOVERY s.6.3), or they would count twice.
+    Refused goods arriving at the factory are never added to ``returned``
+    (DISCOVERY s.6.3), or they would count twice.
     """
 
     shipped: int
