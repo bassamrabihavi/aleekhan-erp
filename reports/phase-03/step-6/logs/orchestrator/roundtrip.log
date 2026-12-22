@@ -1,0 +1,2 @@
+scripts/db_roundtrip.sh: line 16: 1: usage: db_roundtrip.sh <output-dir>
+ROUNDTRIP_EXIT=1

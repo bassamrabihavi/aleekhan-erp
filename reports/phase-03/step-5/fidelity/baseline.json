@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "threshold": 0.95,
-  "commit": "40db586cc947",
+  "commit": "e9479bdb62a1",
   "date": "2026-12-15",
   "channel": "msedge",
   "results": [
@@ -12,7 +12,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9591102564102564,
+          "score": 0.9591358974358974,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -21,8 +21,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5911025641025641,
-          "form": 0.8637008547008547,
+          "structure": 0.5913589743589743,
+          "form": 0.8637863247863247,
           "regions": [
             {
               "id": "side-menu",
@@ -134,7 +134,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.523
+              "ssim": 0.5202
             },
             {
               "id": "header-actions",
@@ -334,7 +334,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2481
+              "ssim": 0.2529
             }
           ],
           "style_checks": [
@@ -377,7 +377,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9591705128205128,
+          "score": 0.959148717948718,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -386,8 +386,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5917051282051282,
-          "form": 0.8639017094017094,
+          "structure": 0.5914871794871795,
+          "form": 0.8638290598290598,
           "regions": [
             {
               "id": "side-menu",
@@ -499,7 +499,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5375
+              "ssim": 0.5335
             },
             {
               "id": "header-actions",
@@ -699,7 +699,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.258
+              "ssim": 0.2603
             }
           ],
           "style_checks": [
@@ -742,7 +742,7 @@
         },
         {
           "width": 768,
-          "score": 0.9595333333333333,
+          "score": 0.9595766666666666,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -751,8 +751,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5953333333333333,
-          "form": 0.865111111111111,
+          "structure": 0.5957666666666667,
+          "form": 0.8652555555555554,
           "regions": [
             {
               "id": "topbar",
@@ -866,7 +866,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4141
+              "ssim": 0.4154
             },
             {
               "id": "stage-flow",
@@ -1029,7 +1029,7 @@
         },
         {
           "width": 390,
-          "score": 0.9578633333333334,
+          "score": 0.9577966666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1038,8 +1038,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5786333333333333,
-          "form": 0.8595444444444443,
+          "structure": 0.5779666666666667,
+          "form": 0.8593222222222221,
           "regions": [
             {
               "id": "topbar",
@@ -1161,7 +1161,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3235
+              "ssim": 0.3215
             },
             {
               "id": "stage-flow",
@@ -1323,7 +1323,7 @@
           ]
         }
       ],
-      "min": 0.9578633333333334,
+      "min": 0.9577966666666667,
       "passed": true
     },
     {
@@ -1333,7 +1333,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9626680555555556,
+          "score": 0.9626444444444445,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1342,8 +1342,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6266805555555556,
-          "form": 0.8755601851851851,
+          "structure": 0.6264444444444445,
+          "form": 0.8754814814814814,
           "regions": [
             {
               "id": "side-menu",
@@ -1455,7 +1455,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5181
+              "ssim": 0.5163
             },
             {
               "id": "header-actions",
@@ -1611,7 +1611,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1998
+              "ssim": 0.1999
             }
           ],
           "style_checks": [
@@ -1654,7 +1654,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9607986111111111,
+          "score": 0.9607388888888889,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1663,8 +1663,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6079861111111111,
-          "form": 0.8693287037037036,
+          "structure": 0.6073888888888889,
+          "form": 0.8691296296296296,
           "regions": [
             {
               "id": "side-menu",
@@ -1776,7 +1776,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5048
+              "ssim": 0.5001
             },
             {
               "id": "header-actions",
@@ -1932,7 +1932,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2217
+              "ssim": 0.2221
             }
           ],
           "style_checks": [
@@ -1975,7 +1975,7 @@
         },
         {
           "width": 768,
-          "score": 0.9570291666666667,
+          "score": 0.9570791666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1984,8 +1984,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5702916666666666,
-          "form": 0.8567638888888889,
+          "structure": 0.5707916666666667,
+          "form": 0.8569305555555555,
           "regions": [
             {
               "id": "topbar",
@@ -2099,7 +2099,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4141
+              "ssim": 0.4154
             },
             {
               "id": "stage-flow",
@@ -2179,7 +2179,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1905
+              "ssim": 0.1904
             }
           ],
           "style_checks": [
@@ -2222,7 +2222,7 @@
         },
         {
           "width": 390,
-          "score": 0.9597,
+          "score": 0.9595958333333333,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -2231,8 +2231,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5970000000000001,
-          "form": 0.8656666666666667,
+          "structure": 0.5959583333333334,
+          "form": 0.8653194444444444,
           "regions": [
             {
               "id": "topbar",
@@ -2354,7 +2354,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3235
+              "ssim": 0.3214
             },
             {
               "id": "stage-flow",
@@ -2434,7 +2434,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0931
+              "ssim": 0.0927
             }
           ],
           "style_checks": [
@@ -2476,7 +2476,7 @@
           ]
         }
       ],
-      "min": 0.9570291666666667,
+      "min": 0.9570791666666667,
       "passed": true
     },
     {
@@ -2486,7 +2486,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9635488095238095,
+          "score": 0.9635476190476191,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -2498,8 +2498,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6354880952380952,
-          "form": 0.8784960317460316,
+          "structure": 0.6354761904761904,
+          "form": 0.8784920634920633,
           "regions": [
             {
               "id": "side-menu",
@@ -2731,7 +2731,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1225
+              "ssim": 0.1224
             },
             {
               "id": "stage-distribution",
@@ -2822,7 +2822,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9647845238095238,
+          "score": 0.9647369047619048,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -2834,8 +2834,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6478452380952381,
-          "form": 0.8826150793650793,
+          "structure": 0.6473690476190477,
+          "form": 0.8824563492063492,
           "regions": [
             {
               "id": "side-menu",
@@ -3067,7 +3067,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1092
+              "ssim": 0.1052
             },
             {
               "id": "stage-distribution",
@@ -3158,7 +3158,7 @@
         },
         {
           "width": 768,
-          "score": 0.9519602564102564,
+          "score": 0.9519294871794872,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -3170,8 +3170,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5196025641025641,
-          "form": 0.8398675213675213,
+          "structure": 0.5192948717948719,
+          "form": 0.8397649572649573,
           "regions": [
             {
               "id": "side-menu",
@@ -3391,7 +3391,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1743
+              "ssim": 0.1719
             },
             {
               "id": "stage-distribution",
@@ -3482,7 +3482,7 @@
         },
         {
           "width": 390,
-          "score": 0.9611439393939394,
+          "score": 0.9611363636363637,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -3494,8 +3494,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.611439393939394,
-          "form": 0.870479797979798,
+          "structure": 0.6113636363636364,
+          "form": 0.8704545454545455,
           "regions": [
             {
               "id": "topbar",
@@ -3681,7 +3681,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2209
+              "ssim": 0.2204
             },
             {
               "id": "stage-distribution",
@@ -3771,7 +3771,7 @@
           ]
         }
       ],
-      "min": 0.9519602564102564,
+      "min": 0.9519294871794872,
       "passed": true
     },
     {
@@ -4990,7 +4990,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9750818181818183,
+          "score": 0.975089393939394,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -4999,8 +4999,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7508181818181818,
-          "form": 0.9169393939393938,
+          "structure": 0.7508939393939393,
+          "form": 0.9169646464646464,
           "regions": [
             {
               "id": "side-menu",
@@ -5164,7 +5164,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5764
+              "ssim": 0.5762
             },
             {
               "id": "change-compare",
@@ -5192,7 +5192,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4686
+              "ssim": 0.4693
             },
             {
               "id": "revision-effectivity",
@@ -5259,7 +5259,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9549800000000002,
+          "score": 0.9549966666666668,
           "presence": 1,
           "layout": 0.9,
           "layout_in_place": 0.9,
@@ -5268,8 +5268,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7998000000000001,
-          "form": 0.9332666666666666,
+          "structure": 0.7999666666666666,
+          "form": 0.933322222222222,
           "regions": [
             {
               "id": "side-menu",
@@ -5421,7 +5421,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5832
+              "ssim": 0.5828
             },
             {
               "id": "change-compare",
@@ -5449,7 +5449,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4006
+              "ssim": 0.402
             },
             {
               "id": "revision-effectivity",
@@ -5516,7 +5516,7 @@
         },
         {
           "width": 768,
-          "score": 0.98414,
+          "score": 0.984125,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -5525,8 +5525,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8413999999999999,
-          "form": 0.9471333333333332,
+          "structure": 0.8412499999999999,
+          "form": 0.9470833333333333,
           "regions": [
             {
               "id": "topbar",
@@ -5678,7 +5678,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4499
+              "ssim": 0.4486
             },
             {
               "id": "change-compare",
@@ -5706,7 +5706,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5416
+              "ssim": 0.542
             },
             {
               "id": "revision-effectivity",
@@ -5773,7 +5773,7 @@
         },
         {
           "width": 390,
-          "score": 0.9789766666666667,
+          "score": 0.9790300000000001,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -5782,8 +5782,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7897666666666667,
-          "form": 0.9299222222222222,
+          "structure": 0.7903,
+          "form": 0.9300999999999998,
           "regions": [
             {
               "id": "topbar",
@@ -5935,7 +5935,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2228
+              "ssim": 0.2254
             },
             {
               "id": "change-compare",
@@ -5963,7 +5963,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4436
+              "ssim": 0.4442
             },
             {
               "id": "revision-effectivity",
@@ -6029,7 +6029,7 @@
           ]
         }
       ],
-      "min": 0.9549800000000002,
+      "min": 0.9549966666666668,
       "passed": true
     },
     {
@@ -6039,7 +6039,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.975324358974359,
+          "score": 0.9752820512820514,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6048,8 +6048,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7532435897435896,
-          "form": 0.9177478632478631,
+          "structure": 0.7528205128205129,
+          "form": 0.9176068376068375,
           "regions": [
             {
               "id": "side-menu",
@@ -6212,7 +6212,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2589
+              "ssim": 0.2602
             },
             {
               "id": "geometry-preview",
@@ -6294,7 +6294,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4619
+              "ssim": 0.4573
             }
           ],
           "style_checks": [
@@ -6337,7 +6337,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9719410256410257,
+          "score": 0.9718782051282051,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6346,8 +6346,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7194102564102565,
-          "form": 0.9064700854700855,
+          "structure": 0.7187820512820513,
+          "form": 0.9062606837606837,
           "regions": [
             {
               "id": "side-menu",
@@ -6510,7 +6510,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.322
+              "ssim": 0.3227
             },
             {
               "id": "geometry-preview",
@@ -6592,7 +6592,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3558
+              "ssim": 0.3502
             }
           ],
           "style_checks": [
@@ -6635,7 +6635,7 @@
         },
         {
           "width": 768,
-          "score": 0.9672166666666667,
+          "score": 0.9670615384615385,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6644,8 +6644,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6721666666666667,
-          "form": 0.8907222222222221,
+          "structure": 0.6706153846153846,
+          "form": 0.8902051282051281,
           "regions": [
             {
               "id": "side-menu",
@@ -6808,7 +6808,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2442
+              "ssim": 0.2437
             },
             {
               "id": "geometry-preview",
@@ -6890,7 +6890,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1422
+              "ssim": 0.1306
             }
           ],
           "style_checks": [
@@ -6933,7 +6933,7 @@
         },
         {
           "width": 390,
-          "score": 0.9606486111111111,
+          "score": 0.9607277777777777,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6942,8 +6942,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6064861111111111,
-          "form": 0.8688287037037037,
+          "structure": 0.6072777777777777,
+          "form": 0.8690925925925925,
           "regions": [
             {
               "id": "topbar",
@@ -7105,7 +7105,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3032
+              "ssim": 0.3039
             },
             {
               "id": "geometry-preview",
@@ -7187,7 +7187,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1172
+              "ssim": 0.1222
             }
           ],
           "style_checks": [
@@ -7229,7 +7229,7 @@
           ]
         }
       ],
-      "min": 0.9606486111111111,
+      "min": 0.9607277777777777,
       "passed": true
     },
     {
@@ -7389,7 +7389,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.066
+              "ssim": -0.0592
             },
             {
               "id": "die-list",
@@ -7529,7 +7529,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9682388888888889,
+          "score": 0.9682208333333333,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -7538,8 +7538,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6823888888888888,
-          "form": 0.8941296296296296,
+          "structure": 0.6822083333333332,
+          "form": 0.8940694444444444,
           "regions": [
             {
               "id": "side-menu",
@@ -7679,7 +7679,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0937
+              "ssim": 0.0924
             },
             {
               "id": "die-list",
@@ -7819,7 +7819,7 @@
         },
         {
           "width": 768,
-          "score": 0.9590590909090909,
+          "score": 0.9593651515151516,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -7828,8 +7828,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.590590909090909,
-          "form": 0.8635303030303029,
+          "structure": 0.5936515151515152,
+          "form": 0.864550505050505,
           "regions": [
             {
               "id": "side-menu",
@@ -7969,7 +7969,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1305
+              "ssim": 0.1507
             },
             {
               "id": "die-list",
@@ -8402,7 +8402,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9589179487179488,
+          "score": 0.9589589743589744,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -8411,8 +8411,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5891794871794872,
-          "form": 0.8630598290598289,
+          "structure": 0.5895897435897436,
+          "form": 0.863196581196581,
           "regions": [
             {
               "id": "side-menu",
@@ -8603,7 +8603,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2413
+              "ssim": 0.2445
             },
             {
               "id": "relations",
@@ -8720,7 +8720,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9552935897435898,
+          "score": 0.9553012820512821,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -8729,8 +8729,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5529358974358974,
-          "form": 0.8509786324786324,
+          "structure": 0.5530128205128204,
+          "form": 0.8510042735042734,
           "regions": [
             {
               "id": "side-menu",
@@ -8921,7 +8921,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2186
+              "ssim": 0.2192
             },
             {
               "id": "relations",
@@ -9038,7 +9038,7 @@
         },
         {
           "width": 768,
-          "score": 0.9624583333333333,
+          "score": 0.9625138888888889,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9047,8 +9047,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6245833333333334,
-          "form": 0.8748611111111111,
+          "structure": 0.6251388888888889,
+          "form": 0.8750462962962963,
           "regions": [
             {
               "id": "side-menu",
@@ -9227,7 +9227,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2305
+              "ssim": 0.2345
             },
             {
               "id": "relations",
@@ -9344,7 +9344,7 @@
         },
         {
           "width": 390,
-          "score": 0.9549383333333333,
+          "score": 0.9549316666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9353,8 +9353,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5493833333333333,
-          "form": 0.8497944444444445,
+          "structure": 0.5493166666666667,
+          "form": 0.8497722222222222,
           "regions": [
             {
               "id": "topbar",
@@ -9514,7 +9514,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1828
+              "ssim": 0.1824
             },
             {
               "id": "relations",
@@ -9635,7 +9635,7 @@
           ]
         }
       ],
-      "min": 0.9549383333333333,
+      "min": 0.9549316666666667,
       "passed": true
     },
     {
@@ -9645,7 +9645,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9607666666666667,
+          "score": 0.9608410256410257,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9654,8 +9654,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6076666666666667,
-          "form": 0.8692222222222222,
+          "structure": 0.6084102564102565,
+          "form": 0.8694700854700855,
           "regions": [
             {
               "id": "side-menu",
@@ -9921,7 +9921,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0435
+              "ssim": 0.0493
             }
           ],
           "style_checks": [
@@ -9964,7 +9964,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9563371794871796,
+          "score": 0.9563628205128205,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9973,8 +9973,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5633717948717949,
-          "form": 0.8544572649572648,
+          "structure": 0.5636282051282051,
+          "form": 0.854542735042735,
           "regions": [
             {
               "id": "side-menu",
@@ -10240,7 +10240,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2259
+              "ssim": 0.2279
             }
           ],
           "style_checks": [
@@ -10283,7 +10283,7 @@
         },
         {
           "width": 768,
-          "score": 0.9594694444444445,
+          "score": 0.9595694444444445,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -10292,8 +10292,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5946944444444445,
-          "form": 0.8648981481481481,
+          "structure": 0.5956944444444444,
+          "form": 0.8652314814814814,
           "regions": [
             {
               "id": "side-menu",
@@ -10547,7 +10547,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1779
+              "ssim": 0.1851
             }
           ],
           "style_checks": [
@@ -10590,7 +10590,7 @@
         },
         {
           "width": 390,
-          "score": 0.9589933333333334,
+          "score": 0.95909,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -10599,8 +10599,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5899333333333334,
-          "form": 0.863311111111111,
+          "structure": 0.5909000000000001,
+          "form": 0.8636333333333334,
           "regions": [
             {
               "id": "topbar",
@@ -10835,7 +10835,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0414
+              "ssim": 0.0472
             }
           ],
           "style_checks": [
@@ -10877,7 +10877,7 @@
           ]
         }
       ],
-      "min": 0.9563371794871796,
+      "min": 0.9563628205128205,
       "passed": true
     },
     {
@@ -13947,7 +13947,7 @@
         },
         {
           "width": 390,
-          "score": 0.9531166666666667,
+          "score": 0.9531641025641026,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -13956,8 +13956,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5311666666666667,
-          "form": 0.843722222222222,
+          "structure": 0.5316410256410256,
+          "form": 0.8438803418803419,
           "regions": [
             {
               "id": "topbar",
@@ -13980,7 +13980,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3961
+              "ssim": 0.3998
             },
             {
               "id": "topbar-search",
@@ -14273,7 +14273,7 @@
           ]
         }
       ],
-      "min": 0.9531166666666667,
+      "min": 0.9531641025641026,
       "passed": true
     },
     {
@@ -14941,7 +14941,7 @@
         },
         {
           "width": 768,
-          "score": 0.9570655677655677,
+          "score": 0.9571194139194139,
           "presence": 0.9982142857142857,
           "layout": 1,
           "layout_in_place": 1,
@@ -14950,8 +14950,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5760128205128205,
-          "form": 0.8586709401709401,
+          "structure": 0.5765512820512821,
+          "form": 0.8588504273504274,
           "regions": [
             {
               "id": "topbar",
@@ -14974,7 +14974,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3125
+              "ssim": 0.3167
             },
             {
               "id": "topbar-search",

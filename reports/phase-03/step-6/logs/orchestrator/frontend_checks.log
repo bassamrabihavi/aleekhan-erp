@@ -1,0 +1,29 @@
+
+> aleekhan-frontend@0.0.0 lint
+> eslint --max-warnings=0 .
+
+LINT_EXIT=0
+
+> aleekhan-frontend@0.0.0 typecheck
+> tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json
+
+TYPECHECK_EXIT=0
+
+> aleekhan-frontend@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 F:/aleekhan/aleekhan-erp/frontend
+
+Not implemented: navigation to another Document
+
+ Test Files  9 passed (9)
+      Tests  116 passed (116)
+   Start at  20:18:46
+   Duration  43.38s (environment 61%, tests 16%, setup 12%, import 7%, transform 4%)
+
+Environment  jsdom was created 9 times · 74.76s total, 61% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+VITEST_EXIT=0
