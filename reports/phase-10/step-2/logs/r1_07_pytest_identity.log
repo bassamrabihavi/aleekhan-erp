@@ -1,0 +1,28 @@
+$ ALEEKHAN_TEST_DB_NAME=test_p10_r1_07_pytest_identity pytest --create-db -v -p no:cacheprovider platform_core/tests/test_phase01_identity.py
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /tmp/venv/bin/python3
+hypothesis profile 'aleekhan' -> database=None, deadline=None, max_examples=200, derandomize=True
+django: version: 5.2.20, settings: aleekhan.settings_test (from env)
+rootdir: /home/user/aleekhan-erp/backend
+configfile: pyproject.toml
+plugins: platformdirs-4.16.0, hypothesis-6.170.4, django-4.14.0
+collecting ... collected 15 items
+
+platform_core/tests/test_phase01_identity.py::test_username_lowercase_pattern_and_unique PASSED [  6%]
+platform_core/tests/test_phase01_identity.py::test_synthetic_rows_must_carry_the_label PASSED [ 13%]
+platform_core/tests/test_phase01_identity.py::test_operator_accounts_are_internal_only PASSED [ 20%]
+platform_core/tests/test_phase01_identity.py::test_no_directory_or_shared_account_kinds PASSED [ 26%]
+platform_core/tests/test_phase01_identity.py::test_locked_user_has_locked_until PASSED [ 33%]
+platform_core/tests/test_phase01_identity.py::test_only_one_break_glass_account_and_flag_immutable PASSED [ 40%]
+platform_core/tests/test_phase01_identity.py::test_break_glass_usage_is_append_only_except_closing_columns PASSED [ 46%]
+platform_core/tests/test_phase01_identity.py::test_user_row_version_bumps_on_update PASSED [ 53%]
+platform_core/tests/test_phase01_identity.py::test_credential_one_time_password_rules PASSED [ 60%]
+platform_core/tests/test_phase01_identity.py::test_password_history_is_append_only PASSED [ 66%]
+platform_core/tests/test_phase01_identity.py::test_mfa_totp_only_one_active_and_replay_guard PASSED [ 73%]
+platform_core/tests/test_phase01_identity.py::test_recovery_codes_hash_only_and_used_once PASSED [ 80%]
+platform_core/tests/test_phase01_identity.py::test_session_state_invariants_and_terminal_rows_immutable PASSED [ 86%]
+platform_core/tests/test_phase01_identity.py::test_login_attempts_append_only_and_retention_guard PASSED [ 93%]
+platform_core/tests/test_phase01_identity.py::test_no_password_or_secret_columns_in_clear PASSED [100%]
+
+============================= 15 passed in 58.34s ==============================
+exit=0

@@ -15,6 +15,7 @@ from decimal import Decimal
 from importlib import import_module
 from itertools import pairwise
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.apps import apps
@@ -24,7 +25,7 @@ from django.db.models.functions import Now
 from django.utils import timezone
 
 from platform_core.analytics.models import Metric, MetricRevision, MetricSnapshot
-from platform_core.costing.models import Estimate, Quote, QuoteRevision, RateCard
+from platform_core.costing.models import Estimate, EstimateLine, Quote, QuoteRevision, RateCard
 from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase10_factories as f
@@ -32,8 +33,9 @@ from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.devtools.phase01_factories import user
 from platform_core.devtools.phase02_factories import ensure_phase02_catalogue
 from platform_core.engine.redaction import is_sensitive_key
+from platform_core.engineering.bom_models import BomLine
 from platform_core.engineering.models import RevisionStatus
-from platform_core.engineering.opc_models import OpcRevision
+from platform_core.engineering.opc_models import OpcOperation, OpcRevision
 from platform_core.engineering.time_models import TimePolicy, TimeStandard
 from platform_core.hr.models import (
     Certificate,
@@ -428,14 +430,16 @@ def test_an_estimate_uses_approved_revisions_of_its_style() -> None:
 
 @db
 def test_total_is_null_exactly_when_incomplete_and_is_the_sum_of_the_lines() -> None:
-    bom, opc, src = f.approved_inputs()
+    bom, opc, src = f.approved_inputs(more_lines=1)
+    second = BomLine.objects.exclude(pk=src.pk).get(bom_revision=bom)
     est = f.estimate(bom, opc)
     one = Estimate.objects.filter(pk=est.pk)
     with refused("ck_costing_estimate_completeness"):  # no line at all
         f.calculate(est, "0")
     pr = f.decide(f.price(src))
     f.material_line(est, src, pr)
-    f.material_line(est, src, pr, line_no=2, amount_rial=D("0.0001"))
+    pr2 = f.decide(f.price(second))
+    f.material_line(est, second, pr2, line_no=2, amount_rial=D("0.0001"))
     with refused("ck_costing_estimate_completeness"):  # nothing is missing
         f.calculate(est, None)
     with refused("ck_costing_estimate_total_is_sum"):
@@ -457,7 +461,7 @@ def test_total_is_null_exactly_when_incomplete_and_is_the_sum_of_the_lines() -> 
 
     gap = f.estimate(bom, opc)
     f.material_line(gap, src, pr)
-    f.material_line(gap, src, None, line_no=2, amount_rial=None, problem="MATERIAL_PRICE_MISSING")
+    f.material_line(gap, second, None, line_no=2, amount_rial=None, problem="MATERIAL_PRICE_MISSING")
     with refused("ck_costing_estimate_completeness"):
         f.calculate(gap, "21")
     with refused("ck_costing_estimate_total_iff_complete"):
@@ -547,6 +551,48 @@ def test_material_line_names_an_existing_bom_line_and_a_valid_price_of_its_mater
     with refused(rule):
         f.material_line(est, src, pr, amount_rial=None, problem="MATERIAL_PRICE_EXPIRED")
     f.material_line(est, src, expired, amount_rial=None, problem="MATERIAL_PRICE_EXPIRED")
+
+
+def _published(op: OpcOperation, study: Any, maker: Any, approver: Any, policy: Any) -> TimeStandard:
+    std = _standard(op, study, maker)
+    one = TimeStandard.objects.filter(pk=std.pk)
+    one.update(status="UNDER_REVIEW", submitted_by=maker, submitted_at=Now())
+    one.update(status="APPROVED", decided_by=approver, decided_at=Now(), policy_revision=policy)
+    one.update(status="PUBLISHED", published_by=user(), published_at=Now(), effective_from_utc=Now())
+    return std
+
+
+def _timed_inputs() -> tuple[Any, OpcRevision, OpcOperation, TimeStandard]:
+    """An empty approved BOM, an approved OPC and a published time standard of its first operation."""
+    maker, approver = user(), user()
+    op, study = _closed_study(maker)
+    policy = TimePolicy.objects.filter(status="APPROVED").first()
+    if policy is None:
+        policy = _policy(
+            maker,
+            decision_id="DEC-011",
+            centre_method="MEDIAN",
+            rating_method="UNRATED",
+            allowance_basis="PCT_OF_BASIC",
+        )
+        f4.decide(TimePolicy, policy, maker, approver)
+    opc = f4.decide(OpcRevision, OpcRevision.objects.get(pk=op.opc_revision_id), maker, approver)
+    bom = f4.bom_revision(opc.style_revision, maker)
+    f4.root(bom)
+    f4.decide(type(bom), bom, maker, approver)
+    return bom, opc, op, _published(op, study, maker, approver, policy)
+
+
+def _timed(est: Estimate, no: int, std: TimeStandard | None, rate: Any, **over: Any) -> EstimateLine:
+    data: dict[str, Any] = {
+        "line_no": no,
+        "component": "LABOUR",
+        "source_kind": "TIME_STANDARD",
+        "source_id": std.pk if std else None,
+        "input_unit": "person_minute",
+        "rate_revision": rate,
+    }
+    return f.material_line(est, None, None, **{**data, **over})
 
 
 @db
@@ -686,7 +732,11 @@ def test_an_issued_quote_is_frozen_except_its_later_status_and_is_the_only_one()
     assert (rev.unit_price_rial, rev.valid_until) == (D(5), date(2099, 1, 1))
     old = f.quote_revision(est)
     f.review(old)
-    f.issue(old, valid_until=D2, issued_at=datetime(2020, 2, 1, tzinfo=UTC))
+    f.issue(old)
+    with connection.cursor() as cur:  # a quote of long ago: no path of the application can write it
+        cur.execute("SET LOCAL session_replication_role = replica")
+        cur.execute("UPDATE costing_quote_revision SET valid_until = %s WHERE id = %s", [D2, old.pk])
+        cur.execute("SET LOCAL session_replication_role = origin")
     QuoteRevision.objects.filter(pk=old.pk).update(status="EXPIRED", closed_at=Now())
 
 
@@ -756,7 +806,7 @@ def test_a_pay_value_is_stored_only_as_ciphertext_of_the_platform_format() -> No
     raw = bytes(PayChangeRequest.objects.get(pk=req.pk).proposed_salary_value_encrypted)
     assert b"123456" not in raw
     aad = b"hr_pay:" + str(req.pk).encode()
-    assert crypto.decrypt(raw, key_ref=req.proposed_salary_value_key_ref, aad=aad) == b"123456"
+    assert crypto.decrypt(raw, key_ref=req.proposed_salary_value_key_ref, aad=aad) == f.pay_plain("123456")
     for plain in (b"123456", b"1" * 40, b"AKE1123", b""):
         with refused("ck_hr_pay_change_request_ciphertext"):
             f.pay_request(proposed_salary_value_encrypted=plain)
@@ -1044,7 +1094,7 @@ def test_a_snapshot_has_a_value_exactly_when_ok_and_uses_the_published_definitio
     for state in ("STALE", "UNAVAILABLE", "NOT_APPROVED"):
         with refused(value):
             f.snapshot(rev, state=state)
-        f.snapshot(rev, state=state, value=None)
+        f.snapshot(rev, state=state, value=None, sources=0)
     with refused("ck_analytics_metric_snapshot_dimension_allowed"):
         f.snapshot(rev, dimensions={"person": "x"})
     with refused("ck_analytics_metric_snapshot_coverage"):
@@ -1052,6 +1102,7 @@ def test_a_snapshot_has_a_value_exactly_when_ok_and_uses_the_published_definitio
     with refused("ck_analytics_metric_snapshot_period"):
         f.snapshot(rev, period_to=D0 - DAY)
     snap = f.snapshot(rev)
+    f.lineage(snap)
     MetricRevision.objects.filter(pk=rev.pk).update(status="RETIRED", retired_by=user(), retired_at=Now())
     with refused(rule):
         f.snapshot(rev)
@@ -1085,6 +1136,298 @@ def test_lineage_is_complete_closed_and_never_a_pay_table() -> None:
         f.lineage(snap, 3)
     with refused("uq_analytics_metric_lineage_seq"):
         f.lineage(snap, 2)
+
+
+@db
+def test_rev1025_lineage_is_an_existing_row_of_a_declared_ordinary_table() -> None:
+    rev = f.publish(f.metric_revision())
+    with refused("ck_analytics_metric_snapshot_ok_has_lineage"):
+        f.snapshot(rev, sources=0)
+    f.snapshot(rev, sources=0, state="UNAVAILABLE", value=None)
+    snap = f.snapshot(rev)
+    for relation in ("uq_engineering_resource_class_code", "ix_erescl_created_by", "no_such_table"):
+        with refused("ck_analytics_metric_lineage_source_table"):
+            f.lineage(snap, source_type=relation)
+    views = _rows(
+        "SELECT c.relname FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'id' "
+        "WHERE c.relkind IN ('v', 'm') AND c.relnamespace = 'public'::regnamespace AND c.relname !~ '^hr_pay'"
+    )
+    for (view,) in views:
+        with refused("ck_analytics_metric_lineage_source_table"):
+            f.lineage(snap, source_type=view)
+    with refused("ck_analytics_metric_lineage_source_declared"):
+        f.lineage(snap, source_type="workforce_member", source_id=f5.member().pk)
+    with refused("ck_analytics_metric_lineage_source_row"):
+        f.lineage(snap, source_id=uuid.uuid4())
+    banned = ("rate_revision", "estimate", "estimate_line", "quote", "quote_revision")
+    for source in (f"costing_{t}" for t in banned):
+        with refused("ck_analytics_metric_lineage_no_pay"):
+            f.lineage(snap, source_type=source)
+        with refused("ck_analytics_metric_revision_no_pay_source"):
+            f.metric_revision(required_sources=[source])
+    f.lineage(snap)
+    f.flush_deferred()
+
+
+# ======================================================================================== review 10.2
+def _in_clear_sql(table: str, row: Any, **over: Any) -> None:
+    """Insert a copy of ``row`` with other values by plain SQL, as a script beside the ORM would."""
+    cols = [str(c.column) for c in row._meta.concrete_fields]
+    data = {str(c.column): getattr(row, c.attname) for c in row._meta.concrete_fields}
+    data.update(over, id=uuid.uuid4())
+    marks = ", ".join(["%s"] * len(cols))
+    with connection.cursor() as cur:
+        cur.execute(
+            f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({marks})",  # noqa: S608 - fixed names
+            [data[c] for c in cols],
+        )
+
+
+@db
+def test_rev1024_every_number_refuses_nan_and_infinity() -> None:
+    cols = _rows(
+        "SELECT table_name, column_name FROM information_schema.columns "
+        "WHERE table_name = ANY(%s) AND data_type = 'numeric'",
+        [TABLES],
+    )
+    assert set(cols) == set(GUARDS.NUMERIC)
+    checks = {
+        r[0]: r[1]
+        for r in _rows(
+            "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE conname LIKE '%%_finite'"
+        )
+    }
+    for t, c in GUARDS.NUMERIC:
+        assert all(v in checks[f"ck_{t}_{c}_finite"] for v in ("NaN", "'Infinity'", "-Infinity")), (t, c)
+    bom, opc, src = f.approved_inputs()
+    est, rate_row, pr = f.estimate(bom, opc), f.rate(f.rate_card("MACHINE")), f.decide(f.price(src))
+    run = f.labour_run()
+    snap = f.snapshot(f.publish(f.metric_revision()))
+    f.lineage(snap)
+    line_row = EstimateLine(
+        estimate=est, line_no=1, component="MATERIAL", source_kind="BOM_LINE", source_id=src.pk,
+        source_revision_no=1, input_qty=D(1), input_unit="x", price_revision=pr, amount_rial=D(1),
+        created_by=user(), created_at=timezone.now(),
+    )  # fmt: skip
+    quote_row = f.quote_revision(f.reviewed_estimate())
+    for table, row, col, extra in (
+        ("costing_rate_revision", rate_row, "amount_rial", {"revision_no": 2}),
+        ("costing_material_price_revision", f.price(src, no=8), "amount_rial", {"revision_no": 9}),
+        ("costing_estimate", est, "quantity", {"estimate_no": "SYN-NAN"}),
+        ("costing_estimate_line", line_row, "amount_rial", {}),
+        ("costing_estimate_line", line_row, "input_qty", {}),
+        ("costing_quote_revision", quote_row, "unit_price_rial", {"revision_no": 2}),
+        ("costing_quote_revision", quote_row, "margin_amount_rial", {"revision_no": 2}),
+        ("hr_labour_rate_run", run, "total_minutes", {}),
+        ("analytics_metric_snapshot", snap, "value", {"dimensions": "{}", "source_watermarks": "[]"}),
+    ):
+        with refused(f"ck_{table}_{col}_finite"):
+            _in_clear_sql(table, row, **{**extra, col: "NaN"})
+        with pytest.raises((IntegrityError, DataError)), transaction.atomic():
+            _in_clear_sql(table, row, **{**extra, col: "Infinity"})
+
+
+@db
+def test_rev1021_every_time_stamp_is_the_clock_of_the_database() -> None:
+    old = datetime(2020, 1, 1, tzinfo=UTC)
+    future = datetime(2099, 1, 1, tzinfo=UTC)
+    # every *_at column is written by a clock trigger (or the touch trigger): none is left to the caller
+    stamped = {(t, c) for t, groups in GUARDS.STAMPED.items() for _s, cs in groups for c in cs}
+    at_insert = {
+        (t, c)
+        for t in TABLES
+        for c in GUARDS.INSERT_CLOCK.get(
+            t, ("created_at", "updated_at") if t in GUARDS.MUTABLE else ("created_at",)
+        )
+    }
+    at = _rows(
+        "SELECT table_name, column_name FROM information_schema.columns "
+        "WHERE table_name = ANY(%s) AND data_type = 'timestamp with time zone'",
+        [TABLES],
+    )
+    assert {a for a in at if a not in stamped} == at_insert
+
+    def fresh(row: Any, *names: str) -> None:
+        row.refresh_from_db()
+        for n in names:
+            assert abs(timezone.now() - getattr(row, n)) < timedelta(minutes=5), (row, n)
+
+    est = f.reviewed_estimate()
+    rev = f.quote_revision(est, created_at=old, updated_at=future)
+    fresh(rev, "created_at", "updated_at")
+    f.review(rev)
+    for lie in (old, future):  # the backdated issue of the review
+        with refused("ck_costing_quote_revision_not_expired"):
+            f.issue(rev, valid_until=date(2020, 1, 2), issued_at=lie)
+    f.issue(rev, issued_at=old)
+    fresh(rev, "issued_at", "reviewed_at")
+    with refused("ck_costing_quote_revision_expired_after"):
+        QuoteRevision.objects.filter(pk=rev.pk).update(status="EXPIRED", closed_at=future)
+    QuoteRevision.objects.filter(pk=rev.pk).update(status="WITHDRAWN", closed_at=future, close_reason="x")
+    fresh(rev, "closed_at")
+    row = f.rate(f.rate_card("MACHINE"))
+    type(row).objects.filter(pk=row.pk).update(
+        status="APPROVED", decided_by=user(), decided_at=old, decision_note="x"
+    )
+    fresh(row, "decided_at")
+    req = f.pay_request()
+    f.submit_pay(req)
+    fresh(f.pay_decision(req, "PERFORMANCE_REVIEW", decided_at=old), "decided_at")
+    fresh(
+        PayAccessLog.objects.create(actor=user(), member_id=req.member_id, purpose="x", accessed_at=old),
+        "accessed_at",
+    )
+    snap = f.snapshot(f.publish(f.metric_revision()), computed_at=future)
+    fresh(snap, "computed_at")
+    f.lineage(snap)
+
+
+@db
+def test_rev1022_calculated_covers_every_bom_line_once() -> None:
+    bom, opc, src = f.approved_inputs(more_lines=1)
+    other = BomLine.objects.exclude(pk=src.pk).get(bom_revision=bom)
+    est = f.estimate(bom, opc)
+    pr = f.decide(f.price(src))
+    f.material_line(est, src, pr)
+    with refused("uq_costing_estimate_line_source"):
+        f.material_line(est, src, pr, line_no=2)
+    with refused("ck_costing_estimate_bom_covered"):
+        f.calculate(est, "21")
+    f.material_line(est, other, None, line_no=2, amount_rial=None, problem="MATERIAL_PRICE_MISSING")
+    f.calculate(est, None)
+    # alternatives: which one is used is open, none at all is refused
+    bom, opc, src = f.approved_inputs(more_lines=2, alternative_set_label="SYN-A")
+    est = f.estimate(bom, opc)
+    f.material_line(est, src, f.decide(f.price(src)))
+    with refused("ck_costing_estimate_bom_covered"):
+        f.calculate(est, "21")
+    alt = BomLine.objects.filter(bom_revision=bom, alternative_set_label="SYN-A").first()
+    assert alt
+    f.material_line(est, alt, f.decide(f.price(alt)), line_no=2)
+    f.calculate(est, "42")
+
+
+@db
+def test_rev1022_calculated_covers_every_operation() -> None:
+    bom, opc, _op, std = _timed_inputs()
+    labour = f.decide(f.rate(f.rate_card("LABOUR")))
+    machine = f.decide(f.rate(f.rate_card("MACHINE")))
+    n_ops = OpcOperation.objects.filter(opc_revision=opc).count()
+    assert n_ops == 1
+    est = f.estimate(bom, opc)
+    _timed(est, 1, std, machine, component="MACHINE", input_unit="machine_minute")
+    with refused("ck_costing_estimate_opc_covered"):
+        f.calculate(est, "21")
+    _timed(est, 2, std, labour)
+    f.calculate(est, "42")
+
+    ops: list[dict[str, Any]] = [
+        {},
+        {"kind": "WAIT"},
+        {"optional": True},
+        {"alternative_group": "SYN-G"},
+        {"alternative_group": "SYN-G"},
+    ]
+    bom, opc, src = f.approved_inputs(operations=ops)
+    est = f.estimate(bom, opc)
+    f.material_line(est, src, f.decide(f.price(src)))
+    gap: dict[str, Any] = {
+        "source_revision_no": None,
+        "input_qty": None,
+        "amount_rial": None,
+        "problem": "TIME_STANDARD_MISSING",
+    }
+    for no in (2, 3):  # one plain operation and one group; waiting and optional work are not demanded
+        with refused("ck_costing_estimate_opc_covered"):
+            f.calculate(est, "21" if no == 2 else None)
+        _timed(est, no, None, None, **gap)
+    f.calculate(est, None)
+
+
+@db
+def test_rev1023_a_time_standard_of_another_style_or_opc_is_no_source() -> None:
+    bom, opc, _op, own = _timed_inputs()
+    foreign = _timed_inputs()[3]
+    labour = f.decide(f.rate(f.rate_card("LABOUR")))
+    est = f.estimate(bom, opc)
+    with refused("ck_costing_estimate_line_source_exists"):
+        _timed(est, 1, foreign, labour)
+    maker, approver = user(), user()
+    second = f4.opc_revision(opc.style_revision, maker, revision_no=2, change_reason="synthetic")
+    OpcRevision.objects.filter(pk=opc.pk).update(status="SUPERSEDED")
+    f4.decide(OpcRevision, second, maker, approver)
+    with refused("ck_costing_estimate_line_source_exists"):  # same style, other OPC revision
+        _timed(f.estimate(bom, second), 1, own, labour)
+    _timed(est, 1, own, labour)
+
+
+@db
+def test_rev1026_the_ciphertext_length_does_not_show_the_number_of_digits() -> None:
+    blobs = [
+        bytes(f.pay_request(value=v).proposed_salary_value_encrypted) for v in ("1", "1234567", "9" * 20)
+    ]
+    assert {len(b) for b in blobs} == {64}
+    for n in (39, 63, 65):
+        with refused("ck_hr_pay_change_request_ciphertext"):
+            f.pay_request(proposed_salary_value_encrypted=b"AKE1" + b"0" * (n - 4))
+    defs = _rows(
+        "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname LIKE 'ck_hr_pay%%ciphertext'"
+    )
+    assert len(defs) == 2 and all("= 64" in d[0] for d in defs)
+    for ref in ("1234567", "12,500", "a b"):  # a value typed as key name
+        with refused("ck_hr_pay_change_request_key_ref"):
+            f.pay_request(proposed_salary_value_key_ref=ref)
+
+
+@db
+def test_rev1027_the_writer_of_a_row_never_decides_or_reviews_it() -> None:
+    src = f.approved_inputs()[2]
+    writer = user()
+    for row in (
+        f.rate(f.rate_card("MACHINE"), created_by=writer),
+        f.price(src, created_by=writer),
+        f.assessment(created_by=writer),
+        f.metric_revision(created_by=writer),
+    ):
+        for status in ("APPROVED", "REJECTED"):
+            with refused(f"ck_{row._meta.db_table}_decided_by_not_created"):
+                f.decide(row, writer, status)
+        f.decide(row)
+    bom, opc, src = f.approved_inputs()
+    est = f.estimate(bom, opc, created_by=writer)
+    f.material_line(est, src, f.decide(f.price(src)))
+    f.calculate(est, "21")
+    rev = f.quote_revision(est, created_by=writer)
+    reviewed: tuple[Any, ...] = (est, rev)
+    for item in reviewed:
+        with refused(f"ck_{item._meta.db_table}_reviewed_by_not_created"):
+            type(item).objects.filter(pk=item.pk).update(
+                status="REVIEWED", reviewed_by=writer, reviewed_at=Now(), review_note="x"
+            )
+        f.review(item)
+
+
+@db
+def test_rev1028_no_past_end_before_the_date_of_an_estimate_that_uses_it() -> None:
+    bom, opc, src = f.approved_inputs()
+    today = timezone.localdate(timezone=ZoneInfo("Asia/Tehran"))
+    pr = f.decide(f.price(src))
+    f.material_line(f.estimate(bom, opc, as_of=D1), src, pr)
+    rule = "ck_costing_material_price_revision_backdated"
+    for end in (D0 + DAY, D1):
+        with refused(rule):
+            f.supersede(pr, end)
+    with refused("_successor"):  # a later end only needs its successor
+        f.supersede(pr, D1 + DAY)
+    std_bom, std_opc, _op, std = _timed_inputs()
+    card = f.rate_card("LABOUR")
+    row = f.decide(f.rate(card))
+    _timed(f.estimate(std_bom, std_opc, as_of=today), 1, std, row)
+    with refused("ck_costing_rate_revision_backdated"):
+        f.supersede(row, today - DAY)
+    f.supersede(row, today)
+    f.decide(f.rate(card, today, 2))
+    f.flush_deferred()
 
 
 # ======================================================================================== concurrency
@@ -1159,6 +1502,18 @@ def test_a_run_waits_for_a_pay_record_written_at_the_same_time() -> None:
         lambda: f.labour_run(skill, [old], pay_as_of=D1), lambda: f.pay_record(nxt)
     )
     _lost(result, "ck_hr_labour_rate_run_input_in_force")
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("phase10_tx")
+def test_a_line_and_a_backdated_end_of_its_price_never_both_succeed() -> None:
+    bom, opc, src = f.approved_inputs()
+    est = f.estimate(bom, opc, as_of=D2)
+    pr = f.decide(f.price(src))
+    result = _second_session_waits_for_first(
+        lambda: f.supersede(pr, D1), lambda: f.material_line(est, src, pr)
+    )
+    _lost(result, "ck_costing_material_price_revision_backdated")
 
 
 # ======================================================================================== migrations

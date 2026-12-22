@@ -7,7 +7,8 @@ level never makes a LEARNER schedulable (P10-C4, C5).
 
 Pay (S4, INV-10-07 / -08): a pay value exists only as ciphertext in ``salary_value_encrypted`` /
 ``proposed_salary_value_encrypted`` with the reference of its key (format of ``identity.crypto``, checked in
-1002). The pay record carries the very ciphertext that was approved, so the associated data of the encryption
+1002) and with one fixed length, because AES-GCM keeps the length of the value (docs/db/PHASE_10_TABLES.md,
+"Pay"). The pay record carries the very ciphertext that was approved, so the associated data of the encryption
 must name the **request**, not the row. ``reason`` and ``note`` are plain text: they must not quote a value.
 Pay requests emit no outbox event. Nobody is given access here (DEC-022 names people later).
 
@@ -15,7 +16,8 @@ A pay record is strictly append-only, so it has no ``effective_to``: a period en
 record starts (view ``hr_pay_record_period_v``) and periods cannot overlap by construction.
 
 A labour rate run (DEC-021 (c), INV-10-16) names the pay records a group rate was computed from. It stores no
-value. The formula and the minutes basis are OPEN (P10-D9); so is the size of a small group (P10-D8).
+value. Pay is the full cost to the employer (P10-D9 (a)). OPEN: the minutes it is divided by, the size of a
+small group (P10-D8).
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from django.db.models.functions import Now
 from platform_core.costing.common import (
     CreatedColumns,
     last_day_check,
+    not_by,
     quantity,
     set_exactly_in,
     text_required_in,
@@ -77,6 +80,7 @@ class SkillAssessment(AuditColumns):
             last_day_check("hr_skill_assessment", "assessed_on", "review_due"),
             status_check("hr_skill_assessment", "status", AssessmentStatus.values),
             decided_by_other("hr_skill_assessment", ASSESSMENT_DECIDED, maker="proposed_by"),
+            not_by("hr_skill_assessment", "decided_by", "created_by"),
             undecided_is_empty("hr_skill_assessment", [AssessmentStatus.PROPOSED]),
             text_required_in("hr_skill_assessment", "decision_note", ASSESSMENT_DECIDED, "decision_note"),
             _row_version("hr_skill_assessment"),
@@ -166,6 +170,10 @@ class TrainingRecord(AuditColumns):
 
 
 # ---------------------------------------------------------------------------------------- pay (S4)
+# as settings.py, but the key name starts with a letter: a value typed here would be pay in clear
+KEY_REF_PATTERN = r"^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+
+
 class PayStage(models.TextChoices):
     DRAFT = "DRAFT", "Draft"
     PERFORMANCE_REVIEW = "PERFORMANCE_REVIEW", "Line manager's performance review"
@@ -197,7 +205,7 @@ class PayChangeRequest(AuditColumns):
             UniqueConstraint(fields=["request_no"], name="uq_hr_pay_change_request_no"),
             CheckConstraint(condition=trimmed_nonempty("request_no"), name="ck_hr_pay_change_request_no"),
             CheckConstraint(
-                condition=trimmed_nonempty("proposed_salary_value_key_ref"),
+                condition=Q(proposed_salary_value_key_ref__regex=KEY_REF_PATTERN),
                 name="ck_hr_pay_change_request_key_ref",
             ),
             CheckConstraint(condition=Q(min_length("reason", 1)), name="ck_hr_pay_change_request_reason"),
@@ -257,7 +265,7 @@ class PayRecord(CreatedColumns):
             UniqueConstraint(fields=["member", "effective_from"], name="uq_hr_pay_record_start"),
             UniqueConstraint(fields=["source_request"], name="uq_hr_pay_record_request"),
             CheckConstraint(
-                condition=trimmed_nonempty("salary_value_key_ref"), name="ck_hr_pay_record_key_ref"
+                condition=Q(salary_value_key_ref__regex=KEY_REF_PATTERN), name="ck_hr_pay_record_key_ref"
             ),
         ]
         indexes = [models.Index(fields=["created_by"], name="ix_hrprec_created_by")]

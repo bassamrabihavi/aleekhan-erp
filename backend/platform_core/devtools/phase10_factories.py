@@ -120,13 +120,23 @@ def supersede(row: Any, end: date) -> None:
 
 
 # ---------------------------------------------------------------------------------------- estimates / quotes
-def approved_inputs() -> tuple[BomRevision, OpcRevision, BomLine]:
+def approved_inputs(
+    more_lines: int = 0, operations: list[dict[str, Any]] | None = None, **more: Any
+) -> tuple[BomRevision, OpcRevision, BomLine]:
+    """One BOM line (returned) plus ``more_lines`` with the values ``more``; an OPC of ``operations``."""
     style_rev = f2.styled()[4]
     maker, approver = user(), user()
     bom, opc = f4.bom_revision(style_rev, maker), f4.opc_revision(style_rev, maker)
     unit = f4.uom("AREA")
     part = f4.node(f4.root(bom), unit)
     ln = f4.line(part, material=f4.material(unit), qty_uom=unit, net_qty=Decimal("1"), resolution="RESOLVED")
+    for n in range(more_lines):
+        f4.line(
+            part, material=f4.material(unit), qty_uom=unit, net_qty=Decimal("1"), resolution="RESOLVED",
+            display_order=n + 2, **more,
+        )  # fmt: skip
+    for n, op in enumerate(operations or [], 1):
+        f4.operation(opc, str(n), **op)
     f4.decide(BomRevision, bom, maker, approver)
     f4.decide(OpcRevision, opc, maker, approver)
     return bom, opc, ln
@@ -237,11 +247,16 @@ def assessment(**over: Any) -> SkillAssessment:
     return SkillAssessment.objects.create(**data)
 
 
+def pay_plain(value: str) -> bytes:
+    """The fixed 32-byte plaintext of PHASE_10_TABLES.md, "Pay"."""
+    return f"{Decimal(value):.4f}".rjust(32, "0").encode("ascii")
+
+
 def pay_request(
     member: WorkforceMember | None = None, start: date = D0, value: str = "1", **over: Any
 ) -> PayChangeRequest:
     pk = uuid.uuid4()
-    key_ref, blob = crypto.encrypt(value.encode(), aad=b"hr_pay:" + str(pk).encode())
+    key_ref, blob = crypto.encrypt(pay_plain(value), aad=b"hr_pay:" + str(pk).encode())
     data: dict[str, Any] = {
         "id": pk,
         "request_no": f"SYN-PR-{_n()}",
@@ -340,7 +355,7 @@ def metric_revision(metric: Metric | None = None, no: int = 1, **over: Any) -> M
         "formula_key": "syn_count",
         "formula_text": "synthetic formula",
         "unit": "count",
-        "required_sources": ["commercial_customer_order"],
+        "required_sources": ["commercial_customer_order", "engineering_resource_class"],
         "allowed_dimensions": ["line"],
         "owner_unit": "synthetic unit",
         "proposed_by": user(),
@@ -358,7 +373,7 @@ def publish(rev: MetricRevision) -> MetricRevision:
     return rev
 
 
-def snapshot(rev: MetricRevision, sources: int = 0, **over: Any) -> MetricSnapshot:
+def snapshot(rev: MetricRevision, sources: int = 1, **over: Any) -> MetricSnapshot:
     data: dict[str, Any] = {
         "metric_revision": rev,
         "dimensions": {"line": "SYN"},
@@ -379,11 +394,12 @@ def lineage(snap: MetricSnapshot, seq: int = 1, **over: Any) -> MetricLineage:
     data: dict[str, Any] = {
         "snapshot": snap,
         "seq": seq,
-        "source_type": "commercial_customer_order",
-        "source_id": uuid.uuid4(),
+        "source_type": "engineering_resource_class",
         "contribution": Decimal("2"),
     }
     data.update(over)
+    if "source_id" not in data:
+        data["source_id"] = f5.resource_class("SKILL").pk
     return MetricLineage.objects.create(**data)
 
 

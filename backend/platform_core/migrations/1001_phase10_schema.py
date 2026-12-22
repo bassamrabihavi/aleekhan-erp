@@ -241,6 +241,15 @@ class Migration(migrations.Migration):
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
+                            ("reviewed_by__isnull", True),
+                            ("created_by__isnull", True),
+                            models.Q(("reviewed_by", models.F("created_by")), _negated=True),
+                            _connector="OR",
+                        ),
+                        name="ck_costing_estimate_reviewed_by_not_created",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
                             models.Q(("status__in", ["REVIEWED", "SUPERSEDED"]), _negated=True),
                             django.db.models.lookups.GreaterThanOrEqual(
                                 django.db.models.functions.text.Length("review_note"), 1
@@ -509,6 +518,15 @@ class Migration(migrations.Migration):
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
+                            ("decided_by__isnull", True),
+                            ("created_by__isnull", True),
+                            models.Q(("decided_by", models.F("created_by")), _negated=True),
+                            _connector="OR",
+                        ),
+                        name="ck_costing_material_price_revision_decided_by_not_created",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
                             models.Q(("status__in", ["PROPOSED"]), _negated=True),
                             models.Q(("decided_at__isnull", True), ("decided_by__isnull", True)),
                             _connector="OR",
@@ -769,6 +787,15 @@ class Migration(migrations.Migration):
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
+                            ("decided_by__isnull", True),
+                            ("created_by__isnull", True),
+                            models.Q(("decided_by", models.F("created_by")), _negated=True),
+                            _connector="OR",
+                        ),
+                        name="ck_analytics_metric_revision_decided_by_not_created",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
                             models.Q(("status__in", ["PROPOSED"]), _negated=True),
                             models.Q(("decided_at__isnull", True), ("decided_by__isnull", True)),
                             _connector="OR",
@@ -931,6 +958,14 @@ class Migration(migrations.Migration):
                         condition=models.Q(("lineage_count__gte", 0)),
                         name="ck_analytics_metric_snapshot_lineage_nonneg",
                     ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(("state", "OK"), _negated=True),
+                            ("lineage_count__gte", 1),
+                            _connector="OR",
+                        ),
+                        name="ck_analytics_metric_snapshot_ok_has_lineage",
+                    ),
                 ],
                 "indexes": [
                     models.Index(
@@ -1064,11 +1099,7 @@ class Migration(migrations.Migration):
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
-                            models.Q(("proposed_salary_value_key_ref", ""), _negated=True),
-                            (
-                                "proposed_salary_value_key_ref",
-                                django.db.models.functions.text.Trim("proposed_salary_value_key_ref"),
-                            ),
+                            ("proposed_salary_value_key_ref__regex", "^[A-Za-z][A-Za-z0-9_-]{0,63}$")
                         ),
                         name="ck_hr_pay_change_request_key_ref",
                     ),
@@ -1297,13 +1328,7 @@ class Migration(migrations.Migration):
                     ),
                     models.UniqueConstraint(fields=("source_request",), name="uq_hr_pay_record_request"),
                     models.CheckConstraint(
-                        condition=models.Q(
-                            models.Q(("salary_value_key_ref", ""), _negated=True),
-                            (
-                                "salary_value_key_ref",
-                                django.db.models.functions.text.Trim("salary_value_key_ref"),
-                            ),
-                        ),
+                        condition=models.Q(("salary_value_key_ref__regex", "^[A-Za-z][A-Za-z0-9_-]{0,63}$")),
                         name="ck_hr_pay_record_key_ref",
                     ),
                 ],
@@ -1634,6 +1659,15 @@ class Migration(migrations.Migration):
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
+                            ("reviewed_by__isnull", True),
+                            ("created_by__isnull", True),
+                            models.Q(("reviewed_by", models.F("created_by")), _negated=True),
+                            _connector="OR",
+                        ),
+                        name="ck_costing_quote_revision_reviewed_by_not_created",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
                             ("issued_by__isnull", True),
                             models.Q(("issued_by", models.F("created_by")), _negated=True),
                             _connector="OR",
@@ -1949,6 +1983,15 @@ class Migration(migrations.Migration):
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
+                            ("decided_by__isnull", True),
+                            ("created_by__isnull", True),
+                            models.Q(("decided_by", models.F("created_by")), _negated=True),
+                            _connector="OR",
+                        ),
+                        name="ck_costing_rate_revision_decided_by_not_created",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
                             models.Q(("status__in", ["PROPOSED"]), _negated=True),
                             models.Q(("decided_at__isnull", True), ("decided_by__isnull", True)),
                             _connector="OR",
@@ -2096,6 +2139,10 @@ class Migration(migrations.Migration):
                 "constraints": [
                     models.UniqueConstraint(
                         fields=("estimate", "line_no"), name="uq_costing_estimate_line_no"
+                    ),
+                    models.UniqueConstraint(
+                        fields=("estimate", "component", "source_kind", "source_id"),
+                        name="uq_costing_estimate_line_source",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(("line_no__gte", 1)), name="ck_costing_estimate_line_no_pos"
@@ -2406,6 +2453,15 @@ class Migration(migrations.Migration):
                             _connector="OR",
                         ),
                         name="ck_hr_skill_assessment_decided_by_other",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("decided_by__isnull", True),
+                            ("created_by__isnull", True),
+                            models.Q(("decided_by", models.F("created_by")), _negated=True),
+                            _connector="OR",
+                        ),
+                        name="ck_hr_skill_assessment_decided_by_not_created",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(

@@ -17,3 +17,6 @@
 8. ROLLBACK: `migrate platform_core 0056`; refused while PHASE_10 rows exist.
 9. REVIEW REQUEST: PASS (advisory).
 10. NEXT: 10.3 engine for standard cost.
+11. AFTER REVIEW: REV-1021..1030 fixed in place in 1001 / 1002 with regression tests; what is left for 10.3 is listed in
+    `docs/db/PHASE_10_TABLES.md` section 4. Logs `r1_*`: PHASE_10 schema and contract 64 passed, schema sets 156 passed,
+    privacy sets 164 passed, identity 15 passed. Migration sets 06a / 06b not rerun (only PHASE_10 objects changed).

@@ -1,11 +1,11 @@
 """Costing tables (PHASE_10 / 10.2): rate cards and revisions, material prices, estimates and quotes.
 
 Design: docs/discovery/PHASE_10_DISCOVERY.md sections 5 to 7, docs/db/PHASE_10_TABLES.md. DEC-021 (c),
-employer 2026-12-22: a labour rate is computed inside HR from the real pay of a skill group and names its run
-(``hr_labour_rate_run``, INV-10-16); machine and overhead rates are entered. OPEN: what counts as pay and the
-minutes (P10-D9), overhead drivers, tooling / packaging / fixed cost, P10-D2 .. D4. The tables hold no rate,
-price, margin or validity and decide no costing rule. The rate of a small group reveals pay: hiding it is
-P10-D8 (open) and the task of the API.
+employer 2026-12-22: a labour rate is computed inside HR from the real pay of a skill group and names its
+run (``hr_labour_rate_run``, INV-10-16); machine and overhead rates are entered. P10-D9 (a): pay is the full
+cost to the employer. OPEN: the minutes it is divided by, overhead drivers, tooling / packaging / fixed
+cost, P10-D2 .. D4. The tables hold no rate, price, margin or validity and decide no costing rule. The rate
+of a small group reveals pay: hiding it is P10-D8 (open) and the task of the API.
 
 Guards of migration 1002: resource class kind of a card, no overlapping APPROVED / SUPERSEDED period per key,
 decided content frozen, estimate lines only while the estimate is DRAFT and their exact sources, the total is
@@ -28,6 +28,7 @@ from .common import (
     CreatedColumns,
     last_day_check,
     money,
+    not_by,
     quantity,
     set_exactly_in,
     text_required_in,
@@ -140,6 +141,7 @@ def period_constraints(stem: str) -> list[models.BaseConstraint]:
         status_check(stem, "status", PeriodStatus.values),
         CheckConstraint(condition=Q(min_length("reason", 1)), name=f"ck_{stem}_reason"),
         decided_by_other(stem, PERIOD_DECIDED, maker="proposed_by"),
+        not_by(stem, "decided_by", "created_by"),
         undecided_is_empty(stem, [PeriodStatus.PROPOSED]),
         text_required_in(stem, "decision_note", PERIOD_DECIDED, "decision_note"),
         set_exactly_in(stem, "ended_superseded", [PeriodStatus.SUPERSEDED], "effective_to"),
@@ -280,6 +282,7 @@ class Estimate(AuditColumns):
             set_exactly_in(
                 "costing_estimate", "reviewed_pair", ESTIMATE_REVIEWED, "reviewed_by", "reviewed_at"
             ),
+            not_by("costing_estimate", "reviewed_by", "created_by"),
             text_required_in("costing_estimate", "review_note", ESTIMATE_REVIEWED, "review_note"),
             _row_version("costing_estimate"),
         ]
@@ -359,6 +362,11 @@ class EstimateLine(CreatedColumns):
         db_table = "costing_estimate_line"
         constraints = [
             UniqueConstraint(fields=["estimate", "line_no"], name="uq_costing_estimate_line_no"),
+            # one line per source and component: a repeated line counts a cost twice (NULL = no source)
+            UniqueConstraint(
+                fields=["estimate", "component", "source_kind", "source_id"],
+                name="uq_costing_estimate_line_source",
+            ),
             CheckConstraint(condition=Q(line_no__gte=1), name="ck_costing_estimate_line_no_pos"),
             status_check("costing_estimate_line", "component", CostComponent.values),
             status_check("costing_estimate_line", "source_kind", LineSourceKind.values),
@@ -518,7 +526,8 @@ class QuoteRevision(AuditColumns):
             ),
             set_exactly_in("costing_quote_revision", "issued_pair", QUOTE_ISSUED, "issued_by", "issued_at"),
             set_exactly_in("costing_quote_revision", "closed", QUOTE_CLOSED, "closed_at"),
-            # maker != checker: the author never issues
+            # maker != checker: the author never reviews or issues
+            not_by("costing_quote_revision", "reviewed_by", "created_by"),
             CheckConstraint(
                 condition=Q(issued_by__isnull=True) | ~Q(issued_by=F("created_by")),
                 name="ck_costing_quote_revision_issued_by_other",

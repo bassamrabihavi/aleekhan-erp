@@ -14,10 +14,13 @@ message. Reused functions: ``platform_touch_row``, ``platform_reject_mutation``,
 3. Rates and prices: no overlapping period per card / (material, unit, basis) over APPROVED and SUPERSEDED rows
    (exclusion constraints); at commit a superseded revision is followed without a gap by its successor
    (INV-10-02). The engine therefore ends the old revision first, then approves the new one, in one transaction.
+   A revision does not end on a past day from which an estimate line already uses it.
 4. Estimate (INV-10-03 / -06, FIN-01): BOM and OPC revisions are approved ones of the style revision; lines only
-   while DRAFT, with an existing source, a rate of the right kind and a rate / price valid on ``as_of``; the
-   step to CALCULATED needs lines, COMPLETE <=> no problem line, total = sum of the lines.
+   while DRAFT, with an existing source, a rate of the right kind and a rate / price valid on ``as_of``; a time
+   standard is of the style and OPC revision of the estimate; the step to CALCULATED needs lines for every BOM
+   line and operation (exceptions in the design), COMPLETE <=> no problem line, total = sum of the lines.
 5. Quote: a margin only on a COMPLETE estimate; issued only on a REVIEWED one and not after its last valid day.
+   Every time stamp of every table is the clock of the database, whatever the caller sends.
 6. Pay (INV-10-07, discovery 6.4): values are ciphertext of the ``identity.crypto`` format; a stage changes only
    through a decision row of the current stage by a person who is neither the requester nor an earlier decider;
    a pay record needs the APPROVED request of the same member, copies its ciphertext and start date, is not
@@ -25,9 +28,12 @@ message. Reused functions: ``platform_touch_row``, ``platform_reject_mutation``,
 7. Labour rates (DEC-021 (c), INV-10-16): a LABOUR revision names a run of the class of its card, any other kind
    names none. A run is of a SKILL class and of a past or present date; each input is the pay record of its member
    in force on ``pay_as_of``; at commit there are ``member_count`` inputs and their minutes add up to the total.
-   No formula and no small-group size is fixed here (P10-D8, P10-D9 open).
-8. Metrics: a snapshot belongs to a PUBLISHED revision and uses its dimensions; lineage names an existing table
-   that is no pay or labour-rate-run table, and is complete at commit and closed afterwards.
+   No formula and no small-group size is fixed here. Pay = full cost to the employer (P10-D9 (a)); the minutes it
+   is divided by and P10-D8 are open.
+8. Metrics: a snapshot belongs to a PUBLISHED revision and uses its dimensions; lineage names an existing row of a
+   table that the revision declares and that is no pay, labour rate run, rate, estimate or quote table (P10-D8);
+   it is complete at commit and closed afterwards.
+9. No number is NaN or infinite: NaN passes ``>= 0`` in PostgreSQL.
 
 Frozen data: this file must not import application code (only the frozen helpers of migration 0040).
 """
@@ -260,6 +266,29 @@ LIFECYCLES = {
     ),
 }
 
+# stamped at INSERT with the database clock, whatever the caller sends
+INSERT_CLOCK = {
+    "hr_pay_change_decision": ("decided_at",),
+    "hr_pay_access_log": ("accessed_at",),
+    "hr_labour_rate_run_input": (),
+    "analytics_metric_snapshot": ("computed_at",),
+    "analytics_metric_lineage": (),
+}
+NUMERIC = (
+    ("costing_rate_revision", "amount_rial"),
+    ("costing_material_price_revision", "amount_rial"),
+    ("costing_estimate", "quantity"),
+    ("costing_estimate", "total_amount_rial"),
+    ("costing_estimate_line", "input_qty"),
+    ("costing_estimate_line", "amount_rial"),
+    ("costing_quote_revision", "unit_price_rial"),
+    ("costing_quote_revision", "margin_amount_rial"),
+    ("hr_labour_rate_run", "total_minutes"),
+    ("hr_labour_rate_run_input", "minutes"),
+    ("analytics_metric_snapshot", "value"),
+    ("analytics_metric_lineage", "contribution"),
+)
+
 
 def _args(*values: str) -> str:
     return ", ".join(f"'{v}'" for v in values)
@@ -288,10 +317,25 @@ def _generic_sql() -> tuple[str, str]:
         for n, (states_entered, cols) in enumerate(groups, 1):
             call = f"phase10_stamped_columns({_args(STATE[t], states_entered, *cols)})"
             add(f"trg_{t}_d_stamped_{n}", t, "BEFORE UPDATE", call)
+            for col in (c for c in cols if c.endswith("_at")):
+                call = f"phase10_entry_clock({_args(STATE[t], states_entered, col)})"
+                add(f"trg_{t}_e_clock_{n}", t, "BEFORE UPDATE", call)
+    for t in PHASE10_TABLES:
+        clock = INSERT_CLOCK.get(t, ("created_at", "updated_at") if t in MUTABLE else ("created_at",))
+        if clock:
+            add(f"trg_{t}_e_clock", t, "BEFORE INSERT", f"phase10_insert_clock({_args(*clock)})")
     return "\n".join(fwd), "\n".join(reversed(rev))
 
 
 GENERIC_FWD, GENERIC_REV = _generic_sql()
+FINITE_FWD = "\n".join(
+    f"ALTER TABLE public.{t} ADD CONSTRAINT ck_{t}_{c}_finite "
+    f"CHECK ({c} NOT IN ('NaN', 'Infinity', '-Infinity'));"
+    for t, c in NUMERIC
+)
+FINITE_REV = "\n".join(
+    f"ALTER TABLE public.{t} DROP CONSTRAINT IF EXISTS ck_{t}_{c}_finite;" for t, c in NUMERIC
+)
 
 CONSTRAINTS_FWD = r"""
 ALTER TABLE public.costing_rate_revision ADD CONSTRAINT ex_costing_rate_revision_period
@@ -301,12 +345,13 @@ ALTER TABLE public.costing_material_price_revision ADD CONSTRAINT ex_costing_mat
     EXCLUDE USING gist (material_id WITH =, uom_id WITH =, basis WITH =,
         daterange(effective_from, effective_to, '[)') WITH &&)
     WHERE (status IN ('APPROVED', 'SUPERSEDED'));
--- identity.crypto format 1: "AKE1" || nonce(12) || ciphertext(>= 1) || tag(16)
+-- identity.crypto format 1: "AKE1" || nonce(12) || ciphertext || tag(16). The plaintext is padded to exactly 32
+-- bytes (PHASE_10_TABLES.md, "Pay"): AES-GCM keeps the length, which would show the number of digits of a pay value
 ALTER TABLE public.hr_pay_change_request ADD CONSTRAINT ck_hr_pay_change_request_ciphertext
-    CHECK (octet_length(proposed_salary_value_encrypted) >= 33
+    CHECK (octet_length(proposed_salary_value_encrypted) = 64
            AND substring(proposed_salary_value_encrypted from 1 for 4) = '\x414b4531'::bytea);
 ALTER TABLE public.hr_pay_record ADD CONSTRAINT ck_hr_pay_record_ciphertext
-    CHECK (octet_length(salary_value_encrypted) >= 33
+    CHECK (octet_length(salary_value_encrypted) = 64
            AND substring(salary_value_encrypted from 1 for 4) = '\x414b4531'::bytea);
 """
 CONSTRAINTS_REV = r"""
@@ -337,6 +382,34 @@ BEGIN
                 USING ERRCODE = 'restrict_violation';
         END IF;
     END LOOP;
+    RETURN NEW;
+END;
+$fn$;
+
+-- TG_ARGV = columns set to the clock of the database at INSERT
+CREATE FUNCTION phase10_insert_clock() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    col text;
+BEGIN
+    FOREACH col IN ARRAY TG_ARGV[0:TG_NARGS - 1] LOOP
+        NEW := jsonb_populate_record(NEW, jsonb_build_object(col, statement_timestamp()));
+    END LOOP;
+    RETURN NEW;
+END;
+$fn$;
+
+-- TG_ARGV[0] = state column, TG_ARGV[1] = comma list of states, TG_ARGV[2] = time column: set to the clock of the
+-- database by the statement that enters one of these states
+CREATE FUNCTION phase10_entry_clock() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    entered text := to_jsonb(NEW) ->> TG_ARGV[0];
+BEGIN
+    IF entered IS DISTINCT FROM to_jsonb(OLD) ->> TG_ARGV[0]
+       AND entered = ANY (string_to_array(TG_ARGV[1], ',')) THEN
+        NEW := jsonb_populate_record(NEW, jsonb_build_object(TG_ARGV[2], statement_timestamp()));
+    END IF;
     RETURN NEW;
 END;
 $fn$;
@@ -404,12 +477,33 @@ CREATE CONSTRAINT TRIGGER trg_costing_material_price_revision_successor
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
     WHEN (NEW.status = 'SUPERSEDED' AND OLD.status <> 'SUPERSEDED') EXECUTE FUNCTION phase10_period_successor();
 
+-- a line and a supersession of its revision serialise: the line locks the revision FOR SHARE
+CREATE FUNCTION phase10_period_backdated() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF NEW.effective_to < (statement_timestamp() AT TIME ZONE 'Asia/Tehran')::date AND EXISTS (
+        SELECT 1 FROM public.costing_estimate_line l JOIN public.costing_estimate e ON e.id = l.estimate_id
+         WHERE (l.rate_revision_id = NEW.id OR l.price_revision_id = NEW.id)
+           AND e.as_of >= NEW.effective_to) THEN
+        RAISE EXCEPTION 'ck_%_backdated: an estimate already uses the revision on or after this past end date', TG_TABLE_NAME
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_costing_rate_revision_backdated BEFORE UPDATE ON public.costing_rate_revision
+    FOR EACH ROW WHEN (NEW.status = 'SUPERSEDED' AND OLD.status <> 'SUPERSEDED') EXECUTE FUNCTION phase10_period_backdated();
+CREATE TRIGGER trg_costing_material_price_revision_backdated BEFORE UPDATE ON public.costing_material_price_revision
+    FOR EACH ROW WHEN (NEW.status = 'SUPERSEDED' AND OLD.status <> 'SUPERSEDED') EXECUTE FUNCTION phase10_period_backdated();
+
 -- ------------------------------------------------------------------------------------------ estimates
 CREATE FUNCTION phase10_estimate_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     n_lines bigint;
     n_problems bigint;
+    n_missing bigint;
+    n_unnamed bigint;
     total numeric;
 BEGIN
     IF TG_OP = 'INSERT' THEN
@@ -431,6 +525,38 @@ BEGIN
             RAISE EXCEPTION 'ck_costing_estimate_completeness: COMPLETE needs lines and no problem line, INCOMPLETE at least one problem line (% lines, % problems)',
                 n_lines, n_problems USING ERRCODE = 'check_violation';
         END IF;
+        -- every BOM line has its MATERIAL line; of an alternative set at least one
+        SELECT count(*) INTO n_missing
+          FROM public.engineering_bom_line b
+         WHERE b.bom_revision_id = NEW.bom_revision_id AND NOT EXISTS (
+               SELECT 1 FROM public.costing_estimate_line l JOIN public.engineering_bom_line c ON c.id = l.source_id
+                WHERE l.estimate_id = NEW.id AND l.component = 'MATERIAL' AND l.source_kind = 'BOM_LINE'
+                  AND (c.id = b.id OR (b.alternative_set_label <> '' AND c.bom_revision_id = b.bom_revision_id
+                                       AND c.alternative_set_label = b.alternative_set_label)));
+        IF n_missing > 0 THEN
+            RAISE EXCEPTION 'ck_costing_estimate_bom_covered: % BOM lines have no material line (INV-10-06)', n_missing
+                USING ERRCODE = 'check_violation';
+        END IF;
+        -- every operation that is not optional and no waiting time has its labour line (a machine without a person:
+        -- labour or machine), of an alternative group at least one; a missing standard is a line without a source,
+        -- so such operations can only be counted
+        SELECT count(DISTINCT coalesce(nullif(o.alternative_group, ''), o.id::text)) INTO n_missing
+          FROM public.engineering_opc_operation o
+         WHERE o.opc_revision_id = NEW.opc_revision_id AND NOT o.optional AND o.op_kind <> 'WAIT' AND NOT EXISTS (
+               SELECT 1 FROM public.costing_estimate_line l
+                 JOIN public.engineering_time_standard s ON s.id = l.source_id
+                 JOIN public.engineering_opc_operation c ON c.id = s.opc_operation_id
+                WHERE l.estimate_id = NEW.id AND l.source_kind = 'TIME_STANDARD'
+                  AND (l.component = 'LABOUR' OR (l.component = 'SETUP_LABOUR' AND c.op_kind = 'SETUP')
+                       OR (l.component = 'MACHINE' AND c.op_kind = 'MACHINE' AND c.min_persons = 0))
+                  AND (c.id = o.id OR (o.alternative_group <> '' AND c.opc_revision_id = o.opc_revision_id
+                                       AND c.alternative_group = o.alternative_group)));
+        SELECT count(*) INTO n_unnamed FROM public.costing_estimate_line
+         WHERE estimate_id = NEW.id AND source_kind = 'TIME_STANDARD' AND source_id IS NULL;
+        IF n_missing > n_unnamed THEN
+            RAISE EXCEPTION 'ck_costing_estimate_opc_covered: % operations have no labour line and only % lines say that a time standard is missing (INV-10-06)',
+                n_missing, n_unnamed USING ERRCODE = 'check_violation';
+        END IF;
         IF NEW.total_amount_rial IS NOT NULL AND NEW.total_amount_rial <> total THEN
             RAISE EXCEPTION 'ck_costing_estimate_total_is_sum: the total is the sum of the lines'
                 USING ERRCODE = 'check_violation';
@@ -451,7 +577,8 @@ DECLARE
     src_material uuid;
     src_no integer;
 BEGIN
-    SELECT status, as_of, bom_revision_id INTO e FROM public.costing_estimate WHERE id = NEW.estimate_id FOR SHARE;
+    SELECT status, as_of, bom_revision_id, opc_revision_id, style_revision_id INTO e
+      FROM public.costing_estimate WHERE id = NEW.estimate_id FOR SHARE;
     IF e.status IS DISTINCT FROM 'DRAFT' THEN
         RAISE EXCEPTION 'ck_costing_estimate_line_draft_only: lines are written only while the estimate is DRAFT (it is %)',
             coalesce(e.status, 'missing') USING ERRCODE = 'restrict_violation';
@@ -462,18 +589,21 @@ BEGIN
               FROM public.engineering_bom_line l JOIN public.engineering_bom_revision v ON v.id = l.bom_revision_id
              WHERE l.id = NEW.source_id AND l.bom_revision_id = e.bom_revision_id;
         ELSE
-            SELECT revision_no INTO src_no FROM public.engineering_time_standard
-             WHERE id = NEW.source_id AND status IN ('PUBLISHED', 'SUPERSEDED');
+            -- equivalence_scope is not read: a standard of another style is refused until its rule exists
+            SELECT s.revision_no INTO src_no
+              FROM public.engineering_time_standard s JOIN public.engineering_opc_operation o ON o.id = s.opc_operation_id
+             WHERE s.id = NEW.source_id AND s.status IN ('PUBLISHED', 'SUPERSEDED')
+               AND s.style_revision_id = e.style_revision_id AND o.opc_revision_id = e.opc_revision_id;
         END IF;
         IF src_no IS DISTINCT FROM NEW.source_revision_no THEN
-            RAISE EXCEPTION 'ck_costing_estimate_line_source_exists: the source is a line of the estimate''s BOM revision or a published time standard, with its revision number'
+            RAISE EXCEPTION 'ck_costing_estimate_line_source_exists: the source is a line of the estimate''s BOM revision or a published time standard of its style and OPC revision, with its revision number'
                 USING ERRCODE = 'check_violation';
         END IF;
     END IF;
     IF NEW.rate_revision_id IS NOT NULL THEN
         SELECT c.kind, v.status, v.effective_from, v.effective_to INTO r
           FROM public.costing_rate_revision v JOIN public.costing_rate_card c ON c.id = v.card_id
-         WHERE v.id = NEW.rate_revision_id;
+         WHERE v.id = NEW.rate_revision_id FOR SHARE OF v;
         IF (NEW.component IN ('LABOUR', 'SETUP_LABOUR') AND r.kind <> 'LABOUR')
            OR (NEW.component IN ('MACHINE', 'SETUP_MACHINE') AND r.kind <> 'MACHINE')
            OR (NEW.component = 'OVERHEAD' AND r.kind <> 'OVERHEAD') THEN
@@ -488,7 +618,7 @@ BEGIN
     END IF;
     IF NEW.price_revision_id IS NOT NULL THEN
         SELECT material_id, status, effective_from, effective_to, valid_until INTO p
-          FROM public.costing_material_price_revision WHERE id = NEW.price_revision_id;
+          FROM public.costing_material_price_revision WHERE id = NEW.price_revision_id FOR SHARE;
         IF p.status NOT IN ('APPROVED', 'SUPERSEDED') OR e.as_of < p.effective_from
            OR (p.effective_to IS NOT NULL AND e.as_of >= p.effective_to) THEN
             RAISE EXCEPTION 'ck_costing_estimate_line_price_valid: the price is approved and valid on the estimate date'
@@ -526,7 +656,7 @@ BEGIN
             RAISE EXCEPTION 'ck_costing_quote_revision_estimate_reviewed: ESTIMATE_NOT_REVIEWED, a quote is issued on a REVIEWED estimate (it is %)', e.status
                 USING ERRCODE = 'check_violation';
         END IF;
-        IF NEW.status = 'ISSUED' AND NEW.valid_until < (NEW.issued_at AT TIME ZONE 'Asia/Tehran')::date THEN
+        IF NEW.status = 'ISSUED' AND NEW.valid_until < (statement_timestamp() AT TIME ZONE 'Asia/Tehran')::date THEN
             RAISE EXCEPTION 'ck_costing_quote_revision_not_expired: QUOTE_EXPIRED, the last valid day is before the issue'
                 USING ERRCODE = 'check_violation';
         END IF;
@@ -757,8 +887,8 @@ BEGIN
         RAISE EXCEPTION 'ck_analytics_metric_revision_names: sources and dimensions are lists of names'
             USING ERRCODE = 'check_violation';
     END IF;
-    IF EXISTS (SELECT 1 FROM jsonb_array_elements_text(NEW.required_sources) x WHERE lower(x) ~ 'hr_(pay|labour_rate)') THEN
-        RAISE EXCEPTION 'ck_analytics_metric_revision_no_pay_source: no pay table is a source of a metric (INV-10-07)'
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements_text(NEW.required_sources) x WHERE lower(x) ~ '(hr_(pay|labour_rate)|costing_(rate_revision|estimate|quote))') THEN
+        RAISE EXCEPTION 'ck_analytics_metric_revision_no_pay_source: no pay, rate, estimate or quote table is a source of a metric (INV-10-07, P10-D8)'
             USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
@@ -791,17 +921,38 @@ CREATE TRIGGER trg_analytics_metric_snapshot_guard BEFORE INSERT ON public.analy
 
 CREATE FUNCTION phase10_metric_lineage_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    snap record;
+    source_table name;
+    row_exists boolean;
 BEGIN
-    IF NEW.source_type ~ '^hr_(pay|labour_rate)' THEN
-        RAISE EXCEPTION 'ck_analytics_metric_lineage_no_pay: no pay table is a source of a metric (INV-10-07)'
+    IF NEW.source_type ~ '^(hr_(pay|labour_rate)|costing_(rate_revision|estimate|quote))' THEN
+        RAISE EXCEPTION 'ck_analytics_metric_lineage_no_pay: no pay, rate, estimate or quote table is a source of a metric (INV-10-07, P10-D8)'
             USING ERRCODE = 'check_violation';
     END IF;
-    IF to_regclass(format('public.%I', NEW.source_type)) IS NULL THEN
+    -- an ordinary table (no index, view or sequence) with a uuid id
+    SELECT c.relname INTO source_table
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'id' AND a.atttypid = 'uuid'::regtype
+     WHERE n.nspname = 'public' AND c.relname = NEW.source_type AND c.relkind = 'r';
+    IF source_table IS NULL THEN
         RAISE EXCEPTION 'ck_analytics_metric_lineage_source_table: % is not a table of the platform', NEW.source_type
             USING ERRCODE = 'check_violation';
     END IF;
-    IF NEW.seq > (SELECT lineage_count FROM public.analytics_metric_snapshot WHERE id = NEW.snapshot_id) THEN
+    SELECT s.lineage_count, v.required_sources INTO snap
+      FROM public.analytics_metric_snapshot s JOIN public.analytics_metric_revision v ON v.id = s.metric_revision_id
+     WHERE s.id = NEW.snapshot_id;
+    IF NOT (snap.required_sources ? NEW.source_type) THEN
+        RAISE EXCEPTION 'ck_analytics_metric_lineage_source_declared: % is no required source of the metric revision', NEW.source_type
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.seq > snap.lineage_count THEN
         RAISE EXCEPTION 'ck_analytics_metric_lineage_closed: the snapshot declared fewer lineage rows'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I WHERE id = $1)', source_table) INTO row_exists USING NEW.source_id;
+    IF NOT row_exists THEN
+        RAISE EXCEPTION 'ck_analytics_metric_lineage_source_row: the source row does not exist in %', source_table
             USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
@@ -861,6 +1012,9 @@ DROP TRIGGER IF EXISTS trg_costing_estimate_line_guard ON public.costing_estimat
 DROP FUNCTION IF EXISTS phase10_estimate_line_guard();
 DROP TRIGGER IF EXISTS trg_costing_estimate_guard ON public.costing_estimate;
 DROP FUNCTION IF EXISTS phase10_estimate_guard();
+DROP TRIGGER IF EXISTS trg_costing_material_price_revision_backdated ON public.costing_material_price_revision;
+DROP TRIGGER IF EXISTS trg_costing_rate_revision_backdated ON public.costing_rate_revision;
+DROP FUNCTION IF EXISTS phase10_period_backdated();
 DROP TRIGGER IF EXISTS trg_costing_material_price_revision_successor ON public.costing_material_price_revision;
 DROP TRIGGER IF EXISTS trg_costing_rate_revision_successor ON public.costing_rate_revision;
 DROP FUNCTION IF EXISTS phase10_period_successor();
@@ -868,6 +1022,8 @@ DROP TRIGGER IF EXISTS trg_costing_rate_revision_run ON public.costing_rate_revi
 DROP FUNCTION IF EXISTS phase10_rate_run_guard();
 DROP TRIGGER IF EXISTS trg_costing_rate_card_machine_class ON public.costing_rate_card;
 DROP TRIGGER IF EXISTS trg_costing_rate_card_labour_class ON public.costing_rate_card;
+DROP FUNCTION IF EXISTS phase10_entry_clock();
+DROP FUNCTION IF EXISTS phase10_insert_clock();
 DROP FUNCTION IF EXISTS phase10_stamped_columns();
 """
 
@@ -907,6 +1063,7 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.RunSQL(sql=CONSTRAINTS_FWD, reverse_sql=CONSTRAINTS_REV),
+        migrations.RunSQL(sql=FINITE_FWD, reverse_sql=FINITE_REV),
         migrations.RunSQL(sql=FUNCTIONS_SQL, reverse_sql=FUNCTIONS_REVERSE_SQL),
         migrations.RunSQL(sql=GENERIC_FWD, reverse_sql=GENERIC_REV),
         migrations.RunPython(rename_forward, rename_backward),

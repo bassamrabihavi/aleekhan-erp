@@ -3,8 +3,9 @@
 Status: built 2026-12-22 from `docs/discovery/PHASE_10_DISCOVERY.md` sections 5 to 7. PHASE_10 is NOT ACTIVE.
 Kept apart from `ERD.md` while several phases work in parallel; merged there when the migrations get their final
 numbers. **Nothing is seeded**: no rate, price, metric, person, role or permission. DEC-021 is answered: (c), labour
-rates are computed from real pay; machine and overhead rates are entered. P10-D1 .. D9 are open; DEC-022 is answered for
-the owner, the names of the approvers are open.
+rates are computed from real pay; machine and overhead rates are entered. P10-D9 is answered: (a), pay is the full cost
+to the employer; the minutes it is divided by are open. P10-D1 .. D8 are open; DEC-022 is answered for the owner, the
+names of the approvers are open.
 
 ## 1. Migrations (temporary numbers, app `platform_core`)
 | Migration | Content | Reverse |
@@ -45,23 +46,45 @@ audit values, events or logs.
 ## 3. Rules enforced in the database
 **Common.** Each column of a mutable table is immutable from the insert, or written only by the statement that enters
 a named state, or bookkeeping (`IMMUTABLE`, `STAMPED`, `BOOKKEEPING` in 1002; a test checks that nothing is left
-out). A wrong proposal is rejected and proposed again.
+out). A wrong proposal is rejected and proposed again. The decider is neither the proposer nor the writer of the row
+(`created_by`).
+
+**Clock.** Every `*_at` column is written by the database when the row is inserted or enters its state; a value of the
+caller is ignored (`phase10_insert_clock`, `phase10_entry_clock`). Issue and expiry of a quote and expiry of a
+certificate compare with the current date in Tehran. Consequence: old decisions cannot be imported with their old time.
+
+**Numbers.** No `numeric` column takes NaN or infinity (`NUMERIC` in 1002; a test compares it with the live schema).
 
 **Rates and prices.** Periods are half-open `[effective_from, effective_to)`. `effective_to` is set exactly when the
 row is SUPERSEDED. Exclusion constraints cover APPROVED and SUPERSEDED rows. At commit a superseded revision must have
 a successor that starts on its end date. Order in one transaction: end the old revision, then approve the new one.
+A revision does not end on a day before today when an estimate line uses it for an `as_of` on or after that day.
 
 **Estimate.** BOM and OPC revisions are APPROVED or SUPERSEDED ones of the style revision. Lines are written only while
-DRAFT. A `BOM_LINE` source is a line of that BOM revision, a `TIME_STANDARD` source is a published standard, both with
-their revision number. Labour, machine and overhead use only their own kind of rate; a rate or price is approved and
-valid on `as_of`; an expired price gives a problem, not an amount. CALCULATED needs lines; COMPLETE means no problem
-line; the total is the sum of the lines. Only a COMPLETE estimate is reviewed.
+DRAFT. A `BOM_LINE` source is a line of that BOM revision, a `TIME_STANDARD` source is a published standard of the style
+revision and of an operation of the OPC revision of the estimate, both with their revision number. One line per
+component and source. Labour, machine and overhead use only their own kind of rate; a rate or price is approved and
+valid on `as_of`; an expired price gives a problem, not an amount. CALCULATED needs lines, and
+- every BOM line has a `MATERIAL` line (priced or with a problem); of an `alternative_set_label` at least one line has;
+- every operation has a `LABOUR` line through its time standard (`SETUP`: or `SETUP_LABOUR`; a machine operation with
+  `min_persons` = 0: or `MACHINE`); of an `alternative_group` at least one. `WAIT` and optional operations are not
+  demanded. A missing standard has no source to name, so the lines that report one are only counted.
 
-**Quote.** No margin on an INCOMPLETE estimate. Issue: REVIEWED estimate, validity date not past, issuer other than the
-author, one ISSUED per quote. Afterwards only the closing status changes.
+COMPLETE means no problem line; the total is the sum of the lines. Only a COMPLETE estimate is reviewed, not by its author.
+
+**Quote.** No margin on an INCOMPLETE estimate. Issue: REVIEWED estimate, validity date not past, reviewer and issuer other
+than the author, one ISSUED per quote. Afterwards only the closing status changes.
 
 **Pay.**
-- Values are ciphertext of the `identity.crypto` format; the key reference is stored, never the key.
+- Values are ciphertext of the `identity.crypto` format; the key reference is stored, never the key. It starts with a
+  letter and has only letters, digits, `_` and `-` (narrower than `ALEEKHAN_DATA_KEYS`, which allows a leading digit).
+- **Fixed length (rule for the encryption code of 10.3).** AES-GCM keeps the length of the plaintext, so an unpadded
+  value would show its number of digits. The plaintext is always 32 ASCII bytes: the value in rial with exactly four
+  decimals and a point, filled with `0` on the left, for example `000000000000000000000000001.0000`. The stored value is
+  therefore always 64 bytes (4 + 12 + 32 + 16), enforced by CHECK. A value outside `numeric(24,4)`, or below zero, is
+  refused before encryption.
+- **Key rotation.** Rows are append-only and are never encrypted again: a new key is used for new rows and every old key
+  stays in `ALEEKHAN_DATA_KEYS` as long as rows name it. Losing a key loses the values. Nothing is built for this.
 - A decision row must be for the current stage, by a person who is neither requester nor writer of the request nor an
   earlier decider. Inserting it moves the request; the stage cannot be moved in another way.
 - A pay record copies ciphertext, key reference and start date of the APPROVED request of the same member, so the
@@ -78,16 +101,35 @@ P10-D8 and not checked. `input_hash` must cover record ids, minutes and rule, ne
 can be found by trying.
 
 **Metrics.** One PUBLISHED revision per metric. A snapshot belongs to a PUBLISHED revision, uses its dimensions and has
-a value exactly when its state is OK. Lineage names an existing table that is not `hr_pay*` or `hr_labour_rate*`. The number of lineage rows
-is declared with the snapshot, checked at commit, and closed afterwards.
+a value exactly when its state is OK. An OK snapshot has at least one lineage row. A lineage
+row names an existing row of an ordinary table with a uuid `id` that the revision lists in `required_sources`. Not
+allowed there: `hr_pay*`, `hr_labour_rate*` and, until P10-D8 has a rule, `costing_rate_revision`, `costing_estimate*`
+and `costing_quote*`. The number of lineage rows is declared with the snapshot, checked at commit, closed afterwards.
 
-**Locks.** Line insert: estimate `FOR SHARE`. Pay decision: request `FOR UPDATE`. Pay record: member
+**Locks.** Line insert: estimate, then rate or price revision `FOR SHARE` (so ending a revision waits for it). Pay decision: request `FOR UPDATE`. Pay record: member
 `FOR NO KEY UPDATE`, then request `FOR UPDATE`. Labour rate input: member `FOR SHARE`. Quote issue: estimate `FOR SHARE`.
 
 ## 4. Not enforced here
 - Amount = quantity x rate, unit conversion and rounding: engine (10.3).
-- That a labour rate equals the result of its run, what counts as pay, the minutes, and which members belong to a group
-  (all of them, LEARNER included?): engine, after P10-D9.
+- Approved `equivalence_scope` of a time standard (DEC-011): the database refuses a standard of another style or OPC
+  revision; 10.3 opens this with its rule and test.
+- Coverage of an estimate beyond section 3: which alternative is used and that only one is, optional operations, waiting
+  time, the machine and set-up lines of an operation that already has its labour line, several skill classes in one
+  operation (one line per component and source), tooling, packaging, fixed cost and overhead: 10.3.
+- An end date of today or later that an estimate with a later `as_of` already uses.
+- `margin_amount_rial` = unit price minus unit cost: engine.
+- `TOOLING`, `PACKAGING` and `FIXED_ORDER` lines take a rate or price of any kind until their policy exists.
+- That a value behind `AKE1` is really encrypted, padded and bound to its request, and that the key reference names a
+  configured key: the CHECK sees only prefix and length.
+- Author unknown: with `created_by` NULL the "not the writer" rules pass, and `updated_by` is not compared. The engine
+  always sets `created_by` and `proposed_by` to the acting person.
+- Business dates (`as_of`, `effective_from`, `assessed_on`, `issued_on`, `started_on`) are entered, not checked
+  against the clock. A pay record and a labour rate run are never of a future date.
+- A metric that is truly zero because no source row exists cannot be OK (no lineage row to name): 10.3 decides its state.
+- That the contributions of a lineage add up to the value: engine.
+- That a labour rate equals the result of its run, the minutes, and which members belong to a group
+  (all of them, LEARNER included?): engine, after the minutes basis is decided. Pay is the full cost to the
+  employer (P10-D9 (a)).
 - Hiding the rate of a small group: it is stored in clear in `costing_rate_revision` and `costing_estimate_line`
   (P10-D8, API).
 - Source rows of `OVERHEAD_DRIVER` and `COMPONENT_POLICY` lines: their tables do not exist yet (policy open).

@@ -1,0 +1,3 @@
+$ ruff check platform_core
+All checks passed!
+exit=0

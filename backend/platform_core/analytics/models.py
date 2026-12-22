@@ -2,7 +2,7 @@
 
 Design: docs/discovery/PHASE_10_DISCOVERY.md sections 5 to 7 (INV-10-12 .. -14), docs/db/PHASE_10_TABLES.md.
 No metric is seeded (P10-D7 open). A changed formula is a new revision; a snapshot keeps the revision it was
-computed with. No pay table is ever a source (INV-10-07, guard of 1002).
+computed with. No pay table, and until P10-D8 no rate, estimate or quote, is a source (INV-10-07, 1002).
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from django.db.models.functions import Now
 
 from platform_core.costing.common import (
     CreatedColumns,
+    not_by,
     quantity,
     set_exactly_in,
     text_required_in,
@@ -112,6 +113,7 @@ class MetricRevision(AuditColumns):
             ),
             status_check("analytics_metric_revision", "status", MetricStatus.values),
             decided_by_other("analytics_metric_revision", METRIC_DECIDED, maker="proposed_by"),
+            not_by("analytics_metric_revision", "decided_by", "created_by"),
             undecided_is_empty("analytics_metric_revision", [MetricStatus.PROPOSED]),
             text_required_in("analytics_metric_revision", "decision_note", METRIC_DECIDED, "decision_note"),
             set_exactly_in(
@@ -192,6 +194,11 @@ class MetricSnapshot(models.Model):
             ),
             CheckConstraint(
                 condition=Q(lineage_count__gte=0), name="ck_analytics_metric_snapshot_lineage_nonneg"
+            ),
+            # INV-10-14: a shown value can always be opened down to at least one source row
+            CheckConstraint(
+                condition=~Q(state=MetricState.OK) | Q(lineage_count__gte=1),
+                name="ck_analytics_metric_snapshot_ok_has_lineage",
             ),
         ]
         indexes = [

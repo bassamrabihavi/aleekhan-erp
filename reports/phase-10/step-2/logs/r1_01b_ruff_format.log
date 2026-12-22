@@ -1,0 +1,3 @@
+$ ruff format --check platform_core
+497 files already formatted
+exit=0

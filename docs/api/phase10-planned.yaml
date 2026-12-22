@@ -10,6 +10,10 @@ info:
 
     docs/discovery/PHASE_10_DISCOVERY.md and PHASE_10_DECISION_PACKET_DRAFT.md.
 
+    DEC-021 is answered (c) and P10-D9 (a). Operations keep naming them because follow-ups are open: overhead
+
+    drivers, tooling, packaging and fixed cost (DEC-021) and the minutes basis of the labour rate (P10-D9).
+
     '
 security:
 - sessionCookie: []

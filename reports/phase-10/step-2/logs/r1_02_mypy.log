@@ -1,0 +1,3 @@
+$ mypy platform_core/analytics/models.py platform_core/costing/common.py platform_core/costing/models.py platform_core/devtools/phase10_factories.py platform_core/hr/models.py platform_core/migrations/1001_phase10_schema.py platform_core/migrations/1002_phase10_db_guards.py platform_core/tests/test_phase10_schema.py
+Success: no issues found in 8 source files
+exit=0

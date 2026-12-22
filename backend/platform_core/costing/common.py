@@ -64,6 +64,16 @@ def undecided_is_empty(stem: str, open_states: Sequence[str]) -> CheckConstraint
     )
 
 
+def not_by(stem: str, actor: str, author: str) -> CheckConstraint:
+    """``actor`` is another person than ``author``. NULL proves nothing: the engine always sets the author."""
+    return CheckConstraint(
+        condition=Q(**{f"{actor}__isnull": True})
+        | Q(**{f"{author}__isnull": True})
+        | ~Q(**{actor: F(author)}),
+        name=f"ck_{stem}_{actor}_not_{author.removesuffix('_by')}",
+    )
+
+
 def last_day_check(stem: str, first: str, last: str) -> CheckConstraint:
     """Inclusive last day on or after the first one; NULL = no end known."""
     return CheckConstraint(
