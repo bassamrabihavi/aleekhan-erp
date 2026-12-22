@@ -67,11 +67,12 @@ A closed serial is re-opened only by Commercial's manager with a reason.
 Question: does sending the goods again need a new sales document? Until answered: yes (strict).
 Blocks: `authorizeReturn`, `receiveReturn`, `closeReturn`.
 
-## N9-6 (P1) — correcting a dispatch entered by mistake
+## N9-6 (P1) — correcting a dispatch or a receipt entered by mistake
 - (a) **Before the customer's receipt, the warehouse manager reverses it with a reason; both entries stay visible.
   After it, only a return.** Recommended.
 - (b) No reversal, always a return.
-Blocks: `reverseDispatch`.
+The same rule for a wrong receipt count: the manager reverses it while the goods are still in the store.
+Blocks: `reverseDispatch`, `reverseFgReceipt`.
 
 ## N9-7 (P0) — stock and deliveries from before the system
 - (a) **A counted opening list: finished goods per serial, approved by the manager, shippable only after QC has recorded

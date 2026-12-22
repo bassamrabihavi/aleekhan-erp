@@ -29,6 +29,7 @@ x-aleekhan-fragment:
     RETURN_EXCEEDS_DELIVERED: VALIDATION_FAILED
     RETURN_NOT_REINSPECTED: STATE_TRANSITION_NOT_ALLOWED
     SALES_DOCUMENT_NOT_VALID: STATE_TRANSITION_NOT_ALLOWED
+    RECEIPT_ALREADY_REVERSED: STATE_TRANSITION_NOT_ALLOWED
     SALES_DOCUMENT_IN_USE: STATE_TRANSITION_NOT_ALLOWED
     SHIPMENT_NOT_RECONCILED: STATE_TRANSITION_NOT_ALLOWED
     DISCREPANCY_OPEN: STATE_TRANSITION_NOT_ALLOWED
@@ -404,6 +405,67 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReceiptDocumentMatchRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgReceipt'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/receipts/{receipt_id}/reverse:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: receipt_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - fg-stock
+      operationId: reverseFgReceipt
+      summary: Correct a receipt recorded by mistake
+      description: Requires permission `fg.receipt.reverse` (proposal N9-1; no role holds it until decided). A record
+        outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-6 is decided; nothing is
+        written. The whole receipt, only while all its goods are in stock and unpicked (STOCK_NOT_AVAILABLE). The
+        reverser is not the counter.
+      x-aleekhan-permission: fg.receipt.reverse
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N9-6
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgReasonRequest'
       responses:
         '200':
           description: Success
@@ -3456,7 +3518,8 @@ components:
       - RECEIVED
       - ERP_MATCHED
       - DISCREPANCY
-      description: 'Derived: an open discrepancy wins over the document match.'
+      - REVERSED
+      description: 'Derived: REVERSED is final; an open discrepancy wins over the document match.'
     FgRefusalReason:
       type: string
       enum:
@@ -3479,6 +3542,7 @@ components:
       - RETURN_EXCEEDS_DELIVERED
       - RETURN_NOT_REINSPECTED
       - SALES_DOCUMENT_NOT_VALID
+      - RECEIPT_ALREADY_REVERSED
       - SALES_DOCUMENT_IN_USE
       - SHIPMENT_NOT_RECONCILED
       - DISCREPANCY_OPEN

@@ -65,7 +65,7 @@ cost, customer credit (PHASE_10); full reconciliation with Rahkaran sales export
 | C9-2 | The Rahkaran receipt reference is optional in the page 26 data model, but the page flow puts «تطبیق راهکاران» before «موجودی قابل ارسال», and PHASE_09 says no dispatch without ERP documentation | 21_28 DATA_MODEL 26; preview 26; PHASE_09 engine line | OPEN → **N9-2**. The dispatch-side document is required in every option; only the receipt-side one is a question |
 | C9-3 | A sales document could be limited to one shipment (unique document key) — but the Gate case itself may use one document of 10 for shipments of 3 and 7 | FG-01, FG-02; 21_28 QA 26 | PROPOSED: the document **line** is unique, shipments draw from it, Σ drawn ≤ document quantity (INV-09-06). A repeated message finds the existing record |
 | C9-4 | STATE_EVENT `Shipment` has no cancel, no reversal and no "left without problem" state between DISPATCHED and RECONCILED | STATE_EVENT l.10 | PROPOSED: add CANCELLED (before departure) and an authorised reversal DISPATCHED → PICKED (N9-6) |
-| C9-5 | `ProductionBatch … → FG_RECEIVED` is a PHASE_07 state caused by a PHASE_09 fact | STATE_EVENT l.8; R09 module ownership | PROPOSED: PHASE_09 emits `fg.receipt.confirmed`; PHASE_07 moves its own batch. Agreement with PHASE_07 pending |
+| C9-5 | `ProductionBatch … → FG_RECEIVED` is a PHASE_07 state caused by a PHASE_09 fact | STATE_EVENT l.8; R09 module ownership | PROPOSED: PHASE_09 emits `fg.receipt.confirmed`; PHASE_07 moves its own batch. Agreed with PHASE_07 on 2026-12-22 |
 | C9-6 | `Serial` row belongs to Identity, but PARTIALLY_DELIVERED / DELIVERED / CLOSED come from dispatch; also the order states PARTIAL_FULFILLED / FULFILLED / CLOSED | STATE_TRANSITIONS §5.4; `commercial/models.py` OrderStatus | PROPOSED: narrow functions in the owning modules (as `cancel_serial` today), called inside the dispatch transaction; no direct table write |
 | C9-7 | A serial can be partly delivered while the rest is still in production; the machine shows one line of states | STATE_TRANSITIONS §5.4 | PROPOSED: PARTIALLY_DELIVERED does not stop production postings; "production finished" is PHASE_07's own fact |
 | C9-8 | An approved `QTY_CHANGE` or `CANCEL_LINE` could lower the order below what has already left | DEC-059; `commercial/changes.py` | PROPOSED: Commercial's apply step asks PHASE_09 for the net shipped quantity under the order lock and refuses below it (`QTY_BELOW_SHIPPED`). Change in PHASE_02 code, made in 09.6 |
@@ -80,7 +80,10 @@ cost, customer credit (PHASE_10); full reconciliation with Rahkaran sales export
 ## 4. What PHASE_09 needs from other phases
 Sent to both threads on 2026-12-22. **PHASE_08 accepted all points the same day** (16:54 UTC; table names follow its 08.1
 review); it also reports the employer's DEC-019 answer of 16:46 UTC: same or higher grade ships, a lower one only with a
-deviation permit. PHASE_09 keeps DEC-019 as a gate until that answer is in the decision log. PHASE_07 has not answered.
+deviation permit. PHASE_09 keeps DEC-019 as a gate until that answer is in the decision log. **PHASE_07 accepted its
+points the same day** (17:02 UTC, branch `claude/project-thread-w4pp16`); it moves a batch to FG_RECEIVED from our event,
+never above the QC-released quantity. Rework of a customer return is an open item there (proposal: a separate batch
+linked to the original, no new quantity or SWU credit); PHASE_09 only hands the goods to QC.
 Still to agree with PHASE_08: the re-inspection request (return line, serial, quantity, unit) and a mark on the new
 release naming the return it comes from (INV-09-10). The release unit must equal the order line's unit, else refused.
 
@@ -220,10 +223,12 @@ none delivered keeps its earlier state. Order (only after C9-14 is solved): PART
 live line is DELIVERED or CLOSED, CLOSED when every live line is CLOSED.
 
 ### 7.4 Discrepancy and count
-Discrepancy: `OPEN → RESOLVED` (recounted / goods found / confirmed missing). Count: as PHASE_06 §8.5.
+Receipt: a wrong count is corrected by `reverseFgReceipt` (whole receipt, mirror ledger entry, then a new receipt), only
+while all its goods are still in stock and unpicked. Discrepancy: `OPEN → RESOLVED` (recounted / goods found / confirmed missing). Count: as PHASE_06 §8.5.
 
 ### 7.5 Events
-`fg.receipt.confirmed`, `fg.discrepancy.opened`, `fg.stock.adjusted`, `dispatch.shipment.dispatched`,
+`fg.receipt.confirmed`, `fg.receipt.reversed` (both carry receipt id, work_batch_id, qc_submission_id, QC release id, serial
+id, qty and unit), `fg.discrepancy.opened`, `fg.stock.adjusted`, `dispatch.shipment.dispatched`,
 `dispatch.shipment.reversed`, `dispatch.shipment.customer_received`, `dispatch.shipment.reconciled`,
 `dispatch.return.received`, `dispatch.serial.delivered`, `dispatch.serial.closed`, `dispatch.serial.reopened`.
 Consumed: PHASE_08 release / hold events, only to refresh lists; the binding check is the lock (C9-9).
@@ -233,7 +238,7 @@ Consumed: PHASE_08 release / hold events, only to refresh lists; the binding che
 `ERP_DOCUMENT_CONFLICT`, `DOCUMENT_QTY_EXCEEDED`, `DOCUMENT_SERIAL_MISMATCH`, `SHIP_EXCEEDS_ORDER`, `STOCK_NOT_AVAILABLE`,
 `ORDER_ON_HOLD`, `SERIAL_NOT_SHIPPABLE`, `LOCATION_IN_QUARANTINE`, `PICK_INCOMPLETE`, `SHIPMENT_HAS_OPEN_RETURN`,
 `RECEIPT_QTY_MISMATCH`, `RETURN_EXCEEDS_DELIVERED`, `RETURN_NOT_REINSPECTED`, `SALES_DOCUMENT_NOT_VALID`,
-`SALES_DOCUMENT_IN_USE`, `SHIPMENT_NOT_RECONCILED`, `DISCREPANCY_OPEN`, `SERIAL_NOT_FULLY_DELIVERED`, `QTY_BELOW_SHIPPED`.
+`SALES_DOCUMENT_IN_USE`, `RECEIPT_ALREADY_REVERSED`, `SHIPMENT_NOT_RECONCILED`, `DISCREPANCY_OPEN`, `SERIAL_NOT_FULLY_DELIVERED`, `QTY_BELOW_SHIPPED`.
 
 ## 9. UI binding (pages 26 and 27)
 | Mockup element | Binding | Status |

@@ -6,7 +6,7 @@ PHASE: PHASE_09   STEP: 09.1
 COMMIT SHA: 00c068f (rework 1; first version 1805452)
 BRANCH: claude/project-thread-3syo2e (base: claude/project-thread-gezt1z at 0277598)
 STATUS: PARTIAL — documents, planned contract and pure rules done; PHASE_07 / 08 have not confirmed the interface;
-        the phase is not formally started, so no step state is recorded in PROJECT_STATUS.json
+        [answered later, see 9]; the phase is not formally started, so no step state is recorded in PROJECT_STATUS.json
 TIME (UTC): 2026-12-22
 IMPLEMENTER: Claude Code (this thread's main session)
 MACHINE: cloud, without ALEEKHAN_PRIVATE_DIR
@@ -21,7 +21,7 @@ included). PHASE_09.md forbids executing a dependent phase before its Gate; so n
 - `docs/discovery/PHASE_09_DISCOVERY.md` — scope, 15 conflicts C9-x, needs from other phases, tables, 10 invariants,
   quantity rules, state machines, UI binding, 9 risks, Gate trace.
 - `docs/discovery/PHASE_09_DECISION_INPUTS.md` — DEC-020 and N9-1 … N9-12; `…_PACKET_DRAFT_FA.md` for the employer.
-- `docs/api/planned/phase-09.yaml` — 53 planned operations on 46 paths, 65 schemas, step 09.4, not routed.
+- `docs/api/planned/phase-09.yaml` — 54 planned operations on 47 paths, 65 schemas, step 09.4, not routed.
 - `backend/platform_core/dispatch/rules.py` — pure rules prepared for 09.3; imported by tests only.
 - Tests `test_api_contract_planned_phase09.py` (9), `test_phase09_rules_pure.py` (33).
 Not touched: status file, lock, shared registers, `openapi-draft.yaml`, permission matrix, CHANGELOG.
@@ -41,7 +41,7 @@ None.
 Not run: the rest of the backend suite, database tests, UI (no existing file was changed).
 
 ## 5. Security
-Every planned operation needs a session and a permission no role holds. 8 permissions need fresh MFA. No price, invoice,
+Every planned operation needs a session and a permission no role holds. 9 permissions need fresh MFA. No price, invoice,
 address or telephone field. Receiver name is optional, masked, never in events.
 
 ## 6. Open
@@ -72,4 +72,4 @@ Revert the commit; no data, no migration.
 PASS on the content of 09.1 as an advisory verdict.
 
 ## 9. After review R2 (PASS, advisory)
-REV9-15 … REV9-19 closed in the texts and the fragment: release limit includes goods put back from returns; opening stock and returns wait for N9-2; unaccounted pieces stay in transit; return details and stale rows. PHASE_08 accepted the interface; PHASE_07 pending. Contract test re-run (`logs/`). These last edits were made after R2 and are not re-reviewed.
+REV9-15 … REV9-19 closed in the texts and the fragment: release limit includes goods put back from returns; opening stock and returns wait for N9-2; unaccounted pieces stay in transit; return details and stale rows. PHASE_07 and PHASE_08 accepted the interface; `reverseFgReceipt` and its event added at PHASE_07's request. Contract test re-run (`logs/`). These last edits were made after R2 and are not re-reviewed.
