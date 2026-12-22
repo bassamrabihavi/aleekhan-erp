@@ -123,7 +123,7 @@ class R7(StrEnum):
     UNIT_POSITION_UNCLEAR = "UNIT_POSITION_UNCLEAR"
     # exactly one operation of an alternative group
     ALTERNATIVE_NOT_CHOSEN = "ALTERNATIVE_NOT_CHOSEN"
-    # no committed plan: warning or block (N7-5)
+    # no committed plan: a warning (N7-5 (a))
     PLAN_NOT_COMMITTED = "PLAN_NOT_COMMITTED"
     # DEC-018 option (a): nothing is recorded offline
     OFFLINE_NOT_ALLOWED = "OFFLINE_NOT_ALLOWED"
@@ -144,7 +144,7 @@ class R7(StrEnum):
     CREDIT_RULE_NOT_APPROVED = "CREDIT_RULE_NOT_APPROVED"  # N7-2 SWU scale and rework / setup credit
     LINE_SPLIT_RULE_NOT_APPROVED = "LINE_SPLIT_RULE_NOT_APPROVED"  # N7-3 one order on two lines
     SCRAP_RULE_NOT_APPROVED = "SCRAP_RULE_NOT_APPROVED"  # N7-4 scrap and replacement
-    START_RULE_NOT_APPROVED = "START_RULE_NOT_APPROVED"  # N7-5 missing skill record / committed plan
+    START_RULE_NOT_APPROVED = "START_RULE_NOT_APPROVED"  # N7-5 not in the policy
     REVERSAL_RULE_NOT_APPROVED = "REVERSAL_RULE_NOT_APPROVED"  # N7-6 undo
     CANCEL_RULE_NOT_APPROVED = "CANCEL_RULE_NOT_APPROVED"  # N7-12 cancelling a released order
     OFFLINE_RULE_NOT_APPROVED = "OFFLINE_RULE_NOT_APPROVED"  # DEC-018 offline work

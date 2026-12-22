@@ -1,5 +1,5 @@
 $ (backend) pytest -q -m 'not django_db' platform_core/tests/test_api_contract*.py platform_core/tests/test_api_phase0*_contract.py
 ........................................................................ [ 63%]
-.........................................                                [100%]
-113 passed, 1111 deselected in 22.50s
+..........................................                               [100%]
+114 passed, 1111 deselected in 16.56s
 exit=0

@@ -34,13 +34,15 @@ from platform_core.production.book import (
 )
 from platform_core.production.calibration import Calibration, CalibrationState, calibration_state
 from platform_core.production.locks import BATCH_TABLE, ORDER_TABLE, lock_order
-from platform_core.production.policy import NOTHING_DECIDED, RECOMMENDED, Policy
+from platform_core.production.policy import APPROVED, NOTHING_DECIDED, RECOMMENDED, Policy
 from platform_core.production.refusals import ENGINE_ONLY, GATE_REASON, R7, REASON_CODE, refuse
 from platform_core.production.route import (
     Decision,
     NodeFacts,
     OpFacts,
+    RefusedChoice,
     RouteFacts,
+    UnitKind,
     Warning7,
     build_route,
     check_release,
@@ -48,7 +50,7 @@ from platform_core.production.route import (
 from platform_core.production.status import BatchState, OrderState
 
 from . import openapi_contract as oc
-from .phase07_world import check_ledger
+from .phase07_world import PartsView, World, check_ledger, made_from, rng
 
 GOLDEN = Path(__file__).parent / "golden" / "phase07_refusals.golden.json"
 PART = yaml.safe_load((oc.REPO_ROOT / "docs/api/planned/phase-07.yaml").read_text(encoding="utf-8"))
@@ -175,6 +177,7 @@ def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None
         "DEC-018"
     )
     assert "N7-2" not in RECOMMENDED.options  # no credit figure exists
+    assert dict(APPROVED.options) == {"N7-5": "a"}
 
 
 @pytest.mark.parametrize("bad", [0, -1, True, 1.0, "3"])
@@ -237,8 +240,17 @@ def test_optional_and_alternative_operations() -> None:
          R7.LAST_OPERATION_UNCLEAR),
         (route({"p": ("p", ""), "c": ("c", "p"), "gate": (None, "c")}, nodes(p=2, c=3)),
          R7.PART_RATIO_NOT_WHOLE),
-        (route({"h": ("h", ""), "asm": (None, "h"), "polish": ("h", "asm"), "gate": (None, "polish")},
+        (route({"h": ("h", ""), "asm": ("root", "h"), "polish": ("h", "asm"), "gate": (None, "polish")},
                nodes(h=2)), R7.OPERATION_ON_BUILT_IN_PART),
+        (route({"h": ("h", ""), "x": (None, "h"), "polish": ("h", "x"), "gate": (None, "polish")},
+               nodes(h=2)), R7.OPERATION_UNIT_UNCLEAR),  # is x the assembly or work on the handles?
+        (route({"b": ("b", ""), "l": ("l", ""), "x": (None, "b l"), "b2": ("b", "x"), "l2": ("l", "x"),
+                "gate": (None, "b2 l2")}, nodes(b=1, l=1)),
+         R7.OPERATION_UNIT_UNCLEAR),  # does x put body and lining together, or treat both?
+        (route({"k": (None, ""), "k1": (None, "k"), "k2": (None, "k"), "b": ("b", "k1 k2"),
+                "gate": (None, "b")}, nodes(b=1)), R7.OPERATION_UNIT_UNCLEAR),  # two preparations of what?
+        (route({"k": (None, ""), "x": (None, "k"), "b": ("b", "k"), "gate": (None, "x b")}, nodes(b=1)),
+         R7.OPERATION_UNIT_UNCLEAR),  # which material does x take out of the kit?
         (route({"a": (None, ""), "b": (None, ""), "gate": (None, "a b")}), R7.OPERATION_UNIT_UNCLEAR),
         (route({"s": ("s", ""), "a": (None, "s"), "b": (None, "s"), "gate": (None, "a b")}, nodes(s=1)),
          R7.OPERATION_UNIT_UNCLEAR),
@@ -282,6 +294,253 @@ def test_different_parts_from_one_strip_are_no_shared_unit() -> None:
     x.out("body", 9)
     x.out("handle", 19)
     assert x.batch.attainable == 9
+
+
+# -------------------------------------------------------------------------------- REV-0931, 0932: kits
+KIT = route(
+    {"prep": (None, ""), "body": ("b", "prep"), "lining": ("l", "prep"), "asm": (None, "body lining"),
+     "gate": (None, "asm"), "pack": (None, "gate")},
+    nodes(b=1, l=1),
+)  # fmt: skip
+
+
+def test_rev_0932_body_and_lining_of_one_kit_are_different_units() -> None:
+    """The reviewer's case: 10 kits, one body and one lining spoiled: 9 bags, not 8."""
+    found = check_release(KIT, uom="PIECE")
+    assert found.sections == () and found.units["prep"] == UnitKind.KIT
+    assert found.units["asm"] == found.units["pack"] == UnitKind.PRODUCT
+    assert (Warning7.OPERATION_WITHOUT_PART, ("prep",)) in found.warnings
+    f = Floor(KIT)
+    f.out("prep", 10)
+    f.scrap("body")
+    f.scrap("lining")
+    f.out("body", 9)
+    f.out("lining", 9)
+    assert f.batch.attainable == 9
+    f.decide(f.to_gate(("asm", 9)), (Outcome.RELEASED, 9))
+    f.out("pack", 9)
+    assert f.batch.finished == 9
+    f = Floor(KIT)
+    f.scrap("prep")  # a spoiled kit is one bag less on both branches
+    f.out("prep", 9)
+    refused(lambda: f.out("lining", 10), R7.OUTPUT_EXCEEDS_INPUT)
+
+
+def test_rev_0931_several_pieces_out_of_one_kit() -> None:
+    f = route(
+        {"prep": (None, ""), "body": ("b", "prep"), "handle": ("h", "prep"), "asm": (None, "body handle"),
+         "gate": (None, "asm")},
+        nodes(b=1, h=2),
+    )  # fmt: skip
+    x = Floor(f)
+    x.out("prep", 10)
+    x.out("body", 10)
+    x.out("handle", 19)
+    x.scrap("handle")
+    assert x.batch.attainable == 9
+    named = replace(f, ops=tuple(replace(o, node="root") if o.id == "prep" else o for o in f.ops))
+    exc = refused(lambda: check_release(named, uom="PIECE"), R7.OPERATION_ON_BUILT_IN_PART)
+    assert "a preparation names no part" in exc.detail  # says what engineering must correct
+
+
+def test_waiting_steps_without_a_part_wait_with_the_part_before_them() -> None:
+    f = route(
+        {"prep": (None, ""), "body": ("b", "prep"), "dry1": (None, "body"), "handle": ("h", "prep"),
+         "dry2": (None, "handle"), "asm": (None, "dry1 dry2"), "gate": (None, "asm")},
+        nodes(b=1, h=2),
+    )  # fmt: skip
+    f = replace(f, ops=tuple(replace(o, kind="WAIT") if str(o.id).startswith("dry") else o for o in f.ops))
+    found = check_release(f, uom="PIECE")
+    assert (found.multipliers["dry1"], found.multipliers["dry2"]) == (1, 2)
+    assert found.units["dry1"] == found.units["dry2"] == UnitKind.PART and found.sections == ()
+
+
+def test_a_box_used_at_packing_makes_no_kit_of_the_route_before_it() -> None:
+    f = route(
+        {"cut": (None, ""), "paint": (None, "cut"), "stamp": (None, "cut"), "asm": (None, "paint stamp"),
+         "gate": (None, "asm"), "box": ("box", "gate")},
+        nodes(box=1),
+    )  # fmt: skip
+    found = check_release(f, uom="PIECE")
+    assert set(found.units.values()) == {UnitKind.PRODUCT} and len(found.sections) == 1
+
+
+# The four families of handoff TC/01 (01_FAMILY_ROUTES_FA.md): the operations are those of the document, the
+# parts and quantities are SYNTHETIC. ``w`` = WAIT, ``o`` = optional.
+FAMILIES: dict[str, tuple[str, str, dict[str, tuple[str | None, str]], tuple[NodeFacts, ...]]] = {
+    "BAG": (
+        "BAG-010 BAG-020 BAG-030 BAG-040 BAG-050 BAG-060 BAG-070 gate-BAG-080 BAG-090",
+        "BAG-020 BAG-040",
+        {
+            "BAG-010": (None, ""), "BAG-020": (None, "BAG-010"),
+            "BAG-030-body": ("body", "BAG-020"), "BAG-030-handle": ("handle", "BAG-020"),
+            "BAG-030-pocket": ("pocket", "BAG-020"), "BAG-060-zip": ("zip", "BAG-010"),
+            "BAG-040": ("body", "BAG-030-body"), "BAG-050": ("body", "BAG-040"),
+            "BAG-050-w": (None, "BAG-050"), "BAG-050-handle": ("handle", "BAG-030-handle"),
+            "BAG-050-handle-w": (None, "BAG-050-handle"),
+            "BAG-060-pocket": ("pocket", "BAG-030-pocket BAG-060-zip"),
+            "BAG-070": (None, "BAG-050-w BAG-050-handle-w BAG-060-pocket"),
+            "gate-BAG-080": (None, "BAG-070"), "BAG-090": (None, "gate-BAG-080"),
+        },
+        nodes(body=1, handle=2, pocket=1, zip=(1, "pocket")),
+    ),
+    "POCKET": (
+        "PCK-010 PCK-020 PCK-030 PCK-040 PCK-050 gate-PCK-060 PCK-070",
+        "PCK-040",
+        {
+            "PCK-010": (None, ""), "PCK-020-body": ("body", "PCK-010"), "PCK-020-slot": ("slot", "PCK-010"),
+            "PCK-020-lining": ("lining", "PCK-010"), "PCK-030": ("panel", "PCK-020-slot PCK-020-lining"),
+            "PCK-030-stamp": ("body", "PCK-020-body"),  # edge paint and stamp of one body in any order
+            "PCK-040": ("body", "PCK-020-body"), "PCK-040-w": (None, "PCK-040"),
+            "PCK-045": ("body", "PCK-040-w PCK-030-stamp"), "PCK-050": (None, "PCK-030 PCK-045"),
+            "gate-PCK-060": (None, "PCK-050"), "PCK-070": (None, "gate-PCK-060"),
+        },
+        nodes(body=1, panel=1, slot=(4, "panel"), lining=(1, "panel")),
+    ),
+    "BELT": (
+        "BLT-010 BLT-020 BLT-030 BLT-040 BLT-050 gate-BLT-060 BLT-070",
+        "BLT-040",
+        {
+            "BLT-010": (None, ""), "BLT-020": ("strap", "BLT-010"), "BLT-020-loop": ("loop", "BLT-010"),
+            "BLT-030-1": ("strap", "BLT-020"), "BLT-030-1-w": (None, "BLT-030-1"),
+            "BLT-030-2": ("strap", "BLT-030-1-w"), "BLT-030-2-w": (None, "BLT-030-2"),
+            "BLT-040": ("loop", "BLT-020-loop"), "BLT-050": (None, "BLT-030-2-w BLT-040"),
+            "gate-BLT-060": (None, "BLT-050"), "BLT-070": (None, "gate-BLT-060"),
+        },
+        nodes(strap=1, loop=2),
+    ),
+    "SHOE": (
+        "SHOE-010 SHOE-020 SHOE-030 SHOE-040 SHOE-050 SHOE-060 SHOE-070 gate-SHOE-080 SHOE-090",
+        "SHOE-030",
+        {
+            "SHOE-010": (None, ""), "SHOE-020-upper": ("leather", "SHOE-010"),
+            "SHOE-020-lining": ("lining", "SHOE-010"), "SHOE-020-sole": ("sole", "SHOE-010"),
+            "SHOE-030": ("leather", "SHOE-020-upper"), "SHOE-040": ("upper", "SHOE-030 SHOE-020-lining"),
+            "SHOE-050": ("shoe", "SHOE-040"), "SHOE-060-prep": ("sole", "SHOE-020-sole"),
+            "SHOE-060-prep-w": (None, "SHOE-060-prep"), "SHOE-060": ("shoe", "SHOE-050 SHOE-060-prep-w"),
+            "SHOE-060-w": (None, "SHOE-060"), "SHOE-070": (None, "SHOE-060-w"),
+            "gate-SHOE-080": (None, "SHOE-070"), "SHOE-090": (None, "gate-SHOE-080"),
+        },
+        nodes(shoe=2, sole=(2, "shoe"), upper=(2, "shoe"), leather=(2, "upper"), lining=(2, "upper")),
+    ),
+}  # fmt: skip
+
+
+def family(name: str, form: str) -> RouteFacts:
+    line, optional, parallel, parts = FAMILIES[name]
+    steps = line.split()
+    spec = {o: (None, p) for o, p in zip(steps, ["", *steps], strict=False)} if form == "line" else parallel
+    f = route(spec, parts)
+    ops = [replace(o, optional=o.id in optional.split()) for o in f.ops]
+    return replace(f, ops=tuple(replace(o, kind="WAIT") if str(o.id).endswith("-w") else o for o in ops))
+
+
+@pytest.mark.parametrize("form", ["line", "parallel"])
+@pytest.mark.parametrize("name", FAMILIES)
+def test_the_family_routes_of_tc_01_are_released_and_counted_exactly(name: str, form: str) -> None:
+    facts = family(name, form)
+    found = check_release(facts, uom="PAIR" if name == "SHOE" else "PIECE")
+    assert found.refused_choices == () and found.all_choices_tried
+    first = next(iter(FAMILIES[name][2]))
+    assert found.units[first] == (UnitKind.PRODUCT if form == "line" else UnitKind.KIT)
+    assert len(found.sections) == ((name, form) == ("POCKET", "parallel"))
+    if form == "parallel":
+        waits = {o: u for o, u in found.units.items() if str(o).endswith("-w")}
+        assert set(waits.values()) <= {UnitKind.PART} and (name == "POCKET" or waits)
+    # individual pieces, with and without the optional steps; units and sections decided from the parts alone
+    optional = [o.id for o in facts.ops if o.optional]
+    for decisions in ({}, {o: Decision.SKIP for o in optional}):
+        r = build_route(facts, decisions)
+        kept = RouteFacts(tuple(o for o in facts.ops if o.id in r.m), tuple(r.edges()), facts.nodes)
+        for seed in range(6):
+            w = World(made_from(kept, tuple(r.edges())), 4, rng(seed))
+            for _ in range(80):
+                w.step()
+                w.compare()
+            can = w.b.attainable
+            w.drain()
+            assert w.done == can
+            check_ledger(w.book)
+
+
+def test_the_two_views_of_an_unclear_operation_are_really_different() -> None:
+    """The oracle agrees that the refused example can be read in two ways."""
+    f = route(
+        {"b": ("b", ""), "l": ("l", ""), "x": (None, "b l"), "b2": ("b", "x"), "l2": ("l", "x"),
+         "gate": (None, "b2 l2")},
+        nodes(b=1, l=1),
+    )  # fmt: skip
+    assert PartsView(f, f.deps, glued=True).pairs() != PartsView(f, f.deps, glued=False).pairs()
+
+
+# ------------------------------------------------------------------------------- REV-0935, 0933: choices
+def optional_ops(f: RouteFacts, *names: str) -> RouteFacts:
+    return replace(f, ops=tuple(replace(o, optional=o.id in names) for o in f.ops))
+
+
+def test_rev_0935_release_reports_the_skips_that_cannot_be_counted() -> None:
+    f = route(
+        {"asm": (None, ""), "gate": (None, "asm"), "pack": (None, "gate"), "tag": (None, "gate"),
+         "seal": (None, "pack tag")}
+    )  # fmt: skip
+    f = optional_ops(f, "seal", "tag")
+    found = check_release(f, uom="PIECE")
+    assert found.all_choices_tried
+    assert found.refused_choices == (
+        RefusedChoice(
+            {"seal": Decision.SKIP}, R7.LAST_OPERATION_UNCLEAR, ("operation:pack", "operation:tag")
+        ),
+    )  # without tag as well there is one last operation again
+    refused(
+        lambda: OrderBook(4, RECOMMENDED).create_batch(4, f, {"seal": Decision.SKIP}),
+        R7.LAST_OPERATION_UNCLEAR,
+    )
+
+
+def test_the_skips_tried_at_release_are_bounded() -> None:
+    names = [f"s{i:02}" for i in range(30)]
+    chain = {n: (None, p) for n, p in zip(names, ["", *names], strict=False)}
+    f = route({**chain, "gate": (None, names[-1]), "a": (None, "gate"), "b": (None, "gate"),
+               "end": (None, "a b")})  # fmt: skip
+    six = check_release(optional_ops(f, *names[:6]), uom="PIECE")
+    assert six.all_choices_tried and not six.refused_choices  # 64 combinations
+    many = check_release(optional_ops(f, *names, "end"), uom="PIECE")
+    assert not many.all_choices_tried
+    assert {"end": Decision.SKIP} in [c.decisions for c in many.refused_choices]  # every single skip is tried
+
+
+def test_rev_0933_a_branch_is_not_switched_on_after_its_section_was_used() -> None:
+    f = optional_ops(SHARED, "stamp")
+    book = OrderBook(10, RECOMMENDED)
+    b = book.create_batch(10, f, {"stamp": Decision.SKIP})
+    book.output(b, "cut", 10, key=1)
+    book.decide_route(b, "stamp", Decision.EXECUTE)  # nothing was done in the section yet
+    book.decide_route(b, "stamp", Decision.SKIP)
+    book.scrap(b, "paint", 1, key=2)
+    refused(lambda: book.decide_route(b, "stamp", Decision.EXECUTE), R7.STATE_NOT_ALLOWED)
+    assert book.batches[b].route.sections == () and book.batches[b].attainable == 9
+
+
+def test_a_choice_that_changes_the_unit_of_a_used_operation_is_refused() -> None:
+    """Without the handles between, the waiting step would count bodies (1) instead of handles (2)."""
+    f = route({"b": ("b", ""), "h": ("h", "b"), "dry": (None, "h"), "gate": (None, "dry")}, nodes(b=1, h=2))
+    f = optional_ops(
+        replace(f, ops=tuple(replace(o, kind="WAIT") if o.id == "dry" else o for o in f.ops)), "h"
+    )
+    book = OrderBook(4, RECOMMENDED)
+    b = book.create_batch(4, f, {"h": Decision.SKIP})
+    assert book.batches[b].route.m["dry"] == 1
+    book.output(b, "b", 4, key=1)
+    book.output(b, "dry", 1, key=2)
+    refused(lambda: book.decide_route(b, "h", Decision.EXECUTE), R7.STATE_NOT_ALLOWED)
+
+
+def test_rev_0936_a_reworked_unit_is_not_creditable_until_n7_2_decides() -> None:
+    f = Floor(CHAIN)
+    rw = f.book.station_rework(f.b, "cut", 2, key="rw")
+    f.out("cut", 8)
+    f.book.complete_rework(rw, returned=2, key="back")
+    assert f.batch.out("cut") == 10 and f.book.creditable_first_pass("cut") == 8
 
 
 # ------------------------------------------------------------------------------------------- input rule
@@ -869,18 +1128,17 @@ READY = start.StartFacts(
 )
 def test_every_row_of_8_1_stops_a_start(change: dict[str, Any], reason: R7) -> None:
     assert start.start_check(READY, RECOMMENDED) == start.StartCheck((), ())
-    for option in ("a", "c"):
-        found = start.start_check(replace(READY, **change), Policy({"N7-5": option}))
-        assert found.blockers == (reason,) and not found.allowed
+    found = start.start_check(replace(READY, **change), APPROVED)
+    assert found.blockers == (reason,) and not found.allowed
 
 
-def test_the_open_part_of_n7_5_is_a_policy_input() -> None:
+def test_n7_5_is_approved_as_a_and_still_a_policy_input() -> None:
     refused(lambda: start.start_check(READY, NOTHING_DECIDED), R7.START_RULE_NOT_APPROVED)
+    for option in ("b", "c"):  # not what the employer chose
+        refused(lambda o=option: start.start_check(READY, Policy({"N7-5": o})), R7.START_RULE_NOT_APPROVED)  # type: ignore[misc]
     for plan in (False, None):
-        facts = replace(READY, plan_committed=plan)
-        a = start.start_check(facts, Policy({"N7-5": "a"}))
-        assert a.allowed and a.warnings == (R7.PLAN_NOT_COMMITTED,)
-        assert start.start_check(facts, Policy({"N7-5": "c"})).blockers == (R7.PLAN_NOT_COMMITTED,)
+        found = start.start_check(replace(READY, plan_committed=plan), APPROVED)
+        assert found.allowed and found.warnings == (R7.PLAN_NOT_COMMITTED,)
 
 
 def test_returned_goods_need_no_material_and_no_open_order() -> None:
@@ -1001,6 +1259,25 @@ def test_one_conflict_holds_back_the_rest_of_its_activity_only() -> None:
     result, done = sync(event(1, qty=99), event(2), event(3, activity="act2"), event(4, "CLOSE"))
     assert [r.result for r in result.results] == ["CONFLICT", "CONFLICT", "APPLIED", "CONFLICT"]
     assert [i for i, _ in done] == ["ev-3"]
+
+
+def test_rev_0934_offline_scrap_in_a_section_says_where_the_unit_stood() -> None:
+    f = Floor(SHARED)
+    f.out("cut", 10)
+    f.out("stamp", 4)
+
+    def post(e: offline.OfflineEvent, _at: dt.datetime) -> None:
+        f.book.scrap(f.b, "paint", e.qty or 0, key=e.id, passed=e.passed)
+
+    result, _ = sync(event(1, "SCRAP"), event(2, "SCRAP", "act2", passed=("stamp",)), apply=post)
+    assert answers(result) == [("CONFLICT", R7.UNIT_POSITION_UNCLEAR), ("APPLIED", None)]
+    assert f.book.entries[-1].withdrawn == (("stamp", "asm"),)
+    # the place is part of the content; its order is not
+    one, two = (event(3, "SCRAP", passed=p) for p in (("a", "b"), ("b", "a")))
+    assert one.content() == two.content() != event(3, "SCRAP", passed=()).content()
+    assert event(3, "SCRAP", passed=()).content() != event(3, "SCRAP").content()
+    result, done = sync(event(1, passed=("stamp",)))  # only scrap has a place
+    assert answers(result) == [("REJECTED", R7.INVALID)] and done == []
 
 
 def test_offline_work_is_a_decision() -> None:

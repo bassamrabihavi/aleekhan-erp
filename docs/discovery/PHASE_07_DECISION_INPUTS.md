@@ -1,7 +1,7 @@
 # PHASE_07 / 07.1 — Decision inputs (DRAFT): DEC-018 and proposals N7-1 … N7-13
 
-Written 2026-12-22 on `cloud-vm` (no private files). **PHASE_07 is not formally started**; nothing here is decided except N7-1,
-which is PROVISIONAL (section 1).
+Written 2026-12-22 on `cloud-vm` (no private files). **PHASE_07 is not formally started**; only N7-1 and N7-5
+are decided: APPROVED (a) by the employer (sections 1 and 5).
 Recommendations are «فقط پیشنهاد». The orchestrator registers ids (next free on this branch: DEC-107) and asks the
 employer one question at a time (`PHASE_07_DECISION_PACKET_DRAFT.md`). Conflict numbers: `PHASE_07_DISCOVERY.md`
 section 3. "Safe as PROVISIONAL" = may be applied after 2 h without an answer (DEC-068) because it is reversible and
@@ -11,8 +11,7 @@ Technical matters (table design, input rule, event names, permanent keys) are se
 PROPOSED and are not asked here.
 
 ## 1. N7-1 (P0) — who may do what (permission matrix v7.0)
-- **Status.** PROVISIONAL (a) since 2026-12-22 19:31 (DEC-068: asked 17:23, no answer in 2 h), recorded in
-  `control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md`. A later answer of the employer wins.
+- **Status.** APPROVED (a) by the employer, 2026-12-22 19:55 (`control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md`).
 - **Question.** Who starts, records, splits, corrects and approves on the shop floor?
 - **Facts.** ROLES: operator posts station quantity; supervisor reads WIP. All needed roles exist since PHASE_05 / 06.
   Operators have personal accounts, internal network only (DEC-052). Admin is no business approval (DEC-003).
@@ -22,7 +21,7 @@ PROPOSED and are not asked here.
 - **Consequences.** (a) needs every operator to sign in; (b) no per-person time, page 23 is dropped; (c) no second pair
   of eyes, refused by the existing separation check.
 - **Recommendation «فقط پیشنهاد»:** (a). Ask with it: is there always a second person to receive a handover from cutting?
-- **Safe as PROVISIONAL:** yes. **Blocks:** every PHASE_07 operation.
+- **Blocks:** nothing any more; the rights are seeded in 07.4.
 
 ## 2. N7-2 (P0) — SWU scale and credit for rework and setup (open remainder of DEC-012)
 - **Question.** What is one SWU, does rework or setup earn any, and how is work of two people shared?
@@ -34,6 +33,8 @@ PROPOSED and are not asked here.
   it is: only first-pass good units earn, rework and setup earn nothing and their minutes are shown separately, two
   people share by their minutes, and pieces made again for scrapped ones earn nothing beyond the planned quantity. (b) As (a), but setup earns its own approved standard. (c) Rework earns SWU for the
   person who did not cause the fault.
+- **To settle with it.** Does a unit that needed rework before it was good for the first time count once? Until then the
+  engine does not count it: 8 good at once and 2 after rework are 8 (discovery 7.4, REV-0936).
 - **Consequences.** (a) pages 22, 23, 28, 48 show "waiting" instead of a percent; history can be credited later because
   facts are complete. (c) needs a cause per fault and invites disputes; double credit risk.
 - **Recommendation «فقط پیشنهاد»:** (a).
@@ -64,6 +65,8 @@ PROPOSED and are not asked here.
 - **Safe as PROVISIONAL:** (a) yes; numbers no. **Blocks:** `recordScrap`, `requestReplacement`, `approveReplacement`.
 
 ## 5. N7-5 (P0) — what must be ready before work starts
+- **Status.** APPROVED (a) by the employer, 2026-12-22 19:58 (`control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md`). (b) and
+  (c) are not built.
 - **Fixed, not a question.** These always stop the start and no option changes them: tool, die, cliche or last not
   ready; batch or material lot on quality hold, or its hold state unknown; machine stopped; material short or not accepted; no released technical
   package; earlier operation not done; order on hold; a skill record that is expired, revoked or only "learner".
@@ -84,8 +87,7 @@ PROPOSED and are not asked here.
 - **Consequences.** (a) skill records of the pilot line must be entered before the first day (F-8). (b) starts faster,
   but an unqualified person may be at a machine: a safety risk carried by a named person. (c) production stops today.
 - **Recommendation «فقط پیشنهاد»:** (a), it does not contradict the handoff.
-- **Safe as PROVISIONAL:** (a) yes. **Not defaultable:** (b). **Blocks:** `releaseWorkOrder`, `startOperation`,
-  `startReworkActivity`.
+- **Blocks:** nothing any more. The skills of the pilot line must be recorded before day one.
 
 ## 6. N7-6 (P0) — correcting a wrong entry
 - **Question.** Who may undo, and until when?
@@ -192,8 +194,8 @@ PROPOSED and are not asked here.
 
 | Item | P | Answer needed before | Default allowed | Gate item |
 |---|---|---|---|---|
-| N7-1 | P0 | 07.4 | (a) | matrix |
-| N7-5 (skill record, committed plan) | P0 | 07.3 | (a) only | WIP-01, TC10 |
+| N7-1 | P0 | APPROVED (a) | — | matrix |
+| N7-5 (skill record, committed plan) | P0 | APPROVED (a) | — | WIP-01, TC10 |
 | N7-4 | P0 | 07.3 | (a) | WIP-01 |
 | N7-3 | P0 | 07.3 | (a) | WIP-02 |
 | N7-2 | P0 | 07.3 | "no SWU, no rework credit" | WIP-03 |

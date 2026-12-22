@@ -53,11 +53,15 @@ class OfflineEvent:
     device_time: dt.datetime
     qty: int | None = None
     reason_code: Hashable | None = None
+    # SCRAP in a section: ``passed_operation_ids`` as online; None = the terminal did not ask
+    passed: tuple[Hashable, ...] | None = None
 
     def content(self) -> str:
         """Hash of everything but the id: the same id with another content is refused."""
         fields = [self.seq, self.kind, str(self.activity), str(self.person), self.device_time.isoformat()]
-        text = json.dumps([*fields, self.qty, None if self.reason_code is None else str(self.reason_code)])
+        passed = None if self.passed is None else sorted(map(str, self.passed))
+        reason = None if self.reason_code is None else str(self.reason_code)
+        text = json.dumps([*fields, self.qty, reason, passed])
         return hashlib.sha256(text.encode()).hexdigest()
 
 
@@ -113,7 +117,10 @@ _AFTER: Final = {  # kind -> (state it needs, state it leads to)
 def _malformed(e: OfflineEvent) -> bool:
     counted = e.kind in (EventKind.OUTPUT, EventKind.SCRAP)
     whole = isinstance(e.qty, int) and not isinstance(e.qty, bool) and e.qty > 0
-    return e.kind not in set(EventKind) or e.seq < 1 or e.device_time.tzinfo is None or whole != counted
+    place = e.passed is not None and e.kind != EventKind.SCRAP
+    return (
+        e.kind not in set(EventKind) or e.seq < 1 or e.device_time.tzinfo is None or whole != counted or place
+    )
 
 
 def replay(  # one request of one device and one signed-in person

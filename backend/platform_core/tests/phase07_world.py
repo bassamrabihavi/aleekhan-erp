@@ -63,9 +63,13 @@ class Made:
         self.nodes[name] = NodeFacts(name, parent, Decimal(m))
         return name
 
-    def op(self, node: str | None, preds: list[str], *, gate: bool = False) -> str:
+    def op(
+        self, node: str | None, preds: list[str], *, gate: bool = False, kind: str = "", silent: bool = False
+    ) -> str:
+        """``silent``: engineering did not name the part; the generator still knows it."""
         name = f"op{len(self.ops)}"
-        self.ops.append(OpFacts(name, "QC" if gate else "MANUAL", node, gate))
+        kind = kind or ("QC" if gate else "MANUAL")
+        self.ops.append(OpFacts(name, kind, None if silent else node, gate))
         self.m[name] = 1 if node is None else int(self.nodes[node].path_qty)
         self.deps += [(p, name) for p in preds]
         return name
@@ -79,10 +83,15 @@ class Made:
                 for _ in range(r.choice([2, 2, 3])):
                     chain = [self.op(node, [fork])]
                     if r.random() < 0.35:
-                        chain.append(self.op(node, [chain[-1]]))
+                        wait = r.random() < 0.4
+                        chain.append(self.op(node, [chain[-1]], kind="WAIT" if wait else "", silent=wait))
                     branches.append(chain)
                 self.sections.append((fork, branches))
                 ends = [c[-1] for c in branches]
+            elif r.random() < 0.15:
+                ends = [self.op(node, ends, kind="WAIT", silent=True)]
+            elif node and self.nodes[node].path_qty == 1 and r.random() < 0.15:
+                ends = [self.op(node, ends, silent=True)]
             else:
                 ends = [self.op(node, ends, gate=gates and r.random() < 0.3)]
         return ends
@@ -108,10 +117,17 @@ def random_route(r: random.Random, *, small: bool = False) -> Made:
     made = Made()
     made.nodes["root"] = NodeFacts("root", None, Decimal(1))
     parts, most, depth = (r.randint(1, 2), 3, 0) if small else (r.randint(1, 3), 4, 1)
+    kit = r.random() < 0.5  # one or two preparations of the whole kit before any part is made (REV-0932)
+    prep = made.op(None, []) if kit else ""
+    if kit and r.random() < 0.3:
+        prep = made.op(None, [prep], kind=r.choice(["WAIT", "MANUAL"]))
     ends = [e for _ in range(parts) for e in made.make_part(r, "root", r.randint(1, most), depth)]
     if r.random() < 0.3 and not small:  # one strip gives pieces for two different parts
         strip = made.op(made.part("root", 1), [])
         ends += [made.op(made.part("root", r.randint(1, 3)), [strip]) for _ in range(2)]
+    if kit:
+        fed = {s for _, s in made.deps}
+        made.deps += [(prep, o.id) for o in made.ops if o.id not in fed and o.node is not None]  # type: ignore[misc]
     ends = [made.op(None, ends)]
     ends = made.steps(r, None, ends, 0 if small else r.randint(0, 2), gates=False)
     ends = [made.op(None, ends, gate=True)]
@@ -120,6 +136,141 @@ def random_route(r: random.Random, *, small: bool = False) -> Made:
     if len(ends) > 1 or box:
         made.op(None, ends + ([box] if box else []))
     return made
+
+
+# ------------------------------------------------------------------------------- which pieces are one unit
+class PartsView:
+    """Decides from the parts alone what each operation holds in its hands and which parallel operations
+    hold the same thing (REV-0932). Written from the shop-floor meaning, never asks the engine; ``glued``
+    is the reading of an unnamed operation between works on parts: put together, or only a set."""
+
+    def __init__(self, facts: RouteFacts, edges: Collection[tuple[Any, Any]], *, glued: bool) -> None:
+        self.glued = glued
+        ops = {o.id: o for o in facts.ops}
+        self.pred: dict[Any, list[Any]] = {o: [p for p, s in edges if s == o] for o in ops}
+        self.succ: dict[Any, list[Any]] = {o: [s for p, s in edges if p == o] for o in ops}
+        self.past = {o: self.reach(o, self.pred) for o in ops}
+        self.future = {o: self.reach(o, self.succ) for o in ops}
+        self.last_gate = next(o for o in ops if ops[o].gate and not any(ops[x].gate for x in self.future[o]))
+        up = {n.id: n.parent for n in facts.nodes}
+        self.qty = {n.id: int(n.path_qty) for n in facts.nodes}
+        self.root = next((n for n in up if up[n] is None), "output unit")
+        self.trees: dict[Any, set[Any]] = {n: {x for x in up if n in self.line(up, x)} for n in up}
+        self.trees.setdefault(self.root, {self.root})
+        self.part: dict[Any, Any] = {}  # operation -> the part in hand, "kit", or None = made so far
+        self.hands: dict[Any, set[Any]] = {}
+        self.sure: dict[Any, bool] = {}
+        while len(self.part) < len(ops):
+            for o in ops:
+                if o not in self.part and all(p in self.part for p in self.pred[o]):
+                    self.look(ops, o)
+        self.m = {o: 1 if n in (None, "kit") else self.qty.get(n, 1) for o, n in self.part.items()}
+
+    @staticmethod
+    def reach(o: Any, step: dict[Any, list[Any]]) -> set[Any]:
+        out: set[Any] = set()
+        todo = list(step[o])
+        while todo:
+            x = todo.pop()
+            if x not in out:
+                out.add(x)
+                todo += step[x]
+        return out
+
+    @staticmethod
+    def line(up: dict[Any, Any], n: Any) -> list[Any]:
+        out = [n]
+        while up[out[-1]] is not None:
+            out.append(up[out[-1]])
+        return out
+
+    def look(self, ops: dict[Any, OpFacts], o: Any) -> None:
+        def on_part(x: Any) -> bool:
+            return ops[x].node not in (None, self.root) and self.last_gate in self.future[x]
+
+        given, self.sure[o] = ops[o].node, True
+        before = any(on_part(x) for x in self.past[o])
+        after = any(on_part(x) for x in self.future[o])
+        finished = o == self.last_gate or any(
+            x == self.last_gate or (ops[x].node == self.root) for x in self.past[o]
+        )
+        came = {self.part[p] for p in self.pred[o]}
+        only = next(iter(came)) if len(came) == 1 else None
+        if only == "kit":
+            only = None
+        if given is None and not finished and only is not None:
+            if ops[o].kind == "WAIT" or (before and after and self.qty.get(only, 1) == 1):
+                given = only
+        if given is None and finished:
+            given = self.root
+        if given is not None:
+            # a pocket has its zip in it only after the zip was brought in
+            brought = set().union(*(self.hands[p] for p in self.pred[o])) & self.trees[given]
+            self.part[o] = given
+            self.hands[o] = set(self.trees[given]) if given == self.root else {given} | brought
+        elif after and not before:
+            self.part[o], self.hands[o] = "kit", set()
+        else:
+            self.part[o] = None
+            self.hands[o] = (
+                set().union(*(self.hands[p] for p in self.pred[o])) if before else set(self.trees[self.root])
+            )
+            self.sure[o] = self.glued or not after
+
+    def one_unit(self, a: Any, b: Any) -> bool:
+        """Parallel operations a and b: does a loss at one take the unit away from the other?"""
+        shared = self.past[a] & self.past[b]
+        if a in self.past[b] or b in self.past[a] or not shared or "kit" in (self.part[a], self.part[b]):
+            return False
+        if self.hands[a] & self.hands[b]:
+            return True
+        for c in shared - {x for x in shared if self.part[x] == "kit"}:
+            if self.part[c] is None:  # made so far: glued together or only lying together
+                both = self.hands[a] & self.hands[c] and self.hands[b] & self.hands[c]
+                together = self.sure[c] and bool(both)
+            else:
+                together = self.hands[a] | self.hands[b] <= self.trees[self.part[c]]
+            if together or (self.part[c] == self.root):
+                return True
+        return False
+
+    def sections(self) -> list[tuple[Any, list[list[Any]]]]:
+        out = []
+        for fork, nexts in self.succ.items():
+            group = [a for a in nexts if any(self.one_unit(a, b) for b in nexts if b != a)]
+            chains = []
+            for a in group:
+                chain = [a]
+                while not all(b in self.past[self.succ[chain[-1]][0]] for b in group):
+                    assert len(self.succ[chain[-1]]) == 1, "a branch forks again"
+                    chain.append(self.succ[chain[-1]][0])
+                chains.append(chain)
+            if chains:
+                out.append((fork, chains))
+        return out
+
+    def pairs(self) -> set[frozenset[Any]]:
+        return {frozenset((a, b)) for a in self.part for b in self.part if a != b and self.one_unit(a, b)}
+
+
+def made_from(facts: RouteFacts, edges: Collection[tuple[Any, Any]]) -> Made:
+    """A route for :class:`World` whose units and sections come from :class:`PartsView`, not from the engine.
+    ``edges``: the direct ones (what a longer path implies is left out)."""
+    view, other = (PartsView(facts, edges, glued=g) for g in (True, False))
+    assert view.pairs() == other.pairs(), (
+        "accepted although it depends on what an operation without a part is"
+    )
+    sections = view.sections()
+    inside = {
+        frozenset((a, b))
+        for _, chains in sections
+        for i, one in enumerate(chains)
+        for two in chains[i + 1 :]
+        for a in one
+        for b in two
+    }
+    assert view.pairs() == inside, "one unit in parallel outside a section, or different units inside one"
+    return Made(list(facts.ops), list(edges), {str(n.id): n for n in facts.nodes}, view.m, sections)
 
 
 # ------------------------------------------------------------------------------------------- invariants

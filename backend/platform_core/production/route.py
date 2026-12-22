@@ -1,9 +1,9 @@
 """Route graph of one batch: multipliers, predecessors, shared-unit sections and the release checks.
 
 **What an edge means.** ``p -> s``: the units that leave ``p`` go on into ``s``. ``m`` = units of an
-operation per output unit (BOM path quantity of its part; 1 without a part = the output unit itself). ``m(p)
-= n x m(s)`` builds ``n`` pieces into one, ``m(s) = n x m(p)`` cuts one unit into ``n`` pieces. Any other
-ratio is refused.
+operation per output unit (BOM path quantity of its part; 1 for a kit, a set and the output unit). ``m(p) = n
+x m(s)`` builds ``n`` pieces into one, ``m(s) = n x m(p)`` cuts one unit into ``n`` pieces. Any other ratio
+is refused.
 
 **Two operations after one another's common predecessor** (REV-0915) either work on *different* pieces (body
 and handle cut from one strip) or on *the same* physical unit (edge paint and stamping of one body, in any
@@ -16,7 +16,11 @@ order):
   this kind is refused.
 
 The BOM tree decides: same part, or one part inside the other, or both inside something that was already put
-together. A route ends in exactly one operation: with several, counts cannot tell how many units passed *all*.
+together. An operation that names no part gets its unit from its place in the route (:class:`UnitKind`,
+REV-0931 / 0932): before any work on parts it prepares a *kit*, and pieces that come out of one kit are
+different units; it works on the finished product only where that exists.
+
+A route ends in exactly one operation: with several, counts cannot tell how many units passed *all*.
 """
 
 from __future__ import annotations
@@ -25,12 +29,13 @@ from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import StrEnum
-from itertools import pairwise
+from itertools import combinations, islice, pairwise, product
+from math import prod
 from typing import Final
 
-from platform_core.engine.errors import FieldError
+from platform_core.engine.errors import AleekhanError, FieldError
 
-from .refusals import R7, refuse
+from .refusals import R7, reason_of, refuse
 
 type OpId = Hashable
 type NodeId = Hashable
@@ -49,7 +54,16 @@ class Warning7(StrEnum):
     """Shown for confirmation when a work order is released; never a refusal."""
 
     LEFT_RIGHT_NOT_SEPARATE = "LEFT_RIGHT_NOT_SEPARATE"  # a pair counted over one part with an even quantity
-    OPERATION_WITHOUT_PART = "OPERATION_WITHOUT_PART"  # counted as whole output units: is that so?
+    OPERATION_WITHOUT_PART = "OPERATION_WITHOUT_PART"  # the unit was derived (``units``): is that so?
+
+
+class UnitKind(StrEnum):
+    """What an operation that names no part counts, derived from its place in the route."""
+
+    KIT = "KIT"  # before any work on parts: the material of one output unit, nothing is made of it yet
+    PART = "PART"  # the part of the operation before it (WAIT, or a single part is all there is so far)
+    SET = "SET"  # what was made so far for one output unit, while other parts are still missing
+    PRODUCT = "PRODUCT"  # the output unit
 
 
 @dataclass(frozen=True)
@@ -109,6 +123,7 @@ class Route:
     last: OpId
     sections: tuple[Section, ...] = ()
     place: Mapping[OpId, tuple[Section, int]] = field(default_factory=dict)
+    units: Mapping[OpId, UnitKind] = field(default_factory=dict)  # operations that name no part
 
     def edges(self) -> Iterable[Edge]:
         return ((p, s) for s in self.order for p in self.pred[s])
@@ -222,6 +237,8 @@ class _Parts:
         if len(roots) > 1:
             refuse(R7.INVALID, field="nodes", detail="a BOM has one root")
         self.root = roots[0] if roots else None
+        self.bit = {n: 1 << i for i, n in enumerate(self.by_id)} or {None: 1}
+        self.all = (1 << len(self.bit)) - 1
 
     def of(self, op: OpFacts) -> NodeId | None:
         if op.node is not None and op.node not in self.by_id:
@@ -244,6 +261,10 @@ class _Parts:
                 return False
             inner, seen = self.by_id[inner].parent, seen + 1
         return True
+
+    def inside(self, node: NodeId | None) -> int:
+        """The part and everything in it, as a bit set."""
+        return sum(b for n, b in self.bit.items() if self.contains(node, n))
 
 
 def build_route(facts: RouteFacts, decisions: Mapping[OpId, Decision] | None = None) -> Route:
@@ -283,25 +304,112 @@ def build_route(facts: RouteFacts, decisions: Mapping[OpId, Decision] | None = N
     )
     if len(sinks) > 1:
         _stop(R7.LAST_OPERATION_UNCLEAR, sinks, "several last operations: put them in order or join them")
+    u = _units(order, by_id, pred, behind, m, parts, final)
+    m = {o: u[o].m for o in order}
     for p in order:
         for s in succ[p]:
             if m[p] % m[s] and m[s] % m[p]:
                 _stop(R7.PART_RATIO_NOT_WHOLE, [p, s], "one quantity is a whole multiple of the other")
         for s in order:
-            inside = node[s] != node[p] and parts.contains(node[p], node[s])
-            if after(p, s) and inside and m[s] != m[p]:
-                _stop(R7.OPERATION_ON_BUILT_IN_PART, [s, p], "one of several parts already built in")
+            if not after(p, s) or m[s] == m[p] or u[s].node is None:
+                continue
+            if u[p].open and m[s] != 1:
+                _stop(
+                    R7.OPERATION_UNIT_UNCLEAR, [p, s], f"the first operation works on several pieces? {_FIX}"
+                )
+            if u[p].node is not None and u[s].node != u[p].node and parts.contains(u[p].node, u[s].node):
+                _stop(
+                    R7.OPERATION_ON_BUILT_IN_PART,
+                    [s, p],
+                    "one of several parts already built in; a preparation names no part",
+                )
 
-    linked = {o.id: o.node is not None for o in ops}
-    shared = _shared_pairs(order, node, linked, parts, behind)
-    sections = _sections(order, m, pred, succ, frozenset(o.id for o in ops if o.gate), shared, after)
+    shared = _shared_pairs(order, u, behind, parts)
+    gates = frozenset(o.id for o in ops if o.gate)
+    sections = _sections(order, m, pred, succ, gates, shared, after)
     place = {o: (sec, i) for sec in sections for i, br in enumerate(sec.branches) for o in br}
     for a, b in shared:
         same = a in place and b in place and place[a][0] is place[b][0] and place[a][1] != place[b][1]
         if not same:
             _stop(R7.SHARED_UNIT_ROUTE_NOT_SUPPORTED, [a, b], "parallel work on the same unit")
-    gates = frozenset(o.id for o in ops if o.gate)
-    return Route(order, m, pred, succ, gates, final, sinks[0], sections, place)
+    units = {o: k for o in order if (k := u[o].kind) is not None}
+    return Route(order, m, pred, succ, gates, final, sinks[0], sections, place, units)
+
+
+_FIX: Final = "name the part, split the operation per part, or name the whole product"
+_ORDER: Final = "name the parts, or put the operations in order"
+
+
+@dataclass(frozen=True)
+class _Unit:
+    """What one operation works on. ``node``: the part named by engineering or taken from the operation
+    before; ``None`` = a kit or a set. ``holds``: the parts that are in it at this moment, as a bit set (0 for
+    a kit): a pocket holds its zip only after an operation brought the zip in."""
+
+    node: NodeId | None
+    m: int
+    holds: int
+    kind: UnitKind | None = None  # None: engineering named the part
+    open: bool = False  # parts are worked on before and after: put together or only a set, nobody knows
+    kits: int = 0  # kits that feed it without a named part in between, as a bit set of operations
+    whole: bool = False  # everything it holds is certainly one unit: the product, or put together so far
+
+
+def _units(
+    order: Sequence[OpId],
+    by_id: Mapping[OpId, OpFacts],
+    pred: Mapping[OpId, tuple[OpId, ...]],
+    behind: Mapping[OpId, int],
+    stated: Mapping[OpId, int],
+    parts: _Parts,
+    final: OpId,
+) -> dict[OpId, _Unit]:
+    """The unit of every operation. Without a named part, in this order:
+
+    1. the final gate, and everything after it or after an operation that names the whole product: the
+       output unit;
+    2. a WAIT takes the unit of the operations before it when they all work on one part;
+    3. no work on a part before it, but after it (and before the final gate): a kit;
+    4. work on parts before and after it: that part when it is the only one so far and there is one of it per
+       output unit; otherwise a set of which nobody knows whether it was put together (``open``);
+    5. work on parts before it only: what has been made so far; the output unit when nothing is missing."""
+    bit = {o: 1 << i for i, o in enumerate(order)}
+    # work on parts that lead to the final gate; a box used at packing says nothing about the product
+    named = sum(bit[o] for o in order if by_id[o].node not in (None, parts.root) and behind[o] & bit[final])
+    whole = _Unit(parts.root, 1, parts.all, UnitKind.PRODUCT, whole=True)
+    exists = [final, *(o for o in order if by_id[o].node == parts.root and parts.root is not None)]
+    out: dict[OpId, _Unit] = {}
+    for o in order:
+        op = by_id[o]
+        if op.node is not None:
+            came = parts.bit[op.node] if op.node != parts.root else parts.all
+            for p in pred[o]:
+                came |= out[p].holds & parts.inside(op.node)
+            out[o] = _Unit(op.node, stated[o], came, whole=op.node == parts.root)
+            continue
+        if o == final or any(behind[e] & bit[o] for e in exists):
+            out[o] = whole
+            continue
+        first = [out[p] for p in pred[o]]
+        one = first[0] if first and first[0].node is not None else None
+        if one is not None and any(x.node != one.node for x in first):
+            one = None
+        before = sum(bit[p] for p in order if behind[p] & bit[o]) & named
+        later = behind[o] & named
+        if one is not None and (op.kind == "WAIT" or (before and later and one.m == 1)):
+            out[o] = _Unit(one.node, one.m, one.holds, UnitKind.PART)
+            continue
+        if later and not before:
+            out[o] = _Unit(None, 1, 0, UnitKind.KIT)
+            continue
+        holds = kits = 0
+        for p, x in zip(pred[o], first, strict=True):
+            holds |= x.holds
+            kits |= x.kits | (bit[p] if x.kind == UnitKind.KIT else 0)
+        missing = named & ~before & ~later & ~bit[o]
+        kind = UnitKind.SET if missing or later else UnitKind.PRODUCT
+        out[o] = _Unit(None, 1, holds if before else parts.all, kind, bool(later), kits, not later)
+    return out
 
 
 def _final_gate(
@@ -323,33 +431,60 @@ def _final_gate(
 
 
 def _shared_pairs(
-    order: Sequence[OpId],
-    node: Mapping[OpId, NodeId | None],
-    linked: Mapping[OpId, bool],
-    parts: _Parts,
-    behind: Mapping[OpId, int],
+    order: Sequence[OpId], units: Mapping[OpId, _Unit], behind: Mapping[OpId, int], parts: _Parts
 ) -> list[tuple[OpId, OpId]]:
     """Pairs of parallel operations that work on the same physical unit (operations as bit sets)."""
     before = {a: sum(1 << j for j, c in enumerate(order) if behind[c] >> i & 1) for i, a in enumerate(order)}
-    holds = {n: sum(1 << j for j, c in enumerate(order) if parts.contains(node[c], n)) for n in node.values()}
+    u = [units[o] for o in order]
+    inside = [0 if x.node is None else parts.inside(x.node) for x in u]
+    # an earlier operation after which the parts held are one unit, by those parts:
+    joined = {  # (certain, certain when one of the two names a part, uncertain)
+        h: (
+            sum(1 << j for j, c in enumerate(u) if c.whole and c.holds & h),
+            sum(1 << j for j, room in enumerate(inside) if room & h == h),
+            sum(1 << j for j, c in enumerate(u) if c.open and c.holds & h),
+        )
+        for h in {x.holds for x in u}
+    }
+
+    def made_of(i: int, other: int) -> int:
+        """The parts operation i works on or leads to, as far as ``other`` does not lead to them too."""
+        own = behind[order[i]] & ~behind[order[other]]
+        out = u[i].holds
+        for j, x in enumerate(u):
+            if own >> j & 1 and x.node is not None:
+                out |= x.holds
+        return out
+
     out: list[tuple[OpId, OpId]] = []
     for i, a in enumerate(order):
         for j in range(i + 1, len(order)):
-            b = order[j]
+            b, x, y = order[j], u[i], u[j]
             if behind[a] >> j & 1:  # topological order: b is never before a
                 continue
             common = before[a] & before[b]
+            loose = x.node is None and y.node is None  # neither names a part
+            if UnitKind.KIT in (x.kind, y.kind):
+                one, two = made_of(i, j), made_of(j, i)
+                if (common or loose) and (not one or not two or one & two):
+                    _stop(R7.OPERATION_UNIT_UNCLEAR, [a, b], f"preparation of the same material? {_ORDER}")
+                continue  # material of different parts
+            related = x.holds & y.holds
             if not common:  # they never were one unit before
-                if node[a] == node[b]:
-                    _stop(R7.OPERATION_UNIT_UNCLEAR, [a, b], "two starts on one part: name the parts")
+                if related and (loose or x.holds == y.holds):
+                    _stop(R7.OPERATION_UNIT_UNCLEAR, [a, b], f"two starts on one unit? {_ORDER}")
                 continue
-            whole = common & holds[node[a]] & holds[node[b]]  # already put together before both
-            if not whole:
-                if not parts.contains(node[a], node[b]) and not parts.contains(node[b], node[a]):
-                    continue  # different pieces
-                if not linked[a] and not linked[b]:
-                    _stop(R7.OPERATION_UNIT_UNCLEAR, [a, b], "two parallel operations without a part")
-            out.append((a, b))
+            sure, by_part, unsure = (p & q for p, q in zip(joined[x.holds], joined[y.holds], strict=True))
+            if common & (sure if loose else sure | by_part):
+                out.append((a, b))
+            elif common & unsure and (not related or x.node is None or y.node is None):
+                _stop(R7.OPERATION_UNIT_UNCLEAR, [a, b], f"were the parts put together before? {_FIX}")
+            elif common & (x.kits | y.kits):
+                _stop(R7.OPERATION_UNIT_UNCLEAR, [a, b], f"which material of the kit is it? {_FIX}")
+            elif related and loose:
+                _stop(R7.OPERATION_UNIT_UNCLEAR, [a, b], f"two parallel operations without a part: {_FIX}")
+            elif related:
+                out.append((a, b))
     return out
 
 
@@ -388,9 +523,30 @@ def _sections(
                 joins |= {None, start}  # a branch that forks again: no single join
             branches.append(tuple(chain))
         inner = [o for br in branches for o in br]
-        if len(joins) == 1 and not gates & set(inner) and all(m[o] == m[fork] for o in inner):
+        one_unit = all(
+            (a, b) in pairs or (b, a) in pairs
+            for i, br in enumerate(branches)
+            for a in br
+            for other in branches[i + 1 :]
+            for b in other
+        )
+        plain = one_unit and not gates & set(inner) and all(m[o] == m[fork] for o in inner)
+        if len(joins) == 1 and plain:
             out.append(Section(fork, joins.pop(), tuple(branches)))
     return tuple(out)
+
+
+type Choice = Mapping[OpId, Decision]
+MAX_CHOICES: Final = 64  # skip combinations tried at release; technical bound, no factory value
+
+
+@dataclass(frozen=True)
+class RefusedChoice:
+    """A permitted choice of a batch that has no countable route."""
+
+    decisions: Choice
+    reason: str
+    operations: tuple[str, ...]  # ``operation:<id>`` as in the refusal
 
 
 @dataclass(frozen=True)
@@ -400,11 +556,13 @@ class ReleaseCheck:
     multipliers: Mapping[OpId, int]
     sections: tuple[Section, ...]
     warnings: tuple[tuple[Warning7, tuple[Hashable, ...]], ...]
+    units: Mapping[OpId, UnitKind] = field(default_factory=dict)  # derived units, to be confirmed
+    refused_choices: tuple[RefusedChoice, ...] = ()  # a batch may not choose these
+    all_choices_tried: bool = True  # False: more combinations than ``MAX_CHOICES``
 
 
 def _choices(facts: RouteFacts) -> list[dict[OpId, Decision]]:
-    """Every alternative at least once, the other groups at their first member. The choice of a batch itself
-    is checked again by :func:`build_route` before its first quantity."""
+    """Every alternative at least once, the other groups at their first member, nothing optional skipped."""
     groups: dict[str, list[OpId]] = {}
     for o in facts.ops:
         if o.group:
@@ -417,29 +575,71 @@ def _choices(facts: RouteFacts) -> list[dict[OpId, Decision]]:
     return out
 
 
+def _skips(facts: RouteFacts) -> tuple[list[dict[OpId, Decision]], bool]:
+    """Every combination of alternatives and skipped operations while there are at most ``MAX_CHOICES``.
+    Otherwise the first ``MAX_CHOICES`` in this order: one skipped, all skipped, two skipped, three ..., with
+    the first alternatives. The second value says whether every combination is in the list."""
+    single = [o.id for o in facts.ops if o.optional and not o.group]
+    groups: dict[str, list[OpFacts]] = {}
+    for o in facts.ops:
+        if o.group:
+            groups.setdefault(o.group, []).append(o)
+    slots: list[list[dict[OpId, Decision]]] = [[{}, {o: Decision.SKIP}] for o in single]
+    for members in groups.values():
+        slot = [{o.id: Decision.EXECUTE} for o in members]
+        if all(o.optional for o in members):
+            slot.append({o.id: Decision.SKIP for o in members})
+        slots.append(slot)
+    if prod(len(x) for x in slots) <= MAX_CHOICES:
+        return [{k: v for part in combo for k, v in part.items()} for combo in product(*slots)], True
+    base = [x[0] for x in slots]
+    can_skip = [i for i, x in enumerate(slots) if Decision.SKIP in x[-1].values()]
+    sizes = [n for n in (1, len(can_skip), *range(2, len(can_skip))) if n]
+    picks = islice((c for n in sizes for c in combinations(can_skip, n)), MAX_CHOICES)
+    out = []
+    for pick in picks:
+        chosen = [slots[i][-1] if i in pick else part for i, part in enumerate(base)]
+        out.append({k: v for part in chosen for k, v in part.items()})
+    return out, False
+
+
 def check_release(facts: RouteFacts, *, uom: str) -> ReleaseCheck:
-    """The route and quantity checks of ``releaseWorkOrder``; raises the first refusal."""
+    """The route and quantity checks of ``releaseWorkOrder``; raises the first refusal of a route in which
+    nothing optional is skipped. Choices with skipped operations that cannot be counted are reported
+    (``refused_choices``): the work order may be released, a batch that chooses one is refused."""
     for n in facts.nodes:
         if n.cut_qty is not None and n.cut_qty != n.path_qty:
             refuse(R7.CUT_QTY_MISMATCH, field=f"node:{n.id}", detail="BOM and cut quantity differ")
     routes = [build_route(facts, c) for c in _choices(facts)]
+    failed: list[RefusedChoice] = []
+    skips, complete = _skips(facts)
+    for choice in skips:
+        try:
+            routes.append(build_route(facts, choice))
+        except AleekhanError as exc:
+            names = tuple(e.field for e in exc.errors)
+            failed.append(RefusedChoice(choice, reason_of(exc), names))
     by_id = {o.id: o for o in facts.ops}
-    pieces = {n.id for n in facts.nodes if n.parent is not None}
     multipliers = {o: q for r in reversed(routes) for o, q in r.m.items()}
     warnings: list[tuple[Warning7, tuple[Hashable, ...]]] = []
     if uom == "PAIR":
-        even = {by_id[o].node: None for o, q in multipliers.items() if q % 2 == 0}
+        even = {
+            by_id[o].node: None for o, q in multipliers.items() if q % 2 == 0 and by_id[o].node is not None
+        }
         if even:
             warnings.append((Warning7.LEFT_RIGHT_NOT_SEPARATE, tuple(even)))
+    units = {o: k for r in reversed(routes) for o, k in r.units.items()}
     loose = {
         o: None
         for r in routes
-        for o in r.order
-        if by_id[o].node is None and (not r.pred[o] or any(by_id[x].node in pieces for x in r.behind(o)))
+        for o, k in r.units.items()
+        if k in (UnitKind.KIT, UnitKind.SET)
+        or not r.pred[o]
+        or (k == UnitKind.PART and by_id[o].kind != "WAIT")
     }
     if loose:
         warnings.append((Warning7.OPERATION_WITHOUT_PART, tuple(loose)))
-    return ReleaseCheck(multipliers, routes[0].sections, tuple(warnings))
+    return ReleaseCheck(multipliers, routes[0].sections, tuple(warnings), units, tuple(failed), complete)
 
 
 def single_gate_route(gate: OpId) -> Route:

@@ -5,7 +5,8 @@
 * random commands, legal and illegal, on a whole work order: every invariant is recomputed from the
   append-only entries after each accepted step, a refused step changes nothing, every state change is a listed
   edge, and at the end the plan is reachable and the order can close;
-* arbitrary graphs: what the release check accepts is counted exactly, the rest is refused;
+* arbitrary graphs: what the release check accepts is counted exactly, the rest is refused; which pieces
+  are one unit is decided there from the parts alone, independent of the engine;
 * mutation checks: with one rule switched off the checkers must notice.
 
 ``PHASE07_PROPERTY_SCALE`` multiplies the number of runs (default 1)."""
@@ -30,7 +31,7 @@ from platform_core.production import route as route_mod
 from platform_core.production.book import Batch, OrderBook, Rule
 from platform_core.production.route import NodeFacts, build_route
 
-from .phase07_world import Made, Player, World, check_ledger, random_route, rng
+from .phase07_world import Made, Player, World, check_ledger, made_from, random_route, rng
 
 SCALE = int(os.environ.get("PHASE07_PROPERTY_SCALE", "1"))
 SEEDS = st.integers(min_value=0, max_value=2**32 - 1)
@@ -159,7 +160,7 @@ def test_the_random_player_really_does_everything() -> None:
     """Fixed seeds: every kind of command is accepted often enough to mean something."""
     seen: Counter[str] = Counter()
     refused: Counter[str] = Counter()
-    for seed in range(60):
+    for seed in range(120):
         p = play_order(seed)
         seen += p.accepted
         refused += p.refused
@@ -175,12 +176,17 @@ def arbitrary(r: random.Random) -> Made:
     a = made.part("root", r.randint(1, 2))
     made.part(a, int(made.nodes[a].path_qty) * r.randint(1, 2))
     made.part("root", r.randint(1, 3))
-    n = r.randint(3, 6)
+    n = r.randint(3, 8)
+    tidy = r.random() < 0.9  # everything runs into the gate, as in a real route; otherwise anything goes
     for i in range(n):
         earlier = [f"op{j}" for j in range(i)]
         preds = r.sample(earlier, min(len(earlier), r.choice([0, 1, 1, 1, 2, 2])))
-        node = None if i >= n - 2 else r.choice([None, *made.nodes])
-        made.op(node, preds, gate=i == n - 2)
+        if tidy and i and i < n - 2:
+            preds = preds or r.sample(earlier, r.random() < 0.8)
+        elif tidy and i >= n - 2:
+            preds = [o for o in earlier if o not in {p for p, _ in made.deps}]
+        node = None if i >= n - 2 else r.choice([None, None, *made.nodes])
+        made.op(node, preds, gate=i == n - 2, kind="WAIT" if i < n - 2 and r.random() < 0.2 else "")
     return made
 
 
@@ -194,18 +200,12 @@ def test_an_accepted_graph_is_counted_exactly_and_the_rest_is_refused(seed: int)
     except AleekhanError as exc:
         assert exc.errors, "a refusal names its reason"
         return
-    behind = {o: route.behind(o) for o in route.order}
-    node = {o.id: o.node or "root" for o in made.ops}
-    for a in route.order:
-        for b in route.order:
-            if a == b or a in behind[b] or b in behind[a] or node[a] != node[b]:
-                continue
-            together = route.place.get(a), route.place.get(b)
-            assert together[0] and together[1] and together[0][0] is together[1][0], "one part, no section"
-            assert together[0][1] != together[1][1]
-    # play it with the direct edges the engine kept: every figure must match the physical units
-    made.deps = [(str(p), str(s)) for p, s in route.edges()]
-    made.sections = [(str(s.fork), [[str(o) for o in br] for br in s.branches]) for s in route.sections]
+    # which pieces are one unit comes from the parts (PartsView), not from the engine (REV-0932)
+    made = made_from(made.facts, [(p, s) for p, s in route.edges()])
+    assert dict(route.m) == made.m
+    assert {(x.fork, frozenset(x.branches)) for x in route.sections} == {
+        (f, frozenset(map(tuple, br))) for f, br in made.sections
+    }
     w = World(made, r.randint(1, 4), r)
     for _ in range(30):
         w.step()
@@ -213,6 +213,24 @@ def test_an_accepted_graph_is_counted_exactly_and_the_rest_is_refused(seed: int)
     can = w.b.attainable
     w.drain()
     assert w.done == can
+
+
+def test_the_arbitrary_graphs_reach_every_kind_of_unit() -> None:
+    """Fixed seeds: the comparison above is no empty promise."""
+    seen: Counter[str] = Counter()
+    for seed in range(3000):
+        try:
+            route = build_route(arbitrary(rng(seed)).facts)
+        except AleekhanError as exc:
+            seen[exc.errors[0].code] += 1
+            continue
+        parallel = any(len(route.succ[o]) > 1 for o in route.order)
+        seen.update(f"{kind}{' parallel' * parallel}" for kind in set(route.units.values()))
+        seen["accepted"] += 1
+        seen["section"] += bool(route.sections)
+    wanted = ["KIT", "KIT parallel", "PART parallel", "SET", "PRODUCT", "section"]
+    assert all(seen[x] >= 10 for x in wanted) and seen["accepted"] >= 500, seen
+    assert seen["OPERATION_UNIT_UNCLEAR"] >= 10, seen
 
 
 # ------------------------------------------------------------------------------------------- mutations
@@ -228,6 +246,18 @@ def blind_to_shared_units(mp: pytest.MonkeyPatch) -> None:
     """The rule before REV-0915: parallel operations on one unit are counted like different parts."""
     mp.setattr(route_mod, "_shared_pairs", lambda *_: [])
     mp.setattr(OrderBook, "_where", lambda *_: ())
+
+
+def preparation_is_the_product(mp: pytest.MonkeyPatch) -> None:
+    """The rule before REV-0932: an operation without a part always works on the finished product."""
+    old = route_mod._units
+
+    def blind(*args: Any) -> Any:
+        parts = args[5]
+        whole = route_mod._Unit(parts.root, 1, parts.all, route_mod.UnitKind.PRODUCT, whole=True)
+        return {o: whole if u.kind == route_mod.UnitKind.KIT else u for o, u in old(*args).items()}
+
+    mp.setattr(route_mod, "_units", blind)
 
 
 def loss_not_mirrored(mp: pytest.MonkeyPatch) -> None:
@@ -278,6 +308,7 @@ MUTATIONS: dict[str, Callable[[pytest.MonkeyPatch], None]] = {
         f.__name__: f
         for f in (
             blind_to_shared_units,
+            preparation_is_the_product,
             loss_not_mirrored,
             replacement_ignores_other_branches,
             allowance_not_rounded_up,

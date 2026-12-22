@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_07
 STEP: 07.3 part A (rules without a database)
-COMMIT SHA: PENDING (recorded by the orchestrator)
+COMMIT SHA: 2c03b17 (reviewed, PASS); Rework 1 on top of it: not committed yet, the orchestrator commits
 BRANCH/PR: claude/project-thread-w4pp16 (based on ba99835)
 STATUS: PARTIAL — WORK AHEAD, phase NOT formally started, PHASE_06 not accepted; part B (tables, services) not begun
 TIME OF REPORT (UTC): 2026-12-22
@@ -22,8 +22,9 @@ closed by this part. Settles REV-0915, 0918, 0920 in the rules, and the lock ord
 New package `backend/platform_core/production/`: `refusals` (R7), `policy`, `route`, `book`, `status`, `start`, `offline`,
 `calibration`, `locks`, `machines`. New tests: `test_phase07_engine_pure.py`, `test_phase07_engine_properties.py`, helper
 `phase07_world.py`, golden `phase07_refusals.golden.json`. Changed: discovery document, `docs/api/planned/phase-07.yaml`,
-its test. No migration, model, setting, service, route or screen. No other existing module, `control/`, `handoff/` or shared
-register changed.
+its test. No migration, model, setting, service, route or screen. No other existing module, no `handoff/` and no shared register
+changed by the implementer; commit 2c03b17 also contains the decision register of the orchestrator
+(`control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md`).
 
 ## 3. REV-0915: the rule
 Parallel operations on the same physical unit are counted only inside a **section** (one fork, plain chains, one join). A
@@ -38,22 +39,22 @@ Two points differ from the preferred solution or go further:
 - **Several last operations are refused** (`LAST_OPERATION_UNCLEAR`), so the reviewer's literal route needs a closing step.
   Without any loss, 5 packed and 5 tagged may be ten different bags; no count can tell the finished quantity.
 
-## 4. Test evidence (`logs/`)
+## 4. Test evidence (`logs/`, state after Rework 1)
 | Command | Result | Log |
 |---|---|---|
-| `ruff check .`, `ruff format --check .` | PASS, 802 files | `ruff.txt` |
+| `ruff check .`, `ruff format --check .` | PASS, 804 files | `ruff.txt` |
 | `mypy .` (backend) | PASS, 508 files | `mypy.txt` |
-| both new test files | 125 passed, 23.66 s | `pytest-engine-phase07.txt` |
-| property tests with 20 times the runs: 1 200 oracle routes, 5 000 orders, 8 000 graphs | 4 passed, 260 s | `pytest-properties-campaign.txt` |
-| planned contract of PHASE_07 | 27 passed | `pytest-contract-planned-phase07.txt` |
-| contract files `-m "not django_db"` | 113 passed, 1111 deselected | `pytest-contract-static-all.txt` |
-| all backend tests without a database | 879 passed, 6 skipped (private or scanner fixtures), 7160 deselected | `pytest-backend-no-db.txt` |
+| both engine test files | 150 passed, 25.84 s | `pytest-engine-phase07.txt` |
+| property tests with 20 times the runs: 1 200 oracle routes, 5 000 orders, 8 000 graphs, plus 2 fixed-seed coverage tests | 5 passed, 373 s | `pytest-properties-campaign.txt` |
+| planned contract of PHASE_07 | 28 passed | `pytest-contract-planned-phase07.txt` |
+| contract files `-m "not django_db"` | 114 passed, 1111 deselected | `pytest-contract-static-all.txt` |
+| all backend tests without a database | 905 passed, 6 skipped (private or scanner fixtures), 7160 deselected | `pytest-backend-no-db.txt` |
 | `tools/secret_scan.py` | PASS, 0 findings | `secret_scan.txt` |
 | REPORT.json against the schema | valid | `report-json-schema.txt` |
 
 - **Unit-level oracle:** follows each physical piece and compares finished quantity, waiting units per edge, room per
   operation, attainable quantity and allowance. The allowance is also shown to be minimal: one less, and the plan is missed.
-- **Mutation checks:** 13 switched-off rules are each noticed, and the same run is clean with all rules on. Two checks
+- **Mutation checks:** 14 switched-off rules are each noticed, and the same run is clean with all rules on. Two checks
   (`NEGATIVE`, `REPLACED`) cannot be noticed alone because another check refuses first; they are second nets.
 - Not run: DB tests, migrations, concurrency, UI, golden tests with factory figures (none approved).
 
@@ -73,12 +74,12 @@ Every command is atomic in the book and has a permanent key. No personal data, n
 
 ## 7. Decisions
 Open items are an explicit `Policy`; without one the engine answers RULE_NOT_APPROVED. `RECOMMENDED` is labelled "not
-approved" and used by tests only. N7-1 PROVISIONAL (a). N7-5 being asked: (a) and (c) are built, (b) is not. N7-2, N7-3,
-N7-4, N7-6, DEC-018 open. N7 ids are not `DEC-###`, so such a refusal carries the id in `detail`, `decision_id` stays null.
+approved" and used by tests only. N7-1 and N7-5 are APPROVED (a) by the employer (2026-12-22); (b) and (c) of N7-5 are not
+built. N7-2, N7-3, N7-4, N7-6, DEC-018 open. N7 ids are not `DEC-###`, so such a refusal carries the id in `detail`, `decision_id` stays null.
 
 ## 8. Risks
-- **The release check may refuse real routes.** Operations without a part, and routes with several ends, are refused rather than
-  guessed. How many real packages are affected is unknown here; to be counted before the pilot (P07-R-02, P07-R-03).
+- **The release check may refuse real routes.** Unclear operations without a part, and routes with several ends, are refused
+  rather than guessed; Rework 1 makes this much rarer. How many real packages are affected is unknown here; to be counted before the pilot (P07-R-02, P07-R-03).
 - In the middle of a section the join may record units that are not ready; a count cannot see it (discovery 7.2.1).
 
 ## 9. Rollback
@@ -91,3 +92,33 @@ lock and a cross-order sum per returned-goods source id, and DB triggers that re
 
 ## 11. Review request
 PASS of part A as work ahead. Check first: 7.2.1 and its oracle, the refused route shapes, section 5 of this report.
+
+## 12. Rework 1 (REV-0931 to 0937)
+| Issue | What was done | Regression test |
+|---|---|---|
+| REV-0931, 0932 | The unit of an operation without a part follows from its place (discovery 7.2.1): kit, part of the operation before, set, or product. Pieces out of one kit are different units. The reviewer's case (10 kits, 1 body and 1 lining spoiled) now allows 9 | the two cases, two waiting steps, all four families of TC/01 as one line and with parallel part work |
+| REV-0933 | A branch is not switched on or off once an operation of its section has a quantity; also refused when the choice would change the multiplier of a used operation | `test_rev_0933_…`, `test_a_choice_that_changes_the_unit_…` |
+| REV-0934 | Offline scrap carries `passed_operation_ids` (engine and contract), part of the content hash | `test_rev_0934_…` |
+| REV-0935 | Release tries every combination of alternatives and skips, at most 64; failing ones are reported in `refused_choices`, not refused | `test_rev_0935_…`, `test_the_skips_tried_…` |
+| REV-0936 | Code unchanged (reworked units do not count); discovery 7.4 and N7-2 now say the same | 8 + 2 gives 8 |
+| REV-0937 | Commit, N7-1 and N7-5 corrected in report, discovery, decision inputs, packet, contract markers and policy text | contract test compares with the register |
+
+**Where the rule goes beyond the direction given**
+- **A child part is its own piece until it was brought in.** With the kit as common start, the zip and the pocket it will go into,
+  or the sole and the lasted shoe, would have counted as one unit. The BAG and SHOE routes were refused because of this;
+  the family tests found it.
+- **An operation without a part between works on parts** is accepted only while "put together" and "only a set" count the same;
+  otherwise `OPERATION_UNIT_UNCLEAR` with what to correct. A single part with quantity 1 is taken as that part.
+- **A section needs every operation of one chain to share the unit with every operation of the others.** Before, a chain that
+  went on with a different part was counted too low.
+- **An operation without a part behind handles (2) counts sets of two**, not single handles; the release warning lists it.
+
+**Independent source for the oracle.** In the test over arbitrary graphs, units, multipliers and sections come from `PartsView`,
+which looks at the parts only. It was written by the same implementer from the same definition of a kit, so it proves the
+code, not the definition. The definition is for the reviewer and for engineering to confirm. Of 30 000 random graphs 15 559
+were accepted (2 614 with a kit, 2 213 with a section) and the two implementations agreed on all of them (separate
+count, not a stored log).
+
+**Limits.** Warnings, derived units and refused choices of the release check have no field in the planned contract yet: part B
+needs one in the answer of `releaseWorkOrder`. The 64 combinations take about 2.5 to 3.5 s on a synthetic route of 280 operations
+and should run before the locks are taken. The TC/01 quantities and parts are synthetic; no real package was tried.

@@ -61,9 +61,9 @@ class StartCheck:
 
 
 def start_check(f: StartFacts, policy: Policy) -> StartCheck:
-    """Every blocker at once, in a fixed order. ``policy`` must hold an option of N7-5 (409 otherwise):
-    (a) no skill record stops, no committed plan warns; (c) both stop."""
-    option = policy.require("N7-5")
+    """Every blocker at once, in a fixed order. ``policy`` must hold N7-5 (409 otherwise). APPROVED is
+    (a): no skill record stops, no committed plan warns."""
+    policy.require("N7-5")
     out: list[R7] = []
 
     def stop(reason: R7, when: bool) -> None:
@@ -86,10 +86,9 @@ def start_check(f: StartFacts, policy: Policy) -> StartCheck:
         stop(R7.MATERIAL_NOT_ACCEPTED, f.material_accepted is not True)
         stop(R7.TRANSFER_NOT_RECEIVED, f.transfer_received is not True)
         stop(R7.OUTPUT_EXCEEDS_INPUT, f.units_waiting is None or f.units_waiting < 1)
-    stop(R7.SKILL_NOT_APPROVED, f.skill == Skill.NO_RECORD)  # both implemented options of N7-5 stop
+    stop(R7.SKILL_NOT_APPROVED, f.skill == Skill.NO_RECORD)  # N7-5 (a)
     good = (Skill.NOT_REQUIRED, Skill.VALID, Skill.NO_RECORD)
     stop(R7.SKILL_NOT_VALID, f.skill not in good)  # expired, revoked, learner, unreadable
     no_plan = f.plan_committed is not True and not f.returned_goods
-    stop(R7.PLAN_NOT_COMMITTED, no_plan and option == "c")
-    warnings = (R7.PLAN_NOT_COMMITTED,) if no_plan and option == "a" else ()
+    warnings = (R7.PLAN_NOT_COMMITTED,) if no_plan else ()
     return StartCheck(tuple(out), warnings)

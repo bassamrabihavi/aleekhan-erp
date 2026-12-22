@@ -497,11 +497,12 @@ class OrderBook:
         return out
 
     def creditable_first_pass(self, op: OpId) -> int:
-        """Good units of ``op`` that are creditable *at most once*: arrived good at the first pass, not taken
-        out again as faulty by the same operation, at most what the order plans. Units after rework, moved by
-        split or merge, sent back or made again for scrapped ones never add to it; when in doubt it is lower,
-        never higher. A quantity only: whether
-        and how it earns anything is N7-2 (OPEN), there is no credit figure here."""
+        """Good units of ``op`` that arrived good at the first pass, less those the operation later found
+        faulty, at most what the order plans. A unit that went through rework never counts, although its first
+        arrival in GOOD may come after the rework: 8 good at once and 2 after rework are 8. Units moved by
+        split or merge, sent back, or made again beyond the plan add nothing. When in doubt it is lower, never
+        higher. This careful reading is part of N7-2 (OPEN): the decision may add the reworked units once. A
+        quantity only; there is no credit figure here."""
         total = planned = 0
         for b in self.batches:
             if b.kind == BatchKind.STANDARD and op in b.route.m:
@@ -537,8 +538,9 @@ class OrderBook:
         return len(self.batches) - 1
 
     def decide_route(self, batch: int, op: OpId, decision: Decision) -> None:
-        """EXECUTE or SKIP an optional operation or a member of an alternative group, before its first
-        unit."""
+        """EXECUTE or SKIP an optional operation or a member of an alternative group, before the first unit of
+        the operation and of its section (REV-0933): a branch that joins later would not know the units its
+        section lost before."""
         b = self._live(batch)
         if b.facts is None:
             refuse(R7.RETURN_BATCH_NOT_ALLOWED)
@@ -549,10 +551,12 @@ class OrderBook:
             decisions = {o: d for o, d in decisions.items() if o not in others}
         route = build_route(b.facts, decisions)
         changed = set(route.m) ^ set(b.route.m)
-        used = any(b.intake(o) for o in changed)
+        changed |= {o for o in set(route.m) & set(b.route.m) if route.m[o] != b.route.m[o]}
+        for section in set(route.sections) ^ set(b.route.sections):
+            changed.update(o for branch in section.branches for o in branch)
         edges = {e for e, n in b.withdrawn.items() if n}
         kept = {e for s in route.sections for i in range(len(s.branches)) for e in s.edges(i)}
-        if used or not edges <= kept:
+        if any(b.intake(o) for o in changed) or not edges <= kept:
             refuse(R7.STATE_NOT_ALLOWED, field="decision", detail="the operation or its section was used")
         with self._atomic():
             b = self.batches[batch]

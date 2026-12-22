@@ -42,9 +42,6 @@ REQUIRED_BLOCKS = {
     "resolveOfflineConflict": {"DEC-018"},
 }
 REQUIRED_PENDING = {
-    "releaseWorkOrder": {"N7-5"},
-    "startOperation": {"N7-5"},
-    "startReworkActivity": {"N7-5"},
     "cancelWorkOrder": {"N7-12"},
     "requestLineSplit": {"N7-3"},
     "approveLineSplit": {"N7-3"},
@@ -323,6 +320,18 @@ def test_pending_operations_name_a_documented_proposal() -> None:
         assert "409" in op["responses"] and "RULE_NOT_APPROVED" in op["description"], op_id
 
 
+def test_approved_proposals_are_no_longer_pending() -> None:
+    register = oc.REPO_ROOT / "control" / "decisions" / "PHASE_07_WORKAHEAD_DECISIONS.md"
+    rows = [line.split("|") for line in register.read_text(encoding="utf-8").splitlines()]
+    approved = {r[1].strip(): r[5].strip() for r in rows if len(r) > 6 and "**APPROVED**" in r[4]}
+    assert {"N7-1": "(a)", "N7-5": "(a)"}.items() <= approved.items()
+    assert not set(approved) & {p for v in REQUIRED_PENDING.values() for p in v}
+    assert _conv()["permission_matrix"].startswith("APPROVED v7.0")
+    for op_id in ("releaseWorkOrder", "startOperation", "startReworkActivity"):
+        text = " ".join(_by_id()[op_id]["description"].split())
+        assert "N7-5 (a) APPROVED" in text and "RULE_NOT_APPROVED" not in text, op_id
+
+
 def test_mfa_belongs_to_the_permission() -> None:
     flags: dict[str, set[bool]] = {}
     for _p, _m, op in _ops():
@@ -527,6 +536,8 @@ def test_wip_rules_are_visible_in_the_contract() -> None:
     assert {"OUTPUT", "REWORK_RETURN", "REVERSAL"} <= kinds and "REWORK_OUTPUT" not in kinds
     event = _schema("OfflineEvent")  # WIP-04
     assert {"device_event_id", "device_seq", "device_time"} <= set(event["required"])
+    assert "passed_operation_ids" in event["properties"]  # REV-0934: scrap in a section, optional as online
+    assert "passed_operation_ids" not in event["required"]
     assert set(_schema("OfflineEventKind")["enum"]) == {"OUTPUT", "SCRAP", "PAUSE", "RESUME", "CLOSE"}
     assert set(_schema("OfflineResult")["enum"]) == {"APPLIED", "DUPLICATE", "CONFLICT", "REJECTED"}
 
