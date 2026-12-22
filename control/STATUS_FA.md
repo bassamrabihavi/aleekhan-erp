@@ -5,10 +5,10 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_06 انبار مواد، راهکاران، تفکیک و GAP (فعال)
-- **گام جاری:** 06.2 Database (در صف)
+- **گام جاری:** 06.2 Database (در حال انجام)
 - **پیشرفت:** 49/120 گام قبول‌شده
 - **آماده تست شما:** 2 مورد
-- **تصمیم P0 باز (کل پروژه):** 16
+- **تصمیم P0 باز (کل پروژه):** 15
 - **شروع پایلوت (PHASE_13):** خوش‌بینانه ۱۰ بهمن ۱۴۰۵ · مبنا **۲۵ بهمن ۱۴۰۵** · بدبینانه ۲۴ اسفند ۱۴۰۵
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
@@ -27,7 +27,6 @@
 | DEC-016 | P0 | مدت اعتبار Snapshot راهکاران و سیاست reimport/تطبیق | انبار + IT | OPEN |
 | DEC-017 | P0 | جدول تبدیل واحدها فوت/متر/رول/جفت/عدد با owner | انبار + مهندسی | OPEN |
 | DEC-033 | P1 | نحوه ثبت تأمین ساخت ابزار جدا از خرید ماده | تأمین + مهندسی | PROPOSED |
-| DEC-094 | P0 | ماتریس مجوز فاز ۶ نسخه 6.0 — N6-1 | کارفرما | OPEN |
 | DEC-095 | P0 | مانده افتتاحیه دفتر موجودی عملیاتی — N6-2 | کارفرما | OPEN |
 | DEC-096 | P0 | شرایط مجاز بودن لات برای سفارش (گرید، مالک، ویژگی) پیش از DEC-019 — N6-3 | کارفرما | OPEN |
 | DEC-097 | P0 | قانون رزرو و تخصیص مواد به سریال (WH-02) — N6-4 | کارفرما | OPEN |
@@ -131,6 +130,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-22T08:14:32+00:00` decision id=DEC-094 status=APPROVED by=Bassam (employer) note=card 2026-12-22 06:40 UTC: option (a) new roles warehouse officer/manager, QA inspector, supply manager, data-integration officer
+- `2026-12-22T06:37:59+00:00` step phase=PHASE_06 step=06.2 state=IN_PROGRESS
 - `2026-12-22T06:37:19+00:00` decision_added id=DEC-106 status=OPEN
 - `2026-12-22T06:37:19+00:00` decision_added id=DEC-105 status=OPEN
 - `2026-12-22T06:37:19+00:00` decision_added id=DEC-104 status=OPEN
@@ -144,5 +145,3 @@ flowchart LR
 - `2026-12-22T06:37:18+00:00` decision_added id=DEC-096 status=OPEN
 - `2026-12-22T06:37:18+00:00` decision_added id=DEC-095 status=OPEN
 - `2026-12-22T06:37:18+00:00` decision_added id=DEC-094 status=OPEN
-- `2026-12-22T06:37:02+00:00` step phase=PHASE_06 step=06.1 state=PASS
-- `2026-12-22T06:32:15+00:00` step phase=PHASE_06 step=06.1 state=IN_REVIEW commit=1880982

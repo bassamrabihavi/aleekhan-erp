@@ -2869,13 +2869,13 @@
       "gate": "Phase-6",
       "domain": "Security",
       "issue": "ماتریس مجوز فاز ۶ نسخه 6.0 — N6-1",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_06",
       "source": "06.1 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card 2026-12-22 06:40 UTC: option (a) new roles warehouse officer/manager, QA inspector, supply manager, data-integration officer",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-22T08:14:32+00:00"
     },
     {
       "id": "DEC-095",
@@ -6135,7 +6135,15 @@
       "state": "IN_PROGRESS",
       "note": null,
       "commit": null
+    },
+    {
+      "at": "2026-12-22T08:14:32+00:00",
+      "kind": "decision",
+      "id": "DEC-094",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card 2026-12-22 06:40 UTC: option (a) new roles warehouse officer/manager, QA inspector, supply manager, data-integration officer"
     }
   ],
-  "updated_at": "2026-12-22T06:37:59+00:00"
+  "updated_at": "2026-12-22T08:14:32+00:00"
 }
