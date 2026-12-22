@@ -1,0 +1,18 @@
+{
+  "phase": "PHASE_09", "step": "09.1", "commit_sha": "1805452", "status": "PARTIAL",
+  "scope": ["Discovery and planned contract for finished goods and dispatch, pages 26 and 27", "Work-ahead: phase not formally started; status file, lock and shared registers untouched"],
+  "changes": ["NEW docs/discovery/PHASE_09_DISCOVERY.md", "NEW docs/discovery/PHASE_09_DECISION_INPUTS.md", "NEW docs/discovery/PHASE_09_DECISION_PACKET_DRAFT_FA.md", "NEW docs/api/planned/phase-09.yaml (51 operations, 44 paths)", "NEW backend/platform_core/dispatch/rules.py (pure, not wired)", "NEW 2 test files"],
+  "migrations": [],
+  "test_evidence": [
+    {"command": "ruff check . && ruff format --check .", "outcome": "PASS", "log_path": "reports/phase-09/step-1/logs/ruff.txt"},
+    {"command": "mypy (4 new files)", "outcome": "PASS", "log_path": "reports/phase-09/step-1/logs/mypy.txt"},
+    {"command": "pytest test_api_contract_planned_phase09.py (7 passed)", "outcome": "PASS", "log_path": "reports/phase-09/step-1/logs/pytest-contract-planned-phase09.txt"},
+    {"command": "pytest test_phase09_rules_pure.py (22 passed)", "outcome": "PASS", "log_path": "reports/phase-09/step-1/logs/pytest-rules-pure.txt"},
+    {"command": "full backend suite, database and UI tests", "outcome": "SKIPPED"}
+  ],
+  "security_evidence": ["secret_scan findings=0", "deny by default, 8 MFA permissions, no money or contact fields"],
+  "decisions": ["DEC-020 P0 rec (a)", "N9-1..N9-11 rec (a) each, temporary ids, not asked yet"],
+  "risks": ["R9-1..R9-8 in PHASE_09_DISCOVERY s.10", "PHASE_07 / 08 interface not confirmed"],
+  "rollback": "Revert the commit; no data, no migration.",
+  "review_request": "PASS"
+}
