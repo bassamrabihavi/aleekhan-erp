@@ -503,3 +503,9 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 - 16:10 UTC: employer calendar data: breaks 10:30–10:45, lunch 13:00–13:30, 15:30–15:45 (not line work time; 580 min presence − 60 = 520 min line time/day). Next asked: working days.
 - 16:13 UTC: employer calendar data: working days Sunday–Thursday, all 07:50–17:30 with the same breaks (Saturday and Friday off — asked to correct if wrong). Next asked: meaning of «۱۰/۱۲ نفر».
 - 16:24 UTC: employer: «۱۰/۱۲ نفر» unknown — not to be used; line staff are defined person by person (roster, DEC-086). Next asked: holidays owner + overtime.
+
+## 2026-12-22 — answers given in the parallel phase threads (cards there; logged here)
+- 16:46 UTC (PHASE_11 thread): DEC-023 partial — the assistant may use an EXTERNAL CLOUD service (not an on-premise model). Provider and the data scope that may leave the company are still OPEN; gateway stays off. DEC-023 remains OPEN.
+- 16:46 UTC (PHASE_08 thread): DEC-019 Q1 — a finished product ships freely if its actual grade >= ordered grade; lower grade needs a deviation permit (products only, not material lots). DEC-019 remains OPEN.
+- 17:30 UTC (PHASE_08 thread): DEC-019 Q2 — product grades A+ > A > B > C; materials get a separate list (to be asked). DEC-019 remains OPEN.
+- 17:30 UTC (PHASE_09 thread): DEC-107 (N9-2) APPROVED (a) — before dispatch only the sales issue (حواله) is required; a missing Rahkaran product receipt is a warning, not a block.
