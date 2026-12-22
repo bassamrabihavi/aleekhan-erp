@@ -38,6 +38,8 @@ Facts: no dispatch without ERP documentation (PHASE_09); Rahkaran is read only; 
 Difference to know: (a) is looser than (b), and page 26 shows the Rahkaran match before «قابل ارسال». **The receipt side
 is not defaultable: until the employer answers, (b) applies.** The dispatch side of (a) may be defaulted.
 - (c) Wait for an import of sales documents from Rahkaran. No typing, but dispatch stops until PHASE_12.
+Also undecided: which Rahkaran document, if any, counts for opening stock and for re-inspected returns. Until answered
+neither can be shipped.
 Questions: is one document issued per truck or per order? Do numbers restart each year?
 Blocks: `enterSalesDocument`, `matchShipmentDocument`, `matchReceiptDocument`, `dispatchShipment`.
 

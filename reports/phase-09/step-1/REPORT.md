@@ -70,3 +70,6 @@ Revert the commit; no data, no migration.
 
 ## 8. Review request
 PASS on the content of 09.1 as an advisory verdict.
+
+## 9. After review R2 (PASS, advisory)
+REV9-15 … REV9-19 closed in the texts and the fragment: release limit includes goods put back from returns; opening stock and returns wait for N9-2; unaccounted pieces stay in transit; return details and stale rows. PHASE_08 accepted the interface; PHASE_07 pending. Contract test re-run (`logs/`). These last edits were made after R2 and are not re-reviewed.

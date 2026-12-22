@@ -1,3 +1,53 @@
+VERDICT: PASS (round 2, advisory)
+PHASE/STEP: PHASE_09 / 09.1 — Discovery & Contract (work-ahead, phase not formally started)    COMMIT: 00c068f (rework 1e4b2bb + 00c068f, diff against 1805452; report cb285aa)
+REVIEWER: aleekhan-reviewer (independent, read-only on code), 2026-12-22, cloud, no ALEEKHAN_PRIVATE_DIR. No P0 or P1 open. The P2 issues below must be closed before 09.2 / 09.3 build on these texts. Round 1 is kept below.
+
+CHECKS (round 2):
+- R01 ✔ `git diff --stat 1805452 HEAD`: only the PHASE_09 files and this report folder; status file, lock, handoff and shared registers untouched.
+- R02 ✔ Lost goods, reconciliation and the receipt-side document are now put to the employer (DECISION_INPUTS N9-12, DEC-020, N9-2) and labelled as proposals.
+- R03 ✔ Design only. Limits per release, return origin, repeatable departure and two-user approvals are planned (DISCOVERY §5). Gap: REV9-15.
+- R04 ✔ Returned goods sit under their return, not under a release (INV-09-10); only `closeReturn` takes them out.
+- R05 ✔ Unknown serial status, missing, entered, cancelled or conflicting sales document all block (reviewer read rules.py:151-194; tests pass). Open decisions gate pick, dispatch and customer receipt.
+- R06 ✔ 53 operations, 46 paths, 65 schemas confirmed; the merged contract validates. No reference to the two removed operations remains in docs or backend.
+- R07 n/a No UI.
+- R08 ✔ `tools/secret_scan.py` findings=0 (reviewer run). No request schema takes a typed `…_by` (tested).
+- R09 ✔ No direct write to other modules; needed PHASE_02 / 05 changes are listed in §4. PHASE_07 / 08 agreement is still pending, as reported.
+- R10 n/a. R11 n/a.
+- R12 ✔ Reviewer re-run: 42 passed (9 + 33), ruff, format (496 files) and mypy clean; same as the logs. Full suite, database and UI not run, as declared.
+- R13 ✔ REPORT §6a matches the diff, except where noted below.
+- R14 n/a Left to the employer at Gate time.
+
+ROUND 1 ISSUES:
+- REV9-01 closed: allow-list, test over all `SerialStatus` values and unknown ones; ALLOCATED is explained in INV-09-04.
+- REV9-02 closed: `moveFgStock` excludes goods under a return, `postFgReceipt` excludes releases from a return, re-keying postings exist. Rest: REV9-15.
+- REV9-03 closed: INV-09-04, `DispatchFacts` and `cancelSalesDocument` cover it; a line is drawn from the match.
+- REV9-04 closed: whole shipment summed per serial and per document line; missing key = nothing left; negative limits refused.
+- REV9-05 closed: §6.3, `dispatch_seq`, return origin, counted ≤ authorised. The refused example gives outstanding 3. Rest: REV9-17.
+- REV9-06 closed. Side effect: REV9-16.
+- REV9-07 closed: the three texts and the machine say nothing ships before DEC-019.
+- REV9-08 closed: opening is an approved count; earlier delivery is proposed and approved by two users.
+- REV9-09 closed: N9-12, C9-15, `close_refusals`.
+- REV9-10 closed: normalised key, raw text kept, warning on similar numbers; the remaining risk is R9-9.
+- REV9-11 closed: C9-14, §4.
+- REV9-12 closed. REV9-13 closed. REV9-14 closed except REV9-18.
+
+ISSUES (new, all from the rework):
+- REV9-15 [P2] DISCOVERY INV-09-02 l.120; phase-09.yaml `ReturnCloseRequest` — the release limit does not cover returned goods put back by `closeReturn`. The list in INV-09-02 (receipts, opening, count surplus) omits RETURN_RELEASED, and the close request does not say Σ RELEASED ≤ quantity of the new release. Read by the list, a new release of 3 fully used by `closeReturn` still leaves room for a count surplus of 3. Also, the whole scheme depends on PHASE_08 marking a release as "from return X", which §4 does not ask for. — expected fix: add RETURN_RELEASED to the limit, add the check to `closeReturn`, and ask PHASE_08 for the link. — regression test required (09.3).
+- REV9-16 [P2] DISCOVERY INV-09-04; rules.py `receipt_document_missing`; N9-2 / N9-7 — with the strict receipt rule as default, two kinds of goods can never ship: opening stock (count, no `fg_receipt`) and re-inspected returns (new release, never received by `postFgReceipt`). `matchReceiptDocument` needs a receipt, so there is nothing to match. It fails closed. — expected fix: state which document counts for each origin (for example the original receipt for a return), or that they wait for N9-2; mention it to the employer in N9-2 / N9-7. — regression test required (09.3).
+- REV9-17 [P2] phase-09.yaml `CustomerReceiptRequest` against N9-12 — the request needs received + refused + lost = shipped, while N9-12 says that until answered lost pieces "stay in transit". If 7 of 10 arrive and 3 are lost, the 7 cannot be recorded, or the clerk books the 3 as refused, which raises outstanding without the N9-12 answer. §6.3 has the same bypass: refused goods that never arrive become a "recorded missing quantity" that is already owed. — expected fix: allow a partial receipt with a remainder in transit (and its shipment state), or say clearly that the whole receipt waits; treat refused-but-missing under N9-12. — regression test required.
+- REV9-18 [P3] return details — `cancelReturn` may cancel a system-opened REFUSED return, after which those pieces have no way back; Σ qty per origin does not say whether cancelled returns and the uncounted rest of a return free the quantity; the path of REWORK goods back into stock is not described; `FgCountLineRequest` requires a release, so goods under a return cannot be counted. In the Persian draft, item 7 omits the question about a new sales document for re-sending, and item 5 (b) differs from N9-4 (b).
+- REV9-19 [P3] stale text — DISCOVERY §2 still gives the balance as serial × QC release × location, and §5 `dispatch_shipment_line` still says later returns are in `dispatch_return_line`, which now holds dispositions; §7.1 lists the reversal as a normal transition while rules.py leaves it out until N9-6.
+
+EMPLOYER ATTENTION:
+- شروع رسمی فاز ۹ هنوز ثبت نشده است؛ این کار فقط آماده‌سازی است.
+- تصمیم لازم (N9-2): ارسال بدون تطبیق رسید محصول در راهکاران مجاز است؟ تا جواب شما مجاز نیست؛ با این حالت، موجودی اول دوره و مرجوعی هم فعلاً قابل ارسال نیستند.
+- تصمیم لازم (N9-12): کالای گم‌شده در راه هنوز به مشتری بدهکار است؟
+- تصمیم‌های DEC-019 (جدول گرید) و DEC-020 (بستن سریال) باز است و قبل از DEC-019 هیچ ارسالی ممکن نیست.
+
+---
+
+# Round 1 (commit 1805452) — kept as written
+
 VERDICT: REWORK
 PHASE/STEP: PHASE_09 / 09.1 — Discovery & Contract (work-ahead, phase not formally started)    COMMIT: 1805452 (report in e376e92)
 REVIEWER: aleekhan-reviewer (independent, read-only on code), 2026-12-22, cloud, no ALEEKHAN_PRIVATE_DIR. Advisory verdict (DEC-036). REV9-xx are temporary numbers.

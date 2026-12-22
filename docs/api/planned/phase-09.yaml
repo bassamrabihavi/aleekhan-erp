@@ -1855,7 +1855,8 @@ paths:
       summary: Record what the customer received
       description: Requires permission `dispatch.delivery.confirm` (proposal N9-1; no role holds it until decided).
         A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-020, N9-12 is decided;
-        nothing is written. N9-12 only for a lost quantity. A refused quantity opens a return with origin REFUSED.
+        nothing is written. N9-12 only when a lost quantity is given; received and refused goods do not wait for
+        it. A refused quantity opens a return with origin REFUSED.
       x-aleekhan-permission: dispatch.delivery.confirm
       x-aleekhan-blocked-by:
       - DEC-020
@@ -2209,7 +2210,8 @@ paths:
       operationId: cancelReturn
       summary: Cancel a return that did not arrive
       description: Requires permission `dispatch.return.authorize` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+        A record outside the caller's scope answers 404. Only origin AFTER_ACCEPTANCE; goods refused at delivery
+        must be received.
       x-aleekhan-permission: dispatch.return.authorize
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2616,7 +2618,8 @@ components:
   schemas:
     CustomerReceiptRequest:
       type: object
-      description: Per line received + refused + lost = shipped.
+      description: Totals per line so far; received + refused + lost is at most the shipped quantity. The rest stays
+        in transit and the call can be repeated.
       additionalProperties: false
       required:
       - received_on
@@ -3750,7 +3753,7 @@ components:
     ReturnCloseRequest:
       type: object
       description: The QC result per part; the sum is the counted quantity. RELEASED needs an ACTIVE new release
-        of this return and a STORAGE location; the others need neither.
+        that names this return, with enough quantity left (INV-09-02), and a STORAGE location; the others need neither.
       additionalProperties: false
       required:
       - outcomes
