@@ -499,3 +499,4 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 - 13:16 UTC: DEC-095 asked (card); DEC-068 default at 15:16 UTC = option (a)
 - 13:33 UTC: DEC-095 APPROVED option (c) by employer card (NOT the recommended (a)): Rahkaran totals as unlotted opening now, physical counts in waves. Engine/contract to be changed in 06.4 (SNAPSHOT_UNLOTTED path).
 - 14:40 UTC: employer supplied calendar data (DEC-013 (a), entered as calendar data in the system, not code): two shifts, 06:00–18:00 and 18:00–06:00. Still asked: breaks, working days/days off, crew rotation, «۱۰/۱۲ نفر», holidays, overtime, approver.
+- 16:09 UTC: employer CORRECTION: the factory currently works ONE shift, 07:50–17:30 (replaces the 14:40 entry of two 06–18/18–06 shifts). Next asked: breaks.
