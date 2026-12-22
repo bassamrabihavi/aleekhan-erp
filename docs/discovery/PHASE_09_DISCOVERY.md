@@ -73,6 +73,8 @@ cost, customer credit (PHASE_10); full reconciliation with Rahkaran sales export
 | C9-10 | `Product grade by QC; cannot be overridden` against a dispatch clerk choosing a grade on the shipment line (21_28 field `grade_id` required) | STATE_EVENT; 21_28 DATA_MODEL 27 | RESOLVED (STATE_EVENT): the grade is read from the QC release, never entered |
 | C9-11 | Proof of delivery holds a receiver's name or signature = personal data, while events may not carry it | STATE_EVENT events rule | PROPOSED: only in the document store (sensitivity S2) and one masked field; never in events, logs or exports (N9-9) |
 | C9-12 | Orders already partly delivered before the system starts would never reach "fully delivered" | FG-01 | OPEN → **N9-7** (opening stock and earlier deliveries) |
+| C9-14 | After the first partial delivery the order would become PARTIAL_FULFILLED. In that state today's code allows no change request (`commercial/changes.py` `check_kind_allowed`), no ON_HOLD (`HOLDABLE`, migration 0020), and the remaining pieces leave firm demand (`planning_demand_v`, migration 0047) | code of PHASE_02 / 05 | PROPOSED: PHASE_09 does not write any order status until PHASE_02 / 05 accept PARTIAL_FULFILLED for hold, quantity change and demand of the **outstanding** quantity. These changes ship together in 09.6. Until then the order stays RELEASED_TO_PLAN, which can still be held. Lowering a released order also needs a DEC-059 extension: `QTY_CHANGE` is not in `AFTER_RELEASE_KINDS`, so N9-3 (a) and N9-12 depend on it |
+| C9-15 | DOMAIN "complete serial only with **reconciled** delivered qty" against STATE_TRANSITIONS, where DELIVERED is only a quantity fact | DOMAIN FG row; STATE_TRANSITIONS §5.4 | PROPOSED: DELIVERED = quantity complete; CLOSED also needs every shipment of the serial RECONCILED (INV-09-07); put to the employer in DEC-020 |
 | C9-13 | Material warehouse locations exist (`warehouse_location`, PHASE_06) while the data model says `warehouse.bin` | 21_28 DATA_MODEL 26 | PROPOSED: separate `fg_location` (other owner and permission), same reasoning as C-221 |
 
 ## 4. What PHASE_09 needs from other phases (sent to both threads on 2026-12-22, answers pending)
@@ -80,7 +82,8 @@ cost, customer credit (PHASE_10); full reconciliation with Rahkaran sales export
 |---|---|---|
 | PHASE_07 | batch id; one batch = one serial; whole-number quantities in the order line's unit; PHASE_07 owns ALLOCATED → IN_PRODUCTION and FG_RECEIVED; no refusal on PARTIALLY_DELIVERED | receipts, C9-5, C9-7 |
 | PHASE_08 | QC release record (batch, serial, one actual grade, immutable quantity); its state (ACTIVE / ON_HOLD / WITHDRAWN) readable under a row lock; one function "may this release be shipped for this serial" covering grade order and permits; holds that also apply after receipt; re-inspection of returns | INV-09-02, -04, N9-4, N9-5 |
-| PHASE_02 | functions for serial / order delivery states; the check of C9-8 | C9-6, C9-8 |
+| PHASE_02 | functions for serial / order delivery states; the check of C9-8; hold and quantity change on a partly delivered order | C9-6, C9-8, C9-14 |
+| PHASE_05 | firm demand of the outstanding quantity of a partly delivered order | C9-14 |
 
 If either phase answers differently, §5 and the fragment change before 09.2. Nothing in 09.2 with a foreign key to
 those tables is written until their schemas are committed.
@@ -93,18 +96,19 @@ shoe of a pair is not representable and is refused as a unit).
 | Table | Key columns | Constraints |
 |---|---|---|
 | `fg_location` | code, name_fa, kind, status | UNIQUE(code); retire refused while balance > 0 |
-| `fg_receipt` | receipt_no, qc_release FK, serial FK, batch FK, counted_qty, location FK, counted_by/at, erp_document_ref, erp_matched_by/at | UNIQUE(receipt_no); CHECK counted_qty > 0; Σ counted per release ≤ released qty (trigger under release lock) |
+| `fg_receipt` | receipt_no, qc_release FK, serial FK, batch FK, counted_qty, location FK, counted_by/at, erp_document_ref, erp_matched_by/at | UNIQUE(receipt_no); CHECK counted_qty > 0; release ACTIVE and not from a return; quantity limit INV-09-02 (trigger under release lock) |
 | `fg_receipt_discrepancy` | qc_release FK, released_qty, counted_qty, state, resolution, resolved_by/at, reason | one OPEN per release (partial UNIQUE); CHECK resolved_by ≠ counted_by |
-| `fg_stock_ledger` | transaction_id, kind, serial FK, qc_release FK, qty > 0, from/to location FK, shipment_line / receipt / return / count FK, reverses_entry FK, reason, recorded_by | append-only; CHECK kind ↔ from/to; UNIQUE(shipment_line, pick) for DISPATCH and UNIQUE(reverses_entry) |
-| `fg_stock_balance` | serial, qc_release, location, on_hand_qty, picked_qty | PK of the three; CHECK 0 ≤ picked ≤ on_hand; written only by the ledger trigger |
-| `fg_count`, `fg_count_line` | count_no, blind, status; expected and counted | approver ≠ counter |
-| `dispatch_sales_document` | source (MANUAL / RAHKARAN_IMPORT), fiscal_year, document_no (text), customer FK, state, entered_by, matched_by/at | UNIQUE(fiscal_year, document_no); CHECK matched_by ≠ entered_by |
+| `fg_stock_ledger` | transaction_id, kind, serial FK, qc_release FK NULL (NULL only for returned goods waiting in quarantine), qty > 0, from/to location FK, shipment_line / receipt / return / count FK, reverses_entry FK, reason, recorded_by | append-only; CHECK kind ↔ from/to; UNIQUE(shipment_line, pick, dispatch_seq) for DISPATCH, where the shipment raises `dispatch_seq` on each departure, so a reversed departure can be repeated once; UNIQUE(reverses_entry) |
+| `fg_stock_balance` | serial, qc_release or return, location, on_hand_qty, picked_qty | UNIQUE of the three; exactly one of release / return; picked = 0 for a return; CHECK 0 ≤ picked ≤ on_hand; written only by the ledger trigger |
+| `fg_count`, `fg_count_line` | count_no, kind (PERIODIC / OPENING), blind, status; expected and counted; `counted_by` = the signed-in user | approver ≠ any counter |
+| `dispatch_earlier_delivery` | serial FK, delivered_qty, note, state (PROPOSED / APPROVED / REJECTED), proposed_by, decided_by/at | CHECK decided_by ≠ proposed_by; counts only when APPROVED |
+| `dispatch_sales_document` | source (MANUAL / RAHKARAN_IMPORT), fiscal_year, document_no (normalised text), document_no_raw, customer FK, state, entered_by, matched_by/at | UNIQUE(fiscal_year, document_no); CHECK matched_by ≠ entered_by; not cancelled while a live shipment uses it |
 | `dispatch_sales_document_line` | document FK, line_no, serial FK, qty > 0, drawn_qty | UNIQUE(document, line_no); CHECK 0 ≤ drawn_qty ≤ qty |
 | `dispatch_shipment` | shipment_no, customer FK, state, planned_date, dispatched_at/by | UNIQUE(shipment_no) |
 | `dispatch_shipment_line` | shipment FK, line_no, serial FK, order_line FK, document_line FK, qty > 0, received_qty, refused_qty, lost_qty | UNIQUE(shipment, line_no); CHECK received + refused + lost ≤ qty (§6.2); later returns are in `dispatch_return_line` |
 | `dispatch_pick` | shipment_line FK, qc_release FK, location FK, qty > 0 | Σ per line = line qty when PICKED |
 | `dispatch_delivery_proof` | shipment FK (UNIQUE while valid), received_on, document FK NULL, receiver_name_masked | personal data, C9-11 |
-| `dispatch_return`, `…_line` | return_no, shipment_line FK, qty > 0, reason, state, received_by/at, qc_release FK NULL (after re-inspection) | Σ returned ≤ qty that reached the customer or left |
+| `dispatch_return`, `…_line` | return_no, shipment_line FK, origin (REFUSED / AFTER_ACCEPTANCE), qty > 0, counted_qty, reason, state, received_by/at; lines after re-inspection: disposition, qty, new qc_release FK NULL | counted ≤ qty; Σ qty per origin ≤ refused, or ≤ received, of the line; Σ dispositions = counted |
 | `dispatch_serial_closeout` | serial FK, seq, action (CLOSE / REOPEN), quantities at that moment, decided_by, reason | append-only; UNIQUE(serial, seq) |
 
 Provisional migration order: M9-1 schema without foreign keys to PHASE_07/08 is **not** useful (every receipt needs a QC
@@ -113,18 +117,25 @@ release), so 09.2 waits for their tables.
 ## 6. Invariants and quantity rules
 ### 6.1 Invariants (engine and database)
 - **INV-09-01** The ledger is append-only and the balance is its exact sum; `on_hand ≥ 0`, `0 ≤ picked ≤ on_hand`.
-- **INV-09-02** Σ received per QC release ≤ quantity released by QC. More pieces than QC released are refused.
+- **INV-09-02** For every QC release, everything that ever entered stock under it (receipts + opening + count surplus −
+  their reversals and count shortages) ≤ the quantity QC released. More is refused, whatever the source.
 - **INV-09-03** No stock without a receipt (or an approved opening / count) and no dispatch from anything but stock.
 - **INV-09-04** A pick and a dispatch need, at that moment and under lock: QC release ACTIVE; grade allowed by
-  PHASE_08; serial not CANCELLED / CLOSED; order not ON_HOLD / CANCELLED; location not QUARANTINE; the
-  receipt-side ERP match if N9-2 demands it.
+  PHASE_08; serial ALLOCATED, IN_PRODUCTION or PARTIALLY_DELIVERED (ALLOCATED: counted opening stock of a serial that
+  never started production in the system); order RELEASED_TO_PLAN or PARTIAL_FULFILLED; location not QUARANTINE; sales
+  document MATCHED, for the same customer and serial; the receipt-side ERP match unless N9-2 decides otherwise. Any other
+  or unknown value blocks.
 - **INV-09-05** For every serial, 0 ≤ net shipped ≤ ordered quantity of the current order version, under parallel
   dispatches (lock order: order line → document line → QC release → balance).
-- **INV-09-06** One document line is one record; Σ dispatched from it ≤ its quantity; importing or typing it again
+- **INV-09-06** One document line is one record; Σ drawn from it ≤ its quantity, where a line is drawn from the moment it
+  is matched (§6.3); importing or typing it again
   changes nothing if identical and raises a conflict if different. No ERP message posts stock.
 - **INV-09-07** DELIVERED only if delivered = ordered and nothing is in transit or being returned; CLOSED only from
-  DELIVERED (DEC-020). A return after that takes the serial out of DELIVERED.
+  DELIVERED, with every shipment of the serial RECONCILED and no open discrepancy (DEC-020). A return after that takes the serial out of DELIVERED.
 - **INV-09-08** Every posting command = one transaction with idempotency key, audit row and outbox event.
+- **INV-09-10** Goods that came back are kept under their return, not under the old QC release. They leave quarantine only
+  through `closeReturn` with the disposition QC gave, and their new release can never be received again by
+  `postFgReceipt`.
 - **INV-09-09** No price, address, telephone or receiver name in events and logs.
 
 ### 6.2 Quantities of one serial
@@ -137,8 +148,32 @@ acceptance), `lost`. Later returns of accepted goods: `returned`.
 
 Example (Gate): ordered 10. Ship 3 → in transit 3, outstanding 7. Customer receives 3 → delivered 3,
 PARTIALLY_DELIVERED. Ship 7, received 7 → delivered 10, outstanding 0, DELIVERED.
-Refused, returned and lost goods raise the outstanding quantity again: the customer is still owed them unless
-Commercial lowers the order through a change request (N9-3, N9-5).
+By this arithmetic refused, returned and lost goods are owed again. For returned and refused goods this follows from
+"serial open until fully delivered"; for **lost** goods it is a proposal (N9-12).
+
+All lines of one shipment are judged together: Σ per serial against outstanding, Σ per document line against what is
+left of it.
+
+### 6.3 Effect of each event
+| Event | FG stock | Document drawn | In transit | Delivered | Outstanding |
+|---|---|---|---|---|---|
+| match document | — | + | — | — | — |
+| back to draft / cancel before departure | picks freed | − | — | — | — |
+| pick | picked + | — | — | — | — |
+| dispatch | − | — | + | — | − |
+| reverse dispatch (N9-6) | + (picked again) | — | − | — | + |
+| customer received | — | — | − | + | — |
+| refused at delivery | — | — (*) | − | — | + |
+| lost (N9-12) | — | — (*) | − | — | + |
+| return authorised | — | — | — | — | — |
+| returned after acceptance, arrived | + in quarantine | — (*) | — | − counted | + counted |
+| refused goods arrived | + in quarantine | — | — | — | — (already counted as refused) |
+| return closed, QC released | quarantine → storage | — | — | — | — |
+| return closed, rework or scrap | − | — | — | — | — |
+
+(*) Not given back: sending the goods again needs a further sales document. This is the strict choice; the employer is
+asked in N9-5. Fewer pieces arriving than authorised: only the counted ones change anything; the rest stays with the
+customer (after acceptance) or is a recorded missing quantity (refused).
 
 ## 7. State machines (PROPOSED)
 ### 7.1 Shipment
@@ -153,6 +188,7 @@ Commercial lowers the order through a change request (N9-3, N9-5).
 | DISPATCHED | PICKED | `reverseDispatch` | dispatch manager (MFA) | goods never left; no customer receipt; mirror ledger entries (N9-6) |
 | DISPATCHED | CUSTOMER_RECEIVED | `confirmCustomerReceipt` | per DEC-020 / N9-9 | received = shipped on all lines |
 | DISPATCHED | RETURN_PENDING | `confirmCustomerReceipt` with a shortfall | same | the difference must be refused or lost |
+| DISPATCHED → RETURN_PENDING also opens, by the system, one return with origin REFUSED per refused line | | | | |
 | CUSTOMER_RECEIVED | RETURN_PENDING | `authorizeReturn` | Commercial | reason |
 | CUSTOMER_RECEIVED, RETURN_PENDING | RECONCILED | `reconcileShipment` | dispatch manager | every piece accounted for; no open return |
 
@@ -160,14 +196,14 @@ A return authorised after RECONCILED does not re-open the shipment; it is its ow
 
 ### 7.2 Return
 `AUTHORIZED → RECEIVED_IN_QUARANTINE → REINSPECTED → CLOSED`; `AUTHORIZED → CANCELLED`. Received goods go into a
-QUARANTINE location. After QC they get a new QC release (shippable again), or stay blocked for rework or scrap, which
-PHASE_08 decides.
+QUARANTINE location without any QC release, so nothing can move or pick them (INV-09-10). `closeReturn` posts QC's
+result: RELEASED (new release, to storage), REWORK or SCRAP (out of stock). The decision is PHASE_08's.
 
 ### 7.3 Serial (dispatch part of STATE_TRANSITIONS §5.4) and order
 Recomputed inside every dispatch, receipt and return transaction: `IN_PRODUCTION | ALLOCATED → PARTIALLY_DELIVERED`
 (the customer has received something, even if it all came back later) `→ DELIVERED` (INV-09-07) `→ CLOSED` (`closeSerial`, DEC-020). `DELIVERED → PARTIALLY_DELIVERED` after a
 return. `CLOSED → DELIVERED | PARTIALLY_DELIVERED` only by an authorised re-opening. A serial with goods in transit and
-none delivered keeps its earlier state. Order: PARTIAL_FULFILLED when any line has delivered goods, FULFILLED when every
+none delivered keeps its earlier state. Order (only after C9-14 is solved): PARTIAL_FULFILLED when any line has delivered goods, FULFILLED when every
 live line is DELIVERED or CLOSED, CLOSED when every live line is CLOSED.
 
 ### 7.4 Discrepancy and count
@@ -183,7 +219,8 @@ Consumed: PHASE_08 release / hold events, only to refresh lists; the binding che
 `QC_RELEASE_NOT_ACTIVE`, `QC_HOLD_ACTIVE`, `GRADE_NOT_ELIGIBLE`, `RECEIPT_EXCEEDS_RELEASE`, `ERP_DOCUMENT_REQUIRED`,
 `ERP_DOCUMENT_CONFLICT`, `DOCUMENT_QTY_EXCEEDED`, `DOCUMENT_SERIAL_MISMATCH`, `SHIP_EXCEEDS_ORDER`, `STOCK_NOT_AVAILABLE`,
 `ORDER_ON_HOLD`, `SERIAL_NOT_SHIPPABLE`, `LOCATION_IN_QUARANTINE`, `PICK_INCOMPLETE`, `SHIPMENT_HAS_OPEN_RETURN`,
-`RECEIPT_QTY_MISMATCH`, `RETURN_EXCEEDS_DELIVERED`, `SERIAL_NOT_FULLY_DELIVERED`, `QTY_BELOW_SHIPPED`.
+`RECEIPT_QTY_MISMATCH`, `RETURN_EXCEEDS_DELIVERED`, `RETURN_NOT_REINSPECTED`, `SALES_DOCUMENT_NOT_VALID`,
+`SALES_DOCUMENT_IN_USE`, `SHIPMENT_NOT_RECONCILED`, `DISCREPANCY_OPEN`, `SERIAL_NOT_FULLY_DELIVERED`, `QTY_BELOW_SHIPPED`.
 
 ## 9. UI binding (pages 26 and 27)
 | Mockup element | Binding | Status |
@@ -212,6 +249,7 @@ Every list has loading, empty, error, no-permission and stale states; phone show
 | R9-5 | Customer confirmation never arrives and serials stay open for months | M | M | DEC-020 option decides; list of deliveries without confirmation by age |
 | R9-6 | Two dispatches of the same serial at once exceed the order | M | H | INV-09-05 locks, race test |
 | R9-7 | Grade rule duplicated in two modules drifts | M | H | one function in PHASE_08 |
+| R9-9 | A document number typed differently (spaces, Persian digits, leading zero, wrong year) counts as another document | M | M | normalised key, raw text kept, warning on similar numbers of the same customer; the order limit still holds |
 | R9-8 | Parallel branches collide in shared files | H | M | temporary ids, own fragment, merge list §12 |
 
 ## 11. Gate trace

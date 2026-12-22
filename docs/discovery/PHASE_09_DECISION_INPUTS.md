@@ -1,17 +1,18 @@
-# PHASE_09 / 09.1 — Decision inputs (DRAFT): DEC-020 and new proposals N9-1 … N9-11
+# PHASE_09 / 09.1 — Decision inputs (DRAFT): DEC-020 and new proposals N9-1 … N9-12
 
 Status: DRAFT. Nothing here decides anything. Recommendations are «فقط پیشنهاد». Final DEC ids are assigned when the
 numbering is settled with the other phases. Register: `DECISION_REGISTER.csv` DEC-020 (P0, gate Phase-9, PROPOSED,
 owner Commercial + FG warehouse); DEC-019 (P0, gate Phase-8) is asked by PHASE_08, not here.
-Defaults: each recommended option only refuses more or records more, and can be changed later without data loss, except
-where marked "not defaultable".
+Defaults (DEC-068): a recommended option may be applied after two hours only where this file does not say "not
+defaultable". Where a recommendation is looser than another option, the stricter one is built until the employer
+answers; that is the case for the receipt side of N9-2.
 
 ## DEC-020 (P0) — when is a serial closed, and what proves the customer received the goods?
 Facts: STATE_EVENT has CUSTOMER_RECEIVED before RECONCILED; DOMAIN "complete serial only with reconciled delivered
 qty"; page 27 separates closing production from closing the delivery commitment; Gate: open until fully delivered.
 - (a) **Delivered = the customer's receipt is recorded for the full quantity (date and quantity; a signed paper or photo
   attached when there is one). The system then marks the serial DELIVERED by itself. Commercial closes it with one
-  click when there is no open return or discrepancy.** Recommended.
+  click when every shipment of it is reconciled and there is no open return or discrepancy (C9-15).** Recommended.
 - (b) The serial closes by itself when the full quantity has left the factory; no customer confirmation. Fast, but a
   shortage or refusal found later re-opens closed work.
 - (c) As (a), but a signed paper is compulsory for each delivery. Strongest proof; serials stay open when paper is late.
@@ -34,19 +35,23 @@ Facts: no dispatch without ERP documentation (PHASE_09); Rahkaran is read only; 
   quantity. Receipt: the Rahkaran receipt number may be added later; goods without it can still be shipped but are
   listed as "document missing".** Recommended.
 - (b) As (a), but goods without a matched Rahkaran receipt cannot be shipped either (as the page 26 picture suggests).
+Difference to know: (a) is looser than (b), and page 26 shows the Rahkaran match before «قابل ارسال». **The receipt side
+is not defaultable: until the employer answers, (b) applies.** The dispatch side of (a) may be defaulted.
 - (c) Wait for an import of sales documents from Rahkaran. No typing, but dispatch stops until PHASE_12.
 Questions: is one document issued per truck or per order? Do numbers restart each year?
-Blocks: `matchShipmentDocument`, `matchReceiptDocument`, `dispatchShipment`.
+Blocks: `enterSalesDocument`, `matchShipmentDocument`, `matchReceiptDocument`, `dispatchShipment`.
 
 ## N9-3 (P1) — more or fewer pieces than ordered
 - (a) **Never more than ordered. Fewer: the serial stays open until the rest is sent or Commercial lowers the order with
-  an approved change request.** Recommended.
+  an approved change request.** Recommended. Lowering a released order is not possible today (C9-14) and needs a
+  DEC-059 extension; until then the serial simply stays open.
 - (b) A percentage tolerance per customer (needs the employer's numbers).
 Blocks nothing (the strict rule is INV-09-05).
 
 ## N9-4 (P0, depends on DEC-019) — grade at dispatch
-- (a) **Dispatch asks PHASE_08 one question: may this release go to this serial? Until DEC-019 is approved only an exact
-  match of actual and required grade passes; anything else needs a QC deviation permit.** Recommended.
+- (a) **Dispatch asks PHASE_08 one question: may this release go to this serial? Until DEC-019 is approved nothing is
+  picked or dispatched: the DEC-058 answer says the required grade is free text without comparison until then.**
+  Recommended.
 - (b) The warehouse decides case by case. Contradicts "QC grade cannot be overridden".
 Question: many orders have the required quality as free text (DEC-058). What applies when it is empty?
 Until answered: an order without a required grade is refused for dispatch — not defaultable to "anything goes".
@@ -57,7 +62,8 @@ Blocks: `pickShipment`, `dispatchShipment`.
   shipped. The quantity counts as not delivered again, so the serial leaves DELIVERED.** Recommended.
 - (b) Returned goods go straight back into stock. Faster, bypasses QC.
 A closed serial is re-opened only by Commercial's manager with a reason.
-Blocks: `authorizeReturn`, `receiveReturn`.
+Question: does sending the goods again need a new sales document? Until answered: yes (strict).
+Blocks: `authorizeReturn`, `receiveReturn`, `closeReturn`.
 
 ## N9-6 (P1) — correcting a dispatch entered by mistake
 - (a) **Before the customer's receipt, the warehouse manager reverses it with a reason; both entries stay visible.
@@ -71,7 +77,8 @@ Blocks: `reverseDispatch`.
   person.** Recommended.
 - (b) Start with new production only; older goods are shipped outside the system.
 Not defaultable: the real quantities.
-Blocks: `postFgOpening`, `recordEarlierDelivery`.
+Opening stock is a count of kind OPENING, approved by someone who did not count.
+Blocks: approval of an OPENING count, `proposeEarlierDelivery`, `approveEarlierDelivery`.
 
 ## N9-8 (P1) — what may travel together, and swapping between orders
 - (a) **One shipment = one customer, several serials and orders allowed. Goods made for one serial are not given to
@@ -89,11 +96,19 @@ Blocks nothing beyond DEC-020.
 - (a) **Fewer: the counted number is received and a discrepancy is opened for the rest, resolved by the manager. More:
   refused, back to QC.** Recommended.
 - (b) Nothing is received until both agree.
-Blocks: `resolveFgDiscrepancy`.
+Blocks: `postFgReceipt`, `resolveFgDiscrepancy`.
 
 ## N9-11 (P2) — periodic count of finished goods
 - (a) **Same as the material count: blind, approved by another person, difference posted with a reason.** Recommended.
 Blocks: `approveFgCount`.
 
+## N9-12 (P1) — goods lost on the way
+- (a) **Still owed to the customer: the serial stays open and the pieces are produced or sent again, unless the order is
+  lowered.** Recommended.
+- (b) Settled with the customer outside the system; the serial counts as complete with a recorded loss.
+Not defaultable, because it is an agreement with the customer. Until answered a lost quantity cannot be recorded; the
+pieces stay "in transit".
+Blocks: `confirmCustomerReceipt` with a lost quantity.
+
 ## Order of asking
-N9-1, N9-2, DEC-020, N9-7, N9-4 (after DEC-019), then N9-10, N9-5, N9-3, N9-6, N9-8, N9-9, N9-11.
+N9-1, N9-2, DEC-020, N9-7, N9-4 (after DEC-019), then N9-10, N9-5, N9-12, N9-3, N9-6, N9-8, N9-9, N9-11.

@@ -16,14 +16,17 @@ from platform_core.dispatch.rules import (
     DocumentOutcome,
     LineFlow,
     Refusal,
+    ShipAsk,
     ShipmentState,
     classify_document,
+    close_refusals,
     delivery_status,
     dispatch_refusals,
     quantity_refusals,
     serial_quantities,
 )
 from platform_core.engine.errors import RuleNotApproved, StateTransitionNotAllowed
+from platform_core.product_identity.models import SerialStatus
 
 OK = DispatchFacts(
     release_state="ACTIVE",
@@ -32,7 +35,13 @@ OK = DispatchFacts(
     order_status="PARTIAL_FULFILLED",
     location_in_quarantine=False,
     receipt_document_missing=False,
+    sales_document_state="MATCHED",
+    sales_document_fits=True,
 )
+
+
+def ask(qty: int, *, left: int, document: int) -> tuple[Refusal, ...]:
+    return quantity_refusals([ShipAsk("s", "d", qty)], outstanding={"s": left}, document_left={"d": document})
 
 
 # ------------------------------------------------------------------------------- FG-01: 3 of 10, then 7
@@ -45,8 +54,8 @@ def test_gate_three_then_seven_of_ten() -> None:
 
     q = serial_quantities(10, [LineFlow(3, received=3)])
     assert (q.delivered, q.outstanding, delivery_status(q)) == (3, 7, "PARTIALLY_DELIVERED")
-    assert quantity_refusals(7, outstanding=q.outstanding, document_qty=10, document_drawn=3) == ()
-    assert quantity_refusals(8, outstanding=q.outstanding, document_qty=10, document_drawn=3) == (
+    assert ask(7, left=q.outstanding, document=7) == ()
+    assert ask(8, left=q.outstanding, document=7) == (
         Refusal.SHIP_EXCEEDS_ORDER,
         Refusal.DOCUMENT_QTY_EXCEEDED,
     )
@@ -90,18 +99,16 @@ def test_impossible_quantities_are_refused() -> None:
 def test_property_any_sequence_keeps_the_balance(ordered: int, asks: list[int], data: st.DataObject) -> None:
     """Ship whatever the rule lets through; totals always add up and never pass the order."""
     flows: list[LineFlow] = []
-    for ask in asks:
+    for qty in asks:
         before = serial_quantities(ordered, flows)
-        if quantity_refusals(
-            ask, outstanding=before.outstanding, document_qty=ordered * 99, document_drawn=0
-        ):
-            assert ask > before.outstanding
+        if ask(qty, left=before.outstanding, document=ordered * 99):
+            assert qty > before.outstanding
             continue
-        received = data.draw(st.integers(0, ask))
-        refused = data.draw(st.integers(0, ask - received))
-        lost = data.draw(st.integers(0, ask - received - refused))
+        received = data.draw(st.integers(0, qty))
+        refused = data.draw(st.integers(0, qty - received))
+        lost = data.draw(st.integers(0, qty - received - refused))
         returned = data.draw(st.integers(0, received))
-        flows.append(LineFlow(ask, received, refused, lost, returned))
+        flows.append(LineFlow(qty, received, refused, lost, returned))
         q = serial_quantities(ordered, flows)
         assert 0 <= q.net_shipped <= ordered
         assert q.delivered + q.in_transit + q.outstanding == ordered
@@ -113,7 +120,7 @@ def test_property_any_sequence_keeps_the_balance(ordered: int, asks: list[int], 
 
 # ------------------------------------------------------------------------------- FG-02: repeated document
 def test_repeated_document_changes_nothing() -> None:
-    key = DocumentKey("1405", "0042")
+    key = DocumentKey.of("1405", "0042")
     content = DocumentContent.of("customer-a", [(1, "serial-a", 10)])
     known: dict[DocumentKey, DocumentContent] = {}
     assert classify_document(known, key, content) is DocumentOutcome.NEW
@@ -121,17 +128,49 @@ def test_repeated_document_changes_nothing() -> None:
     assert classify_document(known, key, content) is DocumentOutcome.SAME
     changed = DocumentContent.of("customer-a", [(1, "serial-a", 11)])
     assert classify_document(known, key, changed) is DocumentOutcome.CONFLICT
-    # numbers are text: a leading zero is another document; another year is another document
-    assert classify_document(known, DocumentKey("1405", "42"), content) is DocumentOutcome.NEW
-    assert classify_document(known, DocumentKey("1406", "0042"), content) is DocumentOutcome.NEW
+
+
+def test_document_number_is_normalised_and_similar_numbers_are_reported() -> None:
+    key = DocumentKey.of("1405", "0042")
+    for year, number in [("۱۴۰۵", "۰۰۴۲"), ("1405", " 00 42 "), ("1405", "٠٠٤٢\u200f")]:
+        assert DocumentKey.of(year, number) == key
+    for other in (DocumentKey.of("1405", "42"), DocumentKey.of("1406", "0042")):
+        assert other != key and other.resembles(key)
+    assert not DocumentKey.of("1405", "0043").resembles(key)
+    assert not key.resembles(key)
+    for year, number in [("05", "42"), ("1405", "  ")]:
+        with pytest.raises(ValueError, match="four-digit year"):
+            DocumentKey.of(year, number)
 
 
 def test_one_document_serves_partial_shipments_up_to_its_quantity() -> None:
-    assert quantity_refusals(3, outstanding=10, document_qty=10, document_drawn=0) == ()
-    assert quantity_refusals(7, outstanding=7, document_qty=10, document_drawn=3) == ()
-    assert quantity_refusals(1, outstanding=5, document_qty=10, document_drawn=10) == (
+    assert ask(3, left=10, document=10) == ()
+    assert ask(7, left=7, document=7) == ()
+    assert ask(1, left=5, document=0) == (Refusal.DOCUMENT_QTY_EXCEEDED,)
+
+
+def test_lines_of_one_shipment_are_judged_together() -> None:
+    two = [ShipAsk("s", "d", 6), ShipAsk("s", "d", 6)]
+    assert quantity_refusals(two, outstanding={"s": 10}, document_left={"d": 10}) == (
+        Refusal.SHIP_EXCEEDS_ORDER,
         Refusal.DOCUMENT_QTY_EXCEEDED,
     )
+    split = [ShipAsk("s", "d1", 6), ShipAsk("s", "d2", 4)]
+    assert quantity_refusals(split, outstanding={"s": 10}, document_left={"d1": 6, "d2": 4}) == ()
+    assert quantity_refusals(split, outstanding={}, document_left={}) == (
+        Refusal.SHIP_EXCEEDS_ORDER,
+        Refusal.DOCUMENT_QTY_EXCEEDED,
+    )
+    with pytest.raises(ValueError, match="document_left"):
+        quantity_refusals(split, outstanding={"s": 10}, document_left={"d1": -1})
+
+
+def test_refused_goods_are_sent_again_without_counting_twice() -> None:
+    """Refused goods arriving back change nothing more: 3 are owed, not 6 (REV9-05)."""
+    first = LineFlow(10, received=7, refused=3)
+    assert serial_quantities(10, [first]).outstanding == 3
+    q = serial_quantities(10, [first, LineFlow(3, received=3)])
+    assert (q.outstanding, delivery_status(q)) == (0, "DELIVERED")
 
 
 def test_document_lines_are_checked() -> None:
@@ -156,6 +195,12 @@ def test_document_lines_are_checked() -> None:
         ({"order_status": "DRAFT"}, Refusal.SERIAL_NOT_SHIPPABLE),
         ({"location_in_quarantine": True}, Refusal.LOCATION_IN_QUARANTINE),
         ({"receipt_document_missing": True}, Refusal.ERP_DOCUMENT_REQUIRED),
+        ({"release_state": None}, Refusal.RETURN_NOT_REINSPECTED),
+        ({"sales_document_state": None}, Refusal.ERP_DOCUMENT_REQUIRED),
+        ({"sales_document_state": "ENTERED"}, Refusal.SALES_DOCUMENT_NOT_VALID),
+        ({"sales_document_state": "CANCELLED"}, Refusal.SALES_DOCUMENT_NOT_VALID),
+        ({"sales_document_state": "CONFLICT"}, Refusal.SALES_DOCUMENT_NOT_VALID),
+        ({"sales_document_fits": False}, Refusal.SALES_DOCUMENT_NOT_VALID),
     ],
 )
 def test_each_block_is_reported(change: dict[str, object], reason: Refusal) -> None:
@@ -163,23 +208,62 @@ def test_each_block_is_reported(change: dict[str, object], reason: Refusal) -> N
     assert dispatch_refusals(replace(OK, **change)) == (reason,)  # type: ignore[arg-type]
 
 
+def test_only_listed_serial_statuses_ship() -> None:
+    shippable = {
+        status
+        for status in [*SerialStatus.values, "", "UNKNOWN", "ON_HOLD"]
+        if dispatch_refusals(replace(OK, serial_status=status)) == ()
+    }
+    assert shippable == {"ALLOCATED", "IN_PRODUCTION", "PARTIALLY_DELIVERED"}
+
+
 def test_all_blocks_are_listed_once() -> None:
-    worst = DispatchFacts("ON_HOLD", False, "CANCELLED", "CANCELLED", True, True)
+    worst = DispatchFacts("ON_HOLD", False, "CANCELLED", "CANCELLED", True, True, None, False)
     reasons = dispatch_refusals(worst)
     assert len(reasons) == len(set(reasons)) == 5
+
+
+# ------------------------------------------------------------------------------- closing a serial
+def test_close_needs_full_delivery_and_nothing_open() -> None:
+    full = serial_quantities(10, [LineFlow(3, received=3), LineFlow(7, received=7)])
+    part = serial_quantities(10, [LineFlow(3, received=3)])
+    clean = {"open_returns": 0, "open_discrepancies": 0, "unreconciled_shipments": 0}
+    assert close_refusals(full, **clean) == ()
+    assert close_refusals(part, **clean) == (Refusal.SERIAL_NOT_FULLY_DELIVERED,)
+    assert close_refusals(full, **{**clean, "open_discrepancies": 1}) == (Refusal.DISCREPANCY_OPEN,)
+    assert close_refusals(full, **{**clean, "unreconciled_shipments": 1}) == (
+        Refusal.SHIPMENT_NOT_RECONCILED,
+    )
+    assert close_refusals(full, **{**clean, "open_returns": 1}) == (
+        Refusal.SERIAL_NOT_FULLY_DELIVERED,
+        Refusal.SHIPMENT_HAS_OPEN_RETURN,
+    )
 
 
 # ------------------------------------------------------------------------------- shipment machine
 def test_shipment_machine() -> None:
     s = ShipmentState
-    for src, dst in [(s.DRAFT, s.DOCUMENT_MATCHED), (s.DOCUMENT_MATCHED, s.PICKED), (s.PICKED, s.DISPATCHED)]:
-        SHIPMENT_MACHINE.assert_transition(src, dst)
-    for src, dst in [(s.DRAFT, s.DISPATCHED), (s.DISPATCHED, s.CANCELLED), (s.CUSTOMER_RECEIVED, s.PICKED)]:
+    SHIPMENT_MACHINE.assert_transition(s.DRAFT, s.DOCUMENT_MATCHED)
+    for src, dst in [
+        (s.DRAFT, s.DISPATCHED),
+        (s.DISPATCHED, s.CANCELLED),
+        (s.DISPATCHED, s.PICKED),  # reversal waits for N9-6
+        (s.CUSTOMER_RECEIVED, s.PICKED),
+    ]:
         with pytest.raises(StateTransitionNotAllowed):
             SHIPMENT_MACHINE.assert_transition(src, dst)
     assert SHIPMENT_MACHINE.terminal_states == {s.RECONCILED, s.CANCELLED}
 
 
-def test_customer_receipt_waits_for_dec_020() -> None:
-    with pytest.raises(RuleNotApproved):
-        SHIPMENT_MACHINE.assert_transition(ShipmentState.DISPATCHED, ShipmentState.CUSTOMER_RECEIVED)
+def test_open_decisions_gate_the_machine() -> None:
+    """DEC-019 (grade) for pick and dispatch, DEC-020 for the customer's receipt."""
+    s = ShipmentState
+    for src, dst, decision in [
+        (s.DOCUMENT_MATCHED, s.PICKED, "DEC-019"),
+        (s.PICKED, s.DISPATCHED, "DEC-019"),
+        (s.DISPATCHED, s.CUSTOMER_RECEIVED, "DEC-020"),
+        (s.DISPATCHED, s.RETURN_PENDING, "DEC-020"),
+    ]:
+        assert SHIPMENT_MACHINE.rule_gates[(src, dst)] == decision
+        with pytest.raises(RuleNotApproved):
+            SHIPMENT_MACHINE.assert_transition(src, dst)

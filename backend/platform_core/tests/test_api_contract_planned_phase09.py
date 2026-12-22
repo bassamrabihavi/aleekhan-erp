@@ -23,13 +23,12 @@ DISCOVERY = oc.REPO_ROOT / "docs" / "discovery" / "PHASE_09_DISCOVERY.md"
 METHODS = ("get", "post", "patch")
 MFA = {
     "fg.discrepancy.resolve",
-    "fg.opening.post",
     "fg.count.approve",
     "dispatch.shipment.reverse",
     "dispatch.shipment.reconcile",
     "dispatch.serial.close",
     "dispatch.serial.reopen",
-    "dispatch.earlier_delivery.post",
+    "dispatch.earlier_delivery.approve",
 }
 BLOCKED = {
     "pickShipment": {"DEC-019"},
@@ -71,7 +70,7 @@ def test_fragment_merges_into_the_shared_contract() -> None:
 
 
 def test_nothing_is_routed_and_every_path_is_planned() -> None:
-    assert len(ops()) == 51 and len(fragment()["paths"]) == 44
+    assert len(ops()) == 53 and len(fragment()["paths"]) == 46
     for path, item in fragment()["paths"].items():
         assert path.startswith(("/fg/", "/dispatch/"))
         assert (item["x-aleekhan-status"], item["x-aleekhan-step"]) == ("planned", "09.4")
@@ -118,6 +117,23 @@ def test_a_sales_document_never_posts_stock_and_grade_is_never_entered() -> None
         if name.endswith(("Request", "Input")):
             assert not [k for k in schema["properties"] if "grade" in k], name
     assert "qty" not in schemas["ShipmentDispatchRequest"]["properties"]
+
+
+def test_returned_goods_leave_quarantine_only_through_close_return() -> None:
+    """REV9-02 / INV-09-10."""
+    api = by_id()
+    assert "never goods held under a return" in api["moveFgStock"]["description"]
+    assert "not come from a return" in api["postFgReceipt"]["description"]
+    assert api["closeReturn"]["x-aleekhan-pending-proposal"] == ["N9-5"]
+    outcome = fragment()["components"]["schemas"]["ReturnOutcome"]["properties"]
+    assert {"disposition", "new_qc_release_id"} <= set(outcome)
+
+
+def test_no_typed_counter_or_approver() -> None:
+    """Who counted, entered or approved is the signed-in user (REV9-08)."""
+    for name, schema in fragment()["components"]["schemas"].items():
+        if name.endswith("Request"):
+            assert not [k for k in schema["properties"] if k.endswith("_by")], name
 
 
 def test_no_money_or_contact_field_and_quantities_are_whole() -> None:

@@ -27,6 +27,11 @@ x-aleekhan-fragment:
     SHIPMENT_HAS_OPEN_RETURN: STATE_TRANSITION_NOT_ALLOWED
     RECEIPT_QTY_MISMATCH: VALIDATION_FAILED
     RETURN_EXCEEDS_DELIVERED: VALIDATION_FAILED
+    RETURN_NOT_REINSPECTED: STATE_TRANSITION_NOT_ALLOWED
+    SALES_DOCUMENT_NOT_VALID: STATE_TRANSITION_NOT_ALLOWED
+    SALES_DOCUMENT_IN_USE: STATE_TRANSITION_NOT_ALLOWED
+    SHIPMENT_NOT_RECONCILED: STATE_TRANSITION_NOT_ALLOWED
+    DISCREPANCY_OPEN: STATE_TRANSITION_NOT_ALLOWED
     SERIAL_NOT_FULLY_DELIVERED: STATE_TRANSITION_NOT_ALLOWED
     QTY_BELOW_SHIPPED: STATE_TRANSITION_NOT_ALLOWED
   rules:
@@ -289,7 +294,7 @@ paths:
       summary: Post a physical receipt of goods released by QC
       description: Requires permission `fg.receipt.post` (proposal N9-1; no role holds it until decided). A record
         outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-10 is decided; nothing is
-        written. More than QC released is refused (INV-09-02).
+        written. Only an ACTIVE release that does not come from a return; more than QC released is refused (INV-09-02).
       x-aleekhan-permission: fg.receipt.post
       x-aleekhan-pending-proposal:
       - N9-10
@@ -619,8 +624,8 @@ paths:
       operationId: moveFgStock
       summary: Move goods between two locations
       description: Requires permission `fg.stock.move` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404. Picked goods are not moved; goods leave QUARANTINE only with an
-        ACTIVE release.
+        outside the caller's scope answers 404. Picked goods are not moved. Between STORAGE locations, or into QUARANTINE;
+        never out of QUARANTINE while the release is not ACTIVE, and never goods held under a return (INV-09-10).
       x-aleekhan-permission: fg.stock.move
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -631,56 +636,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/FgMoveRequest'
-      responses:
-        '201':
-          description: Success
-          headers:
-            X-Request-ID:
-              $ref: '#/components/headers/X-Request-ID'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/FgPostingResult'
-        '400':
-          $ref: '#/components/responses/ValidationFailed'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/AccessDenied'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/IdempotencyKeyReused'
-        '428':
-          $ref: '#/components/responses/PreconditionRequired'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-  /fg/opening-balances:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '09.4'
-    post:
-      tags:
-      - fg-stock
-      operationId: postFgOpening
-      summary: Post counted opening stock
-      description: Requires permission `fg.opening.post` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-7 is decided; nothing is
-        written.
-      x-aleekhan-permission: fg.opening.post
-      x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N9-7
-      parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/FgOpeningRequest'
       responses:
         '201':
           description: Success
@@ -945,11 +900,13 @@ paths:
       operationId: approveFgCount
       summary: Approve and post the differences
       description: Requires permission `fg.count.approve` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-11 is decided; nothing is
-        written. The approver is not a counter.
+        outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-7, N9-11 is decided; nothing
+        is written. N9-7 for kind OPENING, N9-11 for PERIODIC. The approver is not a counter; a surplus above what
+        QC released is refused (INV-09-02).
       x-aleekhan-permission: fg.count.approve
       x-aleekhan-mfa-step-up: true
       x-aleekhan-pending-proposal:
+      - N9-7
       - N9-11
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1266,7 +1223,8 @@ paths:
       operationId: cancelSalesDocument
       summary: Cancel a wrongly entered document
       description: Requires permission `dispatch.document.enter` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Refused once anything was drawn from it.
+        A record outside the caller's scope answers 404. Refused while a live shipment uses it or anything was dispatched
+        from it (SALES_DOCUMENT_IN_USE).
       x-aleekhan-permission: dispatch.document.enter
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1718,7 +1676,8 @@ paths:
       summary: Record departure; the only command that takes goods out of stock for a customer
       description: Requires permission `dispatch.shipment.dispatch` (proposal N9-1; no role holds it until decided).
         A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-019, N9-2, N9-4
-        is decided; nothing is written. INV-09-04, -05 and -06 are checked again under lock.
+        is decided; nothing is written. INV-09-04 (including a still valid sales document), -05 and -06 are checked
+        again under lock.
       x-aleekhan-permission: dispatch.shipment.dispatch
       x-aleekhan-blocked-by:
       - DEC-019
@@ -1895,11 +1854,13 @@ paths:
       operationId: confirmCustomerReceipt
       summary: Record what the customer received
       description: Requires permission `dispatch.delivery.confirm` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-020 is decided;
-        nothing is written.
+        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-020, N9-12 is decided;
+        nothing is written. N9-12 only for a lost quantity. A refused quantity opens a return with origin REFUSED.
       x-aleekhan-permission: dispatch.delivery.confirm
       x-aleekhan-blocked-by:
       - DEC-020
+      x-aleekhan-pending-proposal:
+      - N9-12
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2187,10 +2148,10 @@ paths:
       tags:
       - dispatch
       operationId: closeReturn
-      summary: Close after re-inspection by QC
+      summary: Post the result of the re-inspection by QC
       description: Requires permission `dispatch.return.receive` (proposal N9-1; no role holds it until decided).
         A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-5 is decided; nothing
-        is written.
+        is written. The only way out of quarantine for returned goods (INV-09-10).
       x-aleekhan-permission: dispatch.return.receive
       x-aleekhan-pending-proposal:
       - N9-5
@@ -2198,6 +2159,12 @@ paths:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnCloseRequest'
       responses:
         '200':
           description: Success
@@ -2339,7 +2306,7 @@ paths:
       summary: Close the delivery commitment of a serial
       description: Requires permission `dispatch.serial.close` (proposal N9-1; no role holds it until decided).
         A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-020 is decided;
-        nothing is written. Only from DELIVERED (INV-09-07).
+        nothing is written. Only from DELIVERED (INV-09-07), all shipments reconciled, no open return or discrepancy.
       x-aleekhan-permission: dispatch.serial.close
       x-aleekhan-mfa-step-up: true
       x-aleekhan-blocked-by:
@@ -2436,6 +2403,45 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /dispatch/earlier-deliveries:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    get:
+      tags:
+      - dispatch
+      operationId: listEarlierDeliveries
+      summary: List deliveries made before the system started
+      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.shipment.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - name: serial_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EarlierDeliveryPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /dispatch/serials/{serial_id}/earlier-deliveries:
     x-aleekhan-status: planned
     x-aleekhan-step: '09.4'
@@ -2449,13 +2455,12 @@ paths:
     post:
       tags:
       - dispatch
-      operationId: recordEarlierDelivery
-      summary: Record deliveries made before the system started
-      description: Requires permission `dispatch.earlier_delivery.post` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-7 is decided; nothing
-        is written.
-      x-aleekhan-permission: dispatch.earlier_delivery.post
-      x-aleekhan-mfa-step-up: true
+      operationId: proposeEarlierDelivery
+      summary: Propose a quantity delivered before the system started
+      description: Requires permission `dispatch.earlier_delivery.propose` (proposal N9-1; no role holds it until
+        decided). A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-7 is decided;
+        nothing is written.
+      x-aleekhan-permission: dispatch.earlier_delivery.propose
       x-aleekhan-pending-proposal:
       - N9-7
       parameters:
@@ -2477,7 +2482,118 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SerialCloseout'
+                $ref: '#/components/schemas/EarlierDelivery'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/earlier-deliveries/{earlier_delivery_id}/approve:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: earlier_delivery_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: approveEarlierDelivery
+      summary: Approve it
+      description: Requires permission `dispatch.earlier_delivery.approve` (proposal N9-1; no role holds it until
+        decided). A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-7 is decided;
+        nothing is written. The approver is not the proposer.
+      x-aleekhan-permission: dispatch.earlier_delivery.approve
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N9-7
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EarlierDelivery'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/earlier-deliveries/{earlier_delivery_id}/reject:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: earlier_delivery_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: rejectEarlierDelivery
+      summary: Reject it
+      description: Requires permission `dispatch.earlier_delivery.approve` (proposal N9-1; no role holds it until
+        decided). A record outside the caller's scope answers 404.
+      x-aleekhan-permission: dispatch.earlier_delivery.approve
+      x-aleekhan-mfa-step-up: true
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EarlierDelivery'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -2571,12 +2687,14 @@ components:
       - return_no
       - shipment_line_id
       - serial_id
+      - origin
       - qty
+      - counted_qty
       - reason
       - state
       - authorized_by
       - received_by
-      - new_qc_release_id
+      - outcomes
       - row_version
       properties:
         return_id:
@@ -2591,10 +2709,20 @@ components:
         serial_id:
           type: string
           format: uuid
+        origin:
+          type: string
+          enum:
+          - REFUSED
+          - AFTER_ACCEPTANCE
         qty:
           type: integer
           minimum: 1
           maximum: 1000000
+        counted_qty:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
         reason:
           type: string
           maxLength: 500
@@ -2608,11 +2736,11 @@ components:
           - string
           - 'null'
           format: uuid
-        new_qc_release_id:
-          type:
-          - string
-          - 'null'
-          format: uuid
+        outcomes:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/ReturnOutcome'
         row_version:
           type: integer
           minimum: 1
@@ -2658,6 +2786,64 @@ components:
           maximum: 1000000
         as_of:
           $ref: '#/components/schemas/UtcTimestamp'
+    EarlierDelivery:
+      type: object
+      description: Counts as delivered only when APPROVED by another person.
+      additionalProperties: false
+      required:
+      - earlier_delivery_id
+      - serial_id
+      - delivered_qty
+      - evidence_note
+      - state
+      - proposed_by
+      - decided_by
+      - row_version
+      properties:
+        earlier_delivery_id:
+          type: string
+          format: uuid
+        serial_id:
+          type: string
+          format: uuid
+        delivered_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        evidence_note:
+          type: string
+          maxLength: 500
+        state:
+          type: string
+          enum:
+          - PROPOSED
+          - APPROVED
+          - REJECTED
+        proposed_by:
+          type: string
+          format: uuid
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        row_version:
+          type: integer
+          minimum: 1
+    EarlierDeliveryPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/EarlierDelivery'
+        page:
+          $ref: '#/components/schemas/PageMeta'
     EarlierDeliveryRequest:
       type: object
       description: Quantity delivered before the system started; needs a second person (N9-7).
@@ -2676,7 +2862,8 @@ components:
           maxLength: 500
     EligibilityResult:
       type: object
-      description: Information only; pick and dispatch check again under lock.
+      description: Information only; pick and dispatch check again under lock. Not eligible while the grade rule
+        (DEC-019) is undecided.
       additionalProperties: false
       required:
       - shipment_id
@@ -2711,6 +2898,7 @@ components:
       additionalProperties: false
       required:
       - count_id
+      - kind
       - count_no
       - state
       - location_id
@@ -2722,6 +2910,11 @@ components:
         count_id:
           type: string
           format: uuid
+        kind:
+          type: string
+          enum:
+          - PERIODIC
+          - OPENING
         count_no:
           type: string
           maxLength: 32
@@ -2751,13 +2944,20 @@ components:
           minimum: 1
     FgCountCreateRequest:
       type: object
+      description: The counter is the signed-in user, never typed.
       additionalProperties: false
       required:
       - location_id
+      - kind
       properties:
         location_id:
           type: string
           format: uuid
+        kind:
+          type: string
+          enum:
+          - PERIODIC
+          - OPENING
     FgCountLine:
       type: object
       additionalProperties: false
@@ -2908,6 +3108,7 @@ components:
       - kind
       - serial_id
       - qc_release_id
+      - return_id
       - qty
       - from_location_id
       - to_location_id
@@ -2929,7 +3130,14 @@ components:
           type: string
           format: uuid
         qc_release_id:
-          type: string
+          type:
+          - string
+          - 'null'
+          format: uuid
+        return_id:
+          type:
+          - string
+          - 'null'
           format: uuid
         qty:
           type: integer
@@ -2988,6 +3196,9 @@ components:
       - DISPATCH
       - DISPATCH_REVERSAL
       - RETURN_IN
+      - RETURN_RELEASED
+      - RETURN_REWORK
+      - RETURN_SCRAP
       - COUNT_IN
       - COUNT_OUT
       - REVERSAL
@@ -3098,34 +3309,6 @@ components:
           minimum: 1
           maximum: 1000000
         reason:
-          type: string
-          minLength: 3
-          maxLength: 500
-    FgOpeningRequest:
-      type: object
-      description: Opening stock from a count; the poster is not the counter (N9-7). A QC release is needed first.
-      additionalProperties: false
-      required:
-      - qc_release_id
-      - location_id
-      - counted_qty
-      - counted_by
-      - evidence_note
-      properties:
-        qc_release_id:
-          type: string
-          format: uuid
-        location_id:
-          type: string
-          format: uuid
-        counted_qty:
-          type: integer
-          minimum: 1
-          maximum: 1000000
-        counted_by:
-          type: string
-          format: uuid
-        evidence_note:
           type: string
           minLength: 3
           maxLength: 500
@@ -3291,17 +3474,24 @@ components:
       - SHIPMENT_HAS_OPEN_RETURN
       - RECEIPT_QTY_MISMATCH
       - RETURN_EXCEEDS_DELIVERED
+      - RETURN_NOT_REINSPECTED
+      - SALES_DOCUMENT_NOT_VALID
+      - SALES_DOCUMENT_IN_USE
+      - SHIPMENT_NOT_RECONCILED
+      - DISCREPANCY_OPEN
       - SERIAL_NOT_FULLY_DELIVERED
       - QTY_BELOW_SHIPPED
       description: Field-level codes in Problem.errors[]; top-level ErrorCode is unchanged.
     FgStockRow:
       type: object
-      description: dispatchable = on hand - picked when INV-09-04 holds, else 0 with the reasons.
+      description: dispatchable = on hand - picked when INV-09-04 holds, else 0 with the reasons; 0 for every row
+        while the grade rule (DEC-019) is undecided. A returned row has a return and no release (INV-09-10).
       additionalProperties: false
       required:
       - serial_id
       - serial_number
       - qc_release_id
+      - return_id
       - actual_grade
       - location_id
       - on_hand_qty
@@ -3317,10 +3507,19 @@ components:
           maxLength: 32
           description: Serial number (text).
         qc_release_id:
-          type: string
+          type:
+          - string
+          - 'null'
+          format: uuid
+        return_id:
+          type:
+          - string
+          - 'null'
           format: uuid
         actual_grade:
-          type: string
+          type:
+          - string
+          - 'null'
           maxLength: 64
         location_id:
           type: string
@@ -3548,9 +3747,52 @@ components:
           type: string
           minLength: 3
           maxLength: 500
+    ReturnCloseRequest:
+      type: object
+      description: The QC result per part; the sum is the counted quantity. RELEASED needs an ACTIVE new release
+        of this return and a STORAGE location; the others need neither.
+      additionalProperties: false
+      required:
+      - outcomes
+      properties:
+        outcomes:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/ReturnOutcome'
+          minItems: 1
+    ReturnOutcome:
+      type: object
+      additionalProperties: false
+      required:
+      - disposition
+      - qty
+      - new_qc_release_id
+      - to_location_id
+      properties:
+        disposition:
+          type: string
+          enum:
+          - RELEASED
+          - REWORK
+          - SCRAP
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        new_qc_release_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        to_location_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
     ReturnReceiveRequest:
       type: object
-      description: The location is a QUARANTINE location.
+      description: The location is a QUARANTINE location. counted_qty is at most the authorised quantity (RETURN_EXCEEDS_DELIVERED).
       additionalProperties: false
       required:
       - counted_qty
@@ -3573,13 +3815,16 @@ components:
       - CANCELLED
     SalesDocument:
       type: object
-      description: Evidence of the Rahkaran sales issue. It never posts stock (FG-02).
+      description: Evidence of the Rahkaran sales issue. It never posts stock (FG-02). The number is normalised
+        (digits, spaces); similar numbers of the same customer are listed as a warning.
       additionalProperties: false
       required:
       - sales_document_id
       - source
       - fiscal_year
       - document_no
+      - document_no_raw
+      - similar_document_ids
       - customer_id
       - state
       - lines
@@ -3601,6 +3846,15 @@ components:
         document_no:
           type: string
           maxLength: 64
+        document_no_raw:
+          type: string
+          maxLength: 64
+        similar_document_ids:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            format: uuid
         customer_id:
           type: string
           format: uuid
