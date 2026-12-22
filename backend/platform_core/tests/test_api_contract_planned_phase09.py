@@ -71,7 +71,7 @@ def test_fragment_merges_into_the_shared_contract() -> None:
 
 
 def test_nothing_is_routed_and_every_path_is_planned() -> None:
-    assert len(ops()) == 54 and len(fragment()["paths"]) == 47
+    assert len(ops()) == 55 and len(fragment()["paths"]) == 48
     for path, item in fragment()["paths"].items():
         assert path.startswith(("/fg/", "/dispatch/"))
         assert (item["x-aleekhan-status"], item["x-aleekhan-step"]) == ("planned", "09.4")

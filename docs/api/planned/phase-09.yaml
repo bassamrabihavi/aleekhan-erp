@@ -29,6 +29,7 @@ x-aleekhan-fragment:
     RETURN_EXCEEDS_DELIVERED: VALIDATION_FAILED
     RETURN_NOT_REINSPECTED: STATE_TRANSITION_NOT_ALLOWED
     SALES_DOCUMENT_NOT_VALID: STATE_TRANSITION_NOT_ALLOWED
+    DISPOSITION_QTY_EXCEEDED: VALIDATION_FAILED
     RECEIPT_ALREADY_REVERSED: STATE_TRANSITION_NOT_ALLOWED
     SALES_DOCUMENT_IN_USE: STATE_TRANSITION_NOT_ALLOWED
     SHIPMENT_NOT_RECONCILED: STATE_TRANSITION_NOT_ALLOWED
@@ -698,6 +699,53 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/FgMoveRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgPostingResult'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/blocked-stock-issues:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    post:
+      tags:
+      - fg-stock
+      operationId: issueBlockedStock
+      summary: Hand goods blocked by QC to rework or scrap
+      description: Requires permission `fg.stock.issue_blocked` (proposal N9-1; no role holds it until decided).
+        A record outside the caller's scope answers 404. Only on a QC disposition and at most its quantity (INV-09-12);
+        never a delivery.
+      x-aleekhan-permission: fg.stock.issue_blocked
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgBlockedIssueRequest'
       responses:
         '201':
           description: Success
@@ -1739,7 +1787,7 @@ paths:
       description: Requires permission `dispatch.shipment.dispatch` (proposal N9-1; no role holds it until decided).
         A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-019, N9-2, N9-4
         is decided; nothing is written. INV-09-04 (including a still valid sales document), -05 and -06 are checked
-        again under lock.
+        again under lock. Deviation permit use is booked in the same transaction (INV-09-11).
       x-aleekhan-permission: dispatch.shipment.dispatch
       x-aleekhan-blocked-by:
       - DEC-019
@@ -2958,6 +3006,25 @@ components:
                 format: uuid
               reason:
                 $ref: '#/components/schemas/FgRefusalReason'
+    FgBlockedIssueRequest:
+      type: object
+      description: Release and kind (REWORK / SCRAP) come from the PHASE_08 disposition, never entered here.
+      additionalProperties: false
+      required:
+      - qc_disposition_id
+      - location_id
+      - qty
+      properties:
+        qc_disposition_id:
+          type: string
+          format: uuid
+        location_id:
+          type: string
+          format: uuid
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
     FgCount:
       type: object
       additionalProperties: false
@@ -3260,6 +3327,8 @@ components:
       - MOVE
       - DISPATCH
       - DISPATCH_REVERSAL
+      - ISSUE_REWORK
+      - ISSUE_SCRAP
       - RETURN_IN
       - RETURN_RELEASED
       - RETURN_REWORK
@@ -3542,6 +3611,7 @@ components:
       - RETURN_EXCEEDS_DELIVERED
       - RETURN_NOT_REINSPECTED
       - SALES_DOCUMENT_NOT_VALID
+      - DISPOSITION_QTY_EXCEEDED
       - RECEIPT_ALREADY_REVERSED
       - SALES_DOCUMENT_IN_USE
       - SHIPMENT_NOT_RECONCILED

@@ -18,10 +18,10 @@ Authority to work ahead: employer, project chat 2026-12-22 16:31 and 16:33 UTC (
 included). PHASE_09.md forbids executing a dependent phase before its Gate; so nothing here is wired, migrated or routed.
 
 ## 2. Changes (all new files)
-- `docs/discovery/PHASE_09_DISCOVERY.md` — scope, 15 conflicts C9-x, needs from other phases, tables, 10 invariants,
+- `docs/discovery/PHASE_09_DISCOVERY.md` — scope, 15 conflicts C9-x, needs from other phases, tables, 12 invariants,
   quantity rules, state machines, UI binding, 9 risks, Gate trace.
 - `docs/discovery/PHASE_09_DECISION_INPUTS.md` — DEC-020 and N9-1 … N9-12; `…_PACKET_DRAFT_FA.md` for the employer.
-- `docs/api/planned/phase-09.yaml` — 54 planned operations on 47 paths, 65 schemas, step 09.4, not routed.
+- `docs/api/planned/phase-09.yaml` — 55 planned operations on 48 paths, 66 schemas, step 09.4, not routed.
 - `backend/platform_core/dispatch/rules.py` — pure rules prepared for 09.3; imported by tests only.
 - Tests `test_api_contract_planned_phase09.py` (9), `test_phase09_rules_pure.py` (33).
 Not touched: status file, lock, shared registers, `openapi-draft.yaml`, permission matrix, CHANGELOG.

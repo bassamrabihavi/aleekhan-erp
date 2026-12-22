@@ -85,7 +85,9 @@ points the same day** (17:02 UTC, branch `claude/project-thread-w4pp16`); it mov
 never above the QC-released quantity. Rework of a customer return is an open item there (proposal: a separate batch
 linked to the original, no new quantity or SWU credit); PHASE_09 only hands the goods to QC.
 Still to agree with PHASE_08: the re-inspection request (return line, serial, quantity, unit) and a mark on the new
-release naming the return it comes from (INV-09-10). The release unit must equal the order line's unit, else refused.
+release naming the return it comes from (INV-09-10). Agreed at 17:10 UTC: PHASE_08 refuses to withdraw or correct a
+release once goods were received under it (a wrong receipt is reversed first) or partly dispatched (the rest goes on
+hold). The release unit must equal the order line's unit, else refused.
 
 | From | Needed | Reason |
 |---|---|---|
@@ -145,6 +147,13 @@ release), so 09.2 waits for their tables.
 - **INV-09-07** DELIVERED only if delivered = ordered and nothing is in transit or being returned; CLOSED only from
   DELIVERED, with every shipment of the serial RECONCILED and no open discrepancy (DEC-020). A return after that takes the serial out of DELIVERED.
 - **INV-09-08** Every posting command = one transaction with idempotency key, audit row and outbox event.
+- **INV-09-11** A dispatch of a grade that needs a deviation permit books the used quantity through PHASE_08's function in
+  the same transaction, per permit, QC release, shipment line and `dispatch_seq`; a reversed dispatch gives it back. If
+  the permit no longer covers the quantity, the dispatch is refused (`GRADE_NOT_ELIGIBLE`). A returned piece needs
+  coverage again.
+- **INV-09-12** Goods blocked by QC leave the store only through `issueBlockedStock`, on a PHASE_08 disposition (REWORK or
+  SCRAP) and never more than it says. They are not a delivery: serial quantities do not change. Reworked goods come back
+  under a new release, and the old release gets no room back (INV-09-02).
 - **INV-09-10** Goods that came back are kept under their return, not under the old QC release. They leave quarantine only
   through `closeReturn` with the disposition QC gave, and their new release can never be received again by
   `postFgReceipt`.
@@ -181,6 +190,7 @@ left of it.
 | returned after acceptance, arrived | + in quarantine | — (*) | — | − counted | + counted |
 | refused goods arrived | + in quarantine | — | — | — | — (already counted as refused) |
 | return closed, QC released | quarantine → storage | — | — | — | — |
+| blocked goods issued to rework or scrap | − | — | — | — | — |
 | return closed, rework or scrap | − | — | — | — | — |
 
 (*) Not given back: sending the goods again needs a further sales document. This is the strict choice; the employer is
@@ -238,7 +248,7 @@ Consumed: PHASE_08 release / hold events, only to refresh lists; the binding che
 `ERP_DOCUMENT_CONFLICT`, `DOCUMENT_QTY_EXCEEDED`, `DOCUMENT_SERIAL_MISMATCH`, `SHIP_EXCEEDS_ORDER`, `STOCK_NOT_AVAILABLE`,
 `ORDER_ON_HOLD`, `SERIAL_NOT_SHIPPABLE`, `LOCATION_IN_QUARANTINE`, `PICK_INCOMPLETE`, `SHIPMENT_HAS_OPEN_RETURN`,
 `RECEIPT_QTY_MISMATCH`, `RETURN_EXCEEDS_DELIVERED`, `RETURN_NOT_REINSPECTED`, `SALES_DOCUMENT_NOT_VALID`,
-`SALES_DOCUMENT_IN_USE`, `RECEIPT_ALREADY_REVERSED`, `SHIPMENT_NOT_RECONCILED`, `DISCREPANCY_OPEN`, `SERIAL_NOT_FULLY_DELIVERED`, `QTY_BELOW_SHIPPED`.
+`SALES_DOCUMENT_IN_USE`, `RECEIPT_ALREADY_REVERSED`, `DISPOSITION_QTY_EXCEEDED`, `SHIPMENT_NOT_RECONCILED`, `DISCREPANCY_OPEN`, `SERIAL_NOT_FULLY_DELIVERED`, `QTY_BELOW_SHIPPED`.
 
 ## 9. UI binding (pages 26 and 27)
 | Mockup element | Binding | Status |

@@ -22,7 +22,8 @@ Blocks: `confirmCustomerReceipt`, `closeSerial`, `reopenSerial`.
 
 ## N9-1 (P0) — who does what
 - (a) **New roles `fg_officer` (receive, count, move, pick, dispatch) and `fg_manager` (resolve discrepancies, approve
-  counts and opening stock, reverse a dispatch, reconcile). Commercial enters the sales document, authorises returns and
+  counts and opening stock, reverse a dispatch or receipt, reconcile). `fg_officer` also hands goods blocked by QC to rework or scrap, only on QC's
+  disposition. Commercial enters the sales document, authorises returns and
   closes serials. QC alone decides grade and hold. Nobody approves his own entry.** Recommended.
 - (b) The material warehouse roles of DEC-094 also run finished goods. Fewer people, but one person then holds both
   ends of the factory's stock.
