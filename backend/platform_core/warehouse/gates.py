@@ -107,7 +107,12 @@ PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType(
             "snapshot's accountant, once; it never serves a graded line; then PHYSICAL_COUNT per "
             "material group (an APPROVED OPENING count naming its materials and no single place, "
             "maker != checker) replaces the group: its unlotted lot is closed out and its stock becomes "
-            "exactly the counted quantity (never unlotted + counted)"
+            "exactly the counted quantity (never unlotted + counted); refused COUNT_STALE when the group's "
+            "stock moved after the count was submitted. Engineering choices PENDING the employer (not part "
+            "of the approval, REV-0642 / REV-0643): the group count also corrects already-received lots and "
+            "zeroes every uncounted (lot, place) of the group; waves by material group only (no place "
+            "wave while unlotted stock exists); the unlotted opening runs once for the whole system (a "
+            "material left out enters only by a physical count)"
         ),
         "DEC-096": (
             "exact match: lot grade = required grade, an ungraded lot never serves a graded line; "

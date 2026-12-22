@@ -608,6 +608,10 @@ class CycleCount(AuditColumns):
     scope_location = _fk("platform_core.WarehouseLocation", null=True)
     scope_material_ids = models.JSONField(default=list, blank=True)
     submitted_at = models.DateTimeField(null=True, blank=True)
+    # REV-0641 (0057): number of ledger entries of the scope materials when a material-group OPENING count
+    # (DEC-095 (c) wave) was submitted; the replacement is refused COUNT_STALE unless it is still the same
+    # (the ledger is append-only, so any later posting of a group material changes it). NULL otherwise.
+    scope_entry_mark = models.BigIntegerField(null=True, blank=True)
     approved_by = _user_fk()
     approved_at = models.DateTimeField(null=True, blank=True)
     decision_reason = models.CharField(max_length=500, blank=True, db_default="")
@@ -622,6 +626,11 @@ class CycleCount(AuditColumns):
             CheckConstraint(
                 condition=json_array("scope_material_ids"),
                 name="ck_warehouse_cycle_count_scope_array",
+            ),
+            CheckConstraint(
+                condition=Q(scope_entry_mark__isnull=True)
+                | (Q(scope_entry_mark__gte=0) & Q(submitted_at__isnull=False)),
+                name="ck_warehouse_cycle_count_scope_entry_mark",
             ),
             CheckConstraint(
                 condition=~Q(

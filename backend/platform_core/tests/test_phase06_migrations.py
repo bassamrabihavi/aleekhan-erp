@@ -1,6 +1,6 @@
-"""PHASE_06 / 06.2 migrations 0051-0054 (+ 06.3 R1 0055, + 06.4 0056 DEC-095 (c)): reverse to 0050 (the
-PHASE_05 head) and forward again on the test database. Reverse leaves no PHASE_06 table, view, function or
-trigger and keeps every
+"""PHASE_06 / 06.2 migrations 0051-0054 (+ 06.3 R1 0055, + 06.4 0056 DEC-095 (c), 0057 REV-0641): reverse
+to 0050 (the PHASE_05 head) and forward again on the test database. Reverse leaves no PHASE_06 table, view,
+function or trigger and keeps every
 PHASE_05 object and the catalogue except the matrix v6.0 rows of 0054 (0053 seeds nothing; the reverse of
 0054 is pinned by test_phase06_matrix.py); forward restores a schema and catalogue identical to
 the one before (columns, constraint / index / FK definitions and names, triggers, function bodies). A reverse
@@ -32,7 +32,7 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 from platform_core.tests.test_phase05_migrations import without_v60
 
 P05_HEAD = (APP, "0050_phase05_integration")
-HEAD = (APP, "1103_phase11_seed_rollback_guard")  # 11.2 (temporary number) on top of 0056
+HEAD = (APP, "1103_phase11_seed_rollback_guard")  # 11.2 (temporary number) on top of 0057
 GUARDS06 = import_module("platform_core.migrations.0052_phase06_db_guards")
 SEED06 = import_module("platform_core.migrations.0053_phase06_rollback_guard")
 GUARDS05 = import_module("platform_core.migrations.0047_phase05_db_guards")
@@ -44,6 +44,7 @@ P06_MIGRATIONS = {
     "0054_dec094_matrix_v60",
     "0055_phase06_snapshot_same_as_of",
     "0056_phase06_unlotted_opening",
+    "0057_phase06_count_entry_mark",
 }
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("phase04_tx")]
@@ -93,13 +94,14 @@ def test_reverse_is_refused_while_a_phase06_row_exists_and_the_database_stays_at
     try:
         with pytest.raises(RuntimeError, match=r"PHASE06_ROLLBACK_REFUSED: .*supply_supplier"):
             _migrate(P05_HEAD)
-        # 0056, 0055 and 0054 (no v6.0 role holder, no UNLOTTED lot) reverse first, then 0053 refuses
+        # 0057, 0056, 0055 and 0054 (no v6.0 role holder, no UNLOTTED lot) reverse first, then 0053 refuses
         assert (
             P06_MIGRATIONS
             - {
                 "0054_dec094_matrix_v60",
                 "0055_phase06_snapshot_same_as_of",
                 "0056_phase06_unlotted_opening",
+                "0057_phase06_count_entry_mark",
             }
             <= _applied()
         )
@@ -174,3 +176,33 @@ def test_0056_reverse_is_refused_while_an_unlotted_lot_exists() -> None:
                 cur.execute("ALTER TABLE warehouse_material_lot ENABLE TRIGGER USER")
         _migrate(_leaf())
     assert _leaf() == HEAD
+
+
+U57_BEFORE = (APP, "0056_phase06_unlotted_opening")
+
+
+def test_0057_reverse_drops_the_count_entry_mark_and_forward_restores_it() -> None:
+    """REV-0641: 0057 only adds ``warehouse_cycle_count.scope_entry_mark`` and its CHECK; reverse drops both
+    (0056 stays applied), forward restores the identical schema."""
+    assert _leaf() == HEAD
+    _drop_synthetic_new_kind_counters()
+    schema_before = _snapshot()
+    try:
+        _migrate(U57_BEFORE)
+        applied = _applied()
+        assert "0057_phase06_count_entry_mark" not in applied and "0056_phase06_unlotted_opening" in applied
+        assert not _rows(
+            "SELECT 1 FROM information_schema.columns "
+            "WHERE table_name = 'warehouse_cycle_count' AND column_name = 'scope_entry_mark'"
+        )
+        assert not _rows(
+            "SELECT 1 FROM pg_constraint WHERE conname = 'ck_warehouse_cycle_count_scope_entry_mark'"
+        )
+    finally:
+        _migrate(_leaf())
+    assert _snapshot() == schema_before
+    ((src,),) = _rows(
+        "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+        "WHERE conname = 'ck_warehouse_cycle_count_scope_entry_mark'"
+    )
+    assert "scope_entry_mark" in src and "submitted_at" in src

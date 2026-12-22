@@ -27,7 +27,7 @@ BEFORE = (APP, "0038_dec073_dxf_run_retry")
 # PHASE_05 data or a v5.0 role holder exists - test_phase05_migrations.py)
 # PHASE_06 0051-0054 (06.2) sit on top too: empty here, they reverse first (refused while PHASE_06 data
 # or a v6.0 role holder exists - test_phase06_migrations.py / test_phase06_matrix.py)
-HEAD = (APP, "1103_phase11_seed_rollback_guard")  # 11.2 (temporary number) on top of 0056
+HEAD = (APP, "1103_phase11_seed_rollback_guard")  # 11.2 (temporary number) on top of 0057
 P04_SEED = (APP, "0041_phase04_seed_catalogue")
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
 SEED = import_module("platform_core.migrations.0041_phase04_seed_catalogue")
