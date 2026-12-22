@@ -515,7 +515,26 @@ Option B of N5-1 (no new roles): `planning_officer` approves runs, transfers and
 only between two planning officers (the engine still refuses self-approval), machines are registered by the production
 manager and supervisors have no system access to the plan; hence A is recommended.
 
-## 14. Matrix v6.0 — PHASE_06 actions (PROPOSED 06.1)
+## 14. Matrix v6.0 — PHASE_06 actions (PROPOSED 06.1; DEC-094 (a) APPROVED 2026-12-22, seeded in 06.2 by 0054)
+**Status: APPROVED v6.0** — DEC-094 (= N6-1) option (a), approved by the employer (card 2026-12-22 06:40 UTC,
+`control/decisions/DECISION_LOG.md`). Seeded by `backend/platform_core/migrations/0054_dec094_matrix_v60.py`
+(reversible; no user assigned, DEC-003), pinned by `backend/platform_core/tests/test_phase06_matrix.py`. Applied
+exactly as the table below, with two points made explicit by the seed:
+- **Withheld cells.** The five permissions whose *every* planned operation is blocked by a decision that is still
+  OPEN (`x-aleekhan-blocked-by`) exist in the catalogue with their flags but are granted to nobody until that decision
+  closes (then a new matrix version grants the cells below): `warehouse.receipt.post` (DEC-015, DEC-017),
+  `warehouse.issue.post` (DEC-015), `warehouse.opening.post` (DEC-015), `qa.material_hold.release` (DEC-015),
+  `supply.requirement.run` (DEC-015, DEC-017). A permission with at least one unblocked operation is granted; its
+  blocked operations answer `RULE_NOT_APPROVED` in the engine whatever the grant (as v5.0 did for its BLOCKED rows).
+- **QA rows are SoD too.** `qa.material_hold.release` and `qa.material_grade.set` are listed "MFA, BA" below; the
+  approved DB CHECK `ck_permission_ba_is_sod_and_mfa` (DEC-032: every business approval is maker ≠ checker with MFA)
+  makes them MFA + BA + SoD (the stricter reading; the engine in 06.3 names the maker of each).
+- Owner: `ck_role_technical_no_business_approval` exception grows from 26 to 31 pairs (snapshot account,
+  import-profile approve, reconciliation sign-off, count approve, requisition approve; the opening-balance cell is
+  withheld). The owner neither posts stock nor releases a QA hold (the open question below keeps the owner column
+  of `qa.material_hold.release` empty).
+
+The original 06.1 status text follows.
 Status: **PROPOSED v6.0 — draft of PHASE_06 / 06.1 for the employer (proposal N6-1 in
 `docs/discovery/PHASE_06_DECISION_INPUTS.md` §7; the orchestrator assigns the DEC id).** Until it is approved no role
 holds any PHASE_06 permission (deny by default, DEC-047): every PHASE_06 page answers 403. Conventions as in §1, §7, §9,

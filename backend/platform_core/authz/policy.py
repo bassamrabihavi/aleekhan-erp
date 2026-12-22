@@ -66,8 +66,9 @@ SENSITIVITY_RANK: Final = {"S0": 0, "S1": 1, "S2": 2, "S3": 3}
 DECIDE_GENERIC: Final = "platform.workflow.approval.decide"
 OWNER_ROLE: Final = "owner_admin"
 # DEC-056 (matrix v1.1 + v1.2 extension 2026-11-10) + DEC-057 (matrix v2.0, 2026-11-12) + DEC-062 (matrix
-# v3.0, 2026-12-07) + DEC-074 (matrix v4.0 APPROVED, 2026-12-17): business-approval permissions the owner
-# holds directly (= the 26 pairs of the DB guard, migrations 0033 / 0042 / 0049). Never his own request. Not
+# v3.0, 2026-12-07) + DEC-074 (matrix v4.0 APPROVED, 2026-12-17) + DEC-084 (v5.0) + DEC-094 (v6.0 APPROVED,
+# 2026-12-22): business-approval permissions the owner holds directly (= the 31 pairs of the DB guard,
+# migrations 0033 / 0042 / 0049 / 0054). Never his own request. Not
 # the owner's: ``engineering.die_code.issue``, ``commercial.cliche_artwork.approve``,
 # ``engineering.package.release`` (DEC-062 "only" answers), ``engineering.time_standard.publish`` (DEC-074).
 OWNER_BA_ACTIONS: Final = frozenset(
@@ -101,6 +102,13 @@ OWNER_BA_ACTIONS: Final = frozenset(
         "resource.calendar.approve",
         "resource.skill.approve",
         "maintenance.machine.approve",
+        # DEC-094 (= N6-1 (a), APPROVED 2026-12-22), matrix v6.0 (0054): five PHASE_06 decisions; never a
+        # stock posting, never the opening balance (withheld: DEC-015), never a QA release or lot grade
+        "warehouse.snapshot.account",
+        "integration.import_profile.approve",
+        "integration.reconciliation.signoff",
+        "warehouse.count.approve",
+        "supply.requisition.approve",
     }
 )
 

@@ -118,6 +118,12 @@ def test_dec056_exception_counts_only_for_the_owner_ba_grants() -> None:
             "resource.calendar.approve",
             "resource.skill.approve",
             "maintenance.machine.approve",
+            # DEC-094 (N6-1 (a) APPROVED, matrix v6.0, 0054): five PHASE_06 decisions
+            "warehouse.snapshot.account",
+            "integration.import_profile.approve",
+            "integration.reconciliation.signoff",
+            "warehouse.count.approve",
+            "supply.requisition.approve",
         }
     )
     for action in P.OWNER_BA_ACTIONS:

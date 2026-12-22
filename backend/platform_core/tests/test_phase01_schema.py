@@ -264,6 +264,13 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
     phase03_roles = {"engineering_officer", "engineering_approver", "supply_officer", "toolroom_keeper"}
     phase04_roles = {"time_study_observer", "production_manager"}
     phase05_roles = {"planning_manager", "maintenance_officer", "line_supervisor"}
+    phase06_roles = {
+        "warehouse_officer",
+        "warehouse_manager",
+        "qa_inspector",
+        "supply_manager",
+        "data_integration_officer",
+    }
     assert (
         set(roles)
         == set(ROLE_COLUMNS.values())
@@ -271,6 +278,7 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         | phase03_roles
         | phase04_roles
         | phase05_roles
+        | phase06_roles
     )
     assert {r.status for r in roles.values()} == {"ACTIVE"}
     # DEC-056 (+ extensions): owner_admin moved v1.1 -> v1.2 -> v1.3; DEC-057 (matrix v2.0, 0022) moved
@@ -286,22 +294,25 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
     # management_viewer, engineering_officer, engineering_approver, product_data_steward, planning_officer and
     # supply_officer to 4.0 (PHASE_04 section 12); matrix v5.0 (0049, DEC-084 = N5-1 (a) PROVISIONAL)
     # added three BUSINESS roles at 5.0 and moved owner_admin, management_viewer, planning_officer,
-    # production_manager and commercial_manager to 5.0 (PHASE_05 section 13)
+    # production_manager and commercial_manager to 5.0 (PHASE_05 section 13); matrix v6.0 (0054, DEC-094 =
+    # N6-1 (a) APPROVED) added five BUSINESS roles at 6.0 and moved owner_admin, management_viewer,
+    # planning_officer, production_manager, commercial_manager and supply_officer to 6.0 (PHASE_06 section 14)
     changed = {c: r.matrix_version for c, r in roles.items() if r.matrix_version != "1.0"}
     assert changed == {
         **{code: "2.0" for code in PHASE02_ROLE_COLUMNS.values()},
         **{code: "3.0" for code in phase03_roles},
         **{code: "4.0" for code in phase04_roles},
         **{code: "5.0" for code in phase05_roles},
+        **{code: "6.0" for code in phase06_roles},
         "engineering_officer": "4.0",
         "engineering_approver": "4.0",
-        "supply_officer": "4.0",
-        "planning_officer": "5.0",
-        "owner_admin": "5.0",
-        "management_viewer": "5.0",
+        "supply_officer": "6.0",
+        "planning_officer": "6.0",
+        "owner_admin": "6.0",
+        "management_viewer": "6.0",
         "product_data_steward": "4.0",
-        "production_manager": "5.0",
-        "commercial_manager": "5.0",
+        "production_manager": "6.0",
+        "commercial_manager": "6.0",
     }
     technical = {c for c, r in roles.items() if r.kind == "TECHNICAL"}
     assert technical == {"owner_admin", "it_ops", "security_auditor"}
@@ -345,6 +356,12 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         ("owner_admin", "resource.calendar.approve"),
         ("owner_admin", "resource.skill.approve"),
         ("owner_admin", "maintenance.machine.approve"),
+        # DEC-094 (N6-1 (a) APPROVED), matrix v6.0 (0054): five PHASE_06 decisions
+        ("owner_admin", "warehouse.snapshot.account"),
+        ("owner_admin", "integration.import_profile.approve"),
+        ("owner_admin", "integration.reconciliation.signoff"),
+        ("owner_admin", "warehouse.count.approve"),
+        ("owner_admin", "supply.requisition.approve"),
     }
 
 

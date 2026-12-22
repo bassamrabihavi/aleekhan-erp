@@ -265,10 +265,12 @@ def test_dec074_matrix_v40_is_seeded_as_approved() -> None:
     assert v40.PERMISSIONS["engineering.time_observation.review"][1:] == (False, False, True)
     roles = {r.code: r for r in Role.objects.filter(code__in=list(v40.ROLES))}
     # 0049 (DEC-084 = N5-1 (a) PROVISIONAL) moved the re-used production_manager on to 5.0
+    # and 0054 (DEC-094 = N6-1 (a) APPROVED) on to 6.0
     v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
+    v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+    later = {c: "5.0" for c in v50.PREVIOUS_VERSIONS} | {c: "6.0" for c in v60.PREVIOUS_VERSIONS}
     assert {c: (r.kind, r.status, r.matrix_version, r.decision_id) for c, r in roles.items()} == {
-        c: ("BUSINESS", "ACTIVE", "5.0" if c in v50.PREVIOUS_VERSIONS else "4.0", "DEC-074")
-        for c in v40.ROLES
+        c: ("BUSINESS", "ACTIVE", later.get(c, "4.0"), "DEC-074") for c in v40.ROLES
     }
     seeded: dict[str, set[str]] = {}
     for role, action in RolePermission.objects.filter(permission_id__in=list(v40.PERMISSIONS)).values_list(

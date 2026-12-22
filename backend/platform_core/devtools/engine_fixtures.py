@@ -198,6 +198,10 @@ def ensure_catalogue() -> None:
     from .phase05_factories import ensure_phase05_catalogue
 
     ensure_phase05_catalogue()
+    # PHASE_06 / 06.2: matrix v6.0 of 0054 (DEC-094 APPROVED) + the 0006 Rahkaran source, same frozen values
+    from .phase06_factories import ensure_phase06_catalogue
+
+    ensure_phase06_catalogue()
 
 
 # 04.7: the data seeds of migrations 0003 / 0006 / 0026 that ``ensure_catalogue`` does not cover; re-run with

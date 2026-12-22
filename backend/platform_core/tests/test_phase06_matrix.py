@@ -1,0 +1,277 @@
+"""PHASE_06 / 06.2: permission matrix v6.0 of migration 0054 (DEC-094 = N6-1 (a), APPROVED 2026-12-22).
+
+Pins, against docs/security/PERMISSION_MATRIX_DRAFT.md section 14 and the planned PHASE_06 operations of
+docs/api/openapi-draft.yaml:
+
+* the 37 permissions are exactly the ``x-aleekhan-permission`` values of the planned PHASE_06
+  operations, with the same MFA flag; every business approval is MFA + maker != checker (DB CHECK,
+  DEC-032);
+* five new BUSINESS roles ACTIVE at 6.0, the six re-used roles moved on to 6.0, **no user assigned**
+  (DEC-003);
+* the DB grants equal the section-14 cells minus ``WITHHELD``: exactly the permissions whose every
+  planned operation is blocked by a decision that is not APPROVED (DEC-015 / DEC-017) are granted to
+  nobody;
+* separation of duty: Supply never posts a physical receipt / move / issue (Gate d); Warehouse never
+  releases a QA hold; nobody holds both receipt posting and QA release; supply_manager approves
+  requisitions but does not create them; the data-integration officer holds no business approval; the
+  owner decides exactly the five PHASE_06 rows of ``authz.policy.OWNER_BA_ACTIONS``;
+* the reverse of 0054 restores matrix v5.0 (no v6.0 row, the re-used roles back on their version, the
+  0049 guard bodies) and is refused while a user holds a v6.0 role.
+
+Synthetic data only.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from importlib import import_module
+from typing import Any
+
+import pytest
+from django.conf import settings
+from django.db import IntegrityError, connection, transaction
+
+from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission
+from platform_core.tests import test_api_contract_planned_phase06 as c06
+from platform_core.tests.conftest import assert_throwaway_test_db
+from platform_core.tests.migration_helpers import (
+    drop_all_added_kind_counters as _drop_synthetic_new_kind_counters,
+)
+from platform_core.tests.test_phase04_migrations import _applied, _catalogue, _leaf, _migrate, _snapshot
+from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx  # pytest fixture
+
+V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
+APP = "platform_core"
+HEAD = (APP, "0054_dec094_matrix_v60")
+BEFORE = (APP, "0053_phase06_rollback_guard")
+OWNER_GUARDS = ("platform_role_permission_guard", "platform_role_kind_guard", "platform_permission_ba_guard")
+
+SUPPLY_ROLES = ("supply_officer", "supply_manager")
+WAREHOUSE_ROLES = ("warehouse_officer", "warehouse_manager")
+STOCK_POSTINGS = (
+    "warehouse.receipt.post",
+    "warehouse.stock.move",
+    "warehouse.issue.post",
+    "warehouse.opening.post",
+)
+OWNER_PHASE06_BA = {
+    "warehouse.snapshot.account",
+    "integration.import_profile.approve",
+    "integration.reconciliation.signoff",
+    "warehouse.count.approve",
+    "supply.requisition.approve",
+}
+
+
+def _planned() -> dict[str, list[dict[str, Any]]]:
+    out: dict[str, list[dict[str, Any]]] = {}
+    for _p, _m, op in c06.phase06_operations():
+        out.setdefault(op["x-aleekhan-permission"], []).append(op)
+    return out
+
+
+def _held(matrix: dict[str, tuple[str, ...]], role: str) -> set[str]:
+    return {a for a, codes in matrix.items() if role in codes}
+
+
+def _db_grants() -> dict[str, set[str]]:
+    grants: dict[str, set[str]] = {}
+    for action, code in RolePermission.objects.filter(permission__decision_id="DEC-094").values_list(
+        "permission_id", "role__code"
+    ):
+        grants.setdefault(action, set()).add(code)
+    return grants
+
+
+@contextmanager
+def refused(rule: str) -> Iterator[None]:
+    with pytest.raises(IntegrityError) as exc, transaction.atomic():
+        yield
+        with connection.cursor() as cur:
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+    assert rule in str(exc.value), str(exc.value)
+
+
+# --------------------------------------------------------------------------- constants vs contract (no DB)
+def test_v60_permissions_are_the_planned_phase06_permissions_with_the_same_mfa_flag() -> None:
+    planned = _planned()
+    assert len(V60.PERMISSIONS) == 37
+    assert set(V60.PERMISSIONS) == set(planned) == set(V60.MATRIX)
+    for action, ops in planned.items():
+        assert {bool(op.get("x-aleekhan-mfa-step-up", False)) for op in ops} == {
+            V60.PERMISSIONS[action][1]
+        }, action
+    mfa = {a for a, (_d, m, _b, _s) in V60.PERMISSIONS.items() if m}
+    assert mfa == c06.MFA_PERMISSIONS and len(mfa) == 8
+    # every approval / sign-off / posting with a business decision: MFA + BA + SoD (DB CHECK, DEC-032)
+    ba = {a for a, (_d, _m, b, _s) in V60.PERMISSIONS.items() if b}
+    assert ba == mfa
+    assert all(v[1:] == (True, True, True) for a, v in V60.PERMISSIONS.items() if a in ba)
+    assert all(v[1:] == (False, False, False) for a, v in V60.PERMISSIONS.items() if a not in ba)
+    assert {a for a in V60.PERMISSIONS if a.endswith((".approve", ".account", ".signoff"))} <= mfa
+
+
+def test_withheld_permissions_are_exactly_those_whose_every_operation_is_blocked_by_an_open_decision() -> (
+    None
+):
+    status = c06._decision_status()
+    blocked_by: dict[str, set[str]] = {}
+    for action, ops in _planned().items():
+        per_op = [
+            {d for d in op.get("x-aleekhan-blocked-by", []) if status.get(d) != "APPROVED"} for op in ops
+        ]
+        if all(per_op):
+            blocked_by[action] = set().union(*per_op)
+    assert blocked_by == {a: set(d) for a, d in V60.WITHHELD.items()}
+    assert set(V60.WITHHELD) == {
+        "warehouse.receipt.post",
+        "warehouse.issue.post",
+        "warehouse.opening.post",
+        "qa.material_hold.release",
+        "supply.requirement.run",
+    }
+    assert V60.GRANTS == {a: c for a, c in V60.MATRIX.items() if a not in V60.WITHHELD}
+
+
+@pytest.mark.parametrize("matrix_name", ["MATRIX", "GRANTS"])
+def test_separation_of_duty_pairs_hold_in_the_section_14_cells_and_the_grants(matrix_name: str) -> None:
+    matrix: dict[str, tuple[str, ...]] = getattr(V60, matrix_name)
+    roles = set().union(*matrix.values())
+    for role in roles:
+        held = _held(matrix, role)
+        assert not {"warehouse.receipt.post", "qa.material_hold.release"} <= held, role
+        assert not {"supply.requisition.manage", "supply.requisition.approve"} <= held, role
+    for role in SUPPLY_ROLES:  # Gate d: Supply never records a physical receipt / stock movement
+        assert not _held(matrix, role) & set(STOCK_POSTINGS), role
+    for role in WAREHOUSE_ROLES:  # STATE_EVENT l.26: Warehouse never releases a QA hold nor grades a lot
+        assert not _held(matrix, role) & {"qa.material_hold.release", "qa.material_grade.set"}, role
+    ba = {a for a, v in V60.PERMISSIONS.items() if v[2]}
+    assert not _held(matrix, "data_integration_officer") & ba  # uploads, never approves
+    assert matrix.get("supply.requisition.approve", ()) in {("owner_admin", "supply_manager")}
+    owner = _held(matrix, "owner_admin")
+    assert not owner & {*STOCK_POSTINGS[:3], "qa.material_hold.release", "qa.material_grade.set"}
+
+
+# ------------------------------------------------------------------------------------ DB (as migrated)
+@pytest.mark.django_db
+def test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants() -> None:
+    seeded = {
+        p.action: (p.description_fa, p.mfa_step_up, p.business_approval, p.maker_checker)
+        for p in Permission.objects.filter(decision_id="DEC-094")
+    }
+    assert seeded == V60.PERMISSIONS
+    assert set(
+        Permission.objects.filter(decision_id="DEC-094").values_list("matrix_version", "module").distinct()
+    ) == {("6.0", m) for m in ("warehouse", "integration", "qa", "supply")}
+    grants = _db_grants()
+    assert grants == {a: set(codes) for a, codes in V60.GRANTS.items()}
+    assert not set(grants) & set(V60.WITHHELD)
+    assert set(
+        RolePermission.objects.filter(permission__decision_id="DEC-094").values_list(
+            "grant_mode", "max_sensitivity"
+        )
+    ) == {("SCOPE", "")}
+    new = {r.code: r for r in Role.objects.filter(code__in=list(V60.ROLES))}
+    assert set(new) == set(V60.ROLES) and len(new) == 5
+    assert {(r.kind, r.status, r.matrix_version, r.decision_id, r.provenance) for r in new.values()} == {
+        ("BUSINESS", "ACTIVE", "6.0", "DEC-094", "MIGRATION_SEED")
+    }
+    assert not RoleAssignment.objects.filter(role__code__in=list(V60.ROLES)).exists()  # DEC-003
+    versions = dict(
+        Role.objects.filter(code__in=list(V60.PREVIOUS_VERSIONS)).values_list("code", "matrix_version")
+    )
+    assert versions == dict.fromkeys(V60.PREVIOUS_VERSIONS, "6.0")
+    # nobody else holds a PHASE_06 permission (employee, it_ops, security_auditor, toolroom_keeper, ...)
+    assert set().union(*grants.values()) == set(V60.ROLES) | set(V60.PREVIOUS_VERSIONS)
+    for role in ("employee", "it_ops", "security_auditor", "toolroom_keeper"):
+        assert not RolePermission.objects.filter(role__code=role, permission__decision_id="DEC-094").exists()
+
+
+@pytest.mark.django_db
+def test_owner_decides_exactly_the_five_phase06_approvals_and_no_other_technical_role_can() -> None:
+    from platform_core.authz import policy as P
+
+    phase06 = {
+        a for a in P.OWNER_BA_ACTIONS if a.split(".")[0] in ("warehouse", "integration", "qa", "supply")
+    }
+    assert phase06 == OWNER_PHASE06_BA
+    assert phase06 == {
+        a for a, codes in V60.GRANTS.items() if "owner_admin" in codes and V60.PERMISSIONS[a][2]
+    }
+    assert len(P.OWNER_BA_ACTIONS) == 31
+    ba_technical = set(
+        RolePermission.objects.filter(role__kind="TECHNICAL", permission__business_approval=True).values_list(
+            "role__code", "permission_id"
+        )
+    )
+    assert ba_technical == {("owner_admin", a) for a in P.OWNER_BA_ACTIONS}
+    for fn in OWNER_GUARDS:
+        ((src,),) = _rows("SELECT prosrc FROM pg_proc WHERE proname = %s", [fn])
+        assert "'supply.requisition.approve'" in src and "'warehouse.opening.post'" not in src, fn
+    tech = Role.objects.create(code="syn_tech_role6", name_fa="نقش فنی ساختگی", kind="TECHNICAL")
+    for action in ("warehouse.count.approve", "qa.material_hold.release"):
+        with refused("ck_role_technical_no_business_approval"):
+            RolePermission.objects.create(role=tech, permission_id=action, grant_mode="SCOPE")
+    # ACTIVE roles are frozen: a withheld cell is granted only by a new matrix version
+    whm = Role.objects.get(code="warehouse_manager")
+    with refused("ck_role_permission_draft_only"):
+        RolePermission.objects.create(role=whm, permission_id="warehouse.receipt.post", grant_mode="SCOPE")
+
+
+def _rows(sql: str, params: list[Any] | None = None) -> list[tuple[Any, ...]]:
+    with connection.cursor() as cur:
+        cur.execute(sql, params or [])
+        return list(cur.fetchall())
+
+
+# ----------------------------------------------------------------------------------- reverse of 0054
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("phase04_tx")
+def test_0054_reverse_restores_matrix_v50_and_forward_restores_v60() -> None:
+    assert _leaf() == HEAD
+    _drop_synthetic_new_kind_counters()
+    schema_before, catalogue_before = _snapshot(), _catalogue()
+    try:
+        _migrate(BEFORE)
+        assert not Permission.objects.filter(action__in=list(V60.PERMISSIONS)).exists()
+        assert not Role.objects.filter(code__in=list(V60.ROLES)).exists()
+        versions = dict(
+            Role.objects.filter(code__in=list(V60.PREVIOUS_VERSIONS)).values_list("code", "matrix_version")
+        )
+        assert versions == V60.PREVIOUS_VERSIONS
+        assert versions["owner_admin"] == V50.MATRIX_VERSION
+        for fn in OWNER_GUARDS:  # the 0049 exception list (26 pairs) is back, byte-identical
+            ((src,),) = _rows("SELECT prosrc FROM pg_proc WHERE proname = %s", [fn])
+            assert "warehouse." not in src and "supply." not in src, fn
+            assert src.strip() in V50.FORWARD_SQL, fn
+        # v5.0 grants untouched
+        held = set(
+            RolePermission.objects.filter(permission_id__in=list(V50.PERMISSIONS)).values_list(
+                "permission_id", "role__code"
+            )
+        )
+        assert held == {(a, r) for a, codes in V50.GRANTS.items() for r in codes}
+    finally:
+        _migrate(_leaf())
+    assert _snapshot() == schema_before
+    assert _catalogue() == catalogue_before
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("phase04_tx")
+def test_0054_reverse_is_refused_while_a_user_holds_a_v60_role() -> None:
+    from platform_core.devtools.phase02_engine import holder
+
+    assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+    _drop_synthetic_new_kind_counters()
+    holder("qa_inspector")
+    try:
+        with pytest.raises(RuntimeError, match=r"PHASE06_MATRIX_ROLLBACK_REFUSED: .*qa_inspector"):
+            _migrate(BEFORE)
+        assert "0054_dec094_matrix_v60" in _applied()
+        assert Role.objects.filter(code__in=list(V60.ROLES)).count() == 5
+    finally:
+        _migrate(_leaf())
+    assert _leaf() == HEAD

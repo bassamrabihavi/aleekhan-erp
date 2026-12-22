@@ -1,0 +1,7 @@
+# mutation: MATRIX warehouse.receipt.post += supply_officer, qa_inspector (expect FAIL)
+platform_core/tests/test_phase06_matrix.py:144: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase06_matrix.py::test_separation_of_duty_pairs_hold_in_the_section_14_cells_and_the_grants[MATRIX]
+1 failed, 1 passed, 6 deselected in 0.43s
+# restored (expect PASS)
+2 passed, 6 deselected in 0.35s

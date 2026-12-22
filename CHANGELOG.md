@@ -1000,3 +1000,28 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
 - Contract 0.16.0-draft: 81 planned PHASE_06 operations on 68 paths (step 06.4), additive only; `CONTRACT_VERSION`
   bumped; new contract test `test_api_contract_planned_phase06.py` (13 tests); version assertions of the PHASE_03 /
   PHASE_04 / PHASE_05 contract tests updated. No migration, no engine code, no data mutated.
+
+### 06.2 Database (commit SHAs added by the orchestrator)
+- Written on machine `cloud-vm` without `ALEEKHAN_PRIVATE_DIR`; every PHASE_06 decision still OPEN: the schema
+  supports the recommended option of each packet; no factory value is seeded; the only seed is matrix v6.0 (0054)
+  after DEC-094 was APPROVED.
+- Added: migrations `0051_phase06_schema` (27 tables: `warehouse_*` 15, `supply_*` 7, `integration_*` 5; all
+  constraints / indexes inside CreateModel), `0052_phase06_db_guards` (22 `phase06_*` functions, ledger -> balance
+  posting with row locks, no negative stock, no double reservation, append-only ledger / receipts / raw cells /
+  snapshot lines, view `supply_order_line_received_v`, `fk_` / `uq_` / `ix_` names), `0053_phase06_rollback_guard`
+  (seeds nothing; reverse refused while PHASE_06 data exists); models `warehouse/`, `supply/material_models.py`,
+  `integration/phase06_models.py`; test factories `devtools/phase06_factories.py`; tests `test_phase06_schema.py`,
+  `test_phase06_db_races.py`, `test_phase06_migrations.py`; ERD §11; `ops/db/grants.sql` / `roles_check.sh` /
+  `backend/scripts/db_roundtrip.sh` PHASE_06 sections.
+- Added (DEC-094 = N6-1 (a) APPROVED 2026-12-22): migration `0054_dec094_matrix_v60` — permission matrix v6.0, 37
+  PHASE_06 permissions (8 with MFA + BA + SoD), five BUSINESS roles `warehouse_officer`, `warehouse_manager`,
+  `qa_inspector`, `supply_manager`, `data_integration_officer` (no user assigned, DEC-003), §14 grants except five
+  WITHHELD permissions whose every operation is blocked by OPEN DEC-015 / DEC-017 (`warehouse.receipt.post`,
+  `warehouse.issue.post`, `warehouse.opening.post`, `qa.material_hold.release`, `supply.requirement.run`); re-used
+  roles to 6.0; owner BA exception 26 -> 31 (`authz.policy.OWNER_BA_ACTIONS`); reverse refused while a v6.0 role is
+  held; test `test_phase06_matrix.py`; `roles_check.sh` v6.0 probes; matrix doc §14 APPROVED v6.0.
+- Changed: migration head 0054 in `engine/events.py`, the event catalogue golden file and the PHASE_03 / 04 / 05 / 06
+  migration tests; `test_schema.py` expects the PHASE_06 tables; role / version / owner-BA expectations of the
+  PHASE_01 – 05 schema, authz and privacy tests follow matrix v6.0; the test catalogue helper re-creates v6.0.
+- Fixed (06.1 review P3): REV-0602 (the PHASE_05 contract test asserts `x-aleekhan-decided-by` on the operations no
+  longer PROVISIONAL), REV-0604 (rationale in `PHASE_06_DISCOVERY.md` §10).

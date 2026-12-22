@@ -68,7 +68,8 @@ echo "platform functions left: $("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_
 # PHASE_03 / 03.2: engineering_*, supply_*, toolroom_* and phase03_* functions too
 # PHASE_04 / 04.2: phase04_* and material_* functions too
 # PHASE_05 / 05.2: phase05_* functions too
-for fam in platform identity commercial phase02 engineering supply toolroom phase03 phase04 material phase05; do
+# PHASE_06 / 06.2: phase06_* functions too
+for fam in platform identity commercial phase02 engineering supply toolroom phase03 phase04 material phase05 phase06; do
   n="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'public' AND p.proname LIKE '${fam}\_%'" | tr -d '\r')"
   echo "${fam}_% functions left: $n"
   if [ "$n" != "0" ]; then echo "FAIL: ${fam}_% functions left after rollback: $n" >&2; exit 1; fi
@@ -103,6 +104,16 @@ rel_guard="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc WHERE proname =
 echo "after rollback to 0041: DEC-074 permissions $p04_perms, v4.0 roles $p04_roles, owner_admin matrix $owner_v4, 0043 release guard $rel_guard"
 if [ "$p04_perms" != "0" ] || [ "$p04_roles" != "0" ] || [ "$owner_v4" != "3.0" ] || [ "$rel_guard" != "0" ]; then
   echo "FAIL: rollback to 0041 left PHASE_04 / 04.3 objects" >&2; exit 1
+fi
+# PHASE_06 / 06.2: rollback to the PHASE_05 head (0050) leaves no PHASE_06 table / view / function
+manage migrate --noinput >/dev/null
+manage migrate platform_core 0050 --noinput
+p06_tables="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND (tablename LIKE 'warehouse\_%' OR tablename IN ('integration_import_profile', 'integration_import_profile_revision', 'integration_source_cell', 'integration_reconciliation', 'integration_reconciliation_finding', 'supply_supplier', 'supply_purchase_requisition', 'supply_order', 'supply_order_line', 'supply_eta_revision', 'supply_requirement_run', 'supply_requirement_row'))" | tr -d '\r\n')"
+p06_funcs="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc WHERE proname LIKE 'phase06\\_%'" | tr -d '\r\n')"
+p06_view="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_views WHERE viewname = 'supply_order_line_received_v'" | tr -d '\r\n')"
+echo "after rollback to 0050: PHASE_06 tables $p06_tables, functions $p06_funcs, view $p06_view"
+if [ "$p06_tables" != "0" ] || [ "$p06_funcs" != "0" ] || [ "$p06_view" != "0" ]; then
+  echo "FAIL: rollback to 0050 left PHASE_06 objects" >&2; exit 1
 fi
 # PHASE_05 / 05.2: rollback to the PHASE_04 head (0045) leaves no PHASE_05 table / view / function / job type /
 # v5.0 permission or role, and owner_admin is back on matrix 4.0

@@ -132,7 +132,11 @@ def test_migrated_grants_equal_the_seed_constants() -> None:
     v30_roles = set(import_module("platform_core.migrations.0033_dec062_matrix_v30").ROLES)
     v40_roles = set(import_module("platform_core.migrations.0042_dec074_matrix_v40").ROLES)
     v50_roles = set(import_module("platform_core.migrations.0049_dec084_matrix_v50").ROLES)
-    assert set(Role.objects.values_list("code", flat=True)) == set(ROLES) | v30_roles | v40_roles | v50_roles
+    v60_roles = set(import_module("platform_core.migrations.0054_dec094_matrix_v60").ROLES)
+    assert (
+        set(Role.objects.values_list("code", flat=True))
+        == set(ROLES) | v30_roles | v40_roles | v50_roles | v60_roles
+    )
     flagged = set(
         Permission.objects.filter(action__regex=SCOPE_ACTION.pattern, mfa_step_up=True)
         .exclude(decision_id="DEC-062")

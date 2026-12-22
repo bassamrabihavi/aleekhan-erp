@@ -421,6 +421,24 @@ requisition approval); 11 operations BLOCKED by DEC-015 / DEC-016 / DEC-017; 19 
 (N6-2 … N6-13); 30 refusal reasons under existing top-level codes (`ErrorCode` unchanged). Pinned by
 `test_api_contract_planned_phase06.py` (13 tests). The two PHASE_05 operations kept planned in 05.4 are unchanged.
 
+**Why `moveStock`, `applyQualityHold`, `releaseReservation` and `cancelSeparation` are not blocked by DEC-015**
+(06.1 review REV-0604, added in 06.2). DEC-015 decides what "free", "reserved", "on hold" and "negative" *mean for
+availability and postings that change the quantity of a lot* (receipt, issue, return, opening, count adjustment, QA
+release, reservation, reconciliation, requirement run). The four operations above change no quantity of any lot and
+create no availability figure:
+- `moveStock` moves an existing quantity of one lot between two locations of the operational ledger (Σ of the lot is
+  unchanged). It still obeys the hard guardrail "no negative stock", which no DEC-015 answer can relax (DEC-015 may
+  only make it stricter, INV-06-01): **no location may go negative on a move, and a move may not take quantity that
+  is reserved at the source location**. 06.2 enforces this in the database (`phase06_ledger_post`, migration 0052:
+  `NEGATIVE_STOCK_REFUSED` / `RESERVED_STOCK_NOT_FREE`, balance rows locked in location order; tested in
+  `test_phase06_schema.py` and `test_phase06_db_races.py`); 06.3 adds the engine refusal and the property test
+  "a move never makes a location negative".
+- `applyQualityHold` only *adds* a restriction (QA may always stop material; a hold never makes stock available).
+  Releasing a hold is QA release and stays blocked (DEC-015 / DEC-099).
+- `releaseReservation` and `cancelSeparation` only *undo* reservations (free what was reserved); they never reserve,
+  issue or create stock, so no meaning of "free" is needed to perform them safely.
+While DEC-094 is open no role holds any of these permissions, so they remain denied by default in any case.
+
 ## 11. Risks (R-95 … R-112; same L / I scale as `RISKS.md`)
 | ID | Risk | L | I | Mitigation | Owner | Linked |
 |---|---|---|---|---|---|---|

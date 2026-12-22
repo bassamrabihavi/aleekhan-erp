@@ -114,6 +114,21 @@ REVOKE UPDATE, DELETE ON planning_forecast_consumption, planning_constraint_viol
 REVOKE UPDATE, DELETE ON planning_input_signal FROM :"app";
 REVOKE DELETE ON planning_repair_need FROM :"app";
 
+-- PHASE_06 / 06.2 (migrations 0051-0053). Defence in depth on top of the 0052 triggers.
+-- no hard delete of any location, lot, balance, quality hold, separation (+ lines), reservation, cycle count
+-- (+ lines), source snapshot, GAP case, supplier, requisition, supply order (+ lines), import profile (+ revisions)
+-- or reconciliation (+ findings): status / validity ends instead
+REVOKE DELETE ON warehouse_location, warehouse_material_lot, warehouse_lot_balance, warehouse_quality_hold,
+    warehouse_separation, warehouse_separation_line, warehouse_reservation, warehouse_cycle_count,
+    warehouse_cycle_count_line, warehouse_source_snapshot, warehouse_gap_case, supply_supplier,
+    supply_purchase_requisition, supply_order, supply_order_line, integration_import_profile,
+    integration_import_profile_revision, integration_reconciliation, integration_reconciliation_finding FROM :"app";
+-- append-only: stock ledger (INV-06-01, corrections are REVERSAL entries), receipts, imported raw cells and
+-- snapshot lines (WH-05), GAP receipt allocations, ETA revisions, requirement runs and rows
+REVOKE UPDATE, DELETE ON warehouse_stock_ledger, warehouse_receipt, integration_source_cell,
+    warehouse_source_snapshot_line, warehouse_gap_receipt_allocation, supply_eta_revision, supply_requirement_run,
+    supply_requirement_row FROM :"app";
+
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";
 REVOKE INSERT, UPDATE, DELETE ON platform_schema_meta FROM :"app";

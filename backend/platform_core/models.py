@@ -454,6 +454,10 @@ from platform_core.engineering import sheet_models as _engineering_sheet_models 
 from platform_core.engineering import time_models as _engineering_time_models  # noqa: E402,F401
 from platform_core.identity import models as _identity_models  # noqa: E402,F401
 from platform_core.integration import models as _integration_models  # noqa: E402,F401
+
+# PHASE_06 / 06.2: import profiles, raw cells, reconciliation (integration), material purchasing follow-up
+# (supply) and the warehouse (locations, lots, ledger, reservations, holds, counts, GAP, Rahkaran snapshot).
+from platform_core.integration import phase06_models as _integration_phase06_models  # noqa: E402,F401
 from platform_core.jobs import models as _jobs_models  # noqa: E402,F401
 from platform_core.maintenance import models as _maintenance_models  # noqa: E402,F401
 from platform_core.material import models as _material_models  # noqa: E402,F401
@@ -467,7 +471,9 @@ from platform_core.planning import integration_models as _planning_integration_m
 from platform_core.planning import models as _planning_models  # noqa: E402,F401
 from platform_core.product_identity import models as _product_identity_models  # noqa: E402,F401
 from platform_core.resources import models as _resources_models  # noqa: E402,F401
+from platform_core.supply import material_models as _supply_material_models  # noqa: E402,F401
 from platform_core.supply import models as _supply_models  # noqa: E402,F401
 from platform_core.toolroom import models as _toolroom_models  # noqa: E402,F401
+from platform_core.warehouse import models as _warehouse_models  # noqa: E402,F401
 from platform_core.workflow import models as _workflow_models  # noqa: E402,F401
 from platform_core.workforce import models as _workforce_models  # noqa: E402,F401

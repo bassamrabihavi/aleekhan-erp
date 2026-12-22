@@ -700,3 +700,82 @@ an allocation insert waits for a retiring transaction and re-reads the committed
 ### 10.2 Not in 05.2
 Engine rules (solver, consumption period match, frozen-window carry-over, transfer donor checks, TOOL / RACK
 resource existence), audit / outbox event types of PHASE_05 (05.3 / 05.6), API (05.4), UI (05.5).
+
+## 11. PHASE_06 tables (migrations 0051-0054, step 06.2)
+
+Status: built in 06.2 (2026-12-22, `cloud-vm`, no `ALEEKHAN_PRIVATE_DIR`) from the 06.1 logical model
+(`docs/discovery/PHASE_06_DISCOVERY.md` section 7, INV-06-01 … INV-06-14; machines `STATE_TRANSITIONS.md` §9).
+Every PHASE_06 business decision except DEC-094 (= N6-1, permission matrix v6.0, APPROVED 2026-12-22 → 0054) is
+**OPEN** (DEC-015 / DEC-016 / DEC-017 / DEC-033, DEC-095 … DEC-106 = N6-2 … N6-13): the schema supports the recommended option of each packet and decides no business rule. Owning modules: `warehouse_*`
+(Warehouse), `supply_*` (material purchasing follow-up; the PHASE_03 `supply_*` tables are unchanged),
+`integration_*` (import profiles, raw source cells, reconciliation; the 0004 batch / staging tables are re-used).
+27 tables + one read view; every FK is PROTECT and leads an index; names follow `fk_` / `uq_` / `ck_` / `ix_` /
+`trg_` (`test_phase06_schema.py`). Quantities `numeric(24,6)`, no float; no new 14-digit column (serial / material / BOM are FKs to the existing
+`varchar(14)` + regex tables), every code / number / reference is text. **No
+price / tax / cost column** (DEC-103 proposal) and **no factory value is seeded** (no location, unit factor, grade,
+supplier, quantity, profile or snapshot). Permissions / roles / grants: matrix v6.0 of 0054 (DEC-094), no user
+assigned (DEC-003), so every PHASE_06 action stays denied until the owner assigns a role.
+
+```
+warehouse_location (tree: SITE > ZONE > BIN; code regex; parent required except SITE) 1-N warehouse_lot_balance
+material (0039) 1-N warehouse_material_lot (lot no UNIQUE per material; QUARANTINE | RELEASED | ON_HOLD | CONSUMED |
+    SCRAPPED; optional receipt) 1-N warehouse_lot_balance (UNIQUE (lot, location); on_hand >= 0, reserved >= 0,
+    reserved <= on_hand; written only by the ledger / reservation triggers)
+warehouse_receipt (append-only; optional supply_order) 1-N warehouse_material_lot
+warehouse_stock_ledger (append-only; OPENING | RECEIPT | ISSUE | RETURN | MOVE | COUNT_ADJUSTMENT_IN / _OUT |
+    REMNANT_SPLIT | REVERSAL; kind_shape CHECK; one REVERSAL per entry - partial UNIQUE) -> lot, from / to location,
+    receipt, reservation (ISSUE), cycle count line (COUNT_*), source snapshot (OPENING)
+warehouse_quality_hold (ACTIVE -> RELEASED | SCRAPPED) N-1 lot
+warehouse_separation (one OPEN per serial - partial UNIQUE; RELEASED technical package + its released BOM revision)
+    1-N warehouse_separation_line (material role, required qty, conversion CHECK) 1-N warehouse_reservation
+    (RESERVED | PARTIALLY_ISSUED | ISSUED | RELEASED | CLOSED; suspended_by_hold) N-1 lot / location
+warehouse_cycle_count (OPEN -> SUBMITTED -> APPROVED | REJECTED) 1-N warehouse_cycle_count_line
+integration_batch (0004, source rahkaran_excel) 1-1 warehouse_source_snapshot (STAGED -> ACCOUNTED | REJECTED |
+    SUPERSEDED; one ACCOUNTED per source) 1-N warehouse_source_snapshot_line (signed evidence, append-only)
+integration_batch 1-N integration_source_cell (raw value + formula per cell ref, append-only, WH-05)
+integration_import_profile 1-N integration_import_profile_revision (DRAFT -> APPROVED | REJECTED -> SUPERSEDED);
+    profile.current_revision -> an APPROVED revision of the same profile
+integration_reconciliation (on an ACCOUNTED snapshot; OPEN -> SIGNED_OFF only without OPEN finding)
+    1-N integration_reconciliation_finding
+warehouse_gap_case (material, qty_open falls only through allocations) 1-N warehouse_gap_receipt_allocation
+    (append-only) N-1 RECEIPT ledger entry (same material, not reversed)
+supply_supplier 1-N supply_order 1-N supply_order_line (no received column) N-1 supply_purchase_requisition
+supply_order / _line 1-N supply_eta_revision (append-only, supersedes the previous one)
+supply_requirement_run 1-N supply_requirement_row (append-only)
+supply_order_line_received_v = Σ not reversed RECEIPT entries of the line's lots (INV-06-08)
+```
+
+### 11.1 Migrations (app `platform_core`)
+| Migration | Content | Reverse |
+|---|---|---|
+| `0051_phase06_schema` | the 27 tables; every CHECK / UNIQUE / partial UNIQUE / index inside the CreateModel `options` (linear backward state rendering); only the circular FK `importprofile.current_revision` is a separate AddField followed by its index / CHECK | tables dropped (the 0053 reverse refuses first while any PHASE_06 row exists) |
+| `0052_phase06_db_guards` | 22 `phase06_*` trigger functions (fixed `search_path`), generic triggers (touch / bump, no-delete on 19 tables, append-only on 8, terminal, immutable columns, lifecycles via `phase03_state_guard`, frozen content via `phase03_frozen_content`, open-only children via `phase05_child_of_open`), the view `supply_order_line_received_v`, `fk_` / `uq_` / `ix_` renaming (0040 helpers) | triggers, view and `phase06_*` functions dropped, names restored |
+| `0053_phase06_rollback_guard` | seeds nothing (no factory data, integration sources unchanged, no job type; the matrix follows in 0054) | **refused** (`PHASE06_ROLLBACK_REFUSED`) while any PHASE_06 row exists |
+| `0054_dec094_matrix_v60` | permission matrix v6.0 (DEC-094 (a) APPROVED): 37 PHASE_06 permissions (MFA + BA + SoD on the eight approvals / postings incl. the two QA decisions, DB CHECK `ck_permission_ba_is_sod_and_mfa`), BUSINESS roles `warehouse_officer` / `warehouse_manager` / `qa_inspector` / `supply_manager` / `data_integration_officer` (no user, DEC-003), §14 grants except the five WITHHELD permissions whose every operation is blocked by DEC-015 / DEC-017 (granted to nobody), re-used roles -> 6.0; owner exception of `ck_role_technical_no_business_approval` widened from 26 to 31 pairs | **refused** (`PHASE06_MATRIX_ROLLBACK_REFUSED`) while a user holds a v6.0 role; otherwise grants / roles / permissions removed, versions and the 0049 guard bodies restored |
+
+### 11.2 Stock guards and lock order
+- `phase06_ledger_post` (AFTER INSERT on the ledger): lot `FOR SHARE`, the balance rows of the touched locations
+  `FOR UPDATE` ordered by `location_id` (two moves in opposite directions cannot deadlock), then
+  `NEGATIVE_STOCK_REFUSED` (on_hand would go below 0 at any location, also the source of a MOVE),
+  `RESERVED_STOCK_NOT_FREE` (an outflow would take reserved quantity), `ISSUE_EXCEEDS_RESERVATION`; REVERSAL mirrors
+  the original entry exactly once; OPENING needs an ACCOUNTED snapshot, COUNT_* an APPROVED count line.
+- `phase06_balance_guard`: `on_hand_qty` / `reserved_qty` change only at trigger depth >= 2 (from the ledger /
+  reservation triggers), a balance row is never deleted; the CHECKs remain the last line.
+- `phase06_reservation_guard`: lot `FOR SHARE` (must be RELEASED, no ACTIVE hold), separation line and balance
+  `FOR UPDATE`; Σ reservations per line <= required (`RESERVATION_EXCEEDS_REQUIREMENT`), open quantity <= free stock
+  (`RESERVATION_EXCEEDS_FREE_STOCK`); `issued_qty` only from ISSUE entries.
+- Under READ COMMITTED the second of two concurrent reservations / issues / moves waits on the balance row and
+  re-checks the committed value; proven by `platform_core/tests/test_phase06_db_races.py` (two real connections,
+  `pg_blocking_pids`).
+
+Rollback (operator): `python manage.py migrate platform_core 0050_phase05_integration` on an environment without
+PHASE_06 data. Proven by `platform_core/tests/test_phase06_migrations.py` and `backend/scripts/db_roundtrip.sh`
+(rollback to 0050, `phase06_%` functions counted as 0 after full rollback). Privileges: `ops/db/grants.sql`
+"PHASE_06 / 06.2" (no DELETE on 19 tables, no UPDATE / DELETE on 8 append-only tables), probed by
+`ops/db/roles_check.sh` (the PHASE_06 `supply_*` tables are excluded from the PHASE_03 probe).
+
+### 11.3 Not in 06.2
+Grants of the five WITHHELD v6.0 permissions (DEC-015 / DEC-017), engine rules (grade / owner / expiry eligibility, FIFO /
+FEFO choice, conversion factors, GAP policy, snapshot cut-off), audit / outbox event types of PHASE_06 (06.3), API
+(06.4), UI (06.5). Lot initial state (RELEASED vs QUARANTINE) waits for DEC-099; ISSUE is corrected by RETURN, not
+by REVERSAL.

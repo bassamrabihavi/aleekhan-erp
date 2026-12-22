@@ -484,3 +484,4 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 
 ## 2026-12-22 06:40 UTC — DEC-094 (N6-1) asked (card); DEC-068 default at 08:40 UTC = option (a)
 - 06:40 UTC: DEC-094 APPROVED (a) by employer card.
+- 2026-12-22 (06.2, engineering choices, PROVISIONAL, confirm at PHASE_06 Gate): matrix v6.0 withholds grants of 5 permissions whose every operation is blocked by DEC-015/DEC-017 (warehouse.receipt.post, warehouse.issue.post, warehouse.opening.post, qa.material_hold.release, supply.requirement.run) until those close (v6.1); QA hold release and grade set carry MFA + business approval + four-eyes (stricter reading, DB constraint ck_permission_ba_is_sod_and_mfa).

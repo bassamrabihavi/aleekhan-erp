@@ -73,6 +73,18 @@ PROVISIONAL = {
     "approveResourceTransfer": {"DEC-091"},
     "approveFastTrackRequest": {"DEC-014"},
 }
+# 06.1 moved these from PROVISIONAL to ``x-aleekhan-decided-by`` (the decisions are APPROVED); REV-0602 (06.1
+# review): pinned here so an accidental drop of a decided-by marker fails (same check as phase03
+# NOW_DECIDED_OPS)
+NOW_DECIDED = {
+    "approveCalendarRevision": {"DEC-013"},
+    "applyScenarioRun": {"DEC-013", "DEC-085"},
+    "applyForecastConsumption": {"DEC-089"},
+    "createWorkforceMember": {"DEC-086"},
+    "proposeMemberSkill": {"DEC-086"},
+    "approveMemberSkill": {"DEC-086"},
+    "recordPlannedAbsence": {"DEC-086"},
+}
 MFA_PERMISSIONS = {
     "planning.program.approve",
     "planning.scenario.approve",
@@ -206,6 +218,7 @@ def test_every_phase05_operation_needs_session_and_a_matrix_v5_permission() -> N
     schemes = set(oc.spec()["components"]["securitySchemes"])
     status = _decision_status()
     seen_provisional: dict[str, set[str]] = {}
+    seen_decided: dict[str, set[str]] = {}
     for path, method, op in phase05_operations():
         op_id = op["operationId"]
         sec = op.get("security", oc.spec()["security"])
@@ -220,10 +233,14 @@ def test_every_phase05_operation_needs_session_and_a_matrix_v5_permission() -> N
         assert "PENDING new decision" not in op["description"], op_id
         for d in op.get("x-aleekhan-decided-by", []):
             assert DEC.match(d) and status.get(d) == "APPROVED", (op_id, d)
+            seen_decided.setdefault(op_id, set()).add(d)
         for d in op.get("x-aleekhan-provisional-by", []):
             assert DEC.match(d) and status.get(d) == "PROVISIONAL", (op_id, d)
             seen_provisional.setdefault(op_id, set()).add(d)
     assert seen_provisional == PROVISIONAL
+    for op_id, decs in NOW_DECIDED.items():  # REV-0602
+        assert decs <= seen_decided.get(op_id, set()), op_id
+    assert not set(NOW_DECIDED) & set(PROVISIONAL) - {"approveCalendarRevision"}
 
 
 def test_closed_fasttrack_approval_answers_rule_not_approved() -> None:
