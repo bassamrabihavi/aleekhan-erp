@@ -37,6 +37,7 @@ from platform_core.engineering.opc_models import OpcRevision
 from platform_core.engineering.time_models import TimePolicy, TimeStandard
 from platform_core.hr.models import (
     Certificate,
+    LabourRateRun,
     PayAccessLog,
     PayChangeDecision,
     PayChangeRequest,
@@ -82,7 +83,7 @@ def _seeds(request: pytest.FixtureRequest) -> None:
 def test_tables_exist_are_listed_everywhere_and_hold_no_row() -> None:
     tables = {r[0] for r in _rows("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")}
     assert {t for t in tables if t.startswith(("costing_", "hr_", "analytics_"))} == set(TABLES)
-    assert len(TABLES) == len(set(TABLES)) == len(MODELS) == 18
+    assert len(TABLES) == len(set(TABLES)) == len(MODELS) == 20
     assert set(ROLLBACK.DATA_TABLES) == set(TABLES)
     for t in TABLES:
         assert _rows(f"SELECT count(*) FROM public.{t}") == [(0,)], t  # noqa: S608 - fixed table names
@@ -159,11 +160,15 @@ def test_money_and_pay_columns_are_known_to_the_redaction_guard_and_pay_is_only_
     assert all(c[3] == 24 and is_sensitive_key(c[1]) for c in money)
     # any other number has another scale and is a quantity, a figure of a metric, a counter or a level
     others = {c[1] for c in cols if c[2] == "numeric" and c[4] != 4}
-    assert others == {"quantity", "input_qty", "value", "contribution"}
+    assert others == {"quantity", "input_qty", "value", "contribution", "minutes", "total_minutes"}
     words = re.compile(
         r"(^|_)(pay|salary|wage|payroll|income|earnings|bonus|compensation|rial|amount|cost)(_|$)"
     )
-    named = {c[1] for c in cols if words.search(c[1])} - {"pay_change_request_id"}  # a reference, no value
+    named = {c[1] for c in cols if words.search(c[1])} - {
+        "pay_change_request_id",
+        "pay_record_id",
+        "pay_as_of",
+    }  # references and a date, no value
     assert all(is_sensitive_key(n) for n in named), named
     pay = {(c[0], c[1], c[2]) for c in cols if "salary" in c[1]}
     assert pay == {
@@ -172,7 +177,11 @@ def test_money_and_pay_columns_are_known_to_the_redaction_guard_and_pay_is_only_
         ("hr_pay_record", "salary_value_encrypted", "bytea"),
         ("hr_pay_record", "salary_value_key_ref", "character varying"),
     }
-    assert not [c for c in cols if c[0].startswith("hr_") and c[2] == "numeric"]
+    # the only plain numbers in hr are the minutes of a labour run, no money
+    assert {c[1] for c in cols if c[0].startswith("hr_") and c[2] == "numeric"} == {
+        "minutes",
+        "total_minutes",
+    }
     # the period view shows no value; the PHASE_05 roster stays without pay columns (P10-C5)
     assert {r[0] for r in _rows(
         "SELECT column_name FROM information_schema.columns WHERE table_name = 'hr_pay_record_period_v'"
@@ -208,6 +217,7 @@ def test_no_row_is_ever_deleted_and_append_only_rows_never_change() -> None:
     est = f.reviewed_estimate()
     rec = f.pay_record(f.approved_pay_request())
     log = PayAccessLog.objects.create(actor=user(), member_id=rec.member_id, purpose="synthetic purpose")
+    run = f.labour_run(records=[rec])
     snap = f.snapshot(f.publish(f.metric_revision()), sources=1)
     f.lineage(snap)
     f.flush_deferred()
@@ -216,6 +226,8 @@ def test_no_row_is_ever_deleted_and_append_only_rows_never_change() -> None:
         "hr_pay_change_decision": rec.source_request_id,
         "hr_pay_record": rec.pk,
         "hr_pay_access_log": log.pk,
+        "hr_labour_rate_run": run.pk,
+        "hr_labour_rate_run_input": run.pk,
         "analytics_metric": snap.metric_revision.metric_id,
         "analytics_metric_snapshot": snap.pk,
         "analytics_metric_lineage": snap.pk,
@@ -225,6 +237,7 @@ def test_no_row_is_ever_deleted_and_append_only_rows_never_change() -> None:
         "costing_estimate_line": "estimate_id",
         "hr_pay_change_decision": "request_id",
         "analytics_metric_lineage": "snapshot_id",
+        "hr_labour_rate_run_input": "run_id",
     }
     for t, pk in rows.items():
         col = key.get(t, "id")
@@ -885,6 +898,99 @@ def test_pay_access_log_names_reader_member_and_purpose() -> None:
     )
 
 
+# ======================================================================================== labour rate runs
+def _records(n: int, start: date = D0) -> list[PayRecord]:
+    return [f.pay_record(f.approved_pay_request(f5.member(), start)) for _ in range(n)]
+
+
+@db
+def test_a_labour_rate_names_a_run_of_its_class_and_other_rates_name_none() -> None:
+    card = f.rate_card("LABOUR")
+    rule = "ck_costing_rate_revision_labour_run"
+    with refused(rule):  # never typed in by hand (INV-10-16)
+        f.rate(card, labour_rate_run=None)
+    other = f.labour_run()
+    with refused(rule):
+        f.rate(card, labour_rate_run=other)
+    own = f.labour_run(card.resource_class)
+    row = f.rate(card, labour_rate_run=own)
+    f.decide(row)
+    for run in (None, other):
+        with refused("immutable_column"):
+            type(row).objects.filter(pk=row.pk).update(labour_rate_run=run)
+    for kind in ("MACHINE", "OVERHEAD"):
+        entered = f.rate_card(kind)
+        with refused("ck_costing_rate_revision_no_run"):
+            f.rate(entered, labour_rate_run=own)
+        f.rate(entered)
+    f.flush_deferred()
+
+
+@db
+def test_a_run_is_of_a_skill_class_and_one_member_is_always_a_small_group() -> None:
+    recs = _records(2)
+    for kind in ("MACHINE_CLASS", "TOOL_KIND"):
+        with refused("ck_hr_labour_rate_run_class_kind"):
+            f.labour_run(f5.resource_class(kind), recs)
+    with refused("ck_hr_labour_rate_run_small_group"):
+        f.labour_run(records=recs[:1], small_group=False)
+    with refused("ck_hr_labour_rate_run_not_future"):
+        f.labour_run(records=recs, pay_as_of=timezone.localdate() + timedelta(days=3))
+    with refused("ck_hr_labour_rate_run_member_count"):
+        f.labour_run(records=[], total_minutes=D(1))
+    with refused("ck_hr_labour_rate_run_minutes_pos"):
+        f.labour_run(records=recs, total_minutes=D(0))
+    with refused("ck_hr_labour_rate_run_input_hash"):
+        f.labour_run(records=recs, input_hash="x")
+    with refused("ck_hr_labour_rate_run_rule_version"):
+        f.labour_run(records=recs, rule_version="")
+    # above one member the size of a small group is open (P10-D8): the database takes both
+    f.labour_run(records=recs, small_group=True)
+    f.labour_run(records=recs, small_group=False)
+    f.flush_deferred()
+
+
+@db
+def test_run_inputs_are_complete_one_per_member_and_closed() -> None:
+    a, b, c = _records(3)
+    rule = "ck_hr_labour_rate_run_complete"
+    with refused(rule):
+        f.labour_run(records=[a, b], inputs=False)
+    with refused(rule):
+        f.labour_run(records=[a], member_count=2)
+    with refused(rule):
+        f.labour_run(records=[a, b], total_minutes=D(3))
+    run = f.labour_run(records=[a, b])
+    f.flush_deferred()
+    with refused("ck_hr_labour_rate_run_input_closed"):
+        f.run_input(run, c, 3)
+    with refused("uq_hr_labour_rate_run_input_seq"):
+        f.run_input(run, c, 2)
+    with refused("uq_hr_labour_rate_run_input_member"):
+        f.run_input(f.labour_run(records=[a, b], inputs=False), a)
+        f.run_input(LabourRateRun.objects.latest("created_at"), a, 2)
+    with refused("ck_hr_labour_rate_run_input_minutes_pos"):
+        f.run_input(f.labour_run(records=[a], inputs=False), a, minutes=D(0))
+
+
+@db
+def test_a_run_input_is_the_members_own_pay_record_in_force_on_the_date() -> None:
+    member = f5.member()
+    old = f.pay_record(f.approved_pay_request(member, D0))
+    new = f.pay_record(f.approved_pay_request(member, D2))
+    (other,) = _records(1)
+    rule = "ck_hr_labour_rate_run_input_in_force"
+    for as_of, good, bad in ((D0, old, new), (D2 - DAY, old, new), (D2, new, old)):
+        with refused(rule):
+            f.labour_run(records=[bad], pay_as_of=as_of)
+        f.labour_run(records=[good], pay_as_of=as_of)
+    with refused(rule):  # no pay yet on that date
+        f.labour_run(records=[old], pay_as_of=D0 - DAY)
+    with refused(rule):
+        f.run_input(f.labour_run(records=[old], inputs=False), other, member_id=member.pk)
+    f.flush_deferred()
+
+
 # ======================================================================================== metrics
 @db
 def test_a_metric_revision_is_decided_by_another_and_only_one_is_published() -> None:
@@ -959,7 +1065,8 @@ def test_lineage_is_complete_closed_and_never_a_pay_table() -> None:
         f.lineage(f.snapshot(rev, sources=2))
     snap = f.snapshot(rev, sources=2)
     pay_tables = [t for t in TABLES if t.startswith("hr_pay")] + ["hr_pay_record_period_v"]
-    assert len(pay_tables) == 5
+    pay_tables += ["hr_labour_rate_run", "hr_labour_rate_run_input"]
+    assert len(pay_tables) == 7
     for source in pay_tables:
         with refused("ck_analytics_metric_lineage_no_pay"):
             f.lineage(snap, source_type=source)
@@ -968,7 +1075,7 @@ def test_lineage_is_complete_closed_and_never_a_pay_table() -> None:
             f.lineage(snap, source_type=source)
     with refused("ck_analytics_metric_lineage_source_table"):  # no alias of a table
         f.lineage(snap, source_type="member_income")
-    for source in ("hr_pay_record", "public.hr_pay_record", "HR_PAY_RECORD"):
+    for source in ("hr_pay_record", "public.hr_pay_record", "HR_PAY_RECORD", "hr_labour_rate_run_input"):
         with refused("ck_analytics_metric_revision_no_pay_source"):
             f.metric_revision(required_sources=["commercial_customer_order", source])
     f.lineage(snap, 1)
@@ -1039,6 +1146,19 @@ def test_two_approvals_of_one_period_at_once_leave_one() -> None:
     one, two = f.rate(card), f.rate(card, D1, 2)
     result = _second_session_waits_for_first(lambda: f.decide(two), lambda: f.decide(one))
     _lost(result, "ex_costing_rate_revision_period")
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("phase10_tx")
+def test_a_run_waits_for_a_pay_record_written_at_the_same_time() -> None:
+    member = f5.member()
+    old = f.pay_record(f.approved_pay_request(member, D0))
+    nxt = f.approved_pay_request(member, D1)
+    skill = f5.resource_class("SKILL")
+    result = _second_session_waits_for_first(
+        lambda: f.labour_run(skill, [old], pay_as_of=D1), lambda: f.pay_record(nxt)
+    )
+    _lost(result, "ck_hr_labour_rate_run_input_in_force")
 
 
 # ======================================================================================== migrations

@@ -64,12 +64,16 @@ Follow-up: who sets targets.
 - (b) Wait and publish everything together.
 
 ## P10-D8 (P0) — hiding the rate of a small skill group
+Asked by card 2026-12-22 20:00 UTC with the group size as options: fewer than 3 people (recommended), fewer than 5, or no
+hiding. DEC-068 default from 22:00 UTC.
 Follows from DEC-021 (c) together with DEC-022 (Finance sees no individual pay).
 - (a) The rate of a small group, and figures that reveal it, are visible only to people who may see pay. The smallest
   group size is given by the employer. **Recommended.**
 - (b) Everybody with cost access sees every rate, with a warning; Finance can then learn some people's pay.
 
 ## P10-D9 (P1) — what counts as pay in the labour rate
+**Answered by employer card 2026-12-22 19:59 UTC: option (a)**, full cost to the employer. The minutes it is divided by
+are still open.
 - (a) The full cost to the employer: base pay, benefits, employer insurance and year-end provisions. **Recommended.**
 - (b) Base pay and benefits only. (c) Base pay only.
 Blocks: the labour rate computation. Follow-up: which minutes it is divided by.

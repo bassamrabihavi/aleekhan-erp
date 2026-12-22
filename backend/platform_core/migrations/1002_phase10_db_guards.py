@@ -7,7 +7,7 @@ message. Reused functions: ``platform_touch_row``, ``platform_reject_mutation``,
 ``phase05_resource_class_kind``.
 
 1. No DELETE of any PHASE_10 row. Append-only: estimate lines, metrics, metric snapshots and lineage, pay
-   records, pay decisions, pay access log.
+   records, pay decisions, pay access log, labour rate runs and their inputs.
 2. Every column of a mutable table is either immutable from the insert (``IMMUTABLE``), written only by the
    statement that enters a named state (``STAMPED``, ``phase10_stamped_columns``) or bookkeeping. So a proposed
    amount is the decided amount, a decision is never rewritten and an issued quote never changes (INV-10-05).
@@ -22,8 +22,12 @@ message. Reused functions: ``platform_touch_row``, ``platform_reject_mutation``,
    through a decision row of the current stage by a person who is neither the requester nor an earlier decider;
    a pay record needs the APPROVED request of the same member, copies its ciphertext and start date, is not
    written before that date and starts after the member's newest record (so periods never overlap).
-7. Metrics: a snapshot belongs to a PUBLISHED revision and uses its dimensions; lineage names an existing table
-   that is no pay table, and is complete at commit and closed afterwards.
+7. Labour rates (DEC-021 (c), INV-10-16): a LABOUR revision names a run of the class of its card, any other kind
+   names none. A run is of a SKILL class and of a past or present date; each input is the pay record of its member
+   in force on ``pay_as_of``; at commit there are ``member_count`` inputs and their minutes add up to the total.
+   No formula and no small-group size is fixed here (P10-D8, P10-D9 open).
+8. Metrics: a snapshot belongs to a PUBLISHED revision and uses its dimensions; lineage names an existing table
+   that is no pay or labour-rate-run table, and is complete at commit and closed afterwards.
 
 Frozen data: this file must not import application code (only the frozen helpers of migration 0040).
 """
@@ -50,6 +54,8 @@ PHASE10_TABLES = (
     "hr_pay_change_decision",
     "hr_pay_record",
     "hr_pay_access_log",
+    "hr_labour_rate_run",
+    "hr_labour_rate_run_input",
     "analytics_metric",
     "analytics_metric_revision",
     "analytics_metric_snapshot",
@@ -60,6 +66,8 @@ APPEND_ONLY = (
     "hr_pay_change_decision",
     "hr_pay_record",
     "hr_pay_access_log",
+    "hr_labour_rate_run",
+    "hr_labour_rate_run_input",
     "analytics_metric",
     "analytics_metric_snapshot",
     "analytics_metric_lineage",
@@ -85,7 +93,7 @@ IMMUTABLE = {
         "overhead_driver",
         "created_by_id",
     ),
-    "costing_rate_revision": (*_PERIOD, "card_id"),
+    "costing_rate_revision": (*_PERIOD, "card_id", "labour_rate_run_id"),
     "costing_material_price_revision": (
         *_PERIOD,
         "material_id",
@@ -338,6 +346,29 @@ CREATE TRIGGER trg_costing_rate_card_labour_class BEFORE INSERT ON public.costin
     FOR EACH ROW WHEN (NEW.kind = 'LABOUR') EXECUTE FUNCTION phase05_resource_class_kind('SKILL');
 CREATE TRIGGER trg_costing_rate_card_machine_class BEFORE INSERT ON public.costing_rate_card
     FOR EACH ROW WHEN (NEW.kind = 'MACHINE') EXECUTE FUNCTION phase05_resource_class_kind('MACHINE_CLASS');
+
+-- INV-10-16: a labour rate is never typed in by hand
+CREATE FUNCTION phase10_rate_run_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    c record;
+BEGIN
+    SELECT kind, resource_class_id INTO c FROM public.costing_rate_card WHERE id = NEW.card_id;
+    IF c.kind = 'LABOUR' AND NOT EXISTS (
+        SELECT 1 FROM public.hr_labour_rate_run
+         WHERE id = NEW.labour_rate_run_id AND resource_class_id = c.resource_class_id) THEN
+        RAISE EXCEPTION 'ck_costing_rate_revision_labour_run: a LABOUR rate names a labour rate run of the class of its card'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF c.kind <> 'LABOUR' AND NEW.labour_rate_run_id IS NOT NULL THEN
+        RAISE EXCEPTION 'ck_costing_rate_revision_no_run: a % rate names no labour rate run', c.kind
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_costing_rate_revision_run BEFORE INSERT ON public.costing_rate_revision
+    FOR EACH ROW EXECUTE FUNCTION phase10_rate_run_guard();
 
 -- deferred: the superseding revision starts on the day the superseded one ends
 CREATE FUNCTION phase10_period_successor() RETURNS trigger
@@ -655,6 +686,65 @@ SELECT id AS pay_record_id, member_id, effective_from,
        lead(effective_from) OVER (PARTITION BY member_id ORDER BY effective_from) AS effective_to
   FROM public.hr_pay_record;
 
+-- ------------------------------------------------------------------------------------------ labour rate runs (S4)
+CREATE TRIGGER trg_hr_labour_rate_run_class BEFORE INSERT ON public.hr_labour_rate_run
+    FOR EACH ROW EXECUTE FUNCTION phase05_resource_class_kind('SKILL');
+
+CREATE FUNCTION phase10_labour_run_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF NEW.pay_as_of > (statement_timestamp() AT TIME ZONE 'Asia/Tehran')::date THEN
+        RAISE EXCEPTION 'ck_hr_labour_rate_run_not_future: a run uses real pay, not pay of a future date'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_hr_labour_rate_run_guard BEFORE INSERT ON public.hr_labour_rate_run
+    FOR EACH ROW EXECUTE FUNCTION phase10_labour_run_guard();
+
+-- the member row is share-locked: a pay record written at the same time waits or is seen
+CREATE FUNCTION phase10_labour_run_input_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    r record;
+BEGIN
+    SELECT pay_as_of, member_count INTO r FROM public.hr_labour_rate_run WHERE id = NEW.run_id;
+    IF NEW.seq > r.member_count THEN
+        RAISE EXCEPTION 'ck_hr_labour_rate_run_input_closed: the run declared fewer members'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    PERFORM 1 FROM public.workforce_member WHERE id = NEW.member_id FOR SHARE;
+    IF NEW.pay_record_id IS DISTINCT FROM (
+        SELECT id FROM public.hr_pay_record
+         WHERE member_id = NEW.member_id AND effective_from <= r.pay_as_of
+         ORDER BY effective_from DESC LIMIT 1) THEN
+        RAISE EXCEPTION 'ck_hr_labour_rate_run_input_in_force: the input is the pay record of the member in force on the date of the run'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_hr_labour_rate_run_input_guard BEFORE INSERT ON public.hr_labour_rate_run_input
+    FOR EACH ROW EXECUTE FUNCTION phase10_labour_run_input_guard();
+
+CREATE FUNCTION phase10_labour_run_complete() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    n bigint;
+    total numeric;
+BEGIN
+    SELECT count(*), sum(minutes) INTO n, total FROM public.hr_labour_rate_run_input WHERE run_id = NEW.id;
+    IF n <> NEW.member_count OR total IS DISTINCT FROM NEW.total_minutes THEN
+        RAISE EXCEPTION 'ck_hr_labour_rate_run_complete: member_count and total_minutes are the count and the sum of the inputs'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$fn$;
+CREATE CONSTRAINT TRIGGER trg_hr_labour_rate_run_complete AFTER INSERT ON public.hr_labour_rate_run
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION phase10_labour_run_complete();
+
 -- ------------------------------------------------------------------------------------------ metrics
 CREATE FUNCTION phase10_metric_revision_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
@@ -667,7 +757,7 @@ BEGIN
         RAISE EXCEPTION 'ck_analytics_metric_revision_names: sources and dimensions are lists of names'
             USING ERRCODE = 'check_violation';
     END IF;
-    IF EXISTS (SELECT 1 FROM jsonb_array_elements_text(NEW.required_sources) x WHERE lower(x) LIKE '%hr\_pay%') THEN
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements_text(NEW.required_sources) x WHERE lower(x) ~ 'hr_(pay|labour_rate)') THEN
         RAISE EXCEPTION 'ck_analytics_metric_revision_no_pay_source: no pay table is a source of a metric (INV-10-07)'
             USING ERRCODE = 'check_violation';
     END IF;
@@ -702,7 +792,7 @@ CREATE TRIGGER trg_analytics_metric_snapshot_guard BEFORE INSERT ON public.analy
 CREATE FUNCTION phase10_metric_lineage_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 BEGIN
-    IF NEW.source_type LIKE 'hr\_pay%' THEN
+    IF NEW.source_type ~ '^hr_(pay|labour_rate)' THEN
         RAISE EXCEPTION 'ck_analytics_metric_lineage_no_pay: no pay table is a source of a metric (INV-10-07)'
             USING ERRCODE = 'check_violation';
     END IF;
@@ -743,6 +833,13 @@ DROP TRIGGER IF EXISTS trg_analytics_metric_snapshot_guard ON public.analytics_m
 DROP FUNCTION IF EXISTS phase10_metric_snapshot_guard();
 DROP TRIGGER IF EXISTS trg_analytics_metric_revision_guard ON public.analytics_metric_revision;
 DROP FUNCTION IF EXISTS phase10_metric_revision_guard();
+DROP TRIGGER IF EXISTS trg_hr_labour_rate_run_complete ON public.hr_labour_rate_run;
+DROP FUNCTION IF EXISTS phase10_labour_run_complete();
+DROP TRIGGER IF EXISTS trg_hr_labour_rate_run_input_guard ON public.hr_labour_rate_run_input;
+DROP FUNCTION IF EXISTS phase10_labour_run_input_guard();
+DROP TRIGGER IF EXISTS trg_hr_labour_rate_run_guard ON public.hr_labour_rate_run;
+DROP FUNCTION IF EXISTS phase10_labour_run_guard();
+DROP TRIGGER IF EXISTS trg_hr_labour_rate_run_class ON public.hr_labour_rate_run;
 DROP VIEW IF EXISTS public.hr_pay_record_period_v;
 DROP TRIGGER IF EXISTS trg_hr_pay_access_log_guard ON public.hr_pay_access_log;
 DROP FUNCTION IF EXISTS phase10_pay_access_guard();
@@ -767,6 +864,8 @@ DROP FUNCTION IF EXISTS phase10_estimate_guard();
 DROP TRIGGER IF EXISTS trg_costing_material_price_revision_successor ON public.costing_material_price_revision;
 DROP TRIGGER IF EXISTS trg_costing_rate_revision_successor ON public.costing_rate_revision;
 DROP FUNCTION IF EXISTS phase10_period_successor();
+DROP TRIGGER IF EXISTS trg_costing_rate_revision_run ON public.costing_rate_revision;
+DROP FUNCTION IF EXISTS phase10_rate_run_guard();
 DROP TRIGGER IF EXISTS trg_costing_rate_card_machine_class ON public.costing_rate_card;
 DROP TRIGGER IF EXISTS trg_costing_rate_card_labour_class ON public.costing_rate_card;
 DROP FUNCTION IF EXISTS phase10_stamped_columns();

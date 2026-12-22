@@ -1,8 +1,11 @@
 """Costing tables (PHASE_10 / 10.2): rate cards and revisions, material prices, estimates and quotes.
 
-Design: docs/discovery/PHASE_10_DISCOVERY.md sections 5 to 7, docs/db/PHASE_10_TABLES.md. DEC-021 (method,
-drivers, tooling / packaging / fixed cost) and P10-D2 .. D4 are OPEN: the tables hold no rate, price, margin
-or validity and decide no costing rule. The labour rate is entered, never derived from a salary (P10-C2).
+Design: docs/discovery/PHASE_10_DISCOVERY.md sections 5 to 7, docs/db/PHASE_10_TABLES.md. DEC-021 (c),
+employer 2026-12-22: a labour rate is computed inside HR from the real pay of a skill group and names its run
+(``hr_labour_rate_run``, INV-10-16); machine and overhead rates are entered. OPEN: what counts as pay and the
+minutes (P10-D9), overhead drivers, tooling / packaging / fixed cost, P10-D2 .. D4. The tables hold no rate,
+price, margin or validity and decide no costing rule. The rate of a small group reveals pay: hiding it is
+P10-D8 (open) and the task of the API.
 
 Guards of migration 1002: resource class kind of a card, no overlapping APPROVED / SUPERSEDED period per key,
 decided content frozen, estimate lines only while the estimate is DRAFT and their exact sources, the total is
@@ -153,7 +156,10 @@ def period_indexes(short: str) -> list[models.Index]:
 
 
 class RateRevision(PeriodRevision):
+    """``labour_rate_run``: a LABOUR revision names a run of the class of its card, the others none (1002)."""
+
     card = _fk("platform_core.RateCard")
+    labour_rate_run = _fk("platform_core.LabourRateRun", null=True)
 
     class Meta:
         db_table = "costing_rate_revision"
@@ -161,7 +167,10 @@ class RateRevision(PeriodRevision):
             UniqueConstraint(fields=["card", "revision_no"], name="uq_costing_rate_revision_no"),
             *period_constraints("costing_rate_revision"),
         ]
-        indexes = period_indexes("cstrate")
+        indexes = [
+            models.Index(fields=["labour_rate_run"], name="ix_cstrate_labour_run"),
+            *period_indexes("cstrate"),
+        ]
 
 
 class PriceBasis(models.TextChoices):

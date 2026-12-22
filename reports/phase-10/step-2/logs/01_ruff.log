@@ -1,3 +1,3 @@
-# /tmp/venv/bin/ruff check platform_core/costing platform_core/hr platform_core/analytics platform_core/models.py platform_core/engine/events.py platform_core/devtools/phase10_factories.py platform_core/tests/test_phase10_schema.py platform_core/tests/test_schema.py platform_core/tests/test_phase03_migrations.py platform_core/tests/test_phase04_migrations.py platform_core/tests/test_phase05_migrations.py platform_core/tests/test_phase06_migrations.py platform_core/tests/test_phase06_matrix.py platform_core/migrations/1001_phase10_schema.py platform_core/migrations/1002_phase10_db_guards.py platform_core/migrations/1003_phase10_rollback_guard.py
+$ ruff check <changed>
 All checks passed!
-exit 0
+exit=0

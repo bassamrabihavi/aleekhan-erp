@@ -151,6 +151,8 @@ paths:
       - costing-rate
       operationId: proposeCostRateRevision
       summary: Propose a rate from a start date
+      description: A labour rate comes only from a labour rate run of the class of its card; the server computes the amount
+        and a typed amount is refused (DEC-021 (c), INV-10-16). Machine and overhead rates are entered.
       x-aleekhan-permission: costing.rate.propose
       x-aleekhan-blocked-by:
       - DEC-021
@@ -1330,6 +1332,56 @@ paths:
           $ref: openapi-draft.yaml#/components/responses/Conflict
         '429':
           $ref: openapi-draft.yaml#/components/responses/RateLimited
+  /hr/labour-rate-runs:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '10.4'
+    post:
+      tags:
+      - hr-payroll
+      operationId: createLabourRateRun
+      summary: Compute the labour rate of a skill group from real pay
+      description: The run is stored without any pay value or amount. The answer does not contain the rate either,
+        because in a small group it is a pay value (P10-C3).
+      x-aleekhan-permission: hr.labour_rate.run
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-blocked-by:
+      - DEC-021
+      x-aleekhan-pending-proposal:
+      - P10-D8
+      - P10-D9
+      parameters:
+      - $ref: openapi-draft.yaml#/components/parameters/RequestId
+      - $ref: openapi-draft.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabourRateRunCreateRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: openapi-draft.yaml#/components/headers/X-Request-ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabourRateRunSummary'
+        '400':
+          $ref: openapi-draft.yaml#/components/responses/ValidationFailed
+        '401':
+          $ref: openapi-draft.yaml#/components/responses/AuthenticationRequired
+        '403':
+          $ref: openapi-draft.yaml#/components/responses/AccessDenied
+        '409':
+          $ref: openapi-draft.yaml#/components/responses/Conflict
+        '422':
+          $ref: openapi-draft.yaml#/components/responses/IdempotencyKeyReused
+        '428':
+          $ref: openapi-draft.yaml#/components/responses/PreconditionRequired
+        '429':
+          $ref: openapi-draft.yaml#/components/responses/RateLimited
   /hr/pay-change-requests:
     x-aleekhan-status: planned
     x-aleekhan-step: '10.4'
@@ -2231,6 +2283,9 @@ components:
           minLength: 1
           maxLength: 128
     CostRateRevision:
+      description: labour_rate_run_id is set for labour rates only. While P10-D8 is open amount_rial is absent when
+        small_group is true, for a reader without hr.payroll.read and in the answer of every write (idempotency
+        records store it).
       type: object
       additionalProperties: false
       required:
@@ -2238,7 +2293,8 @@ components:
       - row_version
       - card_id
       - revision_no
-      - amount_rial
+      - labour_rate_run_id
+      - small_group
       - effective_from
       - effective_to
       - status
@@ -2293,7 +2349,12 @@ components:
           - string
           - 'null'
           format: date-time
-        small_group_warning:
+        labour_rate_run_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        small_group:
           type: boolean
     CostRateRevisionPage:
       type: object
@@ -2313,13 +2374,21 @@ components:
           minLength: 1
           maxLength: 128
     CostRateRevisionProposeRequest:
+      description: Exactly one of amount_rial (machine, overhead) and labour_rate_run_id (labour).
       type: object
       additionalProperties: false
       required:
-      - amount_rial
       - effective_from
       - reason
+      oneOf:
+      - required:
+        - amount_rial
+      - required:
+        - labour_rate_run_id
       properties:
+        labour_rate_run_id:
+          type: string
+          format: uuid
         amount_rial:
           $ref: '#/components/schemas/MoneyRial'
         effective_from:
@@ -2558,6 +2627,49 @@ components:
           type: string
           minLength: 1
           maxLength: 2000
+    LabourRateRunCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - resource_class_id
+      - as_of
+      properties:
+        resource_class_id:
+          type: string
+          format: uuid
+        as_of:
+          type: string
+          format: date
+    LabourRateRunSummary:
+      description: No amount, no member and no individual value. member_count of one always means small_group.
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - resource_class_id
+      - as_of
+      - member_count
+      - small_group
+      - rule_version
+      properties:
+        id:
+          type: string
+          format: uuid
+        resource_class_id:
+          type: string
+          format: uuid
+        as_of:
+          type: string
+          format: date
+        member_count:
+          type: integer
+          minimum: 1
+        small_group:
+          type: boolean
+        rule_version:
+          type: string
+          minLength: 1
+          maxLength: 64
     LineageRow:
       type: object
       additionalProperties: false

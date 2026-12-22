@@ -1,5 +1,5 @@
 """Synthetic PHASE_10 builders (10.2). Every value is SYNTHETIC: no real rate, price, pay, margin, quote,
-person or metric (DEC-021 / DEC-022 / P10-D* are open; DEC-046). Amounts are arbitrary small test numbers.
+person or metric (P10-D* are open; DEC-046). Amounts are arbitrary small test numbers.
 
 The builders write rows directly; the 10.3 engine will own use cases, permissions, audit and outbox. Pay
 values are encrypted with the synthetic test key (``identity.crypto``), associated data = the request id.
@@ -14,7 +14,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models.functions import Now
 
 from platform_core.analytics.models import Metric, MetricLineage, MetricRevision, MetricSnapshot
@@ -29,7 +29,14 @@ from platform_core.costing.models import (
 )
 from platform_core.engineering.bom_models import BomLine, BomRevision
 from platform_core.engineering.opc_models import OpcRevision
-from platform_core.hr.models import PayChangeDecision, PayChangeRequest, PayRecord, SkillAssessment
+from platform_core.hr.models import (
+    LabourRateRun,
+    LabourRateRunInput,
+    PayChangeDecision,
+    PayChangeRequest,
+    PayRecord,
+    SkillAssessment,
+)
 from platform_core.identity import crypto
 from platform_core.identity.models import User
 from platform_core.workforce.models import SkillValidity, WorkforceMember
@@ -69,6 +76,8 @@ def rate_card(kind: str = "LABOUR", **over: Any) -> RateCard:
 
 
 def rate(card: RateCard, start: date = D0, no: int = 1, amount: str = "10", **over: Any) -> RateRevision:
+    if card.kind == "LABOUR" and "labour_rate_run" not in over:
+        over["labour_rate_run"] = labour_run(card.resource_class)
     data: dict[str, Any] = {
         "card": card,
         "revision_no": no,
@@ -283,6 +292,42 @@ def pay_record(req: PayChangeRequest, **over: Any) -> PayRecord:
     }
     data.update(over)
     return PayRecord.objects.create(**data)
+
+
+def labour_run(
+    resource_class: Any = None, records: list[PayRecord] | None = None, *, inputs: bool = True, **over: Any
+) -> LabourRateRun:
+    """A run of one minute per member; ``records=None`` = one new member with one new pay record."""
+    records = [pay_record(approved_pay_request())] if records is None else records
+    data: dict[str, Any] = {
+        "resource_class": resource_class or f5.resource_class("SKILL"),
+        "pay_as_of": D0,
+        "member_count": len(records),
+        "total_minutes": Decimal(len(records)),
+        "rule_version": "syn-1",
+        "input_hash": sha("synthetic run"),
+        "small_group": len(records) == 1,
+        "created_by": user(),
+    }
+    data.update(over)
+    with transaction.atomic():  # the count and the sum are checked at commit
+        run = LabourRateRun.objects.create(**data)
+        if inputs:
+            for seq, rec in enumerate(records, 1):
+                run_input(run, rec, seq)
+    return run
+
+
+def run_input(run: LabourRateRun, rec: PayRecord, seq: int = 1, **over: Any) -> LabourRateRunInput:
+    data: dict[str, Any] = {
+        "run": run,
+        "seq": seq,
+        "member_id": rec.member_id,
+        "pay_record": rec,
+        "minutes": Decimal("1"),
+    }
+    data.update(over)
+    return LabourRateRunInput.objects.create(**data)
 
 
 # ---------------------------------------------------------------------------------------- metrics

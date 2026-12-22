@@ -4,7 +4,7 @@
 TEMPORARY NUMBER (P10-R5): PHASE_10 is prepared ahead of its formal start while other phases add 0057 and up;
 1001 .. 1003 are renumbered (and their first dependency moved to the then newest migration) before the merge.
 
-18 new tables, no change to an existing table. Every FK (PROTECT) / UNIQUE / CHECK / index is declared in the
+20 new tables, no change to an existing table. Every FK (PROTECT) / UNIQUE / CHECK / index is declared in the
 CreateModel ``options``; triggers, exclusion constraints, the ciphertext CHECKs and the FK renaming follow in
 1002, the rollback guard in 1003. Nothing is seeded: no rate, price, metric, person, role or permission.
 
@@ -261,6 +261,71 @@ class Migration(migrations.Migration):
                     models.Index(fields=["reviewed_by"], name="ix_cstest_reviewed_by"),
                     models.Index(fields=["created_by"], name="ix_cstest_created_by"),
                     models.Index(fields=["updated_by"], name="ix_cstest_updated_by"),
+                ],
+            },
+        ),
+        migrations.CreateModel(
+            name="LabourRateRun",
+            fields=[
+                ("created_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                ("pay_as_of", models.DateField()),
+                ("member_count", models.IntegerField()),
+                ("total_minutes", models.DecimalField(decimal_places=6, max_digits=24)),
+                ("rule_version", models.CharField(max_length=64)),
+                ("input_hash", models.CharField(max_length=64)),
+                ("small_group", models.BooleanField()),
+                (
+                    "created_by",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "resource_class",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.resourceclass",
+                    ),
+                ),
+            ],
+            options={
+                "db_table": "hr_labour_rate_run",
+                "constraints": [
+                    models.CheckConstraint(
+                        condition=models.Q(("member_count__gte", 1)),
+                        name="ck_hr_labour_rate_run_member_count",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("total_minutes__gt", 0)), name="ck_hr_labour_rate_run_minutes_pos"
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(("rule_version", ""), _negated=True),
+                            ("rule_version", django.db.models.functions.text.Trim("rule_version")),
+                        ),
+                        name="ck_hr_labour_rate_run_rule_version",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("input_hash__regex", "^[0-9a-f]{64}$")),
+                        name="ck_hr_labour_rate_run_input_hash",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("member_count__gt", 1), ("small_group", True), _connector="OR"),
+                        name="ck_hr_labour_rate_run_small_group",
+                    ),
+                ],
+                "indexes": [
+                    models.Index(fields=["resource_class", "pay_as_of"], name="ix_hrlrun_class"),
+                    models.Index(fields=["created_by"], name="ix_hrlrun_created_by"),
                 ],
             },
         ),
@@ -1246,6 +1311,63 @@ class Migration(migrations.Migration):
             },
         ),
         migrations.CreateModel(
+            name="LabourRateRunInput",
+            fields=[
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                ("seq", models.IntegerField()),
+                ("minutes", models.DecimalField(decimal_places=6, max_digits=24)),
+                (
+                    "member",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.workforcemember",
+                    ),
+                ),
+                (
+                    "run",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.labourraterun",
+                    ),
+                ),
+                (
+                    "pay_record",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.payrecord",
+                    ),
+                ),
+            ],
+            options={
+                "db_table": "hr_labour_rate_run_input",
+                "constraints": [
+                    models.UniqueConstraint(fields=("run", "seq"), name="uq_hr_labour_rate_run_input_seq"),
+                    models.UniqueConstraint(
+                        fields=("run", "member"), name="uq_hr_labour_rate_run_input_member"
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("seq__gte", 1)), name="ck_hr_labour_rate_run_input_seq_pos"
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("minutes__gt", 0)), name="ck_hr_labour_rate_run_input_minutes_pos"
+                    ),
+                ],
+                "indexes": [
+                    models.Index(fields=["member"], name="ix_hrlrin_member"),
+                    models.Index(fields=["pay_record"], name="ix_hrlrin_pay_record"),
+                ],
+            },
+        ),
+        migrations.CreateModel(
             name="Quote",
             fields=[
                 ("created_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
@@ -1746,6 +1868,17 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
+                    "labour_rate_run",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.labourraterun",
+                    ),
+                ),
+                (
                     "proposed_by",
                     models.ForeignKey(
                         db_index=False,
@@ -1849,6 +1982,7 @@ class Migration(migrations.Migration):
                     ),
                 ],
                 "indexes": [
+                    models.Index(fields=["labour_rate_run"], name="ix_cstrate_labour_run"),
                     models.Index(fields=["proposed_by"], name="ix_cstrate_proposed_by"),
                     models.Index(fields=["decided_by"], name="ix_cstrate_decided_by"),
                     models.Index(fields=["created_by"], name="ix_cstrate_created_by"),

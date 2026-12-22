@@ -35,6 +35,7 @@ MFA_PERMISSIONS = {
     "costing.material_price.approve",
     "costing.quote.issue",
     "hr.skill.approve",
+    "hr.labour_rate.run",
     "hr.payroll.read",
     "hr.payroll_request.read",
     "hr.payroll_request.decide",
@@ -115,7 +116,7 @@ def test_every_reference_resolves_and_every_schema_is_valid_and_used() -> None:
 def test_paths_are_planned_for_10_4_and_do_not_collide_with_the_served_contract() -> None:
     ops = _operations()
     ids = [op["operationId"] for _p, _m, op in ops]
-    assert len(ids) == len(set(ids)) == 42
+    assert len(ids) == len(set(ids)) == 43
     assert not set(ids) & {op["operationId"] for _p, _m, op in oc.operations()}
     for path, item in planned()["paths"].items():
         assert item["x-aleekhan-status"] == "planned" and item["x-aleekhan-step"] == "10.4", path
@@ -197,6 +198,32 @@ def test_pay_writes_answer_without_the_value() -> None:
         if any(r.endswith("/PayValueRial") for n in _reachable(op["responses"]) for r in _refs(_schemas()[n]))
     }
     assert returning == {"getMemberPay", "getPayChangeRequest"}
+
+
+def test_a_labour_rate_comes_only_from_a_run_and_the_run_answers_without_the_rate() -> None:
+    """DEC-021 (c) / INV-10-16 / P10-C3: in a small group the rate is a pay value."""
+    run = next(op for _p, _m, op in _operations() if op["operationId"] == "createLabourRateRun")
+    assert run["x-aleekhan-pending-proposal"] == ["P10-D8", "P10-D9"]
+    names = _reachable(run)
+    assert names == {"LabourRateRunCreateRequest", "LabourRateRunSummary"}
+    assert set(_schemas()["LabourRateRunSummary"]["properties"]) == {
+        "id",
+        "resource_class_id",
+        "as_of",
+        "member_count",
+        "small_group",
+        "rule_version",
+    }
+    revision = _schemas()["CostRateRevision"]
+    assert {"labour_rate_run_id", "small_group"} <= set(revision["required"])
+    assert "amount_rial" not in revision["required"]  # absent for a small group, never null
+    propose = _schemas()["CostRateRevisionProposeRequest"]
+    base = {"effective_from": "2020-01-01", "reason": "synthetic"}
+    run_id = {"labour_rate_run_id": "00000000-0000-4000-8000-000000000000"}
+    rule = {k: propose[k] for k in ("type", "additionalProperties", "required", "oneOf")}
+    validator = OAS31Validator({**rule, "properties": {name: {} for name in propose["properties"]}})
+    assert validator.is_valid({**base, **run_id}) and validator.is_valid({**base, "amount_rial": "1"})
+    assert not validator.is_valid(base) and not validator.is_valid({**base, **run_id, "amount_rial": "1"})
 
 
 def test_cost_lines_are_traceable_and_money_is_decimal_text() -> None:

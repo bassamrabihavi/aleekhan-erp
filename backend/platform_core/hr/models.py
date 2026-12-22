@@ -1,4 +1,5 @@
-"""HR tables (PHASE_10 / 10.2): skill levels, certificates, training, and the confidential pay tables.
+"""HR tables (PHASE_10 / 10.2): skill levels, certificates, training, the confidential pay tables and the
+labour rate runs.
 
 Design: docs/discovery/PHASE_10_DISCOVERY.md sections 5 to 7, docs/db/PHASE_10_TABLES.md. The PHASE_05 roster
 (``workforce_member``, ``workforce_skill_validity``) stays unchanged and is the only thing scheduling reads: a
@@ -12,6 +13,9 @@ Pay requests emit no outbox event. Nobody is given access here (DEC-022 names pe
 
 A pay record is strictly append-only, so it has no ``effective_to``: a period ends where the member's next
 record starts (view ``hr_pay_record_period_v``) and periods cannot overlap by construction.
+
+A labour rate run (DEC-021 (c), INV-10-16) names the pay records a group rate was computed from. It stores no
+value. The formula and the minutes basis are OPEN (P10-D9); so is the size of a small group (P10-D8).
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ from django.db.models.functions import Now
 from platform_core.costing.common import (
     CreatedColumns,
     last_day_check,
+    quantity,
     set_exactly_in,
     text_required_in,
     undecided_is_empty,
@@ -32,7 +37,7 @@ from platform_core.costing.common import (
 from platform_core.engineering.models import _audit_indexes, _fk, _row_version, _user_fk
 from platform_core.planning.common import decided_by_other, status_check
 from platform_core.product_identity.models import AuditColumns
-from platform_core.schema_common import min_length, trimmed_nonempty
+from platform_core.schema_common import SHA256_PATTERN, min_length, trimmed_nonempty
 
 
 # ---------------------------------------------------------------------------------------- skills
@@ -282,3 +287,68 @@ class PayAccessLog(models.Model):
 
     def __str__(self) -> str:
         return f"pay access {self.pk}"
+
+
+# -------------------------------------------------------------------------------------- labour rate runs (S4)
+class LabourRateRun(CreatedColumns):
+    """Immutable. ``input_hash`` covers record ids, minutes and the rule, never a pay value: the hash of one
+    value could be found by trying. ``small_group`` is always true for one member; above that the engine sets
+    it from the owner's parameter."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    resource_class = _fk("platform_core.ResourceClass")  # kind SKILL (trigger 1002)
+    pay_as_of = models.DateField()
+    member_count = models.IntegerField()
+    total_minutes = quantity()
+    rule_version = models.CharField(max_length=64)
+    input_hash = models.CharField(max_length=64)
+    small_group = models.BooleanField()
+
+    class Meta:
+        db_table = "hr_labour_rate_run"
+        constraints = [
+            CheckConstraint(condition=Q(member_count__gte=1), name="ck_hr_labour_rate_run_member_count"),
+            CheckConstraint(condition=Q(total_minutes__gt=0), name="ck_hr_labour_rate_run_minutes_pos"),
+            CheckConstraint(
+                condition=trimmed_nonempty("rule_version"), name="ck_hr_labour_rate_run_rule_version"
+            ),
+            CheckConstraint(
+                condition=Q(input_hash__regex=SHA256_PATTERN), name="ck_hr_labour_rate_run_input_hash"
+            ),
+            # P10-C3: the rate of one member is that person's pay
+            CheckConstraint(
+                condition=Q(member_count__gt=1) | Q(small_group=True),
+                name="ck_hr_labour_rate_run_small_group",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["resource_class", "pay_as_of"], name="ix_hrlrun_class"),
+            models.Index(fields=["created_by"], name="ix_hrlrun_created_by"),
+        ]
+
+
+class LabourRateRunInput(models.Model):
+    """Immutable; ``seq`` runs from 1 to the ``member_count`` of the run, so the set is closed at commit."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    run = _fk("platform_core.LabourRateRun")
+    seq = models.IntegerField()
+    member = _fk("platform_core.WorkforceMember")
+    pay_record = _fk("platform_core.PayRecord")
+    minutes = quantity()
+
+    class Meta:
+        db_table = "hr_labour_rate_run_input"
+        constraints = [
+            UniqueConstraint(fields=["run", "seq"], name="uq_hr_labour_rate_run_input_seq"),
+            UniqueConstraint(fields=["run", "member"], name="uq_hr_labour_rate_run_input_member"),
+            CheckConstraint(condition=Q(seq__gte=1), name="ck_hr_labour_rate_run_input_seq_pos"),
+            CheckConstraint(condition=Q(minutes__gt=0), name="ck_hr_labour_rate_run_input_minutes_pos"),
+        ]
+        indexes = [
+            models.Index(fields=["member"], name="ix_hrlrin_member"),
+            models.Index(fields=["pay_record"], name="ix_hrlrin_pay_record"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.run_id} #{self.seq}"

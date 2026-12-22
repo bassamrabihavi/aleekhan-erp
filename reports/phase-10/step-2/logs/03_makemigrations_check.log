@@ -1,3 +1,3 @@
-# /tmp/venv/bin/python manage.py makemigrations --check --dry-run
+$ manage.py makemigrations --check --dry-run
 No changes detected
-exit 0
+exit=0

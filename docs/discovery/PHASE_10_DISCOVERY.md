@@ -117,7 +117,7 @@ no float. Sensitivity: S2 operational, S3 confidential, **S4 pay**.
 | `hr_skill_assessment` | skill_validity FK, level 1–5, assessed_on, review_due NULL, assessed_by, status | CHECK level; decided by another person | S3 |
 | `hr_certificate` | member FK, resource_class FK, title, issued_on, valid_until NULL, document FK NULL, status | valid_until ≥ issued_on | S3 |
 | `hr_training_record` | member FK, title, start / end, result, document FK NULL | end ≥ start | S3 |
-| `hr_pay_record` | member FK, salary_value (encrypted at rest), effective_from / to, source_request FK, created_by | no overlapping periods per member; insert only by an APPROVED request; append-only | **S4** |
+| `hr_pay_record` | member FK, salary_value (encrypted at rest), effective_from, source_request FK, created_by | each record starts after the member's newest one, the end is derived in a view; insert only by an APPROVED request; append-only | **S4** |
 | `hr_pay_change_request` / `_decision` | member FK, proposed_salary_value (encrypted), reason, effective_from, status, requested_by; decision: stage, decided_by / at, note | stages in order; every decider ≠ requester and ≠ each other | **S4** |
 | `hr_pay_access_log` | actor, member FK, purpose, at, request_id | append-only; written in the same transaction as the read | S4 |
 | `hr_performance_target` / `_revision` | member or line, period, original SWU, adjusted SWU, reason, approved_by | original immutable; **not before PHASE_07** | S3 |
@@ -221,6 +221,19 @@ Prototype API names map as follows: `/costing/estimates`, `/costing/quotes` and 
 | (c) salary RBAC / ABAC; HR-01, TC20 | every role × every payroll operation; contract scan for pay fields | 10.1 (contract) / 10.4 / 10.7 |
 | variance (phase file) | component-by-component test on synthetic complete pairs | after PHASE_07 / 09 |
 | (d) reproducibility; FIN-01 | recompute from stored revisions gives the same hash and amounts | 10.3 |
+
+## 11a. Open points found in 10.2 (settle before 10.3)
+| Point | Handling |
+|---|---|
+| A small-group rate is one person's pay in clear in `costing_rate_revision` and derivable from estimates | P10-D8; the hiding rule is a 10.3 / 10.4 requirement |
+| Labour rate = run result, completeness of the group, learners, minutes basis | 10.3 engine; the minutes basis is asked with DEC-021 follow-ups |
+| `input_hash` of a run must not cover pay values, they could be guessed from it | 10.3 rule: hash ids, dates and minutes only |
+| A wrong approved rate cannot be replaced by one with the same start date | 10.3: a correction starts on a later date; ask Finance if that is enough |
+| An approved pay request starting on or before the newest record can never take effect; an INCOMPLETE estimate can never be superseded | 10.3: refuse the first at request time; allow the second |
+| A STALE metric keeps no value, but page 35 shows the old value with a warning | change the 10.2 guard before 10.4 |
+| A person may request or decide their own pay or skill | 10.3: refuse (`SELF_APPROVAL_FORBIDDEN`) |
+| Completing a training has no operation; one metric snapshot is one dimension combination | contract fix in 10.4 |
+| The read-only database role gets SELECT on pay tables (`ops/db/grants.sql` line 137) | revoke when the migrations are merged, at the latest in 10.7 |
 
 ## 12. Out of scope
 Statutory payroll, tax, insurance and payslips; invoices and collections; accounting entries; any write to Rahkaran; AI

@@ -1,7 +1,7 @@
 """PHASE_10 / 10.2: rollback guard of the PHASE_10 schema - **seeds nothing**. TEMPORARY NUMBER, see 1001.
 
 No rate, price, metric, person, role or permission is written: they are factory data or wait for a decision
-(DEC-021, DEC-022, P10-D1 .. D7), and users are created only by the owner (DEC-003).
+(DEC-022, P10-D1 .. D9), and users are created only by the owner (DEC-003).
 
 Reverse: **refused** (``PHASE10_ROLLBACK_REFUSED``) while any PHASE_10 row exists (the reverse of 1001 would
 drop it; a used schema needs an export / compensation plan, never a silent delete).
@@ -28,6 +28,8 @@ DATA_TABLES = (
     "hr_pay_change_decision",
     "hr_pay_record",
     "hr_pay_access_log",
+    "hr_labour_rate_run",
+    "hr_labour_rate_run_input",
     "analytics_metric",
     "analytics_metric_revision",
     "analytics_metric_snapshot",
