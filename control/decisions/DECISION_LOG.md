@@ -473,3 +473,8 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 - REV-0538: per-person capacity in getAvailableCapacity only for callers with `resource.workforce.read` on that line (least privilege); management_viewer / maintenance_officer see line and machine totals + WARNING PERSONS_NOT_VISIBLE. Rests on PROVISIONAL DEC-084.
 - REV-0560: an owner's audited discard of an outbox dead letter clears the PLANNING_INPUT_LOST alarm; the repair need stays OPEN for the planner.
 - Both reversible; listed in the PHASE_05 Gate packet for the employer's confirmation.
+
+## 2026-12-22 — PHASE_05 Gate ACCEPTED
+- Employer (chat 05:05 UTC): «پذیرفته است انجام بده و سوالت رو هم بپرس راجب شیفت ها».
+- PHASE_05 Gate ACCEPTED (status.py gate). PR 5 merged on the employer's ask.
+- The PROVISIONAL decisions listed in reports/phase-05/GATE_PACKET_FA.md §4 stay PROVISIONAL (DEC-068 default) until the employer confirms or changes them; calendar/shift values asked again.
