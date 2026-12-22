@@ -94,3 +94,4 @@ These edits were made after R3 and are not re-reviewed.
 Replaces the provisional (a): new production only. Opening counts and earlier deliveries are removed from rules, contract and tables, so
 REV9-22 and REV9-23 no longer apply. New consequence R9-3: orders half delivered before go-live.
 N9-5 answered (a) at 19:58 UTC, as recommended; texts only, nothing else changed.
+N9-10 answered (a) at 19:59 UTC, as recommended; texts only.

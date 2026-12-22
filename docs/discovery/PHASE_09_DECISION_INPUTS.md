@@ -115,6 +115,8 @@ Blocks nothing (strict rule built).
 Blocks nothing beyond DEC-020.
 
 ## N9-10 (P1) — warehouse count differs from QC
+**ANSWERED by the employer (card, 2026-12-22 19:59 UTC): option (a).** Not yet in the decision log; the contract keeps its
+N9-10 gate until it has a DEC id.
 - (a) **Fewer: the counted number is received and a discrepancy is opened for the rest, resolved by the manager. More:
   refused, back to QC.** Recommended.
 - (b) Nothing is received until both agree.
