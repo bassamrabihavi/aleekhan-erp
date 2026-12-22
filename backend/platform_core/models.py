@@ -443,6 +443,8 @@ class CompensationRecord(models.Model):
 # registered here so Django's app loading sees them. PHASE_02 / 02.2 adds the Identity (product registry,
 # serials) and Commercial (orders) modules the same way; PHASE_03 / 03.2 adds Engineering, Supply and the
 # toolroom (Warehouse, tools only).
+# PHASE_11 / 11.2: rules, form layouts, AI gateway and trace, monitoring samples.
+from platform_core.ai import models as _ai_models  # noqa: E402,F401
 from platform_core.commercial import models as _commercial_models  # noqa: E402,F401
 from platform_core.documents import models as _documents_models  # noqa: E402,F401
 
@@ -461,7 +463,9 @@ from platform_core.integration import phase06_models as _integration_phase06_mod
 from platform_core.jobs import models as _jobs_models  # noqa: E402,F401
 from platform_core.maintenance import models as _maintenance_models  # noqa: E402,F401
 from platform_core.material import models as _material_models  # noqa: E402,F401
+from platform_core.ops import models as _ops_models  # noqa: E402,F401
 from platform_core.org import models as _org_models  # noqa: E402,F401
+from platform_core.params import layout_models as _params_layout_models  # noqa: E402,F401
 from platform_core.params import models as _params_models  # noqa: E402,F401
 
 # PHASE_05 / 05.6: planning input signals + repair needs (planning integration).
@@ -471,6 +475,7 @@ from platform_core.planning import integration_models as _planning_integration_m
 from platform_core.planning import models as _planning_models  # noqa: E402,F401
 from platform_core.product_identity import models as _product_identity_models  # noqa: E402,F401
 from platform_core.resources import models as _resources_models  # noqa: E402,F401
+from platform_core.rules import models as _rules_models  # noqa: E402,F401
 from platform_core.supply import material_models as _supply_material_models  # noqa: E402,F401
 from platform_core.supply import models as _supply_models  # noqa: E402,F401
 from platform_core.toolroom import models as _toolroom_models  # noqa: E402,F401

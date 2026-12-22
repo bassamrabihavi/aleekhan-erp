@@ -472,6 +472,53 @@ for cmd in "run_capacity_solves --status" "run_capacity_solves" "job_status --js
   fi
 done
 
+echo "== app role: PHASE_11 tables (11.2 grants, preparatory)"
+# grants.sql "PHASE_11 / 11.2": probed lists = the tables with a no-delete / append-only trigger of 1102
+P11_NO_DELETE="platform_rule_definition platform_rule_revision platform_rule_golden_case platform_rule_simulation
+  platform_form_layout platform_form_layout_revision platform_dynamic_field_value_set platform_dynamic_field_value
+  platform_ai_gateway platform_ai_conversation platform_ai_request platform_ai_tool_permission
+  platform_ai_action_proposal platform_ai_usage"
+P11_APPEND_ONLY="platform_health_sample platform_ai_budget platform_ai_tool_call platform_ai_source_reference"
+for t in $P11_NO_DELETE; do
+  expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
+done
+for t in $P11_APPEND_ONLY; do
+  expect_denied "app: UPDATE $t (append-only)" "$APP" "UPDATE $t SET id = id"
+  expect_denied "app: DELETE $t (append-only)" "$APP" "DELETE FROM $t"
+done
+P11_RE="^platform_(rule_|form_layout|dynamic_field_value|health_sample|ai_)"
+gap11="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P11_RE' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+if [ -z "$gap11" ]; then record "PHASE_11 guarded tables: privileges revoked from the app role" PASS; else record "PHASE_11 guarded tables: privileges revoked" FAIL "$gap11"; fi
+n11="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P11_RE' AND g.tgname ~ '_(no_delete|append_only)\$'")"
+expected11=$(( $(echo $P11_NO_DELETE | wc -w) + $(echo $P11_APPEND_ONLY | wc -w) ))
+if [ "$n11" = "$expected11" ]; then record "PHASE_11 guarded tables = the probed lists ($n11)" PASS; else record "PHASE_11 guarded tables = the probed lists" FAIL "triggers on $n11, probed $expected11"; fi
+expect_denied "app: UPDATE AI placeholder" "$APP" "UPDATE platform_ai_pseudonym SET id = id"
+expect_denied "app: INSERT a second AI gateway" "$APP" "INSERT INTO platform_ai_gateway (id, state) VALUES (2, 'OFF')"
+expect_denied "app: DISABLE AI gateway guard" "$APP" "ALTER TABLE platform_ai_gateway DISABLE TRIGGER USER"
+expect_denied "app: replace the 1102 gateway guard" "$APP" "CREATE OR REPLACE FUNCTION phase11_ai_gateway_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+expect_refused "app: switch the AI gateway ON without provider, decisions and budget" "$APP" "UPDATE platform_ai_gateway SET state = 'ON' WHERE id = 1" ck_ai_gateway_on
+# the synthetic builders of the 11.2 tests as the app role (helper functions, purge of placeholders); rolled back
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from django.db import transaction
+from django.db.models.functions import Now
+from platform_core.ai.models import AiGateway, AiPseudonym, AiRequest
+from platform_core.devtools import phase02_factories as f2, phase11_factories as f
+from platform_core.params.layout_models import DynamicFieldValue, DynamicFieldValueSet
+assert AiGateway.objects.get().state == 'OFF'
+with transaction.atomic():
+    f.published_rule(); fld = f.dynamic_field(); f.published_layout(fields=[f.entry(fld.field_key)])
+    c = f2.customer(); vs = DynamicFieldValueSet.objects.create(entity_scope='customer', entity_id=c.pk)
+    DynamicFieldValue.objects.create(value_set=vs, field=fld, value='syn')
+    req = f.running_request(); f.pseudonym(req, customer=c); f.source(req, f.tool_call(req))
+    AiRequest.objects.filter(pk=req.pk).update(state='ANSWERED', answer_ciphertext=b'x', finished_at=Now())
+    AiRequest.objects.filter(pk=req.pk).update(text_deleted_at=Now(), question_ciphertext=None, outbound_question_ciphertext=None, answer_ciphertext=None)
+    assert not AiPseudonym.objects.exists()
+    transaction.set_rollback(True)
+assert AiGateway.objects.get().state == 'OFF'
+" >/dev/null 2>"$OUT/app_phase11_rows.err"
+); then record "app: PHASE_11 rule, field, layout, value and AI trace rows under least privilege (rolled back)" PASS; else record "app: PHASE_11 rows as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied|Violation|Privilege)' "$OUT/app_phase11_rows.err" | tail -n1 | cut -c1-200)"; fi
+
 echo "== readonly role"
 expect_ok "ro: SELECT audit" "$RO" "SELECT count(*) FROM platform_audit_event"
 expect_ok "ro: SELECT outbox" "$RO" "SELECT count(*) FROM platform_outbox_event"

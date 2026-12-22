@@ -129,6 +129,26 @@ REVOKE UPDATE, DELETE ON warehouse_stock_ledger, warehouse_receipt, integration_
     warehouse_source_snapshot_line, warehouse_gap_receipt_allocation, supply_eta_revision, supply_requirement_run,
     supply_requirement_row FROM :"app";
 
+-- PHASE_11 / 11.2 (migrations 1101-1103, temporary numbers; preparatory). Defence in depth on top of the 1102
+-- triggers. The gateway is one row, installed by the migration: the runtime role can switch it (guards and
+-- CHECKs of 1101 / 1102 decide), never add or remove it.
+REVOKE INSERT, DELETE ON platform_ai_gateway FROM :"app";
+-- no hard delete (status ends instead; an AI text is emptied, its trace row stays)
+REVOKE DELETE ON platform_rule_definition, platform_rule_revision, platform_rule_golden_case,
+    platform_rule_simulation, platform_form_layout, platform_form_layout_revision,
+    platform_dynamic_field_value_set, platform_dynamic_field_value, platform_ai_conversation, platform_ai_request,
+    platform_ai_tool_permission, platform_ai_action_proposal, platform_ai_usage FROM :"app";
+-- append-only: health samples, budget versions, AI trace
+REVOKE UPDATE, DELETE ON platform_health_sample, platform_ai_budget, platform_ai_tool_call,
+    platform_ai_source_reference FROM :"app";
+-- a placeholder never changes; DELETE stays because it goes with the text of its question (1102 trigger)
+REVOKE UPDATE ON platform_ai_pseudonym FROM :"app";
+-- helpers called from the SECURITY INVOKER triggers of 1102 (default privileges revoke EXECUTE)
+GRANT EXECUTE ON FUNCTION phase11_text_array_ok(jsonb, integer, text), phase11_canonical_ok(text, text),
+    phase11_entity_table(text), phase11_entity_exists(text, uuid), phase11_expr_problem(jsonb, integer),
+    phase11_expr_variables(jsonb), phase11_inputs_ok(jsonb), phase11_rule_cycle(uuid, jsonb),
+    phase11_layout_fields_problem(jsonb) TO :"app";
+
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";
 REVOKE INSERT, UPDATE, DELETE ON platform_schema_meta FROM :"app";

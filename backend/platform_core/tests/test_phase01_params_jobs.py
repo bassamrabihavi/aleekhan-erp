@@ -150,7 +150,7 @@ def test_dynamic_fields_are_drafts_with_immutable_key() -> None:
         datatype="STRING",
         security_class="S1",
     )
-    with db_refuses("ck_dynamic_field_draft_only"):
+    with db_refuses("ck_platform_dynamic_field_definition_lifecycle"):
         DynamicFieldDefinition.objects.filter(pk=f.pk).update(status="ACTIVE")
     with db_refuses("immutable_column"):
         DynamicFieldDefinition.objects.filter(pk=f.pk).update(field_key="syn_other")
