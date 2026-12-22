@@ -14,7 +14,7 @@
    - `python3 tools/secret_scan.py`: 0 findings (`secret_scan.txt`)
    - Not run: database, golden, Playwright and full suite (no runtime code changed).
 6. DEMO: none (contract only).
-7. DECISIONS: DEC-022 (P0) asked by card 2026-12-22 16:38 UTC; DEC-021 and P10-D1..D7 not asked yet. SWU scale is owned by
+7. DECISIONS: DEC-022 (P0) answered 2026-12-22 16:47 UTC: (a) plus the owner, without Finance; DEC-021 and P10-D1..D7 not asked yet. SWU scale is owned by
    PHASE_07. No rate, price, pay, margin or target value was invented.
 8. ROLLBACK: revert the commit.
 9. REVIEW REQUEST: PASS as advisory; formal step state waits for the phase start.
@@ -24,3 +24,4 @@
     Finance difference recorded; REV-1005 pay writes answer without the value; REV-1006 signed margin, cost hidden without
     the margin permission; REV-1007 submit and retire operations, REJECTED state; REV-1008 changeable columns, decimals and
     rate unit stated; REV-1009 wider pay-word test.
+12. AFTER R2 PASS: REV-1010..1013 fixed in a follow-up commit (state-to-operation test of REV-1012 is left for 10.3); 10 tests pass.

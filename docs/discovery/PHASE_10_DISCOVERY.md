@@ -76,15 +76,15 @@ Status words as in `CONFLICTS.md`.
 | P10-C13 | P35 `data_quality_score` as a percent; no rule for computing it exists | P35 `DESIGN_CONTRACT.json` | PROPOSED: no score. Show coverage counts ("n of m operations have a published time") and freshness. |
 | P10-C14 | P35 `POST /analytics/query` is a free query endpoint | P35 `API_CONTRACT.md` | PROPOSED: a query names a published metric and allowed dimensions only; no free expression, so field permissions cannot be bypassed. |
 | P10-C15 | P37 / P38 API names use a Persian path segment and generic `/commands/…` | P37 `API_CONTRACT.md` | PROPOSED: repository convention, plural nouns plus `POST /{resource}/{id}/{action}` (as C-202). |
-| P10-C16 | `engine/redaction.py` refuses outbox payloads with money or pay keys, but only for key names it knows: `pay_value`, `value_rial`, `total_rial` or `margin_rial` would pass | `engine/redaction.py` `is_sensitive_key` | RESOLVED by naming: every pay field contains `salary` and every money field contains `amount`, `price` or `unit_cost`, all known to the guard. A contract test checks each field against `is_sensitive_key`; 10.2 applies the same test to column names. Events still carry ids only. |
+| P10-C16 | `engine/redaction.py` refuses outbox payloads with money or pay keys, but only for key names it knows: `pay_value`, `value_rial`, `total_rial` or `margin_rial` would pass | `engine/redaction.py` `is_sensitive_key` | RESOLVED by naming: every pay field contains `salary` and every money field contains `amount`, `price` or `unit_cost`, all known to the guard. A contract test checks each field against `is_sensitive_key`; 10.2 applies the same test to column names. Free-text fields that may quote money (`margin_basis`, reasons, notes) are kept out of audit values. Events still carry ids only. |
 | P10-C17 | With those names audit snapshots are redacted, so an audit row does not show the old and new price | `engine/redaction.py` | PROPOSED: revisions are immutable rows, so history is in the revision table; the audit row names the revision id. |
 | P10-C18 | «سود و حاشیه» / margin appears in P35 (قیمت × تیراژ) but no margin rule or permission exists | P35; `readiness_legacy_audit_v1/ACCEPTANCE_TESTS_FA.md` | OPEN → P10-D4. PROPOSED: margin has its own field permission and is absent from a response without it. |
-| P10-C19 | ROLES gives CEO "R aggregate only as approved" and IT Admin "X salary data by default"; the employer is owner and main admin (DEC-003) | ROLES; DEC-003 | OPEN → DEC-022: does the owner see individual pay? PROPOSED: not through the admin role; only through an explicit, audited HR approver role. |
+| P10-C19 | ROLES gives CEO "R aggregate only as approved" and IT Admin "X salary data by default"; the employer is owner and main admin (DEC-003) | ROLES; DEC-003 | RESOLVED (employer message 2026-12-22 16:47 UTC): the owner may see individual pay. Reading needs fresh MFA and is logged like every other reader. Seeing is not approving: a decision still needs the approver role. System administrators other than the owner see nothing. |
 | P10-C20 | Waste appears in the BOM (gross consumption) and again as «پرت و ریسک» in the P34 cost table | PHASE_04 waste rules; P34 | PROPOSED: material cost uses gross BOM consumption, so waste is counted once; "risk" is a separate, named overhead driver only if DEC-021 approves one. |
-| P10-C21 | A cost line shows amount and minutes, so any reader of the breakdown can compute the labour rate, while Commercial should not see rates | derived from P34 permissions | PROPOSED: field permission `costing.breakdown.read`; without it `Estimate.lines` is absent; totals follow P10-C23. |
+| P10-C21 | A cost line shows amount and minutes, so any reader of the breakdown can compute the labour rate, while Commercial should not see rates | derived from P34 permissions | PROPOSED: field permission `costing.breakdown.read`; without it `Estimate.lines` is absent. The lines add up to the total, so they also need `costing.margin.read` (P10-C23). |
 | P10-C22 | P34 lists tooling, packaging and a fixed cost spread over the order quantity; no document says how they are charged | P34 `cost_breakdown` and cost table | OPEN → DEC-021. PROPOSED: each is its own component; until its policy is approved the estimate has the problem `COMPONENT_POLICY_MISSING` and stays INCOMPLETE. Packaging that is in the BOM is counted as material only. |
 | P10-C23 | Margin = price − unit cost, so a reader of both can compute it without the margin permission | derived | PROPOSED: unit and total cost are absent from the estimate without `costing.margin.read`; such a reader sees status and quoted price only. |
-| P10-C24 | ROLES gives Finance "R approved payroll subset"; the recommended DEC-022 (a) gives Finance no individual pay | ROLES; packet | OPEN → DEC-022. The packet states the difference; an employer decision ranks above ROLES. |
+| P10-C24 | ROLES gives Finance "R approved payroll subset"; the recommended DEC-022 (a) gives Finance no individual pay | ROLES; packet | Employer message 2026-12-22 16:47 UTC read as "the owner, but not Finance". Finance gets no individual pay; the reading was told to the employer and can be corrected by a grant. |
 
 ## 4. Ownership
 | Unit | Writes | Reads | Never |
@@ -94,6 +94,7 @@ Status words as in `CONFLICTS.md`.
 | Commercial | quote drafts, issue after approval | quotes; cost and margin only with permission (P10-C23) | rates, cost breakdown (P10-C21) |
 | HR | skill levels, certificates, training, pay records, pay requests | performance summary | approving its own request |
 | Production | performance context (stoppage reasons, via PHASE_07) | own line's performance | any pay figure |
+| Owner | — | individual pay (MFA, logged) | deciding a pay request without the approver role |
 | Management | — | metrics, aggregate cost | individual pay unless DEC-022 names them |
 | IT admin | — | job health | pay, prices, rates |
 
@@ -111,7 +112,7 @@ no float. Sensitivity: S2 operational, S3 confidential, **S4 pay**.
 | `costing_quote` / `costing_quote_revision` | quote_no, customer FK; revision_no, estimate FK, unit_price_rial, margin_amount_rial (signed), margin_basis, valid_until, status, issued_by / at | one ISSUED per quote; ISSUED row immutable except its later status; issued_by ≠ created_by | S3 |
 | `costing_material_cost_snapshot` | serial FK, material FK, issued / returned / consumed / scrapped qty, price_revision FK, amount_rial NULL, ledger watermark | phase-file entity `MaterialCostSnapshot`; **waits for PHASE_06 acceptance and PHASE_07 consumption**; immutable | S3 |
 | `costing_actual_snapshot` / `_line` | serial FK, as_of, ledger watermarks, completeness | phase-file entity `ActualCost`; **not before PHASE_07 / 09**; immutable; its operations are added to the contract then | S3 |
-| `costing_variance` | estimate FK, actual snapshot FK, component, price and quantity (or rate and time) variance | **waits for the actual snapshot**; same component on both sides; no figure if either side is incomplete | S3 |
+| `costing_variance` | estimate FK, actual snapshot FK, component, `price_variance_amount_rial`, `quantity_variance_amount_rial` (signed) | **waits for the actual snapshot**; same component on both sides; no figure if either side is incomplete | S3 |
 | `hr_skill_assessment` | skill_validity FK, level 1–5, assessed_on, review_due NULL, assessed_by, status | CHECK level; decided by another person | S3 |
 | `hr_certificate` | member FK, resource_class FK, title, issued_on, valid_until NULL, document FK NULL, status | valid_until ≥ issued_on | S3 |
 | `hr_training_record` | member FK, title, start / end, result, document FK NULL | end ≥ start | S3 |
@@ -119,12 +120,12 @@ no float. Sensitivity: S2 operational, S3 confidential, **S4 pay**.
 | `hr_pay_change_request` / `_decision` | member FK, proposed_salary_value (encrypted), reason, effective_from, status, requested_by; decision: stage, decided_by / at, note | stages in order; every decider ≠ requester and ≠ each other | **S4** |
 | `hr_pay_access_log` | actor, member FK, purpose, at, request_id | append-only; written in the same transaction as the read | S4 |
 | `hr_performance_target` / `_revision` | member or line, period, original SWU, adjusted SWU, reason, approved_by | original immutable; **not before PHASE_07** | S3 |
-| `analytics_metric` / `_revision` | code, name_fa, formula_key, formula_text, unit, required_sources, allowed_dimensions, owner_unit, status, approved_by | one PUBLISHED revision per metric; published revision immutable | S2 |
+| `analytics_metric` / `_revision` | code, name_fa, formula_key, formula_text, unit, required_sources, allowed_dimensions, owner_unit, status, proposed_by, decided_by / at | one PUBLISHED revision per metric; published revision immutable | S2 |
 | `analytics_metric_snapshot` / `_lineage` | metric_revision FK, dimensions, period, value NULL, state, coverage, source watermarks, input_hash; lineage: source_type, source_id, contribution | value NULL ⇔ state ≠ OK; immutable; no pay table may be a source | S2/S3 |
 
 ## 6. State machines (proposed)
 ### 6.1 Rate and material price revision
-`DRAFT → PROPOSED → APPROVED → SUPERSEDED`; `PROPOSED → REJECTED`. Approval by another person with fresh MFA. A new
+`PROPOSED → APPROVED → SUPERSEDED`; `PROPOSED → REJECTED`. Approval by another person with fresh MFA. A new
 approved revision sets the end date and SUPERSEDED status of the previous one, nothing else; past estimates keep their revision.
 ### 6.2 Estimate
 `DRAFT → CALCULATED → REVIEWED → SUPERSEDED`. Completeness is separate: `COMPLETE`, `INCOMPLETE` (with one problem per

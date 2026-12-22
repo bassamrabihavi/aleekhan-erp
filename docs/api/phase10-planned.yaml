@@ -2272,7 +2272,6 @@ components:
         status:
           type: string
           enum:
-          - DRAFT
           - PROPOSED
           - APPROVED
           - REJECTED
@@ -2352,8 +2351,8 @@ components:
           maxLength: 2000
     Estimate:
       description: total_amount_rial and unit_cost_rial are null while completeness is INCOMPLETE (INV-10-06), and
-        absent without costing.margin.read (P10-C23). lines is absent without costing.breakdown.read, because amount
-        and quantity together reveal the labour rate (P10-C21).
+        absent without costing.margin.read (P10-C23). lines is absent without both costing.breakdown.read and costing.margin.read
+        (the lines add up to the hidden total) and because amount and quantity together reveal the labour rate (P10-C21).
       type: object
       additionalProperties: false
       required:
@@ -2460,7 +2459,8 @@ components:
           format: date
     EstimateLine:
       description: Names its source revision and its price or rate revision (INV-10-03, FIN-01). amount_rial is
-        null exactly when problem is set.
+        null exactly when problem is set. source_id and source_revision_no are null only when the source itself
+        does not exist (TIME_STANDARD_MISSING, COMPONENT_POLICY_MISSING, BOM_INCOMPLETE); an id is never invented.
       type: object
       additionalProperties: false
       required:
@@ -2485,10 +2485,14 @@ components:
           - OVERHEAD_DRIVER
           - COMPONENT_POLICY
         source_id:
-          type: string
+          type:
+          - string
+          - 'null'
           format: uuid
         source_revision_no:
-          type: integer
+          type:
+          - integer
+          - 'null'
           minimum: 1
         input_qty:
           type:
@@ -2663,7 +2667,6 @@ components:
         status:
           type: string
           enum:
-          - DRAFT
           - PROPOSED
           - APPROVED
           - REJECTED
@@ -3528,7 +3531,6 @@ components:
         status:
           type: string
           enum:
-          - DRAFT
           - PROPOSED
           - APPROVED
           - REJECTED

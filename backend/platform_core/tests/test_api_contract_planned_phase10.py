@@ -209,6 +209,9 @@ def test_cost_lines_are_traceable_and_money_is_decimal_text() -> None:
         "rate_revision_id",
         "problem",
     } <= set(line["required"])
+    # REV-1010: a missing source is said to be missing, never given an invented id
+    for field in ("source_id", "source_revision_no"):
+        assert "null" in line["properties"][field]["type"], field
     components = set(_schemas()["CostComponent"]["enum"])
     assert {"MATERIAL", "LABOUR", "MACHINE", "OVERHEAD"} <= components
     estimate = _schemas()["Estimate"]

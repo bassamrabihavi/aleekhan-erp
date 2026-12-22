@@ -6,7 +6,10 @@ a time. Defaults under DEC-068 are applied only after the question was asked and
 **Never defaulted:** the names of people who may see pay, and every rate, price, margin, target or validity period.
 
 ## DEC-022 (P0) — who may see individual pay, and who approves a change
-Asked by card 2026-12-22 16:38 UTC; DEC-068 default (a) from 18:38 UTC if unanswered.
+Asked by card 2026-12-22 16:38 UTC. **Answered by the employer in the thread 2026-12-22 16:47 UTC:** «مالک بغیر از مالی هم بتواند ببیند».
+Applied as (a) plus the owner: HR, the named approvers and the owner see individual pay; Finance does not. The words could
+also mean "Finance and the owner"; the narrower reading was applied and told to the employer. To be copied to the shared
+decision log when numbers are assigned. Still open: the names of the approvers. The options as asked:
 - (a) Only HR and the approvers the employer names. A change goes through the line manager's review, HR, then management;
   nobody decides twice. Finance, system admin and supervisors do not see individual pay. The owner sees it only if he
   gives himself the approver role, and that is recorded. Every view is logged. **Recommended.**
