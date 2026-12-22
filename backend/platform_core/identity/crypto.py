@@ -14,6 +14,8 @@ unencrypted).
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 from typing import Final
 
@@ -44,6 +46,14 @@ def encrypt(plaintext: bytes, *, aad: bytes) -> tuple[str, bytes]:
     ref = current_key_ref()
     nonce = os.urandom(NONCE_BYTES)
     return ref, MAGIC + nonce + AESGCM(_keys()[ref]).encrypt(nonce, plaintext, aad)
+
+
+def keyed_digest(data: bytes, *, purpose: bytes) -> str:
+    """``<key_ref>:<HMAC-SHA-256 hex>`` of ``data`` under a subkey of the current key (PHASE_10 / 10.3). For a
+    value that must be compared but is so short that a plain hash of it could be reversed by trying."""
+    ref = current_key_ref()
+    subkey = hmac.digest(_keys()[ref], b"AKD1:" + purpose, hashlib.sha256)
+    return f"{ref}:{hmac.new(subkey, data, hashlib.sha256).hexdigest()}"
 
 
 def decrypt(blob: bytes, *, key_ref: str, aad: bytes) -> bytes:

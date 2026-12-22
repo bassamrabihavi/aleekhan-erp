@@ -64,6 +64,21 @@ PERMISSIONS = {
     "costing.quote.issue": True,
     "hr.labour_rate.run": True,
     "hr.payroll.read": True,
+    "hr.skill.read": False,
+    "hr.skill.manage": False,
+    "hr.skill.approve": True,
+    "hr.payroll_request.read": True,
+    "hr.payroll_request.create": False,
+    "hr.payroll_request.decide": True,
+    # one per stage, not in the contract yet (hr/pay.STAGE_PERMISSION)
+    "hr.payroll_performance.decide": True,
+    "hr.payroll_hr.decide": True,
+    "hr.payroll_management.decide": True,
+    "analytics.metric.read": False,
+    "analytics.metric.manage": False,
+    "analytics.metric.approve": True,
+    # an existing permission of another module, for the lineage tests
+    "commercial.order.read": False,
 }
 COSTING = tuple(p for p in PERMISSIONS if p.startswith("costing."))
 PAYROLL = "hr.payroll.read"

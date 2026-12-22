@@ -1,0 +1,4 @@
+$ pytest -q platform_core/tests/test_phase10_metrics_engine.py platform_core/tests/test_integration_events.py (orchestrator run)
+.................................                                        [100%]
+33 passed in 71.97s (0:01:11)
+exit=0

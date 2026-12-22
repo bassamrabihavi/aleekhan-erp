@@ -1579,7 +1579,57 @@ _PHASE10: tuple[EventSpec, ...] = (
 )
 
 
-CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06, *_PHASE10))
+# HR and metrics slice of 10.3. A pay change request or pay record emits NO event (discovery 6.6): its history
+# is in the HR tables and in the audit trail.
+HRM: Final = "platform_core.hr"
+ANL: Final = "platform_core.analytics"
+
+_PHASE10_HR: tuple[EventSpec, ...] = (
+    *(
+        _spec(
+            f"hr.skill_assessment.{v}",
+            HRM,
+            "hr.skill_assessment",
+            f"skill level {v} (approver != maker); never read by scheduling",
+            {"id": U, "skill_validity_id": U},
+        )
+        for v in ("proposed", "approved", "rejected", "superseded")
+    ),
+    *(
+        _spec(f"hr.certificate.{v}", HRM, "hr.certificate", f"certificate {v}", {"id": U, "member_id": U})
+        for v in ("created", "expired", "revoked")
+    ),
+    *(
+        _spec(
+            f"hr.training_record.{v}",
+            HRM,
+            "hr.training_record",
+            f"training record {v}",
+            {"id": U, "member_id": U},
+        )
+        for v in ("created", "completed")
+    ),
+    *(
+        _spec(
+            f"analytics.metric_revision.{v}",
+            ANL,
+            "analytics.metric_revision",
+            f"metric definition {v}",
+            {"id": U, "metric_id": U, "revision_no": N},
+        )
+        for v in ("proposed", "approved", "rejected", "published", "retired")
+    ),
+    _spec(
+        "analytics.metric_snapshot.stored",
+        ANL,
+        "analytics.metric_snapshot",
+        "metric snapshot stored with its lineage; never the value or the state",
+        {"id": U, "metric_revision_id": U},
+    ),
+)
+
+
+CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06, *_PHASE10, *_PHASE10_HR))
 
 
 def _synthetic_allowed(event_type: str) -> bool:

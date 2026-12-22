@@ -1,0 +1,431 @@
+"""Pay change requests, pay records and the logged reads of pay (PHASE_10 / 10.3; discovery 6.4, DEC-022,
+INV-10-07, -08). Pay is the full cost to the employer (P10-D9 (a)).
+
+* **Values** exist only encrypted (``vault``) and in the answers of :func:`get_member_pay` and
+  :func:`get_pay_request`. Those two need ``hr.payroll.read`` with a fresh MFA and write
+  ``hr_pay_access_log`` in the transaction of the read: without the row there is no answer. A refused attempt
+  is audited. ``reason``, ``note`` and ``purpose`` may quote a value: they stay in their own column.
+* **Stages.** Each stage is decided by one person who is neither the requester nor the writer, nor an earlier
+  decider, nor the member. WHO decides a stage is open (names, DEC-022), so it is a permission:
+  ``hr.payroll_request.decide`` of the contract plus the one of the stage (:data:`STAGE_PERMISSION`). With the
+  contract permission alone an HR person could give the management approval. No role holds any of them.
+* **Effect.** The pay record is written in the transaction of the last approval when the start date has come,
+  otherwise by :func:`apply_due_pay` on that day; ``created_by`` is the person who gave the last approval.
+  Requests that could never take effect are refused (start not after the newest record, or equal to that of
+  another approved request), and approved requests of a member take effect in the order of their start.
+* No outbox event and no service account: only the sweep runs as the system, and it decides nothing.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any, Final
+
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.views.decorators.debug import sensitive_variables
+
+from platform_core.authz.policy import Caller, can
+from platform_core.costing.p10common import (
+    authorize,
+    check_version,
+    day,
+    decimal_in,
+    document_no,
+    edge,
+    lock,
+    not_maker,
+    one,
+    text,
+    today,
+)
+from platform_core.costing.read import _page
+from platform_core.costing.refusals import R10
+from platform_core.costing.refusals import refuse as refuse10
+from platform_core.engine.context import Actor, RequestContext
+from platform_core.engine.errors import AccessDenied, EngineContractError, MfaRequired, NotFound
+from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work, unit_of_work_or_nothing
+from platform_core.models import AuditOutcome
+from platform_core.product_identity.usecase import GLOBAL_RECORD
+from platform_core.workforce.models import WorkforceMember
+
+from . import machines, vault, views
+from .models import (
+    DECISION_STAGES,
+    PayAccessLog,
+    PayChangeDecision,
+    PayChangeRequest,
+    PayDecision,
+    PayRecord,
+    PayStage,
+)
+from .refusals import H10, refuse
+from .skills import not_own
+
+PAY_READ: Final = "hr.payroll.read"
+READ: Final = "hr.payroll_request.read"
+CREATE: Final = "hr.payroll_request.create"
+DECIDE: Final = "hr.payroll_request.decide"
+STAGE_PERMISSION: Final = {
+    PayStage.PERFORMANCE_REVIEW: "hr.payroll_performance.decide",
+    PayStage.HR_REVIEW: "hr.payroll_hr.decide",
+    PayStage.MANAGEMENT_APPROVAL: "hr.payroll_management.decide",
+}
+_NEXT: Final = {
+    PayStage.PERFORMANCE_REVIEW: PayStage.HR_REVIEW,
+    PayStage.HR_REVIEW: PayStage.MANAGEMENT_APPROVAL,
+    PayStage.MANAGEMENT_APPROVAL: PayStage.APPROVED,
+}
+REQUEST: Final = "hr.pay_change_request"
+RECORD: Final = "hr.pay_record"
+
+
+# ---------------------------------------------------------------------------------------------- helpers
+@contextmanager
+def refusal_audited(
+    caller: Caller, action: str, resource: str, target: uuid.UUID | None, request_id: uuid.UUID | None
+) -> Iterator[None]:
+    """INV-10-08, TC20: a refused attempt on pay leaves an audit row of its own transaction. Use it outside a
+    unit of work: inside one the row would be rolled back with the refusal."""
+    try:
+        yield
+    except (AccessDenied, MfaRequired, NotFound) as exc:
+        with unit_of_work(caller.context(request_id), require_event=False) as uow:
+            uow.audit(
+                action=action,
+                resource_type=resource,
+                resource_id=str(target or ""),
+                outcome=AuditOutcome.DENIED,
+                after={"code": exc.code.value},
+            )
+        raise
+
+
+@contextmanager
+def _db_guard() -> Iterator[None]:
+    """The checks above come first, so a refusal of the database is an error of this module. Only the name of
+    the rule is kept: PostgreSQL adds the whole row to a constraint error."""
+    try:
+        with transaction.atomic():
+            yield
+    except IntegrityError as exc:
+        rule = re.search(r"\b(?:ck|uq|fk)_\w+", str(exc))
+        raise EngineContractError(f"pay write refused by {rule[0] if rule else 'the database'}") from None
+
+
+def _audit(uow: UnitOfWork, verb: str, req: PayChangeRequest, before: str | None = None) -> None:
+    uow.audit(
+        action=f"{REQUEST}.{verb}",
+        resource_type=REQUEST,
+        resource_id=str(req.pk),
+        resource_version=req.row_version,
+        before={"stage": before} if before else None,
+        after={"stage": req.stage, "member_id": str(req.member_id)},
+    )
+
+
+def _can_take_effect(member_id: uuid.UUID, start: dt.date) -> None:
+    taken = PayRecord.objects.filter(member_id=member_id, effective_from__gte=start).exists()
+    if (
+        taken
+        or PayChangeRequest.objects.filter(
+            member_id=member_id, stage=PayStage.APPROVED, effective_from=start
+        ).exists()
+    ):
+        refuse(
+            H10.PAY_START_NOT_AFTER_LATEST,
+            field="effective_from",
+            detail="the start date is not after the newest approved pay of this person",
+        )
+
+
+# ---------------------------------------------------------------------------------------------- requests
+@sensitive_variables("proposed_salary_value", "value")
+def create_pay_request(
+    caller: Caller,
+    *,
+    member_id: Any,
+    proposed_salary_value: Any,
+    effective_from: Any,
+    reason: Any,
+    request_id: uuid.UUID | None = None,
+) -> PayChangeRequest:
+    authorize(caller, CREATE)
+    value = decimal_in(proposed_salary_value, field="proposed_salary_value", places=4)
+    start = day(effective_from, field="effective_from")
+    why = text(reason, field="reason")
+    with unit_of_work(caller.context(request_id), require_event=False) as uow:
+        member = one(WorkforceMember.objects.all(), member_id, field="member_id")
+        not_own(caller, member)
+        _can_take_effect(member.pk, start)
+        pk = uuid.uuid4()
+        key_ref, blob = vault.seal(value, pk)
+        with _db_guard():
+            req = PayChangeRequest.objects.create(
+                id=pk,
+                request_no=document_no("PR"),
+                member=member,
+                proposed_salary_value_encrypted=blob,
+                proposed_salary_value_key_ref=key_ref,
+                effective_from=start,
+                reason=why,
+                requested_by_id=caller.user_id,
+                created_by_id=caller.user_id,
+                updated_by_id=caller.user_id,
+            )
+        req.refresh_from_db()
+        _audit(uow, "create", req)
+    return req
+
+
+def _leave_draft(
+    caller: Caller,
+    pay_request_id: uuid.UUID,
+    target: PayStage,
+    verb: str,
+    *,
+    reason: Any,
+    expected_version: int | None,
+    request_id: uuid.UUID | None,
+) -> PayChangeRequest:
+    authorize(caller, CREATE)
+    text(reason, field="reason")
+    with unit_of_work(caller.context(request_id), require_event=False) as uow:
+        req = lock(PayChangeRequest, pay_request_id)
+        if req.requested_by_id != caller.user_id:  # an own draft only; another one does not exist here
+            raise NotFound()
+        check_version(req, expected_version)
+        edge(machines.PAY, req.stage, target)
+        if target == PayStage.PERFORMANCE_REVIEW:
+            _can_take_effect(req.member_id, req.effective_from)
+        PayChangeRequest.objects.filter(pk=req.pk).update(stage=target, updated_by_id=caller.user_id)
+        req.refresh_from_db()
+        _audit(uow, verb, req, before=PayStage.DRAFT)
+    return req
+
+
+def submit_pay_request(
+    caller: Caller,
+    pay_request_id: uuid.UUID,
+    *,
+    reason: Any,
+    expected_version: int | None,
+    request_id: uuid.UUID | None = None,
+) -> PayChangeRequest:
+    """The contract asks for a ``reason`` but no column takes it: it is checked and NOT stored (10.4)."""
+    return _leave_draft(
+        caller, pay_request_id, PayStage.PERFORMANCE_REVIEW, "submit",
+        reason=reason, expected_version=expected_version, request_id=request_id,
+    )  # fmt: skip
+
+
+def withdraw_pay_request(
+    caller: Caller,
+    pay_request_id: uuid.UUID,
+    *,
+    reason: Any,
+    expected_version: int | None,
+    request_id: uuid.UUID | None = None,
+) -> PayChangeRequest:
+    """``reason`` as in :func:`submit_pay_request`."""
+    return _leave_draft(
+        caller, pay_request_id, PayStage.WITHDRAWN, "withdraw",
+        reason=reason, expected_version=expected_version, request_id=request_id,
+    )  # fmt: skip
+
+
+def decide_pay_request(
+    caller: Caller,
+    pay_request_id: uuid.UUID,
+    *,
+    decision: Any,
+    note: Any,
+    expected_version: int | None,
+    request_id: uuid.UUID | None = None,
+) -> PayChangeRequest:
+    """Decide the current stage. The database moves the request when the decision row is inserted."""
+    authorize(caller, DECIDE)
+    if decision not in PayDecision.values:
+        refuse10(R10.INVALID, field="decision")
+    why = text(note, field="note")
+    with unit_of_work(caller.context(request_id), require_event=False) as uow:
+        req = lock(PayChangeRequest, pay_request_id)
+        check_version(req, expected_version)
+        if req.stage not in DECISION_STAGES:
+            refuse(H10.PAY_REQUEST_STAGE_ORDER, field="stage", detail="the request is at no decision stage")
+        stage = PayStage(req.stage)
+        authorize(caller, STAGE_PERMISSION[stage])
+        not_own(caller, WorkforceMember.objects.get(pk=req.member_id))
+        not_maker(caller, req.requested_by_id, req.created_by_id)
+        if PayChangeDecision.objects.filter(request=req, decided_by_id=caller.user_id).exists():
+            refuse(H10.PAY_STAGE_ALREADY_DECIDED, detail="nobody decides two stages of one request")
+        approve = decision == PayDecision.APPROVE
+        edge(machines.PAY, stage, _NEXT[stage] if approve else PayStage.REJECTED)
+        if approve:
+            _can_take_effect(req.member_id, req.effective_from)
+        with _db_guard():
+            PayChangeDecision.objects.create(
+                request=req, stage=stage, decision=decision, decided_by_id=caller.user_id, note=why
+            )
+        req.refresh_from_db()
+        _audit(uow, "approve" if approve else "reject", req, before=stage)
+        if req.stage == PayStage.APPROVED:
+            _apply_due(uow, req.member_id, today())
+            req.refresh_from_db()
+    return req
+
+
+# ---------------------------------------------------------------------------------------------- effect
+def _due(on: dt.date) -> Q:
+    return Q(stage=PayStage.APPROVED, effective_from__lte=on)
+
+
+def _apply_due(uow: UnitOfWork, member_id: uuid.UUID, on: dt.date) -> int:
+    """Write the pay records of the member's due requests in the order of their start dates."""
+    done = 0
+    rows = PayChangeRequest.objects.select_for_update().filter(_due(on), member_id=member_id)
+    for req in rows.order_by("effective_from"):
+        last = PayChangeDecision.objects.get(request=req, stage=PayStage.MANAGEMENT_APPROVAL)
+        with _db_guard():
+            rec = PayRecord.objects.create(
+                member_id=member_id,
+                salary_value_encrypted=bytes(req.proposed_salary_value_encrypted),
+                salary_value_key_ref=req.proposed_salary_value_key_ref,
+                effective_from=req.effective_from,
+                source_request=req,
+                created_by_id=last.decided_by_id,
+            )
+        req.refresh_from_db()
+        uow.audit(
+            action=f"{RECORD}.create",
+            resource_type=RECORD,
+            resource_id=str(rec.pk),
+            after={"member_id": str(member_id), "source_request_id": str(req.pk)},
+        )
+        _audit(uow, "take_effect", req, before=PayStage.APPROVED)
+        done += 1
+    return done
+
+
+def apply_due_pay(*, limit: int = 500, request_id: uuid.UUID | None = None) -> int:
+    """Sweep (system actor): pay records of approved requests whose start date has come, for at most ``limit``
+    persons, one transaction each. Not scheduled yet (10.6)."""
+    on = today()
+    members = (
+        PayChangeRequest.objects.filter(_due(on)).order_by("member_id").values_list("member_id", flat=True)
+    )
+    done = 0
+    for member_id in list(members.distinct()[:limit]):
+        ctx = RequestContext(Actor.system(), request_id=request_id)
+        with unit_of_work_or_nothing(ctx, require_event=False) as uow:
+            written = _apply_due(uow, member_id, on)
+            if not written:  # another run was first
+                raise NothingToDo
+            done += written
+    return done
+
+
+# ---------------------------------------------------------------------------------------------- reads
+def list_pay_requests(
+    caller: Caller,
+    *,
+    after: uuid.UUID | None = None,
+    limit: int = 50,
+    request_id: uuid.UUID | None = None,
+) -> list[dict[str, Any]]:
+    """Without values. Own requests and those waiting at a stage the caller may decide; all of them for a
+    reader of pay."""
+    with refusal_audited(caller, f"{REQUEST}.list", REQUEST, None, request_id):
+        authorize(caller, READ)
+    qs = PayChangeRequest.objects.all()
+    if not _may(caller, PAY_READ):
+        stages = [s for s, permission in STAGE_PERMISSION.items() if _may(caller, permission)]
+        qs = qs.filter(Q(requested_by_id=caller.user_id) | Q(stage__in=stages))
+    return [views.pay_request_summary(r) for r in _page(qs, after, limit)]
+
+
+def _may(caller: Caller, action: str) -> bool:
+    try:
+        return can(caller, action, GLOBAL_RECORD)
+    except AccessDenied:  # not in the catalogue
+        return False
+
+
+def _log(
+    uow: UnitOfWork,
+    caller: Caller,
+    member_id: uuid.UUID,
+    why: str,
+    request_id: uuid.UUID | None,
+    req: PayChangeRequest | None = None,
+) -> uuid.UUID:
+    row = PayAccessLog.objects.create(
+        actor_id=caller.user_id,
+        member_id=member_id,
+        pay_change_request=req,
+        purpose=why,
+        request_id=request_id,
+    )
+    uow.audit(
+        action="hr.pay.read",
+        resource_type="hr.pay" if req is None else REQUEST,
+        resource_id=str(member_id if req is None else req.pk),
+        after={"access_log_id": str(row.pk)},
+    )
+    return row.pk
+
+
+@sensitive_variables()
+def get_member_pay(
+    caller: Caller, member_id: uuid.UUID, *, purpose: Any, request_id: uuid.UUID | None = None
+) -> dict[str, Any]:
+    with refusal_audited(caller, "hr.pay.read", "hr.pay", member_id, request_id):
+        authorize(caller, PAY_READ)
+        why = text(purpose, field="purpose")
+        with unit_of_work(caller.context(request_id), require_event=False) as uow:
+            if not WorkforceMember.objects.filter(pk=member_id).exists():
+                raise NotFound()
+            log_id = _log(uow, caller, member_id, why, request_id)
+            rows = list(PayRecord.objects.filter(member_id=member_id).order_by("effective_from"))
+            ends = [r.effective_from for r in rows[1:]] + [None]
+            records = [
+                views.member_pay_record(
+                    r,
+                    vault.unseal(
+                        r.salary_value_encrypted,
+                        key_ref=r.salary_value_key_ref,
+                        request_id=r.source_request_id,
+                    ),
+                    end,
+                )
+                for r, end in zip(rows, ends, strict=True)
+            ]
+    return {"member_id": str(member_id), "records": records, "access_log_id": str(log_id)}
+
+
+@sensitive_variables()
+def get_pay_request(
+    caller: Caller, pay_request_id: uuid.UUID, *, purpose: Any, request_id: uuid.UUID | None = None
+) -> dict[str, Any]:
+    """Needs the permission of the contract and ``hr.payroll.read``: it shows a pay value."""
+    with refusal_audited(caller, "hr.pay.read", REQUEST, pay_request_id, request_id):
+        authorize(caller, READ)
+        authorize(caller, PAY_READ)
+        why = text(purpose, field="purpose")
+        with unit_of_work(caller.context(request_id), require_event=False) as uow:
+            req = PayChangeRequest.objects.filter(pk=pay_request_id).first()
+            if req is None:
+                raise NotFound()
+            log_id = _log(uow, caller, req.member_id, why, request_id, req)
+            value = vault.unseal(
+                req.proposed_salary_value_encrypted,
+                key_ref=req.proposed_salary_value_key_ref,
+                request_id=req.pk,
+            )
+            decisions = list(PayChangeDecision.objects.filter(request=req).order_by("decided_at"))
+            answer = views.pay_request(req, value, decisions, log_id)
+    return answer

@@ -127,8 +127,15 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
   always sets `created_by` and `proposed_by` to the acting person.
 - Business dates (`as_of`, `effective_from`, `assessed_on`, `issued_on`, `started_on`) are entered, not checked
   against the clock. A pay record and a labour rate run are never of a future date.
-- A metric that is truly zero because no source row exists cannot be OK (no lineage row to name): 10.3 decides its state.
-- That the contributions of a lineage add up to the value: engine.
+- A metric that is truly zero because no source row exists cannot be OK (no lineage row to name). Decided in 10.3
+  (`analytics/pure.py`): the calculation names a row it read as evidence, which becomes lineage with the contribution 0;
+  without evidence the snapshot is UNAVAILABLE, never zero.
+- That the contributions of a lineage add up to the value: engine; it stores the sum and takes no value from a caller.
+- The person who gave the last approval is the `created_by` of the pay record, also when the sweep writes it (10.3).
+- The `reason` of submitting or withdrawing a pay request and of publishing or retiring a metric: the planned contract asks
+  for it, but no column takes it. The engine checks it and does not store it (contract fix in 10.4).
+- The request hash of the idempotency record: for pay operations it is made from a keyed fingerprint, because a pay value
+  could be found by trying from a plain hash (`hr/vault.py`).
 - That a labour rate equals the result of its run, the minutes, and which members belong to a group
   (all of them, LEARNER included?): engine, after the minutes basis is decided. Pay is the full cost to the
   employer (P10-D9 (a)).

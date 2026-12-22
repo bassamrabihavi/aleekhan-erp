@@ -1,0 +1,3 @@
+$ /tmp/venv/bin/ruff check .
+All checks passed!
+exit=0

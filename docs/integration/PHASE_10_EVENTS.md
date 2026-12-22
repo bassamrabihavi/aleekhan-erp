@@ -1,4 +1,4 @@
-# PHASE_10 events: costing (step 10.3)
+# PHASE_10 events: costing, HR and metrics (step 10.3)
 
 Work ahead of the formal start: PHASE_10 is not ACTIVE. The types are registered in
 `backend/platform_core/engine/events.py`; the shared `EVENT_CATALOGUE.md` is not changed. Each event is
@@ -28,6 +28,30 @@ note or margin basis. A consumer that needs a figure reads it through the API wi
 | `costing.quote_revision.expired` | a newer revision is issued after its last valid day, same transaction | same |
 | `costing.quote_revision.withdrawn` | an issued revision is withdrawn | same |
 
+## HR and metrics (part 2)
+
+| Event | Written when | Ids besides `id` |
+|---|---|---|
+| `hr.skill_assessment.proposed` | a skill level is proposed (closed while P10-D6 is open) | `skill_validity_id` |
+| `hr.skill_assessment.approved` | another person approves it | same |
+| `hr.skill_assessment.rejected` | another person rejects it | same |
+| `hr.skill_assessment.superseded` | the approval of a later level ends it, same transaction | same |
+| `hr.certificate.created` | a certificate is recorded | `member_id` |
+| `hr.certificate.expired` | the sweep finds it after its last valid day | same |
+| `hr.certificate.revoked` | a certificate is revoked | same |
+| `hr.training_record.created` | a training is recorded | `member_id` |
+| `hr.training_record.completed` | a training in progress gets its result | same |
+| `analytics.metric_revision.proposed` | a metric definition is proposed | `metric_id`, `revision_no` |
+| `analytics.metric_revision.approved` | another person approves it | same |
+| `analytics.metric_revision.rejected` | another person rejects it | same |
+| `analytics.metric_revision.published` | an approved definition is published | same |
+| `analytics.metric_revision.retired` | it is retired, or the publication of a later one ends it, same transaction | same |
+| `analytics.metric_snapshot.stored` | a snapshot is stored with its lineage; the same inputs store nothing | `metric_revision_id` |
+
+**No event about pay.** A pay change request, its decisions, the pay record and every read of pay write audit rows
+(`hr.pay_change_request.*`, `hr.pay_record.create`, `hr.pay.read`) and, for reads, `hr_pay_access_log`; nothing goes to
+the outbox (discovery 6.6). A labour rate run cannot be made yet and has no event type.
+
 Limits today:
 
 - No job expires a quote. The status stays `ISSUED` after the last valid day until a newer revision is
@@ -35,3 +59,6 @@ Limits today:
 - With the shipped policy every estimate is incomplete (open follow-ups of DEC-021), so `estimate.reviewed` and
   the quote events from `reviewed` on do not occur yet.
 - Reading a pay-restricted figure writes the audit action `costing.restricted_rate.read`, not an event.
+- The sweeps `hr.skills.expire_certificates` and `hr.pay.apply_due_pay` are not scheduled (10.6). A certificate is shown as
+  EXPIRED after its last valid day even before the sweep has run; an approved pay change with a future start date stays
+  APPROVED until the sweep runs.

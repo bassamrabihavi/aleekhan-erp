@@ -1,0 +1,5 @@
+$ timeout 580 /tmp/venv/bin/pytest -q --tb=short platform_core/tests/test_integration_events.py platform_core/tests/test_api_contract_planned_phase10.py platform_core/tests/test_log_redaction.py platform_core/tests/test_audit_event.py platform_core/tests/test_outbox_event.py platform_core/tests/test_phase10_schema.py
+........................................................................ [ 62%]
+...........................................                              [100%]
+115 passed in 109.70s (0:01:49)
+exit=0
