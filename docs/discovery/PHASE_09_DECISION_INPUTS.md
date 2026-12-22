@@ -21,6 +21,13 @@ then no such rule exists).
 Blocks: `confirmCustomerReceipt`, `closeSerial`, `reopenSerial`.
 
 ## N9-1 (P0) — who does what
+**ANSWERED by the employer (card, 2026-12-22 17:31 UTC): option (b), not the recommended (a). No new roles: the material
+warehouse roles of DEC-094 also run finished goods and dispatch.** Mapping: `warehouse_officer` does what (a) gives
+`fg_officer`; `warehouse_manager` does what (a) gives `fg_manager`. Unchanged, because it does not come from this
+question: Commercial issues the sales document (21_28 QA 27), QC alone grades and holds, nobody approves his own entry
+(DEC-032). To be entered in the decision log with a DEC id.
+Effect to watch: one person can now receive material and ship product. What still separates duties is the second person
+at the sales document, counts, discrepancies and reversals.
 - (a) **New roles `fg_officer` (receive, count, move, pick, dispatch) and `fg_manager` (resolve discrepancies, approve
   counts and opening stock, reverse a dispatch or receipt, reconcile). `fg_officer` also hands goods blocked by QC to rework or scrap, only on QC's
   disposition. Commercial enters the sales document, authorises returns and

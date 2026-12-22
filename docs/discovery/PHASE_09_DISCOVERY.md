@@ -75,7 +75,7 @@ cost, customer credit (PHASE_10); full reconciliation with Rahkaran sales export
 | C9-12 | Orders already partly delivered before the system starts would never reach "fully delivered" | FG-01 | OPEN → **N9-7** (opening stock and earlier deliveries) |
 | C9-14 | After the first partial delivery the order would become PARTIAL_FULFILLED. In that state today's code allows no change request (`commercial/changes.py` `check_kind_allowed`), no ON_HOLD (`HOLDABLE`, migration 0020), and the remaining pieces leave firm demand (`planning_demand_v`, migration 0047) | code of PHASE_02 / 05 | PROPOSED: PHASE_09 does not write any order status until PHASE_02 / 05 accept PARTIAL_FULFILLED for hold, quantity change and demand of the **outstanding** quantity. These changes ship together in 09.6. Until then the order stays RELEASED_TO_PLAN, which can still be held. Lowering a released order also needs a DEC-059 extension: `QTY_CHANGE` is not in `AFTER_RELEASE_KINDS`, so N9-3 (a) and N9-12 depend on it |
 | C9-15 | DOMAIN "complete serial only with **reconciled** delivered qty" against STATE_TRANSITIONS, where DELIVERED is only a quantity fact | DOMAIN FG row; STATE_TRANSITIONS §5.4 | PROPOSED: DELIVERED = quantity complete; CLOSED also needs every shipment of the serial RECONCILED (INV-09-07); put to the employer in DEC-020 |
-| C9-13 | Material warehouse locations exist (`warehouse_location`, PHASE_06) while the data model says `warehouse.bin` | 21_28 DATA_MODEL 26 | PROPOSED: separate `fg_location` (other owner and permission), same reasoning as C-221 |
+| C9-13 | Material warehouse locations exist (`warehouse_location`, PHASE_06) while the data model says `warehouse.bin` | 21_28 DATA_MODEL 26 | PROPOSED: separate `fg_location` (different goods and permission; the same people since N9-1), same reasoning as C-221 |
 
 ## 4. What PHASE_09 needs from other phases
 Sent to both threads on 2026-12-22. **PHASE_08 accepted all points the same day** (16:54 UTC; table names follow its 08.1
@@ -203,20 +203,22 @@ stays open until N9-12 is answered. Pieces nobody has accounted for stay in tran
 
 ## 7. State machines (PROPOSED)
 ### 7.1 Shipment
+Roles per N9-1, answered (b) by the employer on 2026-12-22: the material warehouse roles also run finished goods.
+
 | From | To | Command | Who (N9-1) | Guard |
 |---|---|---|---|---|
-| — | DRAFT | `createShipment` | dispatch officer, Commercial | one customer; lines ≤ outstanding |
-| DRAFT | DOCUMENT_MATCHED | `matchShipmentDocument` | dispatch officer | every line has a document line with enough undrawn quantity, same serial and customer; matcher ≠ person who entered the document |
-| DOCUMENT_MATCHED | PICKED | `pickShipment` | dispatch officer | INV-09-04; picks = line quantity |
-| DOCUMENT_MATCHED, PICKED | DRAFT | `reopenShipmentDraft` | dispatch officer | reason; picks released |
-| PICKED | DISPATCHED | `dispatchShipment` | dispatch officer | INV-09-04, -05, -06 checked again; the only command that takes goods out of stock |
-| DRAFT, DOCUMENT_MATCHED, PICKED | CANCELLED | `cancelShipment` | dispatch officer | reason; picks released |
-| DISPATCHED (only once N9-6 is decided) | PICKED | `reverseDispatch` | dispatch manager (MFA) | goods never left; no customer receipt; mirror ledger entries (N9-6) |
+| — | DRAFT | `createShipment` | warehouse officer, Commercial | one customer; lines ≤ outstanding |
+| DRAFT | DOCUMENT_MATCHED | `matchShipmentDocument` | warehouse officer | every line has a document line with enough undrawn quantity, same serial and customer; matcher ≠ person who entered the document |
+| DOCUMENT_MATCHED | PICKED | `pickShipment` | warehouse officer | INV-09-04; picks = line quantity |
+| DOCUMENT_MATCHED, PICKED | DRAFT | `reopenShipmentDraft` | warehouse officer | reason; picks released |
+| PICKED | DISPATCHED | `dispatchShipment` | warehouse officer | INV-09-04, -05, -06 checked again; the only command that takes goods out of stock |
+| DRAFT, DOCUMENT_MATCHED, PICKED | CANCELLED | `cancelShipment` | warehouse officer | reason; picks released |
+| DISPATCHED (only once N9-6 is decided) | PICKED | `reverseDispatch` | warehouse manager (MFA) | goods never left; no customer receipt; mirror ledger entries (N9-6) |
 | DISPATCHED | CUSTOMER_RECEIVED | `confirmCustomerReceipt` | per DEC-020 / N9-9 | every piece of every line is accounted for and all were received; until then the shipment stays DISPATCHED and the command can be repeated for the rest |
 | DISPATCHED | RETURN_PENDING | `confirmCustomerReceipt` with a shortfall | same | every piece is accounted for and some were refused or lost |
 | DISPATCHED → RETURN_PENDING also opens, by the system, one return with origin REFUSED per refused line | | | | |
 | CUSTOMER_RECEIVED | RETURN_PENDING | `authorizeReturn` | Commercial | reason |
-| CUSTOMER_RECEIVED, RETURN_PENDING | RECONCILED | `reconcileShipment` | dispatch manager | every piece accounted for; no open return |
+| CUSTOMER_RECEIVED, RETURN_PENDING | RECONCILED | `reconcileShipment` | warehouse manager | every piece accounted for; no open return |
 
 A return authorised after RECONCILED does not re-open the shipment; it is its own record against the line.
 

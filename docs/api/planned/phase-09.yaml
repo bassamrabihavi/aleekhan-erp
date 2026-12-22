@@ -51,8 +51,8 @@ paths:
       - fg-stock
       operationId: getFgSummary
       summary: Counters of page 26
-      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404.
+      description: 'Requires permission `fg.stock.read` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -82,8 +82,8 @@ paths:
       - fg-stock
       operationId: listFgLocations
       summary: List finished-goods locations
-      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404.
+      description: 'Requires permission `fg.stock.read` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -112,8 +112,8 @@ paths:
       - fg-stock
       operationId: createFgLocation
       summary: Create a location
-      description: Requires permission `fg.location.manage` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404.
+      description: 'Requires permission `fg.location.manage` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.location.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -165,8 +165,9 @@ paths:
       - fg-stock
       operationId: updateFgLocation
       summary: Rename or retire a location
-      description: Requires permission `fg.location.manage` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404. Retiring is refused while it holds stock.
+      description: 'Requires permission `fg.location.manage` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Retiring is refused
+        while it holds stock.'
       x-aleekhan-permission: fg.location.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -214,8 +215,8 @@ paths:
       - fg-stock
       operationId: listReceivableReleases
       summary: Goods released by QC and not yet fully received
-      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404.
+      description: 'Requires permission `fg.stock.read` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -253,8 +254,8 @@ paths:
       - fg-stock
       operationId: listFgReceipts
       summary: List receipts
-      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404.
+      description: 'Requires permission `fg.stock.read` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -294,10 +295,10 @@ paths:
       - fg-stock
       operationId: postFgReceipt
       summary: Post a physical receipt of goods released by QC
-      description: Requires permission `fg.receipt.post` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-10 is decided; nothing is
-        written. Only an ACTIVE release that does not come from a return; more than receivable_qty is refused (INV-09-02,
-        -13).
+      description: 'Requires permission `fg.receipt.post` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED
+        until N9-10 is decided; nothing is written. Only an ACTIVE release that does not come from a return; more
+        than receivable_qty is refused (INV-09-02, -13).'
       x-aleekhan-permission: fg.receipt.post
       x-aleekhan-pending-proposal:
       - N9-10
@@ -351,8 +352,8 @@ paths:
       - fg-stock
       operationId: getFgReceipt
       summary: Read a receipt
-      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404.
+      description: 'Requires permission `fg.stock.read` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -391,9 +392,9 @@ paths:
       - fg-stock
       operationId: matchReceiptDocument
       summary: Record the Rahkaran receipt number
-      description: Requires permission `fg.receipt.match_document` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-2 is decided; nothing
-        is written.
+      description: 'Requires permission `fg.receipt.match_document` (N9-1, answered: material warehouse roles; no
+        role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409
+        RULE_NOT_APPROVED until N9-2 is decided; nothing is written.'
       x-aleekhan-permission: fg.receipt.match_document
       x-aleekhan-pending-proposal:
       - N9-2
@@ -450,10 +451,10 @@ paths:
       - fg-stock
       operationId: reverseFgReceipt
       summary: Correct a receipt recorded by mistake
-      description: Requires permission `fg.receipt.reverse` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-6 is decided; nothing is
-        written. The whole receipt, only while all its goods are in stock and unpicked (STOCK_NOT_AVAILABLE). The
-        reverser is not the counter.
+      description: 'Requires permission `fg.receipt.reverse` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED
+        until N9-6 is decided; nothing is written. The whole receipt, only while all its goods are in stock and
+        unpicked (STOCK_NOT_AVAILABLE). The reverser is not the counter.'
       x-aleekhan-permission: fg.receipt.reverse
       x-aleekhan-mfa-step-up: true
       x-aleekhan-pending-proposal:
@@ -504,8 +505,8 @@ paths:
       - fg-stock
       operationId: listFgDiscrepancies
       summary: List count discrepancies
-      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404.
+      description: 'Requires permission `fg.stock.read` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -550,9 +551,9 @@ paths:
       - fg-stock
       operationId: resolveFgDiscrepancy
       summary: Resolve a discrepancy
-      description: Requires permission `fg.discrepancy.resolve` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-10 is decided; nothing
-        is written. The resolver is not the counter.
+      description: 'Requires permission `fg.discrepancy.resolve` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED
+        until N9-10 is decided; nothing is written. The resolver is not the counter.'
       x-aleekhan-permission: fg.discrepancy.resolve
       x-aleekhan-mfa-step-up: true
       x-aleekhan-pending-proposal:
@@ -603,8 +604,8 @@ paths:
       - fg-stock
       operationId: listFgStock
       summary: Stock per serial, release and location
-      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404.
+      description: 'Requires permission `fg.stock.read` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -648,8 +649,8 @@ paths:
       - fg-stock
       operationId: listFgLedger
       summary: Ledger history
-      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404.
+      description: 'Requires permission `fg.stock.read` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -687,9 +688,10 @@ paths:
       - fg-stock
       operationId: moveFgStock
       summary: Move goods between two locations
-      description: Requires permission `fg.stock.move` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404. Picked goods are not moved. Between STORAGE locations, or into QUARANTINE;
-        never out of QUARANTINE while the release is not ACTIVE, and never goods held under a return (INV-09-10).
+      description: 'Requires permission `fg.stock.move` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404. Picked goods are not
+        moved. Between STORAGE locations, or into QUARANTINE; never out of QUARANTINE while the release is not ACTIVE,
+        and never goods held under a return (INV-09-10).'
       x-aleekhan-permission: fg.stock.move
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -734,9 +736,9 @@ paths:
       - fg-stock
       operationId: issueBlockedStock
       summary: Hand goods blocked by QC to rework or scrap
-      description: Requires permission `fg.stock.issue_blocked` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Only on a QC disposition and at most its quantity (INV-09-12);
-        never a delivery.
+      description: 'Requires permission `fg.stock.issue_blocked` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Only on a QC disposition
+        and at most its quantity (INV-09-12); never a delivery.'
       x-aleekhan-permission: fg.stock.issue_blocked
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -781,8 +783,8 @@ paths:
       - fg-stock
       operationId: listFgCounts
       summary: List stock counts
-      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404.
+      description: 'Requires permission `fg.stock.read` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -811,8 +813,8 @@ paths:
       - fg-stock
       operationId: startFgCount
       summary: Start a blind count of a location
-      description: Requires permission `fg.count.manage` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404.
+      description: 'Requires permission `fg.count.manage` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.count.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -864,8 +866,8 @@ paths:
       - fg-stock
       operationId: getFgCount
       summary: Read a count
-      description: Requires permission `fg.stock.read` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404.
+      description: 'Requires permission `fg.stock.read` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -904,8 +906,8 @@ paths:
       - fg-stock
       operationId: recordFgCountLine
       summary: Record a counted line
-      description: Requires permission `fg.count.manage` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404.
+      description: 'Requires permission `fg.count.manage` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.count.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -960,8 +962,8 @@ paths:
       - fg-stock
       operationId: submitFgCount
       summary: Submit a count
-      description: Requires permission `fg.count.manage` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404.
+      description: 'Requires permission `fg.count.manage` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.count.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1010,10 +1012,10 @@ paths:
       - fg-stock
       operationId: approveFgCount
       summary: Approve and post the differences
-      description: Requires permission `fg.count.approve` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-7, N9-11 is decided; nothing
-        is written. N9-7 for kind OPENING, N9-11 for PERIODIC. The approver is not a counter; a surplus above what
-        QC released is refused (INV-09-02).
+      description: 'Requires permission `fg.count.approve` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED
+        until N9-7, N9-11 is decided; nothing is written. N9-7 for kind OPENING, N9-11 for PERIODIC. The approver
+        is not a counter; a surplus above what QC released is refused (INV-09-02).'
       x-aleekhan-permission: fg.count.approve
       x-aleekhan-mfa-step-up: true
       x-aleekhan-pending-proposal:
@@ -1066,8 +1068,8 @@ paths:
       - fg-stock
       operationId: rejectFgCount
       summary: Reject a count
-      description: Requires permission `fg.count.approve` (proposal N9-1; no role holds it until decided). A record
-        outside the caller's scope answers 404.
+      description: 'Requires permission `fg.count.approve` (N9-1, answered: material warehouse roles; no role holds
+        it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.count.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -1116,8 +1118,8 @@ paths:
       - dispatch
       operationId: getDispatchSummary
       summary: Counters of page 27
-      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.read` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1147,8 +1149,8 @@ paths:
       - dispatch
       operationId: listOpenCommitments
       summary: Ordered, delivered, in transit and outstanding per serial
-      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.read` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1192,8 +1194,8 @@ paths:
       - dispatch
       operationId: listSalesDocuments
       summary: List Rahkaran sales issues
-      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.read` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1228,9 +1230,9 @@ paths:
       - dispatch
       operationId: enterSalesDocument
       summary: Enter a Rahkaran sales issue (evidence only)
-      description: Requires permission `dispatch.document.enter` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-2 is decided; nothing
-        is written. Never changes stock (FG-02).
+      description: 'Requires permission `dispatch.document.enter` (N9-1, answered: material warehouse roles; no
+        role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409
+        RULE_NOT_APPROVED until N9-2 is decided; nothing is written. Never changes stock (FG-02).'
       x-aleekhan-permission: dispatch.document.enter
       x-aleekhan-pending-proposal:
       - N9-2
@@ -1293,8 +1295,8 @@ paths:
       - dispatch
       operationId: getSalesDocument
       summary: Read a sales issue
-      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.read` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1333,9 +1335,9 @@ paths:
       - dispatch
       operationId: cancelSalesDocument
       summary: Cancel a wrongly entered document
-      description: Requires permission `dispatch.document.enter` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Refused while a live shipment uses it or anything was dispatched
-        from it (SALES_DOCUMENT_IN_USE).
+      description: 'Requires permission `dispatch.document.enter` (N9-1, answered: material warehouse roles; no
+        role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Refused while
+        a live shipment uses it or anything was dispatched from it (SALES_DOCUMENT_IN_USE).'
       x-aleekhan-permission: dispatch.document.enter
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1383,8 +1385,8 @@ paths:
       - dispatch
       operationId: listShipments
       summary: List shipments
-      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.read` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1430,8 +1432,8 @@ paths:
       - dispatch
       operationId: createShipment
       summary: Create a shipment plan for one customer
-      description: Requires permission `dispatch.shipment.plan` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.plan` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.plan
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1483,8 +1485,8 @@ paths:
       - dispatch
       operationId: getShipment
       summary: Read a shipment
-      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.read` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1513,8 +1515,8 @@ paths:
       - dispatch
       operationId: updateShipment
       summary: Change a DRAFT shipment
-      description: Requires permission `dispatch.shipment.plan` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.plan` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.plan
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1569,8 +1571,8 @@ paths:
       - dispatch
       operationId: checkShipmentEligibility
       summary: Check before departure (information only)
-      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.read` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1609,9 +1611,9 @@ paths:
       - dispatch
       operationId: matchShipmentDocument
       summary: Match the lines to a sales issue
-      description: Requires permission `dispatch.shipment.match_document` (proposal N9-1; no role holds it until
-        decided). A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-2 is decided;
-        nothing is written. The matcher did not enter the document.
+      description: 'Requires permission `dispatch.shipment.match_document` (N9-1, answered: material warehouse roles;
+        no role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers
+        409 RULE_NOT_APPROVED until N9-2 is decided; nothing is written. The matcher did not enter the document.'
       x-aleekhan-permission: dispatch.shipment.match_document
       x-aleekhan-pending-proposal:
       - N9-2
@@ -1668,9 +1670,9 @@ paths:
       - dispatch
       operationId: pickShipment
       summary: Pick the goods
-      description: Requires permission `dispatch.shipment.pick` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-019, N9-4 is decided;
-        nothing is written. INV-09-04 is checked under lock.
+      description: 'Requires permission `dispatch.shipment.pick` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED
+        until DEC-019, N9-4 is decided; nothing is written. INV-09-04 is checked under lock.'
       x-aleekhan-permission: dispatch.shipment.pick
       x-aleekhan-blocked-by:
       - DEC-019
@@ -1729,8 +1731,8 @@ paths:
       - dispatch
       operationId: reopenShipmentDraft
       summary: Release picks and return to DRAFT
-      description: Requires permission `dispatch.shipment.plan` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.plan` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.plan
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1785,10 +1787,11 @@ paths:
       - dispatch
       operationId: dispatchShipment
       summary: Record departure; the only command that takes goods out of stock for a customer
-      description: Requires permission `dispatch.shipment.dispatch` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-019, N9-2, N9-4
-        is decided; nothing is written. INV-09-04 (including a still valid sales document), -05 and -06 are checked
-        again under lock. Deviation permit use is booked in the same transaction (INV-09-11).
+      description: 'Requires permission `dispatch.shipment.dispatch` (N9-1, answered: material warehouse roles;
+        no role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers
+        409 RULE_NOT_APPROVED until DEC-019, N9-2, N9-4 is decided; nothing is written. INV-09-04 (including a still
+        valid sales document), -05 and -06 are checked again under lock. Deviation permit use is booked in the same
+        transaction (INV-09-11).'
       x-aleekhan-permission: dispatch.shipment.dispatch
       x-aleekhan-blocked-by:
       - DEC-019
@@ -1848,8 +1851,8 @@ paths:
       - dispatch
       operationId: cancelShipment
       summary: Cancel before departure
-      description: Requires permission `dispatch.shipment.plan` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.plan` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.plan
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1904,9 +1907,9 @@ paths:
       - dispatch
       operationId: reverseDispatch
       summary: Correct a departure recorded by mistake
-      description: Requires permission `dispatch.shipment.reverse` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-6 is decided; nothing
-        is written. Refused after the customer's receipt.
+      description: 'Requires permission `dispatch.shipment.reverse` (N9-1, answered: material warehouse roles; no
+        role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409
+        RULE_NOT_APPROVED until N9-6 is decided; nothing is written. Refused after the customer''s receipt.'
       x-aleekhan-permission: dispatch.shipment.reverse
       x-aleekhan-mfa-step-up: true
       x-aleekhan-pending-proposal:
@@ -1964,10 +1967,10 @@ paths:
       - dispatch
       operationId: confirmCustomerReceipt
       summary: Record what the customer received
-      description: Requires permission `dispatch.delivery.confirm` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-020, N9-12 is decided;
-        nothing is written. N9-12 only when a lost quantity is given; received and refused goods do not wait for
-        it. A refused quantity opens a return with origin REFUSED.
+      description: 'Requires permission `dispatch.delivery.confirm` (N9-1, answered: material warehouse roles; no
+        role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409
+        RULE_NOT_APPROVED until DEC-020, N9-12 is decided; nothing is written. N9-12 only when a lost quantity is
+        given; received and refused goods do not wait for it. A refused quantity opens a return with origin REFUSED.'
       x-aleekhan-permission: dispatch.delivery.confirm
       x-aleekhan-blocked-by:
       - DEC-020
@@ -2026,8 +2029,8 @@ paths:
       - dispatch
       operationId: reconcileShipment
       summary: Close the shipment when every piece is accounted for
-      description: Requires permission `dispatch.shipment.reconcile` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.reconcile` (N9-1, answered: material warehouse roles;
+        no role holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.reconcile
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -2070,8 +2073,8 @@ paths:
       - dispatch
       operationId: listReturns
       summary: List returns
-      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.read` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2106,9 +2109,9 @@ paths:
       - dispatch
       operationId: authorizeReturn
       summary: Authorise a return (Commercial)
-      description: Requires permission `dispatch.return.authorize` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-5 is decided; nothing
-        is written.
+      description: 'Requires permission `dispatch.return.authorize` (N9-1, answered: material warehouse roles; no
+        role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409
+        RULE_NOT_APPROVED until N9-5 is decided; nothing is written.'
       x-aleekhan-permission: dispatch.return.authorize
       x-aleekhan-pending-proposal:
       - N9-5
@@ -2162,8 +2165,8 @@ paths:
       - dispatch
       operationId: getReturn
       summary: Read a return
-      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.read` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2202,9 +2205,9 @@ paths:
       - dispatch
       operationId: receiveReturn
       summary: Receive returned goods into quarantine
-      description: Requires permission `dispatch.return.receive` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-5 is decided; nothing
-        is written.
+      description: 'Requires permission `dispatch.return.receive` (N9-1, answered: material warehouse roles; no
+        role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409
+        RULE_NOT_APPROVED until N9-5 is decided; nothing is written.'
       x-aleekhan-permission: dispatch.return.receive
       x-aleekhan-pending-proposal:
       - N9-5
@@ -2261,9 +2264,10 @@ paths:
       - dispatch
       operationId: closeReturn
       summary: Post the result of the re-inspection by QC
-      description: Requires permission `dispatch.return.receive` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-5 is decided; nothing
-        is written. The only way out of quarantine for returned goods (INV-09-10).
+      description: 'Requires permission `dispatch.return.receive` (N9-1, answered: material warehouse roles; no
+        role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409
+        RULE_NOT_APPROVED until N9-5 is decided; nothing is written. The only way out of quarantine for returned
+        goods (INV-09-10).'
       x-aleekhan-permission: dispatch.return.receive
       x-aleekhan-pending-proposal:
       - N9-5
@@ -2320,9 +2324,9 @@ paths:
       - dispatch
       operationId: cancelReturn
       summary: Cancel a return that did not arrive
-      description: Requires permission `dispatch.return.authorize` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Only origin AFTER_ACCEPTANCE; goods refused at delivery
-        must be received.
+      description: 'Requires permission `dispatch.return.authorize` (N9-1, answered: material warehouse roles; no
+        role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Only origin
+        AFTER_ACCEPTANCE; goods refused at delivery must be received.'
       x-aleekhan-permission: dispatch.return.authorize
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2377,8 +2381,8 @@ paths:
       - dispatch
       operationId: getSerialCloseout
       summary: Can this serial be closed, and why not
-      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.read` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2417,9 +2421,10 @@ paths:
       - dispatch
       operationId: closeSerial
       summary: Close the delivery commitment of a serial
-      description: Requires permission `dispatch.serial.close` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-020 is decided;
-        nothing is written. Only from DELIVERED (INV-09-07), all shipments reconciled, no open return or discrepancy.
+      description: 'Requires permission `dispatch.serial.close` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED
+        until DEC-020 is decided; nothing is written. Only from DELIVERED (INV-09-07), all shipments reconciled,
+        no open return or discrepancy.'
       x-aleekhan-permission: dispatch.serial.close
       x-aleekhan-mfa-step-up: true
       x-aleekhan-blocked-by:
@@ -2471,9 +2476,9 @@ paths:
       - dispatch
       operationId: reopenSerial
       summary: Re-open a closed serial
-      description: Requires permission `dispatch.serial.reopen` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until DEC-020 is decided;
-        nothing is written.
+      description: 'Requires permission `dispatch.serial.reopen` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED
+        until DEC-020 is decided; nothing is written.'
       x-aleekhan-permission: dispatch.serial.reopen
       x-aleekhan-mfa-step-up: true
       x-aleekhan-blocked-by:
@@ -2524,8 +2529,8 @@ paths:
       - dispatch
       operationId: listEarlierDeliveries
       summary: List deliveries made before the system started
-      description: Requires permission `dispatch.shipment.read` (proposal N9-1; no role holds it until decided).
-        A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.shipment.read` (N9-1, answered: material warehouse roles; no role
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.shipment.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2570,9 +2575,9 @@ paths:
       - dispatch
       operationId: proposeEarlierDelivery
       summary: Propose a quantity delivered before the system started
-      description: Requires permission `dispatch.earlier_delivery.propose` (proposal N9-1; no role holds it until
-        decided). A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-7 is decided;
-        nothing is written.
+      description: 'Requires permission `dispatch.earlier_delivery.propose` (N9-1, answered: material warehouse
+        roles; no role holds it before the matrix is seeded). A record outside the caller''s scope answers 404.
+        Answers 409 RULE_NOT_APPROVED until N9-7 is decided; nothing is written.'
       x-aleekhan-permission: dispatch.earlier_delivery.propose
       x-aleekhan-pending-proposal:
       - N9-7
@@ -2629,9 +2634,9 @@ paths:
       - dispatch
       operationId: approveEarlierDelivery
       summary: Approve it
-      description: Requires permission `dispatch.earlier_delivery.approve` (proposal N9-1; no role holds it until
-        decided). A record outside the caller's scope answers 404. Answers 409 RULE_NOT_APPROVED until N9-7 is decided;
-        nothing is written. The approver is not the proposer.
+      description: 'Requires permission `dispatch.earlier_delivery.approve` (N9-1, answered: material warehouse
+        roles; no role holds it before the matrix is seeded). A record outside the caller''s scope answers 404.
+        Answers 409 RULE_NOT_APPROVED until N9-7 is decided; nothing is written. The approver is not the proposer.'
       x-aleekhan-permission: dispatch.earlier_delivery.approve
       x-aleekhan-mfa-step-up: true
       x-aleekhan-pending-proposal:
@@ -2683,8 +2688,8 @@ paths:
       - dispatch
       operationId: rejectEarlierDelivery
       summary: Reject it
-      description: Requires permission `dispatch.earlier_delivery.approve` (proposal N9-1; no role holds it until
-        decided). A record outside the caller's scope answers 404.
+      description: 'Requires permission `dispatch.earlier_delivery.approve` (N9-1, answered: material warehouse
+        roles; no role holds it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: dispatch.earlier_delivery.approve
       x-aleekhan-mfa-step-up: true
       parameters:
