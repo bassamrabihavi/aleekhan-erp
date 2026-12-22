@@ -4,7 +4,8 @@
 PROJECT: Aleekhan
 PHASE: PHASE_07
 STEP: 07.1
-COMMIT SHA: a4894b5 (set by the orchestrator)
+COMMIT SHA: a4894b5 (first version), 3afadde (rework 1), 1e48a7d (rework 1b);
+        the commit of rework 2 is recorded by the orchestrator
 BRANCH/PR: claude/project-thread-w4pp16 (based on 0277598)
 STATUS: PARTIAL — WORK AHEAD, phase NOT formally started; documents and planned contract finished,
         shared registers not updated, private-source facts missing
@@ -29,8 +30,8 @@ No private file was read. No station, reason, tolerance, person, machine or devi
   machines, permission proposal v7.0, UI binding, events, interfaces, integration list.
 - `docs/discovery/PHASE_07_DECISION_INPUTS.md` — DEC-018, N7-1 … N7-13, factory facts, blocking table.
 - `docs/discovery/PHASE_07_DECISION_PACKET_DRAFT.md` — Persian text, 14 questions in asking order.
-- `docs/api/planned/phase-07.yaml` — OpenAPI 3.1, 101 planned operations on 92 paths, 134 own schemas, 12 tags.
-- `backend/platform_core/tests/test_api_contract_planned_phase07.py` — 25 static tests.
+- `docs/api/planned/phase-07.yaml` — OpenAPI 3.1, 101 planned operations on 92 paths, 135 own schemas, 12 tags.
+- `backend/platform_core/tests/test_api_contract_planned_phase07.py` — 26 static tests.
 - `reports/phase-07/step-1/`.
 
 Not touched because other branches work on them: `control/`, `handoff/`, `docs/api/openapi-draft.yaml`,
@@ -51,10 +52,11 @@ money or grade field; hall board and terminal without personal data (contract te
 | `ruff check .`, `ruff format --check .` | PASS, 786 files | `ruff.txt` |
 | `mypy .` (backend) | PASS, 493 files | `mypy.txt` |
 | OpenAPI validation of the new file | PASS, 92 paths, 101 operations | `openapi-validate.txt` |
-| `pytest test_api_contract_planned_phase07.py` | 25 passed | `pytest-contract-planned-phase07.txt` |
-| contract files `-m "not django_db"` | 111 passed, 1111 deselected | `pytest-contract-static-all.txt` |
+| `pytest test_api_contract_planned_phase07.py` | 26 passed | `pytest-contract-planned-phase07.txt` |
+| contract files `-m "not django_db"` | 112 passed, 1111 deselected | `pytest-contract-static-all.txt` |
 | `tools/secret_scan.py` | PASS, 0 findings | `secret_scan.txt` |
-| throw-away simulation of the replacement rule | new rule: 0 above plan in 12 000 runs | `replacement-rule-simulation.txt` |
+| throw-away simulation of all quantity rules (rework 2) | 0 invariants broken in 9 000 runs of 140 steps; every switched-off rule noticed | `quantity-rules-simulation.txt` |
+| older simulation of the replacement rule (rework 1) | superseded: its rounding was corrected in rework 2 | `replacement-rule-simulation.txt` |
 | REPORT.json against the schema | valid | `report-json-schema.txt` |
 
 Not run: the 1111 deselected contract tests and every other DB test (no PostgreSQL here), full backend suite, front end,
@@ -64,9 +66,9 @@ Playwright, migration round trip (no migration), golden tests (no approved examp
 None: documents and a planned contract.
 
 ## 7. Issues and decisions
-- P0 proposals: N7-1 … N7-7. P1: DEC-018, N7-8 … N7-12. P2: N7-13. All open.
+- P0 proposals: N7-1 (PROVISIONAL (a) under DEC-068), N7-2 … N7-7. P1: DEC-018, N7-8 … N7-12. P2: N7-13. All open except N7-1.
 - DEC-012 is approved as (b), but its text holds no rework credit policy; that remainder is N7-2.
-- PHASE_08 accepted the four interface additions; three new points wait for PHASE_08 / 09 (section 12).
+- PHASE_08 accepted the four interface additions; three small points wait for PHASE_08 / 09 (section 13).
 - Two gaps in PHASE_06 (return after consumption; material above the BOM) are proposed to the warehouse owner.
 - Collisions with the PHASE_08 / PHASE_11 contract parts cannot be checked here; they are on other branches.
 - The mockups are not signed off; the 21_28 pack lacks `assets/` and `DESIGN_CONTRACT.json`.
@@ -102,7 +104,8 @@ Still open: tool readiness for shoe lasts and tools named only by kind needs a t
 a batch needs a read service of PHASE_08.
 
 ## 12. Rework 1b (additions agreed with PHASE_08 and PHASE_09)
-Not committed yet; the orchestrator commits it. Services and rules only, no new HTTP operation.
+Committed as 1e48a7d. Services and rules only, no new HTTP operation. Partly replaced by section 13 (receipts, names of the
+returned-goods service).
 
 | Point | Change |
 |---|---|
@@ -117,3 +120,24 @@ To confirm with PHASE_08 / 09 (discovery section 15): `returned_qty` added to th
 cannot check the limit without it; the link from a QC release id to its disposition (a stricter rule applies until then);
 no way yet to take back a wrongly opened return batch. The new rules are argued, not simulated; tests are planned for
 07.3 (discovery section 16).
+
+## 13. Rework 2 (REVIEW.md round 2, verdict REWORK on 1e48a7d)
+The commit of this round is recorded by the orchestrator.
+
+| Issue | Change |
+|---|---|
+| REV-0909 | Finished quantity = min(released at the final gate, good output of the last operation). Receipts, FG_RECEIVED, completion and closing use it; undo or scrap below the received quantity is refused (`GOODS_ALREADY_RECEIVED`). Fields `finished_qty`, `receivable_qty`; P07-INV-16 |
+| REV-0910 | Split and merge refuse instead of moving: table per operation in discovery 7.3.1, `SPLIT_UNITS_NOT_FREE`, `MERGE_BATCH_NOT_FREE`, no split or merge with a net receipt |
+| REV-0911 | `apply_fg_receipt` and `reverse_fg_receipt` are called inside PHASE_09's transaction under the batch lock; lock order work batch, QC release, stock balance; events only for other readers. The stricter per-submission rule is gone, net receipts per disposition count |
+| REV-0912 | One allowance per operation from cumulative totals, a request shows its increment, computed again after a merge |
+| REV-0913 | Table of reversible ledger kinds (7.3.2), `ENTRY_NOT_REVERSIBLE`; a split leaves at least one unit (`SPLIT_TAKES_WHOLE_BATCH`) |
+| REV-0914 | All commits named here and in REPORT.json |
+| PHASE_08 / 09 | `open_returned_goods_rework` with CUSTOMER_RETURN and STORE_BLOCKED; batch and submission carry `source_kind` and `source_id`; `receivable_quantity` = what remains; `quality_hold_state`, UNKNOWN stops the start (`QUALITY_HOLD_UNKNOWN`) |
+
+Rules corrected because of the simulation: (1) the allowance is rounded step by step along the route, not straight from the
+scrapped operation; (2) earlier operations may make more good units than planned × m after a replacement, so N7-2 now
+says that such units earn nothing beyond the plan; (3) a receipt is not reversed when units of the batch were already sent
+back and would no longer be covered (`RECEIPT_GOODS_SENT_BACK`).
+
+To confirm with PHASE_08 / 09: the name of the read service for the release record; how a wrongly opened returned-goods
+batch is taken back; whether a product hold after the release stops a receipt.

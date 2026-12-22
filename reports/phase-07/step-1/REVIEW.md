@@ -1,40 +1,51 @@
 VERDICT: REWORK
-PHASE/STEP: PHASE_07 / 07.1 — Discovery & Contract (WORK AHEAD, phase not formally started)    COMMIT: a4894b5
-REVIEWER: aleekhan-reviewer (independent, read-only on code), 2026-12-22, cloud-vm (no PostgreSQL, ALEEKHAN_PRIVATE_DIR not set). Verdict is advisory while DEC-036 is open.
+PHASE/STEP: PHASE_07 / 07.1 — Discovery & Contract (WORK AHEAD, phase not formally started)    COMMIT: a4894b5..1e48a7d (rework 1 = 3afadde, rework 1b = 1e48a7d)
+REVIEWER: aleekhan-reviewer (independent, read-only on code), round 2, 2026-12-22, cloud-vm (no PostgreSQL, ALEEKHAN_PRIVATE_DIR not set). Verdict is advisory while DEC-036 is open.
+
+HISTORY:
+- Round 1 (a4894b5): REWORK, one P1 (REV-0901), three P2 (REV-0902…0904), four P3 (REV-0905…0908).
+- Round 2 (1e48a7d): REV-0901…0908 closed. The additions of rework 1b bring one new P1 (REV-0909), two P2, three P3.
+
+ROUND 1 ISSUES:
+- REV-0901 closed: tool, batch hold and lot hold are fixed blockers in DISCOVERY §8.1, INPUTS §5, packet question 2 and `start_blocker_rule`; the skill override is shown as a departure from the handoff and cannot become active by default; contract test added. The gap for lasts and tools named only by kind is stated (F-14).
+- REV-0902 closed: formula with multipliers, ceiling on every operation, scrap in a live replacement cannot be reversed. Small remainder in REV-0912.
+- REV-0903 closed: SCRAPPED, HOLD → SCRAPPED, attainable quantity, `short_qty`.
+- REV-0904 closed: NOT_DECIDED; earned minutes null until N7-2; test added.
+- REV-0905 closed: `closeWorkOrder`, `withdrawLineSplit`. REV-0906 closed: `startReworkActivity` pending N7-5. REV-0907 closed: TC/05 cited. REV-0908 closed: sha filled (new stale line: REV-0914).
 
 CHECKS:
-- R01 ✔ `git show --stat a4894b5`: 14 new files only (3 in docs/discovery, docs/api/planned/phase-07.yaml, 1 test, reports/phase-07). No control/, handoff/, openapi-draft.yaml, CONTRACT_VERSION, register, migration, model or screen. "NOT formally started" stated in REPORT l.10, DISCOVERY l.3, INPUTS l.3, packet l.3, contract `info.summary`.
-- R02 ✘ No invented factory number, station, reason or person found (13 facts asked, INPUTS §16); shift figures match DECISION_LOG.md l.502-504; DEC-012/092/093 citations match DEC-084_PHASE05_PACKET.md l.109-128. But the P0 start-condition question N7-5 leaves out documented blocking conditions: REV-0901.
-- R03 ✔ (design) §6 keys/checks and P07-INV-01…14; append-only ledger, non-negative buckets, permanent unique keys. No DDL. Gaps REV-0902, REV-0903.
-- R04 ✔ (design) IdempotencyKey on every mutation and If-Match on actions (contract test; reviewer mutation "drop IdempotencyKey" is caught); Production writes no stock; undo is a REVERSAL entry. Gap REV-0902.
-- R05 ✘ Input rule §7.2 and its worked example recomputed: correct. Replacement rule §7.3 is wrong/incomplete (REV-0902); earned minutes readable while N7-2 is open (REV-0904). No golden test, stated honestly (F-9).
-- R06 ✔ Reviewer run: part valid 3.1.0, 98 operations / 89 paths, 131 own + 10 shared schemas, 44 permissions, 46 refusal reasons; no collision with the shared contract.
-- R07 n/a No UI. Binding of pages 21/22/23/28/48/51 in DISCOVERY §10; mockup sign-off open, missing 21_28 assets confirmed.
-- R08 ✔ `tools/secret_scan.py` findings=0; no home path, password or e-mail in the new docs/logs. Session on every operation; public board without personal field (reviewer mutation "member_id on board" is caught).
-- R09 ✔ Warehouse, Planning, Engineering, Identity and Quality changes are proposals to their owners (§15, §18), none made.
-- R10 n/a No integration code; consumer needs listed (P07-C-11, C-14).
-- R11 n/a No ops change; audit-lock load noted (P07-R-05).
-- R12 ✔ Re-run: ruff check pass, format 785 files, mypy 493 files, planned test 19 passed, static contract set 105 passed / 1111 deselected; all equal to the report. 5 of 5 reviewer mutations caught. DB tests not run (no PostgreSQL), disclosed; no DB code in this step.
-- R13 ✔ Shared registers and CHANGELOG deliberately not touched; transfer table in DISCOVERY §17. To be done at integration.
+- R01 ✔ `git diff --stat a4894b5..HEAD`: 14 files, all PHASE_07 documents, planned part, its test and this report; nothing in control/, handoff/ or docs/api/openapi-draft.yaml.
+- R02 ✔ No invented factory value in the diff; N7-5 default follows TC/03, TC/06, TC10; PHASE_08 / 09 agreements could not be checked here (other threads), three points are openly "to confirm".
+- R03 ✔ (design) new tables and keys in §6 (return columns, receipt mirror, reversal unique per disposition). No DDL.
+- R04 ✘ Finished-goods limit does not follow the packed quantity (REV-0909); receipts and quality units across split / merge (REV-0910); reversal race (REV-0911).
+- R05 ✔ Replacement formula and proof re-derived, no error found. Reviewer simulation: see below.
+- R06 ✔ Reviewer run: valid OpenAPI, 101 operations / 92 paths, 134 own schemas, 62 refusal reasons; no HTTP way to open a return batch, set a final gate or reverse a disposition.
+- R07 n/a No UI.
+- R08 ✔ secret_scan findings=0; `cancelReplacement` needs MFA.
+- R09 ✔ Quality and finished goods act through services / events; Production writes no foreign table.
+- R10 ✔ (design) receipt events once per receipt id, wrong ones to the failed queue; ordering gap REV-0911.
+- R11 n/a No ops change.
+- R12 ✔ Re-run: ruff pass, 786 files; mypy 493 files; planned test 25 passed; static contract set 111 passed / 1111 deselected; equal to the report. DB tests not run (no PostgreSQL).
+- R13 ✔ Transfer table §17 updated (C-01…30, INV-01…18). Report text: REV-0914.
 - R14 n/a Left to the employer at Gate time.
 
+REVIEWER SIMULATION (throw-away, not kept; synthetic graph body ×1, handle ×2 → assembly → final gate → packing; order 10; 6 000 random runs of up to 140 steps with output, scrap, undo, QC decisions and their reversal, rework, replacement, split, merge, receipt, customer return):
+- Held in every run: edge rule and ceiling after a merge, packed good ≤ order, planned quantity conserved by split and merge, a return batch never above its opened units.
+- Broken with the written rules: finished goods above packed good units (518 runs, REV-0909); finished goods above the batch's QC-released quantity (26 runs, after a split, REV-0910).
+- With "receipt ≤ good of the last operation" and "no split or merge of units at the final gate": no break in 6 000 runs.
+- Limits: the per-submission receipt limit and asynchronous events were not simulated, they were checked by argument.
+
 ISSUES:
-- REV-0901 [P1] docs/discovery/PHASE_07_DECISION_INPUTS.md §5 l.61-72; PHASE_07_DECISION_PACKET_DRAFT.md question 2; docs/api/planned/phase-07.yaml `refusal_reasons` — N7-5 omits documented start blockers and hides a conflict with the handoff.
-  (1) Tool: TC/03 «شرایط خاص» says a missing last/blade/cliche/press, material shortage or QA hold BLOCKS the operation even when the person is ready. No option mentions tools and no refusal reason exists; page 23 shows the tool "read only".
-  (2) QA hold: TC13, quoted in the Facts and in DISCOVERY §1, blocks a held batch. Option (a) lists only "order on hold", and only WORK_ORDER_ON_HOLD exists; a held batch, or an accepted lot put on hold after issue, is not covered.
-  (3) Skill: option (a) lets a supervisor override a missing skill record. TC/03 (ResourceEligibility) and TC/06 (qualification and safety limits not bypassed) say otherwise; the packet does not tell the employer.
-  Why P1: this is a P0 question whose option (a) becomes active after 2 h (DEC-068), so the omission would become the rule. — repro: `grep -n "TOOL\|HOLD" docs/api/planned/phase-07.yaml` gives only bucket/ledger kinds and WORK_ORDER_ON_HOLD. — expected fix: add tool availability and quality hold (batch and lot) to the stop list, both documents and the refusal reasons; record the skill conflict in §3 and state it in plain Persian in the packet, separating "no record" from "expired / not qualified"; if tool readiness cannot be read yet, say so. — regression test required: contract test that the refusal reasons include the tool, batch-hold and lot-hold blockers.
-- REV-0902 [P2] docs/discovery/PHASE_07_DISCOVERY.md §7.3 (and `ReplacementRequest` description) — replacement arithmetic.
-  (a) No unit conversion: with the document's own example, scrapping 1 assembled bag and adding k = 1 to each first operation allows 1 body and 1 handle, but 2 handles are needed, so the replacement can never be finished. In the opposite case (one strip cut into 2 handles, 1 handle scrapped) k = 1 strip gives 2 handles.
-  (b) Reversing a scrap entry already used by an approved replacement is not refused: planned 10, scrap 1, replace 1, reverse the scrap, make the replacement = 11 good, so "good output never exceeds the plan" does not follow from this rule. — expected fix: formula with m(first)/m(scrapped), rounding rule, and refusal of (or compensation for) reversing a scrap in a live replacement, with a refusal reason. — regression test required: property test in 07.3 with multipliers ≠ 1 and scrap reversal; the new refusal reason in the contract test.
-- REV-0903 [P2] docs/discovery/PHASE_07_DISCOVERY.md §8 — a batch whose units are all scrapped has no state: QC_PENDING/HOLD lead only to QC_RELEASED, REWORK or HOLD, and a work order completes only when every batch is QC_RELEASED, FG_RECEIVED, MERGED or CANCELLED. Such an order can never complete although SCRAP is a valid disposition. — expected fix: define the terminal outcome for zero live units, and HOLD → scrap. — regression test required: 07.3 state test "all units scrapped".
-- REV-0904 [P2] docs/api/planned/phase-07.yaml `LineBoardRow.earned_standard_person_min` (operation `getLineBoard`) — earned minutes are SWU before division by 60 and depend on the credit policy of N7-2, but `getLineBoard` is not pending on N7-2 and `StandardState` has no "not decided" value. Once a standard is published, page 22 shows a credit nobody approved; DISCOVERY §10 says this figure is blocked. — expected fix: null with a NOT_DECIDED state while N7-2 is open (or remove the field). — regression test required: no earned field readable without an N7-2 state.
-- REV-0905 [P3] docs/discovery/PHASE_07_DISCOVERY.md §8 / phase-07.yaml — states without a command: line split WITHDRAWN and work order CLOSED; no trigger is documented. — expected fix: add the operation, or name the trigger, or drop the state. — regression test: optional.
-- REV-0906 [P3] docs/api/planned/phase-07.yaml `startReworkActivity` — same request body as `startOperation` but neither pending on N7-5 nor said to follow the start conditions (machine down, order on hold). — expected fix: state that the same blockers apply and mark it pending. — regression test: REQUIRED_PENDING entry.
-- REV-0907 [P3] docs/discovery/PHASE_07_DECISION_INPUTS.md §9 — says (a) departs from ROLES but omits TC/05 «ماتریس حداقل مجوز», which gives the line supervisor individual figures for his own line. The restrictive default (b) stays right; the employer should see both sources. — expected fix: cite it. — regression test: none.
-- REV-0908 [P3] reports/phase-07/step-1/REPORT.json `commit_sha` = "PENDING"; REPORT.md has the sha only in an uncommitted change. — expected fix: fill and commit both. — regression test: none.
+- REV-0909 [P1] docs/discovery/PHASE_07_DISCOVERY.md §7.6 P07-INV-16, §8 (QC_RELEASED → FG_RECEIVED, order CLOSED), §15 Finished goods; contract `finished_goods_rule`, `fg_received_qty` — packing may follow the final gate, but finished goods are limited by the gate's QC_RELEASED, not by what packing finished. — repro: plan 10, gate releases 10, packing spoils 1, replacement of 1 approved, gate releases 11 in total, packed good = 10: every P07 invariant holds and 11 units may be received, one of them scrapped and above the plan. Without the replacement: 9 packed, 10 released, so "received = released" never becomes true, the batch never reaches FG_RECEIVED and `closeWorkOrder` is refused for ever. The batch also counts as QC_RELEASED, and the order as COMPLETED, before packing is done. — expected fix: limit receipts by the good output of the last operation (equal to QC_RELEASED when the gate is last), use the same quantity for FG_RECEIVED, completion and closing, refuse undo of packing below the received quantity, and tell PHASE_09. — regression test required: 07.3 property and state tests with an operation after the final gate, scrap there with and without replacement; contract test on the rule text.
+- REV-0910 [P2] docs/discovery/PHASE_07_DISCOVERY.md §7.3 (split / merge), §15; phase-07.yaml `SplitBatchRequest`, `MergeBatchesRequest` — no rule for units that Quality or finished goods already refer to. (a) Split after a receipt: 10 released, 5 received, 8 split out leaves the source with 2 released and 5 received, against P07-INV-16. (b) Merge after a receipt: receipts stay on the MERGED batch, the target can never have "all released units received", so it cannot close; the per-submission limit does stop a double receipt. (c) Merge excludes only undecided units; held units and open rework keep a submission of the old batch, and a later disposition has no defined target. — expected fix: refuse split and merge when units at the final gate, held or in rework, or a receipt, are involved, or define how submission, rework order and receipts move. — regression test required: 07.3 property test with these steps; refusal reason in the contract test.
+- REV-0911 [P2] docs/discovery/PHASE_07_DISCOVERY.md §15 `reverse_quality_disposition` — `DISPOSITION_GOODS_RECEIVED` is checked on the receipt mirror, which is filled by an asynchronous event. — repro: PHASE_09 confirms a receipt; before Production consumes the event Quality reverses the release; the mirror is empty, so it is allowed; then the event is refused as above the released quantity. The goods are in the store without a quality release. — expected fix: check the PHASE_09 receipt in the same transaction under a shared lock, or let the receipt call a Production service synchronously; agree it with PHASE_08 / 09. — regression test required: concurrency test receipt against reversal, both orders.
+- REV-0912 [P3] docs/api/planned/phase-07.yaml `ReplacementAllowance` against DISCOVERY §7.3 — the schema rounds up per request, the rule rounds up the total K(s). Two approvals of 1 handle give 1 + 1 = 2 strips by the schema and 1 by the rule. — expected fix: say that the request shows its increment to the total. Also say which value counts after a merge (sum of allowances, or recalculated from the merged K). — regression test: two requests on one operation in 07.3.
+- REV-0913 [P3] docs/discovery/PHASE_07_DISCOVERY.md §7.3 / §15 — `reverseProductionEntry` is not said to refuse SPLIT_*, MERGE_* and RETURN_IN entries; undoing one of them alone changes units without `planned` or the partner entry. Splitting out the whole planned quantity leaves a source with planned 0, which the attainable rule calls SCRAPPED although nothing was scrapped. — expected fix: name both cases. — regression test: refusal per ledger kind in 07.3.
+- REV-0914 [P3] reports/phase-07/step-1/REPORT.md §12 "Not committed yet" (it is 1e48a7d); header and REPORT.json name only a4894b5. — expected fix: update with the next change. — regression test: none.
+- Note (not a defect): `is_final_gate`, `returned_qty`, the release-to-disposition link and the missing way to take back a wrong return batch wait for PHASE_08 / 09, as the report says.
 
 EMPLOYER ATTENTION:
-- فاز ۷ رسماً شروع نشده است؛ این گام فقط پیش‌کار سندی است و شروع آن فرمان شما را می‌خواهد.
-- سؤال «شرط‌های شروع کار» (N7-5) تا اصلاح REV-0901 پرسیده نشود؛ باید نبود قالب/تیغه، توقف کیفی و نداشتن مهارت هم روشن در آن بیاید.
-- بقیه تصمیم‌های P0 (N7-1 تا N7-4، N7-6 و N7-7) هنوز باز هستند و هنوز شماره رسمی ندارند. N7-4 بعد از اصلاح REV-0902 پرسیده شود.
+- فاز ۷ رسماً شروع نشده است و شروع آن فرمان شما را می‌خواهد. این گام فقط پیش‌کار سندی است.
+- سؤال N7-5 اصلاح شد و قابل پرسیدن است: نفر بدون ثبت مهارت کار را شروع نکند (پیشنهاد)، یا سرپرست تا تاریخ معین به نام خودش تأیید کند.
+- سؤال N7-4 (برش دوباره) هم قابل پرسیدن است. تصمیم‌های N7-1 تا N7-13 هنوز شماره رسمی ندارند.
+- ایراد اصلی این دور (REV-0909) فنی است و تصمیمی از شما نمی‌خواهد.

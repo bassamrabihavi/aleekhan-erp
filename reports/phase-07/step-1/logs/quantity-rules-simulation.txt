@@ -1,0 +1,310 @@
+$ python sim2.py 3000   (throw-away script, source below; run once)
+140 random steps per run. All rules must give 0 broken; a run WITHOUT one rule shows whether the model notices it.
+all rules | bag, packing after final gate | runs 3000 | broken 0  | after draining: plan reached 3000, order can close 3000 | runs with more good units than planned x m at some operation: 2017
+all rules | strip, middle gate, final gate last | runs 3000 | broken 0  | after draining: plan reached 3000, order can close 3000 | runs with more good units than planned x m at some operation: 2299
+all rules | 2-up plate, two last operations | runs 3000 | broken 0  | after draining: plan reached 3000, order can close 3000 | runs with more good units than planned x m at some operation: 1708
+WITHOUT stepwise | bag, packing after final gate | runs 750 | broken 0  | after draining: plan reached 750, order can close 750 | runs with more good units than planned x m at some operation: 510
+WITHOUT stepwise | strip, middle gate, final gate last | runs 750 | broken 0  | after draining: plan reached 750, order can close 750 | runs with more good units than planned x m at some operation: 582
+WITHOUT stepwise | 2-up plate, two last operations | runs 750 | broken 0  | after draining: plan reached 722, order can close 750 | runs with more good units than planned x m at some operation: 395
+WITHOUT receipt_by_finished | bag, packing after final gate | runs 750 | broken 413 {'INV-16 received above finished': 413} | after draining: plan reached 337, order can close 337 | runs with more good units than planned x m at some operation: 235
+WITHOUT receipt_by_finished | strip, middle gate, final gate last | runs 750 | broken 0  | after draining: plan reached 750, order can close 750 | runs with more good units than planned x m at some operation: 580
+WITHOUT receipt_by_finished | 2-up plate, two last operations | runs 750 | broken 364 {'INV-16 received above finished': 364} | after draining: plan reached 386, order can close 386 | runs with more good units than planned x m at some operation: 200
+WITHOUT no_move_at_gate | bag, packing after final gate | runs 750 | broken 14 {'INV-09 submissions and buckets of a gate REL': 14} | after draining: plan reached 736, order can close 736 | runs with more good units than planned x m at some operation: 501
+WITHOUT no_move_at_gate | strip, middle gate, final gate last | runs 750 | broken 1 {'INV-09 submissions and buckets of a gate REL': 1} | after draining: plan reached 749, order can close 749 | runs with more good units than planned x m at some operation: 580
+WITHOUT no_move_at_gate | 2-up plate, two last operations | runs 750 | broken 2 {'INV-09 submissions and buckets of a gate REL': 2} | after draining: plan reached 748, order can close 748 | runs with more good units than planned x m at some operation: 406
+WITHOUT receipt_keeps_returned | bag, packing after final gate | runs 750 | broken 105 {'INV-17 sent back above received': 105} | after draining: plan reached 645, order can close 645 | runs with more good units than planned x m at some operation: 443
+WITHOUT receipt_keeps_returned | strip, middle gate, final gate last | runs 750 | broken 11 {'INV-17 sent back above received': 11} | after draining: plan reached 739, order can close 739 | runs with more good units than planned x m at some operation: 571
+WITHOUT receipt_keeps_returned | 2-up plate, two last operations | runs 750 | broken 40 {'INV-17 sent back above received': 40} | after draining: plan reached 710, order can close 710 | runs with more good units than planned x m at some operation: 379
+WITHOUT disposition_net | bag, packing after final gate | runs 750 | broken 29 {'INV-16 per submission': 29} | after draining: plan reached 721, order can close 721 | runs with more good units than planned x m at some operation: 491
+WITHOUT disposition_net | strip, middle gate, final gate last | runs 750 | broken 0  | after draining: plan reached 750, order can close 750 | runs with more good units than planned x m at some operation: 580
+WITHOUT disposition_net | 2-up plate, two last operations | runs 750 | broken 0  | after draining: plan reached 750, order can close 750 | runs with more good units than planned x m at some operation: 396
+WITHOUT packing_floor | bag, packing after final gate | runs 750 | broken 86 {'INV-16 received above finished': 86} | after draining: plan reached 664, order can close 664 | runs with more good units than planned x m at some operation: 460
+WITHOUT packing_floor | strip, middle gate, final gate last | runs 750 | broken 0  | after draining: plan reached 750, order can close 750 | runs with more good units than planned x m at some operation: 580
+WITHOUT packing_floor | 2-up plate, two last operations | runs 750 | broken 34 {'INV-16 received above finished': 34} | after draining: plan reached 716, order can close 716 | runs with more good units than planned x m at some operation: 379
+WITHOUT merge_clean | bag, packing after final gate | runs 750 | broken 83 {'INV-09 submissions and buckets of a gate REL': 16, 'rework orders and bucket': 10, 'INV-09 submissions and buckets of a gate UND': 46, 'INV-09 submissions and buckets of a gate HELD': 11} | after draining: plan reached 667, order can close 667 | runs with more good units than planned x m at some operation: 450
+WITHOUT merge_clean | strip, middle gate, final gate last | runs 750 | broken 111 {'INV-09 submissions and buckets of a gate UND': 88, 'INV-09 submissions and buckets of a gate HELD': 13, 'rework orders and bucket': 10} | after draining: plan reached 639, order can close 639 | runs with more good units than planned x m at some operation: 503
+WITHOUT merge_clean | 2-up plate, two last operations | runs 750 | broken 50 {'INV-09 submissions and buckets of a gate HELD': 3, 'INV-09 submissions and buckets of a gate REL': 12, 'rework orders and bucket': 23, 'INV-09 submissions and buckets of a gate UND': 12} | after draining: plan reached 700, order can close 700 | runs with more good units than planned x m at some operation: 375
+accepted actions with all rules: {'output': 195635, 'split': 5121, 'merge': 2384, 'submit': 27978, 'decide': 35109, 'undecide': 8507, 'receive': 5390, 'returned': 2089, 'undo': 36930, 'scrap': 13945, 'rework_done': 15302, 'replace': 21396, 'unreceive': 1427, 'station_rework': 6399, 'unreplace': 4127}
+exit=0
+
+--- source
+"""Throw-away model of the PHASE_07 quantity rules (PHASE_07_DISCOVERY.md sections 7, 8, 15). Synthetic graphs only.
+Every action is refused only by the rules written there; after every step all quantity invariants are asserted from the
+append-only ledger. At the end every run is drained: is the plan still reachable and can the order close?
+RULES switches single rules off, to show that the model notices a broken rule."""
+import random, sys
+from collections import Counter
+from multiprocessing import Pool
+GRAPHS = {  # op: (multiplier, predecessors, gate?) ; the last gate in the list is the final gate
+    "bag, packing after final gate": {"body": (1, [], 0), "handle": (2, [], 0), "asm": (1, ["body", "handle"], 0),
+        "gate": (1, ["asm"], 1), "pack": (1, ["gate"], 0)},
+    "strip, middle gate, final gate last": {"strip": (1, [], 0), "handle": (2, ["strip"], 0), "mid": (2, ["handle"], 1),
+        "asm": (1, ["mid"], 0), "gate": (1, ["asm"], 1)},
+    "2-up plate, two last operations": {"plate": (2, [], 0), "clip": (3, ["plate"], 0), "body": (1, [], 0),
+        "asm": (1, ["clip", "body"], 0), "gate": (1, ["asm"], 1), "pack": (1, ["gate"], 0), "tag": (2, ["gate"], 0)},
+}
+B = ("GOOD", "REWORK", "SCRAP", "UND", "HELD", "REL")
+ALL = dict(stepwise=1, receipt_by_finished=1, no_move_at_gate=1, receipt_keeps_returned=1, disposition_net=1, packing_floor=1, merge_clean=1)
+class No(Exception): pass
+class Broken(Exception): pass
+ceil = lambda a, b: -(-a // b)
+
+class Model:
+    def __init__(s, g, order, rules):
+        s.g, s.order, s.rules = g, order, rules; s.fin = [o for o in g if g[o][2]][-1]
+        s.led, s.subs, s.disp, s.rw, s.req, s.rec, s.opened, s.b = [], [], [], [], [], [], [], []
+        s.batch("STANDARD", order, g)
+    def batch(s, kind, planned, g):
+        s.b.append(dict(id=len(s.b), kind=kind, planned=planned, g=g, q={o: dict.fromkeys(B, 0) for o in g},
+                        K=dict.fromkeys(g, 0), merged=0)); return s.b[-1]
+    # ---- figures
+    def out(s, b, o): return b["q"][o]["REL" if b["g"][o][2] else "GOOD"]
+    def intake(s, b, o): return sum(b["q"][o].values())
+    def after(s, b, o):                                   # o and everything behind it
+        r = {o}
+        for x in b["g"]: r |= {x} if r & set(b["g"][x][1]) else set()
+        return r
+    def raw(s, b, o):                                     # allowance(o), one backward pass over the cumulative totals
+        if not s.rules["stepwise"]: return sum(ceil(b["K"][x]*b["g"][o][0], b["g"][x][0]) for x in s.after(b, o))
+        return b["K"][o] + max([ceil(s.raw(b, x)*b["g"][o][0], b["g"][x][0]) for x in b["g"] if o in b["g"][x][1]], default=0)
+    def cap(s, b, o): return b["planned"]*b["g"][o][0] + s.raw(b, o)
+    def lasts(s, b): return [o for o in b["g"] if s.after(b, o) == {o}]
+    def finished(s, b): return min([s.out(b, s.fin)] + [s.out(b, o)//b["g"][o][0] for o in s.lasts(b)])
+    def net(s, f): return sum(r["qty"] for r in s.rec if not r["rev"] and f(r))
+    def attainable(s, b):
+        pot = {}
+        for o, (m, pre, _) in b["g"].items():
+            pot[o] = min([s.cap(b, o)] + [pot[p]*m//b["g"][p][0] for p in pre]) - b["q"][o]["SCRAP"]
+        return min(pot[o]//b["g"][o][0] for o in s.lasts(b))
+    def comp(s, u):                                       # submission: component sums over dispositions not reversed
+        c = dict(UND=u["qty"], HELD=0, REL=0, REWORK=0, SCRAP=0)
+        for d in s.disp:
+            if d["sub"] == u["id"] and not d["rev"]:
+                for src, to, n in d["lines"]: c[src] -= n; c[to] += n
+        return c
+    # ---- posting; limits = the checks made under the batch lock
+    def post(s, b, o, kind, n, fr, to, **kw):
+        if fr: b["q"][o][fr] -= n
+        if to: b["q"][o][to] += n
+        s.led.append(dict(id=len(s.led), b=b["id"], o=o, kind=kind, n=n, fr=fr, to=to, rev=0, **kw)); return s.led[-1]
+    def limits(s, b):
+        g = b["g"]
+        for o in g:
+            if min(b["q"][o].values()) < 0: return "negative"
+            if s.intake(b, o) > s.cap(b, o): return "ceiling"
+            if b["K"][o] > b["q"][o]["SCRAP"]: return "K"
+            for p in g[o][1]:
+                if s.intake(b, o)*g[p][0] > s.out(b, p)*g[o][0]: return "edge"
+        if s.rules["packing_floor"] and s.net(lambda r: r["b"] == b["id"]) > (s.finished(b) if s.rules["receipt_by_finished"] else s.out(b, s.fin)): return "received"
+    def ok(s, *bs):
+        for b in bs:
+            w = s.limits(b)
+            if w: raise No(w)
+    # ---- actions
+    def act(s, r, name):
+        live = [b for b in s.b if not b["merged"]]; b = r.choice(live); o = r.choice(list(b["g"])); gate = b["g"][o][2]
+        std = b["kind"] == "STANDARD"; n = r.randint(1, 3)
+        def need(c):
+            if not c: raise No("n/a")
+        if name == "output": need(not gate); s.post(b, o, "OUTPUT", n, None, "GOOD"); s.ok(b)
+        elif name == "scrap": need(not gate); s.post(b, o, "SCRAP", 1, r.choice([None, "GOOD"]), "SCRAP"); s.ok(b)
+        elif name == "station_rework":
+            need(not gate); e = s.post(b, o, "REWORK_OPEN", n, None, "REWORK"); s.rw.append(dict(b=b["id"], o=o, qty=n, done=0, d=None, sub=None, x=0)); e["rw"] = len(s.rw)-1; s.ok(b)
+        elif name == "rework_done":
+            w = [i for i, x in enumerate(s.rw) if not x["x"] and x["done"] < x["qty"]]; need(w); i = r.choice(w); x = s.rw[i]; b = s.b[x["b"]]
+            n = r.randint(1, x["qty"]-x["done"]); x["done"] += n; o = x["o"]
+            if r.random() < .25: s.post(b, o, "REWORK_SCRAP", n, "REWORK", "SCRAP", rw=i)
+            elif b["g"][o][2]:
+                s.post(b, o, "REWORK_RETURN", n, "REWORK", "UND", rw=i); s.subs.append(dict(id=len(s.subs), b=b["id"], o=o, qty=n, parent=x["sub"]))
+            else: s.post(b, o, "REWORK_RETURN", n, "REWORK", "GOOD", rw=i)
+            s.ok(b)
+        elif name == "submit":
+            need(gate and std); s.post(b, o, "QC_SUBMIT", n, None, "UND"); s.subs.append(dict(id=len(s.subs), b=b["id"], o=o, qty=n, parent=None)); s.ok(b)
+        elif name == "decide":
+            need(s.subs); u = r.choice(s.subs); b = s.b[u["b"]]; c = s.comp(u); src = r.choice(["UND", "UND", "HELD"]); need(c[src] and not b["merged"])
+            left = c[src]; lines = []
+            for to in r.sample(["REL", "REL", "REWORK", "SCRAP", "HELD"], 2):
+                if left and to != src: k = r.randint(1, left); left -= k; lines.append((src, to, k))
+            need(lines); d = dict(id=len(s.disp), sub=u["id"], lines=lines, rev=0); s.disp.append(d)
+            for src, to, k in lines:
+                s.post(b, u["o"], "QC_"+to, k, src, to, d=d["id"])
+                if to == "REWORK": s.rw.append(dict(b=b["id"], o=u["o"], qty=k, done=0, d=d["id"], sub=u["id"], x=0))
+            s.ok(b)
+        elif name == "undecide":
+            c = [d for d in s.disp if not d["rev"]]; need(c); d = r.choice(c); u = s.subs[d["sub"]]; b = s.b[u["b"]]; need(not b["merged"])
+            if s.rules["disposition_net"] and s.net(lambda x: x["d"] == d["id"]): raise No("goods received")
+            mine = [x for x in s.rw if x["d"] == d["id"]]
+            if any(x["done"] for x in mine): raise No("rework started")
+            if any(s.led[e]["kind"] == "QC_SCRAP" and s.led[e].get("d") == d["id"] for q in s.req if q["st"] != "X" for e in q["e"]): raise No("replacement")
+            c = s.comp(u)
+            if any(c[to] < k for _, to, k in d["lines"]): raise No("units moved")
+            d["rev"] = 1
+            for x in mine: x["x"] = 1
+            for src, to, k in d["lines"]: s.post(b, u["o"], "REVERSAL", k, to, src)
+            s.ok(b)
+        elif name == "undo":
+            c = [e for e in s.led if not e["rev"] and not s.b[e["b"]]["merged"] and (e["kind"] in ("OUTPUT", "SCRAP", "REWORK_OPEN", "REWORK_SCRAP")
+                 or e["kind"] == "REWORK_RETURN" and e["to"] == "GOOD")]; need(c); e = r.choice(c); b = s.b[e["b"]]
+            if any(e["id"] in q["e"] and q["st"] != "X" for q in s.req): raise No("scrap used")
+            if e["kind"] == "REWORK_OPEN":
+                x = s.rw[e["rw"]]; need(not x["done"]); x["x"] = 1
+            elif e["kind"].startswith("REWORK"): s.rw[e["rw"]]["done"] -= e["n"]
+            e["rev"] = 1; s.post(b, e["o"], "REVERSAL", e["n"], e["to"], e["fr"]); s.ok(b)
+        elif name == "replace":
+            c = [e for e in s.led if e["to"] == "SCRAP" and not e["rev"] and e["kind"] in ("SCRAP", "REWORK_SCRAP", "QC_SCRAP") and not s.b[e["b"]]["merged"]
+                 and s.b[e["b"]]["kind"] == "STANDARD" and not (e.get("d") is not None and s.disp[e["d"]]["rev"]) and not any(e["id"] in q["e"] and q["st"] != "X" for q in s.req)]
+            need(c); e = r.choice(c); b = s.b[e["b"]]; k = r.randint(1, e["n"]); b["K"][e["o"]] += k; s.req.append(dict(b=b["id"], o=e["o"], k=k, e=[e["id"]], st="A")); s.ok(b)
+        elif name == "unreplace":
+            c = [q for q in s.req if q["st"] == "A" and not s.b[q["b"]]["merged"]]; need(c); q = r.choice(c); b = s.b[q["b"]]; q["st"] = "X"; b["K"][q["o"]] -= q["k"]; s.ok(b)
+        elif name == "split":
+            need(std and b["planned"] > 1); k = r.randint(1, b["planned"]-1); done = set()
+            for x, (m, pre, _) in b["g"].items():
+                if set(pre) <= done and r.random() < .6 and (x not in s.after(b, s.fin) or not s.rules["no_move_at_gate"]): done.add(x)
+            if s.rules["no_move_at_gate"] and s.net(lambda x: x["b"] == b["id"]): raise No("received")
+            t = s.batch("STANDARD", k, b["g"]); b["planned"] -= k
+            for x in done:
+                bk = "REL" if b["g"][x][2] else "GOOD"; q = k*b["g"][x][0]; s.post(b, x, "SPLIT_OUT", q, bk, None); s.post(t, x, "SPLIT_IN", q, None, bk)
+            s.ok(b, t)
+        elif name == "merge":
+            c = [x for x in live if x["kind"] == "STANDARD" and x is not b]; need(std and c); t = r.choice(c)
+            for x in (b, t):
+                if s.rules["merge_clean"] and (s.intake(x, s.fin) or any(x["q"][p][k] for p in x["g"] for k in ("REWORK", "UND", "HELD"))): raise No("not clean")
+            for x in b["g"]:
+                for k in B:
+                    q = b["q"][x][k]
+                    if q: s.post(b, x, "MERGE_OUT", q, k, None); s.post(t, x, "MERGE_IN", q, None, k)
+                t["K"][x] += b["K"][x]; b["K"][x] = 0
+            t["planned"] += b["planned"]; b["planned"] = 0; b["merged"] = 1; s.ok(b, t)
+        elif name == "receive":
+            c = [(d, u) for d in s.disp if not d["rev"] for u in [s.subs[d["sub"]]] if u["o"] == s.fin and any(l[1] == "REL" for l in d["lines"])]; need(c); d, u = r.choice(c); b = s.b[u["b"]]; need(not b["merged"])
+            rel = sum(k for _, to, k in d["lines"] if to == "REL"); got = s.net(lambda x: x["d"] == d["id"]); need(rel > got); n = r.randint(1, rel-got)
+            s.rec.append(dict(b=b["id"], sub=u["id"], d=d["id"], qty=n, rev=0))
+            if s.net(lambda x: x["b"] == b["id"]) > (s.finished(b) if s.rules["receipt_by_finished"] else s.out(b, s.fin)): raise No("above finished")
+        elif name == "unreceive":
+            c = [x for x in s.rec if not x["rev"]]; need(c); x = r.choice(c); x["rev"] = 1
+            if s.rules["receipt_keeps_returned"] and s.back(x["b"]) > s.net(lambda y: y["b"] == x["b"]): raise No("goods sent back")
+        elif name == "returned":
+            c = [x for x in live if s.net(lambda y: y["b"] == x["id"]) > s.back(x["id"])]; need(c); x = r.choice(c); free = s.net(lambda y: y["b"] == x["id"])-s.back(x["id"])
+            tot = r.randint(1, free); q = r.randint(1, tot); t = s.batch("RETURNED_GOODS", q, {s.fin: (1, [], 1)}); s.opened.append(dict(src=x["id"], b=t["id"], qty=q, total=tot))
+            if r.random() < .7: s.post(t, s.fin, "RETURN_IN", q, None, "REWORK"); s.rw.append(dict(b=t["id"], o=s.fin, qty=q, done=0, d=None, sub=None, x=0))
+            else: s.post(t, s.fin, "RETURN_IN", q, None, "SCRAP")
+            s.ok(t)
+    def back(s, i): return sum(x["qty"] for x in s.opened if x["src"] == i)
+    # ---- invariants, recomputed
+    def check(s):
+        def must(c, w):
+            if not c: raise Broken(w)
+        q = Counter()
+        for e in s.led:
+            if e["fr"]: q[e["b"], e["o"], e["fr"]] -= e["n"]
+            if e["to"]: q[e["b"], e["o"], e["to"]] += e["n"]
+        std = [b for b in s.b if b["kind"] == "STANDARD"]
+        for b in s.b:
+            for o in b["g"]:
+                for k in B: must(b["q"][o][k] == q[b["id"], o, k] >= 0, "INV-01 buckets")
+                must(s.intake(b, o) <= s.cap(b, o), "INV-02 ceiling"); must(b["K"][o] <= b["q"][o]["SCRAP"], "INV-15 replacement above scrap")
+                for p in b["g"][o][1]: must(s.intake(b, o)*b["g"][p][0] <= s.out(b, p)*b["g"][o][0], "INV-02 edge")
+            must(s.finished(b) <= b["planned"], "INV-03 finished above plan"); net = s.net(lambda r: r["b"] == b["id"])
+            must(net <= s.finished(b), "INV-16 received above finished"); must(net <= s.out(b, s.fin), "INV-16 received above released"); must(s.back(b["id"]) <= net, "INV-17 sent back above received")
+        must(sum(b["planned"] for b in std) == s.order, "INV-04/06 planned not conserved"); must(sum(s.finished(b) for b in std) <= s.order, "INV-03 order")
+        for o in s.g: must(sum(e["n"] for e in s.led if e["o"] == o and e["kind"] in ("SPLIT_OUT", "MERGE_OUT")) == sum(e["n"] for e in s.led if e["o"] == o and e["kind"] in ("SPLIT_IN", "MERGE_IN")), "INV-06")
+        c = {u["id"]: s.comp(u) for u in s.subs}; tot = Counter()
+        for u in s.subs:
+            must(min(c[u["id"]].values()) >= 0 and sum(c[u["id"]].values()) == u["qty"], "INV-09")
+            for k in ("UND", "HELD", "REL"): tot[u["b"], u["o"], k] += c[u["id"]][k]
+            must(s.net(lambda r: r["sub"] == u["id"]) <= c[u["id"]]["REL"], "INV-16 per submission")
+        for d in s.disp: must(s.net(lambda r: r["d"] == d["id"]) <= (0 if d["rev"] else sum(k for _, t, k in d["lines"] if t == "REL")), "INV-16 per disposition")
+        for b in s.b:
+            for o in b["g"]:
+                if b["g"][o][2]:
+                    for k in ("UND", "HELD") + (("REL",) if o == s.fin else ()): must(tot[b["id"], o, k] == b["q"][o][k], "INV-09 submissions and buckets of a gate "+k)
+                must(sum(x["qty"]-x["done"] for x in s.rw if not x["x"] and x["b"] == b["id"] and x["o"] == o) == b["q"][o]["REWORK"], "rework orders and bucket")
+        for x in s.opened: must(x["qty"] <= x["total"], "INV-17")
+        # work credited once: first arrivals of STANDARD batches never above plan + allowance
+        for b in std:
+            for o in b["g"]: must(s.out(b, o) <= b["planned"]*b["g"][o][0] + s.raw(b, o), "credit")
+        if s.above_plan is False: s.above_plan = any(s.out(b, o) > b["planned"]*b["g"][o][0] for b in std for o in b["g"])
+    above_plan = False
+    def snap(s):
+        k = {n: [dict(x) for x in getattr(s, n)] for n in ("led", "subs", "disp", "rw", "req", "rec", "opened")}
+        k["b"] = [{**b, "q": {o: dict(v) for o, v in b["q"].items()}, "K": dict(b["K"])} for b in s.b]; return k
+    def step(s, r, name):
+        keep = s.snap()
+        try: s.act(r, name)
+        except No: s.__dict__.update(keep); return False
+        s.check(); return True
+    def drain(s):
+        """Finish everything: rework returned, decisions = release, all scrap of the order replaced, all received."""
+        def tr(f):
+            keep = s.snap()
+            try: f()
+            except No: s.__dict__.update(keep); return False
+            s.check(); return True
+        moved = True
+        while moved:
+            moved = False
+            for i, x in enumerate(s.rw):
+                n = x["qty"]-x["done"]
+                if not x["x"] and n:
+                    def f(i=i, n=n):
+                        x = s.rw[i]; b = s.b[x["b"]]; g = b["g"][x["o"]][2]; x["done"] += n; s.post(b, x["o"], "REWORK_RETURN", n, "REWORK", "UND" if g else "GOOD", rw=i)
+                        if g: s.subs.append(dict(id=len(s.subs), b=b["id"], o=x["o"], qty=n, parent=x["sub"]))
+                        s.ok(b)
+                    moved |= tr(f)
+            for u in list(s.subs):
+                for src in ("UND", "HELD"):
+                    n = s.comp(u)[src]
+                    if n:
+                        def f():
+                            b = s.b[u["b"]]; s.disp.append(dict(id=len(s.disp), sub=u["id"], lines=[(src, "REL", n)], rev=0)); s.post(b, u["o"], "QC_REL", n, src, "REL", d=len(s.disp)-1); s.ok(b)
+                        moved |= tr(f)
+            for i, b in enumerate(s.b):
+                if b["merged"]: continue
+                if b["kind"] == "STANDARD":
+                    for o in b["g"]: s.b[i]["K"][o] = s.b[i]["q"][o]["SCRAP"]
+                for o in b["g"]:
+                    def f():
+                        b = s.b[i]
+                        if b["g"][o][2]:
+                            if b["kind"] != "STANDARD": raise No
+                            s.post(b, o, "QC_SUBMIT", 1, None, "UND"); s.subs.append(dict(id=len(s.subs), b=i, o=o, qty=1, parent=None))
+                        else: s.post(b, o, "OUTPUT", 1, None, "GOOD")
+                        s.ok(b)
+                    moved |= tr(f)
+        for d in list(s.disp):
+            u = s.subs[d["sub"]]
+            if d["rev"] or u["o"] != s.fin: continue
+            while tr(lambda: s.recv(d, u)): pass
+        std = [b for b in s.b if b["kind"] == "STANDARD" and not b["merged"]]
+        reach = sum(s.finished(b) for b in std) == s.order
+        close = all(s.attainable(b) == s.finished(b) == s.net(lambda r: r["b"] == b["id"]) for b in s.b if not b["merged"])
+        return reach, close
+    def recv(s, d, u):
+        if s.net(lambda x: x["d"] == d["id"]) >= sum(k for _, t, k in d["lines"] if t == "REL"): raise No
+        s.rec.append(dict(b=u["b"], sub=u["id"], d=d["id"], qty=1, rev=0)); b = s.b[u["b"]]
+        if s.net(lambda x: x["b"] == u["b"]) > (s.finished(b) if s.rules["receipt_by_finished"] else s.out(b, s.fin)): raise No
+TRY = dict(output=6, submit=4, receive=3, decide=2)
+W = dict(output=30, scrap=4, station_rework=3, rework_done=7, submit=9, decide=12, undecide=4, undo=5, replace=6, unreplace=2, split=3, merge=3, receive=8, unreceive=2, returned=3)
+def series(job):
+    name, k, runs, steps, off = job; g = GRAPHS[k]
+    bad, done, reach, close, above = Counter(), Counter(), 0, 0, 0
+    for seed in range(runs):
+        r = random.Random(seed); m = Model(g, 2+seed % 9, {**ALL, **off})
+        try:
+            for _ in range(steps):
+                a = r.choices(list(W), W.values())[0]
+                for _ in range(TRY.get(a, 1)):
+                    if m.step(r, a): done[a] += 1; break
+            above += m.above_plan; x, y = m.drain(); reach += x; close += y
+        except Broken as e: bad[str(e)] += 1
+    return done, (f"{name} | {k} | runs {runs} | broken {sum(bad.values())} {dict(bad) or ''} | after draining: plan reached {reach}, "
+                  f"order can close {close} | runs with more good units than planned x m at some operation: {above}")
+if __name__ == "__main__":
+    n = int(sys.argv[1])
+    jobs = [("all rules", k, n, 140, {}) for k in GRAPHS] + [(f"WITHOUT {x}", k, n//4, 140, {x: 0}) for x in ALL for k in GRAPHS]
+    print("140 random steps per run. All rules must give 0 broken; a run WITHOUT one rule shows whether the model notices it."); total = Counter()
+    with Pool() as pool:
+        for i, (d, line) in enumerate(pool.imap(series, jobs)):
+            print(line, flush=True)
+            if i < len(GRAPHS): total += d
+    print("accepted actions with all rules:", dict(total))

@@ -1,6 +1,7 @@
 # PHASE_07 / 07.1 — Decision inputs (DRAFT): DEC-018 and proposals N7-1 … N7-13
 
-Written 2026-12-22 on `cloud-vm` (no private files). **PHASE_07 is not formally started**; nothing here is decided.
+Written 2026-12-22 on `cloud-vm` (no private files). **PHASE_07 is not formally started**; nothing here is decided except N7-1,
+which is PROVISIONAL (section 1).
 Recommendations are «فقط پیشنهاد». The orchestrator registers ids (next free on this branch: DEC-107) and asks the
 employer one question at a time (`PHASE_07_DECISION_PACKET_DRAFT.md`). Conflict numbers: `PHASE_07_DISCOVERY.md`
 section 3. "Safe as PROVISIONAL" = may be applied after 2 h without an answer (DEC-068) because it is reversible and
@@ -10,6 +11,8 @@ Technical matters (table design, input rule, event names, permanent keys) are se
 PROPOSED and are not asked here.
 
 ## 1. N7-1 (P0) — who may do what (permission matrix v7.0)
+- **Status.** PROVISIONAL (a) since 2026-12-22 19:31 (DEC-068: asked 17:23, no answer in 2 h), recorded in
+  `control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md`. A later answer of the employer wins.
 - **Question.** Who starts, records, splits, corrects and approves on the shop floor?
 - **Facts.** ROLES: operator posts station quantity; supervisor reads WIP. All needed roles exist since PHASE_05 / 06.
   Operators have personal accounts, internal network only (DEC-052). Admin is no business approval (DEC-003).
@@ -29,7 +32,7 @@ PROPOSED and are not asked here.
   (DEC-011), so nothing could be credited today.
 - **Options.** (a) Record facts now (pieces, real minutes, rework apart); show no SWU until the scale is confirmed; when
   it is: only first-pass good units earn, rework and setup earn nothing and their minutes are shown separately, two
-  people share by their minutes. (b) As (a), but setup earns its own approved standard. (c) Rework earns SWU for the
+  people share by their minutes, and pieces made again for scrapped ones earn nothing beyond the planned quantity. (b) As (a), but setup earns its own approved standard. (c) Rework earns SWU for the
   person who did not cause the fault.
 - **Consequences.** (a) pages 22, 23, 28, 48 show "waiting" instead of a percent; history can be credited later because
   facts are complete. (c) needs a cause per fault and invites disputes; double credit risk.
@@ -62,7 +65,7 @@ PROPOSED and are not asked here.
 
 ## 5. N7-5 (P0) — what must be ready before work starts
 - **Fixed, not a question.** These always stop the start and no option changes them: tool, die, cliche or last not
-  ready; batch or material lot on quality hold; machine stopped; material short or not accepted; no released technical
+  ready; batch or material lot on quality hold, or its hold state unknown; machine stopped; material short or not accepted; no released technical
   package; earlier operation not done; order on hold; a skill record that is expired, revoked or only "learner".
   Sources: TC/03 (ResourceEligibility, «شرایط خاص»), TC/06 l.18–20, TC10, TC13, WIP-01. Table: discovery 8.1.
 - **Question.** What happens when (1) the person has **no skill record at all** for an operation that asks for one, and

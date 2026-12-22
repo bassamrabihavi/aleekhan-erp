@@ -411,7 +411,7 @@ paths:
       summary: Close a COMPLETED work order (accepts a remaining short quantity)
       description: Requires permission `production.order.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is approved - docs/discovery/PHASE_07_DISCOVERY.md section 9, proposal N7-1). COMPLETED only,
-        every released unit received as finished goods, no open replacement or material return request (WORK_ORDER_NOT_SETTLED).
+        every finished unit received as finished goods, no open replacement or material return request (WORK_ORDER_NOT_SETTLED).
         If-Match = the row version (ETag) of the resource.
       x-aleekhan-permission: production.order.manage
       parameters:
@@ -1888,8 +1888,9 @@ paths:
         permission matrix is approved - docs/discovery/PHASE_07_DISCOVERY.md section 9, proposal N7-1). If-Match carries
         the version of the batch operation; refused when a later operation already used the units. QC_* entries are never
         reversed here; an entry that carries a disposition answers QUALITY_ENTRY_NOT_REVERSIBLE and is taken back only by
-        Quality (reverse_quality_disposition). If-Match = the row version (ETag) of the resource. PENDING NEW DECISION N7-6:
-        409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        Quality (reverse_quality_disposition). SPLIT_*, MERGE_*, RETURN_IN and REVERSAL entries answer ENTRY_NOT_REVERSIBLE.
+        If-Match = the row version (ETag) of the resource. PENDING NEW DECISION N7-6: 409 RULE_NOT_APPROVED until the orchestrator
+        registers and the employer decides it.'
       x-aleekhan-permission: production.ledger.reverse
       x-aleekhan-pending-proposal:
       - N7-6
@@ -5906,7 +5907,7 @@ components:
           enum:
           - SPLIT
           - MERGE
-          - CUSTOMER_RETURN
+          - RETURNED_GOODS
         source_batch_id:
           type: string
           format: uuid
@@ -5948,6 +5949,15 @@ components:
           format: uuid
         lot_traceable:
           type: boolean
+    GoodsSourceKind:
+      type: string
+      enum:
+      - ORDER
+      - CUSTOMER_RETURN
+      - STORE_BLOCKED
+      description: ORDER = made for the work order (source id null). CUSTOMER_RETURN = back from the customer (source id
+        = return id). STORE_BLOCKED = goods in the finished-goods store that Quality sends to rework or scrap (source id
+        = blocked-goods disposition id of Quality).
     HandoverCount:
       type: object
       additionalProperties: false
@@ -6506,7 +6516,9 @@ components:
     MergeBatchesRequest:
       type: object
       additionalProperties: false
-      description: Same work order, same line, no running activity, no undecided quality quantity.
+      description: Same work order, same line, no running activity. Refused (MERGE_BATCH_NOT_FREE) when any of the batches
+        has units at the final gate or later, on hold, undecided or in rework, or a finished-goods receipt. Allowances are
+        computed again from the merged totals; a merge that would exceed them is refused.
       required:
       - other_batch_ids
       - reason
@@ -7292,9 +7304,9 @@ components:
       - QC_HOLD
       - REVERSAL
       description: Kind of one append-only quantity movement. OUTPUT, SCRAP, REWORK_OPEN and the first QC_SUBMIT of a unit
-        are its intake; REWORK_RETURN brings failed units back and is never new intake; RETURN_IN brings units of a customer
-        return into a CUSTOMER_RETURN batch and is never credited; QC_* are written only for a submission or by apply_quality_disposition;
-        reverse_quality_disposition writes REVERSAL entries.
+        are its intake; REWORK_RETURN brings failed units back and is never new intake; RETURN_IN brings goods sent back
+        by a customer or by the store into a RETURNED_GOODS batch and is never credited; QC_* are written only for a submission
+        or by apply_quality_disposition; reverse_quality_disposition writes REVERSAL entries.
     ProductionMaterialReceipt:
       type: object
       additionalProperties: false
@@ -7558,8 +7570,8 @@ components:
       additionalProperties: false
       description: 'undecided + released + rework + scrap + held = submitted_qty, always; reversed dispositions do not count.
         is_final_gate is copied from the batch operation, fixed at work-order release; only a final gate leads to a release
-        record in PHASE_08. Origin REWORK has a parent, except submission 1 of a CUSTOMER_RETURN batch: parent null and
-        customer_return_id set.'
+        record in PHASE_08. Origin REWORK has a parent, except submission 1 of a RETURNED_GOODS batch: parent null. source_kind
+        and source_id are those of the batch.'
       required:
       - qc_submission_id
       - work_batch_id
@@ -7568,7 +7580,8 @@ components:
       - submission_no
       - origin
       - parent_submission_id
-      - customer_return_id
+      - source_kind
+      - source_id
       - submitted_qty
       - uom_code
       - ledger_entry_id
@@ -7602,7 +7615,9 @@ components:
           - string
           - 'null'
           format: uuid
-        customer_return_id:
+        source_kind:
+          $ref: '#/components/schemas/GoodsSourceKind'
+        source_id:
           type:
           - string
           - 'null'
@@ -7790,8 +7805,9 @@ components:
     ReplacementAllowance:
       type: object
       additionalProperties: false
-      description: Extra intake of one operation = ceil(approved x units_per_output(operation) / units_per_output(scrapped
-        operation)), in units of that operation.
+      description: 'What this request adds to the allowance of one operation, in units of that operation: allowance from
+        the cumulative totals of the batch with the request minus without it (replacement_rule). Rounding is done once on
+        the total, never per request.'
       required:
       - batch_operation_id
       - qty
@@ -7963,7 +7979,7 @@ components:
           enum:
           - STATION
           - QUALITY
-          - CUSTOMER_RETURN
+          - RETURNED_GOODS
         qc_submission_id:
           type:
           - string
@@ -8345,7 +8361,9 @@ components:
       type: object
       additionalProperties: false
       description: 'Takes out qty output units that stand at one common point: exactly the listed operations are complete
-        for them. The remainder must still satisfy the input limit.'
+        for them. The final gate and later operations may not be listed; only free good units move, never units on hold,
+        undecided or in rework (SPLIT_UNITS_NOT_FREE); a batch with a net finished-goods receipt is not split; at least
+        one unit stays (SPLIT_TAKES_WHOLE_BATCH). The remainder must still satisfy every quantity rule.'
       required:
       - qty
       - completed_operation_ids
@@ -8639,13 +8657,16 @@ components:
       type: object
       additionalProperties: false
       description: planned_qty falls when units are split out. complete_sets_qty = whole output units for which every cut
-        part exists (page 21). customer_return_id and source_work_batch_id are set exactly for a CUSTOMER_RETURN batch;
-        its work_order_id is the order of the source batch, for its pinned revisions only. fg_received_qty is kept from
-        the PHASE_09 receipt events and never exceeds the quantity released by Quality.
+        part exists (page 21). source_kind is ORDER exactly for a STANDARD batch; source_id and source_work_batch_id are
+        set exactly for a RETURNED_GOODS batch; its work_order_id is the order of the source batch, for its pinned revisions
+        only. finished_qty = the smaller of the units released at the final gate and the good output of the last operation
+        (packing), in output units. fg_received_qty = net finished-goods receipts booked by apply_fg_receipt, never above
+        finished_qty. receivable_qty = finished_qty - fg_received_qty.
       required:
       - work_batch_id
       - batch_kind
-      - customer_return_id
+      - source_kind
+      - source_id
       - source_work_batch_id
       - batch_no
       - work_order_id
@@ -8657,7 +8678,9 @@ components:
       - line_ids
       - complete_sets_qty
       - attainable_qty
+      - finished_qty
       - fg_received_qty
+      - receivable_qty
       - open_wip
       - row_version
       properties:
@@ -8666,7 +8689,9 @@ components:
           format: uuid
         batch_kind:
           $ref: '#/components/schemas/WorkBatchKind'
-        customer_return_id:
+        source_kind:
+          $ref: '#/components/schemas/GoodsSourceKind'
+        source_id:
           type:
           - string
           - 'null'
@@ -8704,7 +8729,11 @@ components:
           $ref: '#/components/schemas/PieceBalance'
         attainable_qty:
           $ref: '#/components/schemas/PieceBalance'
+        finished_qty:
+          $ref: '#/components/schemas/PieceBalance'
         fg_received_qty:
+          $ref: '#/components/schemas/PieceBalance'
+        receivable_qty:
           $ref: '#/components/schemas/PieceBalance'
         open_wip:
           type: boolean
@@ -8715,9 +8744,9 @@ components:
       type: string
       enum:
       - STANDARD
-      - CUSTOMER_RETURN
-      description: STANDARD = part of the work order quantity. CUSTOMER_RETURN = returned units of an earlier batch, outside
-        the order quantity, never credited; opened only by the service open_customer_return_rework.
+      - RETURNED_GOODS
+      description: STANDARD = part of the work order quantity. RETURNED_GOODS = goods of an earlier batch that came back
+        from the customer or out of the store, outside the order quantity, never credited; opened only by the service open_returned_goods_rework.
     WorkBatchPage:
       type: object
       additionalProperties: false
@@ -8750,7 +8779,8 @@ components:
       description: STATE_EVENT ProductionBatch plus SCRAPPED, MERGED and CANCELLED. A batch leaves QC_PENDING only through
         quality dispositions. SCRAPPED = no unit of the batch can be delivered any more (HOLD -> SCRAPPED when the held
         units are scrapped); an approved replacement brings it back to WORK_IN_PROGRESS until the work order is CLOSED.
-        FG_RECEIVED is set and unset only by the PHASE_09 receipt event and its reversal.
+        FG_RECEIVED is set when every attainable unit is finished and received, and unset by reverse_fg_receipt or an approved
+        replacement.
     WorkOrder:
       type: object
       additionalProperties: false
@@ -9063,18 +9093,22 @@ x-aleekhan-conventions:
       recordCalibration:
       - N7-13
     start_blocker_rule: 'Fixed by the handoff (TC/03, TC/06, TC13), never overridden: TOOL_NOT_READY, BATCH_ON_QUALITY_HOLD,
-      LOT_ON_QUALITY_HOLD, MACHINE_DOWN, MATERIAL_NOT_ACCEPTED, PACKAGE_NOT_RELEASED, OUTPUT_EXCEEDS_INPUT, WORK_ORDER_ON_HOLD,
-      TRANSFER_NOT_RECEIVED. SKILL_NOT_VALID (expired, revoked or learner) blocks too. SKILL_NOT_APPROVED (no record) blocks
-      as the default of N7-5.'
+      LOT_ON_QUALITY_HOLD, QUALITY_HOLD_UNKNOWN (the hold read answers UNKNOWN), MACHINE_DOWN, MATERIAL_NOT_ACCEPTED, PACKAGE_NOT_RELEASED,
+      OUTPUT_EXCEEDS_INPUT, WORK_ORDER_ON_HOLD, TRANSFER_NOT_RECEIVED. SKILL_NOT_VALID (expired, revoked or learner) blocks
+      too. SKILL_NOT_APPROVED (no record) blocks as the default of N7-5.'
     earned_figures_pending:
       getLineBoard:
       - N7-2
       getOperatorPerformance:
       - N7-2
-    replacement_rule: allowance(o) = sum over scrapped operations s at or after o of ceil(approved(s) x units_per_output(o)
-      / units_per_output(s)); approved(s) <= scrap(s) at all times.
-    finished_goods_rule: FG_RECEIVED follows fg.receipt.confirmed and fg.receipt.reversed (PHASE_09), exactly once per receipt
-      id, never above the quantity released by Quality. A PARTIALLY_DELIVERED serial does not stop production postings.
+    replacement_rule: allowance(o) = approved(o) + the largest of ceil(allowance(s) x units_per_output(o) / units_per_output(s))
+      over the operations s that directly follow o; computed backwards from the cumulative totals of the batch, also after
+      a merge; approved(o) <= scrap(o) at all times.
+    finished_goods_rule: Receipts are booked by PHASE_09 calling apply_fg_receipt / reverse_fg_receipt in its own transaction
+      under the batch lock; the events fg.receipt.confirmed and fg.receipt.reversed are for other readers. Net received
+      <= finished_qty = min(released at the final gate, good output of the last operation) per batch, and <= released per
+      submission and disposition. No undo, scrap or reversal may push finished_qty below it (GOODS_ALREADY_RECEIVED). A
+      PARTIALLY_DELIVERED serial does not stop production postings.
     quantity_rule: 'WIP-01: for every edge p -> s of the pinned OPC, intake(s) x units_per_output(p) <= output(p) x units_per_output(s);
       for every operation intake <= planned x units_per_output + allowance (replacement_rule). Piece quantities are JSON
       integers; material quantities are StockQuantityText.'
@@ -9086,10 +9120,13 @@ x-aleekhan-conventions:
     service_interfaces:
     - apply_quality_disposition
     - reverse_quality_disposition
-    - open_customer_return_rework
-    customer_return_rule: A CUSTOMER_RETURN batch is outside the work order quantity and completion, earns no output or
-      SWU credit, and enters QC as submission 1 with origin REWORK, no parent and customer_return_id. Split, merge, line
-      split and replacement are refused (RETURN_BATCH_NOT_ALLOWED).
+    - open_returned_goods_rework
+    - apply_fg_receipt
+    - reverse_fg_receipt
+    - receivable_quantity
+    returned_goods_rule: A RETURNED_GOODS batch is outside the work order quantity and completion, earns no output or SWU
+      credit, and enters QC as submission 1 with origin REWORK, no parent and source_id. Split, merge, line split and replacement
+      are refused (RETURN_BATCH_NOT_ALLOWED).
     material_rule: Production never writes warehouse_stock_ledger. ISSUE and RETURN stay Warehouse postings (PHASE_06).
     machine_stop_rule: Machine stops stay in maintenance_downtime (recordDowntime); production_downtime only references
       them.
@@ -9125,6 +9162,18 @@ x-aleekhan-conventions:
       FINAL_GATE_UNCLEAR: STATE_TRANSITION_NOT_ALLOWED
       RETURN_EXCEEDS_RETURNED_QTY: STATE_TRANSITION_NOT_ALLOWED
       RETURN_BATCH_NOT_ALLOWED: STATE_TRANSITION_NOT_ALLOWED
+      RECEIPT_EXCEEDS_FINISHED: STATE_TRANSITION_NOT_ALLOWED
+      RECEIPT_EXCEEDS_RELEASED: STATE_TRANSITION_NOT_ALLOWED
+      RECEIPT_CONTENT_DIFFERS: STATE_TRANSITION_NOT_ALLOWED
+      RECEIPT_REVERSED: STATE_TRANSITION_NOT_ALLOWED
+      QC_RELEASE_UNKNOWN: STATE_TRANSITION_NOT_ALLOWED
+      RECEIPT_GOODS_SENT_BACK: STATE_TRANSITION_NOT_ALLOWED
+      GOODS_ALREADY_RECEIVED: STATE_TRANSITION_NOT_ALLOWED
+      SPLIT_UNITS_NOT_FREE: STATE_TRANSITION_NOT_ALLOWED
+      SPLIT_TAKES_WHOLE_BATCH: STATE_TRANSITION_NOT_ALLOWED
+      MERGE_BATCH_NOT_FREE: STATE_TRANSITION_NOT_ALLOWED
+      ENTRY_NOT_REVERSIBLE: STATE_TRANSITION_NOT_ALLOWED
+      QUALITY_HOLD_UNKNOWN: STATE_TRANSITION_NOT_ALLOWED
       PARALLEL_LINE_NEEDS_SPLIT_APPROVAL: STATE_TRANSITION_NOT_ALLOWED
       SPLIT_POINT_NOT_UNIFORM: STATE_TRANSITION_NOT_ALLOWED
       BATCH_HAS_OPEN_WORK: STATE_TRANSITION_NOT_ALLOWED
@@ -9164,5 +9213,5 @@ x-aleekhan-conventions:
     - Finished-goods receipt and dispatch (PHASE_09)
     - Payroll, costing and HR master data (PHASE_10)
     - AI actions (PHASE_11)
-    - 'Customer returns over HTTP: PHASE_08 / PHASE_09 own the case; Production offers only the service open_customer_return_rework'
+    - 'Customer returns over HTTP: PHASE_08 / PHASE_09 own the case; Production offers only the service open_returned_goods_rework'
     - Import of old ReportFlow records (PHASE_12)

@@ -341,7 +341,13 @@ def test_refusal_reasons_map_to_existing_error_codes() -> None:
     )
 
 
-FIXED_BLOCKERS = {"TOOL_NOT_READY", "BATCH_ON_QUALITY_HOLD", "LOT_ON_QUALITY_HOLD", "MACHINE_DOWN"}
+FIXED_BLOCKERS = {
+    "TOOL_NOT_READY",
+    "BATCH_ON_QUALITY_HOLD",
+    "LOT_ON_QUALITY_HOLD",
+    "QUALITY_HOLD_UNKNOWN",
+    "MACHINE_DOWN",
+}
 
 
 def test_tool_and_quality_hold_are_fixed_start_blockers() -> None:
@@ -390,8 +396,9 @@ def test_replacement_and_final_batch_state() -> None:
 
 def test_quality_interface_with_reversal_final_gate_and_customer_returns() -> None:
     """Points agreed with PHASE_08 / PHASE_09: services only, never an HTTP operation of Production."""
-    services = {"apply_quality_disposition", "reverse_quality_disposition", "open_customer_return_rework"}
-    assert set(_conv()["service_interfaces"]) == services
+    services = {"apply_quality_disposition", "reverse_quality_disposition", "open_returned_goods_rework"}
+    services |= {"apply_fg_receipt", "reverse_fg_receipt"}
+    assert set(_conv()["service_interfaces"]) == services | {"receivable_quantity"}
     discovery = DISCOVERY.read_text(encoding="utf-8")
     assert all(f"\n{s}(caller, *," in discovery for s in services)
     reasons = _conv()["refusal_reasons"]
@@ -410,21 +417,46 @@ def test_quality_interface_with_reversal_final_gate_and_customer_returns() -> No
     assert "QUALITY_ENTRY_NOT_REVERSIBLE" in _by_id()["reverseProductionEntry"]["description"]
     assert {"reversal_id", "reversed_at"} <= set(_schema("QcDispositionLine")["required"])
     submission = _schema("QcSubmission")
-    assert {"is_final_gate", "parent_submission_id", "customer_return_id"} <= set(submission["required"])
+    assert {"is_final_gate", "parent_submission_id", "source_id"} <= set(submission["required"])
     assert submission["properties"]["is_final_gate"] == {"type": "boolean"}
-    assert _schema("WorkBatchKind")["enum"] == ["STANDARD", "CUSTOMER_RETURN"]
-    assert {"batch_kind", "customer_return_id", "source_work_batch_id"} <= set(
-        _schema("WorkBatch")["required"]
-    )
+    assert _schema("WorkBatchKind")["enum"] == ["STANDARD", "RETURNED_GOODS"]
+    assert {"batch_kind", "source_id", "source_work_batch_id"} <= set(_schema("WorkBatch")["required"])
     for op in (
         o for _p, m, o in _ops() if m in MUTATING
     ):  # nobody opens a return batch or sets a gate by HTTP
         body = _properties(_reachable(op.get("requestBody", {})))
-        assert not body & {"batch_kind", "customer_return_id", "is_final_gate", "reversal_id"}, op[
-            "operationId"
-        ]
+        assert not body & {"batch_kind", "source_id", "is_final_gate", "reversal_id"}, op["operationId"]
     assert "fg.receipt.confirmed" in _conv()["finished_goods_rule"]
     assert "fg.receipt.reversed" in _conv()["finished_goods_rule"]
+
+
+def test_finished_goods_follow_the_last_operation_and_units_with_quality_do_not_move() -> None:
+    """REV-0909 to REV-0913."""
+    reasons, rule = _conv()["refusal_reasons"], _conv()["finished_goods_rule"]
+    assert "min(released at the final gate, good output of the last operation)" in rule
+    assert "in its own transaction under the batch lock" in rule
+    discovery = DISCOVERY.read_text(encoding="utf-8")
+    for reason in (
+        "RECEIPT_EXCEEDS_FINISHED",
+        "RECEIPT_EXCEEDS_RELEASED",
+        "RECEIPT_CONTENT_DIFFERS",
+        "RECEIPT_REVERSED",
+        "QC_RELEASE_UNKNOWN",
+        "RECEIPT_GOODS_SENT_BACK",
+        "GOODS_ALREADY_RECEIVED",
+        "SPLIT_UNITS_NOT_FREE",
+        "SPLIT_TAKES_WHOLE_BATCH",
+        "MERGE_BATCH_NOT_FREE",
+        "ENTRY_NOT_REVERSIBLE",
+    ):
+        assert reasons[reason] == "STATE_TRANSITION_NOT_ALLOWED" and f"`{reason}`" in discovery, reason
+    assert {"finished_qty", "fg_received_qty", "receivable_qty"} <= set(_schema("WorkBatch")["required"])
+    assert "SPLIT_UNITS_NOT_FREE" in _schema("SplitBatchRequest")["description"]
+    assert "MERGE_BATCH_NOT_FREE" in _schema("MergeBatchesRequest")["description"]
+    assert "never per request" in _schema("ReplacementAllowance")["description"]
+    assert "cumulative totals" in _conv()["replacement_rule"]
+    assert "ENTRY_NOT_REVERSIBLE" in _by_id()["reverseProductionEntry"]["description"]
+    assert _schema("GoodsSourceKind")["enum"] == ["ORDER", "CUSTOMER_RETURN", "STORE_BLOCKED"]
 
 
 def test_a_failed_calibration_is_its_own_state() -> None:
@@ -468,7 +500,7 @@ def test_wip_rules_are_visible_in_the_contract() -> None:
     assert "WIP-01" in _conv()["quantity_rule"]
     split = _schema("LineSplitRequest")["properties"]
     assert split["shares"]["minItems"] == 2 and {"requested_by", "decided_by"} <= set(split)  # WIP-02
-    assert _schema("GenealogyLink")["properties"]["kind"]["enum"] == ["SPLIT", "MERGE", "CUSTOMER_RETURN"]
+    assert _schema("GenealogyLink")["properties"]["kind"]["enum"] == ["SPLIT", "MERGE", "RETURNED_GOODS"]
     kinds = set(_schema("ProductionLedgerKind")["enum"])  # WIP-03: a rework return is its own kind
     assert {"OUTPUT", "REWORK_RETURN", "REVERSAL"} <= kinds and "REWORK_OUTPUT" not in kinds
     event = _schema("OfflineEvent")  # WIP-04

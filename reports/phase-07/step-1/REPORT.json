@@ -14,9 +14,10 @@
     "NEW docs/discovery/PHASE_07_DECISION_INPUTS.md (DEC-018, N7-1..N7-13)",
     "NEW docs/discovery/PHASE_07_DECISION_PACKET_DRAFT.md (Persian)",
     "NEW docs/api/planned/phase-07.yaml (101 planned operations, 92 paths)",
-    "NEW backend/platform_core/tests/test_api_contract_planned_phase07.py (25 tests)",
+    "NEW backend/platform_core/tests/test_api_contract_planned_phase07.py (26 tests)",
+    "REWORK 2: REV-0909..REV-0914, synchronous finished-goods receipts, returned goods, hold read, full quantity simulation (REPORT.md section 13)",
     "REWORK 1b: quality disposition reversal, customer-return batch, is_final_gate, calibration FAILED, PHASE_09 event names (REPORT.md section 12)",
-    "REWORK 1: REV-0901..REV-0908 addressed, points of the PHASE_06 and PHASE_09 threads added (REPORT.md section 11); commit_sha is the first reviewed commit, rework 1 is 3afadde, rework 1b is committed by the orchestrator",
+    "REWORK 1: REV-0901..REV-0908 addressed, points of the PHASE_06 and PHASE_09 threads added (REPORT.md section 11); COMMITS: a4894b5 first version (commit_sha), 3afadde rework 1, 1e48a7d rework 1b; the commit of rework 2 is recorded by the orchestrator",
     "Shared registers, openapi-draft.yaml and control/ not touched; their content is in the discovery document section 17"
   ],
   "migrations": [],
@@ -37,12 +38,12 @@
       "log_path": "reports/phase-07/step-1/logs/openapi-validate.txt"
     },
     {
-      "command": "pytest test_api_contract_planned_phase07.py (25 passed)",
+      "command": "pytest test_api_contract_planned_phase07.py (26 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-1/logs/pytest-contract-planned-phase07.txt"
     },
     {
-      "command": "pytest contract files -m 'not django_db' (111 passed, 1111 deselected)",
+      "command": "pytest contract files -m 'not django_db' (112 passed, 1111 deselected)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-1/logs/pytest-contract-static-all.txt"
     },
@@ -52,9 +53,9 @@
       "log_path": "reports/phase-07/step-1/logs/secret_scan.txt"
     },
     {
-      "command": "Throw-away simulation of the replacement rule (synthetic, no split / merge / Quality steps)",
+      "command": "Throw-away simulation of all quantity rules (synthetic, 9000 runs x 140 steps, 0 invariants broken)",
       "outcome": "PASS",
-      "log_path": "reports/phase-07/step-1/logs/replacement-rule-simulation.txt"
+      "log_path": "reports/phase-07/step-1/logs/quantity-rules-simulation.txt"
     },
     {
       "command": "DB tests, golden tests, Playwright, migration round trip (no PostgreSQL, no fixture, no UI, no migration)",
@@ -68,7 +69,8 @@
     "Secret scan 0 findings"
   ],
   "decisions": [
-    "P0 open: N7-1, N7-2, N7-3, N7-4, N7-5, N7-6, N7-7",
+    "N7-1 PROVISIONAL (a), DEC-068",
+    "P0 open: N7-2, N7-3, N7-4, N7-5, N7-6, N7-7",
     "P1 open: DEC-018, N7-8, N7-9, N7-10, N7-11, N7-12",
     "P2 open: N7-13"
   ],

@@ -103,8 +103,8 @@ cost (10); AI actions (11); import of old progress records (12).
 | P07-C-26 | The audit chain takes one global lock per write; hundreds of taps at the end of a shift queue behind it | audit service | NOTED: measure in 07.7 (P07-R-05), do not weaken the chain |
 | P07-C-27 | Skill: TC/03 "a low-skilled operator cannot replace a skilled one just because he is free", TC10 and TC/06 l.18–20 (qualification is not bypassed; without skill data no firm plan) against practice on day one, when skill records may be incomplete | TC/03, TC/06, TC/07; `workforce_skill_validity` | OPEN → N7-5. Default follows the handoff: no valid record, no start. Applies only to operations whose OPC asks for a skill; LEARNER never counts as TRAINED (existing rule) |
 | P07-C-28 | Tool, last, blade, cliche or press missing blocks the operation (TC/03 «شرایط خاص»). Dies, jigs and cliches are readable (`toolroom` condition, linked in `OpcResourceRequirement`); a requirement that names only a tool kind, and shoe lasts, have no readable record today | TC/03; `toolroom/models.py`; `engineering/opc_models.py` | RESOLVED as a rule: `TOOL_NOT_READY`, no override. PROPOSED: ready = an instance of the required revision AVAILABLE or ISSUED to this serial; quarantined, in repair, missing, scrapped or issued to another serial = not ready. A tool that cannot be read counts as not ready; it must be registered first (F-14) |
-| P07-C-29 | A lot can go on quality hold after it was issued; PHASE_06 checks only at issue | `warehouse/separations.py`; TC/03, TC13 | RESOLVED as a rule: Production reads the lot status again at each start, `LOT_ON_QUALITY_HOLD`; a batch with held units or a product hold of PHASE_08, `BATCH_ON_QUALITY_HOLD` |
-| P07-C-30 | Customer returns: the batch is already delivered, its order may be CLOSED, and "good output never above plan" would be broken by counting the units again | PHASE_08 / 09 threads | RESOLVED between the threads: separate CUSTOMER_RETURN batch outside the order quantity, service `open_customer_return_rework` (section 15); no HTTP operation |
+| P07-C-29 | A lot can go on quality hold after it was issued; PHASE_06 checks only at issue | `warehouse/separations.py`; TC/03, TC13 | RESOLVED as a rule: Production asks `quality_hold_state` (PHASE_08) for batch and lots at each start; ON_HOLD and UNKNOWN stop it (8.1) |
+| P07-C-30 | Customer returns: the batch is already delivered, its order may be CLOSED, and "good output never above plan" would be broken by counting the units again | PHASE_08 / 09 threads | RESOLVED between the threads: separate RETURNED_GOODS batch outside the order quantity, service `open_returned_goods_rework` (section 15); the same for goods Quality blocks in the store; no HTTP operation |
 
 ## 4. Decided and open
 
@@ -114,7 +114,7 @@ operator accounts), DEC-082 (release pins BOM and OPC), DEC-095 (c); the shift f
 
 | Open | P | Blocks (409 `RULE_NOT_APPROVED`) | Does not block |
 |---|---|---|---|
-| N7-1 permissions | P0 | everything (no role has a right) | building 07.2 / 07.3 |
+| N7-1 permissions (PROVISIONAL (a), contract markers stay) | P0 | everything (no role has a right) | building 07.2 / 07.3 |
 | N7-2 SWU and rework credit | P0 | `reviseShiftTarget`, `getOperatorPerformance` | quantities, rework |
 | N7-3 line split | P0 | `requestLineSplit`, `approveLineSplit` | split on the same line |
 | N7-4 scrap, replacement | P0 | `recordScrap`, `requestReplacement`, `approveReplacement`, scrapped part of `completeReworkOrder` | output, returned rework |
@@ -153,20 +153,20 @@ this branch ends at 0056 and other branches also add migrations.
 | Table | Main columns | Keys and checks |
 |---|---|---|
 | `production_work_order` | order_no, serial_id, technical_package_id, bom_revision_id, opc_revision_id, quantity, uom, schedule_version_id?, status, released_by / at | FK all; partial UNIQUE(serial_id) while live; quantity > 0; pins NOT NULL once released and immutable (trigger) |
-| `production_work_batch` | batch_no, batch_kind (STANDARD, CUSTOMER_RETURN), work_order_id, serial_id, opc_revision_id, planned_qty, status, customer_return_id?, returned_qty?, source_work_batch_id?, opening_key? | serial and OPC equal to the work order (composite FK); planned_qty ≥ 0; the four return columns NOT NULL exactly for CUSTOMER_RETURN; UNIQUE(opening_key); source ≠ itself, same serial |
+| `production_work_batch` | batch_no, batch_kind (STANDARD, RETURNED_GOODS), work_order_id, serial_id, opc_revision_id, planned_qty, status, source_kind (ORDER, CUSTOMER_RETURN, STORE_BLOCKED), source_id?, returned_qty?, source_work_batch_id?, opening_key? | serial and OPC equal to the work order (composite FK); planned_qty ≥ 0; source_kind ORDER exactly for STANDARD; the four optional columns NOT NULL exactly for RETURNED_GOODS; UNIQUE(opening_key); source ≠ itself, same serial |
 | `production_batch_operation` | work_batch_id, opc_operation_id, units_per_output, line_id?, station_id?, route_decision, state, is_final_gate, replacement_qty (= allowance, 7.3) | UNIQUE(work_batch, opc_operation); exactly one final gate per batch (partial UNIQUE + check at release), never changed afterwards; units_per_output ≥ 1; replacement ≥ 0 |
 | `production_quantity_ledger` | transaction_id, batch_operation_id, kind, pass_kind, qty, uom, from_bucket?, to_bucket?, activity_id?, rework_order_id?, qc_submission_id?, reason_code_id?, defect_code?, reverses_entry_id?, posting_key, occurred_at, recorded_at, captured_offline | qty integer > 0; allowed (kind, from, to) combinations by CHECK; UNIQUE(posting_key); UNIQUE(reverses_entry_id); UPDATE / DELETE refused by trigger; index (batch_operation, recorded_at) |
 | `production_wip_balance` | batch_operation_id, bucket, qty | PK both; qty ≥ 0; written only with a ledger entry |
-| `production_batch_link` | kind (SPLIT, MERGE, CUSTOMER_RETURN), source_batch_id, target_batch_id, qty, transaction_id, line_split_request_id? | source ≠ target; UNIQUE(transaction, source, target) |
+| `production_batch_link` | kind (SPLIT, MERGE, RETURNED_GOODS), source_batch_id, target_batch_id, qty, transaction_id, line_split_request_id? | source ≠ target; UNIQUE(transaction, source, target) |
 | `production_line_split_request`, `…_share`, `…_operation` | work_order_id, reason, status, requested_by, decided_by | decided_by ≠ requested_by; at least 2 different lines |
 | `production_bundle`, `…_label` | bundle_no, qty, status; label_no, label_code_hash, revision, voided_at | one valid label per bundle (partial UNIQUE); random code, only its hash stored |
 | `production_activity`, `…_participant` | batch_operation_id, pass_kind, rework_order_id?, station_id?, machine_id?, state; member_id, from_at, to_at | rework_order NOT NULL exactly when REWORK; to_at > from_at |
-| `production_qc_submission` | work_batch_id, batch_operation_id, is_final_gate, submission_no, submitted_qty, uom_code, ledger_entry_id, origin, parent_submission_id?, customer_return_id? | UNIQUE(batch_operation, submission_no); FIRST: both optional ids null; REWORK: exactly one of parent and customer_return_id, the latter only with submission_no 1 in a CUSTOMER_RETURN batch; is_final_gate equal to the batch operation; uom_code PIECE / PAIR |
+| `production_qc_submission` | work_batch_id, batch_operation_id, is_final_gate, submission_no, submitted_qty, uom_code, ledger_entry_id, origin, parent_submission_id?, source_kind, source_id? | UNIQUE(batch_operation, submission_no); FIRST: both optional ids null; REWORK: parent NOT NULL, except submission_no 1 of a batch whose source_kind is not ORDER; source_kind and source_id equal to the batch (composite FK), source_id null exactly for ORDER; is_final_gate equal to the batch operation; uom_code PIECE / PAIR |
 | `production_qc_disposition_entry` | qc_submission_id, disposition_id, line_no, outcome, source, qty, defect_code?, ledger_entry_id | UNIQUE(disposition_id, line_no); append-only |
 | `production_qc_disposition_reversal` | reversal_id, disposition_id, reason, transaction_id | UNIQUE(reversal_id); UNIQUE(disposition_id): taken back once |
-| `production_rework_order` | batch_operation_id, origin (STATION, QUALITY, CUSTOMER_RETURN), qc_submission_id?, disposition_id?, qty, returned_qty, scrapped_qty, state | returned + scrapped ≤ qty |
+| `production_rework_order` | batch_operation_id, origin (STATION, QUALITY, RETURNED_GOODS), qc_submission_id?, disposition_id?, qty, returned_qty, scrapped_qty, state | returned + scrapped ≤ qty |
 | `production_replacement_request`, `…_scrap`, `…_allowance` | work_batch_id, scrapped operation, qty, needs_material, status, requested_by, decided_by; scrap entries; extra intake per operation | decided_by ≠ requested_by; one scrap entry in one live request; K ≤ scrap (trigger, also on reversal) |
-| `production_fg_receipt_mirror` | receipt_id, work_batch_id, qc_submission_id, qc_release_id, serial_id, qty, uom, reversed_at? | UNIQUE(receipt_id); reversed once, whole; serial and unit equal to the batch; sum per batch and per submission ≤ released (trigger) |
+| `production_fg_receipt` | receipt_id, work_batch_id, qc_submission_id, qc_release_id, disposition_id, qty, reversal_id?, reversal_reason?, reversed_at? | UNIQUE(receipt_id); UNIQUE(reversal_id); written only by the two receipt services; append-only except the reversal fields, once; sum per batch and per submission ≤ released (trigger) |
 | `production_material_receipt`, `…_batch` | stock_ledger_entry_id, serial_id, accepted_qty?, state | UNIQUE(stock_ledger_entry_id); accepted ≥ 0 |
 | `production_material_consumption` | material_receipt_id, batch_operation_id, qty, kind, reverses_id? | qty > 0; append-only |
 | `production_material_return_request` | material_receipt_id, qty, as_remnant, status, posted_entry_id? | UNIQUE(posted_entry_id) |
@@ -206,16 +206,21 @@ handles cut 14. Assembly: 10 × 1 ≤ 10 × 1, but 10 × 2 ≤ 14 × 1 fails; at
 - Every posting locks the batch row first; a DB trigger repeats both checks.
 
 ### 7.3 Scrap and replacement
-Scrap uses up intake, so scrapped units cannot be made again by themselves. Let `K(s)` = units of operation s whose
-replacement is approved, always `K(s) ≤ scrap(s)`. The approval gives every operation o that is s itself or lies before
-it an extra intake in **its own** units, rounded up to whole units:
+Scrap uses up intake, so scrapped units cannot be made again by themselves. Let `K(o)` = units of operation o whose
+replacement is approved, always `K(o) ≤ scrap(o)`. The extra intake is computed **backwards**, from the last operation
+to the first, in the units of each operation, rounding up at every step to whole units:
 
-`allowance(o) = Σ over s (s = o or after o) of ⌈ K(s) × m(o) / m(s) ⌉`
+`allowance(o) = K(o) + max over direct successors s of ⌈ allowance(s) × m(o) / m(s) ⌉`   (last operation: `K(o)`)
 
-| Synthetic example, plan 10 | Scrap, approved | Extra intake |
+There is **one figure per operation**, always from the cumulative totals of the batch. A request shows only what it adds
+to that figure. After a merge the figure is computed again from the merged totals.
+
+| Synthetic example, plan 10 | Scrap, approved | Allowance |
 |---|---|---|
-| bag: body m = 1, handle m = 2, assembly m = 1 | 1 assembly | body ⌈1×1/1⌉ = 1, handle ⌈1×2/1⌉ = 2, assembly 1: one full set can be made again |
-| strip m = 1 cut into handles m = 2 | 1 handle | strip ⌈1×1/2⌉ = 1, handle 1: the new strip gives 2 handles, but only 21 handles may be taken in, so 20 are good; the second piece of the strip is waste, not output |
+| bag: body m = 1, handle m = 2, assembly m = 1 | 1 assembly | assembly 1, body ⌈1×1/1⌉ = 1, handle ⌈1×2/1⌉ = 2: one full set can be made again |
+| strip m = 1 cut into handles m = 2 | 1 handle | handle 1, strip ⌈1×1/2⌉ = 1: the new strip gives 2 handles, but only 21 may be taken in, so 20 are good; the second piece is waste, not output |
+| the same, a second handle later | 2 handles in all | handle 2, strip ⌈2×1/2⌉ = 1: no second strip |
+| assembly m = 1 from 3 clips each, gate m = 1, two tags each (m = 2) after it | 1 tag | tag 1, gate ⌈1×1/2⌉ = 1, assembly 1, clip ⌈1×3/1⌉ = 3. Rounding straight from the tag would give ⌈1×3/2⌉ = 2 clips, not enough for a whole assembly |
 
 **Undoing scrap.** A scrap entry named in a REQUESTED or APPROVED replacement is not reversed
 (`SCRAP_USED_BY_REPLACEMENT`). First the request is rejected, or the approval is taken back with `cancelReplacement`,
@@ -224,19 +229,63 @@ unit stays scrapped: its replacement exists.
 
 **Why good output never exceeds the plan.** The last operation has nothing after it, so
 `good ≤ intake − scrap ≤ planned × m + K − scrap ≤ planned × m`, because `K ≤ scrap` after every step. The order of
-scrap, approval, output and reversal does not matter. Split takes `planned` and the moved units out together; scrap,
-`K` and allowances stay with the source batch. Merge carries `planned`, all buckets, `K` and allowances over, so the sums
-stay valid; afterwards entries of the merged batch are not reversed.
+scrap, approval, output and reversal does not matter.
 
-A throw-away simulation (synthetic, 3 graphs × 4 000 random orders of output, scrap, approval, cancelling and
-reversal; no split, merge or Quality steps) found no good unit above plan, and the plan was always reachable after full
-replacement. The earlier wording of this section failed both: up to 12 above plan. Log:
-`reports/phase-07/step-1/logs/replacement-rule-simulation.txt`. The real proof is the property test of 07.3.
+### 7.3.1 Split and merge
+Units that Quality or the store already refer to do not move.
+
+**Split** takes k output units (`1 ≤ k < planned`, otherwise `SPLIT_TAKES_WHOLE_BATCH`) that stand at one common point. The
+list of completed operations C must contain every predecessor of each of its members. Per operation:
+
+| Operation | What moves | Refused |
+|---|---|---|
+| in C, before the final gate | `k × m(o)` units out of GOOD (QC_RELEASED at an earlier gate) | not that many free good units there: units in REWORK, QC_UNDECIDED, QC_HELD or SCRAP never move (`SPLIT_UNITS_NOT_FREE`) |
+| the final gate and everything after it | nothing; may not be in C | `SPLIT_UNITS_NOT_FREE` |
+| not in C | nothing; its share of `planned` moves | the source would break the ceiling or edge rule: the units have already gone further (`SPLIT_UNITS_NOT_FREE`) |
+
+`planned` falls by k in the source and is k in the new batch; both must satisfy 7.2. Scrap, `K` and submissions stay with
+the source. A source left with nothing but scrap becomes SCRAPPED, which is then true. A batch with a net finished-goods
+receipt is not split at all. Units of the source at the final gate do not prevent splitting *other* units.
+
+**Merge** (`MERGE_BATCH_NOT_FREE`) is refused when **any** of the batches has a running activity, any intake at the final
+gate or later, any unit in REWORK, QC_UNDECIDED or QC_HELD, or a net receipt. Otherwise `planned`, GOOD, QC_RELEASED of
+earlier gates, SCRAP and `K` are added up. Rounding on the total can give one unit less than the batches had apart; if
+the intake is already above it, the merge is refused by the ceiling rule. Nothing of a MERGED batch is reversed or
+cancelled afterwards.
+
+### 7.3.2 What `reverseProductionEntry` accepts
+| Entry | Reversal |
+|---|---|
+| OUTPUT, SCRAP | yes, if 7.2, `K ≤ scrap` and the received quantity still hold |
+| REWORK_OPEN | yes, before any work on it; the rework order is CANCELLED |
+| REWORK_RETURN at a station, REWORK_SCRAP | yes; the rework order is open again |
+| REWORK_RETURN at a gate, all QC_* | no, `QUALITY_ENTRY_NOT_REVERSIBLE`; decisions only through Quality |
+| SPLIT_*, MERGE_*, RETURN_IN, REVERSAL | no, `ENTRY_NOT_REVERSIBLE`: one side alone would change units without `planned` or the partner. A wrong split is corrected by a merge |
+
+An undo or scrap that would push the finished quantity (8) below what the store has received answers
+`GOODS_ALREADY_RECEIVED`.
+
+### 7.3.3 Simulation
+A throw-away model (synthetic, 3 graphs × 3 000 random runs × 140 steps, order 2 – 10) plays output, scrap, station and
+quality rework, submission, decisions and their reversal, undo, replacement and its cancelling, split, merge, packing
+after the final gate, receipts and their reversal, and goods sent back. After every step it recomputes P07-INV-01, 02, 03,
+04, 06, 09, 15, 16 and 17 from the ledger. Result: nothing broken in 9 000 runs; after finishing the open work and
+replacing all scrap the plan was reached and the order could close in all of them. With single rules switched off (750
+runs per graph) the model noticed it each time on at least one graph. It corrected two rules of this section:
+- rounding straight from the scrapped operation gave too little for some orders (28 of 750 runs could not reach the plan
+  on the third graph); hence the step-by-step allowance of 7.3;
+- "good units ≤ planned × m" is true for finished output, not for earlier operations after a replacement; 7.4 says so now.
+
+Limits: one step at a time, so no concurrency; line splits, transfers between lines and offline replay are not in it;
+CUSTOMER_RETURN and STORE_BLOCKED follow the same rules and are one action. Log with source:
+`reports/phase-07/step-1/logs/quantity-rules-simulation.txt`. The real proof is the property test of 07.3.
 
 ### 7.4 Rework (WIP-03)
 Failed at the station: outside → REWORK → GOOD or SCRAP. Failed at Quality: QC_UNDECIDED → REWORK → QC_UNDECIDED (next
 submission, origin REWORK) or SCRAP. Neither return is new intake. Creditable quantity = first arrival of a unit in GOOD /
-QC_RELEASED, at most `planned × m(o)`. Whether rework time earns anything is N7-2; the quantity never does.
+QC_RELEASED, at most `planned × m(o) + allowance(o)`: after an approved replacement an earlier operation really makes more
+than `planned × m(o)` good units. Such replacement units are marked by the allowance and earn nothing beyond the plan until
+N7-2 decides otherwise. Whether rework time earns anything is N7-2; the reworked quantity never does.
 
 ### 7.5 Offline (WIP-04)
 Only OUTPUT, SCRAP, PAUSE, RESUME and CLOSE of an activity that was started online. The device stores time, running
@@ -253,8 +302,8 @@ impossible offline.
 |---|---|
 | P07-INV-01 | Every bucket ≥ 0; balance = sum of ledger entries |
 | P07-INV-02 | Edge rule and ceiling of 7.2 hold after every transaction, for every edge and operation |
-| P07-INV-03 | Good output of the last operation ≤ planned quantity of the batch; for a CUSTOMER_RETURN batch planned = the returned units it was opened with, and nothing of it is output of the order |
-| P07-INV-04 | Sum of STANDARD batches (SCRAPPED included, CANCELLED and MERGED not) ≤ work order quantity = serial quantity; CUSTOMER_RETURN batches never count |
+| P07-INV-03 | Good output of the last operation ≤ planned quantity of the batch; for a RETURNED_GOODS batch planned = the units it was opened with, and nothing of it is output of the order |
+| P07-INV-04 | Sum of STANDARD batches (SCRAPPED included, CANCELLED and MERGED not) ≤ work order quantity = serial quantity; RETURNED_GOODS batches never count |
 | P07-INV-05 | Every ledger entry has a permanent unique key; a rework return is never intake; RETURN_IN is intake of its own batch only and is never creditable |
 | P07-INV-06 | Split and merge conserve quantity per operation: OUT entries = IN entries, never creditable |
 | P07-INV-07 | The same operation of one work order runs on two lines only under an APPROVED line split |
@@ -266,17 +315,17 @@ impossible offline.
 | P07-INV-13 | Pins of a released work order never change |
 | P07-INV-14 | One offline event has at most one effect, for ever |
 | P07-INV-15 | Approved replacement of an operation ≤ its scrap, also after every reversal |
-| P07-INV-16 | Finished-goods quantity of a batch ≤ its QC_RELEASED quantity; one receipt id counts once, its reversal once |
-| P07-INV-17 | Units opened for one customer return (rework + scrap) ≤ its returned quantity; per source batch, all returned units ≤ its finished-goods quantity |
+| P07-INV-16 | Net received quantity of a batch ≤ its finished quantity = min(released at the final gate, good output of the last operation); per submission and per disposition ≤ what it released; one receipt id counts once, its reversal once |
+| P07-INV-17 | Units opened for one returned-goods source (rework + scrap) ≤ its returned quantity; per source batch, all units sent back ≤ its net received quantity, also after a receipt is reversed |
 | P07-INV-18 | A disposition is taken back whole and at most once; afterwards every other invariant still holds |
 
 ## 8. State machines (PROPOSED)
 
-- **Work order:** DRAFT → RELEASED → IN_PROGRESS (first posting) → COMPLETED (every STANDARD batch QC_RELEASED, FG_RECEIVED,
-  SCRAPPED, MERGED or CANCELLED and no replacement REQUESTED) → CLOSED by `closeWorkOrder` (every released unit received
+- **Work order:** DRAFT → RELEASED → IN_PROGRESS (first posting) → COMPLETED (every STANDARD batch has finished all it can, `finished =
+  attainable`, or is SCRAPPED, MERGED or CANCELLED, and no replacement REQUESTED) → CLOSED by `closeWorkOrder` (every finished unit received
   as finished goods, no open return request; a short quantity is accepted with a reason). An approved replacement takes
   COMPLETED back to IN_PROGRESS; a reversed finished-goods receipt takes CLOSED back to COMPLETED; a reversed
-  disposition takes COMPLETED back to IN_PROGRESS. CUSTOMER_RETURN batches change no state of the order, and the order
+  disposition takes COMPLETED back to IN_PROGRESS. RETURNED_GOODS batches change no state of the order, and the order
   may be CLOSED while one runs. RELEASED / IN_PROGRESS ↔ ON_HOLD (no new start, running work may be closed). DRAFT →
   CANCELLED; released ones only after N7-12.
 - **Batch:** PLANNED → MATERIAL_READY (accepted receipts, N7-11) → CUTTING (first cutting activity) → WORK_IN_PROGRESS
@@ -288,18 +337,24 @@ impossible offline.
   - **Attainable quantity** decides the end. Going through the graph: an operation can at most take in the smaller of its
     ceiling and what its predecessors can still give; what it can give = that minus its scrap. The result of the last
     operation, in output units, is `attainable`. Units on hold, undecided or in rework count as attainable.
-  - `attainable > 0` and all of it released → QC_RELEASED. `attainable = 0` → **SCRAPPED**, from any working state,
+  - **Finished quantity** = the smaller of the units released at the final gate and the good output of the last operation,
+    in output units (several last operations: the smallest). If the gate is the last operation both are the same.
+    Receipts, FG_RECEIVED, completion and closing use this figure, not the released one.
+  - Everything that can still come has been released at the final gate → QC_RELEASED; packing may still be open, and scrap
+    there with a replacement leads back to WORK_IN_PROGRESS. `attainable = 0` → **SCRAPPED**, from any working state,
     QC_PENDING or HOLD. Left-over good parts of such a batch stay visible in the ledger; they are never output.
   - SCRAPPED ends the batch and does not block completion of the order. Its planned quantity is **not** freed for a new
     batch (P07-INV-04), otherwise the approval of N7-4 could be bypassed. An approved replacement brings it back to
     WORK_IN_PROGRESS until the order is CLOSED.
   - `short_qty` of the order = quantity − attainable of all STANDARD batches; Planning and Commercial see it, nothing is hidden.
-  - QC_RELEASED → FG_RECEIVED when the received quantity equals the released one; back when a receipt is reversed.
-  - **CUSTOMER_RETURN batch:** starts in REWORK (or ends at once in SCRAPPED) → QC_PENDING → QC_RELEASED | REWORK | HOLD |
+  - QC_RELEASED → FG_RECEIVED when received = finished = attainable; back when a receipt is reversed or a replacement is
+    approved. Example: 10 released, packing spoils 1 and it is not replaced: 9 finished, 9 received, FG_RECEIVED, order short
+    by 1. With a replacement: 11 released in total, 10 finished, never more than 10 received.
+  - **RETURNED_GOODS batch:** starts in REWORK (or ends at once in SCRAPPED) → QC_PENDING → QC_RELEASED | REWORK | HOLD |
     SCRAPPED → FG_RECEIVED. No material, cutting or line steps.
   - **Final gate:** the quality gate after which no other gate follows. It is fixed at release of the work order; release
     is refused (`FINAL_GATE_UNCLEAR`) without exactly one, if it is optional or an alternative, or if its unit is not the
-    output unit. Packing may follow it (BAG-090, PCK-070, BLT-070, SHOE-090 in TC/01).
+    output unit, or if a last operation does not come after it (or is it). Packing may follow it (BAG-090, PCK-070, BLT-070, SHOE-090 in TC/01).
 - **Batch operation:** OPEN → IN_PROGRESS → DONE; OPEN → SKIPPED. DONE falls back to IN_PROGRESS by a reversal.
 - **Activity:** RUNNING ↔ PAUSED → CLOSED. Not reopened; a new one is started.
 - **Submission:** no stored state; derived from P07-INV-09. HOLD is not final.
@@ -322,10 +377,15 @@ the tap in `start_blockers`.
 | tool, die, jig, cliche or last not ready | `TOOL_NOT_READY` | TC/03 |
 | batch on quality hold | `BATCH_ON_QUALITY_HOLD` | TC13 |
 | one of its material lots on quality hold | `LOT_ON_QUALITY_HOLD` | TC/03 |
+| the hold state of batch or lot is not known | `QUALITY_HOLD_UNKNOWN` | safe side of the two rows above |
 | machine stopped | `MACHINE_DOWN` | TC/03, TC/06 |
 | material short or not accepted; handover not counted | `MATERIAL_NOT_ACCEPTED`, `TRANSFER_NOT_RECEIVED` | TC/03 |
 | no released package; earlier operation not done; order on hold | `PACKAGE_NOT_RELEASED`, `OUTPUT_EXCEEDS_INPUT`, `WORK_ORDER_ON_HOLD` | DOMAIN l.15, WIP-01 |
 | skill record expired, revoked, or only "learner" | `SKILL_NOT_VALID` | TC10, TC/06 |
+
+The hold state is read with `quality.services.holds.quality_hold_state(caller, *, work_batch_id=None,
+material_lot_id=None)` of PHASE_08: CLEAR lets the start through, ON_HOLD and UNKNOWN stop it. Units held in Production's
+own ledger (QC_HELD) stop it too.
 
 Open in N7-5: no skill record at all (`SKILL_NOT_APPROVED`, default: stops) and no committed plan (default: warning). A
 hold that arrives during work stops new starts, resuming, handover and submission; pieces already made may still be
@@ -334,6 +394,9 @@ recorded and the activity closed, because they are facts.
 Unknown, not assumed: end-of-day handling of work left running overnight (N7-7), overtime outside the calendar (F-7).
 
 ## 9. Permissions — PROPOSED matrix v7.0 (N7-1)
+
+Status: PROVISIONAL (a) under DEC-068 (N7-1, 2026-12-22 19:31, `control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md`); the
+employer can still change it. No right is seeded in this step.
 
 Roles exist already; none is new except a read-only display role if N7-10 is approved. OPT operator_terminal, LSUP
 line_supervisor, PM production_manager, PLM planning_manager, PO planning_officer, MNT maintenance_officer, WH
@@ -428,7 +491,7 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 24 wait for N7 proposals, 62 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 24 wait for N7 proposals, 74 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
 
@@ -470,7 +533,7 @@ Naming follows `engine/events.py`: dotted lower case. No quantity, person name o
 | `production.line_split.decided` | — | request id, status code | notifications |
 | `production.operation.output_recorded` | OperationAccepted, ProductionOperationCompleted | transaction_id, batch_operation_id, work_batch_id | Planning progress |
 | `production.scrap.recorded` | ProductionScrapRecorded | transaction_id, batch_operation_id, reason_code_id | Quality |
-| `production.return_batch.opened` | — | work_batch_id, source_work_batch_id, customer_return_id, rework_order_id | Quality, finished goods |
+| `production.returned_goods.opened` | — | work_batch_id, source_work_batch_id, source_kind, source_id, rework_order_id | Quality, finished goods |
 | `production.quantity_ledger.reversed` | QuantityLedgerReversed | transaction_id, reversed transaction_id | all progress readers |
 | `production.qc_submission.submitted` | ProductionQcSubmitted | qc_submission_id, work_batch_id, submission_no | Quality |
 | `production.rework.opened` / `.completed` | — | rework_order_id, qc_submission_id | Quality |
@@ -480,8 +543,7 @@ Naming follows `engine/events.py`: dotted lower case. No quantity, person name o
 | `production.downtime.started` / `.resolved` | ResourceDowntimeRecorded (machine part exists as `maintenance.downtime.*`) | production_downtime_id, line_id | Planning |
 | `production.offline_conflict.raised` | — | offline_conflict_id, line_id | supervisor task |
 
-Consumed: `warehouse.stock_transaction.issued` / `.returned`, `maintenance.downtime.*`, package release, `fg.receipt.confirmed` and
-`fg.receipt.reversed` (PHASE_09, section 15), and Quality's `quality.disposition.recorded` (QualityDispositionRecorded; for notification only, the effect comes through the service).
+Consumed: `warehouse.stock_transaction.issued` / `.returned`, `maintenance.downtime.*`, package release, and Quality's `quality.disposition.recorded` (QualityDispositionRecorded; for notification only, the effect comes through the service).
 
 ## 13. Risks
 
@@ -554,12 +616,12 @@ decision gets a new `disposition_id`.
 
 | Refused when | Reason |
 |---|---|
-| finished goods from it are received and not reversed | `DISPOSITION_GOODS_RECEIVED` |
+| the net received quantity of its release is above 0; fully reversed receipts do not count | `DISPOSITION_GOODS_RECEIVED` |
 | the next operation, packing included, already used the released units | `REVERSAL_BREAKS_NEXT_OPERATION` |
 | its rework order has an activity, a returned or a scrapped unit | `DISPOSITION_REWORK_STARTED` |
 | a replacement names its scrap (REQUESTED or APPROVED) | `SCRAP_USED_BY_REPLACEMENT` |
-| the units are no longer where it put them: held units decided later, batch split or merged since | `DISPOSITION_UNITS_MOVED` |
-| the work order is CLOSED (its short quantity was accepted) | `WORK_ORDER_CLOSED`; not for CUSTOMER_RETURN batches |
+| the units are no longer where it put them: held units decided later, units of an earlier gate split off, batch merged since | `DISPOSITION_UNITS_MOVED` |
+| the work order is CLOSED (its short quantity was accepted) | `WORK_ORDER_CLOSED`; not for RETURNED_GOODS batches |
 
 Why the rules still hold: the units stay inside the same submission, so P07-INV-09 keeps its sum; intake does not change;
 only `out(gate)` can fall, and then the edge rule is checked again under the batch lock; scrap falls only when no
@@ -573,50 +635,72 @@ existing maintenance read). No personal field in any of them. Personal performan
 
 **Planning.** Reads progress from events and a read service; production never changes a schedule.
 
-**Finished goods (PHASE_09).** Production consumes `fg.receipt.confirmed` and `fg.receipt.reversed`, each with receipt id,
-work_batch_id, qc_submission_id, QC release id, serial id, qty (whole number) and unit; each is applied exactly once per
-receipt id. The batch becomes FG_RECEIVED when all released units are received. A reversal covers a whole receipt, only
-while the goods are still in the store (PHASE_09 checks that), and FG_RECEIVED steps back to QC_RELEASED. More than the
-QC-released quantity, another serial or another unit is not applied: the event goes to the failed queue with a task for
-both owners. A reversal that arrives before its receipt waits for it.
+**Finished goods (PHASE_09).** Receipts are booked synchronously. PHASE_09 calls, inside its own transaction:
+
+```
+apply_fg_receipt(caller, *, receipt_id, work_batch_id, qc_submission_id, qc_release_id, qty, idempotency_key,
+                 request_id=None)
+reverse_fg_receipt(caller, *, receipt_id, reversal_id, reason, idempotency_key, request_id=None)
+receivable_quantity(caller, work_batch_id)      read: what may still be received
+```
+
+- Both take the batch row lock, the same as `reverse_quality_disposition` and every posting. Check and booking are one
+  step, so a receipt and a reversal cannot pass each other. If PHASE_09's transaction fails, the booking goes with it.
+  **Lock order for everyone: work batch, then QC release, then stock balance.** PHASE_09 calls the service before it
+  locks the release.
+- `fg.receipt.confirmed` and `fg.receipt.reversed` stay as events for other readers; Production does not use them.
+- Net received quantity of the batch ≤ finished quantity (section 8), else `RECEIPT_EXCEEDS_FINISHED`; per submission and
+  per disposition ≤ what is released, else `RECEIPT_EXCEEDS_RELEASED`. Only a final gate has a release.
+- PHASE_08's release record carries `disposition_id` (agreed); Production reads it from there and stores it. Release not found, or
+  of another submission or batch: `QC_RELEASE_UNKNOWN`.
+- Idempotent for ever on `receipt_id` and `reversal_id`; other content is `RECEIPT_CONTENT_DIFFERS`. A receipt is reversed
+  whole; a reversed receipt id is not used again (`RECEIPT_REVERSED`).
+- A reversal is refused when units of the batch were already sent back and the rest would no longer cover them
+  (`RECEIPT_GOODS_SENT_BACK`). That the goods are still in the store is checked by PHASE_09.
+- `receivable_quantity` is the **remaining** figure: min(released at the final gate, good output of the last operation) −
+  net receipts. A batch can have several releases with different grades; what is left of each release is PHASE_09's to
+  combine with it. Units spoiled in packing after the release stay unreceived; PHASE_09 settles them as a discrepancy.
+- Quantity and unit are the output unit of the order (whole pieces or pairs).
 
 **Serial status.** Production owns only ALLOCATED → IN_PRODUCTION (first start). PHASE_09 owns PARTIALLY_DELIVERED,
 DELIVERED and CLOSED. A PARTIALLY_DELIVERED serial does **not** stop production postings: the rest of the order is still
 being made, and Production never sets the status back to IN_PRODUCTION.
 
-**Customer returns.** They come in through QC. Service, called by Quality in its own transaction; no HTTP operation:
+**Returned goods.** Goods that came back from a customer, or that Quality blocks in the finished-goods store and sends to
+rework or scrap. Service, called by Quality in its own transaction; no HTTP operation:
 
 ```
-open_customer_return_rework(caller, *, return_id, serial_id, source_work_batch_id, outcome, returned_qty, qty,
-                            idempotency_key, request_id=None)      outcome: REWORK | SCRAP
+open_returned_goods_rework(caller, *, source_kind, source_id, serial_id, source_work_batch_id, outcome, returned_qty,
+                           qty, idempotency_key, request_id=None)
+source_kind: CUSTOMER_RETURN (source_id = return id) | STORE_BLOCKED (source_id = Quality's blocked-goods disposition id)
+outcome: REWORK | SCRAP
 ```
 
-- Each call opens one batch of kind CUSTOMER_RETURN with a link to the source batch. It takes serial, package, BOM and OPC
+- Each call opens one batch of kind RETURNED_GOODS with a link to the source batch. It takes serial, package, BOM and OPC
   pins from the source. No work order is opened, so "one live work order per serial" is untouched; the original order is
   neither reopened nor counted (P07-INV-03, 04, completion, `short_qty`).
-- The batch has a single operation, the final gate, so there are no predecessors and rule 7.2 holds with ceiling = qty.
-  Units enter by RETURN_IN: into REWORK with a rework order of origin CUSTOMER_RETURN, or into SCRAP (batch SCRAPPED, no
-  submission). The repeated operations are named with `planRework`; the start blockers of 8.1 apply, except material and
-  predecessor.
-- After rework the units go to QC as **submission 1, origin REWORK, `parent_submission_id` null and `customer_return_id`
-  set**. The original submission is deliberately not the parent: it belongs to another batch, and its sums must not
-  change. A later failure in the same batch has a normal parent. `is_final_gate` is true, so PHASE_08 can release it to
-  PHASE_09, whose receipt names the new batch.
+- The batch has a single operation, the final gate, which is also its last one. There are no predecessors and rule 7.2
+  holds with ceiling = qty. Units enter by RETURN_IN: into REWORK with a rework order of origin RETURNED_GOODS, or into
+  SCRAP (batch SCRAPPED, no submission). The repeated operations, new packing included, are named with `planRework`; the
+  start blockers of 8.1 apply, except material and predecessor.
+- After rework the units go to QC as **submission 1, origin REWORK, `parent_submission_id` null**; like every submission
+  of the batch it carries `source_kind` and `source_id`. The original submission is deliberately not the parent: it belongs to another batch, and its sums must not
+  change. A later failure in the same batch has a normal parent. `is_final_gate` is true, so PHASE_08 can release it and
+  PHASE_09 receives it again under the new batch.
 - No output and no SWU credit, whatever N7-2 decides; the real rework time is recorded.
+- The receipt of the source batch stays: the goods *were* received. PHASE_09 books them out of the store; it does not
+  reverse the receipt for this.
 - Split, merge, line split and replacement are refused (`RETURN_BATCH_NOT_ALLOWED`): new units for scrapped ones need a
   new order. Work on another line than the original is no parallel line split.
-- Total per return, over all calls and both outcomes, ≤ returned quantity (`RETURN_EXCEEDS_RETURNED_QTY`); all returns of
-  one source batch ≤ its finished-goods quantity. Goods returned a second time name the CUSTOMER_RETURN batch as source.
-- `idempotency_key` is stored for ever as `opening_key`: a return may need several calls, so `return_id` alone cannot
+- Total per (source_kind, source_id), over all calls and both outcomes, ≤ `returned_qty`; the first call fixes that value,
+  another one later is refused. All units sent back of one source batch, both kinds together, ≤ its net received quantity.
+  Both: `RETURN_EXCEEDS_RETURNED_QTY`. Goods that come back a second time name the RETURNED_GOODS batch as source.
+- `idempotency_key` is stored for ever as `opening_key`: one source may need several calls, so its id alone cannot
   recognise a repetition, and the general key record lives 24 h only.
-- **`returned_qty` is an addition to the agreed signature.** Production does not know how many units came back; without it
-  the limit could not be checked. The first call fixes it, another value later is refused
-  (`RETURN_EXCEEDS_RETURNED_QTY`). To be confirmed with PHASE_08 / 09.
 
-**To confirm with PHASE_08 / 09.** (1) `returned_qty` above. (2) Which disposition a QC release id belongs to: the receipt
-event names the release, the reversal names the disposition. Until PHASE_08 states the link, a RELEASED disposition is not
-reversed while **any** receipt of its submission stands; this is stricter than agreed, never looser. (3) There is no way
-to take back a wrongly opened return batch; until one is agreed it is corrected through QC (scrap or release).
+**To confirm with PHASE_08 / 09.** (1) The name of the read service for the release record. (2) There is no way to take back
+a wrongly opened returned-goods batch; until one is agreed it is corrected through QC (scrap or release). (3) Whether a
+product hold placed after the release stops a receipt; Production does not check it.
 
 **Warehouse (PHASE_06).** A return booked as remnant becomes a **new REMNANT lot** with a parent lot; genealogy follows
 the parent, and a later issue of it is a new receipt here. UNLOTTED lots have no grade and no place and never serve a
@@ -628,11 +712,13 @@ Property tests (random graph, multipliers other than 1, splits, merges, scrap, r
 random order: all invariants after each step, good output never above plan, plan reachable after full replacement);
 state tests (all units scrapped at the station; all scrapped by Quality; HOLD → scrap; replacement of a SCRAPPED batch;
 order completion and closing); reversal of a disposition per outcome, twice, with other content, after receipt, after the
-next operation, after rework started, after a later decision on held units, on a closed order; customer return: partial
+next operation, after rework started, after a later decision on held units, on a closed order; returned goods of both kinds: partial
 calls up to the returned quantity and one above, repeated call after 24 h, scrap outcome, second failure, order closed,
 no credit, STANDARD sums unchanged; final gate missing, optional or followed by another gate; start-blocker tests for every row of 8.1; finished-goods receipt twice, above the
 released quantity, and reversed; calibration state for every order of PASS / FAIL and dates; concurrency (last
-unit, double tap, split during output, disposition twice); permission tests per operation incl. another line's record;
+unit, double tap, split during output, disposition twice, receipt against disposition reversal in both orders, receipt
+against undo of packing); an operation after the final gate with scrap there, with and without replacement; split and merge
+refusals per row of 7.3.1; reversal per ledger kind (7.3.2); two replacement requests on one operation; permission tests per operation incl. another line's record;
 offline replay cases of 7.5; trigger tests with direct SQL; migration up / down. Golden tests need approved factory
 examples (F-9); none is faked.
 
@@ -661,5 +747,5 @@ Tests that count planned paths of the shared contract will need the PHASE_07 pat
 3. Planning: show one operation on several lines (P07-C-05).
 4. Identity: display account kind for the hall screen (N7-10); station sign-in with card / PIN only if DEC-018 asks for it.
 5. Toolroom: a readable record for shoe lasts and for tools required only by kind (P07-C-28).
-6. Quality: a read service "is this batch / lot on hold" for the start check (P07-C-29).
+6. Quality: a read "release id → disposition id" for the receipt service (section 15).
 7. Engineering: check BOM multipliers and left / right nodes of the pilot packages (P07-C-02 … 04).
