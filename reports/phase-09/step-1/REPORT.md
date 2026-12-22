@@ -3,7 +3,7 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_09   STEP: 09.1
-COMMIT SHA: 1805452
+COMMIT SHA: 1e4b2bb (rework 1; first version 1805452)
 BRANCH: claude/project-thread-3syo2e (base: claude/project-thread-gezt1z at 0277598)
 STATUS: PARTIAL — documents, planned contract and pure rules done; PHASE_07 / 08 have not confirmed the interface;
         the phase is not formally started, so no step state is recorded in PROJECT_STATUS.json
@@ -18,12 +18,12 @@ Authority to work ahead: employer, project chat 2026-12-22 16:31 and 16:33 UTC (
 included). PHASE_09.md forbids executing a dependent phase before its Gate; so nothing here is wired, migrated or routed.
 
 ## 2. Changes (all new files)
-- `docs/discovery/PHASE_09_DISCOVERY.md` — scope, 13 conflicts C9-x, needs from other phases, tables, 9 invariants,
-  quantity rules, state machines, UI binding, 8 risks, Gate trace.
-- `docs/discovery/PHASE_09_DECISION_INPUTS.md` — DEC-020 and N9-1 … N9-11; `…_PACKET_DRAFT_FA.md` for the employer.
-- `docs/api/planned/phase-09.yaml` — 51 planned operations on 44 paths, 62 schemas, step 09.4, not routed.
+- `docs/discovery/PHASE_09_DISCOVERY.md` — scope, 15 conflicts C9-x, needs from other phases, tables, 10 invariants,
+  quantity rules, state machines, UI binding, 9 risks, Gate trace.
+- `docs/discovery/PHASE_09_DECISION_INPUTS.md` — DEC-020 and N9-1 … N9-12; `…_PACKET_DRAFT_FA.md` for the employer.
+- `docs/api/planned/phase-09.yaml` — 53 planned operations on 46 paths, 65 schemas, step 09.4, not routed.
 - `backend/platform_core/dispatch/rules.py` — pure rules prepared for 09.3; imported by tests only.
-- Tests `test_api_contract_planned_phase09.py` (7), `test_phase09_rules_pure.py` (22).
+- Tests `test_api_contract_planned_phase09.py` (9), `test_phase09_rules_pure.py` (33).
 Not touched: status file, lock, shared registers, `openapi-draft.yaml`, permission matrix, CHANGELOG.
 
 ## 3. Migrations
@@ -34,8 +34,8 @@ None.
 |---|---|---|
 | `ruff check .` + `ruff format --check .` (backend) | PASS | `ruff.txt` |
 | `mypy` on the 4 new Python files | PASS | `mypy.txt` |
-| `pytest test_api_contract_planned_phase09.py` (includes OpenAPI validation of the merged contract) | 7 passed | `pytest-contract-planned-phase09.txt` |
-| `pytest test_phase09_rules_pure.py` | 22 passed | `pytest-rules-pure.txt` |
+| `pytest test_api_contract_planned_phase09.py` (includes OpenAPI validation of the merged contract) | 9 passed | `pytest-contract-planned-phase09.txt` |
+| `pytest test_phase09_rules_pure.py` | 33 passed | `pytest-rules-pure.txt` |
 | `tools/secret_scan.py` | findings=0 | `secret_scan.txt` |
 
 Not run: the rest of the backend suite, database tests, UI (no existing file was changed).
@@ -47,6 +47,23 @@ address or telephone field. Receiver name is optional, masked, never in events.
 ## 6. Open
 DEC-020, N9-1, N9-2, N9-4 (with DEC-019), N9-7 are P0 and not asked yet. 09.2 waits for the committed PHASE_07 / 08
 tables. Page texts were read from a low-resolution preview.
+
+## 6a. Rework 1 (REVIEW R1: REV9-01 … REV9-14)
+| Issue | Change |
+|---|---|
+| 01 | serial status is an allow-list; test over every `SerialStatus` and unknown values |
+| 02 | returned goods carry no QC release; only `closeReturn` takes them out of quarantine (INV-09-10); their new release cannot be received again |
+| 03 | sales document state and fit are inputs of the check at pick and dispatch; a document in use cannot be cancelled |
+| 04 | limits judge the whole shipment per serial and per document line |
+| 05 | effect table §6.3; repeatable departure after reversal; refused goods have their own return origin |
+| 06 | N9-2 receipt side not defaultable, strict option applies; Persian text says so |
+| 07 | nothing ships before DEC-019; three texts aligned |
+| 08 | one limit per release over all sources; opening = approved count; earlier delivery proposed and approved by two users |
+| 09 | N9-12 (lost goods) added; closing needs reconciled shipments and no discrepancy |
+| 10 | normalised document key, warning on similar numbers |
+| 11 | C9-14 and the needed PHASE_02 / 05 changes recorded |
+| 12 | DEC-019 gates in the machine; the reversal is left out until N9-6 has an id |
+| 13, 14 | lists aligned; every employer question has its options |
 
 ## 7. Rollback
 Revert the commit; no data, no migration.
