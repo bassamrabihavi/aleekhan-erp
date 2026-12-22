@@ -1,0 +1,8 @@
+$ python -c import yaml
+from openapi_spec_validator import validate
+for f in ("docs/api/planned/phase-11.yaml","docs/api/openapi-draft.yaml"):
+    s=yaml.safe_load(open(f,encoding="utf-8")); validate(s)
+    print(f, "valid", s["info"]["version"], len(s["paths"]), "paths", sum(1 for p in s["paths"].values() for m in p if m in ("get","post","put","patch","delete")), "operations")
+docs/api/planned/phase-11.yaml valid 0.3.0-planned 61 paths 70 operations
+docs/api/openapi-draft.yaml valid 0.17.0-draft 465 paths 570 operations
+exit=0

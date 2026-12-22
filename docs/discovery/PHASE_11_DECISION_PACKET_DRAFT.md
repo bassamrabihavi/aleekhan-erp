@@ -1,0 +1,99 @@
+# DRAFT packet text — PHASE_11 decisions
+
+Preparatory text for the coordinator; PHASE_11 is not formally started. The coordinator assigns ids, fills in the asked
+time and the 2-hour deadline (DEC-068), translates, and asks **one question at a time**. Background:
+`PHASE_11_DECISION_INPUTS.md`.
+
+Asked: `<YYYY-MM-DD HH:MM UTC>`. Default after: `<asked + 2 h>`.
+Never by default: any further data for the cloud (N11-10), provider, account and cost ceiling (N11-9), a rule value, the period for keeping AI text, Gate acceptance.
+
+Order: N11-9, N11-1, N11-3, N11-2, DEC-024, N11-4, N11-8, N11-6, N11-7; later N11-10.
+
+## DEC-023 (P0) — answered, do not ask again
+The employer chose (b), an external cloud service, on 2026-12-22 16:46 UTC. It covers the kind of service only.
+
+## N11-5 (P0) — answered, do not ask again
+Option 1, on 2026-12-22 16:47 UTC: orders, serials, plan and stock without customer names; price, payroll and contact data
+never. To tell the employer: a person can still type a name in his own question. The system checks the text and shows what
+will be sent, but it cannot recognise every name.
+
+## N11-9 (P0) — which service, which account, what ceiling?
+No default. Asked one by one:
+1. Which service, and has it confirmed in writing that your company may use it in your country?
+2. Will the account belong to the company, and who keeps the key?
+3. Do its written terms say that your data is not used for training, how long it is kept and how it is deleted?
+4. In which country is the data stored, and do you accept that?
+5. What is the highest cost per period? At that amount the assistant stops.
+
+Without internet the assistant does not work; the rest of the system does.
+Blocked while open: turning the assistant on.
+
+## N11-1 (P0) — who may do what?
+- (a) A rule editor drafts, the configuration approver approves, the owner turns AI on, the owner or IT can stop it at
+  once, AI users are named by the owner. **Recommended.**
+- (b) As (a), and the owner may also approve rules drafted by others.
+- (c) Only existing roles.
+
+Blocked while open: access to all new pages.
+
+## N11-3 (P0) — how is a rule approved and undone?
+- (a) A second person approves; tests must pass; it never applies to the past. To undo, one authorised person puts the
+  earlier approved version back, with a reason. **Recommended.**
+- (b) As (a), but undoing also needs a second person.
+- (c) The author publishes alone (contradicts DEC-032).
+
+Blocked while open: publishing and undoing rules.
+
+## N11-2 (P1) — which rules belong on page 47?
+- (a) All rules are shown; product code, die code, waste and time rules are still changed in their own pages; new rules are
+  made here. **Recommended.**
+- (b) Move every rule here and approve them again.
+- (c) Show only.
+
+Separate question: which rule should be first, and what is its value?
+Blocked while open: registering new rules.
+
+## DEC-024 (P1) — may a running job be force-stopped?
+- (a) No. Only safe stop; migration, backup and restore are never stopped. **Recommended.**
+- (b) Yes for a named list, by the owner, with a data check by a second person.
+- (c) Yes for every job except the protected ones.
+
+Blocked while open: force stop stays refused.
+
+## N11-4 (P1) — new fields and form layout
+- (a) First on customer, product, style, order and serial forms; a second person approves; old records stay valid.
+  **Recommended.**
+- (b) Only change labels and order.
+- (c) All forms together, after warehouse and production are ready.
+
+Blocked while open: publishing fields and layouts.
+
+## N11-8 (P1) — repeating failed work from the web page
+- (a) Owner and IT may repeat failed messages and housekeeping jobs; only the owner may discard a message. **Recommended.**
+- (b) Only from the server console, as today.
+- (c) Repeat any job (bypasses DEC-073).
+
+Blocked while open: repeat and discard buttons.
+
+## N11-6 (P1) — keeping questions and answers
+- (a) Only the user reads his text; the auditor sees time, tool and result; text is deleted after the period you state.
+  **Recommended.**
+- (b) Text is not kept.
+- (c) The auditor may read all text.
+
+Question: for how long? Blocked while open: real questions.
+
+## N11-7 (P1) — suggestions of the assistant
+- (a) A note with a link; the person does the work himself. **Recommended.**
+- (b) A button prepares a task that the person confirms.
+- (c) No suggestions.
+
+Blocked while open: saving suggestions.
+
+## N11-10 (P1, later) — may more data be sent to the cloud service?
+Your answer named orders, serials, plan and stock. Not named, so not sent: available capacity, machine downtime, material
+shortage cases (GAP), production status. No default.
+- (a) Not for now; decide after the pilot of the assistant. **Recommended.**
+- (b) Yes, for the ones you name, without customer names and without free text.
+
+Blocked while open: only the assistant's answers about these four.

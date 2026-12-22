@@ -1,0 +1,504 @@
+"""Rules for the PHASE_11 operations PLANNED in docs/api/planned/phase-11.yaml (preparatory 11.1 draft).
+
+PHASE_11 is not formally started; the file is separate from ``openapi-draft.yaml`` and nothing in it is
+routed.
+The tests need no database. They pin what step 11.4 may not weaken:
+
+* the document is valid OpenAPI 3.1, every path and operation is ``planned``, and no operationId or path
+  clashes with the main contract; paths below an existing resource are declared
+  (``x-aleekhan-extends-resource``);
+* every operation needs the session and a permission; mutations carry ``Idempotency-Key``; PATCH and actions
+  on a versioned row carry ``If-Match`` (exemptions are listed with a reason);
+* AI-02: AI operations write only ``platform_ai_*`` tables, every tool is a READ of an existing GET operation
+  with that operation's own permission, and nothing executes a proposal;
+* AI-01: no AI tool or field covers payroll, price, contact data or credentials;
+* SEC-02: force cancel has no success response while DEC-024 is open;
+* DEC-023 was answered (external cloud service, 2026-12-22). It fixes the kind of provider only: every
+  operation that starts or sends a question stays refused by N11-6 (retention) and / or N11-9 (provider,
+  account, ceiling). The rules hold before and after DEC-023 is APPROVED in the decision log;
+* N11-5 was answered (2026-12-22): orders, serials, plan and stock without customer names may be sent. The
+  outbound allow-list is pinned field by field; anything the card did not name is not sendable;
+* shared components restated here stay equal to the main contract.
+"""
+
+from __future__ import annotations
+
+import csv
+import functools
+import re
+from collections import Counter
+from typing import Any
+
+import pytest
+import yaml
+from openapi_spec_validator import validate
+
+from . import openapi_contract as oc
+
+PLANNED_PATH = oc.REPO_ROOT / "docs" / "api" / "planned" / "phase-11.yaml"
+PERMISSION = re.compile(r"^(platform|ai)(\.[a-z][a-z0-9_]*){2,3}$")
+PROPOSAL = re.compile(r"^N11-[0-9]+$")
+MUTATING = {"post", "put", "patch", "delete"}
+AI_TAGS = {"ai-assistant", "ai-administration"}
+AI_TABLE = re.compile(r"^platform_ai_[a-z_]+$")
+REQUIRED_BLOCKS = {
+    "requestJobForceCancel": {"DEC-024"},
+}
+REQUIRED_PENDING = {
+    "createRule": {"N11-2"},
+    "approveRuleRevision": {"N11-3"},
+    "rejectRuleRevision": {"N11-3"},
+    "publishRuleRevision": {"N11-3"},
+    "rollbackRule": {"N11-3"},
+    "publishDynamicField": {"N11-4"},
+    "retireDynamicField": {"N11-4"},
+    "approveFormLayoutRevision": {"N11-4"},
+    "rejectFormLayoutRevision": {"N11-4"},
+    "publishFormLayoutRevision": {"N11-4"},
+    "rollbackFormLayout": {"N11-4"},
+    "updateDynamicFieldValues": {"N11-4"},
+    "createAiConversation": {"N11-6", "N11-9"},
+    "askAiQuestion": {"N11-6", "N11-9"},
+    "confirmAiQuestion": {"N11-6", "N11-9"},
+    "enableAiGateway": {"N11-9"},
+    "createAiActionProposal": {"N11-7"},
+    "replayDeadLetter": {"N11-8"},
+    "discardDeadLetter": {"N11-8"},
+    "retryJob": {"N11-8"},
+}
+# N11-5: exactly what may leave the company: tool -> (category, fields, fields sent only as a placeholder)
+OUTBOUND: dict[str, tuple[str, set[str], set[str]]] = {
+    "order_lookup": (
+        "ORDERS",
+        {"order_no", "order_type", "order_date", "requested_due_date", "status"}
+        | {f"lines.{f}" for f in ("line_no", "product_code", "quantity", "uom", "requested_due_date")}
+        | {"lines.status", "lines.serial_number"},
+        {"customer_id", "brand_id"},
+    ),
+    "serial_lookup": (
+        "SERIALS",
+        {"serial_id", "serial_number", "line_no", "product_code", "status", "allocated_at"},
+        {"customer_id"},
+    ),
+    "serial_tracking": (
+        "SERIALS",
+        {f"serial.{f}" for f in ("serial_id", "serial_number", "product_code", "status")}
+        | {f"order_versions.{f}" for f in ("version", "reason", "created_at")}
+        | {"events.occurred_at", "events.kind"},
+        set(),
+    ),
+    "commitment_status": (
+        "PLAN",
+        {f"items.{f}" for f in ("serial_id", "version_no", "committed_date", "requested_due_date")}
+        | {f"items.{f}" for f in ("firmness", "status", "unverified_constraints")},
+        set(),
+    ),
+    "planning_overview": (
+        "PLAN",
+        {"as_of", "active_serial_count", "commitment_counts", "line_load.line_id"}
+        | {f"line_load.{a}_{b}_min" for a in ("demand", "available") for b in ("person", "machine")}
+        | {f"bottlenecks.{f}" for f in ("resource_kind", "load_minutes", "available_minutes")},
+        set(),
+    ),
+    "stock_availability": (
+        "STOCK",
+        {"material_id", "snapshot.as_of", "snapshot.freshness"}
+        | {f"balances.{f}" for f in ("on_hand_qty", "reserved_qty", "free_qty", "uom")},
+        set(),
+    ),
+}
+NOT_APPROVED = {"capacity_available", "machine_downtime", "material_gap_status", "production_status"}
+EVENT_KINDS = {
+    "ORDER_DRAFTED",
+    "ORDER_VALIDATED",
+    "ORDER_CONFIRMED",
+    "SERIAL_ALLOCATED",
+    "ORDER_RELEASED_TO_PLAN",
+    "CHANGE_REQUESTED",
+    "CHANGE_DECIDED",
+    "CHANGE_APPLIED",
+    "ORDER_CANCELLED",
+    "LINE_CANCELLED",
+    "SERIAL_CANCELLED",
+}
+IDENTITY_OR_TEXT = re.compile(
+    r"(name|reason_text|note|comment|description|representative|po_number|program_ref|hold_reason|cancel_reason"
+    r"|requirement|actor|supplier|audit)",
+    re.IGNORECASE,
+)
+PROVIDER_DECIDED = {"createAiConversation", "askAiQuestion", "confirmAiQuestion", "enableAiGateway"}
+MFA_PERMISSIONS = {
+    "platform.rule.approve",
+    "platform.rule.publish",
+    "platform.config.field.publish",
+    "platform.config.layout.approve",
+    "platform.config.layout.publish",
+    "platform.ops.dead_letter.replay",
+    "platform.ops.dead_letter.discard",
+    "platform.ops.job.retry",
+    "platform.ops.job.force_cancel",
+    "ai.gateway.enable",
+    "ai.tool_policy.approve",
+    "ai.audit.read",
+}
+EXTENDED_RESOURCES = {"/admin/health", "/admin/jobs/{job_id}", "/admin/dynamic-fields/{field_key}"}
+CONFIDENTIAL = re.compile(
+    r"(^|_)(salary|wage|payroll|price|cost|rial|toman|phone|address|mobile|national|iban|password|secret|token|sql)"
+    r"(_|$)",
+    re.IGNORECASE,
+)
+
+
+@functools.cache
+def doc() -> dict[str, Any]:
+    out: dict[str, Any] = yaml.safe_load(PLANNED_PATH.read_text(encoding="utf-8"))
+    return out
+
+
+def operations() -> list[tuple[str, str, dict[str, Any]]]:
+    return [(p, m, item[m]) for p, item in doc()["paths"].items() for m in oc.HTTP_METHODS if m in item]
+
+
+def _ops() -> dict[str, dict[str, Any]]:
+    return {op["operationId"]: op for _p, _m, op in operations()}
+
+
+def _conv() -> dict[str, Any]:
+    conv: dict[str, Any] = doc()["x-aleekhan-conventions"]
+    return conv
+
+
+def _schema(name: str) -> dict[str, Any]:
+    node: dict[str, Any] = doc()["components"]["schemas"][name]
+    return node
+
+
+def _params(path: str, op: dict[str, Any]) -> set[str]:
+    refs = doc()["paths"][path].get("parameters", []) + op.get("parameters", [])
+    return {r["$ref"].rsplit("/", 1)[-1] for r in refs}
+
+
+def _reachable(node: Any, seen: set[str] | None = None) -> set[str]:
+    seen = set() if seen is None else seen
+    if isinstance(node, dict):
+        ref = node.get("$ref", "")
+        name = ref.rsplit("/", 1)[-1]
+        if ref.startswith("#/components/schemas/") and name not in seen:
+            seen.add(name)
+            _reachable(_schema(name), seen)
+        for value in node.values():
+            _reachable(value, seen)
+    elif isinstance(node, list):
+        for value in node:
+            _reachable(value, seen)
+    return seen
+
+
+def _decisions() -> tuple[set[str], dict[str, str]]:
+    base = oc.REPO_ROOT / "control" / "decisions"
+    register = oc.REPO_ROOT / "handoff" / "11_PROJECT_MANAGEMENT" / "DECISION_REGISTER.csv"
+    ids: set[str] = set()
+    status: dict[str, str] = {}
+    for path in (register, base / "DECISIONS_ADDENDUM.csv", base / "DECISION_LOG.csv"):
+        with path.open(encoding="utf-8-sig", newline="") as fh:
+            for row in csv.DictReader(fh):
+                ids.add(row["decision_id"].strip())
+                if path.name == "DECISION_LOG.csv":
+                    status[row["decision_id"]] = row["status"]  # the last row of a decision wins
+    return ids, status
+
+
+# ------------------------------------------------------------------------------------------- document
+def test_document_is_valid_and_everything_is_planned() -> None:
+    validate(doc())
+    assert doc()["openapi"].startswith("3.1")
+    for path, item in doc()["paths"].items():
+        assert item["x-aleekhan-status"] == "planned" and item["x-aleekhan-step"] == "11.4", path
+    for path, method, op in operations():
+        assert op["x-aleekhan-status"] == "planned", (method, path)
+        assert len(op["tags"]) == 1 and op["tags"][0] in _conv()["tags"], op["operationId"]
+    assert "not formally started" in _conv()["status"]
+
+
+def test_no_clash_with_the_main_contract_except_declared_extensions() -> None:
+    counts = Counter(op["operationId"] for _p, _m, op in operations())
+    assert [k for k, n in counts.items() if n > 1] == []
+    assert not set(counts) & {op["operationId"] for _p, _m, op in oc.operations()}
+    main = set(oc.spec()["paths"])
+    assert not set(doc()["paths"]) & main
+    declared = set()
+    for path, item in doc()["paths"].items():
+        parents = {m for m in main if path.startswith(m + "/")}
+        ext = item.get("x-aleekhan-extends-resource")
+        if parents:
+            assert ext == max(parents, key=len), path
+            declared.add(ext)
+        else:
+            assert ext is None, path
+    assert declared == set(_conv()["extends_resources"]) == EXTENDED_RESOURCES
+
+
+def test_restated_components_equal_the_main_contract() -> None:
+    main = oc.spec()["components"]
+    for section, names in _conv()["restated_components"].items():
+        for name in names:
+            mine = doc()["components"][section][name]
+            if name == "ErrorCode":  # other phases may add codes; this file adds none
+                assert set(mine["enum"]) <= set(main[section][name]["enum"])
+            else:
+                assert mine == main[section][name], (section, name)
+        own = set(doc()["components"][section]) - set(names)
+        assert not own & set(main.get(section, {})) or section == "parameters", section
+
+
+# ------------------------------------------------------------------------------------------- conventions
+def test_every_operation_needs_session_and_a_permission() -> None:
+    assert doc()["security"] == [{"sessionCookie": []}]
+    existing = {op.get("x-aleekhan-permission") for _p, _m, op in oc.operations()}
+    for path, _method, op in operations():
+        op_id, perm = op["operationId"], op["x-aleekhan-permission"]
+        assert "security" not in op, op_id  # nothing overrides the document-level session requirement
+        assert PERMISSION.match(perm) and perm in op["description"], op_id
+        assert perm in existing or "PROPOSED, N11-1" in op["description"], op_id
+        assert {"401", "403", "429"} <= set(op["responses"]), op_id
+        if "{" in path:
+            assert "404" in op["responses"], op_id  # out of scope = 404 (BOLA/IDOR)
+        assert (perm.startswith("ai.")) is (op["tags"][0] in AI_TAGS), op_id
+
+
+def test_mutations_require_idempotency_and_if_match() -> None:
+    exempt, on_create = set(_conv()["if_match_exempt"]), set(_conv()["if_match_on_create"])
+    assert exempt == {"disableAiGateway"} and on_create == {"addRuleGoldenCases", "enableAiGateway"}
+    for path, method, op in operations():
+        op_id, refs = op["operationId"], _params(path, op)
+        assert method != "delete", op_id
+        if method not in MUTATING:
+            assert not refs & {"IdempotencyKey", "IfMatch"} and "requestBody" not in op, op_id
+            continue
+        assert "IdempotencyKey" in refs and {"409", "422", "428"} <= set(op["responses"]), op_id
+        last = path.rsplit("/", 1)[-1]
+        action = method == "post" and "{" in path and last not in _conv()["sub_collections"]
+        needs = (method == "patch" or action or op_id in on_create) and op_id not in exempt
+        assert ("IfMatch" in refs) is needs, op_id
+        assert ("412" in op["responses"]) is needs, op_id
+
+
+def _open_blockers(op: dict[str, Any], status: dict[str, str]) -> set[str]:
+    """What still refuses the operation. An N11 proposal is open until its marker is removed in review."""
+    decisions = {d for d in op.get("x-aleekhan-blocked-by", []) if status.get(d) != "APPROVED"}
+    return decisions | set(op.get("x-aleekhan-pending-proposal", []))
+
+
+@pytest.mark.parametrize("dec_023", ["as_logged", "not_recorded", "APPROVED"])
+def test_no_ai_call_can_succeed_while_its_blockers_are_open(dec_023: str) -> None:
+    registered, status = _decisions()
+    assert "DEC-023" in registered
+    if dec_023 == "not_recorded":
+        status.pop("DEC-023", None)
+    elif dec_023 == "APPROVED":
+        status["DEC-023"] = "APPROVED"
+    assert status.get("DEC-023") not in ("REJECTED", "SUPERSEDED")  # the answer below would no longer hold
+    decided = {k for k, op in _ops().items() if "x-aleekhan-decided-by" in op}
+    assert decided == PROVIDER_DECIDED
+    for op_id in decided:
+        op = _ops()[op_id]
+        assert op["x-aleekhan-decided-by"] == ["DEC-023"], op_id
+        assert _open_blockers(op, status) == REQUIRED_PENDING[op_id], op_id  # DEC-023 alone opens nothing
+        assert "409" in op["responses"] and "RULE_NOT_APPROVED" in op["description"], op_id
+    # no other operation accepts text for the provider or switches it on
+    accepts = {k for k, op in _ops().items() if "AiRequestAccepted" in _reachable(op["responses"])}
+    assert accepts - PROVIDER_DECIDED == {"cancelAiRequest"}
+    answer = _conv()["provider_decision"]
+    assert answer["decision_id"] == "DEC-023" and answer["answer"].startswith("(b) external cloud service")
+    assert set(answer["still_open"]) == {"N11-6", "N11-9"}
+
+
+def test_blocked_and_pending_operations_are_refused() -> None:
+    registered, status = _decisions()
+    blocked = {
+        k: set(op["x-aleekhan-blocked-by"]) for k, op in _ops().items() if "x-aleekhan-blocked-by" in op
+    }
+    pending = {
+        k: set(op["x-aleekhan-pending-proposal"])
+        for k, op in _ops().items()
+        if "x-aleekhan-pending-proposal" in op
+    }
+    assert blocked == REQUIRED_BLOCKS == {k: set(v) for k, v in _conv()["blocked_by_decisions"].items()}
+    assert pending == REQUIRED_PENDING == {k: set(v) for k, v in _conv()["pending_new_decisions"].items()}
+    for op_id in blocked.keys() | pending.keys():
+        op = _ops()[op_id]
+        assert "409" in op["responses"] and "RULE_NOT_APPROVED" in op["description"], op_id
+    for decision in set().union(*blocked.values()):
+        assert decision in registered and status.get(decision) != "APPROVED", decision
+    assert all(PROPOSAL.match(p) for v in pending.values() for p in v)
+
+
+def test_operations_sharing_a_permission_share_the_mfa_flag() -> None:
+    flags: dict[str, set[bool]] = {}
+    for _p, _m, op in operations():
+        flags.setdefault(op["x-aleekhan-permission"], set()).add(op.get("x-aleekhan-mfa-step-up", False))
+    assert {p for p, f in flags.items() if len(f) > 1} == set()
+    assert {p for p, f in flags.items() if True in f} == MFA_PERMISSIONS
+
+
+def test_refusal_reasons_use_existing_top_level_codes() -> None:
+    codes = set(oc.spec()["components"]["schemas"]["ErrorCode"]["enum"])
+    reasons = _conv()["refusal_reasons"]
+    assert set(reasons.values()) <= codes and not set(reasons) & codes
+
+
+# ------------------------------------------------------------------------------------------- SEC-02
+def test_force_cancel_has_no_success_response_before_dec_024() -> None:
+    force = [k for k, op in _ops().items() if re.search(r"force|kill", k + op["x-aleekhan-permission"], re.I)]
+    assert force == ["requestJobForceCancel"]
+    op = _ops()["requestJobForceCancel"]
+    assert not [s for s in op["responses"] if s.startswith(("1", "2", "3"))]
+    assert "JOB_PROTECTED" in op["description"] and "audited" in op["description"]
+    assert not [p for p in doc()["paths"] if "kill" in p]
+    assert "JOB_OWNED_BY_MODULE" in _ops()["retryJob"]["description"]  # DEC-073: no way around the module
+
+
+# ------------------------------------------------------------------------------------------- AI-01 / AI-02
+def test_ai_operations_never_write_business_data() -> None:
+    ai = [(p, m, op) for p, m, op in operations() if op["tags"][0] in AI_TAGS]
+    assert ai and all(p.startswith(("/ai/", "/admin/ai/")) for p, _m, _op in ai)
+    for _path, method, op in ai:
+        writes = op.get("x-aleekhan-writes")
+        if method in MUTATING:
+            assert writes and all(AI_TABLE.match(t) for t in writes), op["operationId"]
+        else:
+            assert writes is None, op["operationId"]
+        assert not re.match(r"^(execute|apply|commit|run|convert)", op["operationId"]), op["operationId"]
+    assert _schema("AiTool")["properties"]["effect"]["const"] == "READ"
+    assert _schema("AiActionProposal")["properties"]["executable"]["const"] is False
+    # outside the AI tags nothing touches the AI tables or reuses an AI permission
+    assert not [
+        op for _p, _m, op in operations() if op["tags"][0] not in AI_TAGS and "x-aleekhan-writes" in op
+    ]
+
+
+def test_ai_tools_are_existing_read_operations_with_their_own_permission() -> None:
+    main = {op["operationId"]: (m, op) for _p, m, op in oc.operations()}
+    tools = _conv()["ai_tool_catalogue"]
+    assert [t["tool_key"] for t in tools] == _schema("AiToolKey")["enum"]
+    for tool in tools:
+        assert tool["effect"] == "READ", tool
+        source = tool["source_operation"]
+        if source is None:  # nothing to call yet: the tool stays unavailable
+            assert tool["depends_on"] == "PHASE_07" and tool["required_permission"] is None, tool
+            continue
+        method, op = main[source]
+        assert method == "get" and not op.get("x-aleekhan-mfa-step-up"), tool
+        assert op["x-aleekhan-permission"] == tool["required_permission"], tool
+    assert {t["tool_key"] for t in tools if t["depends_on"] in ("PHASE_06", "PHASE_07")} == {
+        "stock_availability",
+        "material_gap_status",
+        "production_status",
+    }
+
+
+def test_ai_has_no_confidential_domain_field_or_free_query() -> None:
+    assert {"PAYROLL", "PRICE_AND_COST", "CUSTOMER_CONTACT", "CREDENTIALS"} <= set(
+        _conv()["ai_excluded_domains"]
+    )
+    for tool in _conv()["ai_tool_catalogue"]:
+        assert not CONFIDENTIAL.search(tool["tool_key"]), tool
+        assert not (tool["required_permission"] or "").startswith(("hr.", "payroll.", "costing.")), tool
+    nodes = [
+        [op.get("requestBody", {}), op["responses"]] for op in _ops().values() if op["tags"][0] in AI_TAGS
+    ]
+    for name in _reachable(nodes):
+        for prop in _schema(name).get("properties", {}):
+            assert not CONFIDENTIAL.search(prop), (name, prop)
+    assert set(_schema("AiQuestionRequest")["properties"]) == {
+        "question"
+    }  # no scope, tool or role from the client
+    assert "S3" not in _schema("AiToolPermission")["properties"]["max_security_class"]["enum"]
+
+
+def test_ai_gateway_is_off_by_default_and_answers_need_a_source() -> None:
+    status = _schema("AiGatewayStatus")
+    assert "OFF is the installed state" in status["properties"]["state"]["description"]
+    assert {"NONE", "LOCAL", "EXTERNAL"} == set(status["properties"]["provider_kind"]["enum"])
+    assert "endpoint" not in status["properties"]
+    assert "x-aleekhan-blocked-by" not in _ops()["disableAiGateway"]  # the stop always works
+    assert "at least one source" in _schema("AiRequest")["description"]
+    assert set(_schema("AiRequestAccepted")["properties"]) == {"request_id", "state", "row_version"}
+    assert not {"question", "answer_text"} & set(_schema("AiAuditRow")["properties"])
+
+
+def _source_field(schema: dict[str, Any], path: str) -> dict[str, Any]:
+    """The field of the main contract behind a dotted allow-list path (KeyError when it does not exist)."""
+    node = schema
+    for part in path.split("."):
+        node = oc._resolve(node)
+        if node.get("type") == "array":
+            node = oc._resolve(node["items"])
+        node = node["properties"][part]
+    return node
+
+
+def test_outbound_allow_list_is_exactly_the_approved_one() -> None:
+    allow = _conv()["ai_outbound_allow_list"]
+    assert allow["categories"] == ["ORDERS", "SERIALS", "PLAN", "STOCK"]
+    tools = allow["tools"]
+    got = {k: (t["category"], set(t["fields"]), set(t["placeholder_fields"])) for k, t in tools.items()}
+    assert got == OUTBOUND
+    # every tool is either approved or listed as not approved; no overlap, no third state
+    assert set(_conv()["ai_outbound_not_approved"]) == NOT_APPROVED
+    assert set(got) | NOT_APPROVED == set(_schema("AiToolKey")["enum"]) and not set(got) & NOT_APPROVED
+    assert tools["stock_availability"]["release_after"] == "PHASE_06 Gate"
+    assert set(allow["event_kinds"]) == EVENT_KINDS
+    decision = _conv()["outbound_data_decision"]
+    assert decision["proposal_id"] == "N11-5" and "without customer names" in decision["answer"]
+    assert "N11-5" not in {p for v in _conv()["pending_new_decisions"].values() for p in v}
+
+
+def test_no_unapproved_category_or_customer_name_is_sendable() -> None:
+    tools = _conv()["ai_outbound_allow_list"]["tools"]
+    catalogue = {t["tool_key"]: t for t in _conv()["ai_tool_catalogue"]}
+    main = {op["operationId"]: op for _p, _m, op in oc.operations()}
+    for key, tool in tools.items():
+        assert key not in NOT_APPROVED, key
+        op = main[catalogue[key]["source_operation"]]
+        body = op["responses"]["200"]["content"]["application/json"]["schema"]
+        for field in tool["fields"]:
+            _source_field(body, field)  # a real field of the source, not an invented one
+            assert not IDENTITY_OR_TEXT.search(field) and not CONFIDENTIAL.search(field), (key, field)
+            assert not re.search(r"customer|brand|resource_id|quality|downtime|gap", field), (key, field)
+        for field in tool["placeholder_fields"]:  # identity leaves only as a random placeholder
+            _source_field(body, field)
+            assert field in {"customer_id", "brand_id"} and field not in tool["fields"], (key, field)
+    for op_id in ("approveAiToolPermission", "askAiQuestion"):
+        assert "409" in _ops()[op_id]["responses"], op_id
+    assert "AI_DATA_NOT_APPROVED" in _ops()["approveAiToolPermission"]["description"]
+    assert _conv()["refusal_reasons"]["AI_DATA_NOT_APPROVED"] == "RULE_NOT_APPROVED"
+    rules = " ".join(_conv()["ai_outbound_allow_list"]["row_rules"])
+    assert "PERSON or SKILL are dropped" in rules
+
+
+def test_only_filtered_data_may_leave_the_company() -> None:
+    """DEC-023 (b): egress, allow-list, placeholders, the user's own text, ceiling and outage."""
+    rule = _conv()["ai_outbound_rule"]
+    assert "one address from server configuration" in rule["egress"]
+    assert "Allow-list" in rule["fields"] and "No factory free-text field is sent" in rule["free_text"]
+    assert "mapping stays local" in rule["customer_identity"]
+    assert "PROVIDER_UNREACHABLE" in rule["offline"] and "nothing is queued" in rule["offline"]
+    assert "NEEDS_CONFIRMATION" in _schema("AiRequestState")["enum"]
+    assert "outbound_question" in _schema("AiRequest")["properties"]  # the user sees what is sent
+    assert {"PERSONAL_DATA_IN_QUESTION", "BUDGET_REACHED"} <= set(_schema("AiRefusalReason")["enum"])
+    call = _schema("AiToolCall")["properties"]
+    assert "never their values" in call["fields_sent"]["description"] and "pseudonym_count" in call
+    budget = _schema("AiGatewayStatus")["properties"]["budget_state"]
+    assert "NOT_SET" in budget["enum"] and "refuse every question" in budget["description"]
+
+
+# ------------------------------------------------------------------------------------------- rules / layouts
+def test_rules_are_closed_trees_with_rollback_as_a_new_revision() -> None:
+    ops = set(_schema("RuleExpression")["properties"]["op"]["enum"])
+    assert not ops & {"CALL", "FUNCTION", "SQL", "SCRIPT", "EVAL"}
+    assert "restored_from_revision_id" in _schema("RuleRevision")["properties"]
+    assert "restored_from_revision_id" in _schema("FormLayoutRevision")["properties"]
+    assert "never uses a default" in _schema("EffectiveRule")["description"]
+    assert "NOT_AVAILABLE" in _schema("SimulationImpact")["properties"]["availability"]["enum"]
+    assert _schema("LayoutValidation")["properties"]["history_affected_count"]["const"] == 0

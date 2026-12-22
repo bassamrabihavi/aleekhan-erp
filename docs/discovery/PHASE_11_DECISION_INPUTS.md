@@ -1,0 +1,164 @@
+# PHASE_11 / 11.1 — Decision inputs: DEC-023, DEC-024, N11-1 … N11-10
+
+Status: PREPARATORY DRAFT; PHASE_11 is not formally started. Nothing here decides anything. Recommendations are proposals.
+No threshold, retention period, price, budget or factory number is given; where one is needed the employer or IT must
+state it. Evidence and ids: `PHASE_11_DISCOVERY.md`. Register rows: `handoff/11_PROJECT_MANAGEMENT/DECISION_REGISTER.csv`
+(DEC-023 P0, answered 2026-12-22; DEC-024 P1 PROPOSED). `N11-x` numbers are temporary.
+
+## DEC-023 (P0) — where the AI model runs: ANSWERED (b)
+**Answer.** External cloud service, chosen by the employer on the decision card, 2026-12-22 16:46 UTC. The options were (a)
+company server (it had been recommended), (b) external cloud service, (c) no model for now.
+**It covers the kind of provider only.** Which data may be sent is answered in N11-5. Not covered: how long text is kept (N11-6), which
+provider, account and ceiling (N11-9). The PHASE_06 thread writes the decision log.
+
+**Consequences for the design** (details: Discovery §4.1, P11-INV-14…19):
+- only the server connects, to one configured address;
+- only allow-listed fields are sent; customer names become placeholders and are put back locally;
+- factory free text is not sent;
+- the user's own question is filtered locally and confirmed by him when the filter changed it;
+- without internet the assistant answers "not reachable"; nothing is sent later by itself;
+- the gateway stays provider-neutral and installed OFF. Tests use a fake provider only.
+
+**Still blocked:** `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`, `enableAiGateway`, now by N11-6 and N11-9
+as marked in the contract.
+
+## DEC-024 (P1) — force stop of jobs
+**Question.** Which jobs may never be force-stopped, and how is a force-stopped job recovered?
+**Facts.** Migration, backup and restore are protected and can never be cancelled (`migrations/0010…` l.235, CHECK in
+`jobs/models.py`). Safe stop works at checkpoints. A crashed DXF or solver run is closed by a sweep. Nothing can
+stop a runner process from the web.
+- (a) **No force stop at all; safe stop only. Recommended.** The button stays disabled with a reason and every attempt is
+  recorded. Consequence: a job that never reaches a checkpoint is ended by IT on the server. The mockup test "forced stop
+  → recovery required" is then not applicable and the employer accepts that.
+- (b) Force stop for a named list (for example housekeeping and the solver), by the owner with MFA, reason and typed
+  confirmation; the run goes to «نیازمند بازیابی» and a second person confirms the data before a retry. Needs process
+  control first.
+- (c) Force stop for every unprotected job. Not recommended: DXF and import work could stop halfway.
+
+**Default?** (a) yes; it changes nothing. **Blocks:** `requestJobForceCancel` stays refusal-only in every option until built.
+
+## N11-1 (P0) — who may do what
+**Question.** Who drafts, approves and publishes rules and layouts, who uses and controls the assistant?
+- (a) **Table in Discovery §9: two new roles (rule editor, AI user); `config_approver` approves; the owner switches the
+  gateway; IT may stop it. Recommended.** Nobody receives a role automatically.
+- (b) As (a), and the owner may also approve and publish rules and layouts (as DEC-056 did for parameters), never his own
+  draft. Suits a small team.
+- (c) Existing roles only. Consequence: IT would draft business rules; not recommended.
+
+**Default?** (a) yes, no user is assigned. **Blocks:** every new PHASE_11 page and action.
+
+## N11-2 (P1) — what the rule engine covers
+**Question.** Does page 47 replace the module rules, how do scopes rank, and which rule is first?
+- (a) **Catalogue of all rules, but rules that already have a home stay there (read-only on page 47); new rules without a
+  home use the registry. The more specific scope wins (style, product, line, unit, factory). Recommended.**
+- (b) Move all existing rules into one engine. Consequence: approved and golden-tested code rules must be migrated and
+  re-approved.
+- (c) Catalogue only, no registry. Consequence: the Gate item "publish and rollback" is met only by module rules.
+
+**Needed from the employer:** the first real rule and its value. None is proposed here.
+**Default?** (a) for structure yes; a rule value never. **Blocks:** `createRule`.
+
+## N11-3 (P0) — approval, publication and rollback of a rule
+- (a) **Second person approves; publication needs passing golden cases and an approved decision; start time is never in the
+  past; rollback republishes earlier approved content as a new revision by one authorised person with MFA and reason.
+  Recommended.** Results already produced keep their rule version.
+- (b) As (a) but rollback also needs a second person. Safer against misuse, slower in an incident.
+- (c) Author may publish alone. Contradicts DEC-032.
+
+**Default?** (a) yes. **Blocks:** approve, reject, publish, rollback of rules.
+
+## N11-4 (P1) — dynamic fields and form layout
+**Question.** On which forms, who approves, and may a new field be mandatory?
+- (a) **First only customer, product, style, order and serial; second person approves; mandatory applies to records created
+  after the start date; confidential (S3) fields are not allowed. Recommended.** Warehouse and production forms follow
+  after those phases.
+- (b) Labels and order only, no new fields. Smallest risk; new data needs still require development.
+- (c) All forms at once. Consequence: waits for PHASE_06 and PHASE_07.
+
+**Default?** (a) yes. **Blocks:** publish / retire field, approve / reject / publish / rollback layout, change values.
+
+## N11-5 (P0) — which data may be sent to the cloud provider: ANSWERED (option 1)
+**Answer (2026-12-22 16:47 UTC):** "orders, serials, plan and stock without customer names; price, payroll and contact data
+never". Not chosen: the same with customer names; help about the program only.
+
+**How it is read here: narrowly, because the data leaves the company.**
+- Approved: orders, serials, plan, stock. The exact fields are `ai_outbound_allow_list` in the contract (Discovery §4.1).
+- Capacity is covered only where it is part of the plan view itself (planning control tower, commitments).
+- Stock is approved for sending but released only after the PHASE_06 Gate.
+- **Not approved, because the card did not name them:** available capacity, machine downtime, GAP cases, production (N11-10).
+- Customer and brand names leave only as random placeholders. Employee names, customer order numbers and factory free text are
+  withheld. A small risk of recognition from product, quantity and date remains (P11-R-18).
+
+**Unblocks:** approving the tools of the four categories. The assistant itself still waits for N11-6 and N11-9.
+
+## N11-6 (P1) — keeping questions and answers
+**Question.** How long, and who may read them?
+- (a) **Text encrypted and readable only by the user; the auditor sees who, when, which tool and the result; text is
+  deleted after a period the employer states. Recommended.**
+- (b) No text kept after the session. Best privacy; a wrong answer cannot be examined later.
+- (c) Auditor or manager may read all text. Better investigation; users must be told.
+
+This covers the copy in the company. The provider's own retention is part of N11-9.
+**Default?** The access rule of (a) yes; the period no. Until it is stated no real question is accepted.
+**Blocks:** `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`.
+
+## N11-7 (P1) — suggestions of the assistant
+- (a) **A suggestion is a note with a link to the page; a person acts there with his own permission, and may create a
+  task himself with the existing function. Recommended.**
+- (b) A button creates a pre-filled task after the person confirms it. Quicker; the task must be marked as AI-suggested.
+- (c) No suggestions, answers only.
+
+No option lets the assistant execute anything. **Default?** (a) yes. **Blocks:** `createAiActionProposal`.
+
+## N11-8 (P1) — retry and failed events on the web
+- (a) **Owner and IT may replay a failed event; only the owner may discard one (as decided 2026-11-10); owner and IT may
+  re-run housekeeping jobs; DXF, solver and BOM jobs are re-run only in their own pages. MFA and reason. Recommended.**
+- (b) Keep it on the server console only. No new web risk; IT needs server access for each case.
+- (c) Retry for all jobs. Would bypass DEC-073.
+
+**Default?** (a) yes. **Blocks:** `replayDeadLetter`, `discardDeadLetter`, `retryJob`.
+
+## N11-9 (P0) — provider, account and cost ceiling
+**Needed from the employer. No default and no recommendation of a provider.** This document does not say which providers are
+suitable or available.
+1. **Provider.** It must be contractually available to the company in its country; confirmed in writing by the provider or
+   the company's legal adviser. No workaround and no intermediary without the employer's own decision.
+2. **Account.** Recommended: an account owned by the company, not by a person; the owner names who holds the key.
+3. **Terms, in writing:** the data is not used for training; how long questions and answers are kept; deletion; who else
+   processes them; what happens at the end of the contract.
+4. **Data location.** In which country the data is processed and stored, and whether the employer accepts it.
+5. **Cost ceiling** per period, stated by the employer. At the ceiling the assistant stops; it does not only warn.
+6. **Outage.** The employer accepts that the assistant is unavailable without internet.
+
+If no provider meets points 1 and 3, the gateway stays OFF and DEC-023 goes back to the employer.
+**Blocks:** `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`, `enableAiGateway`.
+
+## N11-10 (P1, later) — may more data be sent?
+**Question.** May available capacity, machine downtime, GAP cases and, once PHASE_07 exists, production status also be sent,
+under the same limits as N11-5? Each one can be answered separately.
+- (a) **No for now; decide after the pilot of the assistant. Recommended.** The assistant says it may not answer such
+  questions; the normal pages show the data.
+- (b) Yes for the ones the employer names. Downtime reasons and free text stay withheld.
+
+**Default after 2 hours: none.** Data would leave the company, so only the employer's own word counts.
+**Blocks:** approval of `capacity_available`, `machine_downtime`, `material_gap_status`, `production_status`. Nothing else.
+
+## Technical defaults for IT to confirm (not business decisions)
+Health sampling interval and retention, alert receivers, AI limits (rows, calls, time, requests per user). Existing
+monitoring limits stay as they are in `docs/ops/JOB_MONITORING.md`. No value is proposed in this step.
+
+## Summary
+| Decision | Priority | Recommendation | Default possible? | What can proceed meanwhile |
+|---|---|---|---|---|
+| DEC-023 | P0 | answered: (b) external cloud service | not applicable | gateway frame with a fake provider |
+| DEC-024 | P1 | (a) no force stop | yes | all |
+| N11-1 | P0 | (a) | yes | engine; no page access |
+| N11-2 | P1 | (a) | structure only | catalogue |
+| N11-3 | P0 | (a) | yes | drafts, simulation |
+| N11-4 | P1 | (a) | yes | drafts, preview |
+| N11-5 | P0 | answered: option 1, without customer names | not applicable | gateway frame, filter, order / serial / plan tools |
+| N11-6 | P1 | (a) | not the period | gateway frame |
+| N11-7 | P1 | (a) | yes | all |
+| N11-8 | P1 | (a) | yes | read views |
+| N11-9 | P0 | none; employer input | **no** | gateway frame |
+| N11-10 | P1 | (a) keep them inside for now | **no** | the tools with the fake provider |

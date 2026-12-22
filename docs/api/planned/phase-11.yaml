@@ -1,0 +1,5967 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
+info:
+  title: Aleekhan PHASE_11 planned API (preparatory draft)
+  version: 0.3.0-planned
+  description: PREPARATORY DRAFT. PHASE_11 is not formally started (depends on PHASE_06, in progress, and PHASE_07,
+    not started). Nothing is routed; no step status, PASS or Gate is claimed.
+  license:
+    name: Proprietary - internal use only
+    identifier: LicenseRef-Proprietary
+servers:
+- url: /api/v1
+  description: Same-origin, versioned base path (staging/production behind HTTPS reverse proxy, DEC-002/DEC-042)
+security:
+- sessionCookie: []
+tags:
+- name: rules
+  description: Versioned rules (page 47).
+- name: ops-monitoring
+  description: Subsystems, queues, dead letters, job retry (page 36).
+- name: form-layout
+  description: Dynamic fields and form layouts (page 42).
+- name: ai-assistant
+  description: Read-only assistant with sources (page 45).
+- name: ai-administration
+  description: Gateway switch, tool policy, usage and audit metadata (page 45, administrators).
+paths:
+  /admin/rules:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    get:
+      tags:
+      - rules
+      operationId: listRules
+      summary: Rule catalogue (registry rules and read-only views of module rules)
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.read
+      description: Requires permission `platform.rule.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - $ref: '#/components/parameters/RuleGroupFilter'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RulePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - rules
+      operationId: createRule
+      summary: Register a rule key without a value
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.draft
+      x-aleekhan-pending-proposal:
+      - N11-2
+      description: Requires permission `platform.rule.draft` (PROPOSED, N11-1; deny by default, no role holds it).
+        Answers 409 RULE_NOT_APPROVED until N11-2 is decided. The key is immutable and names its deciding decision.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleCreateRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rule'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/rules/{rule_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/RuleId'
+    get:
+      tags:
+      - rules
+      operationId: getRule
+      summary: One rule
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.read
+      description: Requires permission `platform.rule.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rule'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/rules/{rule_id}/effective:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/RuleId'
+    get:
+      tags:
+      - rules
+      operationId: getEffectiveRule
+      summary: Published revision effective at a time and scope
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.read
+      description: Requires permission `platform.rule.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/AtTime'
+      - $ref: '#/components/parameters/ScopeEntity'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectiveRule'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/rules/{rule_id}/revisions:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/RuleId'
+    get:
+      tags:
+      - rules
+      operationId: listRuleRevisions
+      summary: Revision history
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.read
+      description: Requires permission `platform.rule.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleRevisionPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - rules
+      operationId: draftRuleRevision
+      summary: New DRAFT revision
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.draft
+      description: Requires permission `platform.rule.draft` (PROPOSED, N11-1; deny by default, no role holds it).
+        Refused for origin MODULE.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleRevisionDraftRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/rules/{rule_id}/revisions/{revision_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/RuleId'
+    - $ref: '#/components/parameters/RevisionId'
+    get:
+      tags:
+      - rules
+      operationId: getRuleRevision
+      summary: One revision
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.read
+      description: Requires permission `platform.rule.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    patch:
+      tags:
+      - rules
+      operationId: updateRuleRevision
+      summary: Change a DRAFT revision
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.draft
+      description: Requires permission `platform.rule.draft` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleRevisionUpdateRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/rules/{rule_id}/revisions/{revision_id}/diff:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/RuleId'
+    - $ref: '#/components/parameters/RevisionId'
+    get:
+      tags:
+      - rules
+      operationId: getRuleRevisionDiff
+      summary: Difference to another revision
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.read
+      description: Requires permission `platform.rule.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/BaseRevision'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevisionDiff'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/rules/{rule_id}/revisions/{revision_id}/golden-cases:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/RuleId'
+    - $ref: '#/components/parameters/RevisionId'
+    post:
+      tags:
+      - rules
+      operationId: addRuleGoldenCases
+      summary: Attach golden cases to a DRAFT
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.draft
+      description: Requires permission `platform.rule.draft` (PROPOSED, N11-1; deny by default, no role holds it).
+        Approved synthetic or anonymised cases only.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleGoldenCasesRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/rules/{rule_id}/revisions/{revision_id}/simulate:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/RuleId'
+    - $ref: '#/components/parameters/RevisionId'
+    post:
+      tags:
+      - rules
+      operationId: simulateRuleImpact
+      summary: Run golden cases and the available impact adapters
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.simulate
+      description: Requires permission `platform.rule.simulate` (PROPOSED, N11-1; deny by default, no role holds
+        it). Reads business data, writes only the simulation record.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleSimulation'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/rule-simulations/{simulation_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/SimulationId'
+    get:
+      tags:
+      - rules
+      operationId: getRuleSimulation
+      summary: Simulation result
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.simulate
+      description: Requires permission `platform.rule.simulate` (PROPOSED, N11-1; deny by default, no role holds
+        it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleSimulation'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/rules/{rule_id}/revisions/{revision_id}/submit-review:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/RuleId'
+    - $ref: '#/components/parameters/RevisionId'
+    post:
+      tags:
+      - rules
+      operationId: submitRuleRevision
+      summary: DRAFT to IN_REVIEW
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.draft
+      description: Requires permission `platform.rule.draft` (PROPOSED, N11-1; deny by default, no role holds it).
+        Refused unless all golden cases pass and the expression validates.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OptionalNoteRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/rules/{rule_id}/revisions/{revision_id}/approve:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/RuleId'
+    - $ref: '#/components/parameters/RevisionId'
+    post:
+      tags:
+      - rules
+      operationId: approveRuleRevision
+      summary: IN_REVIEW to APPROVED
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.approve
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N11-3
+      description: Requires permission `platform.rule.approve` (PROPOSED, N11-1; deny by default, no role holds
+        it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-3 is decided. The author never decides (SELF_APPROVAL_FORBIDDEN).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/rules/{rule_id}/revisions/{revision_id}/reject:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/RuleId'
+    - $ref: '#/components/parameters/RevisionId'
+    post:
+      tags:
+      - rules
+      operationId: rejectRuleRevision
+      summary: IN_REVIEW to REJECTED
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.approve
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N11-3
+      description: Requires permission `platform.rule.approve` (PROPOSED, N11-1; deny by default, no role holds
+        it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-3 is decided. The author never decides (SELF_APPROVAL_FORBIDDEN).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/rules/{rule_id}/revisions/{revision_id}/publish:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/RuleId'
+    - $ref: '#/components/parameters/RevisionId'
+    post:
+      tags:
+      - rules
+      operationId: publishRuleRevision
+      summary: APPROVED to PUBLISHED
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.publish
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N11-3
+      description: Requires permission `platform.rule.publish` (PROPOSED, N11-1; deny by default, no role holds
+        it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-3 is decided. The deciding decision must
+        be in the reviewed approved-rule registry; publishing never unlocks a decision.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/rules/{rule_id}/rollback:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/RuleId'
+    post:
+      tags:
+      - rules
+      operationId: rollbackRule
+      summary: Republish the content of an earlier published revision as a new revision
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.rule.publish
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N11-3
+      description: Requires permission `platform.rule.publish` (PROPOSED, N11-1; deny by default, no role holds
+        it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-3 is decided. History is never edited.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleRollbackRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/health/subsystems:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    x-aleekhan-extends-resource: /admin/health
+    get:
+      tags:
+      - ops-monitoring
+      operationId: getSubsystemHealth
+      summary: State of each subsystem
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.ops.health.read
+      description: Requires the existing permission `platform.ops.health.read` (deny by default).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubsystemHealthList'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/health/history:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    x-aleekhan-extends-resource: /admin/health
+    get:
+      tags:
+      - ops-monitoring
+      operationId: listHealthSamples
+      summary: Stored health samples
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.ops.health.read
+      description: Requires the existing permission `platform.ops.health.read` (deny by default).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - $ref: '#/components/parameters/SubsystemFilter'
+      - $ref: '#/components/parameters/FromTime'
+      - $ref: '#/components/parameters/ToTime'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthSamplePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/queues:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    get:
+      tags:
+      - ops-monitoring
+      operationId: listQueues
+      summary: State of each queue
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.ops.job.read
+      description: Requires the existing permission `platform.ops.job.read` (deny by default).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueStateList'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/queues/{queue_key}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/QueueKey'
+    get:
+      tags:
+      - ops-monitoring
+      operationId: getQueue
+      summary: One queue
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.ops.job.read
+      description: Requires the existing permission `platform.ops.job.read` (deny by default).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueState'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/dead-letters:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    get:
+      tags:
+      - ops-monitoring
+      operationId: listDeadLetters
+      summary: Events that exhausted their retries
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.ops.dead_letter.read
+      description: Requires permission `platform.ops.dead_letter.read` (PROPOSED, N11-1; deny by default, no role
+        holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/dead-letters/{event_id}/replay:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/EventId'
+    post:
+      tags:
+      - ops-monitoring
+      operationId: replayDeadLetter
+      summary: DEAD_LETTER to PENDING
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.ops.dead_letter.replay
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N11-8
+      description: Requires permission `platform.ops.dead_letter.replay` (PROPOSED, N11-1; deny by default, no role
+        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-8 is decided.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetter'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/dead-letters/{event_id}/discard:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/EventId'
+    post:
+      tags:
+      - ops-monitoring
+      operationId: discardDeadLetter
+      summary: DEAD_LETTER to DISCARDED (terminal)
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.ops.dead_letter.discard
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N11-8
+      description: Requires permission `platform.ops.dead_letter.discard` (PROPOSED, N11-1; deny by default, no
+        role holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-8 is decided. Owner only (employer
+        decision 2026-11-10, REV-0133).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetter'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/jobs/{job_id}/retry:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/JobId'
+    x-aleekhan-extends-resource: /admin/jobs/{job_id}
+    post:
+      tags:
+      - ops-monitoring
+      operationId: retryJob
+      summary: Queue a new run of a FAILED or CANCELLED housekeeping job
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.ops.job.retry
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N11-8
+      description: 'Requires permission `platform.ops.job.retry` (PROPOSED, N11-1; deny by default, no role holds
+        it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-8 is decided. A module-owned job (DXF, solver,
+        BOM dry run) answers JOB_OWNED_BY_MODULE: it is retried only through its module.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/jobs/{job_id}/request-force-cancel:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/JobId'
+    x-aleekhan-extends-resource: /admin/jobs/{job_id}
+    post:
+      tags:
+      - ops-monitoring
+      operationId: requestJobForceCancel
+      summary: 'REFUSAL ONLY: force stop is not available'
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.ops.job.force_cancel
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-blocked-by:
+      - DEC-024
+      description: Requires permission `platform.ops.job.force_cancel` (PROPOSED, N11-1; deny by default, no role
+        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED while DEC-024 is open. Has no success answer.
+        A protected job answers 409 JOB_PROTECTED (SEC-02); every other job answers 409 RULE_NOT_APPROVED. Each
+        refused attempt is audited with its reason.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/dynamic-fields/{field_key}/publish:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/FieldKey'
+    x-aleekhan-extends-resource: /admin/dynamic-fields/{field_key}
+    post:
+      tags:
+      - form-layout
+      operationId: publishDynamicField
+      summary: DRAFT to PUBLISHED
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.field.publish
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N11-4
+      description: Requires permission `platform.config.field.publish` (PROPOSED, N11-1; deny by default, no role
+        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-4 is decided.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishedDynamicField'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/dynamic-fields/{field_key}/retire:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/FieldKey'
+    x-aleekhan-extends-resource: /admin/dynamic-fields/{field_key}
+    post:
+      tags:
+      - form-layout
+      operationId: retireDynamicField
+      summary: PUBLISHED to RETIRED (values are kept)
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.field.publish
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N11-4
+      description: Requires permission `platform.config.field.publish` (PROPOSED, N11-1; deny by default, no role
+        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-4 is decided.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishedDynamicField'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/form-layouts:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    get:
+      tags:
+      - form-layout
+      operationId: listFormLayouts
+      summary: Layout per entity form
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.layout.read
+      description: Requires permission `platform.config.layout.read` (PROPOSED, N11-1; deny by default, no role
+        holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormLayoutPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/form-layouts/{layout_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/LayoutId'
+    get:
+      tags:
+      - form-layout
+      operationId: getFormLayout
+      summary: One layout
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.layout.read
+      description: Requires permission `platform.config.layout.read` (PROPOSED, N11-1; deny by default, no role
+        holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormLayout'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/form-layouts/{layout_id}/revisions:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/LayoutId'
+    get:
+      tags:
+      - form-layout
+      operationId: listFormLayoutRevisions
+      summary: Revision history
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.layout.read
+      description: Requires permission `platform.config.layout.read` (PROPOSED, N11-1; deny by default, no role
+        holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormLayoutRevisionPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - form-layout
+      operationId: draftFormLayoutRevision
+      summary: New DRAFT revision
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.layout.draft
+      description: Requires permission `platform.config.layout.draft` (PROPOSED, N11-1; deny by default, no role
+        holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormLayoutDraftRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormLayoutRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/form-layouts/{layout_id}/revisions/{revision_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/LayoutId'
+    - $ref: '#/components/parameters/RevisionId'
+    get:
+      tags:
+      - form-layout
+      operationId: getFormLayoutRevision
+      summary: One revision (also the preview source)
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.layout.read
+      description: Requires permission `platform.config.layout.read` (PROPOSED, N11-1; deny by default, no role
+        holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormLayoutRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    patch:
+      tags:
+      - form-layout
+      operationId: updateFormLayoutRevision
+      summary: Reorder or change a DRAFT
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.layout.draft
+      description: Requires permission `platform.config.layout.draft` (PROPOSED, N11-1; deny by default, no role
+        holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormLayoutUpdateRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormLayoutRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/form-layouts/{layout_id}/revisions/{revision_id}/diff:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/LayoutId'
+    - $ref: '#/components/parameters/RevisionId'
+    get:
+      tags:
+      - form-layout
+      operationId: getFormLayoutRevisionDiff
+      summary: Difference to another revision
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.layout.read
+      description: Requires permission `platform.config.layout.read` (PROPOSED, N11-1; deny by default, no role
+        holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/BaseRevision'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevisionDiff'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/form-layouts/{layout_id}/revisions/{revision_id}/validation:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/LayoutId'
+    - $ref: '#/components/parameters/RevisionId'
+    get:
+      tags:
+      - form-layout
+      operationId: getFormLayoutValidation
+      summary: Problems that block submission
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.layout.read
+      description: Requires permission `platform.config.layout.read` (PROPOSED, N11-1; deny by default, no role
+        holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LayoutValidation'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/form-layouts/{layout_id}/revisions/{revision_id}/submit-review:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/LayoutId'
+    - $ref: '#/components/parameters/RevisionId'
+    post:
+      tags:
+      - form-layout
+      operationId: submitFormLayoutRevision
+      summary: DRAFT to IN_REVIEW
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.layout.draft
+      description: Requires permission `platform.config.layout.draft` (PROPOSED, N11-1; deny by default, no role
+        holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OptionalNoteRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormLayoutRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/form-layouts/{layout_id}/revisions/{revision_id}/approve:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/LayoutId'
+    - $ref: '#/components/parameters/RevisionId'
+    post:
+      tags:
+      - form-layout
+      operationId: approveFormLayoutRevision
+      summary: IN_REVIEW to APPROVED
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.layout.approve
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N11-4
+      description: Requires permission `platform.config.layout.approve` (PROPOSED, N11-1; deny by default, no role
+        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-4 is decided. The author never decides.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormLayoutRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/form-layouts/{layout_id}/revisions/{revision_id}/reject:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/LayoutId'
+    - $ref: '#/components/parameters/RevisionId'
+    post:
+      tags:
+      - form-layout
+      operationId: rejectFormLayoutRevision
+      summary: IN_REVIEW to REJECTED
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.layout.approve
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N11-4
+      description: Requires permission `platform.config.layout.approve` (PROPOSED, N11-1; deny by default, no role
+        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-4 is decided. The author never decides.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormLayoutRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/form-layouts/{layout_id}/revisions/{revision_id}/publish:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/LayoutId'
+    - $ref: '#/components/parameters/RevisionId'
+    post:
+      tags:
+      - form-layout
+      operationId: publishFormLayoutRevision
+      summary: APPROVED to PUBLISHED
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.layout.publish
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N11-4
+      description: Requires permission `platform.config.layout.publish` (PROPOSED, N11-1; deny by default, no role
+        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-4 is decided.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormLayoutRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/form-layouts/{layout_id}/rollback:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/LayoutId'
+    post:
+      tags:
+      - form-layout
+      operationId: rollbackFormLayout
+      summary: Republish an earlier published layout as a new revision
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.layout.publish
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N11-4
+      description: Requires permission `platform.config.layout.publish` (PROPOSED, N11-1; deny by default, no role
+        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-4 is decided.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LayoutRollbackRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormLayoutRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /form-layouts/effective:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    get:
+      tags:
+      - form-layout
+      operationId: getEffectiveFormLayout
+      summary: Published layout for the current user
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.layout.use
+      description: Requires permission `platform.config.layout.use` (PROPOSED, N11-1; deny by default, no role holds
+        it). Fields the user may not see are absent.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/EntityScopeQuery'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectiveFormLayout'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dynamic-field-values/{entity_scope}/{entity_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/EntityScope'
+    - $ref: '#/components/parameters/EntityId'
+    get:
+      tags:
+      - form-layout
+      operationId: getDynamicFieldValues
+      summary: Values of published fields on one record
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.field_value.read
+      description: Requires permission `platform.config.field_value.read` (PROPOSED, N11-1; deny by default, no
+        role holds it). Also needs the read permission of the owning module for the record; otherwise 404.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DynamicFieldValueSet'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    patch:
+      tags:
+      - form-layout
+      operationId: updateDynamicFieldValues
+      summary: Change values on one record
+      x-aleekhan-status: planned
+      x-aleekhan-permission: platform.config.field_value.update
+      x-aleekhan-pending-proposal:
+      - N11-4
+      description: Requires permission `platform.config.field_value.update` (PROPOSED, N11-1; deny by default, no
+        role holds it). Answers 409 RULE_NOT_APPROVED until N11-4 is decided. Also needs the update permission of
+        the owning module for the record.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DynamicFieldValuesUpdate'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DynamicFieldValueSet'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /ai/conversations:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    get:
+      tags:
+      - ai-assistant
+      operationId: listAiConversations
+      summary: Own conversations
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.assistant.use
+      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiConversationPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - ai-assistant
+      operationId: createAiConversation
+      summary: Start a conversation
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.assistant.use
+      x-aleekhan-pending-proposal:
+      - N11-6
+      - N11-9
+      x-aleekhan-decided-by:
+      - DEC-023
+      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
+        Answers 409 RULE_NOT_APPROVED until N11-6, N11-9 is decided.
+      x-aleekhan-writes:
+      - platform_ai_conversation
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiConversationCreateRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiConversation'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /ai/conversations/{conversation_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags:
+      - ai-assistant
+      operationId: getAiConversation
+      summary: One conversation
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.assistant.use
+      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
+        Own records only; another user record is 404.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiConversation'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /ai/conversations/{conversation_id}/archive:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/ConversationId'
+    post:
+      tags:
+      - ai-assistant
+      operationId: archiveAiConversation
+      summary: Archive a conversation
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.assistant.use
+      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
+        Own records only; another user record is 404.
+      x-aleekhan-writes:
+      - platform_ai_conversation
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiConversation'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /ai/conversations/{conversation_id}/requests:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags:
+      - ai-assistant
+      operationId: listAiRequests
+      summary: Questions of a conversation
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.assistant.use
+      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
+        Own records only; another user record is 404.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiRequestPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - ai-assistant
+      operationId: askAiQuestion
+      summary: Ask a question
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.assistant.use
+      x-aleekhan-pending-proposal:
+      - N11-6
+      - N11-9
+      x-aleekhan-decided-by:
+      - DEC-023
+      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
+        Answers 409 RULE_NOT_APPROVED until N11-6, N11-9 is decided. Own records only; another user record is 404.
+        The question passes the local outbound filter first; if the filter changed the text or is unsure, the request
+        waits in NEEDS_CONFIRMATION and nothing is sent.
+      x-aleekhan-writes:
+      - platform_ai_request
+      - platform_ai_pseudonym
+      - platform_ai_tool_call
+      - platform_ai_source_reference
+      - platform_ai_usage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiQuestionRequest'
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiRequestAccepted'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /ai/requests/{request_id}/confirm-send:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/AiRequestId'
+    post:
+      tags:
+      - ai-assistant
+      operationId: confirmAiQuestion
+      summary: Send the filtered question after the user has seen it
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.assistant.use
+      x-aleekhan-pending-proposal:
+      - N11-6
+      - N11-9
+      x-aleekhan-decided-by:
+      - DEC-023
+      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
+        Answers 409 RULE_NOT_APPROVED until N11-6, N11-9 is decided. Own records only; another user record is 404.
+        NEEDS_CONFIRMATION to QUEUED. If-Match ties the confirmation to the exact text shown.
+      x-aleekhan-writes:
+      - platform_ai_request
+      - platform_ai_pseudonym
+      - platform_ai_tool_call
+      - platform_ai_source_reference
+      - platform_ai_usage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '202':
+          description: Accepted
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiRequestAccepted'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /ai/requests/{request_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/AiRequestId'
+    get:
+      tags:
+      - ai-assistant
+      operationId: getAiRequest
+      summary: State, answer and sources
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.assistant.use
+      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
+        Own records only; another user record is 404.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiRequest'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /ai/requests/{request_id}/trace:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/AiRequestId'
+    get:
+      tags:
+      - ai-assistant
+      operationId: getAiTrace
+      summary: Tool calls behind the answer
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.assistant.use
+      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
+        Own records only; another user record is 404.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiTrace'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /ai/requests/{request_id}/cancel:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/AiRequestId'
+    post:
+      tags:
+      - ai-assistant
+      operationId: cancelAiRequest
+      summary: Stop a running request
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.assistant.use
+      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
+        Own records only; another user record is 404.
+      x-aleekhan-writes:
+      - platform_ai_request
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiRequestAccepted'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /ai/tools:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    get:
+      tags:
+      - ai-assistant
+      operationId: listMyAiTools
+      summary: Tools the current user may use
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.assistant.use
+      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiToolList'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /ai/requests/{request_id}/action-proposals:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/AiRequestId'
+    post:
+      tags:
+      - ai-assistant
+      operationId: createAiActionProposal
+      summary: Keep a suggestion of an answer as a note
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.proposal.create
+      x-aleekhan-pending-proposal:
+      - N11-7
+      description: Requires permission `ai.proposal.create` (PROPOSED, N11-1; deny by default, no role holds it).
+        Answers 409 RULE_NOT_APPROVED until N11-7 is decided. Executes nothing. A task is created only by a person
+        through the existing createTask.
+      x-aleekhan-writes:
+      - platform_ai_action_proposal
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiProposalCreateRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiActionProposal'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /ai/action-proposals:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    get:
+      tags:
+      - ai-assistant
+      operationId: listAiActionProposals
+      summary: Own notes
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.proposal.create
+      description: Requires permission `ai.proposal.create` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiActionProposalPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /ai/action-proposals/{proposal_id}/dismiss:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/ProposalId'
+    post:
+      tags:
+      - ai-assistant
+      operationId: dismissAiActionProposal
+      summary: OPEN to DISMISSED
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.proposal.create
+      description: Requires permission `ai.proposal.create` (PROPOSED, N11-1; deny by default, no role holds it).
+        Own records only; another user record is 404.
+      x-aleekhan-writes:
+      - platform_ai_action_proposal
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiActionProposal'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/ai/gateway:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    get:
+      tags:
+      - ai-administration
+      operationId: getAiGateway
+      summary: Gateway state (OFF by default)
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.gateway.read
+      description: Requires permission `ai.gateway.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiGatewayStatus'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/ai/gateway/enable:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    post:
+      tags:
+      - ai-administration
+      operationId: enableAiGateway
+      summary: Turn a configured provider on
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.gateway.enable
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-pending-proposal:
+      - N11-9
+      x-aleekhan-decided-by:
+      - DEC-023
+      description: Requires permission `ai.gateway.enable` (PROPOSED, N11-1; deny by default, no role holds it).
+        Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-9 is decided. Refused while no cost ceiling is
+        set. Provider address and secret come from server configuration, never from this API.
+      x-aleekhan-writes:
+      - platform_ai_gateway
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiEnableRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiGatewayStatus'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/ai/gateway/disable:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    post:
+      tags:
+      - ai-administration
+      operationId: disableAiGateway
+      summary: Emergency stop of all AI calls
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.gateway.disable
+      description: 'Requires permission `ai.gateway.disable` (PROPOSED, N11-1; deny by default, no role holds it).
+        Always allowed, no If-Match and no MFA: it only removes access.'
+      x-aleekhan-writes:
+      - platform_ai_gateway
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiGatewayStatus'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/ai/tools:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    get:
+      tags:
+      - ai-administration
+      operationId: listAiToolCatalogue
+      summary: All tools with availability
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.tool_policy.read
+      description: Requires permission `ai.tool_policy.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiToolList'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/ai/tool-permissions:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    get:
+      tags:
+      - ai-administration
+      operationId: listAiToolPermissions
+      summary: Tool permissions per role
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.tool_policy.read
+      description: Requires permission `ai.tool_policy.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiToolPermissionPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - ai-administration
+      operationId: proposeAiToolPermission
+      summary: Propose a tool for a role
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.tool_policy.propose
+      description: Requires permission `ai.tool_policy.propose` (PROPOSED, N11-1; deny by default, no role holds
+        it).
+      x-aleekhan-writes:
+      - platform_ai_tool_permission
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiToolPermissionProposal'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiToolPermission'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/ai/tool-permissions/{tool_permission_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/ToolPermissionId'
+    get:
+      tags:
+      - ai-administration
+      operationId: getAiToolPermission
+      summary: One tool permission
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.tool_policy.read
+      description: Requires permission `ai.tool_policy.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiToolPermission'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/ai/tool-permissions/{tool_permission_id}/approve:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/ToolPermissionId'
+    post:
+      tags:
+      - ai-administration
+      operationId: approveAiToolPermission
+      summary: PROPOSED to ACTIVE
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.tool_policy.approve
+      x-aleekhan-mfa-step-up: true
+      description: Requires permission `ai.tool_policy.approve` (PROPOSED, N11-1; deny by default, no role holds
+        it). Fresh MFA step-up. The proposer never decides. A tool outside the approved outbound categories answers
+        409 RULE_NOT_APPROVED (AI_DATA_NOT_APPROVED).
+      x-aleekhan-writes:
+      - platform_ai_tool_permission
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiToolPermission'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/ai/tool-permissions/{tool_permission_id}/reject:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/ToolPermissionId'
+    post:
+      tags:
+      - ai-administration
+      operationId: rejectAiToolPermission
+      summary: PROPOSED to REJECTED
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.tool_policy.approve
+      x-aleekhan-mfa-step-up: true
+      description: Requires permission `ai.tool_policy.approve` (PROPOSED, N11-1; deny by default, no role holds
+        it). Fresh MFA step-up. The proposer never decides. A tool outside the approved outbound categories answers
+        409 RULE_NOT_APPROVED (AI_DATA_NOT_APPROVED).
+      x-aleekhan-writes:
+      - platform_ai_tool_permission
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiToolPermission'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/ai/tool-permissions/{tool_permission_id}/revoke:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    parameters:
+    - $ref: '#/components/parameters/ToolPermissionId'
+    post:
+      tags:
+      - ai-administration
+      operationId: revokeAiToolPermission
+      summary: ACTIVE to REVOKED, effective at the next tool call
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.tool_policy.revoke
+      description: Requires permission `ai.tool_policy.revoke` (PROPOSED, N11-1; deny by default, no role holds
+        it).
+      x-aleekhan-writes:
+      - platform_ai_tool_permission
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiToolPermission'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/ai/usage:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    get:
+      tags:
+      - ai-administration
+      operationId: listAiUsage
+      summary: Daily counts
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.usage.read
+      description: Requires permission `ai.usage.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - $ref: '#/components/parameters/DayFrom'
+      - $ref: '#/components/parameters/DayTo'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiUsagePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/ai/requests:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '11.4'
+    get:
+      tags:
+      - ai-administration
+      operationId: listAiRequestAudit
+      summary: Request metadata for the auditor
+      x-aleekhan-status: planned
+      x-aleekhan-permission: ai.audit.read
+      x-aleekhan-mfa-step-up: true
+      description: Requires permission `ai.audit.read` (PROPOSED, N11-1; deny by default, no role holds it). Fresh
+        MFA step-up.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - $ref: '#/components/parameters/FromTime'
+      - $ref: '#/components/parameters/ToTime'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiAuditPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: aleekhan_session
+      description: |
+        PHASE_01 (implemented in 01.4): server-side session (HttpOnly, Secure outside dev/test, SameSite=Lax) issued after
+        local username/password (+ MFA per DEC-003/DEC-042). Unsafe methods additionally require the
+        `X-CSRFToken` header (cookie `csrftoken` from getLoginContext). No AD/LDAP/SSO (DEC-003).
+        0.5.0 (01.1): the session id is rotated at login and at MFA verification; a session in state
+        MFA_PENDING is accepted only by `verifyMfa` and `logout`. Idle/absolute timeout (DEC-051): users 2 h / 12 h, operators idle 8 h internal only; max 3 concurrent sessions. Browser
+        only (DEC-002): no bearer/API tokens in PHASE_01 (CONFLICTS C-35).
+  parameters:
+    RuleId:
+      name: rule_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RevisionId:
+      name: revision_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SimulationId:
+      name: simulation_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    EventId:
+      name: event_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    LayoutId:
+      name: layout_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    EntityId:
+      name: entity_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ConversationId:
+      name: conversation_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AiRequestId:
+      name: request_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ProposalId:
+      name: proposal_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ToolPermissionId:
+      name: tool_permission_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    QueueKey:
+      name: queue_key
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/SystemKey'
+    FieldKey:
+      name: field_key
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/SystemKey'
+    EntityScope:
+      name: entity_scope
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/EntityScope'
+    EntityScopeQuery:
+      name: entity_scope
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/EntityScope'
+    RuleGroupFilter:
+      name: group
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/RuleGroup'
+    AtTime:
+      name: at
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/UtcTimestamp'
+    BaseRevision:
+      name: base_revision_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    SubsystemFilter:
+      name: subsystem_key
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/SystemKey'
+    FromTime:
+      name: from
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/UtcTimestamp'
+    ToTime:
+      name: to
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/UtcTimestamp'
+    ScopeEntity:
+      name: scope_entity_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    DayFrom:
+      name: day_from
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date
+    DayTo:
+      name: day_to
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date
+    RequestId:
+      name: X-Request-ID
+      in: header
+      required: false
+      description: Client correlation id; server generates one when absent or malformed.
+      schema:
+        type: string
+        format: uuid
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque cursor from a previous page's `next_cursor`.
+      schema:
+        type: string
+        maxLength: 512
+    PageSize:
+      name: page_size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Required on every mutating request (none exist in PHASE_00). Stored with request hash and response.
+      schema:
+        type: string
+        format: uuid
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: ETag of the version being modified (optimistic concurrency). Missing -> 428, stale -> 412.
+      schema:
+        type: string
+    JobId:
+      name: job_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  headers:
+    X-Request-ID:
+      description: Correlation id of this request (echoed or generated).
+      schema:
+        type: string
+        format: uuid
+    Retry-After:
+      description: Seconds before retrying.
+      schema:
+        type: integer
+        minimum: 1
+    ETag:
+      description: Strong entity tag of the returned representation/version.
+      schema:
+        type: string
+    Cache-Control-NoStore:
+      description: Always `no-store` for health/access responses.
+      schema:
+        type: string
+        const: no-store
+  responses:
+    ValidationFailed:
+      description: Request parameters invalid
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/X-Request-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.aleekhan.invalid/VALIDATION_FAILED
+            title: Validation failed
+            status: 400
+            code: VALIDATION_FAILED
+            message_fa: مقدار ورودی معتبر نیست.
+            request_id: 3f1c2a9e-6b1d-4c8e-9a51-0d2f6f0b7c11
+            errors:
+            - field: action
+              code: PATTERN_MISMATCH
+    AuthenticationRequired:
+      description: No authenticated principal
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/X-Request-ID'
+        WWW-Authenticate:
+          description: |
+            REV-0013 (carried from PHASE_00, implemented in 01.4): RFC 9110 requires this header on 401. Planned
+            value `Session realm="aleekhan"` (cookie session; no Basic/Bearer challenge so browsers never show a
+            native login dialog). Not sent by PHASE_00 code.
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.aleekhan.invalid/AUTHENTICATION_REQUIRED
+            title: Authentication required
+            status: 401
+            code: AUTHENTICATION_REQUIRED
+            message_fa: برای این کار باید وارد سامانه شوید.
+            request_id: 3f1c2a9e-6b1d-4c8e-9a51-0d2f6f0b7c11
+    AccessDenied:
+      description: Authenticated but the action is not permitted
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/X-Request-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    RateLimited:
+      description: Too many requests
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/X-Request-ID'
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: STATE_TRANSITION_NOT_ALLOWED, RULE_NOT_APPROVED, IDEMPOTENCY_IN_PROGRESS, SOURCE_READ_ONLY or
+        SOURCE_DISABLED
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/X-Request-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    IdempotencyKeyReused:
+      description: Same Idempotency-Key used for a different request
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/X-Request-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    PreconditionRequired:
+      description: If-Match or Idempotency-Key missing
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/X-Request-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Missing, or outside the caller's scope (BOLA/IDOR)
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/X-Request-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    VersionConflict:
+      description: If-Match is stale or weak
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/X-Request-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    RuleGroup:
+      type: string
+      enum:
+      - PLANNING
+      - QUALITY
+      - SUPPLY
+      - WAREHOUSE
+      - PRODUCTION
+      - CODING
+      - COSTING
+      - PLATFORM
+      description: Rule family of page 47. A family without an approved rule is empty; no example value of the mockup
+        is seeded.
+    RuleRevisionStatus:
+      type: string
+      enum:
+      - DRAFT
+      - IN_REVIEW
+      - APPROVED
+      - PUBLISHED
+      - SUPERSEDED
+      - REJECTED
+    RuleValueType:
+      type: string
+      enum:
+      - DECIMAL
+      - INTEGER
+      - BOOLEAN
+      - TEXT
+      - ENUM
+      - DATE
+    RuleScope:
+      type: object
+      additionalProperties: false
+      required:
+      - level
+      - entity_id
+      properties:
+        level:
+          type: string
+          enum:
+          - FACTORY
+          - UNIT
+          - LINE
+          - PRODUCT
+          - STYLE
+          description: Mockup hierarchy; precedence between levels is N11-2.
+        entity_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: null only for FACTORY.
+    RuleExpression:
+      type: object
+      additionalProperties: false
+      required:
+      - op
+      properties:
+        op:
+          type: string
+          enum:
+          - LITERAL
+          - VARIABLE
+          - ADD
+          - SUBTRACT
+          - MULTIPLY
+          - DIVIDE
+          - MIN
+          - MAX
+          - ROUND
+          - EQ
+          - NE
+          - LT
+          - LTE
+          - GT
+          - GTE
+          - AND
+          - OR
+          - NOT
+          - IF
+        literal:
+          type:
+          - string
+          - 'null'
+          maxLength: 100
+          description: LITERAL only; canonical decimal / ISO date / text, never a JSON number.
+        variable:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+          description: VARIABLE only; a key declared in `inputs`.
+        uom:
+          type:
+          - string
+          - 'null'
+          maxLength: 32
+        args:
+          type: array
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/RuleExpression'
+      description: Closed expression tree. No SQL, script, template, function name or free text is executable; unknown
+        nodes, cycles and type / unit mismatches are refused before publish.
+    RuleInput:
+      type: object
+      additionalProperties: false
+      required:
+      - key
+      - value_type
+      - uom
+      properties:
+        key:
+          $ref: '#/components/schemas/SystemKey'
+        value_type:
+          $ref: '#/components/schemas/RuleValueType'
+        uom:
+          type:
+          - string
+          - 'null'
+          maxLength: 32
+    Rule:
+      type: object
+      additionalProperties: false
+      required:
+      - rule_id
+      - rule_key
+      - group
+      - label_fa
+      - owner_module
+      - decision_id
+      - origin
+      - owner_reference
+      - current_revision_id
+      - row_version
+      properties:
+        rule_id:
+          type: string
+          format: uuid
+        rule_key:
+          $ref: '#/components/schemas/SystemKey'
+        group:
+          $ref: '#/components/schemas/RuleGroup'
+        label_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        owner_module:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{1,31}$
+        decision_id:
+          type:
+          - string
+          - 'null'
+          pattern: ^DEC-[0-9]{3}$
+        origin:
+          type: string
+          enum:
+          - REGISTRY
+          - MODULE
+          description: MODULE = read-only view of a rule kept and approved in its own module (code, die-code, waste,
+            time policy, solver rule set); it is changed only there (P11-C-01).
+        owner_reference:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+          description: 'MODULE only: path of the owning resource.'
+        current_revision_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        row_version:
+          type: integer
+          minimum: 1
+    RulePage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Rule'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    RuleCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - rule_key
+      - group
+      - label_fa
+      - owner_module
+      - decision_id
+      - reason
+      properties:
+        rule_key:
+          $ref: '#/components/schemas/SystemKey'
+        group:
+          $ref: '#/components/schemas/RuleGroup'
+        label_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        owner_module:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{1,31}$
+        decision_id:
+          type: string
+          pattern: ^DEC-[0-9]{3}$
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    RuleGoldenCase:
+      type: object
+      additionalProperties: false
+      required:
+      - case_no
+      - inputs
+      - expected
+      - source_ref
+      properties:
+        case_no:
+          type: integer
+          minimum: 1
+        inputs:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 100
+        expected:
+          type: string
+          minLength: 0
+          maxLength: 100
+        source_ref:
+          type: string
+          minLength: 1
+          maxLength: 200
+    RuleGoldenCasesRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - cases
+      properties:
+        cases:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/RuleGoldenCase'
+    RuleRevision:
+      type: object
+      additionalProperties: false
+      required:
+      - revision_id
+      - rule_id
+      - revision_no
+      - scope
+      - inputs
+      - expression
+      - result_type
+      - result_uom
+      - effective_from
+      - status
+      - restored_from_revision_id
+      - golden_case_count
+      - golden_passed
+      - created_by
+      - approved_by
+      - published_by
+      - published_at
+      - reason
+      - row_version
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+        rule_id:
+          type: string
+          format: uuid
+        revision_no:
+          type: integer
+          minimum: 1
+        scope:
+          $ref: '#/components/schemas/RuleScope'
+        inputs:
+          type: array
+          maxItems: 32
+          items:
+            $ref: '#/components/schemas/RuleInput'
+        expression:
+          $ref: '#/components/schemas/RuleExpression'
+        result_type:
+          $ref: '#/components/schemas/RuleValueType'
+        result_uom:
+          type:
+          - string
+          - 'null'
+          maxLength: 32
+        effective_from:
+          $ref: '#/components/schemas/UtcTimestamp'
+        status:
+          $ref: '#/components/schemas/RuleRevisionStatus'
+        restored_from_revision_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: 'Set by rollbackRule: the earlier revision whose content this one repeats.'
+        golden_case_count:
+          type: integer
+          minimum: 0
+        golden_passed:
+          type: boolean
+        created_by:
+          type: string
+          format: uuid
+        approved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        published_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        published_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+        row_version:
+          type: integer
+          minimum: 1
+      description: A PUBLISHED or SUPERSEDED revision is immutable. Results store the revision that produced them,
+        so a new revision never changes history.
+    RuleRevisionPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/RuleRevision'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    RuleRevisionDraftRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - scope
+      - inputs
+      - expression
+      - result_type
+      - result_uom
+      - effective_from
+      - reason
+      properties:
+        scope:
+          $ref: '#/components/schemas/RuleScope'
+        inputs:
+          type: array
+          maxItems: 32
+          items:
+            $ref: '#/components/schemas/RuleInput'
+        expression:
+          $ref: '#/components/schemas/RuleExpression'
+        result_type:
+          $ref: '#/components/schemas/RuleValueType'
+        result_uom:
+          type:
+          - string
+          - 'null'
+          maxLength: 32
+        effective_from:
+          $ref: '#/components/schemas/UtcTimestamp'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    RuleRevisionUpdateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      properties:
+        scope:
+          $ref: '#/components/schemas/RuleScope'
+        inputs:
+          type: array
+          maxItems: 32
+          items:
+            $ref: '#/components/schemas/RuleInput'
+        expression:
+          $ref: '#/components/schemas/RuleExpression'
+        result_type:
+          $ref: '#/components/schemas/RuleValueType'
+        result_uom:
+          type:
+          - string
+          - 'null'
+          maxLength: 32
+        effective_from:
+          $ref: '#/components/schemas/UtcTimestamp'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    EffectiveRule:
+      type: object
+      additionalProperties: false
+      required:
+      - rule_id
+      - at
+      - revision
+      - matched_scope
+      properties:
+        rule_id:
+          type: string
+          format: uuid
+        at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        revision:
+          oneOf:
+          - $ref: '#/components/schemas/RuleRevision'
+          - type: 'null'
+        matched_scope:
+          oneOf:
+          - $ref: '#/components/schemas/RuleScope'
+          - type: 'null'
+      description: 'revision = null means no published rule: the consumer refuses (RULE_NOT_APPROVED), it never
+        uses a default.'
+    FieldChange:
+      type: object
+      additionalProperties: false
+      required:
+      - path
+      - before
+      - after
+      properties:
+        path:
+          type: string
+          minLength: 1
+          maxLength: 200
+        before:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+        after:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+    RevisionDiff:
+      type: object
+      additionalProperties: false
+      required:
+      - base_revision_id
+      - revision_id
+      - changes
+      properties:
+        base_revision_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        revision_id:
+          type: string
+          format: uuid
+        changes:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/FieldChange'
+    SimulationImpact:
+      type: object
+      additionalProperties: false
+      required:
+      - domain
+      - availability
+      - unavailable_reason
+      - affected_count
+      - as_of
+      properties:
+        domain:
+          type: string
+          enum:
+          - ORDERS
+          - PLANNING
+          - WAREHOUSE
+          - PRODUCTION
+          - QUALITY
+          - COSTING
+        availability:
+          type: string
+          enum:
+          - COMPUTED
+          - NOT_AVAILABLE
+          - DENIED
+        unavailable_reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+        affected_count:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        as_of:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+      description: Counts come from an adapter of the owning module. Without an adapter the row says NOT_AVAILABLE;
+        no figure is estimated.
+    RuleSimulation:
+      type: object
+      additionalProperties: false
+      required:
+      - simulation_id
+      - revision_id
+      - state
+      - started_by
+      - golden_passed
+      - impacts
+      - error_code
+      - row_version
+      properties:
+        simulation_id:
+          type: string
+          format: uuid
+        revision_id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+          - QUEUED
+          - RUNNING
+          - SUCCEEDED
+          - FAILED
+        started_by:
+          type: string
+          format: uuid
+        golden_passed:
+          type:
+          - boolean
+          - 'null'
+        impacts:
+          type: array
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/SimulationImpact'
+        error_code:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+        row_version:
+          type: integer
+          minimum: 1
+    RuleRollbackRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - target_revision_id
+      - reason
+      properties:
+        target_revision_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    SubsystemState:
+      type: string
+      enum:
+      - UP
+      - DEGRADED
+      - DOWN
+      - UNKNOWN
+    SubsystemHealth:
+      type: object
+      additionalProperties: false
+      required:
+      - subsystem_key
+      - name_fa
+      - state
+      - checked_at
+      - reason_codes
+      - last_success_at
+      properties:
+        subsystem_key:
+          $ref: '#/components/schemas/SystemKey'
+        name_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        state:
+          $ref: '#/components/schemas/SubsystemState'
+        checked_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        reason_codes:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+        last_success_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+      description: UNKNOWN when nothing measures it. No percentage score exists (the mockup figures are samples).
+    SubsystemHealthList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - checked_at
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/SubsystemHealth'
+        checked_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+    HealthSample:
+      type: object
+      additionalProperties: false
+      required:
+      - sample_id
+      - subsystem_key
+      - state
+      - reason_codes
+      - sampled_at
+      properties:
+        sample_id:
+          type: string
+          format: uuid
+        subsystem_key:
+          $ref: '#/components/schemas/SystemKey'
+        state:
+          $ref: '#/components/schemas/SubsystemState'
+        reason_codes:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+        sampled_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+    HealthSamplePage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/HealthSample'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    QueueState:
+      type: object
+      additionalProperties: false
+      required:
+      - queue_key
+      - name_fa
+      - waiting
+      - running
+      - failed
+      - dead_letter
+      - oldest_waiting_age_seconds
+      - verdict
+      - reason_codes
+      - as_of
+      properties:
+        queue_key:
+          $ref: '#/components/schemas/SystemKey'
+        name_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        waiting:
+          type: integer
+          minimum: 0
+        running:
+          type: integer
+          minimum: 0
+        failed:
+          type: integer
+          minimum: 0
+        dead_letter:
+          type: integer
+          minimum: 0
+        oldest_waiting_age_seconds:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        verdict:
+          type: string
+          enum:
+          - OK
+          - WARN
+          - CRITICAL
+        reason_codes:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+        as_of:
+          $ref: '#/components/schemas/UtcTimestamp'
+    QueueStateList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/QueueState'
+    DeadLetter:
+      type: object
+      additionalProperties: false
+      required:
+      - event_id
+      - event_type
+      - aggregate_type
+      - occurred_at
+      - attempts
+      - held_behind
+      - row_version
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        event_type:
+          type: string
+          minLength: 1
+          maxLength: 120
+        aggregate_type:
+          type: string
+          minLength: 1
+          maxLength: 64
+        occurred_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        attempts:
+          type: integer
+          minimum: 0
+        held_behind:
+          type: integer
+          minimum: 0
+        row_version:
+          type: integer
+          minimum: 1
+      description: No payload, error text or aggregate id (same rule as `outbox_dead_letter list`).
+    DeadLetterPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/DeadLetter'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    LayoutStatus:
+      type: string
+      enum:
+      - DRAFT
+      - IN_REVIEW
+      - APPROVED
+      - PUBLISHED
+      - SUPERSEDED
+      - REJECTED
+    EntityScope:
+      type: string
+      pattern: ^[a-z][a-z0-9_]{0,63}$
+    FormLayout:
+      type: object
+      additionalProperties: false
+      required:
+      - layout_id
+      - entity_scope
+      - label_fa
+      - published_revision_id
+      - row_version
+      properties:
+        layout_id:
+          type: string
+          format: uuid
+        entity_scope:
+          $ref: '#/components/schemas/EntityScope'
+        label_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        published_revision_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        row_version:
+          type: integer
+          minimum: 1
+    FormLayoutPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/FormLayout'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    LayoutField:
+      type: object
+      additionalProperties: false
+      required:
+      - field_key
+      - zone_key
+      - display_order
+      - required
+      - required_if
+      - access
+      properties:
+        field_key:
+          $ref: '#/components/schemas/SystemKey'
+        zone_key:
+          $ref: '#/components/schemas/SystemKey'
+        display_order:
+          type: integer
+          minimum: 1
+          maximum: 500
+        required:
+          type: boolean
+        required_if:
+          oneOf:
+          - $ref: '#/components/schemas/RuleExpression'
+          - type: 'null'
+        access:
+          type: string
+          enum:
+          - HIDDEN
+          - READ_ONLY
+          - EDITABLE
+          description: May only narrow what the owning module permission allows.
+    FormLayoutRevision:
+      type: object
+      additionalProperties: false
+      required:
+      - revision_id
+      - layout_id
+      - revision_no
+      - fields
+      - effective_from
+      - status
+      - restored_from_revision_id
+      - created_by
+      - approved_by
+      - reason
+      - row_version
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+        layout_id:
+          type: string
+          format: uuid
+        revision_no:
+          type: integer
+          minimum: 1
+        fields:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/LayoutField'
+        effective_from:
+          $ref: '#/components/schemas/UtcTimestamp'
+        status:
+          $ref: '#/components/schemas/LayoutStatus'
+        restored_from_revision_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_by:
+          type: string
+          format: uuid
+        approved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+        row_version:
+          type: integer
+          minimum: 1
+    FormLayoutRevisionPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/FormLayoutRevision'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    FormLayoutDraftRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - fields
+      - effective_from
+      - reason
+      properties:
+        fields:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/LayoutField'
+        effective_from:
+          $ref: '#/components/schemas/UtcTimestamp'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    FormLayoutUpdateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      properties:
+        fields:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/LayoutField'
+        effective_from:
+          $ref: '#/components/schemas/UtcTimestamp'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    LayoutProblem:
+      type: object
+      additionalProperties: false
+      required:
+      - field_key
+      - code
+      properties:
+        field_key:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+        code:
+          type: string
+          minLength: 1
+          maxLength: 64
+    LayoutValidation:
+      type: object
+      additionalProperties: false
+      required:
+      - revision_id
+      - valid
+      - problems
+      - history_affected_count
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+        valid:
+          type: boolean
+        problems:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/LayoutProblem'
+        history_affected_count:
+          type: integer
+          const: 0
+          description: A new required field never invalidates an existing record.
+    EffectiveFormLayout:
+      type: object
+      additionalProperties: false
+      required:
+      - entity_scope
+      - revision_id
+      - fields
+      properties:
+        entity_scope:
+          $ref: '#/components/schemas/EntityScope'
+        revision_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        fields:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/LayoutField'
+    LayoutRollbackRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - target_revision_id
+      - reason
+      properties:
+        target_revision_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    PublishedDynamicField:
+      type: object
+      additionalProperties: false
+      required:
+      - field_key
+      - entity_scope
+      - label_fa
+      - datatype
+      - security_class
+      - status
+      - row_version
+      properties:
+        field_key:
+          $ref: '#/components/schemas/SystemKey'
+        entity_scope:
+          $ref: '#/components/schemas/EntityScope'
+        label_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        datatype:
+          type: string
+          enum:
+          - STRING
+          - INTEGER
+          - DECIMAL
+          - BOOLEAN
+          - DATE
+          - ENUM
+          - REFERENCE
+        security_class:
+          type: string
+          enum:
+          - S0
+          - S1
+          - S2
+          - S3
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - RETIRED
+        row_version:
+          type: integer
+          minimum: 1
+    DynamicFieldValue:
+      type: object
+      additionalProperties: false
+      required:
+      - field_key
+      - value
+      properties:
+        field_key:
+          $ref: '#/components/schemas/SystemKey'
+        value:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+          description: Canonical text of the declared datatype.
+    DynamicFieldValueSet:
+      type: object
+      additionalProperties: false
+      required:
+      - entity_scope
+      - entity_id
+      - values
+      - row_version
+      properties:
+        entity_scope:
+          $ref: '#/components/schemas/EntityScope'
+        entity_id:
+          type: string
+          format: uuid
+        values:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/DynamicFieldValue'
+        row_version:
+          type: integer
+          minimum: 1
+    DynamicFieldValuesUpdate:
+      type: object
+      additionalProperties: false
+      required:
+      - values
+      properties:
+        values:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/DynamicFieldValue'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    AiToolKey:
+      type: string
+      enum:
+      - order_lookup
+      - serial_lookup
+      - serial_tracking
+      - commitment_status
+      - planning_overview
+      - capacity_available
+      - machine_downtime
+      - stock_availability
+      - material_gap_status
+      - production_status
+      description: Closed list, extended by a reviewed commit only. No tool writes, runs SQL, reads files by path
+        or calls the network; none covers payroll or price.
+    AiTool:
+      type: object
+      additionalProperties: false
+      required:
+      - tool_key
+      - label_fa
+      - effect
+      - available
+      - unavailable_reason
+      properties:
+        tool_key:
+          $ref: '#/components/schemas/AiToolKey'
+        label_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        effect:
+          type: string
+          const: READ
+        available:
+          type: boolean
+        unavailable_reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+    AiToolList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/AiTool'
+    AiConversation:
+      type: object
+      additionalProperties: false
+      required:
+      - conversation_id
+      - title
+      - status
+      - created_at
+      - row_version
+      properties:
+        conversation_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - ARCHIVED
+        created_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        row_version:
+          type: integer
+          minimum: 1
+    AiConversationPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AiConversation'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    AiConversationCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+    AiQuestionRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - question
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          description: Untrusted text. It selects neither a tool, a scope nor a permission.
+    AiRequestState:
+      type: string
+      enum:
+      - NEEDS_CONFIRMATION
+      - QUEUED
+      - RUNNING
+      - ANSWERED
+      - REFUSED
+      - FAILED
+      - CANCELLED
+    AiRefusalReason:
+      type: string
+      enum:
+      - PROVIDER_DISABLED
+      - TOOL_DENIED
+      - DATA_CLASS_EXCLUDED
+      - INJECTION_SUSPECTED
+      - NO_SOURCE
+      - OUTPUT_BLOCKED
+      - QUOTA_EXCEEDED
+      - BUDGET_REACHED
+      - PERSONAL_DATA_IN_QUESTION
+      - WRITE_NOT_SUPPORTED
+    AiSourceReference:
+      type: object
+      additionalProperties: false
+      required:
+      - source_no
+      - tool_key
+      - entity_type
+      - entity_id
+      - revision
+      - as_of
+      - stale
+      properties:
+        source_no:
+          type: integer
+          minimum: 1
+        tool_key:
+          $ref: '#/components/schemas/AiToolKey'
+        entity_type:
+          type: string
+          minLength: 1
+          maxLength: 64
+        entity_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        revision:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+        as_of:
+          $ref: '#/components/schemas/UtcTimestamp'
+        stale:
+          type: boolean
+    AiRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - request_id
+      - conversation_id
+      - question
+      - outbound_question
+      - state
+      - answer_text
+      - sources
+      - refusal_reason
+      - created_at
+      - finished_at
+      - error_code
+      - row_version
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        conversation_id:
+          type: string
+          format: uuid
+        question:
+          oneOf:
+          - type: string
+            minLength: 1
+            maxLength: 4000
+          - type: 'null'
+        outbound_question:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+          description: 'The exact question text after the local filter: what is or would be sent to the provider.'
+        state:
+          $ref: '#/components/schemas/AiRequestState'
+        answer_text:
+          type:
+          - string
+          - 'null'
+          maxLength: 20000
+          description: Plain text; the client never renders HTML, links or images from it.
+        sources:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/AiSourceReference'
+        refusal_reason:
+          oneOf:
+          - $ref: '#/components/schemas/AiRefusalReason'
+          - type: 'null'
+        created_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        finished_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        error_code:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+          description: For example PROVIDER_UNREACHABLE. A failed question is never sent later by itself.
+        row_version:
+          type: integer
+          minimum: 1
+      description: ANSWERED requires at least one source returned by a tool call of this request; otherwise REFUSED
+        / NO_SOURCE. No confidence figure is shown (P11-C-10).
+    AiRequestPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AiRequest'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    AiRequestAccepted:
+      type: object
+      additionalProperties: false
+      required:
+      - request_id
+      - state
+      - row_version
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/AiRequestState'
+        row_version:
+          type: integer
+          minimum: 1
+      description: 'Ids only: the stored idempotency response holds no question or answer.'
+    AiToolCall:
+      type: object
+      additionalProperties: false
+      required:
+      - call_no
+      - tool_key
+      - outcome
+      - permission_checked
+      - record_count
+      - fields_sent
+      - pseudonym_count
+      - fields_withheld
+      - started_at
+      - duration_ms
+      properties:
+        call_no:
+          type: integer
+          minimum: 1
+        tool_key:
+          $ref: '#/components/schemas/AiToolKey'
+        outcome:
+          type: string
+          enum:
+          - RETURNED
+          - DENIED
+          - INVALID_ARGUMENTS
+          - FAILED
+          - TIMEOUT
+        permission_checked:
+          type: string
+          minLength: 1
+          maxLength: 120
+        record_count:
+          type: integer
+          minimum: 0
+        fields_sent:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+          description: Names of the allow-listed fields sent to the provider, never their values.
+        pseudonym_count:
+          type: integer
+          minimum: 0
+        fields_withheld:
+          type: integer
+          minimum: 0
+        started_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        duration_ms:
+          type: integer
+          minimum: 0
+    AiTrace:
+      type: object
+      additionalProperties: false
+      required:
+      - request_id
+      - provider_key
+      - model_ref
+      - policy_version
+      - tool_calls
+      - refusal_reason
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        provider_key:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+        model_ref:
+          type:
+          - string
+          - 'null'
+          maxLength: 120
+        policy_version:
+          type: string
+          minLength: 1
+          maxLength: 64
+        tool_calls:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/AiToolCall'
+        refusal_reason:
+          oneOf:
+          - $ref: '#/components/schemas/AiRefusalReason'
+          - type: 'null'
+    AiActionProposal:
+      type: object
+      additionalProperties: false
+      required:
+      - proposal_id
+      - request_id
+      - text
+      - target_page
+      - status
+      - executable
+      - created_at
+      - row_version
+      properties:
+        proposal_id:
+          type: string
+          format: uuid
+        request_id:
+          type: string
+          format: uuid
+        text:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        target_page:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 52
+        status:
+          type: string
+          enum:
+          - OPEN
+          - DISMISSED
+        executable:
+          type: boolean
+          const: false
+        created_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        row_version:
+          type: integer
+          minimum: 1
+      description: A note for a person. No operation executes, approves or converts it.
+    AiActionProposalPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AiActionProposal'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    AiProposalCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - text
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        target_page:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 52
+    AiGatewayStatus:
+      type: object
+      additionalProperties: false
+      required:
+      - state
+      - provider_kind
+      - provider_key
+      - provider_health
+      - blockers
+      - budget_state
+      - row_version
+      properties:
+        state:
+          type: string
+          enum:
+          - 'OFF'
+          - 'ON'
+          - SUSPENDED
+          description: OFF is the installed state.
+        provider_kind:
+          type: string
+          enum:
+          - NONE
+          - LOCAL
+          - EXTERNAL
+        provider_key:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+        provider_health:
+          $ref: '#/components/schemas/SubsystemState'
+        blockers:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            pattern: ^(DEC-[0-9]{3}|N11-[0-9]+)$
+        budget_state:
+          type: string
+          enum:
+          - NOT_SET
+          - WITHIN
+          - REACHED
+          description: NOT_SET and REACHED refuse every question.
+        row_version:
+          type: integer
+          minimum: 1
+      description: Never contains an endpoint address or a secret.
+    AiEnableRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - provider_key
+      - reason
+      properties:
+        provider_key:
+          $ref: '#/components/schemas/SystemKey'
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    AiToolPermission:
+      type: object
+      additionalProperties: false
+      required:
+      - tool_permission_id
+      - tool_key
+      - role_code
+      - max_security_class
+      - status
+      - proposed_by
+      - decided_by
+      - reason
+      - row_version
+      properties:
+        tool_permission_id:
+          type: string
+          format: uuid
+        tool_key:
+          $ref: '#/components/schemas/AiToolKey'
+        role_code:
+          $ref: '#/components/schemas/SystemKey'
+        max_security_class:
+          type: string
+          enum:
+          - S0
+          - S1
+          - S2
+        status:
+          type: string
+          enum:
+          - PROPOSED
+          - ACTIVE
+          - REJECTED
+          - REVOKED
+        proposed_by:
+          type: string
+          format: uuid
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+        row_version:
+          type: integer
+          minimum: 1
+      description: 'Narrows only: a call also needs the user own permission of the source operation. S3 cannot be
+        granted.'
+    AiToolPermissionPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AiToolPermission'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    AiToolPermissionProposal:
+      type: object
+      additionalProperties: false
+      required:
+      - tool_key
+      - role_code
+      - max_security_class
+      - reason
+      properties:
+        tool_key:
+          $ref: '#/components/schemas/AiToolKey'
+        role_code:
+          $ref: '#/components/schemas/SystemKey'
+        max_security_class:
+          type: string
+          enum:
+          - S0
+          - S1
+          - S2
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    AiUsageRow:
+      type: object
+      additionalProperties: false
+      required:
+      - day
+      - provider_key
+      - request_count
+      - refused_count
+      - failed_count
+      properties:
+        day:
+          type: string
+          format: date
+        provider_key:
+          type: string
+          minLength: 1
+          maxLength: 64
+        request_count:
+          type: integer
+          minimum: 0
+        refused_count:
+          type: integer
+          minimum: 0
+        failed_count:
+          type: integer
+          minimum: 0
+    AiUsagePage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AiUsageRow'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    AiAuditRow:
+      type: object
+      additionalProperties: false
+      required:
+      - request_id
+      - user_id
+      - state
+      - refusal_reason
+      - tool_call_count
+      - denied_call_count
+      - created_at
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/AiRequestState'
+        refusal_reason:
+          oneOf:
+          - $ref: '#/components/schemas/AiRefusalReason'
+          - type: 'null'
+        tool_call_count:
+          type: integer
+          minimum: 0
+        denied_call_count:
+          type: integer
+          minimum: 0
+        created_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+      description: Metadata only; question and answer text are not shown to an auditor (N11-6).
+    AiAuditPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AiAuditRow'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    Problem:
+      type: object
+      description: RFC 9457 problem details + Aleekhan stable fields. Never contains stack traces, SQL, secrets
+        or PII.
+      required:
+      - type
+      - title
+      - status
+      - code
+      - request_id
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        message_fa:
+          type: string
+          description: Human Persian message (may change; clients must branch on `code`).
+        detail:
+          type: string
+        request_id:
+          type: string
+          format: uuid
+        decision_id:
+          type: string
+          pattern: ^DEC-[0-9]{3}$
+          description: Present with RULE_NOT_APPROVED.
+        errors:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - field
+            - code
+            properties:
+              field:
+                type: string
+              code:
+                type: string
+              message_fa:
+                type: string
+    ErrorCode:
+      type: string
+      description: Stable machine error codes (HTTP mapping in x-aleekhan-conventions.error_codes).
+      enum:
+      - VALIDATION_FAILED
+      - AUTHENTICATION_REQUIRED
+      - MFA_REQUIRED
+      - ACCESS_DENIED
+      - NOT_FOUND
+      - METHOD_NOT_ALLOWED
+      - PRECONDITION_REQUIRED
+      - VERSION_CONFLICT
+      - IDEMPOTENCY_KEY_REQUIRED
+      - IDEMPOTENCY_KEY_REUSED
+      - IDEMPOTENCY_IN_PROGRESS
+      - RULE_NOT_APPROVED
+      - STATE_TRANSITION_NOT_ALLOWED
+      - SOURCE_READ_ONLY
+      - SOURCE_DISABLED
+      - INVALID_CREDENTIALS
+      - NETWORK_POLICY_DENIED
+      - PASSWORD_CHANGE_REQUIRED
+      - SELF_APPROVAL_FORBIDDEN
+      - PASSWORD_POLICY_VIOLATION
+      - FILE_TYPE_NOT_ALLOWED
+      - FILE_NOT_RELEASED
+      - JOB_PROTECTED
+      - RATE_LIMITED
+      - PAYLOAD_TOO_LARGE
+      - DEPENDENCY_UNAVAILABLE
+      - INTERNAL_ERROR
+    OptionalNoteRequest:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        note:
+          type: string
+          maxLength: 500
+    ReasonRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Mandatory justification, stored in the audit trail; no personal data.
+    Job:
+      type: object
+      additionalProperties: false
+      required:
+      - job_id
+      - job_type
+      - state
+      - queued_at
+      - started_at
+      - finished_at
+      - progress
+      - row_version
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        job_type:
+          $ref: '#/components/schemas/SystemKey'
+        state:
+          type: string
+          enum:
+          - QUEUED
+          - RUNNING
+          - CANCEL_REQUESTED
+          - CANCELLED
+          - SUCCEEDED
+          - FAILED
+        queued_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        started_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        finished_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        progress:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 100
+          description: Reported by the job at checkpoints; null when the job reports none.
+        last_checkpoint_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        cancel_requested_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        cancel_reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+        error_code:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+        row_version:
+          type: integer
+          minimum: 1
+    SystemKey:
+      type: string
+      pattern: ^[a-z][a-z0-9_]{2,63}$
+      description: Immutable technical key (never renamed; labels are separate).
+    UtcTimestamp:
+      type: string
+      format: date-time
+      pattern: Z$
+      description: RFC 3339 UTC timestamp.
+    PageMeta:
+      type: object
+      additionalProperties: false
+      required:
+      - page_size
+      - next_cursor
+      properties:
+        page_size:
+          type: integer
+        next_cursor:
+          type:
+          - string
+          - 'null'
+x-aleekhan-conventions:
+  status: PREPARATORY DRAFT. PHASE_11 is not formally started (depends on PHASE_06, in progress, and PHASE_07, not
+    started). Nothing is routed; no step status, PASS or Gate is claimed.
+  step: '11.4'
+  tags:
+  - rules
+  - ops-monitoring
+  - form-layout
+  - ai-assistant
+  - ai-administration
+  relation_to_main_contract: Conventions of docs/api/openapi-draft.yaml apply. Shared components are restated here
+    so the file is self-contained; the contract test compares them with the main file. Step 11.4 merges these paths
+    into the main file.
+  restated_components:
+    parameters:
+    - Cursor
+    - IdempotencyKey
+    - IfMatch
+    - JobId
+    - PageSize
+    - RequestId
+    headers:
+    - Cache-Control-NoStore
+    - ETag
+    - Retry-After
+    - X-Request-ID
+    responses:
+    - AccessDenied
+    - AuthenticationRequired
+    - Conflict
+    - IdempotencyKeyReused
+    - NotFound
+    - PreconditionRequired
+    - RateLimited
+    - ValidationFailed
+    - VersionConflict
+    schemas:
+    - ErrorCode
+    - Job
+    - OptionalNoteRequest
+    - PageMeta
+    - Problem
+    - ReasonRequest
+    - SystemKey
+    - UtcTimestamp
+  extends_resources:
+  - /admin/dynamic-fields/{field_key}
+  - /admin/health
+  - /admin/jobs/{job_id}
+  blocked_by_decisions:
+    requestJobForceCancel:
+    - DEC-024
+  pending_new_decisions:
+    createRule:
+    - N11-2
+    approveRuleRevision:
+    - N11-3
+    rejectRuleRevision:
+    - N11-3
+    publishRuleRevision:
+    - N11-3
+    rollbackRule:
+    - N11-3
+    replayDeadLetter:
+    - N11-8
+    discardDeadLetter:
+    - N11-8
+    retryJob:
+    - N11-8
+    publishDynamicField:
+    - N11-4
+    retireDynamicField:
+    - N11-4
+    approveFormLayoutRevision:
+    - N11-4
+    rejectFormLayoutRevision:
+    - N11-4
+    publishFormLayoutRevision:
+    - N11-4
+    rollbackFormLayout:
+    - N11-4
+    updateDynamicFieldValues:
+    - N11-4
+    createAiConversation:
+    - N11-6
+    - N11-9
+    askAiQuestion:
+    - N11-6
+    - N11-9
+    confirmAiQuestion:
+    - N11-6
+    - N11-9
+    createAiActionProposal:
+    - N11-7
+    enableAiGateway:
+    - N11-9
+  sub_collections:
+  - action-proposals
+  - golden-cases
+  - requests
+  - revisions
+  if_match_exempt:
+    disableAiGateway: 'Emergency stop: it only removes access and must work with a stale page.'
+  if_match_on_create:
+    addRuleGoldenCases: Changes the parent DRAFT revision.
+    enableAiGateway: Singleton with row_version.
+  force_cancel_rule: requestJobForceCancel has no success response while DEC-024 is open (SEC-02).
+  ai_rule: AI operations write only platform_ai_* tables (plus the platform audit, outbox and idempotency records).
+    Every tool is a READ of an existing operation, checked with the permission, record scope and field rules of
+    the asking user at call time. No SQL, no file path, no network tool.
+  ai_excluded_domains:
+  - PAYROLL
+  - PRICE_AND_COST
+  - CUSTOMER_CONTACT
+  - EMPLOYEE_PERSONAL_DATA
+  - CREDENTIALS
+  - PRIVATE_FACTORY_SOURCES
+  provider_decision:
+    decision_id: DEC-023
+    answer: (b) external cloud service, provider kind only
+    answered_at: '2026-12-22T16:46:00Z'
+    still_open:
+    - N11-6
+    - N11-9
+    note: Recorded in the decision log by the PHASE_06 thread. The main contract accepts x-aleekhan-decided-by only
+      for APPROVED decisions, so the log entry must exist before the merge in 11.4.
+  outbound_data_decision:
+    proposal_id: N11-5
+    answer: (1) orders, serials, plan and stock without customer names; price, payroll and contact data never
+    answered_at: '2026-12-22T16:47:00Z'
+    reading: 'Narrow: a category the card did not name is not approved.'
+  ai_outbound_allow_list:
+    categories:
+    - ORDERS
+    - SERIALS
+    - PLAN
+    - STOCK
+    tools:
+      order_lookup:
+        category: ORDERS
+        fields:
+        - order_no
+        - order_type
+        - order_date
+        - requested_due_date
+        - status
+        - lines.line_no
+        - lines.product_code
+        - lines.quantity
+        - lines.uom
+        - lines.requested_due_date
+        - lines.status
+        - lines.serial_number
+        placeholder_fields:
+        - customer_id
+        - brand_id
+      serial_lookup:
+        category: SERIALS
+        fields:
+        - serial_id
+        - serial_number
+        - line_no
+        - product_code
+        - status
+        - allocated_at
+        placeholder_fields:
+        - customer_id
+      serial_tracking:
+        category: SERIALS
+        fields:
+        - serial.serial_id
+        - serial.serial_number
+        - serial.product_code
+        - serial.status
+        - order_versions.version
+        - order_versions.reason
+        - order_versions.created_at
+        - events.occurred_at
+        - events.kind
+        placeholder_fields: []
+      commitment_status:
+        category: PLAN
+        fields:
+        - items.serial_id
+        - items.version_no
+        - items.committed_date
+        - items.requested_due_date
+        - items.firmness
+        - items.status
+        - items.unverified_constraints
+        placeholder_fields: []
+      planning_overview:
+        category: PLAN
+        fields:
+        - as_of
+        - active_serial_count
+        - commitment_counts
+        - line_load.line_id
+        - line_load.demand_person_min
+        - line_load.available_person_min
+        - line_load.demand_machine_min
+        - line_load.available_machine_min
+        - bottlenecks.resource_kind
+        - bottlenecks.load_minutes
+        - bottlenecks.available_minutes
+        placeholder_fields: []
+      stock_availability:
+        category: STOCK
+        fields:
+        - material_id
+        - balances.on_hand_qty
+        - balances.reserved_qty
+        - balances.free_qty
+        - balances.uom
+        - snapshot.as_of
+        - snapshot.freshness
+        placeholder_fields: []
+        release_after: PHASE_06 Gate
+    row_rules:
+    - 'planning_overview: bottleneck rows with resource_kind PERSON or SKILL are dropped (employee data).'
+    - 'serial_tracking: only the event kinds known on 2026-12-22 are sent; a kind added later (for example production)
+      needs a new approval.'
+    event_kinds:
+    - ORDER_DRAFTED
+    - ORDER_VALIDATED
+    - ORDER_CONFIRMED
+    - SERIAL_ALLOCATED
+    - ORDER_RELEASED_TO_PLAN
+    - CHANGE_REQUESTED
+    - CHANGE_DECIDED
+    - CHANGE_APPLIED
+    - ORDER_CANCELLED
+    - LINE_CANCELLED
+    - SERIAL_CANCELLED
+    rule: Everything not listed is withheld, also when the source operation later gets a new field.
+  ai_outbound_not_approved:
+    capacity_available: Not named on the card; only capacity inside the plan view is covered. N11-10
+    machine_downtime: Not named on the card. N11-10
+    material_gap_status: Not named on the card. N11-10
+    production_status: Not named on the card, and PHASE_07 does not exist yet. N11-10
+  ai_outbound_rule:
+    egress: Only the server calls the provider, at one address from server configuration. No redirect, no second
+      provider, no call from the browser.
+    fields: Allow-list per tool (ai_outbound_allow_list); everything else is withheld.
+    customer_identity: Customer and brand names, customer order numbers and other customer identifiers become random
+      per-conversation placeholders before sending; the mapping stays local.
+    free_text: No factory free-text field is sent.
+    user_question: Filtered locally; blocked when it contains contact, payroll or price data; confirmed by the user
+      when the filter changed it or is unsure.
+    offline: The request fails with PROVIDER_UNREACHABLE; nothing is queued for later.
+    budget: 'No ceiling set or ceiling reached: refused.'
+    open: Nothing is sent until N11-6 and N11-9 are decided.
+  ai_tool_catalogue:
+  - tool_key: order_lookup
+    domain: ORDERS
+    effect: READ
+    source_operation: getCustomerOrder
+    required_permission: commercial.order.read
+    depends_on: PHASE_02
+  - tool_key: serial_lookup
+    domain: ORDERS
+    effect: READ
+    source_operation: getSerial
+    required_permission: identity.serial.read
+    depends_on: PHASE_02
+  - tool_key: serial_tracking
+    domain: ORDERS
+    effect: READ
+    source_operation: getSerialTracking
+    required_permission: identity.serial.read
+    depends_on: PHASE_02
+  - tool_key: commitment_status
+    domain: PLANNING
+    effect: READ
+    source_operation: listCommitments
+    required_permission: planning.schedule.read
+    depends_on: PHASE_05
+  - tool_key: planning_overview
+    domain: PLANNING
+    effect: READ
+    source_operation: getPlanningControlTower
+    required_permission: planning.schedule.read
+    depends_on: PHASE_05
+  - tool_key: capacity_available
+    domain: PLANNING
+    effect: READ
+    source_operation: getAvailableCapacity
+    required_permission: planning.capacity.read
+    depends_on: PHASE_05
+  - tool_key: machine_downtime
+    domain: PLANNING
+    effect: READ
+    source_operation: listDowntimes
+    required_permission: maintenance.machine.read
+    depends_on: PHASE_05
+  - tool_key: stock_availability
+    domain: WAREHOUSE
+    effect: READ
+    source_operation: getWarehouseAvailability
+    required_permission: warehouse.stock.read
+    depends_on: PHASE_06
+  - tool_key: material_gap_status
+    domain: WAREHOUSE
+    effect: READ
+    source_operation: listGapCases
+    required_permission: warehouse.gap.read
+    depends_on: PHASE_06
+  - tool_key: production_status
+    domain: PRODUCTION
+    effect: READ
+    source_operation: null
+    required_permission: null
+    depends_on: PHASE_07
+  refusal_reasons:
+    RULE_EXPRESSION_INVALID: VALIDATION_FAILED
+    RULE_EXPRESSION_CYCLE: VALIDATION_FAILED
+    RULE_UOM_MISMATCH: VALIDATION_FAILED
+    RULE_EFFECTIVE_IN_PAST: VALIDATION_FAILED
+    RULE_GOLDEN_FAILED: STATE_TRANSITION_NOT_ALLOWED
+    RULE_OWNED_BY_MODULE: STATE_TRANSITION_NOT_ALLOWED
+    RULE_DECISION_NOT_APPROVED: RULE_NOT_APPROVED
+    LAYOUT_FIELD_NOT_PUBLISHED: VALIDATION_FAILED
+    LAYOUT_ACCESS_WIDENED: VALIDATION_FAILED
+    JOB_NOT_RETRYABLE: STATE_TRANSITION_NOT_ALLOWED
+    JOB_OWNED_BY_MODULE: STATE_TRANSITION_NOT_ALLOWED
+    JOB_FORCE_CANCEL_PROTECTED: JOB_PROTECTED
+    AI_GATEWAY_OFF: RULE_NOT_APPROVED
+    AI_GATEWAY_SUSPENDED: STATE_TRANSITION_NOT_ALLOWED
+    AI_QUOTA_EXCEEDED: RATE_LIMITED
+    AI_DATA_NOT_APPROVED: RULE_NOT_APPROVED
+    AI_BUDGET_NOT_SET: STATE_TRANSITION_NOT_ALLOWED
+    AI_BUDGET_REACHED: STATE_TRANSITION_NOT_ALLOWED
+  out_of_scope_phase_11:
+  - any AI write to orders, engineering, stock, production, quality, HR or configuration
+  - force stop of a job before DEC-024
+  - per-job CPU / RAM / lock figures of page 36 (no measurement exists)
+  - master data editing on page 47 (owned by each module)
+  - free analytics query (C-12, PHASE_10)
+  - price, cost and payroll tools

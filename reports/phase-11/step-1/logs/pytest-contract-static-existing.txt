@@ -1,0 +1,5 @@
+$ bash -c pytest -q -m "not django_db and not perf" $(ls platform_core/tests/test_api_*contract*.py | grep -v phase11)
+........................................................................ [ 83%]
+..............                                                           [100%]
+86 passed, 1111 deselected in 19.63s
+exit=0

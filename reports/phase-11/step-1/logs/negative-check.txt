@@ -1,0 +1,19 @@
+$ python /tmp/p11gen/neg.py
+caught force cancel gets a 200 -> test_force_cancel_has_no_success_response_before_dec_024
+caught AI writes the stock ledger -> test_ai_operations_never_write_business_data
+caught AI tool on a POST operation -> test_ai_tools_are_existing_read_operations_with_their_own_permission
+caught answer schema gets salary -> test_ai_has_no_confidential_domain_field_or_free_query
+caught no Idempotency-Key on publish -> test_mutations_require_idempotency_and_if_match
+caught operation without security -> test_every_operation_needs_session_and_a_permission
+caught operationId clash -> test_no_clash_with_the_main_contract_except_declared_extensions
+caught N11-9 removed from askAiQuestion (DEC-023 APPROVED) -> ('test_no_ai_call_can_succeed_while_its_blockers_are_open', 'APPROVED')
+caught all blockers removed from enableAiGateway (DEC-023 APPROVED) -> ('test_no_ai_call_can_succeed_while_its_blockers_are_open', 'APPROVED')
+caught all blockers removed from confirmAiQuestion (DEC-023 not recorded) -> ('test_no_ai_call_can_succeed_while_its_blockers_are_open', 'not_recorded')
+caught downtime added to the outbound tools -> test_outbound_allow_list_is_exactly_the_approved_one
+caught GAP moved out of the not-approved list -> test_outbound_allow_list_is_exactly_the_approved_one
+caught new outbound category -> test_outbound_allow_list_is_exactly_the_approved_one
+caught customer_id sent as it is -> test_no_unapproved_category_or_customer_name_is_sendable
+caught representative name sent -> test_no_unapproved_category_or_customer_name_is_sendable
+caught person id of a bottleneck sent -> test_no_unapproved_category_or_customer_name_is_sendable
+caught outgoing text hidden from the user -> test_only_filtered_data_may_leave_the_company
+exit=0
