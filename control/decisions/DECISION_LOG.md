@@ -481,3 +481,5 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 ## 2026-12-22 05:43 UTC — PHASE_05 P0 decisions APPROVED; Gate recorded
 - Employer card: DEC-012 (b), DEC-013 (a), DEC-084 (a), DEC-085 (a), DEC-086 (a), DEC-089 (a) confirmed as applied → APPROVED.
 - PHASE_05 Gate ACCEPTED (status.py gate). PR 5 merged on the employer's ask. Other PROVISIONAL items of GATE_PACKET_FA.md §4 stay PROVISIONAL.
+
+## 2026-12-22 06:40 UTC — DEC-094 (N6-1) asked (card); DEC-068 default at 08:40 UTC = option (a)
