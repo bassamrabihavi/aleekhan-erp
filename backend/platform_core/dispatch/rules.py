@@ -27,6 +27,7 @@ class Refusal(StrEnum):
     ORDER_ON_HOLD = "ORDER_ON_HOLD"
     SERIAL_NOT_SHIPPABLE = "SERIAL_NOT_SHIPPABLE"
     LOCATION_IN_QUARANTINE = "LOCATION_IN_QUARANTINE"
+    RETURN_EXCEEDS_DELIVERED = "RETURN_EXCEEDS_DELIVERED"
     RETURN_NOT_REINSPECTED = "RETURN_NOT_REINSPECTED"
     SALES_DOCUMENT_NOT_VALID = "SALES_DOCUMENT_NOT_VALID"
 
@@ -58,8 +59,6 @@ SHIPMENT_MACHINE: Final = StateMachine(
     rule_gates={
         (_S.DOCUMENT_MATCHED, _S.PICKED): "DEC-019",
         (_S.PICKED, _S.DISPATCHED): "DEC-019",
-        (_S.DISPATCHED, _S.CUSTOMER_RECEIVED): "DEC-020",
-        (_S.DISPATCHED, _S.RETURN_PENDING): "DEC-020",
     },
 )
 
@@ -117,22 +116,39 @@ class SerialQuantities:
 
 
 def serial_quantities(
-    ordered: int, lines: Iterable[LineFlow], *, earlier_delivered: int = 0
+    ordered: int, lines: Iterable[LineFlow], *, earlier_delivered: int = 0, earlier_returned: int = 0
 ) -> SerialQuantities:
-    """Quantities of one serial from its DISPATCHED lines (reversed and cancelled ones are not passed)."""
+    """Quantities of one serial from its DISPATCHED lines (reversed and cancelled ones are not passed).
+
+    ``earlier_*`` are the approved deliveries from before the system and what came back of them (N9-7).
+    """
     _whole("ordered", ordered, minimum=1)
     _whole("earlier_delivered", earlier_delivered)
+    _whole("earlier_returned", earlier_returned)
+    if earlier_returned > earlier_delivered:
+        raise ValueError("earlier_returned exceeds earlier_delivered")
     flows = list(lines)
     received = sum(f.received for f in flows) + earlier_delivered
     result = SerialQuantities(
         ordered=ordered,
         in_transit=sum(f.in_transit for f in flows),
-        delivered=received - sum(f.returned for f in flows),
+        delivered=received - sum(f.returned for f in flows) - earlier_returned,
         ever_shipped=bool(flows) or earlier_delivered > 0,
     )
     if result.outstanding < 0:
         raise ValueError("net shipped exceeds the ordered quantity (INV-09-05)")
     return result
+
+
+def return_refusals(received: int, *, already_returned: int, qty: int) -> tuple[Refusal, ...]:
+    """A return after acceptance is judged on its own line; other lines and the shipment state do not matter.
+
+    ``already_returned`` counts every return of the line that is not cancelled, arrived or not.
+    """
+    _whole("received", received)
+    _whole("already_returned", already_returned)
+    _whole("qty", qty, minimum=1)
+    return (Refusal.RETURN_EXCEEDS_DELIVERED,) if already_returned + qty > received else ()
 
 
 def earlier_delivery_refusals(q: SerialQuantities, qty: int) -> tuple[Refusal, ...]:

@@ -1,3 +1,50 @@
+VERDICT: PASS (round 3, advisory)
+PHASE/STEP: PHASE_09 / 09.1 — Discovery & Contract (work-ahead, phase not formally started)    COMMIT: 2859dd9 (diff against 00c068f)
+REVIEWER: aleekhan-reviewer (independent, read-only on code), 2026-12-22, cloud, no ALEEKHAN_PRIVATE_DIR, no PostgreSQL. No P0 or P1 open. REV9-20 … REV9-24 (P2) must be closed before 09.2 / 09.3 build on these texts. Rounds 2 and 1 are kept below.
+
+CHECKS (round 3):
+- R01 ✔ `git diff --stat 00c068f 2859dd9`: 13 files, all PHASE_09 or this report folder; status file, lock, handoff and shared registers untouched.
+- R02 ✔ Answers N9-1 (b), N9-2 (a), DEC-020 (b) are marked as answers, N9-7 as PROVISIONAL, and the thread's own reading of DEC-020 is labelled as such. Only DEC-107 (N9-2) is evidenced in a decision log (7c98ab2, branch gezt1z); the others: REV9-24.
+- R03 ✔ Design only, no migration. Gaps: REV9-22, REV9-25.
+- R04 ✔ Release limit now includes goods put back from returns; receipt reversal, blocked-goods issue and permit use are planned as one transaction each (INV-09-02, -11, -12, -13).
+- R05 ✔ Rules match DEC-020 (b): reviewer probes gave 3 of 10 → PARTIALLY_DELIVERED, 3 + 7 left → CLOSED, return / refusal / loss → open again. Removing the receipt-document input matches DEC-107; the sales document still blocks. DEC-019 still gates pick and dispatch in rules.py and contract.
+- R06 ✔ 53 operations, 46 paths, 66 schemas, 6 MFA permissions confirmed; merged contract validates; no `closeSerial` / `reopenSerial` left. Wrong role text: REV9-20.
+- R07 n/a No UI.
+- R08 ✔ `tools/secret_scan.py` findings=0 (reviewer run); no personal, money or contact data seen in the diff.
+- R09 ✔ No direct write to other modules. PHASE_08's text (67339e5) confirms most of the agreement. PHASE_07's committed text (1e48a7d) does not yet: REV9-25.
+- R10 n/a. R11 n/a.
+- R12 ✔ Reviewer re-run: 44 passed (9 + 35), ruff clean, 496 files formatted, mypy clean on 4 files; same as the logs. Full suite, database and UI not run, as declared.
+- R13 ✔ REPORT §9 / §10 match the diff. Rest: REV9-24, REV9-25.
+- R14 n/a Left to the employer at Gate time.
+
+ROUND 2 ISSUES: REV9-15 closed (INV-09-02, `ReturnCloseRequest`, §4). REV9-16 closed by DEC-107 for the document side; opening stock has another blocker, REV9-22. REV9-17 closed for the remainder in transit; side effect REV9-21. REV9-18 and REV9-19 closed.
+
+ISSUES:
+- REV9-20 [P2] docs/api/planned/phase-09.yaml:1228 (`enterSalesDocument`), :1333, :2107 (`authorizeReturn`), :2322, :2460 (`proposeEarlierDelivery`) — all 53 operations say "N9-1, answered: material warehouse roles", also those that PHASE_09_DECISION_INPUTS.md:27-37 and DISCOVERY §7.1 leave with Commercial. Seeding the matrix from the contract would let the warehouse enter the sales document and authorise returns, against 21_28 QA 27. — repro: list the description of every `x-aleekhan-permission`. — expected fix: name the role per permission (Commercial, `warehouse_officer`, `warehouse_manager`); both roles where the machine says so (`createShipment`, `confirmCustomerReceipt`). — regression test required: Commercial-only permissions are not described as warehouse permissions.
+- REV9-21 [P2] PHASE_09_DISCOVERY.md:226-234; phase-09.yaml:1965-1970; rules.py:54 — returns do not work with the optional customer receipt. (1) §7.1 says a return from a DISPATCHED shipment starts with `confirmCustomerReceipt` "for that line", but the state leaves DISPATCHED only when every piece of every line is accounted for, and `authorizeReturn` starts only from CUSTOMER_RECEIVED. In a shipment of two lines, a return on line 1 needs a receipt for line 2 that nobody has reported; so the employer's "a later return re-opens it" is not reachable without a false record. (2) The contract opens a REFUSED return as soon as a refused quantity is given; §7.1 opens it only at DISPATCHED → RETURN_PENDING. With 7 received, 2 refused and 1 unknown, the serial is open again but the 2 pieces have no return to arrive under. — expected fix: allow a return per line once that line's received quantity covers it, whatever the shipment state; open the REFUSED return when the refusal is recorded; align the three texts. — regression test required: both cases.
+- REV9-22 [P2] PHASE_09_DECISION_INPUTS.md:91-101; PHASE_09_DISCOVERY.md:75; phase-09.yaml:3017 (`FgCountLineRequest`) — the N9-7 (a) default cannot be carried out for opening stock. A count line and the ledger need a QC release, but PHASE_08_DISCOVERY.md:248-249 (branch 30sdj2, 67339e5, 17:38 UTC) says its release needs a work batch and an inspection, which such goods do not have, and that no operation creates one, "to be settled when N9-7 is answered". The default was applied at 19:36 UTC without recording this. It fails closed. — expected fix: add the conflict to §3 / §4, agree with PHASE_08 / 07 on a release without a batch, and mention it to the employer. — regression test required (09.3): opening stock from inspection to dispatch.
+- REV9-23 [P2] phase-09.yaml:2460, :2519; PHASE_09_DISCOVERY.md:119 (§5 `dispatch_earlier_delivery`), §6.3 — an approved earlier delivery can now close a serial by itself, but it cannot be corrected (no reversal, no state after APPROVED), and goods from it cannot come back, because a return needs a shipment line. A typing error of 10 for 1 closes the serial for good. §6.3 has no row for it, and `approveEarlierDelivery` does not state the limit "at most outstanding" (SHIP_EXCEEDS_ORDER). — expected fix: a two-person correction with a mirror record; say how such goods are returned; add the row and the limit. — regression test required: correction re-opens the serial.
+- REV9-24 [P2] PHASE_09_DECISION_INPUTS.md:11, :28, :92; REPORT.md §6 — DEC-020 (b), N9-1 (b) and the PROVISIONAL N9-7 are in no decision log on any fetched branch, while DEC-068 asks for the log entry when a default is applied, and REPORT §6 lists them as answered without saying so. This review could not verify those card answers from a committed record. — expected fix: the coordinator logs them with ids and times; the report says "not yet logged". The gates in the contract rightly stay until then. — regression test: none.
+- REV9-25 [P3] small gaps and stale text —
+  (a) PHASE_09_DISCOVERY.md:150: INV-09-07 omits changes of the ordered quantity and approved earlier deliveries as triggers, although the contract has both causes (phase-09.yaml:4062), and §4 (l.100) does not ask PHASE_02 to call the recomputation. The `cause` list has no value for closing a serial when its return is closed (replacement already sent: reviewer probe gives PARTIALLY_DELIVERED with one open return, CLOSED without it).
+  (b) An open return keeps a serial open even when the full quantity has left again. That is a reading too, but DECISION_INPUTS "My reading" does not list it.
+  (c) l.34, l.77: FG-01 and the Gate say "closed only after full delivery"; now "left" counts as delivered. C9-15 records the conflict with DOMAIN only. `dispatch.serial.delivered` is sent while goods are still under way; say so for its readers.
+  (d) `EligibilityResult` (:2867) and `FgStockRow` (:3510) carry only refusal reasons, so the warning "Rahkaran receipt missing" of DEC-107 is not visible at dispatch, nor anywhere for opening stock and returns.
+  (e) l.114: `fg_receipt` has no reversal columns, and the fate of a discrepancy opened by a reversed receipt is not stated.
+  (f) l.85 calls the rework of customer returns an open item of PHASE_07; its text 1e48a7d has solved it. INV-09-13 (l.163) names service calls as agreed, while that text still consumes `fg.receipt.*` events and has none of these names. Note that it is agreed in messages only.
+  (g) DECISION_INPUTS l.46-47 still says DEC-107 needs an id and that "who enters" is open, against l.31; its priority is P0 here and P1 in the addendum. The Persian draft l.57 still names «مدیر انبار محصول», a role that no longer exists.
+
+EMPLOYER ATTENTION:
+- شروع رسمی فاز ۹ هنوز ثبت نشده است؛ این کار فقط آماده‌سازی است.
+- برای اطلاع (DEC-020): با جواب شما، سریال با خروج کل تعداد بسته می‌شود، حتی اگر کالا هنوز در راه باشد. مرجوعی باز، سریال را تا تعیین تکلیف باز نگه می‌دارد؛ اگر این برداشت درست نیست بگویید.
+- تأیید لازم (N9-7): موجودی و ارسال‌های قبل از سیستم فعلاً با پیش‌فرض موقت «الف» است. برای تأیید QC موجودی اول دوره هنوز راهی در سیستم طراحی نشده است.
+- تصمیم لازم (N9-12): کالای گم‌شده در راه هنوز به مشتری بدهکار است؟
+- تا ثبت نهایی جدول گرید (DEC-019) هیچ ارسالی ممکن نیست.
+
+---
+
+# Round 2 (commit 00c068f) — kept as written
+
 VERDICT: PASS (round 2, advisory)
 PHASE/STEP: PHASE_09 / 09.1 — Discovery & Contract (work-ahead, phase not formally started)    COMMIT: 00c068f (rework 1e4b2bb + 00c068f, diff against 1805452; report cb285aa)
 REVIEWER: aleekhan-reviewer (independent, read-only on code), 2026-12-22, cloud, no ALEEKHAN_PRIVATE_DIR. No P0 or P1 open. The P2 issues below must be closed before 09.2 / 09.3 build on these texts. Round 1 is kept below.

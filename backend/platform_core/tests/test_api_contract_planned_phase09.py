@@ -32,7 +32,6 @@ MFA = {
 BLOCKED = {
     "pickShipment": {"DEC-019"},
     "dispatchShipment": {"DEC-019"},
-    "confirmCustomerReceipt": {"DEC-020"},
 }
 FORBIDDEN = re.compile(r"(^|_)(cost|price|tax|vat|invoice|amount|discount|phone|address)(_|$)")
 
@@ -91,6 +90,28 @@ def test_permissions_concurrency_and_idempotency() -> None:
             assert "IfMatch" in refs(op) and "412" in codes, oid
     assert all(len(f) == 1 for f in flags.values())
     assert {p for p, f in flags.items() if True in f} == MFA
+
+
+def test_planned_roles_keep_commercial_and_warehouse_apart() -> None:
+    """N9-1 (b) and REV9-20: no new role, and the sales document and returns stay with Commercial."""
+    commercial = {"commercial_officer", "commercial_manager"}
+    roles = {op["x-aleekhan-permission"]: set(op["x-aleekhan-planned-roles"]) for _p, _m, op in ops()}
+    for permission in (
+        "dispatch.document.enter",
+        "dispatch.return.authorize",
+        "dispatch.earlier_delivery.propose",
+    ):
+        assert roles[permission] == commercial, permission
+    for permission in MFA:
+        assert roles[permission] == {"warehouse_manager"}, permission
+    assert not roles["dispatch.shipment.match_document"] & commercial
+    assert set().union(*roles.values()) == commercial | {
+        "warehouse_officer",
+        "warehouse_manager",
+        "qa_inspector",
+    }
+    for op in by_id().values():
+        assert ", ".join(op["x-aleekhan-planned-roles"]) in op["description"], op["operationId"]
 
 
 def test_open_decisions_block() -> None:

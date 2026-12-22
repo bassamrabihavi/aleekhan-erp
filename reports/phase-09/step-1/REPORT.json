@@ -6,12 +6,12 @@
   "test_evidence": [
     {"command": "ruff check . && ruff format --check .", "outcome": "PASS", "log_path": "reports/phase-09/step-1/logs/ruff.txt"},
     {"command": "mypy (4 new files)", "outcome": "PASS", "log_path": "reports/phase-09/step-1/logs/mypy.txt"},
-    {"command": "pytest test_api_contract_planned_phase09.py (9 passed)", "outcome": "PASS", "log_path": "reports/phase-09/step-1/logs/pytest-contract-planned-phase09.txt"},
-    {"command": "pytest test_phase09_rules_pure.py (35 passed)", "outcome": "PASS", "log_path": "reports/phase-09/step-1/logs/pytest-rules-pure.txt"},
+    {"command": "pytest test_api_contract_planned_phase09.py (10 passed)", "outcome": "PASS", "log_path": "reports/phase-09/step-1/logs/pytest-contract-planned-phase09.txt"},
+    {"command": "pytest test_phase09_rules_pure.py (37 passed)", "outcome": "PASS", "log_path": "reports/phase-09/step-1/logs/pytest-rules-pure.txt"},
     {"command": "full backend suite, database and UI tests", "outcome": "SKIPPED"}
   ],
   "security_evidence": ["secret_scan findings=0", "deny by default, 6 MFA permissions, no money or contact fields"],
-  "decisions": ["N9-2 = DEC-107 answered (a)", "N9-1 answered (b)", "DEC-020 answered (b)", "N9-7 PROVISIONAL (a), DEC-068 default", "other N9-x open, rec (a) each, N9-12 not defaultable, temporary ids"],
+  "decisions": ["N9-2 = DEC-107 answered (a)", "N9-1 = DEC-108 answered (b)", "DEC-020 answered (b)", "N9-7 = DEC-109 PROVISIONAL (a), DEC-068 default", "other N9-x open, rec (a) each, N9-12 not defaultable, temporary ids"],
   "risks": ["R9-1..R9-9 in PHASE_09_DISCOVERY s.10", "Interface accepted by PHASE_07 / 08 in words; their tables are not committed"],
   "rollback": "Revert the commit; no data, no migration.",
   "review_request": "PASS"

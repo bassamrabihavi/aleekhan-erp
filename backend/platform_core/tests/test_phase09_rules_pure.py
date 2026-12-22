@@ -23,6 +23,7 @@ from platform_core.dispatch.rules import (
     dispatch_refusals,
     earlier_delivery_refusals,
     quantity_refusals,
+    return_refusals,
     serial_quantities,
 )
 from platform_core.engine.errors import RuleNotApproved, StateTransitionNotAllowed
@@ -85,6 +86,26 @@ def test_earlier_delivery_is_limited_to_what_is_outstanding() -> None:
     assert earlier_delivery_refusals(q, 5) == (Refusal.SHIP_EXCEEDS_ORDER,)
     with pytest.raises(ValueError, match="at least 1"):
         earlier_delivery_refusals(q, 0)
+
+
+def test_correcting_or_returning_an_earlier_delivery_reopens_the_serial() -> None:
+    """REV9-23: 10 typed for 1, then goods from before the system coming back."""
+    assert delivery_status(serial_quantities(10, [], earlier_delivered=10)) == "CLOSED"
+    q = serial_quantities(10, [], earlier_delivered=1)
+    assert (q.outstanding, delivery_status(q)) == (9, "PARTIALLY_DELIVERED")
+    q = serial_quantities(10, [], earlier_delivered=10, earlier_returned=4)
+    assert (q.outstanding, delivery_status(q)) == (4, "PARTIALLY_DELIVERED")
+    with pytest.raises(ValueError, match="earlier_returned exceeds"):
+        serial_quantities(10, [], earlier_delivered=1, earlier_returned=2)
+
+
+def test_a_return_needs_the_receipt_of_its_own_line_only() -> None:
+    """REV9-21: nobody reported the other line; then seven received, two refused, one unknown."""
+    assert return_refusals(5, already_returned=0, qty=2) == ()
+    assert return_refusals(5, already_returned=4, qty=2) == (Refusal.RETURN_EXCEEDS_DELIVERED,)
+    assert return_refusals(0, already_returned=0, qty=1) == (Refusal.RETURN_EXCEEDS_DELIVERED,)
+    q = serial_quantities(10, [LineFlow(10, received=7, refused=2)])
+    assert (q.in_transit, q.outstanding, delivery_status(q)) == (1, 2, "PARTIALLY_DELIVERED")
 
 
 def test_impossible_quantities_are_refused() -> None:
@@ -261,14 +282,14 @@ def test_shipment_machine() -> None:
 
 
 def test_open_decisions_gate_the_machine() -> None:
-    """DEC-019 (grade) for pick and dispatch, DEC-020 for the customer's receipt."""
+    """DEC-019 (grade) for pick and dispatch; DEC-020 is approved, so the receipt is open."""
     s = ShipmentState
     for src, dst, decision in [
         (s.DOCUMENT_MATCHED, s.PICKED, "DEC-019"),
         (s.PICKED, s.DISPATCHED, "DEC-019"),
-        (s.DISPATCHED, s.CUSTOMER_RECEIVED, "DEC-020"),
-        (s.DISPATCHED, s.RETURN_PENDING, "DEC-020"),
     ]:
         assert SHIPMENT_MACHINE.rule_gates[(src, dst)] == decision
         with pytest.raises(RuleNotApproved):
             SHIPMENT_MACHINE.assert_transition(src, dst)
+    SHIPMENT_MACHINE.assert_transition(s.DISPATCHED, s.CUSTOMER_RECEIVED)
+    SHIPMENT_MACHINE.assert_transition(s.DISPATCHED, s.RETURN_PENDING)

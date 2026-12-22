@@ -9,9 +9,10 @@ answers.
 
 ## DEC-020 (P0) — when is a serial closed, and what proves the customer received the goods?
 **ANSWERED by the employer (card, 2026-12-22 17:33 UTC): option (b), not the recommended (a): the serial closes by itself
-when the full quantity has left the factory; a later return re-opens it.** To be entered in the decision log.
+when the full quantity has left the factory; a later return re-opens it.** In the decision log as APPROVED (b07e5bb).
 My reading, not said by the employer: closing does not wait for store discrepancies; goods reported refused or lost
-re-open the serial like a return; the customer's receipt can still be recorded but is optional.
+re-open the serial like a return; the customer's receipt can still be recorded but is optional; a return that is still open keeps the serial open even when
+the full quantity has left again.
 Facts: STATE_EVENT has CUSTOMER_RECEIVED before RECONCILED; DOMAIN "complete serial only with reconciled delivered
 qty"; page 27 separates closing production from closing the delivery commitment; Gate: open until fully delivered.
 - (a) **Delivered = the customer's receipt is recorded for the full quantity (date and quantity; a signed paper or photo
@@ -22,14 +23,14 @@ qty"; page 27 separates closing production from closing the delivery commitment;
 - (c) As (a), but a signed paper is compulsory for each delivery. Strongest proof; serials stay open when paper is late.
 Not defaultable: a time after which a delivery without an answer counts as received (needs the employer's number; until
 then no such rule exists).
-Blocks: `confirmCustomerReceipt`, until the answer is in the decision log. `closeSerial` and `reopenSerial` are dropped.
+Blocks nothing any more. `closeSerial` and `reopenSerial` are dropped.
 
-## N9-1 (P0) — who does what
+## N9-1 = DEC-108 (P0) — who does what
 **ANSWERED by the employer (card, 2026-12-22 17:31 UTC): option (b), not the recommended (a). No new roles: the material
 warehouse roles of DEC-094 also run finished goods and dispatch.** Mapping: `warehouse_officer` does what (a) gives
 `fg_officer`; `warehouse_manager` does what (a) gives `fg_manager`. Unchanged, because it does not come from this
 question: Commercial issues the sales document (21_28 QA 27), QC alone grades and holds, nobody approves his own entry
-(DEC-032). To be entered in the decision log with a DEC id.
+(DEC-032). In the decision log as DEC-108 (b07e5bb).
 Effect to watch: one person can now receive material and ship product. What still separates duties is the second person
 at the sales document, counts, discrepancies and reversals.
 - (a) **New roles `fg_officer` (receive, count, move, pick, dispatch) and `fg_manager` (resolve discrepancies, approve
@@ -43,8 +44,8 @@ Blocks every PHASE_09 operation (deny by default).
 ## N9-2 = DEC-107 (P0) — which Rahkaran documents are needed, and how they are checked
 **ANSWERED by the employer (card, 2026-12-22 17:30 UTC): receipt side (a), only the sales issue is required before
 dispatch; a missing Rahkaran receipt is listed as a warning. This also covers opening stock and re-inspected returns.
-Still open: who enters and checks the sales issue (asked with N9-1), the two short questions below. To be entered in the
-decision log with a DEC id.**
+Commercial enters the sales issue, the warehouse checks it (N9-1). Still open: the two short questions below. In the
+decision log as DEC-107.**
 Facts: no dispatch without ERP documentation (PHASE_09); Rahkaran is read only; no sales export profile exists yet.
 - (a) **Dispatch: a sales issue (حواله) number and quantity per serial is required; Commercial types it, the warehouse
   compares it with the goods and confirms. One document may cover several partial shipments, never more than its
@@ -88,8 +89,8 @@ Blocks: `authorizeReturn`, `receiveReturn`, `closeReturn`.
 The same rule for a wrong receipt count: the manager reverses it while the goods are still in the store.
 Blocks: `reverseDispatch`, `reverseFgReceipt`.
 
-## N9-7 (P0) — stock and deliveries from before the system
-**PROVISIONAL, option (a), DEC-068 default.** Card asked 2026-12-22 17:35 UTC, unanswered for two hours, applied 19:36 UTC.
+## N9-7 = DEC-109 (P0) — stock and deliveries from before the system
+**PROVISIONAL, option (a), DEC-068 default, logged as DEC-109.** Card asked 2026-12-22 17:35 UTC, unanswered for two hours, applied 19:36 UTC.
 The card stays open and a later employer answer wins. Reversible: nothing is wired and no data exists. A P0 decision that is
 only provisional still needs the employer's explicit approval before the Gate.
 - (a) **A counted opening list: finished goods per serial, approved by the manager, shippable only after QC has recorded
@@ -97,6 +98,8 @@ only provisional still needs the employer's explicit approval before the Gate.
   person.** Recommended.
 - (b) Start with new production only; older goods are shipped outside the system.
 Not defaultable: the real quantities.
+Known gap (C9-16): PHASE_08 cannot yet release goods that have no work batch, so opening stock can be counted but not
+shipped until the two phases agree on such a release.
 Opening stock is a count of kind OPENING, approved by someone who did not count.
 Blocks: approval of an OPENING count, `proposeEarlierDelivery`, `approveEarlierDelivery`.
 
