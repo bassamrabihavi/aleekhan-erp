@@ -498,3 +498,4 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 - Status note: DEC-095..DEC-106 not yet asked (recommended option built behind closed gates). DEC-016 sub-questions to ask with DEC-016: same-date export accepted+flagged (built, 0055) or refused; allowed age = labelled 24 h technical default (seed 0006) until the employer gives a value.
 - 13:16 UTC: DEC-095 asked (card); DEC-068 default at 15:16 UTC = option (a)
 - 13:33 UTC: DEC-095 APPROVED option (c) by employer card (NOT the recommended (a)): Rahkaran totals as unlotted opening now, physical counts in waves. Engine/contract to be changed in 06.4 (SNAPSHOT_UNLOTTED path).
+- 14:40 UTC: employer supplied calendar data (DEC-013 (a), entered as calendar data in the system, not code): two shifts, 06:00–18:00 and 18:00–06:00. Still asked: breaks, working days/days off, crew rotation, «۱۰/۱۲ نفر», holidays, overtime, approver.
