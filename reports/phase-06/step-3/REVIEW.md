@@ -1,49 +1,58 @@
-VERDICT: REWORK
-PHASE/STEP: PHASE_06 / 06.3 (Domain Engine) COMMIT: b309221 (3c57b66 only fills report sha + status)
-REVIEW ROUND: R1. REVIEWER: aleekhan-reviewer (independent, read-only), machine cloud-vm, no ALEEKHAN_PRIVATE_DIR, 2026-12-22
+VERDICT: PASS
+PHASE/STEP: PHASE_06 / 06.3 (Domain Engine) COMMIT: 3afb13d (rework cycle 1; 4095e67 only fills report sha + status)
+REVIEW ROUND: R2. REVIEWER: aleekhan-reviewer (independent, read-only), machine cloud-vm, no ALEEKHAN_PRIVATE_DIR, 2026-12-22
+
+## R1 summary (on b309221, VERDICT REWORK)
+- REV-0631 [P1] grade recording, raw-cell display, GAP close ran ungated; opening/reserve gated only by DEC-015/017.
+- REV-0632 [P2] receipt (and move/return) replay fingerprint incomplete (same key + other lot_no replayed).
+- REV-0633 [P2] DEC-095..106 mislabelled "DEC-068 default" although never asked.
+- REV-0634 [P2] same-date snapshot refused and freshness UNKNOWN, both deviating from DEC-016 (c) wording.
+- REV-0635 [P3] negative offset/limit on raw cells reached a queryset slice.
+
+## R2 resolution of R1 issues (verified in the diff and by tests)
+| Issue | Status | Evidence |
+|---|---|---|
+| REV-0631 | fixed | `warehouse/gates.py` OPERATION_GATES: `postOpeningBalance` (DEC-015, DEC-095), `reserveSeparation` (+DEC-097, DEC-096), new `setLotGrade` DEC-096, `closeGapCase`/`cancelGapCase` DEC-098, `listRawCells` DEC-101; calls right after `authorize` in `holds.py:208`, `gaps.py:210,236`, `phase06_import.py:604`. All 16 gated operations have exactly one `require_operation` call in non-test code (grep). Tests `test_r1_every_packet_blocked_operation_is_refused_by_its_own_decision_writing_nothing` (incl. my R1 probe: grade not written), `test_r1_opening_only_dec015_does_not_open_the_unasked_dec095_096_097_rules`, `test_r1_packet_and_contract_pending_p0_decisions_are_all_gated` passed |
+| REV-0632 | fixed | `postings.py` `guard_replay` now compares a full canonical request per scope (`receipt_doc`/`receipt_line_doc` incl. lot_no, lot_kind, expiry, owner, nominal/usable, tag, supply order line, received_at UTC, external_ref, note; `move_doc` by lot; `return_doc`; `reversal_doc`; `opening_doc`; `issue_doc`) rebuilt from stored rows (`stored_doc`). Tests `test_r1_receipt_replay_with_any_other_field_is_a_payload_mismatch` (11 field changes + extra line -> 422, nothing written, same instant in another TZ replays) and `test_r1_move_return_reversal_issue_replays_compare_every_field` passed |
+| REV-0633 | fixed | `gates.py` docstring + `PROVISIONAL_LABEL` "recommended option implemented behind its closed gate; not yet asked", `DECISION_STATE`; REPORT §6 relabelled; DECISION_LOG.md l.498 records "DEC-095..DEC-106 not yet asked" |
+| REV-0634 | fixed (option (c) followed literally, as R1 allowed) | migration `0055_phase06_snapshot_same_as_of.py` (function body only, `as_of >` / `>=`, reverse = frozen 0052 body); `snapshots.py` flags `SAME_AS_OF` in audit `after.flags`, `snapshot_flags()`, banner; freshness uses the seeded 24 h `TECHNICAL_DEFAULT` of 0006 with `threshold_basis`/`threshold_configured=false`/`blocked_by_decisions=["DEC-016"]`; accounting still gated by DEC-016. Both sub-questions moved into DEC-016 (REPORT §6 Q3, DECISION_LOG l.498) |
+| REV-0635 | fixed | `phase06_import.py:605-608` offset >= 0, 1 <= limit <= 100, bool/str refused -> 400 VALIDATION_FAILED; test at `test_phase06_engine_services.py:807-816` |
 
 ## Re-run by the reviewer (not taken from the report)
+Env: `PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres ALEEKHAN_ENV=test`, unique `ALEEKHAN_TEST_DB_NAME=test_rev063_r2*`, `--create-db`, venv `.venv`, PG 16.
 | Command | Result |
 |---|---|
-| `ruff check .` + `ruff format --check .` (repo) | All checks passed / 767 files already formatted |
-| `mypy platform_core` (backend) | Success: no issues found in 473 source files |
-| `manage.py makemigrations --check --dry-run` | No changes detected (no migration in the commit: `git show --stat b309221`) |
-| `pytest --create-db` (PG 16, DB `test_rev063_a`) `test_phase06_engine_pure.py` `test_phase06_engine_services.py` `test_phase06_engine_races.py` `test_integration_events.py` `test_redaction_persian.py` `test_log_redaction.py` `test_engine_rules_state.py` | 247 passed in 148 s, exit 0 |
-| Event catalogue golden: old (b309221~1) vs new | 306 -> 358; 0 removed, 0 changed, 52 added (additive as claimed) |
-| Contract `planned_phase06.blocked_by_decisions` vs `gates.OPERATION_GATES` | all 11 contract entries covered; `reverseEntry` (DEC-015) and DEC-106 on the requirement run added (stricter) |
-| Reviewer probe (`/tmp/rev063probe/test_probe_rev063.py`, copied into tests temporarily, removed afterwards; `git status` clean) | (1) receipt replay with SAME key, DIFFERENT `lot_no` -> returns the first receipt `replayed=True` (FAIL of the expected 422); (2) `holds.set_lot_grade` with EVERY rule gate closed -> succeeds (grade written) |
-| Diff grep for passwords / e-mails / private paths / workbook names | only event-type names `password_reset` (existing catalogue) and deny-list wording; no private data |
+| `ruff check .` + `ruff format --check .` (repo) | All checks passed / 769 files already formatted |
+| `mypy platform_core` | Success: no issues found in 474 source files |
+| `manage.py makemigrations --check --dry-run` | No changes detected |
+| pytest engine pure + services + races + integration_events + redaction_persian + log_redaction + engine_rules_state (DB r2c) | 252 passed in 160 s, exit 0 |
+| pytest phase06_migrations (reverse to 0050 and forward to 0055 head) + phase06_matrix + api_contract_planned_phase06 (DB r2d) | 24 passed in 177 s, exit 0 |
+| pytest phase06_schema + phase06_db_races (DB r2e) | 35 passed in 147 s, exit 0 |
+| pytest phase05_migrations (head pin 0055) (DB r2f) | 5 passed in 433 s, exit 0 |
+| phase03/04 migration tests | not re-run by me (29 min); the diff only moves the head pin 0054 -> 0055; implementer log `logs/13_r1_pytest_phase03_05_migrations_head.log` 19 passed. My first combined run was killed by my own 1500 s timeout (not a failure) |
+| Diff grep for passwords / e-mails / private paths / workbook names | none; `git status` clean after the review |
 
 ## CHECKS
-- R01 ✔ diff limited to warehouse/integration/supply engine modules, events/redaction, tests, docs, report (`git show --stat b309221`, 33 files); no API view, no UI, no migration, no `handoff/` or status hand-edit.
-- R02 ✘ engine runs option (a) of OPEN P0 decisions on operations that `control/decisions/DEC-094_PHASE06_PACKET.md` lists as "blocked while open" without any gate (REV-0631); REPORT §6 calls DEC-095..106 "DEC-068 default" although DECISION_LOG.md records only DEC-094 and DEC-015 as asked (REV-0633).
-- R03 ✔ no schema change; relies on 0052 guards (reservation insert locks lot `FOR SHARE` and refuses non-RELEASED, 0052 l.604-610); makemigrations clean.
-- R04 ✔ with one P2: one unit of work per write (audit + catalogued outbox, `w6common.record6`, `postings._post` l.182-229); advisory lock per (scope,key) (`w6common.py:147-150`); race tests passed (`test_phase06_engine_races.py`, 7 tests: double reservation, same receipt key, two moves, two issues, hold vs reservation, two GAP allocations, stale count). Receipt idempotency fingerprint incomplete (REV-0632).
-- R05 ✔ deterministic pure layer (`warehouse/pure.py`) with property tests (hypothesis) for conservation / no negative / no over-reservation / net formula; refusal golden `tests/golden/phase06_refusals.golden.json`; every contract-blocked operation answers 409 RULE_NOT_APPROVED (`test_every_gated_operation_answers_rule_not_approved_and_writes_nothing`, passed). Gap: see REV-0631 for operations not gated.
-- R06 ✔ (engine part) `authorize()` first in every use case (grep: every public function in separations/holds/gaps/snapshots/phase06_import/reconciliation/requirements/postings calls `authorize`), maker!=checker on profile revision, accounting, count approval, opening, QA release, grade, sign-off; idempotency on postings. OpenAPI unchanged (06.4).
+- R01 ✔ diff limited to the five REV fixes (`git show --stat 3afb13d`, 33 files: warehouse/integration engine, one function-only migration, tests, docs, report/logs); no API view, no UI, no `handoff/` edit, status changed via 4095e67 only.
+- R02 ✔ every operation the DEC-094 packet lists as blocked is now gated by its own OPEN decision (`gates.py:49-69`); registry stays empty, so nothing runs un-asked; labels no longer claim a default (REV-0633). DEC-016 (c) is implemented only behind the DEC-016 gate.
+- R03 ✔ 0055 changes only the `phase06_snapshot_guard()` body, reversible (verbatim 0052 reverse SQL), migrations reverse/forward test passed (r2d); makemigrations clean.
+- R04 ✔ idempotency now full-payload per scope under the existing advisory lock (`postings.guard_replay`), mismatches 422 and write nothing (tests assert `counts() == before`); race tests passed (r2c).
+- R05 ✔ refusal golden regenerated (62 reasons + 9 gates, `tests/golden/phase06_refusals.golden.json`); per-decision closed-registry tests.
+- R06 ✔ `authorize()` still first, then the gate, then input validation (`holds.py:207-208`, `gaps.py:209-210`, `phase06_import.py:603-604`).
 - R07 n/a no UI in 06.3.
-- R08 ✔ events S1 only (test asserts no qty/code/name/grade/price); price/tax/discount words added to deny-list (`engine/redaction.py`); import `read_only`, `keep_vba=False`, `keep_links=False`, formulas never evaluated; raw cells behind `integration.raw_cell.read`; withheld v6.0 permissions granted only on the throw-away test DB (`phase06_world.grant_withheld` guarded). No secret / PII in diff or logs.
-- R09 ✔ PHASE_04 material/BOM and PHASE_05 planning read only; writes only to warehouse_*/integration phase06/supply requirement tables; nothing written to Rahkaran.
-- R10 ✔ raw value + formula text + cached value stored side by side, file-hash dedup (`phase06_import.py` l.15, l.527), staging/validation/snapshot in one transaction, freshness field; DEC-016 (c) deviations noted (REV-0634).
-- R11 n/a perf/ops is 06.7 (report §7 notes whole-sheet in memory).
-- R12 ✔ reproducible: 247 tests passed on my run; no mocked evidence; private golden tests correctly reported as not run (no ALEEKHAN_PRIVATE_DIR).
-- R13 ✔ `docs/engine/ERROR_CODES.md`, `docs/integration/EVENT_CATALOGUE.md` (358 rows), `CHANGELOG.md` updated.
+- R08 ✔ raw cells (formula text) now behind permission AND DEC-101 gate; no new event fields with qty/code/name/price (`test_no_phase06_event_payload_carries_a_quantity_code_name_or_price` passed); no PII in diff/logs.
+- R09 ✔ writes only warehouse_*/integration phase06 tables; nothing to Rahkaran.
+- R10 ✔ same-date export flagged not refused, older refused (DB + engine agree, `snapshots.py:214-220`, 0055); freshness basis labelled.
+- R11 n/a perf/ops is 06.7.
+- R12 ✔ reproduced: 316 tests passed on my runs; private golden tests correctly reported as not run.
+- R13 ✔ `docs/engine/ERROR_CODES.md`, `docs/integration/EVENT_CATALOGUE.md`, `CHANGELOG.md` updated; REPORT "Rework cycle 1" section matches the diff.
 - R14 n/a left to the employer at Gate time.
 
-## ISSUES
-- REV-0631 [P1] `backend/platform_core/warehouse/holds.py:198-207`, `backend/platform_core/integration/phase06_import.py:597-599`, `backend/platform_core/warehouse/gaps.py:205-208`, `backend/platform_core/warehouse/gates.py:43-58` — operations that the DEC-094 phase-06 packet explicitly lists as blocked while an OPEN P0 decision is undecided run ungated: recording a lot grade (DEC-096: "blocked: reserving for a graded order; recording a lot grade"), showing raw cells incl. formula text (DEC-101: "blocked: showing raw cells"), closing a GAP (DEC-098: "blocked: closing a GAP"). In addition opening balance (DEC-095) and reserving (DEC-097, and DEC-096 for graded lines) are gated only by DEC-015/DEC-017, so opening the DEC-015 registry line (being asked now, default 12:25 UTC) would silently enable un-asked P0 rules. v6.0 grants `qa.material_grade.set` to QA inspector and `integration.raw_cell.read` to owner / warehouse manager / data-integration officer (0054 l.131, l.146), so 06.4 would expose these directly. Repro: reviewer probe `set_lot_grade(p.qa.caller, lot, grade_text="SYN-G", ...)` with all gates closed -> grade written (passed). Expected fix: add the decisions to the gate table and call them: `setLotGrade` -> DEC-096; `listRawCells`/`raw_cells` -> DEC-101; `closeGapCase` -> DEC-098; `postOpeningBalance` -> + DEC-095; `reserveSeparation` -> + DEC-097, + DEC-096 when the separation carries a required grade (or whenever, as the packet says); keep option (a) code behind them; update REPORT §6 and the Gate packet list. Regression test required: closed-registry test per added operation (409 RULE_NOT_APPROVED naming the decision, nothing written), and opening only DEC-015 does not open these.
-- REV-0632 [P2] `backend/platform_core/warehouse/postings.py:159-163, 415-417` — the receipt replay fingerprint is (kind, material, qty, from, to) only; a second request with the same idempotency key and a different `lot_no` (also expiry, owner, nominal/usable qty, received_at, external_ref) is answered as a replay of the first receipt instead of 422 `IDEMPOTENCY_PAYLOAD_MISMATCH` (the contract the report states in §2). Repro: reviewer probe `test_receipt_same_key_other_lot_no_is_not_replayed` -> `replayed=True`. Also review the same fingerprint for move (uses material, not lot) and return. Expected fix: fingerprint the full normalised request (or a stored request hash) per scope. Regression test required: same key + changed lot_no / lot for receipt, move, return -> 422, nothing written.
-- REV-0633 [P2] `reports/phase-06/step-3/REPORT.md:151`, `backend/platform_core/warehouse/gates.py:63-117` — DEC-095..DEC-106 choices are labelled "PROVISIONAL ... DEC-068 default", but DEC-068 defaults only a decision that was asked with a recommendation and left 2 h unanswered; DECISION_LOG.md (l.485-496) records only DEC-094 (approved) and DEC-015 (asked 10:25 UTC). Expected fix: label them "engineering implementation of the recommended option, behind a gate, decision not yet asked" and record them in DECISION_LOG; ask the employer one at a time. Regression test: n/a (documentation), but `test_provisional_choices_*` should not imply approval.
-- REV-0634 [P2] `backend/platform_core/warehouse/snapshots.py:206, 263-284` — two deviations from the recommended DEC-016 (c) text: a second export with the same `as_of` is refused (`SNAPSHOT_OLDER_THAN_CURRENT`) where (c) says "flagged"; freshness is `UNKNOWN` while the parameter is undefined where (c) says the 24 h technical default stays, labelled as such. Both are disclosed (REPORT §6) and safe (accounting is gated by DEC-016), but with UNKNOWN the Gate (b) stale banner can never show STALE until a parameter is defined. Expected fix: keep as is behind DEC-016 and put both points explicitly into the DEC-016 question for the employer (or follow (c) literally); 06.5 must render UNKNOWN as a visible warning banner. Regression test required when changed.
-- REV-0635 [P3] `backend/platform_core/integration/phase06_import.py:597-604` — negative `offset`/`limit` reach a Django queryset slice (negative indexing error, would become 500). Expected fix: validate `limit >= 1`, `offset >= 0` (here or in 06.4). Regression test: negative values -> 422.
-
-## Implementer questions (REPORT §6/§7)
-1. UOM reason name: use the contract name `UOM_CONVERSION_MISSING` (reviewed 06.1 contract wins over the brief). Agreed, no change.
-2. DEC-017 gating base-unit receipts: following the contract (`postMaterialReceipt`/`reserveSeparation` blocked as a whole) is the stricter, reviewed reading; acceptable now. When DEC-017 is decided, align contract and packet ("only where the unit differs") in one reviewed change.
-3. Same-date snapshot: refusal is the safer behaviour while DEC-016 is open, but it is not option (c); ask the employer inside DEC-016 (REV-0634).
-4. `setLotGrade` ungated: not acceptable; the packet says recording a lot grade is blocked while DEC-096 is open -> gate it (REV-0631).
+## ISSUES (no P0/P1 open)
+- REV-0636 [P3] `backend/platform_core/warehouse/gates.py` `DECISION_STATE["DEC-015"] = "ASKED_PENDING"` and REPORT §6 table "asked ... pending" — DECISION_LOG.md l.497 records DEC-015 PROVISIONAL (DEC-068 default) at 12:31 UTC, before commit 3afb13d (12:34). The gate staying closed is the safe side (log says it opens in 06.4 with contract alignment), but the state text is stale. Expected fix: in 06.4 set DEC-015 to PROVISIONAL when its registry line is opened. Regression test: the 06.4 gate-opening test asserts the state label.
+- REV-0637 [P3] `backend/platform_core/tests/test_phase06_engine_services.py:1214-1260` — the receipt mismatch test changes 11 fields but not `owner_kind` / `owner_customer_id` / `supply_order_id` / `supply_order_line_id`, which `receipt_doc` does compare. Expected fix: add those cases (06.4 or next touch). Regression test: same key + other owner / supply order line -> 422.
 
 ## EMPLOYER ATTENTION
-- گام ۰۶.۳ برای اصلاح برمی‌گردد: ثبت گرید لات، نمایش سلول‌های خام اکسل و بستن GAP بدون تصمیم شما باز مانده‌اند و باید تا تصمیم DEC-096، DEC-101 و DEC-098 قفل شوند.
-- تصمیم‌های DEC-095 تا DEC-106 هنوز از شما پرسیده نشده‌اند، پس پیش‌فرض دوساعته روی آن‌ها اعمال نمی‌شود. باید یکی‌یکی پرسیده شوند.
-- در DEC-016 دو نکته را باید خودتان تعیین کنید: اگر دو فایل راهکاران با یک تاریخ آمد، فایل دوم رد شود یا فقط علامت بخورد؟ تا وقتی حد مجاز قدمت را تعیین نکرده‌اید، وضعیت «نامعلوم» نشان داده شود یا همان ۲۴ ساعت پیش‌فرض فنی با برچسب؟
+- گام ۰۶.۳ پس از اصلاح قبول شد (نظر مشورتی بازبین). ثبت گرید، نمایش سلول‌های خام، بستن GAP، موجودی افتتاحیه و رزرو هر کدام تا تصمیم خودش قفل است.
+- در DEC-016 باید دو نکته را تعیین کنید: فایل دوم راهکاران با همان تاریخ پذیرفته شود و فقط علامت بخورد (الان همین ساخته شده)، یا رد شود؟ تا وقتی حد قدمت را نداده‌اید، ۲۴ ساعت پیش‌فرض فنی با برچسب نمایش داده شود (الان همین ساخته شده)؟ حد واقعی چند ساعت است؟
+- DEC-095 تا DEC-106 هنوز از شما پرسیده نشده‌اند و باید یکی‌یکی پرسیده شوند.
