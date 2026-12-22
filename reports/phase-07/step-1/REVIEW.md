@@ -1,51 +1,59 @@
-VERDICT: REWORK
-PHASE/STEP: PHASE_07 / 07.1 — Discovery & Contract (WORK AHEAD, phase not formally started)    COMMIT: a4894b5..1e48a7d (rework 1 = 3afadde, rework 1b = 1e48a7d)
-REVIEWER: aleekhan-reviewer (independent, read-only on code), round 2, 2026-12-22, cloud-vm (no PostgreSQL, ALEEKHAN_PRIVATE_DIR not set). Verdict is advisory while DEC-036 is open.
+VERDICT: PASS
+PHASE/STEP: PHASE_07 / 07.1 — Discovery & Contract (WORK AHEAD, phase not formally started)    COMMIT: 42cdc72 (rework 2; full range a4894b5..42cdc72)
+REVIEWER: aleekhan-reviewer (independent, read-only on code), round 3, 2026-12-22, cloud-vm (no PostgreSQL, ALEEKHAN_PRIVATE_DIR not set).
+MEANING: the documents and the planned contract are good enough to build on. It does not start PHASE_07, approve a decision or open a Gate. No P0/P1 is open. One P2 (REV-0915) and five P3 are open; REV-0915 must be settled before the quantity engine of 07.3 is written.
 
 HISTORY:
-- Round 1 (a4894b5): REWORK, one P1 (REV-0901), three P2 (REV-0902…0904), four P3 (REV-0905…0908).
-- Round 2 (1e48a7d): REV-0901…0908 closed. The additions of rework 1b bring one new P1 (REV-0909), two P2, three P3.
+- Round 1 (a4894b5): REWORK. One P1 (REV-0901), three P2 (REV-0902…0904), four P3 (REV-0905…0908). All closed in 3afadde.
+- Round 2 (1e48a7d): REWORK. One P1 (REV-0909), two P2 (REV-0910, 0911), three P3 (REV-0912…0914). All closed in 42cdc72.
+- Correction: rounds 1 and 2 called the verdict "advisory while DEC-036 is open". That was wrong: DEC-036 is APPROVED since 2026-11-03 (`control/decisions/DECISION_LOG.csv` l.9, PROJECT_STATUS.json). The verdicts themselves do not change.
 
-ROUND 1 ISSUES:
-- REV-0901 closed: tool, batch hold and lot hold are fixed blockers in DISCOVERY §8.1, INPUTS §5, packet question 2 and `start_blocker_rule`; the skill override is shown as a departure from the handoff and cannot become active by default; contract test added. The gap for lasts and tools named only by kind is stated (F-14).
-- REV-0902 closed: formula with multipliers, ceiling on every operation, scrap in a live replacement cannot be reversed. Small remainder in REV-0912.
-- REV-0903 closed: SCRAPPED, HOLD → SCRAPPED, attainable quantity, `short_qty`.
-- REV-0904 closed: NOT_DECIDED; earned minutes null until N7-2; test added.
-- REV-0905 closed: `closeWorkOrder`, `withdrawLineSplit`. REV-0906 closed: `startReworkActivity` pending N7-5. REV-0907 closed: TC/05 cited. REV-0908 closed: sha filled (new stale line: REV-0914).
+ROUND 2 ISSUES:
+- REV-0909 closed: finished = min(released at the final gate, good output of the last operation) is used for receipts, FG_RECEIVED, completion and closing (§8, P07-INV-16); undo or scrap below the received quantity gives GOODS_ALREADY_RECEIVED. A special case remains: REV-0915.
+- REV-0910 closed: split and merge refuse units at the final gate, on hold, undecided or in rework, and any net receipt (§7.3.1).
+- REV-0911 closed: receipts are booked synchronously in PHASE_09's transaction under the same batch lock as `reverse_quality_disposition` (§15).
+- REV-0912 closed: one allowance per operation from cumulative totals; a request shows its increment; computed again after a merge.
+- REV-0913 closed: reversible kinds listed (§7.3.2), ENTRY_NOT_REVERSIBLE, SPLIT_TAKES_WHOLE_BATCH.
+- REV-0914 closed: commits named in REPORT.md and REPORT.json.
 
 CHECKS:
-- R01 ✔ `git diff --stat a4894b5..HEAD`: 14 files, all PHASE_07 documents, planned part, its test and this report; nothing in control/, handoff/ or docs/api/openapi-draft.yaml.
-- R02 ✔ No invented factory value in the diff; N7-5 default follows TC/03, TC/06, TC10; PHASE_08 / 09 agreements could not be checked here (other threads), three points are openly "to confirm".
-- R03 ✔ (design) new tables and keys in §6 (return columns, receipt mirror, reversal unique per disposition). No DDL.
-- R04 ✘ Finished-goods limit does not follow the packed quantity (REV-0909); receipts and quality units across split / merge (REV-0910); reversal race (REV-0911).
-- R05 ✔ Replacement formula and proof re-derived, no error found. Reviewer simulation: see below.
-- R06 ✔ Reviewer run: valid OpenAPI, 101 operations / 92 paths, 134 own schemas, 62 refusal reasons; no HTTP way to open a return batch, set a final gate or reverse a disposition.
+- R01 ✔ `git diff --stat 1e48a7d..HEAD`: PHASE_07 documents, planned part, its test, this report, and one new file in control/decisions/ written by the orchestrator (its role). handoff/, PROJECT_STATUS.json, the shared openapi-draft.yaml and CONTRACT_VERSION untouched.
+- R02 ✔ No invented factory value. N7-1 is labelled PROVISIONAL everywhere, "a later employer answer wins". See DECISION RECORD.
+- R03 ✔ (design) `production_fg_receipt` with unique receipt and reversal ids, limits per batch and submission by trigger; source_kind / source_id bound to the batch kind. No DDL.
+- R04 ✔ (design) one lock and one transaction for receipt, reversal and posting. Lock wording for returned goods and two-batch operations: REV-0916.
+- R05 ✔ Replacement rounding re-derived independently: see QUANTITY RULES. Limit in REV-0915.
+- R06 ✔ Valid part, 101 operations / 92 paths, 74 refusal reasons; the new services have no HTTP operation.
 - R07 n/a No UI.
-- R08 ✔ secret_scan findings=0; `cancelReplacement` needs MFA.
-- R09 ✔ Quality and finished goods act through services / events; Production writes no foreign table.
-- R10 ✔ (design) receipt events once per receipt id, wrong ones to the failed queue; ordering gap REV-0911.
+- R08 ✔ secret_scan findings=0; no personal data in the new files.
+- R09 ✔ PHASE_08 / 09 act only through services; Production writes no foreign table.
+- R10 ✔ (design) events are for other readers only; receipts no longer depend on event order.
 - R11 n/a No ops change.
-- R12 ✔ Re-run: ruff pass, 786 files; mypy 493 files; planned test 25 passed; static contract set 111 passed / 1111 deselected; equal to the report. DB tests not run (no PostgreSQL).
-- R13 ✔ Transfer table §17 updated (C-01…30, INV-01…18). Report text: REV-0914.
+- R12 ✔ Re-run: ruff pass, 786 files; mypy 493 files; planned test 26 passed; static contract set 112 passed / 1111 deselected; equal to the report. DB tests not run (no PostgreSQL), disclosed.
+- R13 ✔ Transfer table §17 present. Report text: REV-0919.
 - R14 n/a Left to the employer at Gate time.
 
-REVIEWER SIMULATION (throw-away, not kept; synthetic graph body ×1, handle ×2 → assembly → final gate → packing; order 10; 6 000 random runs of up to 140 steps with output, scrap, undo, QC decisions and their reversal, rework, replacement, split, merge, receipt, customer return):
-- Held in every run: edge rule and ceiling after a merge, packed good ≤ order, planned quantity conserved by split and merge, a return batch never above its opened units.
-- Broken with the written rules: finished goods above packed good units (518 runs, REV-0909); finished goods above the batch's QC-released quantity (26 runs, after a split, REV-0910).
-- With "receipt ≤ good of the last operation" and "no split or merge of units at the final gate": no break in 6 000 runs.
-- Limits: the per-submission receipt limit and asynchronous events were not simulated, they were checked by argument.
+QUANTITY RULES (reviewer):
+- Stepwise allowance: with everything replaced, the intake an operation needs is `scrap(o) + max over successors ⌈need(s) × m(o) / m(s)⌉`, starting from plan at the last operation. Writing `need(s) = plan × m(s) + allowance(s)`, the plan part leaves the rounding exactly, so `need(o) = plan × m(o) + allowance(o)`. The rule gives exactly what is needed.
+- Own check, 20 000 random routes with multipliers 1–4 and random scrap: plan reached in all; lowering any one non-zero allowance by 1 made it unreachable in all.
+- The implementer's model was read and re-run with 200 runs per graph: 0 broken, plan reached and order closable in all. It covers split, merge, rework, reversal, receipts and goods sent back; not concurrency, line splits or offline (stated there).
+- RECEIPT_GOODS_SENT_BACK is right: net receipts after a reversal must still cover the units already sent back; the model breaks P07-INV-17 without it.
+
+DECISION RECORD (control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md, N7-1):
+- Agrees with DEC-068: asked 17:23, recorded 19:31 UTC = 2 h 08 min; the packet with the recommendation was committed before (a4894b5, 16:57); option (a) is the recommended one, is marked safe as PROVISIONAL, is reversible (nothing seeded) and is not on the never-defaulted list. It is named in REPORT.md §7 and says a Gate needs APPROVED. The rights in §9 did not change after the card.
+- Deviates in one point: REV-0917.
+- Not evidenced: that the card was sent at 17:23 and stayed unanswered. The repository holds only the orchestrator's own entry.
 
 ISSUES:
-- REV-0909 [P1] docs/discovery/PHASE_07_DISCOVERY.md §7.6 P07-INV-16, §8 (QC_RELEASED → FG_RECEIVED, order CLOSED), §15 Finished goods; contract `finished_goods_rule`, `fg_received_qty` — packing may follow the final gate, but finished goods are limited by the gate's QC_RELEASED, not by what packing finished. — repro: plan 10, gate releases 10, packing spoils 1, replacement of 1 approved, gate releases 11 in total, packed good = 10: every P07 invariant holds and 11 units may be received, one of them scrapped and above the plan. Without the replacement: 9 packed, 10 released, so "received = released" never becomes true, the batch never reaches FG_RECEIVED and `closeWorkOrder` is refused for ever. The batch also counts as QC_RELEASED, and the order as COMPLETED, before packing is done. — expected fix: limit receipts by the good output of the last operation (equal to QC_RELEASED when the gate is last), use the same quantity for FG_RECEIVED, completion and closing, refuse undo of packing below the received quantity, and tell PHASE_09. — regression test required: 07.3 property and state tests with an operation after the final gate, scrap there with and without replacement; contract test on the rule text.
-- REV-0910 [P2] docs/discovery/PHASE_07_DISCOVERY.md §7.3 (split / merge), §15; phase-07.yaml `SplitBatchRequest`, `MergeBatchesRequest` — no rule for units that Quality or finished goods already refer to. (a) Split after a receipt: 10 released, 5 received, 8 split out leaves the source with 2 released and 5 received, against P07-INV-16. (b) Merge after a receipt: receipts stay on the MERGED batch, the target can never have "all released units received", so it cannot close; the per-submission limit does stop a double receipt. (c) Merge excludes only undecided units; held units and open rework keep a submission of the old batch, and a later disposition has no defined target. — expected fix: refuse split and merge when units at the final gate, held or in rework, or a receipt, are involved, or define how submission, rework order and receipts move. — regression test required: 07.3 property test with these steps; refusal reason in the contract test.
-- REV-0911 [P2] docs/discovery/PHASE_07_DISCOVERY.md §15 `reverse_quality_disposition` — `DISPOSITION_GOODS_RECEIVED` is checked on the receipt mirror, which is filled by an asynchronous event. — repro: PHASE_09 confirms a receipt; before Production consumes the event Quality reverses the release; the mirror is empty, so it is allowed; then the event is refused as above the released quantity. The goods are in the store without a quality release. — expected fix: check the PHASE_09 receipt in the same transaction under a shared lock, or let the receipt call a Production service synchronously; agree it with PHASE_08 / 09. — regression test required: concurrency test receipt against reversal, both orders.
-- REV-0912 [P3] docs/api/planned/phase-07.yaml `ReplacementAllowance` against DISCOVERY §7.3 — the schema rounds up per request, the rule rounds up the total K(s). Two approvals of 1 handle give 1 + 1 = 2 strips by the schema and 1 by the rule. — expected fix: say that the request shows its increment to the total. Also say which value counts after a merge (sum of allowances, or recalculated from the merged K). — regression test: two requests on one operation in 07.3.
-- REV-0913 [P3] docs/discovery/PHASE_07_DISCOVERY.md §7.3 / §15 — `reverseProductionEntry` is not said to refuse SPLIT_*, MERGE_* and RETURN_IN entries; undoing one of them alone changes units without `planned` or the partner entry. Splitting out the whole planned quantity leaves a source with planned 0, which the attainable rule calls SCRAPPED although nothing was scrapped. — expected fix: name both cases. — regression test: refusal per ledger kind in 07.3.
-- REV-0914 [P3] reports/phase-07/step-1/REPORT.md §12 "Not committed yet" (it is 1e48a7d); header and REPORT.json name only a4894b5. — expected fix: update with the next change. — regression test: none.
-- Note (not a defect): `is_final_gate`, `returned_qty`, the release-to-disposition link and the missing way to take back a wrong return batch wait for PHASE_08 / 09, as the report says.
+- REV-0915 [P2] docs/discovery/PHASE_07_DISCOVERY.md §7.2 ("two operations on the same part may each use its full output"), §7.3 (max over successors), §8 (finished = smallest of several last operations) — the figures are right when parallel operations work on different parts, not when they work on the same physical unit. — repro: gate → pack and gate → tag on the same 10 bags; bag A is spoiled at pack, bag B at tag. The rules say finished = min(9, 9) = 9, but only 8 bags are whole, so 9 may be received. With both replaced, max gives 1 new bag where 2 are needed. The same holds for two parallel operations on one part before an assembly. The model has this graph but counts numbers, not units, so it cannot see it. Not P1: it needs parallel work on one unit, and PHASE_09 counts physically. — expected fix: before 07.3, either refuse such routes at work-order release (same part on parallel branches), or treat scrap on one branch as scrap of the unit on all of them (sum instead of max, joint scrap in finished and attainable). — regression test required: unit-level property test with parallel operations on one part, with and without replacement.
+- REV-0916 [P3] docs/discovery/PHASE_07_DISCOVERY.md §15 `open_returned_goods_rework`, §7.3.1 — not stated that the service locks the source batch; otherwise it can pass `reverse_fg_receipt` or a second call and break P07-INV-17. Merge and other two-batch steps need a fixed lock order (by id). — expected fix: state both. — regression test required: concurrency test in 07.3, opening against receipt reversal, and two openings.
+- REV-0917 [P3] control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md — CLAUDE.md requires a DEC-068 default in `DECISION_LOG.md/.csv`. The reason for a separate file (shared ids in parallel phases) is sound and written down, but whoever reads only the log or `status.py brief` does not see that N7-1 is applied. — expected fix: a line in DECISION_LOG that points to this file, or register the ids now; keep it in every report until then. — regression test: none.
+- REV-0918 [P3] docs/discovery/PHASE_07_DISCOVERY.md §7.3.2 — a CLOSED work order refuses a disposition reversal (WORK_ORDER_CLOSED), but nothing says so for `reverseProductionEntry`, output, scrap or a replacement request; undoing scrap there would raise the attainable quantity of an order whose shortage was accepted. — expected fix: extend the refusal to all postings on STANDARD batches of a CLOSED order. — regression test required: 07.3 state test.
+- REV-0919 [P3] stale text: REPORT.md §2 and REPORT.json say control/ was not touched; REPORT.md §10 lists N7-1 as still to be asked; the packet header says nothing was asked yet while the next lines say N7-1 was. — expected fix: correct with the next change. — regression test: none.
+- REV-0920 [P3] docs/api/planned/phase-07.yaml `CalibrationState` — "latest by calibrated_on" gives no answer for a PASS and a FAIL on the same day. — expected fix: a tie rule (FAIL wins, or the later record). — regression test required: 07.3 test for the same date.
+
+CARRY FORWARD: REV-0915 to the start of 07.3 design, before engine code. REV-0916, 0918 and 0920 to 07.3. REV-0917 and 0919 with the next commit. Three points still wait for PHASE_08 / 09: name of the release read service, taking back a wrong returned-goods batch, product hold after release.
 
 EMPLOYER ATTENTION:
-- فاز ۷ رسماً شروع نشده است و شروع آن فرمان شما را می‌خواهد. این گام فقط پیش‌کار سندی است.
-- سؤال N7-5 اصلاح شد و قابل پرسیدن است: نفر بدون ثبت مهارت کار را شروع نکند (پیشنهاد)، یا سرپرست تا تاریخ معین به نام خودش تأیید کند.
-- سؤال N7-4 (برش دوباره) هم قابل پرسیدن است. تصمیم‌های N7-1 تا N7-13 هنوز شماره رسمی ندارند.
-- ایراد اصلی این دور (REV-0909) فنی است و تصمیمی از شما نمی‌خواهد.
+- فاز ۷ رسماً شروع نشده است و شروع آن فرمان شما را می‌خواهد. قبول این گام فقط یعنی سندها آماده‌اند.
+- دسترسی‌ها (N7-1): چون طبق ثبت هماهنگ‌کننده در دو ساعت جوابی نیامد، گزینه «الف» موقت اعمال شده است. هر وقت جواب بدهید، جواب شما جای آن را می‌گیرد؛ برای پذیرش فاز، تأیید خود شما لازم است.
+- تصمیم‌های N7-2 تا N7-7 (P0) هنوز باز هستند و باید یکی‌یکی از شما پرسیده شوند.

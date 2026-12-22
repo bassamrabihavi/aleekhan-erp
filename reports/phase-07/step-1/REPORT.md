@@ -5,7 +5,7 @@ PROJECT: Aleekhan
 PHASE: PHASE_07
 STEP: 07.1
 COMMIT SHA: a4894b5 (first version), 3afadde (rework 1), 1e48a7d (rework 1b);
-        the commit of rework 2 is recorded by the orchestrator
+        42cdc72 (rework 2, reviewed PASS)
 BRANCH/PR: claude/project-thread-w4pp16 (based on 0277598)
 STATUS: PARTIAL — WORK AHEAD, phase NOT formally started; documents and planned contract finished,
         shared registers not updated, private-source facts missing
@@ -34,7 +34,8 @@ No private file was read. No station, reason, tolerance, person, machine or devi
 - `backend/platform_core/tests/test_api_contract_planned_phase07.py` — 26 static tests.
 - `reports/phase-07/step-1/`.
 
-Not touched because other branches work on them: `control/`, `handoff/`, `docs/api/openapi-draft.yaml`,
+Not touched because other branches work on them: existing files in `control/` (only the new
+`control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md` was added, by the orchestrator), `handoff/`, `docs/api/openapi-draft.yaml`,
 `CONTRACT_VERSION`, the shared registers and `CHANGELOG.md`. Their content is ready in the discovery document,
 section 17. No migration, model, service or screen.
 
@@ -81,7 +82,7 @@ PASS of the documents and contract as work ahead. Check first: quantity rule (se
 blocked and pending sets, and that no factory value is invented.
 
 ## 10. Next step (proposal only)
-Formal start by the employer; then N7-1, N7-5, N7-4, N7-3 in that order. Buildable before PHASE_06 is accepted:
+Formal start by the employer; then N7-5, N7-4, N7-3 in that order (N7-1 asked, PROVISIONAL). Buildable before PHASE_06 is accepted:
 discovery section 14.
 
 ## 11. Rework 1 (after REVIEW.md, verdict REWORK on a4894b5)

@@ -18,7 +18,7 @@
     "REWORK 2: REV-0909..REV-0914, synchronous finished-goods receipts, returned goods, hold read, full quantity simulation (REPORT.md section 13)",
     "REWORK 1b: quality disposition reversal, customer-return batch, is_final_gate, calibration FAILED, PHASE_09 event names (REPORT.md section 12)",
     "REWORK 1: REV-0901..REV-0908 addressed, points of the PHASE_06 and PHASE_09 threads added (REPORT.md section 11); COMMITS: a4894b5 first version (commit_sha), 3afadde rework 1, 1e48a7d rework 1b; the commit of rework 2 is recorded by the orchestrator",
-    "Shared registers, openapi-draft.yaml and control/ not touched; their content is in the discovery document section 17"
+    "Shared registers, openapi-draft.yaml and existing control/ files not touched; their content is in the discovery document section 17"
   ],
   "migrations": [],
   "test_evidence": [

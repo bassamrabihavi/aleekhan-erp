@@ -10,3 +10,4 @@ employer answer wins. A Gate needs APPROVED P0 decisions; a PROVISIONAL one is n
 | ID | P | Asked (UTC) | Status | Option | Note |
 |---|---|---|---|---|---|
 | N7-1 | P0 | 2026-12-22 17:23 (card) | PROVISIONAL (DEC-068 default), 2026-12-22 19:31 | (a) | no answer after 2 h; permission matrix v7.0 as in PHASE_07_DISCOVERY.md section 9 |
+| N7-5 | P0 | 2026-12-22 19:39 (card) | ASKED; default (a) at 21:39 | — | missing skill record / missing committed plan |
