@@ -129,6 +129,11 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-22T17:34:11+00:00` decision id=DEC-107 status=APPROVED by=Bassam (employer) note=card in PHASE_09 thread 2026-12-22 17:30 UTC: option (a) only the sales issue (حواله) required before dispatch; missing Rahkaran product receipt = warning
+- `2026-12-22T17:34:11+00:00` decision_added id=DEC-107 status=OPEN
+- `2026-12-22T16:33:55+00:00` step phase=PHASE_06 step=06.4 state=IN_PROGRESS
+- `2026-12-22T16:33:55+00:00` step phase=PHASE_06 step=06.4 state=REWORK
+- `2026-12-22T16:23:50+00:00` step phase=PHASE_06 step=06.4 state=IN_REVIEW commit=b82ce5d
 - `2026-12-22T14:35:22+00:00` decision id=DEC-095 status=APPROVED by=Bassam (employer) note=card 2026-12-22 13:33 UTC: option (c) — start now from Rahkaran totals as one UNLOTTED lot per material (no grade, no place; only for orders without grade requirement), then replace group by group with approved physical counts
 - `2026-12-22T13:15:56+00:00` step phase=PHASE_06 step=06.4 state=IN_PROGRESS
 - `2026-12-22T13:15:56+00:00` step phase=PHASE_06 step=06.3 state=PASS
@@ -139,8 +144,3 @@ flowchart LR
 - `2026-12-22T11:33:37+00:00` step phase=PHASE_06 step=06.3 state=IN_REVIEW commit=b309221
 - `2026-12-22T10:24:10+00:00` step phase=PHASE_06 step=06.3 state=IN_PROGRESS
 - `2026-12-22T10:24:10+00:00` step phase=PHASE_06 step=06.2 state=PASS
-- `2026-12-22T10:16:40+00:00` step phase=PHASE_06 step=06.2 state=IN_REVIEW commit=ba9fbb5
-- `2026-12-22T09:41:07+00:00` step phase=PHASE_06 step=06.2 state=IN_PROGRESS
-- `2026-12-22T09:41:07+00:00` step phase=PHASE_06 step=06.2 state=REWORK
-- `2026-12-22T09:28:26+00:00` step phase=PHASE_06 step=06.2 state=IN_REVIEW commit=3d3ef04
-- `2026-12-22T08:14:32+00:00` decision id=DEC-094 status=APPROVED by=Bassam (employer) note=card 2026-12-22 06:40 UTC: option (a) new roles warehouse officer/manager, QA inspector, supply manager, data-integration officer

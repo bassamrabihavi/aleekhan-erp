@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import secrets
 import uuid
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from typing import Any, Final
 
@@ -148,6 +148,34 @@ def idempotency_lock(scope: str, key: uuid.UUID) -> None:
     """Serialise requests with the same idempotency key inside the current transaction."""
     with connection.cursor() as cur:
         cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 6))", [f"phase06:{scope}:{key}"])
+
+
+MATERIAL_LOCK_SPACE: Final = 60641  # pg_advisory_xact_lock(int, int) key space of the stock lock (REV-0641)
+MATERIAL_LOCK_STRIPES: Final = 256
+
+
+def lock_materials(material_ids: Iterable[Any]) -> None:
+    """REV-0641: the per-material stock lock - a transaction advisory lock on the material's stripe
+    (``uuid % 256``), stripes taken in ascending order. Every ledger posting takes it for the materials it
+    posts (``postings._post``), before its first entry; the DEC-095 (c) wave takes it for its whole material
+    group when the count is submitted (the count's entry mark) and when the group is replaced (the staleness
+    check). Under READ COMMITTED the statements after the wait see every posting that held the lock first,
+    including one whose lots or balance rows did not exist yet (no phantom).
+
+    Why an advisory lock and not ``MaterialItem FOR UPDATE``: every lot / ledger insert takes FOR KEY SHARE
+    on its material row, so a row lock on the material would wait on (and could deadlock with) in-flight
+    receipts and would block PHASE_04 master-data edits. Why stripes: one transaction (the unlotted opening of
+    a whole snapshot) may post thousands of materials; at most 256 locks keep it inside the shared lock table.
+    Two materials on one stripe only make one wait for the other. The audit chain lock that every unit of
+    work takes first already serialises writers today; this lock keeps the stock invariant local to the stock
+    code even if that chain lock is narrowed. Lock order: chain lock, document rows (count, separation,
+    reservation), stock lock, then the lot / balance rows the entries touch."""
+    stripes = sorted({uuid.UUID(str(m)).int % MATERIAL_LOCK_STRIPES for m in material_ids})
+    if not stripes:
+        return
+    with connection.cursor() as cur:
+        for k in stripes:
+            cur.execute("SELECT pg_advisory_xact_lock(%s, %s)", [MATERIAL_LOCK_SPACE, k])
 
 
 # 0052 rule name fragments -> refusal reason (first match wins)
