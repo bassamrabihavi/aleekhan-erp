@@ -8,6 +8,8 @@ message; generic functions of 0002 / 0008 / 0031 / 0047 are reused).
    placeholders of a request whose text was deleted. Append-only: budget versions, tool calls, sources, health samples.
 2. Rule and layout revisions: lifecycle DRAFT -> IN_REVIEW -> APPROVED -> PUBLISHED -> SUPERSEDED (IN_REVIEW ->
    REJECTED); content frozen after DRAFT; ``author_ids`` collects creator, editors and submitter, none of them decides;
+   for a rule also the authors of its golden cases, and none of them publishes it either, the owner included
+   (employer, 2026-12-22: a second person or the owner, never the author);
    ``published_at`` is the statement time; a revision with ``restored_from`` repeats a released revision of the same
    owner exactly and is the only one that may skip DRAFT (N11-3 / N11-4 decide whether it also skips the review).
 3. Rule expression: closed tree (``phase11_expr_problem``): known operators, number of arguments, text literals, no
@@ -447,6 +449,14 @@ BEGIN
                         USING ERRCODE = 'check_violation';
                 END IF;
             END LOOP;
+            IF TG_TABLE_NAME = 'platform_rule_revision' THEN
+                -- the writers of the restored rule stay its authors; who only puts it back is not one, unless he
+                -- submits it to a second person
+                NEW.author_ids := src -> 'author_ids';
+                IF NEW.status <> 'PUBLISHED' AND NOT NEW.author_ids ? NEW.created_by_id::text THEN
+                    NEW.author_ids := NEW.author_ids || to_jsonb(NEW.created_by_id::text);
+                END IF;
+            END IF;
         END IF;
     ELSE
         o := to_jsonb(OLD);
@@ -469,6 +479,11 @@ BEGIN
     END IF;
     IF NEW.decided_by_id IS NOT NULL AND NEW.author_ids ? NEW.decided_by_id::text THEN
         RAISE EXCEPTION 'ck_%_decided_by_other: an author, editor or submitter cannot decide the revision (DEC-032)', TG_TABLE_NAME
+            USING ERRCODE = 'check_violation';
+    END IF;
+    -- employer, 2026-12-22 (N11-1 (b), rules only): a second person or the owner, never the author, whatever role he has
+    IF TG_TABLE_NAME = 'platform_rule_revision' AND NEW.published_by_id IS NOT NULL AND NEW.author_ids ? NEW.published_by_id::text THEN
+        RAISE EXCEPTION 'ck_%_published_by_other: an author of the rule cannot publish it', TG_TABLE_NAME
             USING ERRCODE = 'check_violation';
     END IF;
     IF NEW.status = 'PUBLISHED' AND (TG_OP = 'INSERT' OR OLD.status <> 'PUBLISHED') THEN
@@ -513,6 +528,7 @@ CREATE FUNCTION phase11_rule_revision_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     problem text;
+    who uuid;
 BEGIN
     IF TG_OP = 'INSERT' OR OLD.status = 'DRAFT' THEN
         IF NOT public.phase11_inputs_ok(NEW.inputs) THEN
@@ -535,11 +551,13 @@ BEGIN
         IF public.phase11_rule_cycle(NEW.rule_id, NEW.inputs) THEN
             RAISE EXCEPTION 'ck_rule_revision_no_cycle: the rule would depend on itself (RULE_EXPRESSION_CYCLE)' USING ERRCODE = 'check_violation';
         END IF;
-    END IF;
-    IF NEW.decided_by_id IS NOT NULL AND EXISTS (
-        SELECT 1 FROM public.platform_rule_golden_case
-         WHERE revision_id = NEW.id AND NEW.decided_by_id IN (created_by_id, updated_by_id)) THEN
-        RAISE EXCEPTION 'ck_rule_revision_decided_by_other: an author of a golden case cannot decide the revision (DEC-032)' USING ERRCODE = 'check_violation';
+        -- who wrote a golden case is an author too (the cases are frozen from now on)
+        FOR who IN SELECT DISTINCT w FROM public.platform_rule_golden_case, unnest(ARRAY[created_by_id, updated_by_id]) w
+                    WHERE revision_id = NEW.id AND w IS NOT NULL LOOP
+            IF NOT NEW.author_ids ? who::text THEN
+                NEW.author_ids := NEW.author_ids || to_jsonb(who::text);
+            END IF;
+        END LOOP;
     END IF;
     IF NEW.status = 'PUBLISHED' AND (TG_OP = 'INSERT' OR OLD.status <> 'PUBLISHED') THEN
         -- one publication at a time: two rules published together cannot close a cycle unseen

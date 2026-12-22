@@ -35,6 +35,9 @@ Blocked while open: turning the assistant on.
 - (b) As (a), and the owner may also approve rules drafted by others.
 - (c) Only existing roles.
 
+Answered for **rules**, 2026-12-22 17:29 UTC («نفر دوم یا مالک»): a second person or the owner approves and publishes, never
+the author. Do not ask this part again. To ask: who drafts, who approves layouts, who uses and controls the assistant.
+
 Blocked while open: access to all new pages.
 
 ## N11-3 (P0) — how is a rule approved and undone?
@@ -42,6 +45,9 @@ Blocked while open: access to all new pages.
   earlier approved version back, with a reason. **Recommended.**
 - (b) As (a), but undoing also needs a second person.
 - (c) The author publishes alone (contradicts DEC-032).
+
+The approver is answered (see N11-1); (c) is out. To ask only: one person or two for undoing, and the two conditions
+(tests must pass, never in the past).
 
 Blocked while open: publishing and undoing rules.
 

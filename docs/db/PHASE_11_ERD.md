@@ -1,7 +1,7 @@
 # PHASE_11 ERD: rules, form layout, monitoring, AI gateway (step 11.2, preparatory)
 
 Status: PHASE_11 is **not formally started**. The migration numbers 1101-1103 are temporary; they depend on
-`0056_phase06_unlotted_opening` and are renumbered at integration. This file is separate from `ERD.md` until then.
+`0057_phase06_count_entry_mark` and are renumbered at integration. This file is separate from `ERD.md` until then.
 Model source: `docs/discovery/PHASE_11_DISCOVERY.md` §5-§6. Contract to serve: `docs/api/planned/phase-11.yaml`.
 
 20 new tables, 2 extended tables, installed **empty** except one row: the AI gateway, state `OFF`. No permission, role
@@ -35,7 +35,7 @@ platform_ai_tool_permission (PROPOSED > ACTIVE | REJECTED, ACTIVE > REVOKED) -> 
 
 Revision life (rules and layouts): `DRAFT > IN_REVIEW > APPROVED | REJECTED`, `APPROVED > PUBLISHED > SUPERSEDED`.
 A rollback is a **new** revision that names `restored_from` and has the same content.
-It may start as `PUBLISHED` (N11-3 (a)) or as `IN_REVIEW` (N11-3 (b)), so either answer fits.
+It may start as `PUBLISHED` (N11-3 (a)) or as `IN_REVIEW` (N11-3 (b)); that part of N11-3 is still open.
 
 **Which revision applies at time t:** of the revisions of one scope with status PUBLISHED or SUPERSEDED and `effective_from
 <= t`, the one published last. The old revision therefore stays in effect until the new one starts.
@@ -48,13 +48,14 @@ Which scope wins over another is N11-2 (open) and is not in the database.
 | `1102_phase11_db_guards` | 29 `phase11_*` functions, their triggers, the generic triggers of 0005 / 0031 / 0047, names of keys and indexes | triggers and functions dropped, names restored |
 | `1103_phase11_seed_rollback_guard` | the gateway row, `OFF` | **refused** (`PHASE11_ROLLBACK_REFUSED`) while a PHASE_11 table has a row, the gateway was changed, a dynamic field is more than a PHASE_01 draft, or a job run is a retry |
 
-Rollback: `python manage.py migrate platform_core 0056_phase06_unlotted_opening`.
+Rollback: `python manage.py migrate platform_core 0057_phase06_count_entry_mark`.
 
 ## 3. Guards
 | Requirement | How the database enforces it |
 |---|---|
 | Published revisions immutable | content frozen after DRAFT; facts written once; SUPERSEDED and REJECTED are final; no DELETE |
-| Approver differs from author | `author_ids`, kept by trigger, collects creator, every editor and the submitter; none of them, and no author of a golden case, can decide. Dynamic field: creator and editors cannot publish. Tool permission: decider is not the proposer |
+| Approver differs from author | `author_ids`, kept by trigger, collects creator, every editor and the submitter; none of them can decide. Dynamic field: creator and editors cannot publish. Tool permission: decider is not the proposer |
+| A rule is approved **and published** by another person (employer, 2026-12-22) | golden-case authors count as authors too; no author can be `decided_by` or `published_by`. The check compares persons, not roles, so the owner is refused for a rule he wrote. On a rollback the original authors stay authors, so none of them can put his own rule back alone; the person who only restores it does not become an author. Layouts are not covered by this answer: there the database checks only the approver |
 | Expression is a typed tree | `phase11_expr_problem`: closed set of node types, exact keys, number of arguments, at most 32 levels. No column holds program text. Every variable must be a declared input |
 | No cycle | an input named like a rule key is a dependency. Checked at submission and again at publication, under one lock, against all revisions in effect now or later |
 | Golden cases | at least one before submission; frozen afterwards. That they **pass** is an engine check |
@@ -74,7 +75,7 @@ transactions, and no reservation made next to it slips through. Publication of r
 takes its field `FOR SHARE`, then its value set. A golden case takes its revision `FOR SHARE`.
 
 ## 4. Privileges
-`ops/db/grants.sql`, block "PHASE_11 / 11.2" (additive): no INSERT / DELETE on the gateway; no DELETE on 13 tables; no UPDATE /
+`ops/db/grants.sql`, block "PHASE_11 / 11.2" (additive): no INSERT / DELETE on the gateway; no DELETE on 14 tables; no UPDATE /
 DELETE on 4 append-only tables; no UPDATE on placeholders; EXECUTE on 9 helper functions. Probed by `ops/db/roles_check.sh`.
 
 ## 5. What the database cannot check (engine, 11.3)
@@ -83,7 +84,7 @@ DELETE on 4 append-only tables; no UPDATE on placeholders; EXECUTE on 9 helper f
 - that `fields_sent` lies inside the approved allow-list, and that each tool call ran in a `READ ONLY` transaction;
 - types and units inside an expression, and the results of the golden cases;
 - that a layout field without a dynamic definition is a real built-in field of the form;
-- which roles may write, approve or publish (N11-1, N11-3), publication of S3 fields (N11-4), housekeeping-only retry (N11-8);
+- which roles may write, approve or publish (the approver of rules is decided, the grants follow with a later matrix), publication of S3 fields (N11-4), housekeeping-only retry (N11-8);
 - audit and outbox rows of each change; the deletion job for texts and health samples.
 
 ## 6. Differences from the discovery document

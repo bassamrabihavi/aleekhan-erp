@@ -1,0 +1,3 @@
+$ mypy . (backend)
+Success: no issues found in 508 source files
+exit 0

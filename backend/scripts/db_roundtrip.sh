@@ -106,17 +106,17 @@ echo "after rollback to 0041: DEC-074 permissions $p04_perms, v4.0 roles $p04_ro
 if [ "$p04_perms" != "0" ] || [ "$p04_roles" != "0" ] || [ "$owner_v4" != "3.0" ] || [ "$rel_guard" != "0" ]; then
   echo "FAIL: rollback to 0041 left PHASE_04 / 04.3 objects" >&2; exit 1
 fi
-# PHASE_11 / 11.2 (preparatory): rollback to 0056 leaves no PHASE_11 table / function / column and restores the
+# PHASE_11 / 11.2 (preparatory): rollback to 0057 leaves no PHASE_11 table / function / column and restores the
 # draft-only CHECK of the dynamic fields
 manage migrate --noinput >/dev/null
-manage migrate platform_core 0056 --noinput
+manage migrate platform_core 0057 --noinput
 p11_tables="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename ~ '^platform_(ai_|rule_|form_layout|dynamic_field_value|health_sample|runner_heartbeat)'" | tr -d '\r\n')"
 p11_funcs="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc WHERE proname LIKE 'phase11\\_%'" | tr -d '\r\n')"
 p11_cols="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM information_schema.columns WHERE (table_name = 'platform_job_run' AND column_name = 'retry_of_id') OR (table_name = 'platform_dynamic_field_definition' AND column_name IN ('allowed_values', 'reference_scope', 'author_ids', 'published_at', 'retired_at'))" | tr -d '\r\n')"
 p11_draft="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_constraint WHERE conname = 'ck_dynamic_field_draft_only'" | tr -d '\r\n')"
-echo "after rollback to 0056: PHASE_11 tables $p11_tables, functions $p11_funcs, added columns $p11_cols, draft-only CHECK $p11_draft"
+echo "after rollback to 0057: PHASE_11 tables $p11_tables, functions $p11_funcs, added columns $p11_cols, draft-only CHECK $p11_draft"
 if [ "$p11_tables" != "0" ] || [ "$p11_funcs" != "0" ] || [ "$p11_cols" != "0" ] || [ "$p11_draft" != "1" ]; then
-  echo "FAIL: rollback to 0056 left PHASE_11 objects" >&2; exit 1
+  echo "FAIL: rollback to 0057 left PHASE_11 objects" >&2; exit 1
 fi
 # PHASE_06 / 06.2: rollback to the PHASE_05 head (0050) leaves no PHASE_06 table / view / function
 manage migrate --noinput >/dev/null

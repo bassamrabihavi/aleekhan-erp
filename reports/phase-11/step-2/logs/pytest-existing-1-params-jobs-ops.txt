@@ -1,0 +1,6 @@
+$ pytest -q --reuse-db platform_core/tests/test_schema.py platform_core/tests/test_phase01_params_jobs.py platform_core/tests/test_phase01_params_jobs_engine.py platform_core/tests/test_phase01_schema.py platform_core/tests/test_integration_events.py platform_core/tests/test_ops_monitoring.py platform_core/tests/test_phase01_step7_ops.py platform_core/tests/test_phase03_step7_ops.py platform_core/tests/test_phase04_step7_ops.py platform_core/tests/test_phase05_step7_ops.py platform_core/tests/test_phase04_step8_stale_sweep.py platform_core/tests/test_api_phase01_flows.py platform_core/tests/test_api_bola.py
+........................................................................ [ 48%]
+........................................................................ [ 97%]
+....                                                                     [100%]
+148 passed in 521.98s (0:08:41)
+exit 0

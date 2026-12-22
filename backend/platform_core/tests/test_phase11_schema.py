@@ -28,7 +28,7 @@ from platform_core.ai import models as ai
 from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase11_factories as f
 from platform_core.devtools.engine_fixtures import ensure_catalogue
-from platform_core.devtools.phase01_factories import user
+from platform_core.devtools.phase01_factories import assignment, user
 from platform_core.identity.models import Permission, Role
 from platform_core.jobs.models import JobRun, JobState
 from platform_core.ops.models import HealthSample, RunnerHeartbeat
@@ -351,12 +351,59 @@ def test_the_author_list_cannot_be_forged(draft: Any) -> None:
     assert draft.author_ids == [str(draft.created_by_id)]
 
 
-def test_a_golden_case_author_cannot_decide_the_rule() -> None:
-    rev, helper = f.rule_draft(), user()
-    f.golden(rev, author=helper)
+def test_no_author_approves_or_publishes_a_rule_not_even_the_owner() -> None:
+    """Employer, 2026-12-22: a second person or the owner, never the author of the rule."""
+    owner, editor, submitter, tester = user(), user(), user(), user()
+    assignment(owner, "owner_admin", None)
+    rev = f.rule_draft(author=owner)
+    _update(rev, updated_by=editor, **_content(rev))
+    f.golden(rev, author=tester)
+    f.submit(rev, submitter)
+    authors = (owner, editor, submitter, tester)
+    assert set(rev.author_ids) == {str(u.pk) for u in authors}
+    for who in authors:
+        with refused("ck_platform_rule_revision_decided_by_other"):
+            f.approve(rev, who)
+        rev.refresh_from_db()
+    second = user()
+    f.approve(rev, second)
+    for who in authors:
+        with refused("ck_platform_rule_revision_published_by_other"):
+            f.publish(rev, who)
+        rev.refresh_from_db()
+    f.publish(rev, second)  # the approver may publish
+    assert rev.status == "PUBLISHED"
+
+
+def test_the_owner_approves_and_publishes_a_rule_of_somebody_else() -> None:
+    owner = user()
+    assignment(owner, "owner_admin", None)
+    rev = f.rule_draft()
+    f.golden(rev)
     f.submit(rev)
-    with refused("ck_rule_revision_decided_by_other"):
-        f.approve(rev, helper)
+    f.approve(rev, owner)
+    f.publish(rev, owner)
+    assert (rev.status, rev.decided_by, rev.published_by) == ("PUBLISHED", owner, owner)
+
+
+def test_an_author_cannot_put_his_own_rule_back_alone() -> None:
+    first = f.published_rule()
+    author, other = first.created_by, user()
+    f.published_rule(first.rule)
+    RuleRevision.objects.filter(rule=first.rule, status="PUBLISHED").update(
+        status="SUPERSEDED", superseded_at=Now()
+    )
+    first.refresh_from_db()
+    with refused("published_by_other"):
+        RuleRevision.objects.create(**f.rollback_values(first, author))
+    back = RuleRevision.objects.create(**f.rollback_values(first, other))
+    back.refresh_from_db()
+    assert back.author_ids == first.author_ids  # restoring is not writing
+    _update(back, status="SUPERSEDED", superseded_at=Now())
+    back.refresh_from_db()
+    with refused("published_by_other"):  # also not through the restored copy
+        RuleRevision.objects.create(**f.rollback_values(back, author))
+    assert RuleRevision.objects.create(**f.rollback_values(back, other)).pk
 
 
 def test_published_and_superseded_revisions_are_immutable(draft: Any) -> None:
