@@ -23,7 +23,7 @@
 
 | شناسه | اولویت | موضوع | مالک | وضعیت |
 |---|---|---|---|---|
-| DEC-015 | P0 | معنی موجودی آزاد/رزروشده/QA hold/منفی و مرجع وضعیت فیزیکی | انبار + QA | OPEN |
+| DEC-015 | P0 | معنی موجودی آزاد/رزروشده/QA hold/منفی و مرجع وضعیت فیزیکی | انبار + QA | PROVISIONAL |
 | DEC-016 | P0 | مدت اعتبار Snapshot راهکاران و سیاست reimport/تطبیق | انبار + IT | OPEN |
 | DEC-017 | P0 | جدول تبدیل واحدها فوت/متر/رول/جفت/عدد با owner | انبار + مهندسی | OPEN |
 | DEC-033 | P1 | نحوه ثبت تأمین ساخت ابزار جدا از خرید ماده | تأمین + مهندسی | PROPOSED |
@@ -130,6 +130,10 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-22T12:32:00+00:00` decision id=DEC-015 status=PROVISIONAL by=DEC-068 default note=option (a); card asked 2026-12-22 10:25 UTC, unanswered 2h; applied 12:31 UTC; packet control/decisions/DEC-094_PHASE06_PACKET.md; a later employer answer wins
+- `2026-12-22T11:42:07+00:00` step phase=PHASE_06 step=06.3 state=IN_PROGRESS
+- `2026-12-22T11:42:07+00:00` step phase=PHASE_06 step=06.3 state=REWORK
+- `2026-12-22T11:33:37+00:00` step phase=PHASE_06 step=06.3 state=IN_REVIEW commit=b309221
 - `2026-12-22T10:24:10+00:00` step phase=PHASE_06 step=06.3 state=IN_PROGRESS
 - `2026-12-22T10:24:10+00:00` step phase=PHASE_06 step=06.2 state=PASS
 - `2026-12-22T10:16:40+00:00` step phase=PHASE_06 step=06.2 state=IN_REVIEW commit=ba9fbb5
@@ -141,7 +145,3 @@ flowchart LR
 - `2026-12-22T06:37:19+00:00` decision_added id=DEC-106 status=OPEN
 - `2026-12-22T06:37:19+00:00` decision_added id=DEC-105 status=OPEN
 - `2026-12-22T06:37:19+00:00` decision_added id=DEC-104 status=OPEN
-- `2026-12-22T06:37:19+00:00` decision_added id=DEC-103 status=OPEN
-- `2026-12-22T06:37:19+00:00` decision_added id=DEC-102 status=OPEN
-- `2026-12-22T06:37:19+00:00` decision_added id=DEC-101 status=OPEN
-- `2026-12-22T06:37:19+00:00` decision_added id=DEC-100 status=OPEN

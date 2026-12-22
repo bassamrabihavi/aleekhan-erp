@@ -1763,13 +1763,13 @@
       "gate": "Phase-6",
       "domain": "Inventory",
       "issue": "معنی موجودی آزاد/رزروشده/QA hold/منفی و مرجع وضعیت فیزیکی",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "انبار + QA",
       "phase": "PHASE_06",
       "source": "ListData (2).xlsx only aggregate",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "option (a); card asked 2026-12-22 10:25 UTC, unanswered 2h; applied 12:31 UTC; packet control/decisions/DEC-094_PHASE06_PACKET.md; a later employer answer wins",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-22T12:32:00+00:00"
     },
     {
       "id": "DEC-016",
@@ -6224,7 +6224,15 @@
       "state": "IN_PROGRESS",
       "note": null,
       "commit": null
+    },
+    {
+      "at": "2026-12-22T12:32:00+00:00",
+      "kind": "decision",
+      "id": "DEC-015",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "option (a); card asked 2026-12-22 10:25 UTC, unanswered 2h; applied 12:31 UTC; packet control/decisions/DEC-094_PHASE06_PACKET.md; a later employer answer wins"
     }
   ],
-  "updated_at": "2026-12-22T11:42:07+00:00"
+  "updated_at": "2026-12-22T12:32:00+00:00"
 }

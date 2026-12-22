@@ -144,3 +144,5 @@ DEC-086,APPROVED,APPROVED (employer card),2026-12-22,"option (a) confirmed by em
 DEC-089,APPROVED,APPROVED (employer card),2026-12-22,"option (a) confirmed by employer card 2026-12-22 05:43 UTC"
 DEC-094,APPROVED,Bassam (employer),2026-12-22,"card 2026-12-22 06:40 UTC: option (a) new roles warehouse officer/manager, QA inspector, supply manager, data-integration officer"
 DEC-094,APPROVED,APPROVED (employer card),2026-12-22,"option (a), card 06:40 UTC"
+DEC-015,PROVISIONAL,DEC-068 default,2026-12-22,"option (a); card asked 2026-12-22 10:25 UTC, unanswered 2h; applied 12:31 UTC; packet control/decisions/DEC-094_PHASE06_PACKET.md; a later employer answer wins"
+DEC-015,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-22,"option (a). Card asked 10:25 UTC, unanswered 2h; applied 12:31 UTC; a later employer answer wins"
