@@ -1,0 +1,11 @@
+$ PHASE07_PROPERTY_SCALE=20 pytest -q platform_core/tests/test_phase07_engine_properties.py -k 'not switched_off' --durations=5
+....                                                                     [100%]
+============================= slowest 5 durations ==============================
+132.48s call     platform_core/tests/test_phase07_engine_properties.py::test_engine_agrees_with_individual_physical_units
+112.42s call     platform_core/tests/test_phase07_engine_properties.py::test_all_invariants_hold_after_every_step_and_the_order_can_close
+13.86s call     platform_core/tests/test_phase07_engine_properties.py::test_an_accepted_graph_is_counted_exactly_and_the_rest_is_refused
+1.24s call     platform_core/tests/test_phase07_engine_properties.py::test_the_random_player_really_does_everything
+
+(1 durations < 0.005s hidden.  Use -vv to show these durations.)
+4 passed, 13 deselected in 260.14s (0:04:20)
+exit=0

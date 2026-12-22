@@ -1,0 +1,88 @@
+{
+  "phase": "PHASE_07",
+  "step": "07.3",
+  "commit_sha": "PENDING",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
+    "Part A only: pure domain rules, no database, service, API or UI",
+    "WIP-01..WIP-04, engine half; REV-0915, REV-0916 (lock order), REV-0918, REV-0920"
+  ],
+  "changes": [
+    "NEW backend/platform_core/production/ (refusals, policy, route, book, status, start, offline, calibration, locks, machines)",
+    "NEW tests test_phase07_engine_pure.py, test_phase07_engine_properties.py, helper phase07_world.py, golden phase07_refusals.golden.json",
+    "CHANGED docs/discovery/PHASE_07_DISCOVERY.md (sections 3, 6, 7, 8, 15, 17, 18)",
+    "CHANGED docs/api/planned/phase-07.yaml (12 refusal reasons, shared_unit_rule, closed_order_rule, passed_operation_ids, withdrawn_qty, parallel_operation_ids, calibration tie) and its test"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "ruff check . && ruff format --check . (802 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/ruff.txt"
+    },
+    {
+      "command": "mypy . (backend, 508 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/mypy.txt"
+    },
+    {
+      "command": "pytest test_phase07_engine_pure.py test_phase07_engine_properties.py (125 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/pytest-engine-phase07.txt"
+    },
+    {
+      "command": "PHASE07_PROPERTY_SCALE=20 property campaign (4 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/pytest-properties-campaign.txt"
+    },
+    {
+      "command": "pytest test_api_contract_planned_phase07.py (27 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/pytest-contract-planned-phase07.txt"
+    },
+    {
+      "command": "pytest contract files -m 'not django_db' (113 passed, 1111 deselected)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/pytest-contract-static-all.txt"
+    },
+    {
+      "command": "pytest backend -m 'not django_db and not perf' (879 passed, 6 skipped, 7160 deselected)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/pytest-backend-no-db.txt"
+    },
+    {
+      "command": "tools/secret_scan.py (0 findings)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/secret_scan.txt"
+    },
+    {
+      "command": "DB tests, migrations, concurrency, UI, golden tests with factory figures (not part of A / no fixture)",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "No personal data; no credit, money or grade figure",
+    "Maker-checker on replacements in the engine (APPROVER_IS_REQUESTER)",
+    "Offline events of another person or a revoked device are rejected",
+    "Secret scan"
+  ],
+  "decisions": [
+    "Explicit Policy input; nothing decided by default",
+    "N7-1 PROVISIONAL (a), DEC-068",
+    "N7-5 being asked: options (a) and (c) built, (b) not",
+    "Open: N7-2, N7-3, N7-4, N7-6, DEC-018"
+  ],
+  "risks": [
+    "The release check may refuse real routes with unlinked operations or several ends; to be counted on real packages",
+    "Inside a section the join can record units that are not ready; a count cannot see it",
+    "Concurrency and DB triggers unproven until part B"
+  ],
+  "evidence_paths": [
+    "reports/phase-07/step-3/REPORT.md",
+    "reports/phase-07/step-3/logs/",
+    "docs/discovery/PHASE_07_DISCOVERY.md"
+  ],
+  "rollback": "Delete the new files and revert the three changed ones: no data, no migration.",
+  "review_request": "PASS"
+}

@@ -1888,7 +1888,8 @@ paths:
         permission matrix is approved - docs/discovery/PHASE_07_DISCOVERY.md section 9, proposal N7-1). If-Match carries
         the version of the batch operation; refused when a later operation already used the units. QC_* entries are never
         reversed here; an entry that carries a disposition answers QUALITY_ENTRY_NOT_REVERSIBLE and is taken back only by
-        Quality (reverse_quality_disposition). SPLIT_*, MERGE_*, RETURN_IN and REVERSAL entries answer ENTRY_NOT_REVERSIBLE.
+        Quality (reverse_quality_disposition). SPLIT_*, MERGE_*, RETURN_IN and REVERSAL entries answer ENTRY_NOT_REVERSIBLE;
+        a CLOSED work order answers WORK_ORDER_CLOSED (closed_order_rule).
         If-Match = the row version (ETag) of the resource. PENDING NEW DECISION N7-6: 409 RULE_NOT_APPROVED until the orchestrator
         registers and the employer decides it.'
       x-aleekhan-permission: production.ledger.reverse
@@ -5430,6 +5431,8 @@ components:
       - scrap_qty
       - rework_open_qty
       - wip_ready_qty
+      - withdrawn_qty
+      - parallel_operation_ids
       - replacement_qty
       - start_blockers
       - standard_state
@@ -5489,6 +5492,17 @@ components:
           $ref: '#/components/schemas/PieceBalance'
         wip_ready_qty:
           $ref: '#/components/schemas/PieceBalance'
+        withdrawn_qty:
+          $ref: '#/components/schemas/PieceBalance'
+          description: Units in front of this operation that a parallel operation scrapped; they can not be taken in.
+        parallel_operation_ids:
+          type: array
+          maxItems: 300
+          description: Operations that work on the same physical unit in parallel (shared_unit_rule); the terminal asks
+            for them when a unit is scrapped here.
+          items:
+            type: string
+            format: uuid
         replacement_qty:
           $ref: '#/components/schemas/PieceBalance'
         start_blockers:
@@ -5756,8 +5770,9 @@ components:
       - FAILED
       - NEVER_CALIBRATED
       description: 'Of the latest calibration by calibrated_on. NEVER_CALIBRATED: none. FAILED: its result is FAIL; ranks
-        above EXPIRED, whatever the dates say, and ends only with a later PASS. EXPIRED: PASS but the validity is over.
-        VALID: PASS and in force. Only VALID may be used for a measurement.'
+        above EXPIRED, whatever the dates say, and ends only with a PASS of a later day; PASS and FAIL on the same day
+        are FAILED. EXPIRED: PASS but the validity is over. VALID: PASS and in force; two PASS on one day count with
+        the shorter validity. Only VALID may be used for a measurement.'
     ConsumptionRequest:
       type: object
       additionalProperties: false
@@ -6889,6 +6904,15 @@ components:
           type:
           - string
           - 'null'
+    PassedOperations:
+      type: array
+      maxItems: 300
+      items:
+        type: string
+        format: uuid
+      description: Scrap inside a section (shared_unit_rule) - the batch operations of the other branches that the scrapped
+        units had already passed; empty = none. All units of one request stood at the same place. May be left out when
+        the waiting units leave only one possibility, otherwise UNIT_POSITION_UNCLEAR.
     PassKind:
       type: string
       enum:
@@ -7799,6 +7823,8 @@ components:
           format: uuid
         defect_code:
           $ref: '#/components/schemas/DefectCodeRef'
+        passed_operation_ids:
+          $ref: '#/components/schemas/PassedOperations'
         note:
           type: string
           maxLength: 500
@@ -7937,6 +7963,8 @@ components:
           $ref: '#/components/schemas/PieceBalance'
         scrapped_qty:
           $ref: '#/components/schemas/PieceBalance'
+        passed_operation_ids:
+          $ref: '#/components/schemas/PassedOperations'
         reason_code_id:
           type:
           - string
@@ -9102,14 +9130,24 @@ x-aleekhan-conventions:
       getOperatorPerformance:
       - N7-2
     replacement_rule: allowance(o) = approved(o) + the largest of ceil(allowance(s) x units_per_output(o) / units_per_output(s))
-      over the operations s that directly follow o; computed backwards from the cumulative totals of the batch, also after
-      a merge; approved(o) <= scrap(o) at all times.
+      + approved_withdrawn(o, s) over the operations s that directly follow o; computed backwards from the cumulative
+      totals of the batch, also after a merge; approved(o) <= scrap(o) at all times. A scrap entry may be used by several
+      requests, never for more units than it has.
+    shared_unit_rule: Parallel operations on the same physical unit are counted only inside a section - one fork, plain
+      chains with one multiplier and without a quality gate, one join. A unit scrapped on one branch is withdrawn on every
+      other branch at the place where it stood (passed_operation_ids; UNIT_POSITION_UNCLEAR when it is needed and missing).
+      Any other route shape is refused at releaseWorkOrder (SHARED_UNIT_ROUTE_NOT_SUPPORTED, OPERATION_UNIT_UNCLEAR, OPERATION_ON_BUILT_IN_PART,
+      PART_RATIO_NOT_WHOLE), as is a route with more than one last operation (LAST_OPERATION_UNCLEAR).
+    closed_order_rule: A CLOSED work order takes no quantity change on its STANDARD batches - output, scrap, rework, submission,
+      disposition and its reversal, reversal of an entry, replacement, split, merge, new batch (WORK_ORDER_CLOSED). Only
+      reverse_fg_receipt is accepted; it brings the order back to COMPLETED.
     finished_goods_rule: Receipts are booked by PHASE_09 calling apply_fg_receipt / reverse_fg_receipt in its own transaction
       under the batch lock; the events fg.receipt.confirmed and fg.receipt.reversed are for other readers. Net received
       <= finished_qty = min(released at the final gate, good output of the last operation) per batch, and <= released per
       submission and disposition. No undo, scrap or reversal may push finished_qty below it (GOODS_ALREADY_RECEIVED). A
       PARTIALLY_DELIVERED serial does not stop production postings.
-    quantity_rule: 'WIP-01: for every edge p -> s of the pinned OPC, intake(s) x units_per_output(p) <= output(p) x units_per_output(s);
+    quantity_rule: 'WIP-01: for every edge p -> s of the pinned OPC, intake(s) x units_per_output(p)
+      <= (output(p) - withdrawn(p, s)) x units_per_output(s), withdrawn = units a parallel operation lost there (shared_unit_rule);
       for every operation intake <= planned x units_per_output + allowance (replacement_rule). Piece quantities are JSON
       integers; material quantities are StockQuantityText.'
     ledger_rule: Append-only; corrections are REVERSAL entries; every posting has a permanent unique key besides the 24
@@ -9200,6 +9238,18 @@ x-aleekhan-conventions:
       DEVICE_REVOKED: STATE_TRANSITION_NOT_ALLOWED
       OFFLINE_TIME_IMPLAUSIBLE: STATE_TRANSITION_NOT_ALLOWED
       OFFLINE_ACTIVITY_CHANGED: STATE_TRANSITION_NOT_ALLOWED
+      SHARED_UNIT_ROUTE_NOT_SUPPORTED: STATE_TRANSITION_NOT_ALLOWED
+      OPERATION_UNIT_UNCLEAR: STATE_TRANSITION_NOT_ALLOWED
+      OPERATION_ON_BUILT_IN_PART: STATE_TRANSITION_NOT_ALLOWED
+      PART_RATIO_NOT_WHOLE: STATE_TRANSITION_NOT_ALLOWED
+      LAST_OPERATION_UNCLEAR: STATE_TRANSITION_NOT_ALLOWED
+      UNIT_POSITION_UNCLEAR: STATE_TRANSITION_NOT_ALLOWED
+      ALTERNATIVE_NOT_CHOSEN: STATE_TRANSITION_NOT_ALLOWED
+      PLAN_NOT_COMMITTED: STATE_TRANSITION_NOT_ALLOWED
+      OFFLINE_NOT_ALLOWED: STATE_TRANSITION_NOT_ALLOWED
+      OFFLINE_LIMITS_NOT_SET: STATE_TRANSITION_NOT_ALLOWED
+      OFFLINE_OUT_OF_ORDER: STATE_TRANSITION_NOT_ALLOWED
+      OFFLINE_EARLIER_CONFLICT: STATE_TRANSITION_NOT_ALLOWED
       QUANTITY_NOT_INTEGER: VALIDATION_FAILED
       UOM_MISMATCH: VALIDATION_FAILED
       TOO_MANY_PERSONS: VALIDATION_FAILED

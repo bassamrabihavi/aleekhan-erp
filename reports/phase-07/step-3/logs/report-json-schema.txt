@@ -1,0 +1,3 @@
+$ (.) python /tmp/validate_report.py
+REPORT.json valid against REPORT_SCHEMA.json
+exit=0

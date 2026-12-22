@@ -463,7 +463,29 @@ def test_a_failed_calibration_is_its_own_state() -> None:
     states = _schema("CalibrationState")
     assert set(states["enum"]) == {"VALID", "EXPIRED", "FAILED", "NEVER_CALIBRATED"}
     assert "ranks above EXPIRED" in states["description"]
+    assert "PASS and FAIL on the same day are FAILED" in " ".join(states["description"].split())  # REV-0920
     assert "null" in _schema("CalibrationRecordRequest")["properties"]["valid_until"]["type"]
+
+
+def test_parallel_work_on_one_unit_and_closed_orders() -> None:
+    """REV-0915 / REV-0918, changed by 07.3 part A."""
+    conv, reasons = _conv(), _conv()["refusal_reasons"]
+    discovery = DISCOVERY.read_text(encoding="utf-8")
+    for reason in (
+        "SHARED_UNIT_ROUTE_NOT_SUPPORTED",
+        "OPERATION_UNIT_UNCLEAR",
+        "OPERATION_ON_BUILT_IN_PART",
+        "PART_RATIO_NOT_WHOLE",
+        "LAST_OPERATION_UNCLEAR",
+        "UNIT_POSITION_UNCLEAR",
+    ):
+        assert reason in reasons and reason in conv["shared_unit_rule"] and f"`{reason}`" in discovery, reason
+    for body in ("RecordScrapRequest", "ReworkCompleteRequest"):
+        assert "passed_operation_ids" in _schema(body)["properties"], body
+        assert "passed_operation_ids" not in _schema(body)["required"], body
+    assert {"withdrawn_qty", "parallel_operation_ids"} <= set(_schema("BatchOperation")["required"])
+    assert "withdrawn(p, s)" in " ".join(conv["quantity_rule"].split())
+    assert "reverse_fg_receipt" in conv["closed_order_rule"]
 
 
 def test_numbers_quoted_in_the_documents_match_the_contract() -> None:
