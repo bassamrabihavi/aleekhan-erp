@@ -1,0 +1,73 @@
+{
+  "phase": "PHASE_10",
+  "step": "10.2",
+  "commit_sha": "df02e27",
+  "status": "COMPLETE",
+  "scope": [
+    "20 tables independent of PHASE_07/09, ahead of the formal start"
+  ],
+  "changes": [
+    "NEW platform_core/costing, hr, analytics models",
+    "NEW docs/db/PHASE_10_TABLES.md",
+    "MOD planned contract and migration-head pins"
+  ],
+  "migrations": [
+    "1001_phase10_schema",
+    "1002_phase10_db_guards",
+    "1003_phase10_rollback_guard"
+  ],
+  "test_evidence": [
+    {
+      "command": "pytest phase10 schema + contract (54 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-2/logs/04_pytest_phase10.log"
+    },
+    {
+      "command": "pytest related set A (68 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-2/logs/06a_pytest_related.log"
+    },
+    {
+      "command": "pytest related set B (79 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-2/logs/06b_pytest_related.log"
+    },
+    {
+      "command": "ruff check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-2/logs/01_ruff.log"
+    },
+    {
+      "command": "mypy",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-2/logs/02_mypy.log"
+    },
+    {
+      "command": "makemigrations --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-2/logs/03_makemigrations_check.log"
+    },
+    {
+      "command": "round trip from zero, 18-table version",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-2/logs/05_db_roundtrip.log"
+    }
+  ],
+  "security_evidence": [
+    "Pay stored as ciphertext only",
+    "Pay access log append-only",
+    "Pay and money column names known to the redaction guard"
+  ],
+  "decisions": [
+    "DEC-022 answered",
+    "DEC-021 (c) answered",
+    "P10-D9 (a) answered",
+    "P10-D8 asked"
+  ],
+  "risks": [
+    "Small-group labour rate reveals pay (P10-R9)",
+    "Read-only DB role gets SELECT on pay tables until grants.sql is changed"
+  ],
+  "rollback": "migrate platform_core 0056; refused while PHASE_10 rows exist",
+  "review_request": "PASS"
+}
