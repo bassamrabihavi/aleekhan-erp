@@ -1,0 +1,15 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.7.0 -- F:\aleekhan\wt-golden\.venv\Scripts\python.exe
+hypothesis profile 'aleekhan' -> database=None, deadline=None, max_examples=200, derandomize=True
+django: version: 5.2.20, settings: aleekhan.settings_test (from ini)
+rootdir: F:\aleekhan\wt-golden\backend
+configfile: pyproject.toml
+plugins: hypothesis-6.170.4, platformdirs-4.16.0, django-4.14.0
+collecting ... collected 1 item
+
+platform_core/tests/test_phase04_gate_b_golden.py::test_gate_b_bom_dxf_reconciliation_golden SKIPPED
+
+=========================== short test summary info ===========================
+SKIPPED [1] platform_core\tests\test_phase04_gate_b_golden.py:45: Gate (b) BOM/DXF golden: ALEEKHAN_PRIVATE_DIR is set but the reviewed extract phase04_gate_b\reconciliation_extract.json does not exist yet (PHASE_04_DISCOVERY section 7 G facts pending; never faked)
+============================= 1 skipped in 0.44s ==============================
+PYTEST_EXIT=0
