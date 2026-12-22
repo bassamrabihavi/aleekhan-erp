@@ -30,15 +30,14 @@ from . import openapi_contract as oc
 
 PLANNED_PATH: Path = oc.REPO_ROOT / "docs" / "api" / "planned" / "phase-08.yaml"
 STEP = "08.4"
-OPERATION_COUNT = 94
-PATH_COUNT = 76
+OPERATION_COUNT = 97
+PATH_COUNT = 78
 PERMISSION = re.compile(r"^quality\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 MUTATING = {"post", "patch", "put", "delete"}
 SUB_COLLECTIONS = {"revisions", "measurements", "defects", "capa-actions", "blocked-goods-dispositions"}
 BUILD_ORDERS = {"INDEPENDENT", "WAITS_PHASE_06", "WAITS_PHASE_07", "WAITS_PHASE_09"}
 DEC_019 = {"DEC-019"}
 REQUIRED_BLOCKS = {
-    "approveQualityGrade": DEC_019,
     "approveQualitySpecRevision": DEC_019,
     "getEffectiveQualitySpec": DEC_019,
     "proposeActualGrades": DEC_019,
@@ -47,16 +46,17 @@ REQUIRED_BLOCKS = {
     "decideReturnDisposition": DEC_019,
     "approveDeviationPermit": DEC_019,
 }
-# DEC-019 is asked in seven questions; Q1 (same or higher ships, lower needs a permit) is decided.
+# DEC-019 is asked in seven questions; Q1 (same or higher ships, lower needs a permit) and
+# Q2 for products (A+ > A > B > C) are decided; the material grade list of Q2 is open.
 Q1 = "DEC-019-Q1"
+Q2 = "DEC-019-Q2"
 OPEN_QUESTIONS = {
-    "approveQualityGrade": {"DEC-019-Q2"},
     "approveQualitySpecRevision": {"DEC-019-Q3"},
     "getEffectiveQualitySpec": {"DEC-019-Q5"},
-    "proposeActualGrades": {"DEC-019-Q2", "DEC-019-Q3"},
-    "decideQcDisposition": {"DEC-019-Q2", "DEC-019-Q3"},
-    "correctReleaseRecord": {"DEC-019-Q2", "DEC-019-Q3"},
-    "decideReturnDisposition": {"DEC-019-Q2", "DEC-019-Q3"},
+    "proposeActualGrades": {"DEC-019-Q3"},
+    "decideQcDisposition": {"DEC-019-Q3"},
+    "correctReleaseRecord": {"DEC-019-Q3"},
+    "decideReturnDisposition": {"DEC-019-Q3"},
     "approveDeviationPermit": {"DEC-019-Q6"},
 }
 USES_Q1 = {
@@ -84,6 +84,7 @@ REQUIRED_PENDING = {
     "verifyNcr": {"N8-6"},
     "closeNcr": {"N8-6"},
     "recordCapaEffectiveness": {"N8-6"},
+    "cancelApprovedCapaAction": {"N8-6"},
     "approveDeviationPermit": {"N8-8"},
 }
 WAITS_PHASE_07 = {
@@ -114,7 +115,20 @@ WAITS_PHASE_09 = {
     "decideBlockedGoods",
     "getBlockedGoodsDisposition",
 }
-WAITS_PHASE_06 = {"startIncomingInspection", "decideIncomingInspection"}
+# the inspection table itself is created by the migration that needs the PHASE_06 lots (REV-1203)
+WAITS_PHASE_06 = {
+    "startIncomingInspection",
+    "decideIncomingInspection",
+    "listInspections",
+    "getInspection",
+    "listInspectionMeasurements",
+    "recordInspectionMeasurement",
+    "listInspectionDefects",
+    "recordInspectionDefect",
+    "attachInspectionEvidence",
+    "submitInspection",
+    "cancelInspection",
+}
 MFA_PERMISSIONS = {
     "quality.grade.approve",
     "quality.spec.approve",
@@ -297,13 +311,22 @@ def test_approvals_and_releases_need_fresh_mfa() -> None:
 def test_blocked_and_pending_sets() -> None:
     assert _marker("x-aleekhan-blocked-by") == REQUIRED_BLOCKS
     assert _marker("x-aleekhan-pending-proposal") == REQUIRED_PENDING
-    assert _marker("x-aleekhan-conditionally-blocked-by") == {"decideIncomingInspection": {"DEC-096"}}
+    assert _marker("x-aleekhan-conditionally-blocked-by") == {
+        "decideIncomingInspection": {"DEC-096"},
+        "approveQualityGrade": DEC_019,  # only the material list
+    }
     assert _marker("x-aleekhan-provisional-by") == {"decideIncomingInspection": {"DEC-015"}}
-    assert _marker("x-aleekhan-open-questions") == OPEN_QUESTIONS
+    open_questions = OPEN_QUESTIONS | {"approveQualityGrade": {"DEC-019-Q2-MATERIAL"}}
+    assert _marker("x-aleekhan-open-questions") == open_questions
     assert OPEN_QUESTIONS.keys() == REQUIRED_BLOCKS.keys()
-    assert not any(Q1 in q for q in OPEN_QUESTIONS.values())  # decided 2026-12-22 16:46 UTC
-    assert _marker("x-aleekhan-decided-questions") == {key: {Q1} for key in USES_Q1}
-    assert {k: set(v) for k, v in _conv()["open_questions"].items()} == OPEN_QUESTIONS
+    assert not any({Q1, Q2} & q for q in open_questions.values())  # decided 16:46 and 17:30 UTC
+    decided = {key: {Q1, Q2} for key in USES_Q1} | {
+        "approveDeviationPermit": {Q1},
+        "approveQualityGrade": {Q2},
+        "proposeActualGrades": {Q2},
+    }
+    assert _marker("x-aleekhan-decided-questions") == decided
+    assert {k: set(v) for k, v in _conv()["open_questions"].items()} == open_questions
     for key, expected in (
         ("blocked_by_decisions", REQUIRED_BLOCKS),
         ("pending_new_decisions", REQUIRED_PENDING),
@@ -396,6 +419,136 @@ def test_qc01_same_or_higher_ships_and_lower_needs_a_permit() -> None:
     assert asked == {"serial_id", "grade_id"} and "Fail closed" in op["description"]
 
 
+# ---- one permit match rule for release, pick and dispatch (REV-1201)
+def _matches(permit: dict[str, Any], facts: dict[str, Any], conditions: list[dict[str, Any]]) -> bool:
+    """Reads the rule of the contract; a missing fact refuses. The 08.3 engine must agree."""
+    for rule in conditions:
+        value = permit[rule["permit"]]
+        if "equals" in rule:
+            ok = value == rule["equals"]
+        elif "equals_fact" in rule:
+            ok = value is not None and value == facts[rule["equals_fact"]]
+        elif "null_or_equals_fact" in rule:
+            ok = value is None or value == facts[rule["null_or_equals_fact"]]
+        elif "not_after_fact" in rule:
+            ok = value <= facts[rule["not_after_fact"]]
+        else:
+            ok = value > facts[rule["after_fact"]]
+        if not ok:
+            return False
+    return True
+
+
+def test_a_permit_covers_only_its_own_grade_kind_serial_revision_and_window() -> None:
+    rule = _conv()["permit_match_rule"]
+    assert rule["applies_to"] == ["release", "pick", "dispatch"] and rule["missing_fact"] == "refuse"
+    assert "exactly its accepted grade" in rule["grades_between"]
+    facts = {
+        "serial_id": "S1",
+        "unit": "PIECE",
+        "actual_grade_id": "G-low",
+        "order_required_grade_id": "G-high",
+        "pinned_spec_revision_id": "R1",
+        "serial_technical_package_id": "P1",
+        "now": "2026-01-15",
+    }
+    permit = {
+        "kind": "GRADE_DIFFERENCE",
+        "state": "APPROVED",
+        "serial_id": "S1",
+        "unit": "PIECE",
+        "accepted_grade_id": "G-low",
+        "required_grade_id": "G-high",
+        "spec_revision_id": "R1",
+        "technical_package_id": None,
+        "valid_from": "2026-01-01",
+        "valid_to": "2026-02-01",
+    }
+    assert set(permit) <= set(_schemas()["DeviationPermit"]["properties"])
+    assert _matches(permit, facts, rule["conditions"])
+    other_kinds = [k for k in _schemas()["DeviationKind"]["enum"] if k != "GRADE_DIFFERENCE"]
+    other_states = [k for k in _schemas()["DeviationState"]["enum"] if k != "APPROVED"]
+    wrong = [{"kind": k} for k in other_kinds] + [{"state": k} for k in other_states]
+    wrong += [
+        {"accepted_grade_id": "G-middle"},  # a grade between the two is not covered
+        {"accepted_grade_id": "G-lowest"},
+        {"accepted_grade_id": None},
+        {"required_grade_id": "G-other"},
+        {"serial_id": "S2"},
+        {"unit": "PAIR"},
+        {"spec_revision_id": "R2"},
+        {"technical_package_id": "P2"},
+        {"valid_from": "2026-01-16"},
+        {"valid_to": "2026-01-15"},
+    ]
+    for change in wrong:
+        assert not _matches({**permit, **change}, facts, rule["conditions"]), change
+    for fact in ("actual_grade_id", "order_required_grade_id"):
+        assert not _matches(permit, {**facts, fact: None}, rule["conditions"]), fact
+    for op_id in (
+        "decideQcDisposition",
+        "correctReleaseRecord",
+        "decideReturnDisposition",
+        "getGradeAllowance",
+    ):
+        assert "permit_match_rule" in _ops()[op_id]["description"], op_id
+
+
+def _permit_body(**over: Any) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "kind": "GRADE_DIFFERENCE",
+        "serial_id": UUID_A,
+        "required_grade_id": UUID_A,
+        "accepted_grade_id": UUID_B,
+        "spec_revision_id": UUID_A,
+        "quantity": 1,
+        "valid_from": NOW,
+        "valid_to": NOW,
+        "justification_fa": "synthetic",
+    }
+    return {k: v for k, v in (body | over).items() if v != "ABSENT"}
+
+
+def test_a_permit_names_its_grades_and_its_revision() -> None:
+    name = "DeviationPermitCreateRequest"
+    assert _valid(name, _permit_body())
+    assert _valid(name, _permit_body(spec_revision_id=None, technical_package_id=UUID_A))
+    other = {"kind": "APPEARANCE_CHANGE", "required_grade_id": None, "accepted_grade_id": None}
+    assert _valid(name, _permit_body(**other))
+    for bad in (
+        {"accepted_grade_id": "ABSENT"},
+        {"accepted_grade_id": None},
+        {"required_grade_id": "ABSENT"},
+        {"required_grade_id": None},
+        {"spec_revision_id": "ABSENT"},
+        {"spec_revision_id": None, "technical_package_id": None},
+        {**other, "spec_revision_id": "ABSENT"},
+        {"kind": "APPEARANCE_CHANGE"},  # only a grade permit may name grades
+    ):
+        assert not _valid(name, _permit_body(**bad)), bad
+    # the stored permit follows the same rules, so no reader has to guess
+    assert _schemas()["DeviationPermit"]["allOf"] == _schemas()[name]["allOf"]
+    update = "DeviationPermitUpdateRequest"
+    assert _valid(update, {"quantity": 2})
+    for change in ({"accepted_grade_id": None}, {"spec_revision_id": None, "technical_package_id": None}):
+        assert not _valid(update, change), change
+
+
+def test_product_grades_are_the_four_the_employer_decided_and_still_need_an_approval() -> None:
+    grades = _conv()["decided_product_grades"]
+    assert grades["highest_first"] == ["A+", "A", "B", "C"] and "17:30 UTC" in grades["source"]
+    assert grades["material_list"] == "OPEN"  # never defaulted
+    approve = _ops()["approveQualityGrade"]
+    assert "409" in approve["responses"] and approve["x-aleekhan-mfa-step-up"] is True
+    assert "Approving a grade of the material list answers 409" in approve["description"]
+    assert "x-aleekhan-blocked-by" not in approve
+    assert "nothing is active before its approval" in _schemas()["QualityGrade"]["description"]
+
+
+def test_quality_uses_the_lock_order_of_production_and_finished_goods() -> None:
+    assert _conv()["lock_order"] == ["work_batch", "qc_release_record", "stock_balance"]
+
+
 def test_dispositions_name_their_source_and_hold_is_not_final() -> None:
     schemas = _schemas()
     assert schemas["QcDispositionKind"]["enum"] == ["RELEASED", "REWORK", "HOLD", "SCRAP"]
@@ -483,6 +636,9 @@ def test_a_disposition_is_taken_back_only_as_a_whole() -> None:
     op = _ops()["reverseQcDisposition"]
     assert "reverse_quality_disposition" in op["description"] and "DISPOSITION_IN_USE" in op["description"]
     assert "reverseProductionEntry refuses QC entries" in _conv()["production_rule"]
+    assert (
+        "a correction keeps it" in _schemas()["ReleaseRecord"]["properties"]["disposition_id"]["description"]
+    )
     # no way to name a line or a quantity: whole disposition only
     assert set(_schemas()["DispositionReverseRequest"]["properties"]) == {
         "reason",
@@ -502,11 +658,21 @@ def test_blocked_goods_leave_the_store_only_on_a_quality_disposition() -> None:
     assert schemas["BlockedGoodsKind"]["enum"] == ["REWORK", "SCRAP"]
     assert "stays ON_HOLD" in record["description"] and "Moves no stock" in record["description"]
     assert "BLOCKED_GOODS_STILL_OPEN" in _ops()["releaseProductHold"]["description"]
-    assert "BLOCKED_GOODS_REWORK_NOT_AVAILABLE" in _ops()["decideBlockedGoods"]["description"]
+    assert "source_kind STORE_BLOCKED" in _ops()["decideBlockedGoods"]["description"]
     body = {"product_hold_id": UUID_A, "kind": "SCRAP", "quantity": 1, "reason": "synthetic"}
     assert _valid("BlockedGoodsDecisionRequest", body)
     for bad in ({**body, "quantity": 0}, {**body, "kind": "RELEASED"}):
         assert not _valid("BlockedGoodsDecisionRequest", bad)
+
+
+def test_reworked_returns_come_back_as_a_first_submission_without_the_return_mark() -> None:
+    mark = _schemas()["InspectionSubmission"]["properties"]["customer_return_id"]
+    assert "submission 1" in mark["description"] and "does not carry the return mark" in mark["description"]
+    assert (
+        "open_returned_goods_rework(caller, *, source_kind CUSTOMER_RETURN | STORE_BLOCKED"
+        in (_conv()["production_rule"])
+    )
+    assert "counted quantity as returned_qty" in _ops()["decideReturnDisposition"]["description"]
 
 
 def test_production_can_ask_whether_a_batch_or_lot_is_on_hold() -> None:
@@ -571,6 +737,56 @@ def test_qc03_closing_needs_evidence_and_verification() -> None:
     assert (
         len({_ops()[o]["x-aleekhan-permission"] for o in ("approveNcrAction", "verifyNcr", "closeNcr")}) == 3
     )
+
+
+def _may_verify(actions: list[dict[str, Any]], rule: dict[str, Any]) -> bool:
+    answers = {a[rule["answer_field"]]: a for a in actions if a["state"] != "CANCELLED"}
+
+    def settled(action: dict[str, Any]) -> bool:
+        if action["state"] != rule["answered_state"]:
+            return action["state"] in rule["settled_states"]
+        end: dict[str, Any] | None = action
+        while end is not None and end["state"] == rule["answered_state"]:
+            end = answers.get(end["capa_action_id"])
+        return end is not None and end["state"] == rule["answer_must_end_in"]
+
+    effective = sum(a["state"] == "EFFECTIVE" for a in actions)
+    return effective >= rule["minimum_effective"] and all(settled(a) for a in actions)
+
+
+def test_a_failed_or_impossible_action_never_blocks_the_case_for_ever() -> None:
+    conv = _conv()
+    ncr, capa = conv["ncr_transitions"], conv["capa_transitions"]
+    assert set(ncr) == set(_schemas()["NcrState"]["enum"])
+    assert set(capa) == set(_schemas()["CapaState"]["enum"])
+    assert [s for s, nxt in ncr.items() if not nxt] == ["CLOSED"]
+    assert "INVESTIGATED" in ncr["ACTION_APPROVED"] and "CANCELLED" in capa["APPROVED"]
+    rule = conv["ncr_verification_rule"]
+    assert rule["proposal"] == "N8-6"
+    assert rule["answer_field"] in _schemas()["CapaActionCreateRequest"]["properties"]
+    assert {"supersedes_action_id", "superseded_by_action_id", "cancel_reason"} <= set(
+        _schemas()["CapaAction"]["required"]
+    )
+
+    def action(no: str, state: str, supersedes: str | None = None) -> dict[str, Any]:
+        return {"capa_action_id": no, "state": state, "supersedes_action_id": supersedes}
+
+    failed, good = action("1", "NOT_EFFECTIVE"), action("2", "EFFECTIVE", "1")
+    chain = [failed, action("2", "NOT_EFFECTIVE", "1"), action("3", "EFFECTIVE", "2")]
+    assert _may_verify([failed, good], rule) and _may_verify(chain, rule)
+    assert _may_verify([action("1", "CANCELLED"), action("2", "EFFECTIVE")], rule)
+    for bad in (
+        [],
+        [failed],
+        [failed, action("2", "EFFECTIVE")],  # effective, but answers nothing
+        [failed, action("2", "CANCELLED", "1"), action("3", "EFFECTIVE")],
+        [action("1", "CANCELLED")],  # nothing effective
+        [good, action("4", "DONE")],
+        chain[:2],
+    ):
+        assert not _may_verify(bad, rule), bad
+    cancel = _ops()["cancelApprovedCapaAction"]
+    assert cancel["x-aleekhan-mfa-step-up"] is True and "neither the action owner" in cancel["description"]
 
 
 def _ncr(**over: Any) -> dict[str, Any]:

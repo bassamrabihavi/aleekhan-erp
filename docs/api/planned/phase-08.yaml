@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API - planned PHASE_08 (Quality)
-  version: 0.4.0-planned
+  version: 0.6.0-planned
   summary: PLANNED operations of PHASE_08 (QA / QC / NCR / CAPA); none is routed.
   description: 'Work-ahead draft of step 08.1 (2026-12-22). PHASE_08 is NOT formally started. Every operation is a proposal
     for step 08.4. No grade criterion, defect code, sample size, AQL figure, tolerance or severity threshold is contained
@@ -130,8 +130,10 @@ paths:
       summary: Approve a grade code and its rank (second person)
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.grade.approve` (PROPOSED, N8-1:
         no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never the
-        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule
-        gate: 409 RULE_NOT_APPROVED until DEC-019-Q2 is decided; nothing is written.'
+        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). Approving
+        a grade of the material list answers 409 RULE_NOT_APPROVED until DEC-019 is decided. The four product codes and their
+        order are decided (decided_product_grades); the approval by a second person stays. Another product code or order needs
+        a new employer decision.'
       x-aleekhan-permission: quality.grade.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -174,9 +176,11 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
+      x-aleekhan-conditionally-blocked-by:
       - DEC-019
       x-aleekhan-open-questions:
+      - DEC-019-Q2-MATERIAL
+      x-aleekhan-decided-questions:
       - DEC-019-Q2
       x-aleekhan-build-order: INDEPENDENT
   /quality/grades/{grade_id}/retire:
@@ -984,6 +988,94 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: INDEPENDENT
+  /quality/sample-plan-revisions/{sample_plan_revision_id}:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '08.4'
+    parameters:
+    - $ref: '#/components/parameters/SamplePlanRevisionId'
+    get:
+      tags:
+      - quality-standard
+      operationId: getSamplePlanRevision
+      summary: Get a sampling revision with its rules
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.sample_plan.read` (PROPOSED, N8-1:
+        no role holds it yet; a record outside the caller''s scope answers 404).'
+      x-aleekhan-permission: quality.sample_plan.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SamplePlanRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: INDEPENDENT
+    patch:
+      tags:
+      - quality-standard
+      operationId: updateSamplePlanRevision
+      summary: Edit a DRAFT sampling revision
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.sample_plan.manage` (PROPOSED,
+        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
+        the resource (412 on a stale version).'
+      x-aleekhan-permission: quality.sample_plan.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SamplePlanRevisionUpdateRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SamplePlanRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: INDEPENDENT
   /quality/sample-plan-revisions/{sample_plan_revision_id}/submit:
     x-aleekhan-status: planned
     x-aleekhan-step: '08.4'
@@ -1643,7 +1735,7 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-build-order: INDEPENDENT
+      x-aleekhan-build-order: WAITS_PHASE_06
   /quality/incoming-inspections:
     x-aleekhan-status: planned
     x-aleekhan-step: '08.4'
@@ -1784,7 +1876,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-build-order: INDEPENDENT
+      x-aleekhan-build-order: WAITS_PHASE_06
   /quality/inspections/{inspection_id}/measurements:
     x-aleekhan-status: planned
     x-aleekhan-step: '08.4'
@@ -1822,7 +1914,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-build-order: INDEPENDENT
+      x-aleekhan-build-order: WAITS_PHASE_06
     post:
       tags:
       - quality-inspection
@@ -1870,7 +1962,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-build-order: INDEPENDENT
+      x-aleekhan-build-order: WAITS_PHASE_06
   /quality/inspections/{inspection_id}/defects:
     x-aleekhan-status: planned
     x-aleekhan-step: '08.4'
@@ -1908,7 +2000,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-build-order: INDEPENDENT
+      x-aleekhan-build-order: WAITS_PHASE_06
     post:
       tags:
       - quality-inspection
@@ -1954,7 +2046,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-build-order: INDEPENDENT
+      x-aleekhan-build-order: WAITS_PHASE_06
   /quality/inspections/{inspection_id}/attach-evidence:
     x-aleekhan-status: planned
     x-aleekhan-step: '08.4'
@@ -2009,7 +2101,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-build-order: INDEPENDENT
+      x-aleekhan-build-order: WAITS_PHASE_06
   /quality/inspections/{inspection_id}/submit:
     x-aleekhan-status: planned
     x-aleekhan-step: '08.4'
@@ -2064,7 +2156,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-build-order: INDEPENDENT
+      x-aleekhan-build-order: WAITS_PHASE_06
   /quality/inspections/{inspection_id}/cancel:
     x-aleekhan-status: planned
     x-aleekhan-step: '08.4'
@@ -2119,7 +2211,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-build-order: INDEPENDENT
+      x-aleekhan-build-order: WAITS_PHASE_06
   /quality/inspections/{inspection_id}/decide-incoming:
     x-aleekhan-status: planned
     x-aleekhan-step: '08.4'
@@ -2237,8 +2329,8 @@ paths:
       summary: Propose actual grades per quantity (QC only)
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.actual_grade.propose` (PROPOSED,
         N8-1: no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
-        the resource (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED until DEC-019-Q2, DEC-019-Q3 is decided; nothing
-        is written. Cannot be served before PHASE_07 exists.'
+        the resource (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED until DEC-019-Q3 is decided; nothing is written.
+        Cannot be served before PHASE_07 exists.'
       x-aleekhan-permission: quality.actual_grade.propose
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2285,8 +2377,9 @@ paths:
       x-aleekhan-blocked-by-dependency:
       - PHASE_07
       x-aleekhan-open-questions:
-      - DEC-019-Q2
       - DEC-019-Q3
+      x-aleekhan-decided-questions:
+      - DEC-019-Q2
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/inspections/{inspection_id}/decide-disposition:
     x-aleekhan-status: planned
@@ -2301,10 +2394,10 @@ paths:
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (PROPOSED,
         N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until DEC-019-Q2, DEC-019-Q3, N8-5 is decided; nothing is written. Cannot be served
-        before PHASE_07 exists. Calls production.services.qc.apply_quality_disposition (idempotent by disposition_id) and,
-        at the final quality gate only, creates one release record per RELEASED line in the same transaction. A lower grade
-        without a permit cannot be RELEASED; it stays HOLD.'
+        Rule gate: 409 RULE_NOT_APPROVED until DEC-019-Q3, N8-5 is decided; nothing is written. Cannot be served before PHASE_07
+        exists. Calls production.services.qc.apply_quality_disposition (idempotent by disposition_id) and, at the final quality
+        gate only, creates one release record per RELEASED line in the same transaction. A lower grade without a permit cannot
+        be RELEASED; it stays HOLD. A lower grade is covered only by a permit that fits permit_match_rule.'
       x-aleekhan-permission: quality.qc_disposition.decide
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -2354,10 +2447,10 @@ paths:
       x-aleekhan-pending-proposal:
       - N8-5
       x-aleekhan-open-questions:
-      - DEC-019-Q2
       - DEC-019-Q3
       x-aleekhan-decided-questions:
       - DEC-019-Q1
+      - DEC-019-Q2
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/dispositions/{qc_disposition_id}/reverse:
     x-aleekhan-status: planned
@@ -2374,8 +2467,10 @@ paths:
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07 exists.
         The only way to take back a QC entry. Calls production.services.qc.reverse_quality_disposition and withdraws the release
-        records in the same transaction. Refused (DISPOSITION_IN_USE) while any of the goods are received by the FG warehouse,
-        once the next operation used the units, or once rework from it started.'
+        records in the same transaction. Refused (DISPOSITION_IN_USE) while the net received quantity is not zero (checked
+        by PHASE_07 under the batch lock), once the next operation or packing used the units, once rework from it started,
+        and in the other cases PHASE_07 lists (held units decided later, batch split or merged, scrap used by a replacement,
+        work order closed).'
       x-aleekhan-permission: quality.qc_disposition.reverse
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -2890,10 +2985,11 @@ paths:
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_record.correct` (PROPOSED,
         N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until DEC-019-Q2, DEC-019-Q3, N8-5 is decided; nothing is written. Cannot be served
-        before PHASE_07 exists. Allowed only while the net received quantity is zero, otherwise RELEASE_RECORD_IN_USE. After
-        a receipt: PHASE_09 reverses the whole receipt, this operation withdraws and releases again, then the goods are received
-        under the new record (P08-C-38). Quantity errors are not corrected here (P08-C-34).'
+        Rule gate: 409 RULE_NOT_APPROVED until DEC-019-Q3, N8-5 is decided; nothing is written. Cannot be served before PHASE_07
+        exists. Allowed only while the net received quantity is zero, otherwise RELEASE_RECORD_IN_USE. After a receipt: PHASE_09
+        reverses the whole receipt, this operation withdraws and releases again, then the goods are received under the new
+        record (P08-C-38). Quantity errors are not corrected here (P08-C-34). A lower grade is covered only by a permit that
+        fits permit_match_rule.'
       x-aleekhan-permission: quality.release_record.correct
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -2943,10 +3039,10 @@ paths:
       x-aleekhan-pending-proposal:
       - N8-5
       x-aleekhan-open-questions:
-      - DEC-019-Q2
       - DEC-019-Q3
       x-aleekhan-decided-questions:
       - DEC-019-Q1
+      - DEC-019-Q2
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/release-status:
     x-aleekhan-status: planned
@@ -2992,6 +3088,7 @@ paths:
       - PHASE_07
       x-aleekhan-decided-questions:
       - DEC-019-Q1
+      - DEC-019-Q2
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/grade-allowance:
     x-aleekhan-status: planned
@@ -3003,8 +3100,8 @@ paths:
       summary: Is this grade allowed for this serial, and for what quantity
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (PROPOSED,
         N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07 exists.
-        Same service function PHASE_09 calls inside its transaction. Fail closed: until product grades have an approved rank
-        (DEC-019 Q2) every answer is REFUSED.'
+        Same service function PHASE_09 calls inside its transaction. Fail closed: until the product grades are approved in
+        the system every answer is REFUSED. A lower grade is covered only by a permit that fits permit_match_rule.'
       x-aleekhan-permission: quality.release_status.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3044,6 +3141,7 @@ paths:
       - PHASE_07
       x-aleekhan-decided-questions:
       - DEC-019-Q1
+      - DEC-019-Q2
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/return-reinspections:
     x-aleekhan-status: planned
@@ -3210,10 +3308,12 @@ paths:
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (PROPOSED,
         N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until DEC-019-Q2, DEC-019-Q3, N8-5 is decided; nothing is written. Cannot be served
-        before PHASE_07, PHASE_09 exists. Each RELEASED part creates a new release record naming the return. Reworked goods
-        come back later as a normal new release without that mark. A lower grade needs permit coverage again. REWORK and SCRAP
-        parts call production.services.qc.open_customer_return_rework in the same transaction. Moves no stock.'
+        Rule gate: 409 RULE_NOT_APPROVED until DEC-019-Q3, N8-5 is decided; nothing is written. Cannot be served before PHASE_07,
+        PHASE_09 exists. Each RELEASED part creates a new release record naming the return. Reworked goods come back later
+        as a normal new release without that mark. A lower grade needs permit coverage again. A lower grade is covered only
+        by a permit that fits permit_match_rule. REWORK and SCRAP parts call production.services.qc.open_returned_goods_rework
+        in the same transaction with source_kind CUSTOMER_RETURN, always with the counted quantity as returned_qty (the first
+        call of a return fixes it). Moves no stock.'
       x-aleekhan-permission: quality.qc_disposition.decide
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -3264,10 +3364,10 @@ paths:
       x-aleekhan-pending-proposal:
       - N8-5
       x-aleekhan-open-questions:
-      - DEC-019-Q2
       - DEC-019-Q3
       x-aleekhan-decided-questions:
       - DEC-019-Q1
+      - DEC-019-Q2
       x-aleekhan-build-order: WAITS_PHASE_09
   /quality/release-records/{release_record_id}/blocked-goods-dispositions:
     x-aleekhan-status: planned
@@ -3320,8 +3420,8 @@ paths:
         N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written.
         Cannot be served before PHASE_07, PHASE_09 exists. Takes the row lock of the release record. The sum of all such dispositions
-        never exceeds the released quantity. REWORK answers 409 BLOCKED_GOODS_REWORK_NOT_AVAILABLE until PHASE_07 offers an
-        entry for it (P08-C-40).'
+        never exceeds the released quantity. After PHASE_09 has posted goods out, Quality calls production.services.qc.open_returned_goods_rework
+        with source_kind STORE_BLOCKED, source_id = the id of this disposition and returned_qty = its quantity.'
       x-aleekhan-permission: quality.qc_disposition.decide
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -3777,7 +3877,7 @@ paths:
       tags:
       - quality-ncr
       operationId: verifyNcr
-      summary: ACTION_APPROVED -> VERIFIED (all actions effective; verifier is not an action owner)
+      summary: ACTION_APPROVED -> VERIFIED (no action left without an effective answer; verifier is not an action owner)
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.ncr.verify` (PROPOSED, N8-1: no
         role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never the
         maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule
@@ -3947,7 +4047,9 @@ paths:
       operationId: createCapaAction
       summary: Plan a corrective or preventive action
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.capa.manage` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+        no role holds it yet; a record outside the caller''s scope answers 404). From INVESTIGATED, or from ACTION_APPROVED
+        when an action is NOT_EFFECTIVE or was cancelled after approval: the case then goes back to INVESTIGATED in the same
+        transaction and needs a new approve-action. Actions already approved keep running.'
       x-aleekhan-permission: quality.capa.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4129,6 +4231,66 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: INDEPENDENT
+  /quality/capa-actions/{capa_action_id}/cancel-approved:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '08.4'
+    parameters:
+    - $ref: '#/components/parameters/CapaActionId'
+    post:
+      tags:
+      - quality-ncr
+      operationId: cancelApprovedCapaAction
+      summary: Cancel an APPROVED action that can no longer be done (reason; second person)
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.ncr.approve_action` (PROPOSED,
+        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+        the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
+        Rule gate: 409 RULE_NOT_APPROVED until N8-6 is decided; nothing is written. The person who cancels is neither the
+        action owner nor the one who planned it.'
+      x-aleekhan-permission: quality.ncr.approve_action
+      x-aleekhan-mfa-step-up: true
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapaAction'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-pending-proposal:
+      - N8-6
       x-aleekhan-build-order: INDEPENDENT
   /quality/capa-actions/{capa_action_id}/complete:
     x-aleekhan-status: planned
@@ -5021,7 +5183,7 @@ components:
       - VERIFIED
       - CLOSED
       description: STATE_EVENT l.9. CLOSED needs evidence (handoff) and a verification (QC-03); the only step back is ACTION_APPROVED
-        -> INVESTIGATED after a NOT_EFFECTIVE check (proposal N8-6).
+        -> INVESTIGATED after a NOT_EFFECTIVE check or a cancelled APPROVED action (proposal N8-6).
     NcrSubjectKind:
       type: string
       enum:
@@ -5038,6 +5200,8 @@ components:
       - EFFECTIVE
       - NOT_EFFECTIVE
       - CANCELLED
+      description: EFFECTIVE, NOT_EFFECTIVE and CANCELLED are terminal. A NOT_EFFECTIVE action stays visible and is answered
+        by a superseding action (proposal N8-6).
     CapaKind:
       type: string
       enum:
@@ -5125,8 +5289,9 @@ components:
           - integer
           - 'null'
           minimum: 1
-          description: PRODUCT only; 1 = highest. Set by the factory (DEC-019 Q2) and frozen by the approval. null = unranked
-            = comparison refused. Always null for MATERIAL (DEC-096 stays).
+          description: 'PRODUCT only; 1 = highest. Decided by the employer (DEC-019 Q2, 2026-12-22 17:30 UTC): A+ = 1, A =
+            2, B = 3, C = 4; frozen by the approval. null = unranked = comparison refused. Always null for MATERIAL (DEC-096
+            stays).'
         status:
           $ref: '#/components/schemas/QualityCatalogueStatus'
         approved_by:
@@ -5148,8 +5313,9 @@ components:
         row_version:
           type: integer
           minimum: 1
-      description: 'A grade code with its approved rank. Codes and order are open (DEC-019 Q2): nothing is seeded and an unknown,
-        unapproved or unranked grade always means refuse. Criteria live in the approved spec revision.'
+      description: A grade code with its approved rank. Product codes and order are decided (DEC-019 Q2), the material list
+        is open; nothing is active before its approval and an unknown, unapproved or unranked grade always means refuse. Criteria
+        live in the approved spec revision.
     QualityGradePage:
       type: object
       additionalProperties: false
@@ -5814,6 +5980,32 @@ components:
           type: string
           minLength: 3
           maxLength: 500
+    SamplePlanRevisionUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        method:
+          type: string
+          enum:
+          - FULL_INSPECTION
+          - TABLE
+        rules:
+          type: array
+          minItems: 0
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/SamplePlanRule'
+        source_reference_fa:
+          type: string
+          minLength: 1
+          maxLength: 500
+        change_reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+      description: Only while DRAFT.
+      minProperties: 1
     DefectCode:
       type: object
       additionalProperties: false
@@ -6733,6 +6925,7 @@ components:
       - submission_no
       - origin
       - parent_submission_id
+      - customer_return_id
       - submitted_quantity
       - ledger_entry_id
       - released_quantity
@@ -6774,6 +6967,13 @@ components:
           - string
           - 'null'
           format: uuid
+        customer_return_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: 'Set only on submission 1 of a CUSTOMER_RETURN batch: origin REWORK, no parent. The release record
+            of such a submission does not carry the return mark: the goods are received like new production.'
         submitted_quantity:
           $ref: '#/components/schemas/QuantityByUnit'
         ledger_entry_id:
@@ -7329,6 +7529,8 @@ components:
           - string
           - 'null'
           format: uuid
+          description: Disposition the goods come from; a correction keeps it. PHASE_07 needs this link to reverse a disposition.
+            Null only for origin CUSTOMER_RETURN and its corrections.
         return_disposition_id:
           type:
           - string
@@ -7474,7 +7676,6 @@ components:
       enum:
       - REWORK
       - SCRAP
-      description: REWORK is refused until PHASE_07 has an entry for goods that were never a customer return (P08-C-40).
     BlockedGoodsState:
       type: string
       enum:
@@ -7745,6 +7946,7 @@ components:
           items:
             type: string
             format: uuid
+          description: Only permits that fit permit_match_rule.
         refusal:
           type:
           - string
@@ -8197,7 +8399,8 @@ components:
             type: string
             format: uuid
           description: Document revision ids (scan CLEAN only; otherwise 409 FILE_NOT_RELEASED).
-      description: Accepted only when every action not CANCELLED is EFFECTIVE.
+      description: Accepted only when every action is EFFECTIVE, CANCELLED or superseded by an EFFECTIVE one (directly or
+        through a chain), and at least one is EFFECTIVE.
     NcrCloseRequest:
       type: object
       additionalProperties: false
@@ -8239,6 +8442,11 @@ components:
       - completed_at
       - completion_evidence_document_revision_ids
       - effectiveness_checks
+      - supersedes_action_id
+      - superseded_by_action_id
+      - cancelled_by
+      - cancelled_at
+      - cancel_reason
       - created_by
       - created_at
       - row_version
@@ -8291,6 +8499,32 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/CapaEffectivenessCheck'
+        supersedes_action_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The NOT_EFFECTIVE action of the same case that this action answers. At most one live answer per action.
+        superseded_by_action_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        cancelled_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        cancelled_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        cancel_reason:
+          type:
+          - string
+          - 'null'
+          minLength: 3
+          maxLength: 500
         created_by:
           type:
           - string
@@ -8371,6 +8605,12 @@ components:
           oneOf:
           - $ref: '#/components/schemas/UtcTimestamp'
           - type: 'null'
+        supersedes_action_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The NOT_EFFECTIVE action of the same case that this action answers. At most one live answer per action.
     CapaActionUpdateRequest:
       type: object
       additionalProperties: false
@@ -8545,6 +8785,43 @@ components:
           minimum: 1
       description: Limited to one serial, a quantity, a revision and a time window (45_52 QA_TESTS l.46). Not a substitute
         approval.
+      allOf:
+      - if:
+          properties:
+            kind:
+              const: GRADE_DIFFERENCE
+          required:
+          - kind
+        then:
+          required:
+          - required_grade_id
+          - accepted_grade_id
+          properties:
+            required_grade_id:
+              type: string
+              format: uuid
+            accepted_grade_id:
+              type: string
+              format: uuid
+        else:
+          properties:
+            required_grade_id:
+              type: 'null'
+            accepted_grade_id:
+              type: 'null'
+      - anyOf:
+        - required:
+          - spec_revision_id
+          properties:
+            spec_revision_id:
+              type: string
+              format: uuid
+        - required:
+          - technical_package_id
+          properties:
+            technical_package_id:
+              type: string
+              format: uuid
     DeviationPermitPage:
       type: object
       additionalProperties: false
@@ -8636,6 +8913,45 @@ components:
           - string
           - 'null'
           format: uuid
+      description: Both grades are compulsory for GRADE_DIFFERENCE and forbidden for every other kind; at least one revision
+        reference is compulsory for every kind.
+      allOf:
+      - if:
+          properties:
+            kind:
+              const: GRADE_DIFFERENCE
+          required:
+          - kind
+        then:
+          required:
+          - required_grade_id
+          - accepted_grade_id
+          properties:
+            required_grade_id:
+              type: string
+              format: uuid
+            accepted_grade_id:
+              type: string
+              format: uuid
+        else:
+          properties:
+            required_grade_id:
+              type: 'null'
+            accepted_grade_id:
+              type: 'null'
+      - anyOf:
+        - required:
+          - spec_revision_id
+          properties:
+            spec_revision_id:
+              type: string
+              format: uuid
+        - required:
+          - technical_package_id
+          properties:
+            technical_package_id:
+              type: string
+              format: uuid
     DeviationPermitUpdateRequest:
       type: object
       additionalProperties: false
@@ -8657,14 +8973,10 @@ components:
           - 'null'
           format: uuid
         required_grade_id:
-          type:
-          - string
-          - 'null'
+          type: string
           format: uuid
         accepted_grade_id:
-          type:
-          - string
-          - 'null'
+          type: string
           format: uuid
         quantity:
           type: integer
@@ -8682,8 +8994,18 @@ components:
           - string
           - 'null'
           format: uuid
-      description: Only while DRAFT.
+      description: Only while DRAFT. The changed permit must still satisfy the rules of DeviationPermitCreateRequest, otherwise
+        400.
       minProperties: 1
+      not:
+        required:
+        - spec_revision_id
+        - technical_package_id
+        properties:
+          spec_revision_id:
+            type: 'null'
+          technical_package_id:
+            type: 'null'
     DeviationApproveRequest:
       type: object
       additionalProperties: false
@@ -9192,8 +9514,8 @@ x-aleekhan-conventions:
     - quality-ncr
     - quality-deviation
     - quality-overview
-    operation_count: 94
-    path_count: 76
+    operation_count: 97
+    path_count: 78
     permissions:
     - quality.actual_grade.propose
     - quality.capa.complete
@@ -9261,8 +9583,6 @@ x-aleekhan-conventions:
     - blocked-goods-dispositions
     side_effect_free_operations: []
     blocked_by_decisions:
-      approveQualityGrade:
-      - DEC-019
       approveQualitySpecRevision:
       - DEC-019
       getEffectiveQualitySpec:
@@ -9307,6 +9627,8 @@ x-aleekhan-conventions:
       verifyNcr:
       - N8-6
       closeNcr:
+      - N8-6
+      cancelApprovedCapaAction:
       - N8-6
       recordCapaEffectiveness:
       - N8-6
@@ -9374,6 +9696,8 @@ x-aleekhan-conventions:
     conditionally_blocked:
       decideIncomingInspection:
       - DEC-096
+      approveQualityGrade:
+      - DEC-019
     refusal_reasons:
       STATE_TRANSITION_NOT_ALLOWED:
       - SPEC_REVISION_IMMUTABLE
@@ -9395,10 +9719,10 @@ x-aleekhan-conventions:
       - QUALITY_GATE_NOT_FINAL
       - DISPOSITION_ALREADY_REVERSED
       - DISPOSITION_IN_USE
+      - CAPA_ACTION_NOT_ANSWERED
       - RELEASE_NOT_ON_HOLD
       - BLOCKED_GOODS_STILL_OPEN
       - BLOCKED_GOODS_QUANTITY_EXCEEDED
-      - BLOCKED_GOODS_REWORK_NOT_AVAILABLE
       - RETURN_ALREADY_DECIDED
       - RETURN_REQUEST_CONTENT_DIFFERS
       - PRODUCT_ON_HOLD
@@ -9412,6 +9736,7 @@ x-aleekhan-conventions:
       - CAPA_NOT_EFFECTIVE
       - CAPA_ACTION_MISSING
       - DEVIATION_NOT_VALID
+      - DEVIATION_DOES_NOT_MATCH
       - DEVIATION_QUANTITY_EXCEEDED
       - DEVIATION_APPROVAL_MISSING
       - UPSTREAM_PHASE_NOT_AVAILABLE
@@ -9424,8 +9749,11 @@ x-aleekhan-conventions:
       - MATERIAL_GRADE_HAS_NO_RANK
       - SUBJECT_REFERENCE_MISMATCH
       - VALIDITY_WINDOW_INVALID
+      - DEVIATION_GRADES_MISSING
+      - DEVIATION_REVISION_MISSING
       SELF_APPROVAL_FORBIDDEN:
       - APPROVER_IS_MAKER
+      - CANCELLER_IS_ACTION_OWNER
       - VERIFIER_IS_ACTION_OWNER
       - HOLD_RELEASED_BY_APPLIER
       ACCESS_DENIED:
@@ -9445,16 +9773,47 @@ x-aleekhan-conventions:
       *, qc_submission_id, disposition_id, lines [{outcome, source, qty, defect_code}], idempotency_key, request_id=None),
       idempotent by disposition_id. A whole disposition is taken back only by production.services.qc.reverse_quality_disposition(caller,
       *, disposition_id, reversal_id, reason, idempotency_key); reverseProductionEntry refuses QC entries. REWORK and SCRAP
-      of returned goods: production.services.qc.open_customer_return_rework(caller, *, return_id, serial_id, source_work_batch_id,
-      outcome, qty, idempotency_key). Agreed by both threads, proposed until 07.1 is reviewed.'
+      of returned or blocked goods: production.services.qc.open_returned_goods_rework(caller, *, source_kind CUSTOMER_RETURN
+      | STORE_BLOCKED, source_id, serial_id, source_work_batch_id, outcome, returned_qty, qty, idempotency_key); agreed in
+      messages, the PHASE_07 text (1e48a7d) still has the older open_customer_return_rework. All proposed until 07.1 is reviewed.'
     release_record_rule: Grade, quantity, serial and batch of a release record are immutable; correction = withdrawal + new
       record. State ACTIVE / ON_HOLD / WITHDRAWN is changed by Quality and read by PHASE_09 under the same row lock (QC-02
       race).
     return_rule: PHASE_09 calls quality.services.returns.request_reinspection, idempotent on return_id. The result per part
       is RELEASED, REWORK or SCRAP and sums to the counted quantity; RELEASED creates a new release record that names the
-      return. Agreed by both threads, proposed until 08.1 and 09.1 are reviewed.
+      return. The result is in the PHASE_09 text (INV-09-10); the request is agreed in messages, not yet in that text (4c0d715).
+    permit_match_rule:
+      applies_to:
+      - release
+      - pick
+      - dispatch
+      conditions:
+      - permit: kind
+        equals: GRADE_DIFFERENCE
+      - permit: state
+        equals: APPROVED
+      - permit: serial_id
+        equals_fact: serial_id
+      - permit: unit
+        equals_fact: unit
+      - permit: accepted_grade_id
+        equals_fact: actual_grade_id
+      - permit: required_grade_id
+        equals_fact: order_required_grade_id
+      - permit: spec_revision_id
+        null_or_equals_fact: pinned_spec_revision_id
+      - permit: technical_package_id
+        null_or_equals_fact: serial_technical_package_id
+      - permit: valid_from
+        not_after_fact: now
+      - permit: valid_to
+        after_fact: now
+      quantity: The open quantities of all matching permits together cover the quantity.
+      missing_fact: refuse
+      grades_between: A permit covers exactly its accepted grade, not the grades between it and the required grade (DEC-019
+        Q6 may widen this).
     permit_use_rule: Coverage is checked at release and when picking; the use is written at dispatch in the PHASE_09 transaction
-      and given back by a dispatch reversal, never by a customer return. Not covered = refused. Agreed by both threads (INV-09-11),
+      and given back by a dispatch reversal, never by a customer return. Not covered = refused. In the PHASE_09 text (INV-09-11),
       proposed until 08.1 and 09.1 are reviewed.
     blocked_goods_rule: Goods in the FG store under an ON_HOLD release leave only on a BlockedGoodsDisposition, never above
       its quantity; PHASE_09 posts them and emits fg.stock.issued_blocked with its id.
@@ -9474,34 +9833,79 @@ x-aleekhan-conventions:
       - quality.return_reinspection.decided
       - quality.disposition.reversed
       - quality.blocked_goods_disposition.decided
+    lock_order:
+    - work_batch
+    - qc_release_record
+    - stock_balance
+    decided_product_grades:
+      source: Employer card, 2026-12-22 17:30 UTC (DEC-019 Q2)
+      highest_first:
+      - A+
+      - A
+      - B
+      - C
+      material_list: OPEN
     decided_questions:
+      DEC-019-Q2: 'APPROVED by the employer (card, 2026-12-22 17:30 UTC): product grades A+ > A > B > C; materials get a separate
+        list whose content is still open.'
       DEC-019-Q1: 'APPROVED by the employer (card, 2026-12-22 16:46 UTC), products only: same grade or higher ships freely;
         a lower grade only with a deviation permit. Material lots stay with DEC-096.'
     open_questions:
       approveQualityGrade:
-      - DEC-019-Q2
+      - DEC-019-Q2-MATERIAL
       approveQualitySpecRevision:
       - DEC-019-Q3
       getEffectiveQualitySpec:
       - DEC-019-Q5
       proposeActualGrades:
-      - DEC-019-Q2
       - DEC-019-Q3
       decideQcDisposition:
-      - DEC-019-Q2
       - DEC-019-Q3
       correctReleaseRecord:
-      - DEC-019-Q2
       - DEC-019-Q3
       decideReturnDisposition:
-      - DEC-019-Q2
       - DEC-019-Q3
       approveDeviationPermit:
       - DEC-019-Q6
+    ncr_transitions:
+      OPEN:
+      - CONTAINED
+      CONTAINED:
+      - INVESTIGATED
+      INVESTIGATED:
+      - ACTION_APPROVED
+      ACTION_APPROVED:
+      - INVESTIGATED
+      - VERIFIED
+      VERIFIED:
+      - CLOSED
+      CLOSED: []
+    capa_transitions:
+      PLANNED:
+      - APPROVED
+      - CANCELLED
+      APPROVED:
+      - DONE
+      - CANCELLED
+      DONE:
+      - EFFECTIVE
+      - NOT_EFFECTIVE
+      EFFECTIVE: []
+      NOT_EFFECTIVE: []
+      CANCELLED: []
+    ncr_verification_rule:
+      proposal: N8-6
+      settled_states:
+      - EFFECTIVE
+      - CANCELLED
+      answered_state: NOT_EFFECTIVE
+      answer_field: supersedes_action_id
+      answer_must_end_in: EFFECTIVE
+      minimum_effective: 1
     closure_rule: An NCR is CLOSED only from VERIFIED, with evidence and a verification by a person who owns none of the actions
       (QC-03, STATE_EVENT l.9; different person = proposal N8-6).
-    grade_rule: RequiredGrade and ActualGrade are separate records. The rank of a product grade is approved data (DEC-019
-      Q2), never derived from its name; unknown or unranked = refuse.
+    grade_rule: 'RequiredGrade and ActualGrade are separate records. The rank of a product grade is approved data (decided
+      order: DEC-019 Q2), never derived from its name; unknown or unranked = refuse.'
     money_rule: No price, cost, salary or customer contact field.
     out_of_scope_phase_08:
     - stock ledger, receipt, issue, reservation (PHASE_06)

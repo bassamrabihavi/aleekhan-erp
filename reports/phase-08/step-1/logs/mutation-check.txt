@@ -1,11 +1,16 @@
-Mutation check: each edit of a copy of phase-08.yaml must make the test file fail
-edit: s/minItems: 1$/minItems: 0/
-2 failed, 21 passed in 4.39s
-edit: 0,/IdempotencyKey'/s/#\/components\/parameters\/IdempotencyKey'/#\/components\/parameters\/RequestId'/
-2 failed, 21 passed in 4.20s
-edit: 0,/x-aleekhan-mfa-step-up: true/s//x-aleekhan-mfa-step-up: false/
-1 failed, 22 passed in 5.53s
-edit: 0,/x-aleekhan-blocked-by:/s//x-aleekhan-ignored:/
-1 failed, 22 passed in 5.61s
-restored copy:
-23 passed in 4.48s
+$ env PYTHON=/tmp/p08/venv/bin/python bash reports/phase-08/step-1/logs/mutation_check_phase08.sh
+cwd: aleekhan-erp; Python 3.13.18; base commit 2dc4f0d + uncommitted rework 1
+evidence may be empty: 2 failed, 27 passed in 3.95s
+first write without idempotency key: 2 failed, 27 passed in 4.87s
+first MFA flag off: 2 failed, 27 passed in 5.73s
+first decision gate removed: 1 failed, 28 passed in 4.07s
+accepted_grade_id removed everywhere: 2 failed, 27 passed in 5.31s
+rule: accepted grade condition removed: 1 failed, 28 passed in 6.23s
+rule: kind condition removed: 1 failed, 28 passed in 4.75s
+rule: another kind accepted: 1 failed, 28 passed in 5.69s
+rule: required grade condition removed: 1 failed, 28 passed in 5.49s
+rule: not used at dispatch: 1 failed, 28 passed in 3.98s
+approved action cannot be cancelled: 1 failed, 28 passed in 4.03s
+failed action counts as settled: 1 failed, 28 passed in 5.56s
+restored file: 29 passed in 4.44s
+exit=0

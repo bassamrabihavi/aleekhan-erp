@@ -1,5 +1,5 @@
 $ /tmp/p08/venv/bin/pytest -v -p no:cacheprovider platform_core/tests/test_api_contract_planned_phase08.py
-cwd: backend; Python 3.13.18; base commit 0277598 + uncommitted 08.1 files
+cwd: backend; Python 3.13.18; base commit 2dc4f0d + uncommitted rework 1
 ============================= test session starts ==============================
 platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /tmp/p08/venv/bin/python3
 hypothesis profile 'aleekhan' -> database=None, deadline=None, max_examples=200, derandomize=True
@@ -7,31 +7,37 @@ django: version: 5.2.20, settings: aleekhan.settings_test (from ini)
 rootdir: ~/aleekhan-erp/backend
 configfile: pyproject.toml
 plugins: platformdirs-4.16.0, hypothesis-6.170.4, django-4.14.0
-collecting ... collected 23 items
+collecting ... collected 29 items
 
-platform_core/tests/test_api_contract_planned_phase08.py::test_document_is_valid_openapi_31_planned_and_labelled_as_work_ahead PASSED [  4%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_nothing_collides_with_the_main_contract PASSED [  8%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_every_operation_needs_the_session_and_a_proposed_permission PASSED [ 13%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_writes_are_idempotent_and_actions_carry_if_match PASSED [ 17%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_errors_are_structured_problems_and_reasons_use_existing_codes PASSED [ 21%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_approvals_and_releases_need_fresh_mfa PASSED [ 26%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_blocked_and_pending_sets PASSED [ 30%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_build_order_marks_what_waits_for_other_phases PASSED [ 34%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_no_money_salary_or_contact_field_and_no_shipped_factory_value PASSED [ 39%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_no_operation_writes_warehouse_stock_or_the_production_ledger PASSED [ 43%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_qc01_required_and_actual_grade_are_separate_and_the_rank_is_approved_data PASSED [ 47%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_qc01_same_or_higher_ships_and_lower_needs_a_permit PASSED [ 52%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_dispositions_name_their_source_and_hold_is_not_final PASSED [ 56%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_the_production_interface_is_the_one_of_phase_07 PASSED [ 60%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_document_is_valid_openapi_31_planned_and_labelled_as_work_ahead PASSED [  3%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_nothing_collides_with_the_main_contract PASSED [  6%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_every_operation_needs_the_session_and_a_proposed_permission PASSED [ 10%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_writes_are_idempotent_and_actions_carry_if_match PASSED [ 13%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_errors_are_structured_problems_and_reasons_use_existing_codes PASSED [ 17%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_approvals_and_releases_need_fresh_mfa PASSED [ 20%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_blocked_and_pending_sets PASSED [ 24%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_build_order_marks_what_waits_for_other_phases PASSED [ 27%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_no_money_salary_or_contact_field_and_no_shipped_factory_value PASSED [ 31%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_no_operation_writes_warehouse_stock_or_the_production_ledger PASSED [ 34%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_qc01_required_and_actual_grade_are_separate_and_the_rank_is_approved_data PASSED [ 37%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_qc01_same_or_higher_ships_and_lower_needs_a_permit PASSED [ 41%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_a_permit_covers_only_its_own_grade_kind_serial_revision_and_window PASSED [ 44%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_a_permit_names_its_grades_and_its_revision PASSED [ 48%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_product_grades_are_the_four_the_employer_decided_and_still_need_an_approval PASSED [ 51%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_quality_uses_the_lock_order_of_production_and_finished_goods PASSED [ 55%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_dispositions_name_their_source_and_hold_is_not_final PASSED [ 58%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_the_production_interface_is_the_one_of_phase_07 PASSED [ 62%]
 platform_core/tests/test_api_contract_planned_phase08.py::test_customer_returns_are_inspected_again_into_a_new_marked_release PASSED [ 65%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_permit_use_is_booked_once_per_departure PASSED [ 69%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_a_disposition_is_taken_back_only_as_a_whole PASSED [ 73%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_blocked_goods_leave_the_store_only_on_a_quality_disposition PASSED [ 78%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_permit_use_is_booked_once_per_departure PASSED [ 68%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_a_disposition_is_taken_back_only_as_a_whole PASSED [ 72%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_blocked_goods_leave_the_store_only_on_a_quality_disposition PASSED [ 75%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_reworked_returns_come_back_as_a_first_submission_without_the_return_mark PASSED [ 79%]
 platform_core/tests/test_api_contract_planned_phase08.py::test_production_can_ask_whether_a_batch_or_lot_is_on_hold PASSED [ 82%]
 platform_core/tests/test_api_contract_planned_phase08.py::test_release_record_is_immutable_with_one_grade_and_an_integer_quantity PASSED [ 86%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_qc02_a_hold_uses_the_lock_that_dispatch_takes PASSED [ 91%]
-platform_core/tests/test_api_contract_planned_phase08.py::test_qc03_closing_needs_evidence_and_verification PASSED [ 95%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_qc02_a_hold_uses_the_lock_that_dispatch_takes PASSED [ 89%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_qc03_closing_needs_evidence_and_verification PASSED [ 93%]
+platform_core/tests/test_api_contract_planned_phase08.py::test_a_failed_or_impossible_action_never_blocks_the_case_for_ever PASSED [ 96%]
 platform_core/tests/test_api_contract_planned_phase08.py::test_qc03_a_closed_case_without_verification_or_closure_is_not_representable PASSED [100%]
 
-============================== 23 passed in 4.49s ==============================
+============================== 29 passed in 4.24s ==============================
 exit=0
