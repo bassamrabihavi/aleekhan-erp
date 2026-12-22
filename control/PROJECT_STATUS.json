@@ -2883,13 +2883,13 @@
       "gate": "Phase-6",
       "domain": "Inventory",
       "issue": "مانده افتتاحیه دفتر موجودی عملیاتی — N6-2",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_06",
       "source": "06.1 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card 2026-12-22 13:33 UTC: option (c) — start now from Rahkaran totals as one UNLOTTED lot per material (no grade, no place; only for orders without grade requirement), then replace group by group with approved physical counts",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-22T14:35:22+00:00"
     },
     {
       "id": "DEC-096",
@@ -6259,7 +6259,15 @@
       "state": "IN_PROGRESS",
       "note": null,
       "commit": null
+    },
+    {
+      "at": "2026-12-22T14:35:22+00:00",
+      "kind": "decision",
+      "id": "DEC-095",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card 2026-12-22 13:33 UTC: option (c) — start now from Rahkaran totals as one UNLOTTED lot per material (no grade, no place; only for orders without grade requirement), then replace group by group with approved physical counts"
     }
   ],
-  "updated_at": "2026-12-22T13:15:56+00:00"
+  "updated_at": "2026-12-22T14:35:22+00:00"
 }

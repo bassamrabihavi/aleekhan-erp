@@ -8,7 +8,7 @@
 - **گام جاری:** 06.4 Backend/API (در حال انجام)
 - **پیشرفت:** 51/120 گام قبول‌شده
 - **آماده تست شما:** 2 مورد
-- **تصمیم P0 باز (کل پروژه):** 15
+- **تصمیم P0 باز (کل پروژه):** 14
 - **شروع پایلوت (PHASE_13):** خوش‌بینانه ۸ بهمن ۱۴۰۵ · مبنا **۲۲ بهمن ۱۴۰۵** · بدبینانه ۲۰ اسفند ۱۴۰۵
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
@@ -27,7 +27,6 @@
 | DEC-016 | P0 | مدت اعتبار Snapshot راهکاران و سیاست reimport/تطبیق | انبار + IT | OPEN |
 | DEC-017 | P0 | جدول تبدیل واحدها فوت/متر/رول/جفت/عدد با owner | انبار + مهندسی | OPEN |
 | DEC-033 | P1 | نحوه ثبت تأمین ساخت ابزار جدا از خرید ماده | تأمین + مهندسی | PROPOSED |
-| DEC-095 | P0 | مانده افتتاحیه دفتر موجودی عملیاتی — N6-2 | کارفرما | OPEN |
 | DEC-096 | P0 | شرایط مجاز بودن لات برای سفارش (گرید، مالک، ویژگی) پیش از DEC-019 — N6-3 | کارفرما | OPEN |
 | DEC-097 | P0 | قانون رزرو و تخصیص مواد به سریال (WH-02) — N6-4 | کارفرما | OPEN |
 | DEC-098 | P0 | چرخه عمر و بستن پرونده GAP (WH-04) — N6-5 | کارفرما | OPEN |
@@ -130,6 +129,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-22T14:35:22+00:00` decision id=DEC-095 status=APPROVED by=Bassam (employer) note=card 2026-12-22 13:33 UTC: option (c) — start now from Rahkaran totals as one UNLOTTED lot per material (no grade, no place; only for orders without grade requirement), then replace group by group with approved physical counts
 - `2026-12-22T13:15:56+00:00` step phase=PHASE_06 step=06.4 state=IN_PROGRESS
 - `2026-12-22T13:15:56+00:00` step phase=PHASE_06 step=06.3 state=PASS
 - `2026-12-22T12:34:41+00:00` step phase=PHASE_06 step=06.3 state=IN_REVIEW commit=3afb13d
@@ -144,4 +144,3 @@ flowchart LR
 - `2026-12-22T09:41:07+00:00` step phase=PHASE_06 step=06.2 state=REWORK
 - `2026-12-22T09:28:26+00:00` step phase=PHASE_06 step=06.2 state=IN_REVIEW commit=3d3ef04
 - `2026-12-22T08:14:32+00:00` decision id=DEC-094 status=APPROVED by=Bassam (employer) note=card 2026-12-22 06:40 UTC: option (a) new roles warehouse officer/manager, QA inspector, supply manager, data-integration officer
-- `2026-12-22T06:37:59+00:00` step phase=PHASE_06 step=06.2 state=IN_PROGRESS
