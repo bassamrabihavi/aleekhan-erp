@@ -1,0 +1,504 @@
+# PHASE_07 / 07.1 — Discovery & Contract (Cutting & Production MES)
+
+Status: DRAFT for review (2026-12-22). **Work ahead: PHASE_07 is NOT formally started.** PHASE_06 is still being built
+(its 06.4 is in review) and the phase file forbids executing a dependent phase before the earlier Gate; this step only
+writes documents and a planned contract. No migration, model, service, screen or real data is touched, and nothing here
+is an approved business rule.
+
+Phase file: `handoff/03_PHASE_PLAN/PHASE_07.md`. Pages: 21 (cutting), 22 (lines), 23 (operator terminal), 28 (line
+supervisor), 48 (hall board), 51 (maintenance and calibration, the part left over by PHASE_05, C-157 / C-158). None of
+the mockups is signed off (`docs/ui/MOCKUP_SIGNOFF.md` has no row for them); their numbers are samples.
+
+**Machine and private sources.** Written on `cloud-vm`; `ALEEKHAN_PRIVATE_DIR` is not set and no private file was
+opened. The station list of the old progress workbook (`reporting/report.xlsm`, C-120) is therefore unknown. Station
+names, reason codes, defect codes, tolerances, devices, people and instruments are asked in
+`PHASE_07_DECISION_INPUTS.md` section 16; none is invented.
+
+**Gap in the design pack.** `21_28_production_quality/` has no `assets/` folder and no `DESIGN_CONTRACT.json`, although
+its README and `index.html` refer to them. Pages 21, 22, 23 and 28 are bound from `DATA_MODEL.md`, `API_CONTRACT.md`,
+`QA_TESTS.md` and the preview images only; hidden states of those pages could not be read.
+
+Short names: `DOMAIN`, `STATE_EVENT` = the files in `handoff/02_DOMAIN_CONTRACTS/`; `ROLES` =
+`handoff/05_SECURITY/ROLE_PERMISSION_MATRIX_FA.md`; `TC/nn` = `handoff/10_REFERENCE_SPECS/time_capacity_v1/nn_*`;
+`21_28`, `45_52` = the design packs. Status words: RESOLVED (cites a rule), PROPOSED (technical, reviewer confirms), OPEN
+(cites the decision), NOTED (no business effect).
+
+Companions: decisions `PHASE_07_DECISION_INPUTS.md` (DEC-018, N7-1 … N7-13), Persian packet
+`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (98 operations on 89 paths, 12 tags, 44
+permissions), test `backend/platform_core/tests/test_api_contract_planned_phase07.py`.
+
+## 1. Acceptance cases and Gate trace
+
+| Source | Requirement | How it is met | Proof in 07.3 / 07.4 |
+|---|---|---|---|
+| WIP-01 (P0) | output above predecessor input is rejected | quantity rule in section 7, checked by the engine and by a DB trigger under the batch lock (P07-INV-01 … 04) | property test on random OPC graphs with several predecessors and BOM multipliers; two parallel postings for the last unit |
+| WIP-02 (P0) | split over parallel lines: complete genealogy and permission | approved line-split request (N7-3), also when somebody simply opens two batches; split / merge links and paired ledger entries (P07-INV-06, 07) | trace from any unit group back to work order, package and issued lots; attempt without approval |
+| WIP-03 (P0) | rework never credits quantity or SWU twice | a returned unit is its own movement, never new intake; first-pass output is the only creditable event (P07-INV-05) | TC15, TC16; repeated rework of one unit |
+| WIP-04 (P1) | offline replay is idempotent, conflicts resolved | permanent unique `device_event_id`, conflict queue (section 7.5, DEC-018) | replay after 24 h, reordered batch, wrong clock, activity closed meanwhile |
+| Gate | shift handover and undo are audited | frozen handover snapshot; reversal entries only (P07-INV-08, 10) | no UPDATE / DELETE grant or trigger path on the ledger |
+| 21_28 QA 21 | issue fits grade and package; complete sets ≤ limiting part; receiver confirms the count | grade is checked by PHASE_06 at reservation; sets are derived (7.2); `receiveBatchTransfer` | contract test, engine test |
+| 21_28 QA 22 | no double booking; both lines' capacity visible; plan changed only in Planning | page links to `proposeResourceTransfer` (PHASE_05) | link only |
+| 21_28 QA 23 | output ≤ remaining; repeated token has no effect; clock drift before commit | same rules as WIP-01 and WIP-04 | as above |
+| 21_28 QA 28 | no comparison of raw piece counts between operations; both targets kept | one row per person **and** operation, no total; target revisions | contract test exists |
+| 45_52 QA 48 | no salary, price or confidential data; last-sync time | own schema with a personal-field ban; `as_of` | contract test exists |
+| 45_52 QA 51 | expired instrument not valid for QC | `calibration_state` read by PHASE_08 | PHASE_08 |
+| TC13 | held batch or missing material blocks start and names the owner | `start_blockers` on the batch operation | engine test |
+
+General Gate conditions still missing by nature of work ahead: employer's start, accepted PHASE_06, approved permission
+matrix, real screens.
+
+## 2. Scope per entity
+
+| Entity → table | Decided | Proposed here | Open |
+|---|---|---|---|
+| Work order → `production_work_order` | linked to serial and approved OPC revision (DOMAIN l.15) | one live order per serial; package, BOM and OPC pinned at release | start conditions N7-5; cancelling N7-12 |
+| Batch → `production_work_batch` | STATE_EVENT states; `(work_batch_id, serial_id, opc_revision_id)` agreed with PHASE_08 | states MERGED and CANCELLED added; quantity in output units | — |
+| Batch operation → `production_batch_operation` | output never above input | one row per OPC operation at release, multiplier frozen | — |
+| Quantity ledger → `production_quantity_ledger`, `production_wip_balance` | atomic moves, no negative (DOMAIN l.15) | append-only integer entries between buckets | undo rights N7-6 |
+| Split / merge → `production_batch_link`, `production_line_split_request` | split needs permission and trace (DEC-092 PROVISIONAL (a): comes in phase 7) | approval at work-order level | who approves N7-3 |
+| Bundle, label → `production_bundle`, `production_bundle_label` | — | group only, holds no quantity; opaque label | QR policy DEC-018 |
+| Activity → `production_activity`, `…_participant` | real time of people and machines separate from standard (TC/03) | several persons allowed up to `max_persons` | credit split N7-2 |
+| Quality interface → `production_qc_submission`, `production_qc_disposition_entry` | agreed with PHASE_08 (section 15) | `batch_operation_id`, `source` added | — |
+| Rework, scrap, replacement → `production_rework_order`, `production_replacement_request` | separate route and real time (TC/03) | returned once per failure | N7-2, N7-4 |
+| Material → `production_material_receipt`, `…_batch`, `production_material_consumption`, `production_material_return_request` | Warehouse alone posts stock | mirrors one ISSUE entry, no stock effect | N7-11 |
+| Handover between lines → `production_batch_transfer` | receiver confirms (21_28 QA 21) | usable quantity = receiver's count | — |
+| Shift → `production_shift_instance`, `…_target_revision`, `…_presence`, `production_shift_handover` | one shift 07:50–17:30, Sun–Thu, three breaks, 520 min (employer) | window from the APPROVED calendar, never typed | N7-7, N7-9 |
+| Stops → `production_downtime`, `production_reason_code` | machine stops exist: `maintenance_downtime` (PHASE_05) | line / station / activity stops only; reference to the machine stop | N7-8 |
+| Station, device, offline event → `production_station`, `production_terminal_device`, `production_offline_event` | personal operator accounts, internal network (DEC-052) | nothing seeded | DEC-018 |
+| Maintenance order, instrument, calibration → `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` | C-157, C-158 | needs and dates only, no stock or purchase | N7-13 |
+| SWU credit | value not fixed (DEC-012 (b)) | not in the contract | N7-2 |
+
+Not in PHASE_07: inspection, defect master, grade, hold, NCR, CAPA, deviation (PHASE_08); finished goods (09); payroll,
+cost (10); AI actions (11); import of old progress records (12).
+
+## 3. Conflicts
+
+| ID | Conflict | Sources | Resolution |
+|---|---|---|---|
+| P07-C-01 | Path families: `/cutting/boards/commands/StartCut` (21_28), `/production/batches`, `/production/activities` (STATE_EVENT), `POST /production/operation-events` (TC/04), repository style `/{resource}/{id}/{action}` | as named | PROPOSED: repository style (C-09); map in section 11 |
+| P07-C-02 | BOM gives two multipliers for a cut part: `path_quantities` (engineering) and `PART.cut_qty_per_unit` (production sheet) | `engineering/bom_aggregate.py`, `bom_models.py` | PROPOSED: they must be equal; otherwise release of the work order is refused (`CUT_QTY_MISMATCH`) and Engineering corrects the BOM. Whether the factory cuts extra on purpose is asked (N7-4) |
+| P07-C-03 | BOM quantities are decimals, pieces are whole | `qty_per_parent` Decimal | PROPOSED: a node used by an operation must have a whole path quantity (`NODE_QUANTITY_NOT_COUNTABLE`); metres of leather are material, not pieces |
+| P07-C-04 | "8 single shoes are not 4 pairs" (TC/10 E): with one BOM node of quantity 2 per pair, 2 left shoes would count as a set | TC/10; `UnitOfMeasure` PAIR | PROPOSED: count alone cannot prove a pair. A product counted in PAIR needs separate left / right nodes, or a pairing operation with whole pairs as output; else the work-order release warns `LEFT_RIGHT_NOT_SEPARATE`. Engineering question F-6 |
+| P07-C-05 | The committed schedule has one row per serial and operation, so it cannot show one operation on two lines | `planning/models.py` unique (schedule_version, serial, opc_operation) | PROPOSED: production runs its approved split; Planning keeps one planned row and reads progress. A planning extension is a separate change (section 18) |
+| P07-C-06 | "Approval of line split" is a Planning right (DOMAIN l.12) while Production executes it | DOMAIN l.12, l.15 | OPEN → N7-3; recommendation keeps the approval with Planning |
+| P07-C-07 | A split could be bypassed by opening two batches and sending each to another line | own analysis | PROPOSED: the approval is checked at `assignBatchLine`, for every live batch of the work order |
+| P07-C-08 | Page 51 and `maintenance_downtime` already record machine stops; pages 22 / 23 want `StartDowntime` / `RegisterDowntime` | PHASE_05 services | PROPOSED: machine stop = existing `recordDowntime`; `production_downtime` covers stops without a machine and only references the machine stop. Minutes of one stop are counted in one table |
+| P07-C-09 | The `Idempotency-Key` record lives 24 h (`engine/idempotency.py`), an offline device may come back after a weekend | code | PROPOSED: permanent unique `device_event_id` and `posting_key` in the domain tables |
+| P07-C-10 | Names containing "token" are redacted and refused in event payloads; page 23 calls it `ActionToken` | `engine/redaction.py` | RESOLVED: `Idempotency-Key` online, `device_event_id` offline, `label_no` / `qr_text` for labels |
+| P07-C-11 | PHASE_06 lets a serial return up to "issued − returned"; consumption by Production is unknown to it, so consumed + returned could exceed issued | `warehouse/postings.py` `_issued_to`, `RETURN_EXCEEDS_ISSUE` | PROPOSED: Production refuses a return request above accepted − consumed; Warehouse posts only against a request once 07.6 is live. Needs a small change by the warehouse owner (section 18) |
+| P07-C-12 | Extra leather after scrap: PHASE_06 reserves at most the BOM requirement of the serial | `warehouse/separations.py` | OPEN → N7-4 (right) and a warehouse extension (path); until then an approved replacement that needs material waits with a task |
+| P07-C-13 | Opening stock is one unlotted lot per material (DEC-095 (c)), "complete genealogy" ends there | DECISION_LOG | PROPOSED: genealogy shows `lot_traceable = false`; WIP-02 is proven for batches and lines, not for such lots |
+| P07-C-14 | `warehouse.stock_transaction.issued` carries only ids of the transaction, no serial or lot | `docs/integration/EVENT_CATALOGUE.md` | PROPOSED: the consumer reads the ledger entries of the transaction through a warehouse read service |
+| P07-C-15 | DEC-012 is APPROVED as (b), but its text settles no rework credit; it moves the scale **and** the rework / setup policy before phase 7 | `control/decisions/DEC-084_PHASE05_PACKET.md` l.109–118 | OPEN → N7-2. Pages 22, 23, 28 and 48 show SWU in every mockup; until decided they show «در انتظار تصمیم» |
+| P07-C-16 | No time standard is published (DEC-011 method sheet unsigned), so percent of target cannot be computed | DEC-011; TC/03 | PROPOSED: `NO_APPROVED_STANDARD`, minutes null, never 0 |
+| P07-C-17 | A schedule can be committed only with published standards; requiring a committed schedule would stop production | PHASE_05 commit rule | OPEN → N7-5 (recommendation: warning, not a block) |
+| P07-C-18 | Shift handover presumes a next shift; the factory has one shift a day | employer fact; page 28 | OPEN → N7-7 |
+| P07-C-19 | Page 48 needs a screen without a person; accounts exist only for people, an operator session ends after 8 h idle / 12 h at most | `AccountKind`; DEC-052 | OPEN → N7-10 |
+| P07-C-20 | ROLES gives the operator "P station quantity", the supervisor only "R WIP" | ROLES l. Production Operator, Line Supervisor | OPEN → N7-1: supervisor may record for his own line, always under his own name |
+| P07-C-21 | "Rate of match at delivery" and "operator time overlap" look like judgements of people | pages 21, 28 | PROPOSED: overlap is a flag for review, no score |
+| P07-C-22 | Page 21 `InspectLeather` belongs to incoming quality | 21_28 page 24; PHASE_06 / 08 | RESOLVED: page 21 only shows the lot's quality state; inspection stays with Quality |
+| P07-C-23 | Setup and waiting operations have no pieces | `op_kind` SETUP, WAIT | PROPOSED: SETUP is time only and left out of the quantity graph; WAIT is passed with its pieces and carries no person minutes (TC/10 C) |
+| P07-C-24 | Station title ≠ operation | C-120, `OperationTemplate.legacy_aliases` | PROPOSED: a station groups operation templates; mapping from the old list waits for F-1 |
+| P07-C-25 | Is cutting a line? Handover "cut → line" needs both sides to be a `LineInstance` | PHASE_05 `resources` | OPEN → fact F-2; the contract works if cutting is registered as a line |
+| P07-C-26 | The audit chain takes one global lock per write; hundreds of taps at the end of a shift queue behind it | audit service | NOTED: measure in 07.7 (P07-R-05), do not weaken the chain |
+
+## 4. Decided and open
+
+Decided and used: DEC-003 (users only inside the system), DEC-011 (a), DEC-012 (b), DEC-052 (network and personal
+operator accounts), DEC-082 (release pins BOM and OPC), DEC-095 (c); the shift facts above. PROVISIONAL and used: DEC-015
+(a), DEC-092 (a), DEC-093 (a). "10 / 12 persons" is ignored on the employer's word; staffing is person by person.
+
+| Open | P | Blocks (409 `RULE_NOT_APPROVED`) | Does not block |
+|---|---|---|---|
+| N7-1 permissions | P0 | everything (no role has a right) | building 07.2 / 07.3 |
+| N7-2 SWU and rework credit | P0 | `reviseShiftTarget`, `getOperatorPerformance` | quantities, rework |
+| N7-3 line split | P0 | `requestLineSplit`, `approveLineSplit` | split on the same line |
+| N7-4 scrap, replacement | P0 | `recordScrap`, `requestReplacement`, `approveReplacement`, scrapped part of `completeReworkOrder` | output, returned rework |
+| N7-5 start conditions | P0 | `releaseWorkOrder`, `startOperation` | drafts, batches |
+| N7-6 undo | P0 | `reverseProductionEntry` | — |
+| N7-7 handover | P0 | `submitShiftHandover`, `acceptShiftHandover`, `disputeShiftHandover` | shift opening |
+| N7-8 stops | P1 | `startProductionDowntime`, `approveReasonCode` | machine stops (PHASE_05) |
+| N7-9 personal data | P1 | `getOperatorPerformance`, `recordShiftPresence` | recording work |
+| N7-10 hall board | P1 | `getPublicLineBoard` | `getLineBoard` |
+| N7-11 material | P1 | `acceptIssuedMaterial`, `recordMaterialConsumption` | — |
+| N7-12 cancelling | P1 | `cancelWorkOrder` | hold / resume |
+| N7-13 maintenance | P2 | `openMaintenanceOrder`, `registerMeasuringInstrument`, `recordCalibration` | — |
+| DEC-018 offline, QR, device | P1 | `registerTerminalDevice`, `revokeTerminalDevice`, `issueBundleLabel`, `lookUpBundleLabel`, `syncOfflineEvents`, `resolveOfflineConflict` | online terminal |
+
+## 5. Reuse of PHASE_02 – 06
+
+| Needed | Existing thing used as it is | PHASE_07 adds |
+|---|---|---|
+| Serial, quantity, unit | `product_identity` serial; status `IN_PRODUCTION` is reserved for this phase | asks the owner module's service to set it at the first start; never writes the table |
+| Route and parts | RELEASED `TechnicalPackage`, `OpcRevision`, `OpcOperation`, `OpcDependency` (FINISH_START), `path_quantities`, `topological_levels` | frozen copy of multipliers and lines per batch |
+| Cut list | `ProductionSheet`, `getProductionSheetCutList` | link on page 21 |
+| Plan | COMMITTED `ScheduleVersion`, `OperationInstance` | read for line proposal and target source |
+| Lines, calendar | `LineInstance`, APPROVED `CalendarRevision`, `CalendarShift`, `CalendarBreak` | shift **instance** per line and date (does not exist today) |
+| People | `WorkforceMember`, `SkillValidity`, `ShiftAssignment`, `PlannedAbsence` | presence per shift, participants |
+| Machines | `maintenance_machine`, `maintenance_downtime`, `recordDowntime`, `releaseMachineToProduction` | nothing in those tables |
+| Moving people or machines | `proposeResourceTransfer`, `approveResourceTransfer` | link on pages 22, 28 |
+| Material | `warehouse_stock_ledger` ISSUE / RETURN, `issue_separation`, `post_return` | receipt, consumption, return request |
+| Tasks, documents | `createTask`, document revisions | extra material, disputes, certificates |
+| Command pattern | first argument `caller: Caller`, keyword arguments, `unit_of_work`, audit and outbox in one transaction, `idempotency_lock` + `guard_replay`, `refuse()`, `check_version`, DB guards | own refusal enum `R7` |
+
+## 6. Data table (logical; 07.2 fixes DDL)
+
+All tables: UUID key, `created_at` UTC, `created_by`; mutable ones `row_version`. Migration numbers are not reserved:
+this branch ends at 0056 and other branches also add migrations.
+
+| Table | Main columns | Keys and checks |
+|---|---|---|
+| `production_work_order` | order_no, serial_id, technical_package_id, bom_revision_id, opc_revision_id, quantity, uom, schedule_version_id?, status, released_by / at | FK all; partial UNIQUE(serial_id) while live; quantity > 0; pins NOT NULL once released and immutable (trigger) |
+| `production_work_batch` | batch_no, work_order_id, serial_id, opc_revision_id, planned_qty, status | serial and OPC equal to the work order (composite FK); planned_qty ≥ 0 |
+| `production_batch_operation` | work_batch_id, opc_operation_id, units_per_output, line_id?, station_id?, route_decision, state, replacement_qty | UNIQUE(work_batch, opc_operation); units_per_output ≥ 1; replacement ≥ 0 |
+| `production_quantity_ledger` | transaction_id, batch_operation_id, kind, pass_kind, qty, uom, from_bucket?, to_bucket?, activity_id?, rework_order_id?, qc_submission_id?, reason_code_id?, defect_code?, reverses_entry_id?, posting_key, occurred_at, recorded_at, captured_offline | qty integer > 0; allowed (kind, from, to) combinations by CHECK; UNIQUE(posting_key); UNIQUE(reverses_entry_id); UPDATE / DELETE refused by trigger; index (batch_operation, recorded_at) |
+| `production_wip_balance` | batch_operation_id, bucket, qty | PK both; qty ≥ 0; written only with a ledger entry |
+| `production_batch_link` | kind, source_batch_id, target_batch_id, qty, transaction_id, line_split_request_id? | source ≠ target; UNIQUE(transaction, source, target) |
+| `production_line_split_request`, `…_share`, `…_operation` | work_order_id, reason, status, requested_by, decided_by | decided_by ≠ requested_by; at least 2 different lines |
+| `production_bundle`, `…_label` | bundle_no, qty, status; label_no, label_code_hash, revision, voided_at | one valid label per bundle (partial UNIQUE); random code, only its hash stored |
+| `production_activity`, `…_participant` | batch_operation_id, pass_kind, rework_order_id?, station_id?, machine_id?, state; member_id, from_at, to_at | rework_order NOT NULL exactly when REWORK; to_at > from_at |
+| `production_qc_submission` | work_batch_id, batch_operation_id, submission_no, submitted_qty, uom_code, ledger_entry_id, origin, parent_submission_id? | UNIQUE(batch_operation, submission_no); parent exactly when REWORK; uom_code PIECE / PAIR |
+| `production_qc_disposition_entry` | qc_submission_id, disposition_id, line_no, outcome, source, qty, defect_code?, ledger_entry_id | UNIQUE(disposition_id, line_no) |
+| `production_rework_order` | batch_operation_id, origin, qc_submission_id?, disposition_id?, qty, returned_qty, scrapped_qty, state | returned + scrapped ≤ qty |
+| `production_replacement_request` | work_batch_id, qty, needs_material, status, requested_by, decided_by + scrap entries | decided_by ≠ requested_by; one scrap entry in one live request |
+| `production_material_receipt`, `…_batch` | stock_ledger_entry_id, serial_id, accepted_qty?, state | UNIQUE(stock_ledger_entry_id); accepted ≥ 0 |
+| `production_material_consumption` | material_receipt_id, batch_operation_id, qty, kind, reverses_id? | qty > 0; append-only |
+| `production_material_return_request` | material_receipt_id, qty, as_remnant, status, posted_entry_id? | UNIQUE(posted_entry_id) |
+| `production_batch_transfer` | work_batch_id, from_line, to_line, proposed_qty, received_qty?, status | from ≠ to; receiver ≠ sender |
+| `production_shift_instance` | line_id, business_date, calendar_revision_id, shift_id, planned_start / end, status, supervisor | UNIQUE(line, business_date, shift) |
+| `production_shift_target_revision`, `production_shift_presence` | revision_no, target, source, reason; member_id, present | append-only targets; UNIQUE(shift, member) |
+| `production_shift_handover`, `…_line` | snapshot figures, given_by, received_by, same_person, status; counted_qty? | one per shift instance; snapshot immutable |
+| `production_reason_code` | kind, code, title_fa, outside_operator_control, needs_machine, status | UNIQUE(kind, code); approver ≠ proposer; empty at start |
+| `production_downtime` | line_id, station_id?, activity_id?, reason_code_id, machine_downtime_id?, started_at, ended_at?, status | ended > started; machine reference NOT NULL when the reason needs a machine |
+| `production_station`, `production_terminal_device` | line_id, code, title; device_no, title, status, last_seen_at | UNIQUE(line, code); empty at start |
+| `production_offline_event` | device_event_id, device_id, device_seq, captured_by, kind, payload, payload_hash, device_time, received_at, clock_offset, result, transaction_id? | UNIQUE(device_event_id); UNIQUE(device, device_seq); payload immutable |
+| `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` | machine_id, kind, due_on, status; description, qty; instrument_no; calibrated_on, valid_until, certificate, result | valid_until ≥ calibrated_on; calibration records append-only |
+
+## 7. Quantity model and invariants
+
+### 7.1 Buckets
+Every operation of a batch keeps its units in buckets: GOOD, REWORK, SCRAP and, at a quality gate, QC_UNDECIDED, QC_HELD,
+QC_RELEASED. Entries bring units in from outside, or move them between buckets.
+- `intake(o)` = sum of all buckets = units that ever entered operation o in this batch.
+- `out(o)` = GOOD, or QC_RELEASED at a quality gate: only these feed the next operation.
+- `m(o)` = units of the operation per output unit = BOM path quantity of its node; 1 without a node.
+
+### 7.2 The input rule (WIP-01)
+- First operation: `intake(o) ≤ planned × m(o) + replacement(o)`.
+- For **every** predecessor p of s: `intake(s) × m(p) ≤ out(p) × m(s)`.
+
+With several predecessors every edge must hold, so the scarcest part limits: this *is* the number of complete sets.
+Cross multiplication keeps everything in integers. Example (synthetic): bag with 1 body and 2 handles; bodies cut 10,
+handles cut 14. Assembly: 10 × 1 ≤ 10 × 1, but 10 × 2 ≤ 14 × 1 fails; at most 7 assemblies.
+- An edge states precedence, not consumption: two operations on the same part may each use its full output.
+- A skipped optional or alternative operation is taken out and its predecessors feed its successors. The choice is made
+  before the first quantity.
+- The rule is checked again whenever `out(p)` falls (undo, good unit found faulty), otherwise a reversal could make an
+  earlier posting illegal: `REVERSAL_BREAKS_NEXT_OPERATION`.
+- After a handover between lines the receiving line may take in only what its receiver counted.
+- Every posting locks the batch row first; a DB trigger repeats the check.
+
+### 7.3 Scrap and replacement
+Scrap uses up intake, so scrapped units cannot be made again by themselves. An approved replacement of k units adds to
+`replacement(o)` of the **first** operations upstream of the scrapped node only; later operations follow through the
+input rule. A replacement never exceeds the recorded scrap, so good output never exceeds the plan.
+
+### 7.4 Rework (WIP-03)
+Failed at the station: outside → REWORK → GOOD or SCRAP. Failed at Quality: QC_UNDECIDED → REWORK → QC_UNDECIDED (next
+submission, origin REWORK) or SCRAP. Neither return is new intake. Creditable quantity = first arrival of a unit in GOOD /
+QC_RELEASED, at most `planned × m(o)`. Whether rework time earns anything is N7-2; the quantity never does.
+
+### 7.5 Offline (WIP-04)
+Only OUTPUT, SCRAP, PAUSE, RESUME and CLOSE of an activity that was started online. The device stores time, running
+number and a random `device_event_id`. At sync the server computes the clock offset from `device_time_now`, applies
+events in device order under the online rules, and answers per event: APPLIED, DUPLICATE (same id, same content),
+CONFLICT (rule broken, clock or age outside the limit, activity changed) or REJECTED (malformed, revoked device, same id
+with other content). One conflict of an activity sends the later events of that activity to the queue as well. A person
+sends only his own events. While the limits are not given (F-4) every offline event goes to the queue. Signing in is
+impossible offline.
+
+### 7.6 Invariants
+
+| ID | Rule |
+|---|---|
+| P07-INV-01 | Every bucket ≥ 0; balance = sum of ledger entries |
+| P07-INV-02 | Input rule 7.2 holds after every transaction, for every edge |
+| P07-INV-03 | Good output of the last operation ≤ planned quantity of the batch |
+| P07-INV-04 | Sum of live batches ≤ work order quantity = serial quantity |
+| P07-INV-05 | Every ledger entry has a permanent unique key; a rework return is never intake |
+| P07-INV-06 | Split and merge conserve quantity per operation: OUT entries = IN entries, never creditable |
+| P07-INV-07 | The same operation of one work order runs on two lines only under an APPROVED line split |
+| P07-INV-08 | Ledger rows are never changed; one entry is reversed at most once |
+| P07-INV-09 | Per submission: undecided + released + rework + scrap + held = submitted |
+| P07-INV-10 | A handover snapshot is never changed |
+| P07-INV-11 | One ISSUE entry has at most one receipt; consumed + returned ≤ accepted ≤ issued; Production writes no stock |
+| P07-INV-12 | Machine stop minutes come from `maintenance_downtime` only |
+| P07-INV-13 | Pins of a released work order never change |
+| P07-INV-14 | One offline event has at most one effect, for ever |
+
+## 8. State machines (PROPOSED)
+
+- **Work order:** DRAFT → RELEASED → IN_PROGRESS (first posting) → COMPLETED (every batch QC_RELEASED, FG_RECEIVED,
+  MERGED or CANCELLED) → CLOSED. RELEASED / IN_PROGRESS ↔ ON_HOLD (no new start, running work may be closed). DRAFT →
+  CANCELLED; released ones only after N7-12.
+- **Batch:** PLANNED → MATERIAL_READY (accepted receipts, N7-11) → CUTTING (first cutting activity) → WORK_IN_PROGRESS
+  → QC_PENDING (every live unit submitted at the last gate) → QC_RELEASED | REWORK | HOLD → FG_RECEIVED (PHASE_09).
+  REWORK → QC_PENDING by the next submission. HOLD → QC_RELEASED | REWORK by a disposition of held units. Leaving
+  QC_PENDING only through dispositions. A mixed result shows the most restrictive state: HOLD, then REWORK. A route
+  without cutting goes from MATERIAL_READY to WORK_IN_PROGRESS. MERGED and CANCELLED are final.
+- **Batch operation:** OPEN → IN_PROGRESS → DONE; OPEN → SKIPPED. DONE falls back to IN_PROGRESS by a reversal.
+- **Activity:** RUNNING ↔ PAUSED → CLOSED. Not reopened; a new one is started.
+- **Submission:** no stored state; derived from P07-INV-09. HOLD is not final.
+- **Rework order:** OPEN → IN_PROGRESS → DONE; OPEN → CANCELLED only by reversing the station entry.
+- **Line split, replacement:** REQUESTED → APPROVED | REJECTED (also WITHDRAWN for a split).
+- **Transfer:** PROPOSED → ACCEPTED | DISPUTED | WITHDRAWN. **Material receipt:** PENDING → ACCEPTED | DISPUTED.
+- **Shift:** OPEN → HANDOVER_PENDING → CLOSED. **Handover:** SUBMITTED → ACCEPTED | DISPUTED. A dispute closes the shift
+  too; differences are corrected by ledger entries. A handover does not stop running activities, it lists them.
+- **Stop:** OPEN → RESOLVED | CANCELLED. **Reason code:** PROPOSED → ACTIVE → RETIRED.
+- **Offline conflict:** OPEN → APPLIED | DISCARDED. **Maintenance order:** OPEN → DONE | CANCELLED.
+
+Unknown, not assumed: end-of-day handling of work left running overnight (N7-7), overtime outside the calendar (F-7).
+
+## 9. Permissions — PROPOSED matrix v7.0 (N7-1)
+
+Roles exist already; none is new except a read-only display role if N7-10 is approved. OPT operator_terminal, LSUP
+line_supervisor, PM production_manager, PLM planning_manager, PO planning_officer, MNT maintenance_officer, WH
+warehouse_officer / warehouse_manager, QA qa_inspector, MV management_viewer, IT it_ops. `own` = own records, `line` = own
+line. Other roles: nothing. The owner may give himself a role; being admin approves nothing (DEC-003).
+
+| Permission | Holders | Operations |
+|---|---|---|
+| `production.order.read` | LSUP line, PM, PLM, PO, MV | `listWorkOrders`, `getWorkOrder`, `getWorkOrderProgress` |
+| `production.order.manage` | PO, PM | `createWorkOrder`, `holdWorkOrder`, `resumeWorkOrder` |
+| `production.order.release` | PM | `releaseWorkOrder` |
+| `production.order.cancel` **BA MFA** | PM (≠ releaser) | `cancelWorkOrder` |
+| `production.batch.read` | LSUP line, PM, PLM, PO, QA, WH, MV | `listWorkBatches`, `getWorkBatch`, `getWorkOrderGenealogy`, `listLineSplitRequests`, `listBundles`, `listBatchOperations`, `getCuttingBoard`, `listBatchTransfers`, `getLineBoard` |
+| `production.batch.manage` | LSUP line, PM | `createWorkBatch`, `assignBatchLine`, `splitWorkBatch`, `mergeWorkBatches`, `createBundle`, `voidBundle`, `decideBatchOperationRoute` |
+| `production.line_split.request` | LSUP line, PO, PM | `requestLineSplit` |
+| `production.line_split.approve` **BA MFA** | PLM (≠ requester) | `approveLineSplit`, `rejectLineSplit` |
+| `production.label.issue` | LSUP line | `issueBundleLabel` |
+| `production.ledger.read` | LSUP line, PM, QA | `listBatchLedgerEntries` |
+| `production.ledger.reverse` | OPT own, LSUP line, PM (limits N7-6) | `reverseProductionEntry` |
+| `production.activity.read` | OPT own, LSUP line, PM | `listProductionActivities`, `getMyTerminalWork`, `lookUpBundleLabel` |
+| `production.activity.record` | OPT own, LSUP line | `startOperation`, `pauseActivity`, `resumeActivity`, `closeActivity`, `recordOperationOutput`, `recordScrap`, `sendToStationRework`, `startReworkActivity`, `syncOfflineEvents` |
+| `production.qc.submit` | LSUP line | `submitToQuality` |
+| `production.qc.read` | LSUP line, PM, QA | `listQcSubmissions`, `getQcSubmission` |
+| `production.rework.read` | LSUP line, PM, QA | `listReworkOrders`, `getReworkOrder`, `listReplacementRequests` |
+| `production.rework.manage` | LSUP line, PM | `planRework`, `completeReworkOrder` |
+| `production.replacement.request` | LSUP line | `requestReplacement` |
+| `production.replacement.approve` **BA MFA** | PM (≠ requester) | `approveReplacement`, `rejectReplacement` |
+| `production.material.read` | LSUP line, PM, WH | `listProductionMaterialReceipts`, `listMaterialReturnRequests` |
+| `production.material.accept` | LSUP line | `acceptIssuedMaterial`, `requestMaterialReturn`, `cancelMaterialReturnRequest` |
+| `production.material.consume` | LSUP line | `recordMaterialConsumption` |
+| `production.transfer.propose` | LSUP line (sender) | `proposeBatchTransfer`, `withdrawBatchTransfer` |
+| `production.transfer.receive` | LSUP line (receiver ≠ sender) | `receiveBatchTransfer` |
+| `production.shift.read` | LSUP line, PM, PLM | `listShiftInstances`, `getShiftInstance`, `getShiftHandover` |
+| `production.shift.manage` | LSUP line, PM | `openShift`, `recordShiftPresence`, `submitShiftHandover`, `acceptShiftHandover`, `disputeShiftHandover` |
+| `production.shift_target.manage` | PM | `reviseShiftTarget` |
+| `production.performance.read` **S3** | OPT own, LSUP line, PM (N7-9) | `getOperatorPerformance` |
+| `production.downtime.read` | LSUP line, PM, PLM, MNT | `listProductionDowntimes` |
+| `production.downtime.record` | LSUP line, PM | `startProductionDowntime`, `resolveProductionDowntime`, `cancelProductionDowntime` |
+| `production.reason_code.read` | OPT, LSUP, PM, MNT, QA | `listReasonCodes` |
+| `production.reason_code.manage` | LSUP, PM | `proposeReasonCode`, `retireReasonCode` |
+| `production.reason_code.approve` **BA MFA** | PM (≠ proposer) | `approveReasonCode` |
+| `production.station.read` | OPT, LSUP, PM, PO | `listProductionStations` |
+| `production.station.manage` | PM | `createProductionStation`, `updateProductionStation` |
+| `production.terminal_device.read` | LSUP line, PM, IT | `listTerminalDevices` |
+| `production.terminal_device.manage` **MFA** | IT | `registerTerminalDevice`, `revokeTerminalDevice` |
+| `production.offline_conflict.read` | OPT own, LSUP line, PM | `listOfflineConflicts` |
+| `production.offline_conflict.resolve` | LSUP line, PM (≠ author) | `resolveOfflineConflict` |
+| `production.public_board.read` | display account (N7-10), PM, LSUP | `getPublicLineBoard` |
+| `maintenance.order.read` | MNT, PM, LSUP line | `listMaintenanceOrders`, `getMaintenanceOrder` |
+| `maintenance.order.manage` | MNT | `openMaintenanceOrder`, `addSparePartNeed`, `completeMaintenanceOrder`, `cancelMaintenanceOrder` |
+| `maintenance.instrument.read` | MNT, QA, PM | `listMeasuringInstruments` |
+| `maintenance.instrument.manage` | MNT | `registerMeasuringInstrument`, `recordCalibration` |
+
+**BA** = business approval: separation of duties and fresh MFA are forced by the existing DB check. Operators sign in
+without MFA on the internal network (DEC-052), therefore none of their rights is an approval. Record scope: own line via
+the line's org unit; a record outside the scope answers 404. Two same-line supervisors may be needed for
+`receiveBatchTransfer`: sender and receiver are different people by rule.
+
+## 10. UI binding (DRAFT mockups, sign-off needed before 07.5)
+
+A mock number is never shown. Each page shows `as_of`, and loading / empty / error / denied / offline / stale states.
+BOUND = operation exists in this contract or is served today; LATER = other phase.
+
+| Page | Element | Binding |
+|---|---|---|
+| 21 | complete sets delivered, active batches, table, "limiting part" | BOUND `getCuttingBoard`, `listBatchTransfers` |
+| 21 | waiting for leather | BOUND `listProductionMaterialReceipts` (PENDING); accept blocked N7-11 |
+| 21 | lot quality state | BOUND, PHASE_06 lot read; `InspectLeather` LATER (PHASE_08) |
+| 21 | match rate at delivery | computed from transfers, accepted ÷ proposed units; definition confirmed at sign-off |
+| 21 | extra material | blocked N7-4; needs warehouse extension (P07-C-12) |
+| 22 | lines, active station, WIP, stopped stations | BOUND `getLineBoard`, `listProductionDowntimes` |
+| 22 | output in SWU, plan achieved | blocked N7-2 and published standards |
+| 22 | shared resource load, move resource | BOUND, PHASE_05 `getAvailableCapacity`, `proposeResourceTransfer` |
+| 23 | current serial, remaining, start / output / stop / scrap | BOUND `getMyTerminalWork`, activity operations; start blocked N7-5, scrap N7-4 |
+| 23 | target of this shift | blocked N7-2 |
+| 23 | receipt number after posting | BOUND `LedgerPostingResult` |
+| 23 | connection state, waiting items | blocked DEC-018; without it the page says "not saved" when the connection is lost |
+| 23 | tool | PHASE_03 tool of the operation, read only |
+| 28 | people present | blocked N7-9 |
+| 28 | operator table, targets | blocked N7-2, N7-9; both targets shown |
+| 28 | stops outside control | BOUND after N7-8 |
+| 28 | handover | BOUND `submitShiftHandover` …; blocked N7-7 |
+| 28 | register line issue | BOUND: stop (`startProductionDowntime`) or task (`createTask`) |
+| 48 | state, percent, alerts, time | blocked N7-10; percent also N7-2 |
+| 48 | full screen | browser only |
+| 51 | machine calendar, stop, release | served today (PHASE_05) |
+| 51 | maintenance orders, spare parts, calibration alerts | BOUND; writes blocked N7-13 |
+
+Operator terminal: large touch targets, one action per step, Persian digits shown, both digit sets accepted.
+
+## 11. Contract summary
+
+`docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
+`Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
+DEC-018, 23 wait for N7 proposals, 46 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
+nothing else collides.
+
+| Catalogue name | Canonical operation |
+|---|---|
+| StartCut, StartOperation | `startOperation` |
+| InspectLeather | PHASE_08 inspection; not here |
+| RegisterCompleteSets | `recordOperationOutput` per cut operation; sets are derived, never typed |
+| RequestExtraMaterial | `requestReplacement` with `needs_material` |
+| CreateBundle | `createBundle` |
+| TransferToLine | `proposeBatchTransfer` + `receiveBatchTransfer` |
+| RequestResourceTransfer | `proposeResourceTransfer` (PHASE_05) |
+| StartDowntime, RegisterDowntime | `startProductionDowntime`; machine: `recordDowntime` (PHASE_05) |
+| ResolveDowntime | `resolveProductionDowntime`; machine: `releaseMachineToProduction` |
+| ViewLineWIP | `getLineBoard` |
+| RegisterOutput, OperationAccepted, `POST /production/operation-events` | `recordOperationOutput` |
+| PauseOperation, CloseOperation | `pauseActivity`, `closeActivity` |
+| RegisterScrap | `recordScrap` |
+| ViewEmployeePerformance | `getOperatorPerformance` |
+| RecordShiftHandover | `submitShiftHandover`, `acceptShiftHandover`, `disputeShiftHandover` |
+| RegisterLineIssue | `startProductionDowntime` or `createTask` |
+| GetPublicLineScoreboard | `getPublicLineBoard` |
+| GetShiftSummary | `getShiftInstance` (internal); the board carries its own shift line |
+| RequestFullscreenMode | browser only |
+| GetMaintenanceQueue, OpenMaintenanceOrder | `listMaintenanceOrders`, `openMaintenanceOrder` |
+| GetCalibrationAlerts | `listMeasuringInstruments` with `calibration_state` |
+| GetMachineCalendar, RecordMachineDowntime, ReleaseMachineToProduction | PHASE_05 operations |
+| `GET /analytics/swu` | none until N7-2 |
+
+## 12. Planned events (outbox; ids, codes and counts only, S1)
+
+Naming follows `engine/events.py`: dotted lower case. No quantity, person name or serial number in a payload.
+
+| Type | Catalogue name | Payload | Consumer |
+|---|---|---|---|
+| `production.work_order.released` / `.cancelled` | — | work_order_id, serial_id | Planning |
+| `production.batch.started` | ProductionBatchStarted | work_batch_id, serial_id | Planning, serial status |
+| `production.batch.split` / `.merged` | — | source and target ids, line_split_request_id | Planning |
+| `production.line_split.decided` | — | request id, status code | notifications |
+| `production.operation.output_recorded` | OperationAccepted, ProductionOperationCompleted | transaction_id, batch_operation_id, work_batch_id | Planning progress |
+| `production.scrap.recorded` | ProductionScrapRecorded | transaction_id, batch_operation_id, reason_code_id | Quality |
+| `production.quantity_ledger.reversed` | QuantityLedgerReversed | transaction_id, reversed transaction_id | all progress readers |
+| `production.qc_submission.submitted` | ProductionQcSubmitted | qc_submission_id, work_batch_id, submission_no | Quality |
+| `production.rework.opened` / `.completed` | — | rework_order_id, qc_submission_id | Quality |
+| `production.replacement.approved` | — | request id, serial_id | Warehouse, Planning |
+| `production.material.accepted` / `.disputed`, `production.material_return.requested` | — | receipt or request id, stock_ledger_entry_id | Warehouse |
+| `production.shift.handed_over` | — | shift_instance_id, handover_id, status code | notifications |
+| `production.downtime.started` / `.resolved` | ResourceDowntimeRecorded (machine part exists as `maintenance.downtime.*`) | production_downtime_id, line_id | Planning |
+| `production.offline_conflict.raised` | — | offline_conflict_id, line_id | supervisor task |
+
+Consumed: `warehouse.stock_transaction.issued` / `.returned`, `maintenance.downtime.*`, package release, and Quality's
+`quality.disposition.recorded` (QualityDispositionRecorded; for notification only, the effect comes through the service).
+
+## 13. Risks
+
+| ID | Risk | L / I | Answer |
+|---|---|---|---|
+| P07-R-01 | Operators record later from memory; figures look exact and are not | H / H | short terminal flow, `occurred_at` beside `recorded_at`, `outside_shift` flag, pilot on one line |
+| P07-R-02 | Rules too strict stop the hall when BOM or OPC is wrong | M / H | `start_blockers` name the owner; correction in Engineering, no bypass button; trial on real packages before the pilot |
+| P07-R-03 | OPC graphs without BOM node links make every multiplier 1 | M / H | release shows multipliers for confirmation; count unlinked operations before 07.7 |
+| P07-R-04 | Warehouse return and production consumption disagree | M / H | P07-C-11 |
+| P07-R-05 | Global audit lock slows taps at shift end | M / M | load test in 07.7 with the real number of terminals |
+| P07-R-06 | Offline replay after days, wrong clock | M / H | section 7.5; server time decides order |
+| P07-R-07 | Shared tablets lead to shared sign-in | H / M | short idle time per device, quick sign-out; O-C asked in DEC-018 |
+| P07-R-08 | Personal figures used as ranking or pay | M / H | S3, no ranking, no export; N7-9 |
+| P07-R-09 | A one-person line makes the hall board personal | M / M | `HIDDEN_SMALL_GROUP` |
+| P07-R-10 | No published standards: pages 22, 28, 48 look empty | H / M | say so on the page; method sheet of DEC-011 asked again |
+| P07-R-11 | Paper travellers and the system in parallel | H / M | cutover plan per line, employer decides |
+| P07-R-12 | Two supervisors needed for a transfer, only one present | M / M | question in N7-1 |
+| P07-R-13 | PHASE_06 changes after this draft | M / M | recheck section 5 when PHASE_06 is accepted |
+
+## 14. What can be built before PHASE_06 is accepted
+
+Technical view only. **Formally nothing starts before the employer starts PHASE_07**; the phase file forbids dependent work
+before the earlier Gate, and only the employer can allow an exception.
+
+| Step | Before PHASE_06 is accepted? | Why |
+|---|---|---|
+| 07.2 tables without warehouse links (order, batch, ledger, activity, rework, shift, stop, station) | technically yes | depend on PHASE_02–05 only; hold the migrations until the merge order is fixed (numbers after 0056 collide) |
+| 07.2 material tables | no | foreign key to `warehouse_stock_ledger` |
+| 07.3 quantity engine, split / merge, rework, offline rules, property tests | yes | pure functions on synthetic graphs |
+| 07.3 material rules | no | need the final ISSUE / RETURN behaviour |
+| 07.4 operations without material | after 07.2 / 07.3 | with N7-5 as decided; MATERIAL_READY cannot be proven |
+| 07.4 material operations, 07.6 integration | no | events and read services of PHASE_06 |
+| 07.5 pages 23, 28, 48, 51 | after mockup sign-off and 07.4 | page 21 needs material |
+| 07.7, 07.8, Gate | no | real issue-to-output run needed |
+
+## 15. Interfaces with other phases
+
+**Quality (PHASE_08).** Production owns `production_qc_submission` and the ledger; Quality calls, inside its own
+transaction:
+
+```
+apply_quality_disposition(caller, *, qc_submission_id, disposition_id, lines, idempotency_key, request_id=None)
+lines = [{outcome, source, qty, defect_code}]   outcome: RELEASED | REWORK | SCRAP | HOLD
+```
+
+Idempotent on `disposition_id`: same content returns the first result, other content is refused
+(`DISPOSITION_CONTENT_DIFFERS`). More than undecided (or held, for `source = HELD`) is refused. REWORK opens a
+`production_rework_order`; its return creates the submission with number + 1, origin REWORK and the parent.
+Additions to the agreed shape, to be confirmed with the PHASE_08 thread:
+1. `batch_operation_id` on the submission: an OPC may have several quality gates; `submission_no` counts per gate.
+2. `source` UNDECIDED | HELD on a line: without it, deciding held units is indistinguishable from exceeding the undecided
+   quantity. HOLD with source HELD is refused.
+3. First argument `caller` (repository pattern) instead of `actor`.
+4. Dotted event types (section 12); the agreed names stay as catalogue names.
+
+**Reads for PHASE_11** (services, permission-checked, caller first, out of scope = not found):
+`batch_status(caller, work_batch_id)` (`production.batch.read`), `open_wip(caller, *, serial_id, line_id, station_id)`
+(`production.batch.read`), `open_downtimes(caller, *, line_id)` (`production.downtime.read`; machine stops through the
+existing maintenance read). No personal field in any of them. Personal performance is not offered to PHASE_11.
+
+**Planning.** Reads progress from events and a read service; production never changes a schedule.
+**Finished goods (PHASE_09).** Sets FG_RECEIVED through a production service, at most the QC_RELEASED quantity.
+
+## 16. Tests planned for 07.3 / 07.4
+
+Property tests (random graph, multipliers, splits, scrap, reversals: all invariants after each step); concurrency (last
+unit, double tap, split during output, disposition twice); permission tests per operation incl. another line's record;
+offline replay cases of 7.5; trigger tests with direct SQL; migration up / down. Golden tests need approved factory
+examples (F-9); none is faked.
+
+## 17. At integration: what goes where
+
+| Shared register | Content to copy |
+|---|---|
+| `docs/api/openapi-draft.yaml` | paths, tags, own components and `planned_phase07` of the part; drop `shared_components`; raise the version and `CONTRACT_VERSION`; delete the part and point the test at the shared file |
+| `docs/discovery/CONFLICTS.md` | section 3, new global numbers for P07-C-01 … 26 |
+| `docs/discovery/DATA_TABLE.md` | section 6 and P07-INV-01 … 14 |
+| `docs/discovery/STATE_TRANSITIONS.md` | section 8 |
+| `docs/discovery/MOCK_UI_BINDING.md` | section 10 |
+| `docs/discovery/RISKS.md` | section 13, new global numbers |
+| `docs/security/PERMISSION_MATRIX_DRAFT.md` | section 9 as PROPOSED v7.0 |
+| `docs/api/API_RUNTIME.md` | section 11: refusal reasons, pending and blocked lists |
+| `docs/integration/EVENT_CATALOGUE.md` | section 12, when implemented |
+| `CHANGELOG.md` | one entry for step 07.1 |
+| `control/decisions/` | packet and new DEC ids for N7-1 … N7-13 (next free id on this branch DEC-107; parallel phases need ids too, the orchestrator assigns) |
+
+Tests that count planned paths of the shared contract will need the PHASE_07 paths added at that moment.
+
+## 18. Out of scope, proposed to other owners
+
+1. Warehouse: post a RETURN only against a production return request once 07.6 is live (P07-C-11).
+2. Warehouse: reservation above the BOM requirement on an approved replacement (P07-C-12).
+3. Planning: show one operation on several lines (P07-C-05).
+4. Identity: display account kind for the hall screen (N7-10); station sign-in with card / PIN only if DEC-018 asks for it.
+5. Engineering: check BOM multipliers and left / right nodes of the pilot packages (P07-C-02 … 04).

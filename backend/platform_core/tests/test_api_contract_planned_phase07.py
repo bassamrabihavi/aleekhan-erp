@@ -1,0 +1,430 @@
+"""Rules for the PHASE_07 operations PLANNED in docs/api/planned/phase-07.yaml (step 07.1, work ahead).
+
+PHASE_07 is not formally started, so its contract part lives next to the shared contract instead of inside it.
+Nothing here is routed. The tests pin what step 07.4 may not weaken, and that the part can be merged:
+
+* the part is valid OpenAPI 3.1 and self-contained; paths, operationIds, tags and new component names do not
+  collide with docs/api/openapi-draft.yaml, and every component it shares is an exact copy;
+* session + proposed permission on every operation; ``Idempotency-Key`` on every mutation; ``If-Match`` on
+  every action on an existing resource; no DELETE;
+* blocked operations name registered decisions that are not APPROVED; pending ones name an N7 proposal;
+* Gate rules: piece quantities are integers (WIP-01), production writes no quality result, the public board
+  and the terminal show no personal data, no salary / price / cost field, no SWU field while N7-2 is open.
+"""
+
+from __future__ import annotations
+
+import csv
+import functools
+import re
+from collections.abc import Iterator
+from typing import Any
+
+import yaml
+from openapi_spec_validator import validate
+
+from . import openapi_contract as oc
+
+PART_PATH = oc.REPO_ROOT / "docs" / "api" / "planned" / "phase-07.yaml"
+DISCOVERY = oc.REPO_ROOT / "docs" / "discovery" / "PHASE_07_DISCOVERY.md"
+INPUTS = oc.REPO_ROOT / "docs" / "discovery" / "PHASE_07_DECISION_INPUTS.md"
+STEP = "07.4"
+PREFIXES = ("/production/", "/maintenance/")
+PERMISSION = re.compile(r"^(production|maintenance)\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
+PROPOSAL = re.compile(r"^N7-[0-9]+$")
+MUTATING = {"post", "put", "patch", "delete"}
+REQUIRED_BLOCKS = {
+    "issueBundleLabel": {"DEC-018"},
+    "lookUpBundleLabel": {"DEC-018"},
+    "registerTerminalDevice": {"DEC-018"},
+    "revokeTerminalDevice": {"DEC-018"},
+    "syncOfflineEvents": {"DEC-018"},
+    "resolveOfflineConflict": {"DEC-018"},
+}
+REQUIRED_PENDING = {
+    "releaseWorkOrder": {"N7-5"},
+    "startOperation": {"N7-5"},
+    "cancelWorkOrder": {"N7-12"},
+    "requestLineSplit": {"N7-3"},
+    "approveLineSplit": {"N7-3"},
+    "recordScrap": {"N7-4"},
+    "requestReplacement": {"N7-4"},
+    "approveReplacement": {"N7-4"},
+    "reverseProductionEntry": {"N7-6"},
+    "submitShiftHandover": {"N7-7"},
+    "acceptShiftHandover": {"N7-7"},
+    "disputeShiftHandover": {"N7-7"},
+    "reviseShiftTarget": {"N7-2"},
+    "getOperatorPerformance": {"N7-2", "N7-9"},
+    "recordShiftPresence": {"N7-9"},
+    "startProductionDowntime": {"N7-8"},
+    "approveReasonCode": {"N7-8"},
+    "getPublicLineBoard": {"N7-10"},
+    "acceptIssuedMaterial": {"N7-11"},
+    "recordMaterialConsumption": {"N7-11"},
+    "openMaintenanceOrder": {"N7-13"},
+    "registerMeasuringInstrument": {"N7-13"},
+    "recordCalibration": {"N7-13"},
+}
+MFA_PERMISSIONS = {
+    "production.line_split.approve",
+    "production.replacement.approve",
+    "production.order.cancel",
+    "production.reason_code.approve",
+    "production.terminal_device.manage",
+}
+EXISTING_TOP_LEVEL = {
+    "VALIDATION_FAILED",
+    "STATE_TRANSITION_NOT_ALLOWED",
+    "ACCESS_DENIED",
+    "SELF_APPROVAL_FORBIDDEN",
+    "RULE_NOT_APPROVED",
+}
+MONEY = re.compile(
+    r"(^|_)(cost|price|prices|tax|vat|salary|wage|bonus|pay|payroll|rial|toman|amount|discount)(_|$)", re.I
+)
+QUALITY_RESULT = re.compile(r"(^|_)(grade|swu)(_|$)", re.I)
+PERSONAL = re.compile(
+    r"(^|_)(member|user|person|operator|participant|participants|employee|display|captured|recorded|serial|customer|order)(_|$)",
+    re.I,
+)
+# Material quantities are decimal text with a unit; everything else that ends in _qty counts pieces.
+MATERIAL_SCHEMAS = {
+    "ProductionMaterialReceipt",
+    "AcceptMaterialRequest",
+    "ConsumptionRequest",
+    "MaterialReturnRequestCreate",
+    "MaterialReturnRequestRecord",
+    "SparePartNeed",
+    "SparePartNeedRequest",
+}
+QTY = re.compile(r"(^|_)(qty|quantity)$")
+UNIQUE_KINDS = ("parameters", "schemas", "headers", "responses", "requestBodies")
+
+
+@functools.cache
+def part() -> dict[str, Any]:
+    with PART_PATH.open(encoding="utf-8") as fh:
+        doc: dict[str, Any] = yaml.safe_load(fh)
+    return doc
+
+
+def _ops() -> Iterator[tuple[str, str, dict[str, Any]]]:
+    for path, item in part()["paths"].items():
+        for method in oc.HTTP_METHODS:
+            if method in item:
+                yield path, method, item[method]
+
+
+def _by_id() -> dict[str, dict[str, Any]]:
+    return {op["operationId"]: op for _p, _m, op in _ops()}
+
+
+def _conv() -> dict[str, Any]:
+    conv: dict[str, Any] = part()["x-aleekhan-conventions"]["planned_phase07"]
+    return conv
+
+
+def _shared() -> dict[str, list[str]]:
+    shared: dict[str, list[str]] = part()["x-aleekhan-conventions"]["shared_components"]
+    return shared
+
+
+def _own_schemas() -> dict[str, dict[str, Any]]:
+    schemas: dict[str, dict[str, Any]] = part()["components"]["schemas"]
+    return {n: s for n, s in schemas.items() if n not in _shared()["schemas"]}
+
+
+def _schema(name: str) -> dict[str, Any]:
+    node: dict[str, Any] = part()["components"]["schemas"][name]
+    return node
+
+
+def _refs(node: Any) -> Iterator[str]:
+    if isinstance(node, dict):
+        ref = node.get("$ref")
+        if isinstance(ref, str):
+            yield ref
+        for value in node.values():
+            yield from _refs(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _refs(value)
+
+
+def _reachable(node: Any) -> set[str]:
+    seen: set[str] = set()
+    todo = [node]
+    while todo:
+        for ref in _refs(todo.pop()):
+            if ref.startswith("#/components/schemas/"):
+                name = ref.rsplit("/", 1)[-1]
+                if name not in seen:
+                    seen.add(name)
+                    todo.append(_schema(name))
+    return seen
+
+
+def _properties(names: set[str]) -> set[str]:
+    return {prop for n in names for prop in _schema(n).get("properties", {})}
+
+
+def _param_refs(path: str, op: dict[str, Any]) -> set[str]:
+    refs = [p.get("$ref", "") for p in part()["paths"][path].get("parameters", []) + op["parameters"]]
+    return {r.rsplit("/", 1)[-1] for r in refs}
+
+
+def _decision_status() -> tuple[set[str], dict[str, str]]:
+    registered: set[str] = set()
+    status: dict[str, str] = {}
+    control = oc.REPO_ROOT / "control" / "decisions"
+    for path in (
+        oc.REPO_ROOT / "handoff" / "11_PROJECT_MANAGEMENT" / "DECISION_REGISTER.csv",
+        control / "DECISIONS_ADDENDUM.csv",
+        control / "DECISION_LOG.csv",
+    ):
+        with path.open(encoding="utf-8-sig", newline="") as fh:
+            for row in csv.DictReader(fh):
+                registered.add(row["decision_id"].strip())
+                if path.name == "DECISION_LOG.csv":
+                    status[row["decision_id"].strip()] = row["status"]  # last row wins
+    return registered, status
+
+
+# ------------------------------------------------------------------------------- validity and merge
+def test_part_is_valid_openapi_and_marked_as_planned_work_ahead() -> None:
+    validate(part())
+    assert part()["openapi"] == oc.spec()["openapi"]
+    assert part()["servers"] == oc.spec()["servers"]
+    assert _conv()["formally_started"] is False and _conv()["step"] == STEP
+    assert "not formally started" in part()["info"]["summary"]
+    assert (len(list(_ops())), len(part()["paths"])) == (98, 89)
+    for path, item in part()["paths"].items():
+        assert item[oc.PLANNED_MARKER] == oc.PLANNED_VALUE and item["x-aleekhan-step"] == STEP, path
+        assert path.startswith(PREFIXES), path
+
+
+def test_part_has_no_duplicate_mapping_key() -> None:
+    class Loader(yaml.SafeLoader):
+        pass
+
+    def no_duplicates(loader: yaml.SafeLoader, node: yaml.MappingNode, deep: bool = False) -> Any:
+        keys = [loader.construct_object(k, deep=True) for k, _v in node.value]
+        assert len(keys) == len(set(keys)), (node.start_mark.line + 1, keys)
+        return yaml.SafeLoader.construct_mapping(loader, node, deep=True)
+
+    Loader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, no_duplicates)
+    yaml.load(PART_PATH.read_text(encoding="utf-8"), Loader=Loader)  # noqa: S506
+
+
+def _shape(path: str) -> str:
+    return re.sub(r"{[^}]+}", "{}", path)
+
+
+def test_part_merges_into_the_shared_contract_without_collision() -> None:
+    main = oc.spec()
+    ids = [op["operationId"] for _p, _m, op in _ops()]
+    assert len(ids) == len(set(ids))
+    # Before the merge nothing may overlap. After it the shared file carries the PHASE_07 paths and this part
+    # is removed together with this test, so an overlap here is always a mistake.
+    assert not {_shape(p) for p in part()["paths"]} & {_shape(p) for p in main["paths"]}
+    assert not set(ids) & {op["operationId"] for _p, _m, op in oc.operations()}
+    tags = {t["name"] for t in part()["tags"]}
+    assert tags == set(_conv()["tags"]) == {t for _p, _m, op in _ops() for t in op["tags"]}
+    assert not tags & {t["name"] for t in main["tags"]}
+    for kind in UNIQUE_KINDS:
+        mine, theirs = part()["components"].get(kind, {}), main["components"].get(kind, {})
+        assert set(mine) & set(theirs) == set(_shared().get(kind, [])), kind
+        for name in _shared().get(kind, []):
+            assert mine[name] == theirs[name], f"{kind}/{name} differs from the shared contract"
+    assert part()["components"]["securitySchemes"] == main["components"]["securitySchemes"]
+
+
+def test_every_component_is_used() -> None:
+    used = set(_refs(part()))
+    for kind in UNIQUE_KINDS:
+        for name in part()["components"].get(kind, {}):
+            assert f"#/components/{kind}/{name}" in used, (kind, name)
+
+
+# ------------------------------------------------------------------------------- access and mutations
+def test_every_operation_needs_session_and_a_proposed_permission() -> None:
+    assert part()["security"] == [{"sessionCookie": []}]
+    existing = {op.get("x-aleekhan-permission") for _p, _m, op in oc.operations()}
+    for path, method, op in _ops():
+        op_id = op["operationId"]
+        assert "security" not in op, op_id  # nothing opts out of the session, the hall board included
+        permission = op["x-aleekhan-permission"]
+        assert PERMISSION.match(permission) and permission not in existing, op_id
+        assert "N7-1" in op["description"], op_id
+        assert {"400", "401", "403", "429"} <= set(op["responses"]), op_id
+        assert "RequestId" in _param_refs(path, op), op_id
+        if "{" in path:
+            assert "404" in op["responses"], (method, path)  # out of scope = 404 (BOLA/IDOR)
+
+
+def test_mutations_require_idempotency_and_actions_require_if_match() -> None:
+    subs = set(_conv()["sub_collections"])
+    assert _conv()["side_effect_free_operations"] == []
+    for path, method, op in _ops():
+        op_id, refs, last = op["operationId"], _param_refs(path, op), path.rsplit("/", 1)[-1]
+        assert method != "delete", op_id
+        if method not in MUTATING:
+            assert not {"IdempotencyKey", "IfMatch"} & refs, op_id
+            continue
+        assert "IdempotencyKey" in refs, op_id
+        assert {"409", "422", "428"} <= set(op["responses"]), op_id
+        if method == "patch" or ("{" in path and last not in subs):
+            assert "IfMatch" in refs and "412" in op["responses"], op_id
+
+
+def test_lists_are_paged() -> None:
+    for path, method, op in _ops():
+        if method == "get" and any(r.endswith("/PageMeta") for r in _refs(_response(op))):
+            assert {"Cursor", "PageSize"} <= _param_refs(path, op), op["operationId"]
+
+
+def _response_name(op: dict[str, Any]) -> str:
+    ok = next(r for status, r in op["responses"].items() if status in {"200", "201"})
+    ref: str = ok["content"]["application/json"]["schema"]["$ref"]
+    return ref.rsplit("/", 1)[-1]
+
+
+def _response(op: dict[str, Any]) -> dict[str, Any]:
+    return _schema(_response_name(op))
+
+
+# ------------------------------------------------------------------------------- open decisions
+def test_blocked_operations_name_open_registered_decisions() -> None:
+    registered, status = _decision_status()
+    blocked = {
+        i: set(op["x-aleekhan-blocked-by"]) for i, op in _by_id().items() if "x-aleekhan-blocked-by" in op
+    }
+    assert blocked == REQUIRED_BLOCKS
+    assert {k: set(v) for k, v in _conv()["blocked_by_decisions"].items()} == REQUIRED_BLOCKS
+    for op_id, decisions in blocked.items():
+        op = _by_id()[op_id]
+        assert "409" in op["responses"] and "RULE_NOT_APPROVED" in op["description"], op_id
+        for decision in decisions:
+            assert decision in registered and status.get(decision) != "APPROVED", (op_id, decision)
+            assert decision in op["description"], op_id
+
+
+def test_pending_operations_name_a_documented_proposal() -> None:
+    key = "x-aleekhan-pending-proposal"
+    pending = {i: set(op[key]) for i, op in _by_id().items() if key in op}
+    assert pending == REQUIRED_PENDING
+    assert {k: set(v) for k, v in _conv()["pending_new_decisions"].items()} == REQUIRED_PENDING
+    documented = set(re.findall(r"^## .*?(N7-[0-9]+)\b", INPUTS.read_text(encoding="utf-8"), re.M))
+    for op_id, proposals in pending.items():
+        op = _by_id()[op_id]
+        assert all(PROPOSAL.match(p) for p in proposals) and proposals <= documented, op_id
+        assert "409" in op["responses"] and "RULE_NOT_APPROVED" in op["description"], op_id
+
+
+def test_mfa_belongs_to_the_permission() -> None:
+    flags: dict[str, set[bool]] = {}
+    for _p, _m, op in _ops():
+        flags.setdefault(op["x-aleekhan-permission"], set()).add(op.get("x-aleekhan-mfa-step-up", False))
+    assert all(len(f) == 1 for f in flags.values())
+    assert {p for p, f in flags.items() if True in f} == MFA_PERMISSIONS
+
+
+def test_refusal_reasons_map_to_existing_error_codes() -> None:
+    reasons = _conv()["refusal_reasons"]
+    codes = set(_schema("ErrorCode")["enum"])
+    assert set(reasons.values()) <= EXISTING_TOP_LEVEL & codes
+    assert not set(reasons) & codes
+    assert {"OUTPUT_EXCEEDS_INPUT", "PARALLEL_LINE_NEEDS_SPLIT_APPROVAL", "OFFLINE_ACTOR_MISMATCH"} <= set(
+        reasons
+    )
+
+
+# ------------------------------------------------------------------------------- Gate rules
+def test_piece_quantities_are_integers() -> None:
+    assert _schema("PieceCount")["type"] == "integer" and _schema("PieceCount")["minimum"] == 1
+    assert _schema("PieceBalance")["type"] == "integer" and _schema("PieceBalance")["minimum"] == 0
+    checked = 0
+    for name, schema in _own_schemas().items():
+        for prop, node in schema.get("properties", {}).items():
+            if not QTY.search(prop):
+                continue
+            targets = {r.rsplit("/", 1)[-1] for r in _refs(node)}
+            allowed = {"StockQuantityText"} if name in MATERIAL_SCHEMAS else {"PieceCount", "PieceBalance"}
+            assert len(targets) == 1 and targets <= allowed, (name, prop, targets)
+            checked += 1
+    assert checked > 60
+    for name, schema in _own_schemas().items():
+        assert '"number"' not in str(schema).replace("'", '"'), name  # no binary float anywhere
+
+
+def test_wip_rules_are_visible_in_the_contract() -> None:
+    operation = _schema("BatchOperation")["properties"]
+    assert {"units_per_output", "input_limit_qty", "intake_qty", "out_qty", "wip_ready_qty"} <= set(operation)
+    assert "WIP-01" in _conv()["quantity_rule"]
+    split = _schema("LineSplitRequest")["properties"]
+    assert split["shares"]["minItems"] == 2 and {"requested_by", "decided_by"} <= set(split)  # WIP-02
+    assert _schema("GenealogyLink")["properties"]["kind"]["enum"] == ["SPLIT", "MERGE"]
+    kinds = set(_schema("ProductionLedgerKind")["enum"])  # WIP-03: a rework return is its own kind
+    assert {"OUTPUT", "REWORK_RETURN", "REVERSAL"} <= kinds and "REWORK_OUTPUT" not in kinds
+    event = _schema("OfflineEvent")  # WIP-04
+    assert {"device_event_id", "device_seq", "device_time"} <= set(event["required"])
+    assert set(_schema("OfflineEventKind")["enum"]) == {"OUTPUT", "SCRAP", "PAUSE", "RESUME", "CLOSE"}
+    assert set(_schema("OfflineResult")["enum"]) == {"APPLIED", "DUPLICATE", "CONFLICT", "REJECTED"}
+
+
+def test_the_ledger_is_append_only() -> None:
+    touching = {i for i, op in _by_id().items() if "ledger-entries" in str(_path_of(i)) and op}
+    assert touching == {"listBatchLedgerEntries", "reverseProductionEntry"}
+    assert "row_version" not in _schema("ProductionLedgerEntry")["properties"]
+    assert "Append-only" in _schema("ProductionLedgerEntry")["description"]
+
+
+def _path_of(op_id: str) -> str:
+    return next(p for p, _m, op in _ops() if op["operationId"] == op_id)
+
+
+def test_production_writes_no_quality_result_and_no_stock() -> None:
+    for name, schema in _own_schemas().items():
+        for prop in schema.get("properties", {}):
+            assert not QUALITY_RESULT.search(prop), (name, prop)
+    for path, method, op in _ops():
+        if method in MUTATING:
+            body = _properties(_reachable(op.get("requestBody", {})))
+            assert not {"disposition_id", "outcome", "dispositions"} & body, op["operationId"]
+            assert "disposition" not in path, path
+    submission = _schema("QcSubmission")["properties"]
+    assert {"undecided_qty", "released_qty", "rework_qty", "scrap_qty", "held_qty"} <= set(submission)
+    line = _schema("QcDispositionLine")["properties"]
+    assert set(line["outcome"]["enum"]) == {"RELEASED", "REWORK", "SCRAP", "HOLD"}
+    assert "Never a stock posting" in _schema("ProductionMaterialReceipt")["description"]
+
+
+def test_no_money_field() -> None:
+    for name, schema in _own_schemas().items():
+        for prop in schema.get("properties", {}):
+            assert not MONEY.search(prop), (name, prop)
+
+
+def test_public_board_and_terminal_show_no_personal_data() -> None:
+    board = _properties(_reachable(_by_id()["getPublicLineBoard"]["responses"]["200"]))
+    assert not {p for p in board if PERSONAL.search(p)}
+    assert "as_of" in board  # page 48: time of the last figure is always visible
+    terminal = _properties(_reachable(_by_id()["getMyTerminalWork"]["responses"]["200"]))
+    assert not {p for p in terminal if re.search(r"(^|_)(member|customer|operator)(_|$)", p)}
+
+
+def test_performance_never_adds_raw_counts_of_different_operations() -> None:
+    row = _schema("OperatorPerformanceRow")
+    assert {"member_id", "opc_operation_id", "standard_state"} <= set(row["required"])
+    assert set(_schema("OperatorPerformance")["properties"]) == {"shift_instance_id", "rows", "as_of"}
+    users = {i for i, op in _by_id().items() if "OperatorPerformanceRow" in _reachable(op["responses"])}
+    assert users == {"getOperatorPerformance"}
+
+
+def test_discovery_document_covers_every_operation_and_permission() -> None:
+    text = DISCOVERY.read_text(encoding="utf-8")
+    missing = {i for i in _by_id() if f"`{i}`" not in text}
+    assert missing == set()
+    permissions = {op["x-aleekhan-permission"] for _p, _m, op in _ops()}
+    assert {p for p in permissions if f"`{p}`" not in text} == set()

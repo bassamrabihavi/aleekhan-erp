@@ -1,0 +1,83 @@
+{
+  "phase": "PHASE_07",
+  "step": "07.1",
+  "commit_sha": "PENDING",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is still open",
+    "Discovery and planned contract for cutting and production, pages 21, 22, 23, 28, 48 and the PHASE_07 part of 51",
+    "Acceptance: WIP-01..WIP-04 and the PHASE_07 Gate",
+    "Private sources not read: ALEEKHAN_PRIVATE_DIR not set on cloud-vm"
+  ],
+  "changes": [
+    "NEW docs/discovery/PHASE_07_DISCOVERY.md (P07-C-01..26, P07-INV-01..14, P07-R-01..13)",
+    "NEW docs/discovery/PHASE_07_DECISION_INPUTS.md (DEC-018, N7-1..N7-13)",
+    "NEW docs/discovery/PHASE_07_DECISION_PACKET_DRAFT.md (Persian)",
+    "NEW docs/api/planned/phase-07.yaml (98 planned operations, 89 paths)",
+    "NEW backend/platform_core/tests/test_api_contract_planned_phase07.py (19 tests)",
+    "Shared registers, openapi-draft.yaml and control/ not touched; their content is in the discovery document section 17"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "ruff check . && ruff format --check . (785 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-1/logs/ruff.txt"
+    },
+    {
+      "command": "mypy . (backend, 493 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-1/logs/mypy.txt"
+    },
+    {
+      "command": "OpenAPI validation of docs/api/planned/phase-07.yaml",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-1/logs/openapi-validate.txt"
+    },
+    {
+      "command": "pytest test_api_contract_planned_phase07.py (19 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-1/logs/pytest-contract-planned-phase07.txt"
+    },
+    {
+      "command": "pytest contract files -m 'not django_db' (105 passed, 1111 deselected)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-1/logs/pytest-contract-static-all.txt"
+    },
+    {
+      "command": "tools/secret_scan.py (0 findings)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-1/logs/secret_scan.txt"
+    },
+    {
+      "command": "DB tests, golden tests, Playwright, migration round trip (no PostgreSQL, no fixture, no UI, no migration)",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "Session and a proposed permission on every operation; no role holds one (N7-1)",
+    "5 permissions with MFA step-up",
+    "No money, grade or SWU field; hall board and terminal without personal data (contract tests)",
+    "Secret scan 0 findings"
+  ],
+  "decisions": [
+    "P0 open: N7-1, N7-2, N7-3, N7-4, N7-5, N7-6, N7-7",
+    "P1 open: DEC-018, N7-8, N7-9, N7-10, N7-11, N7-12",
+    "P2 open: N7-13"
+  ],
+  "risks": [
+    "P07-R-01..P07-R-13 in the discovery document",
+    "Collisions with the PHASE_08 / PHASE_11 parts not checkable on this branch",
+    "PHASE_06 may still change; recheck discovery section 5 when it is accepted"
+  ],
+  "evidence_paths": [
+    "reports/phase-07/step-1/REPORT.md",
+    "reports/phase-07/step-1/logs/",
+    "docs/discovery/PHASE_07_DISCOVERY.md",
+    "docs/discovery/PHASE_07_DECISION_INPUTS.md",
+    "docs/discovery/PHASE_07_DECISION_PACKET_DRAFT.md",
+    "docs/api/planned/phase-07.yaml"
+  ],
+  "rollback": "Revert the step commit: new files only, no data, no migration.",
+  "review_request": "PASS"
+}
