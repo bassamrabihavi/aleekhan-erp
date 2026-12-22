@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_06",
   "step": "06.4",
-  "commit_sha": "pending-orchestrator",
+  "commit_sha": "b82ce5d",
   "status": "COMPLETE",
   "scope": [
     "PHASE_06 HTTP API over the 06.3 engine: 63 of 81 contract operations routed (api/phase06, 62 URL routes); 18 kept PLANNED with x-aleekhan-planned-reason (13 supply operations of DEC-104, listRequirementRuns / startRequirementRun, validateImportBatch, requestErpAdjustment, updateWarehouseLocation)",
