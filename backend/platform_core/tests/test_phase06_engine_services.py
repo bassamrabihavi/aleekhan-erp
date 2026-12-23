@@ -22,6 +22,7 @@ import pytest
 
 from platform_core.devtools import phase06_factories as f6
 from platform_core.devtools.phase01_factories import user as p6user
+from platform_core.engine import rules
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import AleekhanError
 from platform_core.engine.events import CATALOGUE
@@ -926,16 +927,21 @@ def test_snapshot_accounting_is_gated_dated_four_eyes_and_never_older(
     prof, rev = _profile(p)
     _approve(p, rev)
     s1 = _imported(p, prof, known, known2, T0)
+    # 06.8: DEC-016 (c) is APPROVED and open in the production registry; removing its line closes the gate
+    production = rules.APPROVED_RULE_DECISIONS
+    assert rules.is_rule_approved("DEC-016")
+    w.open_rules(monkeypatch, *(d for d in production if d != "DEC-016"))
     refused(lambda: snapshots.account_snapshot(p.whm.caller, s1.pk, expected_version=s1.row_version),
             R6.SNAPSHOT_RULE_NOT_APPROVED, code="RULE_NOT_APPROVED")  # fmt: skip
     status = snapshots.snapshot_status(p.who.caller)
     assert status["freshness"] == "UNKNOWN" and status["snapshot_id"] is None
-    w.open_rules(monkeypatch, "DEC-016")
+    monkeypatch.setattr(rules, "APPROVED_RULE_DECISIONS", production)  # the reviewed registry again
     s1 = snapshots.account_snapshot(p.whm.caller, s1.pk, expected_version=s1.row_version)
     emitted("warehouse.source_snapshot.accounted", id=str(s1.pk))
     status = snapshots.snapshot_status(p.who.caller)
-    # WH-01 stale banner (06.3 R1, REV-0634): the allowed age is not configured (DEC-016) -> the source's
-    # labelled TECHNICAL_DEFAULT (0006: 24 h; DEC-016 (c) of the DEC-094 packet), never presented as decided
+    # WH-01 stale banner (06.3 R1, REV-0634): the allowed age is not configured (DEC-016 (c) APPROVED, the
+    # employer has not given the number) -> the source's labelled TECHNICAL_DEFAULT (0006: 24 h), never
+    # presented as decided; the banner keeps naming DEC-016 as the decision that owes the number
     tech = dt.timedelta(hours=24)
     assert status == {
         "snapshot_id": str(s1.pk), "as_of": T0.isoformat(),
@@ -1195,6 +1201,33 @@ def test_r1_opening_only_dec015_does_not_open_the_unasked_dec095_096_097_rules(
     assert counts() == before
 
 
+def test_production_registry_opens_the_approved_decisions_and_keeps_the_others_closed(
+    p: People,
+) -> None:
+    """06.8: with the reviewed registry (no monkeypatch) DEC-015 (a), DEC-016 (c), DEC-095 (c) and DEC-097 (a)
+    are open; every operation gated only by them passes its rule gate; an operation that also needs a still
+    OPEN decision answers 409 RULE_NOT_APPROVED naming it (reservation: DEC-017 then DEC-096; nothing
+    written)."""
+    opened = {"DEC-015", "DEC-016", "DEC-095", "DEC-097"}
+    assert set(rules.APPROVED_RULE_DECISIONS) == opened
+    for op, decisions in gates.OPERATION_GATES.items():
+        assert gates.closed_decisions(op) == [d for d in decisions if d not in opened], op
+        if set(decisions) <= opened:
+            gates.require_operation(op)
+    assert gates.closed_decisions("reserveSeparation") == ["DEC-017", "DEC-096"]
+    assert gates.closed_decisions("postMaterialReceipt") == ["DEC-017"]
+    assert gates.closed_decisions("startRequirementRun") == ["DEC-017", "DEC-106"]
+    lt, _loc, _e = f6.received_lot("5", by=p.who.user)
+    graded_sep, _line = _graded_demand(lt.material)
+    before = counts()
+    exc = refused(
+        lambda: separations.reserve_separation(p.who.caller, graded_sep.pk), code="RULE_NOT_APPROVED"
+    )
+    assert exc.decision_id == "DEC-017"
+    assert counts() == before
+    assert not MaterialReservation.objects.filter(separation=graded_sep).exists()
+
+
 def test_r1_packet_and_contract_pending_p0_decisions_are_all_gated() -> None:
     """The DEC-094 packet's "What is blocked while open" (P0, not yet decided) -> the engine operation and
     the decision that gates it; the contract's ``pending_new_decisions`` (N6-n = DEC-(093+n)) of P0
@@ -1211,24 +1244,31 @@ def test_r1_packet_and_contract_pending_p0_decisions_are_all_gated() -> None:
     for decision, ops in packet.items():
         for op in ops:
             assert decision in gates.OPERATION_GATES[op], (decision, op)
+    # 06.8: DEC-015 (a) / DEC-016 (c) APPROVED - still the gates of their operations (the registry opens them)
     assert "DEC-096" in gates.OPERATION_GATES["reserveSeparation"]  # reserving for a graded order
     p0 = {"DEC-095", "DEC-096", "DEC-097", "DEC-098", "DEC-101", "DEC-106"}
     from . import openapi_contract as oc
 
-    # 06.4: the contract names the gates per operation (blocked = closed, provisional = DEC-015)
+    # 06.4: the contract names the gates per operation (blocked = closed, provisional = DEC-068 default;
+    # 06.8: none provisional any more)
     impl = oc.spec()["x-aleekhan-conventions"]["implemented_phase06"]
     named: dict[str, set[str]] = {}
     for key in ("blocked_by_decisions", "provisional_operations"):
         for op, decs in impl[key].items():
             named.setdefault(op, set()).update(decs)
-    # DEC-095 is APPROVED option (c) (06.4): the contract names it by x-aleekhan-decided-by
+    # DEC-095 (c) (06.4), DEC-015 (a) and DEC-016 (c) (06.8) are APPROVED: the contract names them by
+    # x-aleekhan-decided-by
     decided = {
         o["operationId"]: set(o.get("x-aleekhan-decided-by", []))
         for item in oc.spec()["paths"].values()
         for o in item.values()
         if isinstance(o, dict) and "operationId" in o
     }
-    assert decided["postOpeningBalance"] == {"DEC-094", "DEC-095"}
+    assert decided["postOpeningBalance"] == {"DEC-094", "DEC-015", "DEC-095"}
+    assert decided["accountSourceSnapshot"] == {"DEC-094", "DEC-016"}
+    assert decided["createReconciliation"] == {"DEC-094", "DEC-015", "DEC-016"}
+    assert impl["provisional_operations"] == {}
+    assert decided["reserveSeparation"] == {"DEC-094", "DEC-015", "DEC-097"}  # 06.8: DEC-097 (a) APPROVED
     for decision, ops in packet.items():
         for op in ops:
             if op not in impl["planned_operations"]:

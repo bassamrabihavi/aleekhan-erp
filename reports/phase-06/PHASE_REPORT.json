@@ -1,0 +1,191 @@
+{
+  "phase": "PHASE_06",
+  "step": "06.8",
+  "commit_sha": "pending-orchestrator",
+  "status": "COMPLETE",
+  "scope": [
+    "PHASE_06 Warehouse, Supply & ERP Snapshot, steps 06.1-06.8",
+    "Rahkaran stock workbook import (read only): profiles with four-eyes mapping revisions, raw cells with formula text and cached value, staging, validation, dated snapshot with stale banner, reconciliation; locations, lots, QA quarantine/holds/lot grade, append-only stock ledger, moves, returns, reversals, blind cycle counts, unlotted opening (DEC-095 c) with count waves; separation from the released BOM, reservation, issue, GAP cases; net requirement formula; supply schema; warehouse input consumer with input-need queue and freshness",
+    "Acceptance cases WH-01..WH-05 (P0; DONE as invariants, several real-data operations closed by OPEN P0 decisions), BOM-02 and PLAN-01 as consumers; pages 18, 19, 20, 24 (PHASE_06 part), 43 (PHASE_06 part), 44 (PHASE_06 part), 49",
+    "Gate: (a) raw row and formula reversible, (b) snapshot stale banner, (c) double reservation and negative stock refused, (d) receipt confirmation only by Warehouse, (e) tax/price confidential; Gate not recordable while DEC-016, DEC-017, DEC-096, DEC-097, DEC-098, DEC-101, DEC-106 are OPEN"
+  ],
+  "changes": [
+    "Step commits: 06.1 1880982, 06.2 3d3ef04 + rework ba9fbb5, 06.3 b309221 + rework 3afb13d, 06.4 b82ce5d + rework 5e6b1a5, 06.5 b7b5cf2 + rework b19b437, 06.6 53b24f7, 06.7 8e328ce; decisions 11a0ed3 (DEC-095 c), 4397150 (DEC-015 PROVISIONAL), 79df309 (DEC-015 APPROVED); 06.8 report commit by the orchestrator",
+    "backend/platform_core/warehouse/ (gates, pure, postings, holds, separations, gaps, snapshots, machines, refusals, w6common, integration, integration_models, reads, models, common), integration/phase06_import.py, integration/reconciliation.py, integration/phase06_models.py, supply/requirements.py, supply/material_models.py, api/phase06/, devtools/phase06_factories.py, devtools/phase06_engine.py, ops/monitoring.py warehouse_inputs block",
+    "frontend pages StockPage (49), SeparationPage (18), GapPage (19), RequirementsPage (20), MaterialQaPage (24), ImportsPage (43), ReconciliationPage (44), phase06Shared, stockFilters; e2e/phase06.spec.ts; fidelity specs pages 18/19/20/24/43/44/49",
+    "docs/api/openapi-draft.yaml 0.15.0 -> 0.18.0-draft: 85 PHASE_06 operations on 72 paths, 67 implemented, 18 kept PLANNED with a reason, 8 implemented operations blocked by open decisions (reports/phase-06/step-8/logs/openapi_phase06_count.log)",
+    "docs/discovery PHASE_06 discovery and decision inputs, docs/db/ERD.md section 11 (0051-0054), docs/security/PHASE_06_SECURITY_CHECKLIST.md, docs/ops (JOB_MONITORING, BACKUP_RESTORE 11, ROLLBACK 3f, DB_ROLES, CI), docs/integration (README 14, EVENT_CATALOGUE), docs/engine/ERROR_CODES.md",
+    "ops: grants/roles_check PHASE_06 sections, drill_verify_phase06.py, rollback rehearsal K/L; tools/run_logged.sh"
+  ],
+  "migrations": [
+    "platform_core.0051_phase06_schema",
+    "platform_core.0052_phase06_db_guards (rework 1 in place: REV-0611)",
+    "platform_core.0053_phase06_rollback_guard",
+    "platform_core.0054_dec094_matrix_v60",
+    "platform_core.0055_phase06_snapshot_same_as_of",
+    "platform_core.0056_phase06_unlotted_opening",
+    "platform_core.0057_phase06_count_entry_mark",
+    "platform_core.0058_phase06_integration",
+    "platform_core.0059_phase06_profile_revision_decision_guard"
+  ],
+  "test_evidence": [
+    {
+      "command": "06.1 planned contract tests (13 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-1/logs/pytest-contract-planned-phase06.txt"
+    },
+    {
+      "command": "06.1 DB contract files 03-06 by the orchestrator (746 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-1/logs/pytest-contract-db-after-marker-fix.log"
+    },
+    {
+      "command": "06.2 related set, 28 files, fresh DB (4614 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-2/logs/04_pytest_related.log"
+    },
+    {
+      "command": "06.2 rework 1 phase06 files (59 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-2/logs/15_pytest_phase06_rw1.log"
+    },
+    {
+      "command": "06.2 rework 1 roles check (passed=279 failed=0)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-2/logs/17_roles_check_rw1.log"
+    },
+    {
+      "command": "06.2 rework 1 db_roundtrip.sh (ROUNDTRIP OK)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-2/logs/18_db_roundtrip_rw1.log"
+    },
+    {
+      "command": "06.3 engine pure/services/races (114 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-3/logs/04_pytest_phase06_engine.log"
+    },
+    {
+      "command": "06.3 rework 1 engine + events + redaction (252 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-3/logs/11_r1_pytest_engine_events_redaction.log"
+    },
+    {
+      "command": "06.4 contract tests (1196 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/pytest_contract.log"
+    },
+    {
+      "command": "06.4 route parity + flows + engine: 4626 passed, 1 failed (stale WITHHELD rationale test, test-only fix; re-run 8 passed)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-06/step-4/logs/pytest_phase06.log"
+    },
+    {
+      "command": "06.4 orchestrator verification (496 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/orchestrator_verify.log"
+    },
+    {
+      "command": "06.4 DEC-095 (c) contract re-run (1207 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/dec095c_pytest_contract_rerun.log"
+    },
+    {
+      "command": "06.4 rework 1 orchestrator DB re-run (57 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-4/logs/rw2_orchestrator_db_rerun.log"
+    },
+    {
+      "command": "06.5 rework R1 vitest (192 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-5/logs/rework1_vitest.log"
+    },
+    {
+      "command": "06.5 rework R1 E2E real backend (11 passed + backend-down 1 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-5/logs/rework1_e2e.log"
+    },
+    {
+      "command": "06.5 rework R1 fidelity, 30 pages x 4 widths >= 95 (2 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-5/logs/rework1_fidelity.log"
+    },
+    {
+      "command": "06.6 related r1: 1285 passed, 1 failed (catalogue-coverage test did not know the new input_need events; fixed, re-run 142 passed)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-06/step-6/logs/pytest_related_r1.log"
+    },
+    {
+      "command": "06.6 related r2 (1290 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-6/logs/pytest_related_r2.log"
+    },
+    {
+      "command": "06.6 vitest (194 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-6/logs/vitest_all.log"
+    },
+    {
+      "command": "06.7 related pytest fresh DB (327 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-7/logs/pytest_related.log"
+    },
+    {
+      "command": "06.7 perf marker (3 passed; TECHNICAL DEFAULT budgets, synthetic)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-7/logs/perf_phase06.log"
+    },
+    {
+      "command": "06.7 CI security + ops stages (secret scan 0, licences fail 0, pip-audit 0, npm audit 0, roles 290/0, drill PASS, rehearsal A-L 0 failures)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-7/logs/ci/summary.md"
+    },
+    {
+      "command": "PHASE_06 golden tests from private sources: not run (no ALEEKHAN_PRIVATE_DIR on cloud-vm; golden import uses a synthetic workbook)",
+      "outcome": "SKIPPED"
+    },
+    {
+      "command": "full tools/ci_local.sh 13 stages on one commit (DEC-083): CI_RESULT_PENDING",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "matrix v6.0 (DEC-094 APPROVED): 37 permissions, five new roles with no user (DEC-003); every other role refused every PHASE_06 operation; WITHHELD operations refused to every role; fresh MFA over HTTP; route parity",
+    "maker != checker on profile revision, snapshot accounting, count approval, opening, QA release, lot grade, reconciliation sign-off; Supply never posts a receipt; Warehouse never releases QA",
+    "field privacy: blind count figures only for count approvers; raw cells only for integration.raw_cell.read (and closed by DEC-101); no price/tax/cost column; IGNORED_SENSITIVE columns never stored; S1 event payloads",
+    "secret scan 0 findings, licence check 32 packages / 0 fail (psycopg LGPL-3.0 reviewed exception, auditor sign-off needed), pip-audit runtime no known vulnerabilities, npm audit 0 (06.7)",
+    "roles_check passed=290 failed=0 incl. 0058/0059; Rahkaran read-only invariant PASS after restore",
+    "security checklist PHASE_06: sign-off blank for employer, auditor and IT"
+  ],
+  "decisions": [
+    "APPROVED P0 of PHASE_06: DEC-094 (a) matrix v6.0; DEC-095 (c) unlotted opening + count waves; DEC-015 (a) two separate figures, no negative stock (card 2026-12-23 10:32 UTC)",
+    "OPEN P0 (Gate cannot be recorded; operations closed with 409 RULE_NOT_APPROVED): DEC-016 (being asked), DEC-017, DEC-096, DEC-097, DEC-098, DEC-101, DEC-106",
+    "PROVISIONAL engineering choices to confirm at the Gate: five WITHHELD grants, QA MFA + BA + four-eyes, DB guards following recommended options of open decisions (REV-0612), DEC-095 (c) Q1-Q4, DEC-016 sub-questions",
+    "Recommended options of P1/P2 decisions used behind labels, not asked: DEC-099, DEC-100, DEC-102, DEC-103, DEC-105; DEC-033 PROPOSED; DEC-104 not asked",
+    "Needed: matrix v6.1 decision for the WITHHELD grants now that DEC-015 is APPROVED; mockup sign-off pages 18/19/20/24/43/44/49 (DEC-061)"
+  ],
+  "risks": [
+    "Seven P0 decisions OPEN: real-data snapshot accounting, reservation, GAP close/cancel, raw-cell display, unit conversion and requirement run stay closed",
+    "Five WITHHELD permissions granted to nobody: issue, return, opening, QA release, receipt and requirement run answer 403 to every real user until a matrix v6.1 decision",
+    "Code labels engine/rules.py and warehouse/gates.py still say DEC-015 PROVISIONAL although it is APPROVED (behaviour unchanged)",
+    "Supply engine not built (13 operations PLANNED, DEC-104); no UI for input needs/freshness; availability list unpaged; no workbook cell bound (REV-0674)",
+    "CHANGELOG has no 06.5/06.6 entries; ERD section 11 has no rows for 0055-0059",
+    "Full CI on one commit: CI_RESULT_PENDING; 06.7 CI stages ran on a tree with a test-only delta (REV-0671)",
+    "carried to staging: break-glass, TLS/CSP/encrypted backups, artifact signing, scheduler on staging, worker isolation, RPO/RTO"
+  ],
+  "evidence_paths": [
+    "reports/phase-06/TRACE_MAP.md",
+    "reports/phase-06/PHASE_REPORT.md",
+    "reports/phase-06/GATE_PACKET_FA.md",
+    "reports/phase-06/step-2/logs/",
+    "reports/phase-06/step-3/logs/",
+    "reports/phase-06/step-4/logs/",
+    "reports/phase-06/step-5/logs/",
+    "reports/phase-06/step-5/fidelity/",
+    "reports/phase-06/step-5/screenshots/",
+    "reports/phase-06/step-6/logs/",
+    "reports/phase-06/step-7/logs/ci/",
+    "reports/phase-06/step-8/logs/"
+  ],
+  "rollback": "migrate platform_core 0050_phase05_integration before production data (round trips, rehearsal K/L); with PHASE_06 data the reverses of 0058 (signals/needs), 0056 (UNLOTTED lot), 0054 (v6.0 role holder) and 0053 (any PHASE_06 row) are refused by design -> restore from backup (docs/ops/ROLLBACK.md 3f); git revert the PHASE_06 commits",
+  "review_request": "PASS"
+}

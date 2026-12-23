@@ -7,11 +7,10 @@
 // hand-made synthetic Rahkaran-like workbook of tests/phase06_world.py, its price column mapped IGNORED_SENSITIVE and
 // never stored) go through the engine use cases.
 //
-// TEST-ONLY (seed process only, never the server): accounting the snapshot (DEC-016) and opening a reconciliation
-// (DEC-016) are rule-gated; the seed opens exactly those gates in ITS OWN Python process for those two calls (the
-// reviewed registry `engine/rules.APPROVED_RULE_DECISIONS`, restored right after), so pages 44 / 49 have an ACCOUNTED
-// snapshot and findings to display. The running server keeps every gate closed (the E2E suite asserts its 409s).
-// A requirement run cannot be created at all (supply.requirement.run is WITHHELD in matrix v6.0): page 20 is empty.
+// 06.8: accounting the snapshot and opening a reconciliation run on the reviewed registry as it is (DEC-015 (a) and
+// DEC-016 (c) APPROVED): the seed no longer opens any gate itself, and the server answers exactly like the seed. The
+// gates still closed (DEC-017 / DEC-096 / DEC-098 / DEC-101 / DEC-106) are asserted as 409s by the E2E suite.
+// A requirement run cannot be created at all (supply.requirement.run stays WITHHELD in matrix v6.1): page 20 is empty.
 
 export interface World6 {
   material_id: string;
@@ -41,13 +40,10 @@ export interface World6 {
 export function world6Py(run: string): string {
   const R = run.toUpperCase();
   return `
-import contextlib as _ctx6
 import datetime as _dt6
-from types import MappingProxyType as _MP6
 from django.utils import timezone as _tz6
 from platform_core.devtools import phase06_factories as f6
 from platform_core.devtools.phase02_engine import holder as _h6
-from platform_core.engine import rules as _rules6
 from platform_core.integration import phase06_import as imp6, reconciliation as rec6
 from platform_core.material.models import MaterialItem as _Mat6
 from platform_core.tests import phase06_world as w6
@@ -56,16 +52,6 @@ from platform_core.warehouse.models import MaterialLot as _Lot6, SeparationLine 
 
 f6.ensure_phase06_catalogue()
 who6, whm6, qa6, dio6 = (_h6(r) for r in ("warehouse_officer", "warehouse_manager", "qa_inspector", "data_integration_officer"))
-
-@_ctx6.contextmanager
-def _seed_only_gates(*decisions):
-    """TEST-ONLY: the reviewed rule registry of THIS seed process, for one engine call (never the server)."""
-    old = _rules6.APPROVED_RULE_DECISIONS
-    _rules6.APPROVED_RULE_DECISIONS = _MP6({**old, **{d: "E2E seed only (synthetic, seed process)" for d in decisions}})
-    try:
-        yield
-    finally:
-        _rules6.APPROVED_RULE_DECISIONS = old
 
 # page 18: a separation of the first serial (engine: BOM aggregate of its released package)
 sep = sep6.create_separation(who6.caller, serial_id=w.serials[0].pk, note=f"جداسازی ساختگی {SYN}")
@@ -102,10 +88,9 @@ rows6 = [
 as_of6 = _tz6.now().replace(microsecond=0) - _dt6.timedelta(hours=1)
 res6 = imp6.import_stock_workbook(dio6.caller, prof6.pk, content=w6.synthetic_stock_workbook(rows6), original_name="syn-stock-${run}.xlsx", source_as_of=as_of6)
 snap_id6 = res6.snapshot_id
-with _seed_only_gates("DEC-016"):
-    s6 = _Snap6.objects.get(pk=snap_id6)
-    snap6.account_snapshot(whm6.caller, snap_id6, expected_version=s6.row_version)
-    recon6 = rec6.create_reconciliation(who6.caller, snap_id6)
+s6 = _Snap6.objects.get(pk=snap_id6)
+snap6.account_snapshot(whm6.caller, snap_id6, expected_version=s6.row_version)
+recon6 = rec6.create_reconciliation(who6.caller, snap_id6)
 
 world6 = {
     "material_id": str(mat6.pk), "material_code": mat6.code, "uom": mat6.base_uom_id,

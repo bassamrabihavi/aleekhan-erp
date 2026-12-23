@@ -14,10 +14,15 @@ employer has not been asked about:
 
 * DEC-015 (P0, stock meaning): every operation that changes the quantity of a lot or creates an availability
   figure - receipt, return, opening, reversal, count adjustment, QA release, reservation, issue, availability
-  read, reconciliation, requirement run. **06.4: OPEN in the registry** - DEC-015 (a) is PROVISIONAL (DEC-068
-  default, DECISION_LOG.md 2026-12-22 12:31 UTC; REV-0636); the operations name it in
-  ``x-aleekhan-provisional-by`` and stay refused by every other closed decision of their gate.
-* DEC-016 (P0, snapshot validity): accounting a snapshot, reconciliation.
+  read, reconciliation, requirement run. **OPEN in the registry**: opened in 06.4 as PROVISIONAL (DEC-068
+  default, 2026-12-22 12:31 UTC; REV-0636), **APPROVED option (a)** by the employer in 06.8 (card 2026-12-23
+  10:32 UTC, DECISION_LOG.md); the operations name it in ``x-aleekhan-decided-by`` and stay refused by every
+  other closed decision of their gate.
+* DEC-016 (P0, snapshot validity): accounting a snapshot, reconciliation. **06.8: APPROVED option (c)** by
+  the employer (card 2026-12-23 11:30 UTC): the warehouse manager accounts each export after checking its
+  totals (accounter != uploader), same-date exports are accepted and flagged ``SAME_AS_OF``, an item missing
+  from a file is only counted; the allowed age stays the labelled 24 h TECHNICAL_DEFAULT until the employer
+  gives a number. Its registry line is open.
 * DEC-017 (P0, units): receipt, reservation and requirement run as a whole, exactly as the contract's
   ``x-aleekhan-blocked-by`` (``implemented_phase06.blocked_by_decisions``); the conditional gate
   ``unit_conversion_used`` stays in the code paths that convert.
@@ -28,11 +33,14 @@ employer has not been asked about:
   each material group that later gets an APPROVED physical opening count replaces its unlotted opening
   (``PHYSICAL_COUNT``; the unlotted lot is closed out by ledger entries, the group's stock equals the
   counted quantity). Its registry line is open; the
-  operation stays gated by DEC-015 (PROVISIONAL) as well, and accounting the snapshot stays gated by DEC-016.
+  operation is gated by DEC-015 (APPROVED (a), open) as well, and accounting the snapshot by DEC-016
+  (APPROVED (c), open).
 * DEC-096 (N6-3, P0, not yet asked): recording a lot grade (``setLotGrade``) and reserving (the packet names
   "reserving for a graded order"; the whole ``reserveSeparation`` is gated because its lot eligibility - exact
   grade, owner, colour - is DEC-096 (a) for every line, as the contract's ``pending_new_decisions`` say).
-* DEC-097 (N6-4, P0, not yet asked): reserving (``reserveSeparation``).
+* DEC-097 (N6-4, P0): reserving (``reserveSeparation``). **06.8: APPROVED option (a)** by the employer (card
+  2026-12-23 11:46 UTC): its registry line is open; reserving stays refused by DEC-017 and DEC-096 (still
+  open).
 * DEC-098 (N6-5, P0, not yet asked): closing a GAP (``closeGapCase``) and cancelling one (``cancelGapCase``;
   who may cancel is question C of the packet).
 * DEC-101 (N6-8, P0, not yet asked): showing raw cells incl. formula text (``listRawCells``); the storage is
@@ -40,9 +48,9 @@ employer has not been asked about:
 * DEC-106 (N6-13, P0, not yet asked): the requirement run (it also needs DEC-015 / DEC-017).
 
 :data:`PROVISIONAL` is the *engineering implementation* of the recommended option of each decision, kept
-**behind its closed gate** (06.3 R1, REV-0633): DEC-094 and DEC-095 (option (c), 06.4) are APPROVED;
-DEC-015 is PROVISIONAL (DEC-068 default since 2026-12-22 12:31 UTC, its gate is open, 06.4); DEC-096 ..
-DEC-106 are **not yet asked**, so no DEC-068 default applies to them. Nothing here is a decision.
+**behind its closed gate** (06.3 R1, REV-0633): DEC-094, DEC-095 (option (c), 06.4), DEC-015 (option (a))
+DEC-016 (option (c)) and DEC-097 (option (a)) are APPROVED (06.8) and their gates are open; DEC-096 and
+DEC-098 .. DEC-106 are **not yet asked**, so no DEC-068 default applies to them. Nothing here is a decision.
 """
 
 from __future__ import annotations
@@ -84,21 +92,37 @@ CONDITIONAL_GATES: Final[Mapping[str, str]] = MappingProxyType(
         "grade_not_exact": "DEC-096",
     }
 )
-# decision -> the option implemented (only HOW, no factory number). DEC-095 APPROVED option (c) (06.4);
-# NOT approved: DEC-015 PROVISIONAL (DEC-068 default, gate open in 06.4), DEC-096 .. DEC-106 not yet asked.
+# decision -> the option implemented (only HOW, no factory number). APPROVED: DEC-095 option (c) (06.4),
+# DEC-015 option (a), DEC-016 option (c) and DEC-097 option (a) (06.8); NOT approved: DEC-096 and DEC-098 ..
+# DEC-106 not yet asked.
 PROVISIONAL_LABEL: Final = "recommended option implemented behind its closed gate; not yet asked"
 DECISION_STATE: Final[Mapping[str, str]] = MappingProxyType(
     {
-        "DEC-015": "PROVISIONAL",  # DEC-068 default 2026-12-22 12:31 UTC (REV-0636); registry line opened
+        # option (a): PROVISIONAL (DEC-068 default) 2026-12-22 12:31 UTC, APPROVED by the employer 2026-12-23
+        # 10:32 UTC (06.8); registry line open since 06.4
+        "DEC-015": "APPROVED",
+        # option (c), employer card 2026-12-23 11:30 UTC; registry line opened (06.8); the allowed age stays
+        # the
+        # labelled TECHNICAL_DEFAULT until the employer gives a number
+        "DEC-016": "APPROVED",
         "DEC-095": "APPROVED",  # option (c), employer card 2026-12-22 13:33 UTC; registry line opened (06.4)
-        **{f"DEC-{n:03d}": "NOT_YET_ASKED" for n in range(96, 107)},
+        **{f"DEC-{n:03d}": "NOT_YET_ASKED" for n in range(96, 107) if n != 97},
+        # option (a), employer card 2026-12-23 11:46 UTC; registry line opened (06.8); reserveSeparation stays
+        # closed by DEC-017 / DEC-096
+        "DEC-097": "APPROVED",
     }
 )
 PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType(
     {
         "DEC-015": (
-            "two figures never mixed; free = RELEASED on hand - reserved; negative refused; shortfall"
-            " -> GAP; differences -> reconciliation (behind the DEC-015 gate)"
+            "APPROVED option (a): two figures never mixed; free = RELEASED on hand - reserved; negative "
+            "refused; shortfall -> GAP; differences -> reconciliation"
+        ),
+        "DEC-016": (
+            "APPROVED option (c): the warehouse manager accounts each validated export after checking its "
+            "totals (accounter != uploader; never older than the current ACCOUNTED one); same as_of accepted "
+            "and flagged SAME_AS_OF; an item missing from a file is only counted (never retired); allowed "
+            "age = the source's labelled TECHNICAL_DEFAULT (24 h) until the employer gives a number"
         ),
         "DEC-095": (
             "APPROVED option (c): SNAPSHOT_UNLOTTED = the matched, balanced closing totals of the "
@@ -120,9 +144,9 @@ PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType(
             "and reserving for a graded line behind the DEC-096 gate)"
         ),
         "DEC-097": (
-            "hard reservation of chosen lots; suggestion order = nearest expiry first, then oldest "
-            "receipt; the uncovered rest is SHORTAGE (raise a GAP); release needs a reason (behind the "
-            "DEC-097 gate)"
+            "APPROVED option (a): hard reservation of the lots the warehouse chooses per serial; "
+            "suggestion order = nearest expiry first, then oldest receipt; the uncovered rest is SHORTAGE "
+            "(raise a GAP); serials are served in the order the warehouse confirms; release needs a reason"
         ),
         "DEC-098": (
             "a GAP falls only by receipt allocations; closed only at qty_open = 0; cancel with a "

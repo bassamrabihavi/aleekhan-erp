@@ -206,7 +206,7 @@ sheet4, _ = production_sheets.issue_production_sheet(ecaller(po4), serial4.pk, f
 ${worldPy(RUN, { commit: true, programNo: "7" })}
 # ---- PHASE_06 (06.5): pages 18 / 19 / 20 / 24 / 43 / 44 / 49 - the synthetic warehouse world of e2e/phase06-seed.ts
 # (a separation of the first serial, lots / hold / GAPs / count, an import profile and a synthetic workbook import;
-# the DEC-016 snapshot accounting and reconciliation are opened in the SEED process only, never on the server).
+# the snapshot accounting and reconciliation run on the reviewed registry: DEC-015 (a) / DEC-016 (c) APPROVED, 06.8).
 ${world6Py(RUN)}
 # ---- PHASE_11 (11.5): pages 36, 47. A second viewer (the same roles plus an invented role with the proposed keys, DEC-134),
 # so the menu and the score of every other page stay as they were.

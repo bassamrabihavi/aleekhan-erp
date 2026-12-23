@@ -708,22 +708,22 @@
         },
         "06.7": {
           "name": "Security & Ops",
+          "state": "PASS",
+          "commit": "8e328ce",
+          "report": "reports/phase-06/step-7/REPORT.md",
+          "review": "reports/phase-06/step-7/REVIEW.md",
+          "rework_cycles": 0,
+          "started_at": "2026-12-23T06:52:37+00:00",
+          "done_at": "2026-12-23T11:28:29+00:00"
+        },
+        "06.8": {
+          "name": "Report & Review",
           "state": "IN_PROGRESS",
           "commit": null,
           "report": null,
           "review": null,
           "rework_cycles": 0,
-          "started_at": "2026-12-23T06:52:37+00:00",
-          "done_at": null
-        },
-        "06.8": {
-          "name": "Report & Review",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
-          "review": null,
-          "rework_cycles": 0,
-          "started_at": null,
+          "started_at": "2026-12-23T11:28:29+00:00",
           "done_at": null
         }
       }
@@ -1763,13 +1763,13 @@
       "gate": "Phase-6",
       "domain": "Inventory",
       "issue": "معنی موجودی آزاد/رزروشده/QA hold/منفی و مرجع وضعیت فیزیکی",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "انبار + QA",
       "phase": "PHASE_06",
       "source": "ListData (2).xlsx only aggregate",
-      "resolution": "option (a); card asked 2026-12-22 10:25 UTC, unanswered 2h; applied 12:31 UTC; packet control/decisions/DEC-094_PHASE06_PACKET.md; a later employer answer wins",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-22T12:32:00+00:00"
+      "resolution": "card in PHASE_06 thread 10:32 UTC 2026-12-23 option (a): two separate figures, ledger is lots/places/holds/reservations, no negative stock (confirms PROVISIONAL)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T11:28:29+00:00"
     },
     {
       "id": "DEC-016",
@@ -1777,13 +1777,13 @@
       "gate": "Phase-6",
       "domain": "Integration",
       "issue": "مدت اعتبار Snapshot راهکاران و سیاست reimport/تطبیق",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "انبار + IT",
       "phase": "PHASE_06",
       "source": "current import is Excel snapshot",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card in PHASE_06 thread 11:30 UTC 2026-12-23 option (c): warehouse manager accepts each export after checking totals; same-date files flagged; missing items only counted; age limit = technical default 24h (labelled)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T11:41:34+00:00"
     },
     {
       "id": "DEC-017",
@@ -2897,13 +2897,13 @@
       "gate": "Phase-6",
       "domain": "Inventory",
       "issue": "شرایط مجاز بودن لات برای سفارش (گرید، مالک، ویژگی) پیش از DEC-019 — N6-3",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_06",
       "source": "06.1 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-23T18:39:48+00:00"
     },
     {
       "id": "DEC-097",
@@ -2911,13 +2911,13 @@
       "gate": "Phase-6",
       "domain": "Inventory",
       "issue": "قانون رزرو و تخصیص مواد به سریال (WH-02) — N6-4",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_06",
       "source": "06.1 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card in PHASE_06 thread 11:46 UTC 2026-12-23 option (a): warehouse reserves specific rolls/lots per serial (system suggests nearest expiry then oldest); missing = shortage; order of two serials as warehouse confirms; release needs a reason",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T15:19:25+00:00"
     },
     {
       "id": "DEC-098",
@@ -3219,13 +3219,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-8 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_07 card 10:34:20 UTC (a); reason list still open",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T11:28:29+00:00"
     },
     {
       "id": "DEC-120",
@@ -3457,13 +3457,13 @@
       "gate": "Phase-11",
       "domain": "Admin",
       "issue": "پیشنهاد فاز ۱۱ — N11-4: فرم‌ها (رزرو شماره)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_11",
       "source": "PHASE_11 thread 2026-12-23",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_11 card 11:30 UTC 2026-12-23 (a): base forms first (customer, product, style, order, serial), second-person approval, mandatory field only for new records",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T18:39:48+00:00"
     },
     {
       "id": "DEC-137",
@@ -3597,13 +3597,27 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "سفارشی که کالای رسید برگشتی‌اش ضایعات شد، کامل بسته شود یا کسری — N7-14",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-23",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_07 card 08:14:08 UTC (a): order closes as short with a reason",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T11:28:29+00:00"
+    },
+    {
+      "id": "DEC-147",
+      "priority": "P1",
+      "gate": "Phase-8",
+      "domain": "Quality",
+      "issue": "بستن NCR: دست‌کم یک اقدام اصلاحی و تأیید اثر با مدرک توسط مدیر کیفیتی که مجری نبوده — N8-6",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread 2026-12-23",
+      "resolution": "PHASE_08 card 10:32 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T11:28:29+00:00"
     }
   ],
   "ready_for_test": [
@@ -7426,7 +7440,104 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "PHASE_07 card 06:31:49 UTC (a)"
+    },
+    {
+      "at": "2026-12-23T08:33:41+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.7",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "8e328ce"
+    },
+    {
+      "at": "2026-12-23T11:28:29+00:00",
+      "kind": "decision",
+      "id": "DEC-015",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 10:32 UTC 2026-12-23 option (a): two separate figures, ledger is lots/places/holds/reservations, no negative stock (confirms PROVISIONAL)"
+    },
+    {
+      "at": "2026-12-23T11:28:29+00:00",
+      "kind": "decision_added",
+      "id": "DEC-147",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T11:28:29+00:00",
+      "kind": "decision",
+      "id": "DEC-147",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_08 card 10:32 UTC (a)"
+    },
+    {
+      "at": "2026-12-23T11:28:29+00:00",
+      "kind": "decision",
+      "id": "DEC-146",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card 08:14:08 UTC (a): order closes as short with a reason"
+    },
+    {
+      "at": "2026-12-23T11:28:29+00:00",
+      "kind": "decision",
+      "id": "DEC-119",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card 10:34:20 UTC (a); reason list still open"
+    },
+    {
+      "at": "2026-12-23T11:28:29+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.7",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-23T11:28:29+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.8",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-23T11:41:34+00:00",
+      "kind": "decision",
+      "id": "DEC-016",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 11:30 UTC 2026-12-23 option (c): warehouse manager accepts each export after checking totals; same-date files flagged; missing items only counted; age limit = technical default 24h (labelled)"
+    },
+    {
+      "at": "2026-12-23T15:19:25+00:00",
+      "kind": "decision",
+      "id": "DEC-097",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 11:46 UTC 2026-12-23 option (a): warehouse reserves specific rolls/lots per serial (system suggests nearest expiry then oldest); missing = shortage; order of two serials as warehouse confirms; release needs a reason"
+    },
+    {
+      "at": "2026-12-23T18:39:48+00:00",
+      "kind": "decision",
+      "id": "DEC-136",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_11 card 11:30 UTC 2026-12-23 (a): base forms first (customer, product, style, order, serial), second-person approval, mandatory field only for new records"
+    },
+    {
+      "at": "2026-12-23T18:39:48+00:00",
+      "kind": "decision",
+      "id": "DEC-096",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins"
     }
   ],
-  "updated_at": "2026-12-23T08:33:09+00:00"
+  "updated_at": "2026-12-23T18:39:48+00:00"
 }

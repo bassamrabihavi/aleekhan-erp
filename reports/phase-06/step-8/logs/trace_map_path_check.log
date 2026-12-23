@@ -1,0 +1,6 @@
+# command: python3 -I <script outside the repo: trace_check.py> <repo> reports/phase-06/TRACE_MAP.md (resolves backticked paths, file::test names, E2E and vitest titles; read only)
+# allowed not-yet-existing: reports/phase-06/step-8/REVIEW.md (written by the reviewer), this log itself
+# HEAD: 79df309
+# date (UTC): 2026-12-23T11:40:59Z
+checked ok=268 bad=0
+# exit: 0

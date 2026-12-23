@@ -33,7 +33,7 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 from platform_core.tests.test_phase05_migrations import without_v60
 
 P05_HEAD = (APP, "0050_phase05_integration")
-HEAD = (APP, "1103_phase11_seed_rollback_guard")  # 11.2 (temporary number) on top of 0059
+HEAD = (APP, "1103_phase11_seed_rollback_guard")  # 11.2 (temporary number) on top of 0060
 GUARDS06 = import_module("platform_core.migrations.0052_phase06_db_guards")
 SEED06 = import_module("platform_core.migrations.0053_phase06_rollback_guard")
 GUARDS05 = import_module("platform_core.migrations.0047_phase05_db_guards")
@@ -48,6 +48,7 @@ P06_MIGRATIONS = {
     "0057_phase06_count_entry_mark",
     "0058_phase06_integration",
     "0059_phase06_profile_revision_decision_guard",
+    "0060_dec015_matrix_v61",
 }
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("phase04_tx")]
@@ -97,7 +98,7 @@ def test_reverse_is_refused_while_a_phase06_row_exists_and_the_database_stays_at
     try:
         with pytest.raises(RuntimeError, match=r"PHASE06_ROLLBACK_REFUSED: .*supply_supplier"):
             _migrate(P05_HEAD)
-        # 0059, 0058 (no signal / need), 0057, 0056, 0055 and 0054 (no v6.0 role holder, no UNLOTTED
+        # 0060, 0059, 0058 (no signal / need), 0057, 0056, 0055 and 0054 (no v6.0 role holder, no UNLOTTED
         # lot) reverse first, then 0053 refuses
         assert (
             P06_MIGRATIONS
@@ -108,6 +109,7 @@ def test_reverse_is_refused_while_a_phase06_row_exists_and_the_database_stays_at
                 "0057_phase06_count_entry_mark",
                 "0058_phase06_integration",
                 "0059_phase06_profile_revision_decision_guard",
+                "0060_dec015_matrix_v61",
             }
             <= _applied()
         )

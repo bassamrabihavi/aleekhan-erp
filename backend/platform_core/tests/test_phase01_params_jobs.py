@@ -94,9 +94,9 @@ def test_published_values_are_immutable_and_only_superseded() -> None:
 
 def test_business_rule_publish_is_maker_checker() -> None:
     """DEC-032: a BUSINESS_RULE value is never published by the person who proposed it."""
-    d = _definition("syn_br", classification="BUSINESS_RULE", decision_id="DEC-016")
+    d = _definition("syn_br", classification="BUSINESS_RULE", decision_id="DEC-017")
     maker = user()
-    v = _value(d, "3", proposed_by=maker, decision_id="DEC-016", status="PENDING_APPROVAL")
+    v = _value(d, "3", proposed_by=maker, decision_id="DEC-017", status="PENDING_APPROVAL")
     with db_refuses("ck_parameter_value_maker_checker"):
         ParameterValue.objects.filter(pk=v.pk).update(
             status="PUBLISHED", published_by=maker, published_at=Now()

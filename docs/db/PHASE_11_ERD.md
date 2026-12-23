@@ -1,7 +1,7 @@
 # PHASE_11 ERD: rules, form layout, monitoring, AI gateway (step 11.2, preparatory)
 
 Status: PHASE_11 is **not formally started**. The migration numbers 1101-1103 are temporary; they depend on
-`0057_phase06_count_entry_mark` and are renumbered at integration. This file is separate from `ERD.md` until then.
+`0060_dec015_matrix_v61` and are renumbered at integration. This file is separate from `ERD.md` until then.
 Model source: `docs/discovery/PHASE_11_DISCOVERY.md` §5-§6. Contract to serve: `docs/api/planned/phase-11.yaml`.
 
 20 new tables, 2 extended tables, installed **empty** except one row: the AI gateway, state `OFF`. No permission, role

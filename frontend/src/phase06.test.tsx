@@ -7,7 +7,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "./api/client";
-import { PLANNED6, type SnapshotBanner } from "./api/phase06";
+import { GATED6, PLANNED6, type SnapshotBanner } from "./api/phase06";
 import { ActionError } from "./components/ActionError";
 import { countOf, gateText, positive, qty, REASON6, scalarText, shortId } from "./lib/labels06";
 import { FreshnessBanner, GateNote, PlannedState } from "./pages/phase06Shared";
@@ -49,6 +49,14 @@ describe("WH-01 snapshot banner", () => {
     expect(screen.getByTestId("snapshot-banner")).toHaveTextContent("ثبت‌شده‌ای نیست");
     expect(screen.getByTestId("snapshot-freshness")).toHaveTextContent("نامعلوم");
   });
+  it("06.8: a decision the server still names but that is APPROVED (DEC-016 (c)) is not shown as pending", () => {
+    render(<FreshnessBanner banner={{ ...base, threshold_basis: "TECHNICAL_DEFAULT", threshold_configured: false, blocked_by_decisions: ["DEC-016", "DEC-017"] }} />);
+    const d = screen.getByTestId("snapshot-decisions");
+    expect(d).toHaveTextContent("DEC-016 مصوب است");
+    expect(d).toHaveTextContent("پیش‌فرض فنی");
+    expect(d).toHaveTextContent("در انتظار تصمیم DEC-017");
+    expect(d).not.toHaveTextContent("در انتظار تصمیم DEC-016");
+  });
   it("compact: the basis stays visible, the decisions move to the tooltip", () => {
     render(<FreshnessBanner compact banner={{ ...base, threshold_basis: "TECHNICAL_DEFAULT", blocked_by_decisions: ["DEC-016"] }} />);
     expect(screen.getByTestId("snapshot-basis")).toHaveTextContent("TECHNICAL_DEFAULT");
@@ -72,6 +80,17 @@ describe("gates, PLANNED operations and refusals", () => {
   it("GateNote renders nothing for an open gate", () => {
     const { container } = render(<GateNote decisions={[]} />);
     expect(container).toBeEmptyDOMElement();
+  });
+  it("06.8: the gates the employer opened render no note; the closed ones still name their decision", () => {
+    for (const op of ["accountSourceSnapshot", "createReconciliation", "issueSeparation", "postMaterialReturn", "postOpeningBalance"]) {
+      const { container, unmount } = render(<GateNote decisions={GATED6[op] ?? []} />);
+      expect(container, op).toBeEmptyDOMElement();
+      unmount();
+    }
+    render(<GateNote decisions={GATED6.reserveSeparation ?? []} />);
+    expect(screen.getByTestId("gate-note")).toHaveTextContent("DEC-017");
+    expect(screen.getByTestId("gate-note")).toHaveTextContent("DEC-096");
+    expect(screen.getByTestId("gate-note")).not.toHaveTextContent("DEC-097");
   });
   it("PlannedState is an honest «not available yet» with the contract's reason, no data", () => {
     render(<PlannedState title="فهرست اجراهای نیاز" reason={PLANNED6.listRequirementRuns ?? ""} />);

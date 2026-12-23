@@ -1,4 +1,4 @@
-"""PHASE_11 / 11.2 migrations 1101-1103 (temporary numbers): reverse to 0057 and forward again on the test
+"""PHASE_11 / 11.2 migrations 1101-1103 (temporary numbers): reverse to 0060 and forward again on the test
 database. Without data the reverse leaves nothing of PHASE_11 and gives back the PHASE_01 draft-only CHECK,
 and forward restores an identical schema and catalogue; with data it is refused and nothing changes.
 The database is always migrated back to the leaf. Preparatory; synthetic data only."""
@@ -33,7 +33,7 @@ from platform_core.tests.test_phase04_migrations import (
 from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx  # pytest fixture
 from platform_core.tests.test_phase11_schema import _run as _job_run
 
-BEFORE = (APP, "0059_phase06_profile_revision_decision_guard")
+BEFORE = (APP, "0060_dec015_matrix_v61")
 HEAD = (APP, "1103_phase11_seed_rollback_guard")
 GUARDS = import_module("platform_core.migrations.1102_phase11_db_guards")
 SEED = import_module("platform_core.migrations.1103_phase11_seed_rollback_guard")

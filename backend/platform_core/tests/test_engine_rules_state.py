@@ -22,30 +22,38 @@ GOLDEN_DIR = Path(__file__).parent / "golden"
 
 # ------------------------------------------------------------------------------------------- rule gate
 # PHASE_06 / 06.4: decisions applied as PROVISIONAL (DEC-068 default) in control/decisions/DECISION_LOG.md
-# whose implementation was reviewed; a reviewed commit adds a line here (removing it closes the gate again)
-PROVISIONAL_DEC068 = {"DEC-015"}
-# decisions APPROVED by the employer (DECISION_LOG.csv) whose implementation is in the reviewed commit
+# whose implementation was reviewed; a reviewed commit adds a line here (removing it closes the gate again).
+# 06.8: none left - DEC-015 (a) was confirmed by the employer (APPROVED 2026-12-23 10:32 UTC)
+PROVISIONAL_DEC068: set[str] = set()
+# decisions APPROVED by the employer (DECISION_LOG.csv) whose implementation is in the reviewed commit, with
+# the approved option: DEC-095 (c) 2026-12-22 13:33 UTC (06.4); DEC-015 (a) 10:32 UTC and DEC-016 (c)
+# 11:30 UTC and DEC-097 (a) 11:46 UTC on 2026-12-23 (06.8)
 APPROVED_BY_EMPLOYER = {
-    "DEC-095": "APPROVED option (c)",  # 06.4: card 2026-12-22 13:33 UTC
-    "DEC-110": "APPROVED orders, serials, plan and stock without customer names",  # 11.3: 2026-12-22 16:47
-    "DEC-111": "APPROVED second person or owner, never the author",  # 11.3: card 2026-12-22 17:29 UTC
-    "DEC-133": "APPROVED option (a)",  # 11.3: card 2026-12-23 04:34 UTC
-    "DEC-136": "APPROVED option (a) five forms, second person approves",  # 11.4: 2026-12-23 11:30 UTC
-    "DEC-137": "APPROVED option (a) 90 days",  # 11.4: card 2026-12-23 06:07 UTC
+    "DEC-015": "option (a)",
+    "DEC-016": "option (c)",
+    "DEC-095": "option (c)",
+    "DEC-097": "option (a)",
+    # PHASE_11
+    "DEC-110": "orders, serials, plan and stock without customer names",  # 11.3: 2026-12-22 16:47 UTC
+    "DEC-111": "second person or owner, never the author",  # 11.3: card 2026-12-22 17:29 UTC
+    "DEC-133": "option (a)",  # 11.3: card 2026-12-23 04:34 UTC
+    "DEC-136": "option (a) five forms, second person approves",  # 11.4: 2026-12-23 11:30 UTC
+    "DEC-137": "option (a) 90 days",  # 11.4: card 2026-12-23 06:07 UTC
 }
 
 
 def test_no_business_rule_approved_in_phase_00() -> None:
-    """PHASE_00 Gate: code/die/stock and every other business rule stay locked; 06.4 opens only the
-    PROVISIONAL (DEC-068 default) DEC-015, labelled as such (not APPROVED), and DEC-095 approved by the
-    employer (option (c)), labelled APPROVED; 11.3 opens DEC-110 (what the
-    assistant may send), DEC-111 (who approves a rule) and DEC-133 (what page 47 covers); 11.4 opens
-    DEC-136 (dynamic fields and layouts) and DEC-137 (how long the texts of the assistant are kept)."""
+    """PHASE_00 Gate: code/die/stock and every other business rule stay locked; from 06.4 the registry opens
+    only decisions APPROVED by the employer (labelled APPROVED with their option) or applied PROVISIONAL
+    (DEC-068 default, labelled as such): 06.8 = DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a);
+    11.3 / 11.4 = DEC-110, DEC-111, DEC-133, DEC-136 and DEC-137, all APPROVED."""
     assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | set(APPROVED_BY_EMPLOYER)
     for decision in PROVISIONAL_DEC068:
         assert rules.APPROVED_RULE_DECISIONS[decision].startswith("PROVISIONAL (DEC-068 default)"), decision
-    for decision, label in APPROVED_BY_EMPLOYER.items():
-        assert rules.APPROVED_RULE_DECISIONS[decision].startswith(label), decision
+    for decision, option in APPROVED_BY_EMPLOYER.items():
+        note = rules.APPROVED_RULE_DECISIONS[decision]
+        assert note.startswith(f"APPROVED {option}"), decision
+        assert "PROVISIONAL" not in note, decision
 
 
 def test_approved_rule_registry_is_immutable_at_runtime() -> None:
@@ -60,7 +68,7 @@ def test_approved_rule_registry_is_immutable_at_runtime() -> None:
     assert not rules.is_rule_approved("DEC-005")
 
 
-@pytest.mark.parametrize("decision_id", ["DEC-005", "DEC-006", "DEC-008", "DEC-016", "DEC-999"])
+@pytest.mark.parametrize("decision_id", ["DEC-005", "DEC-006", "DEC-008", "DEC-017", "DEC-999"])
 def test_require_approved_rule_blocks_unapproved(decision_id: str) -> None:
     with pytest.raises(RuleNotApproved) as exc:
         rules.require_approved_rule(decision_id, rule="synthetic.rule")

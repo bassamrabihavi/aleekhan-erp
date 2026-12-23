@@ -3,9 +3,9 @@
 //   * the warehouse world (separation of a released serial, SYN lots incl. a quarantined and a held one, two GAPs, an
 //     open cycle count, an approved import profile, a synthetic workbook import, an ACCOUNTED snapshot and an open
 //     reconciliation) comes from phase06-seed.ts on top of the PHASE_05 world (phase05-seed.ts, no committed schedule);
-//     the two DEC-016 calls of that seed open their gate in the SEED process only (TEST-ONLY, phase06-seed.ts header),
-//     the server keeps every gate closed;
-//   * the people who use the UI are separate synthetic people syn.e2e6.* (one per matrix v6.0 role used here and a
+//     06.8: the seed runs on the reviewed registry as it is (DEC-015 (a) / DEC-016 (c) APPROVED), no gate is opened by
+//     the seed; stageSnapshot6 adds a STAGED export for the UI accounting step;
+//   * the people who use the UI are separate synthetic people syn.e2e6.* (one per matrix v6.1 role used here and a
 //     second warehouse manager for the four-eyes steps), enrolled in TOTP like PHASE_05 (confirm retried once when a
 //     30-second step boundary is crossed, 7a6348b).
 import { spawnSync } from "node:child_process";
@@ -87,6 +87,27 @@ print("P6SEED:" + json.dumps({"people": people, "run": RUN, "w6": world6}))
 export function seedPhase06(run: string): Seed6 {
   const programNo = String(1 + (Date.now() % 9000));
   return JSON.parse(py(SEED(run, programNo), "P6SEED")) as Seed6;
+}
+
+/** A second synthetic Rahkaran-like export of the seeded material, imported by a data integration officer through the
+ * engine and left STAGED (newer as_of than the ACCOUNTED one), so the E2E suite can account it through the UI
+ * (DEC-016 (c): a warehouse manager who is not the uploader, MFA). Returns its snapshot id (synthetic values only). */
+export function stageSnapshot6(run: string, w6: World6): string {
+  const code = `
+import datetime as _dt, json
+from django.utils import timezone as _tz
+from platform_core.devtools.phase02_engine import holder
+from platform_core.integration import phase06_import as imp6
+from platform_core.material.models import MaterialItem
+from platform_core.tests import phase06_world as w6
+dio = holder("data_integration_officer")
+mat = MaterialItem.objects.get(pk="${w6.material_id}")
+rows = [[mat.code, "نام ساختگی یک", w6.UNIT_LABEL, "SYN-ST", 10, 9, 3, ("=", 16), 1234]]
+as_of = _tz.now().replace(microsecond=0) - _dt.timedelta(minutes=30)
+res = imp6.import_stock_workbook(dio.caller, "${w6.profile_id}", content=w6.synthetic_stock_workbook(rows), original_name="syn-stock-2-${run}.xlsx", source_as_of=as_of)
+print("P6STAGE:" + json.dumps({"snapshot_id": str(res.snapshot_id)}))
+`;
+  return (JSON.parse(py(code, "P6STAGE")) as { snapshot_id: string }).snapshot_id;
 }
 
 /** Full-page screenshots at 1440/1180/768/390 (phase06-<name>-<size>.png) with the no-page-overflow check. */
