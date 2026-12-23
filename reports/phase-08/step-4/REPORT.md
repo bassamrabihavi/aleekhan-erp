@@ -56,7 +56,7 @@ Booking once per shipment, permits in id order, lock order: recorded as agreed. 
 card, 2026-12-23 04:33 UTC): two new origins, `receipt_id` or `shipment_line_id` (exactly one), no give-back by `reverseDispatch`, quantity given back when the
 return is decided. Compared with the pushed texts of PHASE_09 (eeca1c2) and PHASE_07 (5267ec3); nine findings in DISCOVERY §4.2c. **Two are contradictions between
 those texts:** PHASE_07 refuses the new receipt under a release that comes from a return, and refuses rework or scrap after the receipt was taken back.
-N8-1 (roles) is recorded as ASKED.
+N8-1 (roles) is recorded as ASKED. (Later, REV-1262: answered on 2026-12-23 06:06 UTC, now DEC-143; built in step 08.2, REPORT section 13.)
 
 ## 4. Contract tests and the routes
 The route parity test compares all routed urls with `openapi-draft.yaml` only, so the new routes break it. Smallest change: `openapi_contract.py`
@@ -115,7 +115,7 @@ Not run: full suite, frontend, Playwright, the API as the restricted database ro
 - Outside this step: the shared idempotency hash of other phases still answers 500 for a lone surrogate. Proposal in INTEGRATION_NOTES §18.
 
 ## 8. Open questions
-- Employer: longest window of a permit; N8-1 (asked, no answer yet); DEC-019 Q4, Q5, Q7 and the material grade list; N8-2 … N8-9, N8-6 with the two points of REV-1244.
+- Employer: longest window of a permit; N8-1 (answered 06:06 UTC, now DEC-143); DEC-019 Q4, Q5, Q7 and the material grade list; N8-2 … N8-9, N8-6 with the two points of REV-1244.
 - PHASE_09 and PHASE_07: DISCOVERY §4.2c nos. 1, 3, 4, 5, 7, 9.
 
 ## 9. Rollback

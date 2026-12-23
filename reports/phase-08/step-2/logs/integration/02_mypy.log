@@ -1,0 +1,4 @@
+# mypy .
+# base a807093 + merge of 168d950 (uncommitted), 2026-12-23T12:37:10Z
+Success: no issues found in 576 source files
+# exit 0

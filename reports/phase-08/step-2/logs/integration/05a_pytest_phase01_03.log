@@ -1,0 +1,24 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_schema.py platform_core/tests/test_phase01_schema.py platform_core/tests/test_phase01_step5_backend.py platform_core/tests/test_phase01_step7_dec056_v13.py platform_core/tests/test_phase01_step7_privacy.py platform_core/tests/test_phase01_roles.py platform_core/tests/test_phase01_roles_approvals_engine.py platform_core/tests/test_phase01_dec055.py platform_core/tests/test_phase02_schema.py platform_core/tests/test_phase02_step7_privacy.py platform_core/tests/test_phase02_migration_0029.py platform_core/tests/test_api_phase02_integration_access.py platform_core/tests/test_phase03_schema.py platform_core/tests/test_phase03_migrations.py platform_core/tests/test_phase03_step7_privacy.py
+# base a807093 + merge of 168d950 (uncommitted), 2026-12-23T10:52:15Z
+..............................F......................................... [ 26%]
+........................................................................ [ 52%]
+........................................................................ [ 79%]
+.........................................................                [100%]
+=================================== FAILURES ===================================
+____________ test_seeded_grants_equal_the_approved_matrix_document _____________
+platform_core/tests/test_phase01_schema.py:246: in test_seeded_grants_equal_the_approved_matrix_document
+    assert seeded[action] == grants, action
+E   AssertionError: platform.document.read
+E   assert {'management_...PE', ''), ...} == {'owner_admin...', 'S2'), ...}
+E     
+E     Omitting 7 identical items, use -vv to show
+E     Left contains 4 more items:
+E     {'commercial_manager': ('SCOPE', 'S2'),
+E      'qa_inspector': ('SCOPE', 'S2'),
+E      'qc_inspector': ('SCOPE', 'S2'),
+E      'quality_manager': ('SCOPE', 'S2')}
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase01_schema.py::test_seeded_grants_equal_the_approved_matrix_document
+1 failed, 272 passed in 1100.96s (0:18:20)
+# exit 1

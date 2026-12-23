@@ -1,0 +1,4 @@
+$ (backend) pytest -q -p no:cacheprovider platform_core/tests/test_api_contract_planned_phase07.py
+...............................                                          [100%]
+31 passed in 5.82s
+exit=0

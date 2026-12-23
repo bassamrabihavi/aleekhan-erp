@@ -203,6 +203,6 @@ def files_of(caller: policy.Caller, value: Any, *, required: bool) -> list[Docum
 
 
 def document_number(prefix: str) -> str:
-    """``<prefix>-<Jalali year>-<10 hex>``. INTERIM: the number format of cases is part of N8-6 (open); this
+    """``<prefix>-<Jalali year>-<10 hex>``. INTERIM: the N8-6 answer does not name a number format; this
     is only unique text, not a running number and never parsed (as PHASE_06 does)."""
     return f"{prefix}-{jalali_year_tehran(db_now()):04d}-{secrets.token_hex(5).upper()}"

@@ -1,0 +1,4 @@
+$ pytest -q --reuse-db platform_core/tests/test_phase07_guards.py platform_core/tests/test_phase07_guards_flows.py
+....................................................                     [100%]
+52 passed in 13.68s
+exit 0

@@ -3,8 +3,8 @@
 An action that did not work stays visible and is answered by a new one that names it; an approved action that
 can no longer be done is cancelled by a second person. In both cases planning the next action takes the case
 back to INVESTIGATED in the same transaction, and the new plan needs a new approval; actions that are already
-approved keep running. Planning, editing, completing and cancelling a planned action are open; cancelling an
-approved one and the effectiveness check are closed until N8-6 is decided."""
+approved keep running. The effect is checked by the quality manager, never by who owns or did the action
+(N8-6, employer card 2026-12-23); how long to wait before the check is not decided and not enforced."""
 
 from __future__ import annotations
 
@@ -171,7 +171,7 @@ def cancel_approved_action(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """Closed until N8-6 is decided. By neither the owner nor somebody who planned or edited the action."""
+    """By neither the owner nor somebody who planned or edited the action."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
@@ -230,7 +230,7 @@ def check_effectiveness(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """Closed until N8-6 is decided. One check per action, by a person who neither owns nor did it; the
+    """One check per action, by a person who neither owns nor did it; the
     action takes the result in the same transaction."""
     arguments = dict(locals())
 
@@ -240,7 +240,11 @@ def check_effectiveness(
         files = inputs.files_of(caller, evidence_document_revision_ids, required=True)
         case, a = _locked(c, capa_action_id, expected_version)
         if c.by in (a.owner_id, a.completed_by_id):
-            refuse(R8.VERIFIER_IS_ACTION_OWNER, field="capa_action_id")
+            refuse(
+                R8.VERIFIER_IS_ACTION_OWNER,
+                field="capa_action_id",
+                detail="who carried out the action does not check it; a substitute is not decided (N8-6)",
+            )
         if a.state != "DONE":
             refuse(R8.STATE_NOT_ALLOWED, field="state", detail="a done action is checked")
         with db_guard(field="capa_action_id"):

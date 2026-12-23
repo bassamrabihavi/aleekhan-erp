@@ -5,7 +5,7 @@
   A rank is approved data and never derived from a name.
 * Deviation permit: the match rule (discovery 4.2a) and what is left of a permit (4.2b, the only formula).
 * Lot eligibility for PHASE_06: :func:`eligible`. Not wired; the default is the exact text of DEC-096.
-* NCR / CAPA guards (P08-INV-26, proposal N8-6), shared by the engine and the property tests.
+* NCR / CAPA guards (P08-INV-26, N8-6 decided), shared by the engine and the property tests.
 
 A function answers with a refusal reason or ``None`` (= allowed), so the caller decides what to raise.
 """
@@ -168,6 +168,12 @@ def release_refusal(
 
 
 # ------------------------------------------------------------------------------------------- lots (PHASE_06)
+def least_inspected(submitted: int, sample_size: int | None) -> int:
+    """How many of ``submitted`` pieces an inspection covers at least (N8-3, employer card 2026-12-23): all of
+    them without an approved sampling table (``sample_size`` None), otherwise the number of that table."""
+    return submitted if sample_size is None else min(sample_size, submitted)
+
+
 class LotRefusal(StrEnum):
     """Same values as the reasons of PHASE_06 (``warehouse/refusals.py``), so ``R6(refusal)`` works."""
 
@@ -249,6 +255,7 @@ class ActionFacts:
     state: str
     supersedes: Any | None = None
     was_approved: bool = False
+    kind: str = "CORRECTIVE"
 
 
 def _live_answers(actions: Sequence[ActionFacts]) -> dict[Any, ActionFacts]:
@@ -272,9 +279,16 @@ def may_reopen_plan(actions: Sequence[ActionFacts]) -> bool:
     )
 
 
+def has_live_corrective(actions: Sequence[ActionFacts]) -> bool:
+    """A plan is approved only with a corrective action that can still work (N8-6). Otherwise the case could
+    get stuck: it could not be verified, and nothing would allow a new plan."""
+    return any(a.kind == "CORRECTIVE" and a.state not in ("CANCELLED", "NOT_EFFECTIVE") for a in actions)
+
+
 def verify_refusal(actions: Sequence[ActionFacts]) -> R8 | None:
     """P08-INV-26: every action is EFFECTIVE, CANCELLED or answered (directly or through a chain) by an
-    EFFECTIVE one, and at least one is EFFECTIVE."""
+    EFFECTIVE one, and at least one **corrective** action is EFFECTIVE (N8-6, employer card 2026-12-23); a
+    preventive one alone does not close a case."""
     if not any(a.state != "CANCELLED" for a in actions):
         return R8.CAPA_ACTION_MISSING
     answers, unfinished = _live_answers(actions), False
@@ -285,4 +299,8 @@ def verify_refusal(actions: Sequence[ActionFacts]) -> R8 | None:
                 return R8.CAPA_ACTION_NOT_ANSWERED  # named first, whatever the order of the rows
             last = answers[last.id]
         unfinished = unfinished or last.state not in ("EFFECTIVE", "CANCELLED")
-    return R8.CAPA_NOT_EFFECTIVE if unfinished else None
+    if unfinished:
+        return R8.CAPA_NOT_EFFECTIVE
+    if not any(a.state == "EFFECTIVE" and a.kind == "CORRECTIVE" for a in actions):
+        return R8.CAPA_ACTION_MISSING
+    return None

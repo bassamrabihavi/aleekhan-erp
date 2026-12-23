@@ -203,5 +203,4 @@ def catalogue() -> None:
     from . import phase06_world
 
     phase06_world.catalogue()
-    f8.ensure_phase08_catalogue()
     ensure_upload_types()

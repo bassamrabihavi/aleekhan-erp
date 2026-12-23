@@ -1,5 +1,5 @@
 """PHASE_08 / 08.2 (WORK-AHEAD), part b: database guards of the quality core (reversible).
-TEMPORARY NAME, see ``0057_wa08a_quality_core``. Design: docs/discovery/PHASE_08_DISCOVERY.md sections 5 / 6.
+Temporary number, see ``0800_phase08_quality_core``. Design: docs/discovery/PHASE_08_DISCOVERY.md sections 5 / 6.
 
 Defence in depth under the 08.3 engine, same conventions as 0031 / 0040 / 0047 / 0052 (fixed ``search_path``, tables
 qualified with ``public.``, immutability / append-only -> SQLSTATE 23001, invariant -> 23514, the rule name always in
@@ -249,7 +249,7 @@ STEPS: dict[str, tuple[str, str, dict[str, str]]] = {
     ),
 }
 # window of a standard: ruled by phase08_spec_revision_guard, not by the frozen content
-FREE = {"quality_spec_revision": ("effective_to",)}
+FREE = {"quality_spec_revision": ("effective_to", "planned_effective_to")}
 # table -> document columns that must name a CLEAN revision
 CLEAN_FILES = {
     "quality_spec_revision": "source_document_revision_id",
@@ -518,6 +518,10 @@ BEGIN
         RAISE EXCEPTION 'ck_quality_spec_revision_effective_window: a window does not end before it starts'
             USING ERRCODE = 'check_violation';
     END IF;
+    IF NEW.planned_effective_to IS DISTINCT FROM OLD.planned_effective_to AND OLD.status <> 'APPROVED' THEN
+        RAISE EXCEPTION 'ck_quality_spec_revision_window_not_rewritten: only an APPROVED revision gets a planned end'
+            USING ERRCODE = 'restrict_violation';
+    END IF;
     IF NEW.effective_to IS DISTINCT FROM OLD.effective_to AND (
         OLD.status <> 'APPROVED' OR OLD.effective_to < transaction_timestamp() OR NEW.effective_to < transaction_timestamp()) IS TRUE THEN
         RAISE EXCEPTION 'ck_quality_spec_revision_window_not_rewritten: only an APPROVED revision gets an end, and never one in the past'
@@ -596,6 +600,11 @@ BEGIN
             RAISE EXCEPTION 'ck_quality_ncr_plan_has_action: the plan needs at least one PLANNED action (N8-6)'
                 USING ERRCODE = 'check_violation';
         END IF;
+        IF NOT EXISTS (SELECT 1 FROM public.quality_capa_action WHERE ncr_id = NEW.id AND kind = 'CORRECTIVE'
+                          AND state NOT IN ('CANCELLED', 'NOT_EFFECTIVE')) THEN
+            RAISE EXCEPTION 'ck_quality_ncr_corrective_action: the plan has a corrective action that can still work (N8-6)'
+                USING ERRCODE = 'check_violation';
+        END IF;
         IF step_by = ANY (NEW.content_editors) OR EXISTS (
             SELECT 1 FROM public.quality_capa_action
              WHERE ncr_id = NEW.id AND state = 'PLANNED' AND (step_by = owner_id OR step_by = ANY (content_editors))) THEN
@@ -616,8 +625,12 @@ BEGIN
             RAISE EXCEPTION 'ck_quality_ncr_actions_effective: every action is EFFECTIVE, CANCELLED or answered by an EFFECTIVE one, and at least one is EFFECTIVE (P08-INV-26)'
                 USING ERRCODE = 'check_violation';
         END IF;
-        IF EXISTS (SELECT 1 FROM public.quality_capa_action WHERE ncr_id = NEW.id AND owner_id = step_by) THEN
-            RAISE EXCEPTION 'ck_quality_ncr_verified_by_other: the verifier owns no action of the case (N8-6)'
+        IF NOT EXISTS (SELECT 1 FROM public.quality_capa_action WHERE ncr_id = NEW.id AND state = 'EFFECTIVE' AND kind = 'CORRECTIVE') THEN
+            RAISE EXCEPTION 'ck_quality_ncr_corrective_action: at least one corrective action was done and worked (N8-6)'
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF EXISTS (SELECT 1 FROM public.quality_capa_action WHERE ncr_id = NEW.id AND step_by IN (owner_id, completed_by_id)) THEN
+            RAISE EXCEPTION 'ck_quality_ncr_verified_by_other: the verifier owns and did no action of the case (N8-6)'
                 USING ERRCODE = 'check_violation';
         END IF;
     END IF;
@@ -1020,7 +1033,7 @@ def rename_backward(apps: Any, schema_editor: Any) -> None:
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("platform_core", "0057_wa08a_quality_core"),
+        ("platform_core", "0800_phase08_quality_core"),
     ]
 
     operations = [

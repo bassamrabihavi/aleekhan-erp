@@ -780,7 +780,8 @@ def test_inv26_verified_only_when_every_action_is_settled_and_one_is_effective()
     f.approve_plan(case)
     a2.refresh_from_db()
     a3.refresh_from_db()
-    f.check(f.complete(a2))
+    helper = user()
+    f.check(f.complete(a2, helper))
     f.check(f.complete(a3), "NOT_EFFECTIVE")
     with refused("ck_quality_ncr_actions_effective"):  # a3 failed and has no answer
         f.verify(case)
@@ -796,8 +797,9 @@ def test_inv26_verified_only_when_every_action_is_settled_and_one_is_effective()
     with refused("ck_quality_ncr_actions_effective"):
         f.verify(case)
     f.check(f.complete(a5))  # a chain a3 <- a4 <- a5 is settled by its end
-    with refused("ck_quality_ncr_verified_by_other"):
-        f.verify(case, a2.owner)
+    for who in (a2.owner, helper):  # who owns an action, and who did it for him
+        with refused("ck_quality_ncr_verified_by_other"):
+            f.verify(case, who)
     with refused("ck_quality_ncr_evidence_required"):
         f.verify(case, with_evidence=False)
     f.verify(case)
@@ -805,6 +807,27 @@ def test_inv26_verified_only_when_every_action_is_settled_and_one_is_effective()
         f.close(case, with_evidence=False)
     f.close(case)
     _commit_checks()
+
+
+def test_n86_a_case_needs_a_corrective_action_that_worked() -> None:
+    case = f.investigated()
+    prevent = f.action(case, 1, kind="PREVENTIVE")
+    with refused("ck_quality_ncr_corrective_action"):
+        f.approve_plan(case)
+    correct = f.action(case, 2)
+    f.approve_plan(case)
+    prevent.refresh_from_db()
+    correct.refresh_from_db()
+    f.check(f.complete(prevent))
+    f.cancel(correct)
+    with refused("ck_quality_ncr_corrective_action"):
+        f.verify(case)
+    f.back_to_analysis(case)  # no dead end: a new corrective action is planned
+    again = f.action(case, 3)
+    f.approve_plan(case)
+    again.refresh_from_db()
+    f.check(f.complete(again))
+    f.verify(case)
 
 
 def test_evidence_is_clean_fits_its_stage_and_is_unique() -> None:

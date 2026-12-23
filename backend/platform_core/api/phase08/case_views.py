@@ -1,9 +1,9 @@
 """``/quality/defect-reports``, ``/ncrs``, ``/capa-actions`` and ``/deviation-permits`` (PHASE_08 / 08.4,
 independent part).
 
-Closed until decided (409 ``RULE_NOT_APPROVED``): plan approval, verification and closing of a case,
-cancelling an approved action, the effectiveness check (N8-6) and the approval of a permit that is not about a
-grade (N8-8). A permit for a lower grade is approved by quality and commercial (DEC-019 Q6, decided).
+Closed until decided (409 ``RULE_NOT_APPROVED``): the approval of a permit that is not about a grade (N8-8).
+Closing a case is decided (N8-6): a corrective action that was done, evidence, and the quality manager who did
+not carry it out. A permit for a lower grade is approved by quality and commercial (DEC-019 Q6, decided).
 A field that needs PHASE_07 (batch, submission, inspection, product hold) is refused by name while it
 carries a value.
 ``/deviation-permits/{id}/uses`` is not routed: the use ledger needs PHASE_07 and PHASE_09."""

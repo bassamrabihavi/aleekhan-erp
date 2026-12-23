@@ -220,7 +220,7 @@ def test_a_later_grade_rule_never_lets_an_ungraded_lot_pass() -> None:
 
 # ------------------------------------------------------------------------------------------- machines
 def test_machines_are_the_lifecycles_of_the_database_guard() -> None:
-    db = import_module("platform_core.migrations.0057_wa08b_quality_core_guards").LIFECYCLES
+    db = import_module("platform_core.migrations.0801_phase08_quality_core_guards").LIFECYCLES
     assert {t for t, _c in db} == {m.name for m in machines.ALL}
     for m in machines.ALL:
         edges = {f">{machines.INITIAL[m.name]}"} | {f"{s}>{d}" for s, ds in m.transitions.items() for d in ds}
@@ -321,6 +321,13 @@ def test_verify_rule() -> None:
     assert pure.verify_refusal([]) == R8.CAPA_ACTION_MISSING
     assert pure.verify_refusal([a(1, "CANCELLED")]) == R8.CAPA_ACTION_MISSING
     assert pure.verify_refusal([a(1, "DONE")]) == R8.CAPA_NOT_EFFECTIVE
+    # N8-6: a preventive action alone neither gets a plan approved nor closes a case
+    prevent = ActionFacts(1, "EFFECTIVE", None, True, "PREVENTIVE")
+    assert pure.verify_refusal([prevent]) == R8.CAPA_ACTION_MISSING
+    assert pure.verify_refusal([prevent, a(2, "CANCELLED")]) == R8.CAPA_ACTION_MISSING
+    assert pure.verify_refusal([prevent, a(2, "EFFECTIVE")]) is None
+    assert not pure.has_live_corrective([prevent, a(2, "CANCELLED"), a(3, "NOT_EFFECTIVE")])
+    assert pure.has_live_corrective([a(1, "PLANNED")])
     assert pure.verify_refusal([a(1, "EFFECTIVE"), a(2, "APPROVED")]) == R8.CAPA_NOT_EFFECTIVE
     assert pure.verify_refusal([a(1, "NOT_EFFECTIVE"), a(2, "EFFECTIVE")]) == R8.CAPA_ACTION_NOT_ANSWERED
     assert pure.verify_refusal([a(1, "NOT_EFFECTIVE"), a(2, "CANCELLED", 1)]) == R8.CAPA_ACTION_NOT_ANSWERED
@@ -343,7 +350,11 @@ def test_reasons_are_pinned_and_agree_with_the_planned_contract() -> None:
 
 
 def test_only_the_decided_gate_is_open_and_every_gate_names_one_decision() -> None:
-    assert set(gates.APPROVED_GATES) == {"DEC-019-Q6"}
+    assert set(gates.APPROVED_GATES) == {"DEC-019-Q6", "N8-3", "N8-6"}
+    assert "2026-12-23 10:32 UTC" in gates.APPROVED_GATES["N8-6"]
+    assert "2026-12-23 06:31 UTC" in gates.APPROVED_GATES["N8-3"]
+    # no approved table: all of them; a table never asks for more than there is
+    assert [pure.least_inspected(20, n) for n in (None, 5, 50)] == [20, 5, 20]
     reference = gates.APPROVED_GATES["DEC-019-Q6"]
     assert "employer card, 2026-12-23 04:34 UTC" in reference and "two different people" in reference
     assert set(gates.IMPLEMENTED) == set(GATE_REASON) - set(gates.APPROVED_GATES)

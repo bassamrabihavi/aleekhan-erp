@@ -1,8 +1,10 @@
 """Non-conformity cases (6.6) on a material lot or a serial. Batch and QC submission follow with PHASE_07.
 
-Opening, containing and analysing are open. Approving the plan, verifying and closing are closed until N8-6 is
-decided. CLOSED is final: a recurrence is a new case. QC-03: a case is closed only from VERIFIED, with a file
-as evidence. The history of a case is written by the database.
+N8-6 (employer card, 2026-12-23): a case closes only after at least one corrective action was done and the
+quality manager, who did not carry out an action of the case, verified the effect with evidence. If he did,
+nobody else is named yet: refused. No waiting period before the check is decided, so none is enforced.
+CLOSED is final: a recurrence is a new case. QC-03: a case is closed only from VERIFIED, with a file as
+evidence. The history of a case is written by the database.
 
 Lock order: the case first, then its actions (the 08.2 triggers share-lock the case from an action)."""
 
@@ -33,7 +35,7 @@ from ..models import (
     QualityNcrDefect,
     QualityNcrEvidence,
 )
-from ..pure import ActionFacts, verify_refusal
+from ..pure import ActionFacts, has_live_corrective, verify_refusal
 from ..refusals import R8, refuse
 
 RES: Final = "quality.ncr"
@@ -58,7 +60,7 @@ def record_action(
 
 
 def action_facts(actions: Sequence[QualityCapaAction]) -> list[ActionFacts]:
-    return [ActionFacts(a.pk, a.state, a.supersedes_id, a.approved_at is not None) for a in actions]
+    return [ActionFacts(a.pk, a.state, a.supersedes_id, a.approved_at is not None, a.kind) for a in actions]
 
 
 def locked_actions(case: QualityNcr) -> list[QualityCapaAction]:
@@ -282,18 +284,21 @@ def approve_action_plan(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """Closed until N8-6 is decided. Approves every PLANNED action together with the case."""
+    """Approves every PLANNED action together with the case."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
         memo = inputs.note(note)
         case = c.versioned(QualityNcr, inputs.ident(ncr_id, "ncr_id"), expected_version)
-        planned = [a for a in locked_actions(case) if a.state == "PLANNED"]
+        actions = locked_actions(case)
+        planned = [a for a in actions if a.state == "PLANNED"]
         c.not_author(case, field="ncr_id")
         for a in planned:
             c.not_author(a, a.owner_id, field="ncr_id")
-        if machines.NCR.can(case.state, "ACTION_APPROVED") and not planned:
-            refuse(R8.CAPA_ACTION_MISSING, field="ncr_id", detail="the plan needs at least one action")
+        if machines.NCR.can(case.state, "ACTION_APPROVED") and not (
+            planned and has_live_corrective(action_facts(actions))
+        ):
+            refuse(R8.CAPA_ACTION_MISSING, field="ncr_id", detail="the plan needs a corrective action (N8-6)")
         c.step(
             machines.NCR,
             case,
@@ -319,7 +324,7 @@ def verify_ncr(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """Closed until N8-6 is decided. The verifier neither owned nor did an action of the case."""
+    """By the quality manager, who neither owned nor did an action of the case (N8-6)."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
@@ -328,12 +333,16 @@ def verify_ncr(
         case = c.versioned(QualityNcr, inputs.ident(ncr_id, "ncr_id"), expected_version)
         actions = locked_actions(case)
         if any(c.by in (a.owner_id, a.completed_by_id) for a in actions):
-            refuse(R8.VERIFIER_IS_ACTION_OWNER, field="ncr_id")
+            refuse(
+                R8.VERIFIER_IS_ACTION_OWNER,
+                field="ncr_id",
+                detail="who carried out an action does not verify; a substitute is not decided (N8-6)",
+            )
         if case.state != "ACTION_APPROVED":
             refuse(R8.STATE_NOT_ALLOWED, field="state", detail="a case with an approved plan is verified")
         open_point = verify_refusal(action_facts(actions))
         if open_point is not None:
-            refuse(open_point, field="ncr_id")
+            refuse(open_point, field="ncr_id", detail="needs a corrective action that worked (N8-6)")
         add_evidence(c, case, EvidenceStage.VERIFICATION, files)
         c.step(machines.NCR, case, "VERIFIED", verified_by_id=c.by, verified_at=Now(), verification_note=memo)
         return record_case(c, case, "verify", "verified")
@@ -352,7 +361,7 @@ def close_ncr(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """Closed until N8-6 is decided. Only a VERIFIED case, with evidence and without an active hold."""
+    """Only a VERIFIED case, with evidence and without an active hold."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:

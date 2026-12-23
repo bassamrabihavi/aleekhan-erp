@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.0057_wa08d_quality_matrix"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.0803_phase08_matrix_v80"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -1524,6 +1524,33 @@ _PHASE06: tuple[EventSpec, ...] = (
         "net requirement run stored (gated by DEC-015 / DEC-017 / DEC-106)",
         {"id": U, "row_count": N},
     ),
+    # 06.6: input-need queue of the warehouse consumer (an upstream change hit an OPEN separation / GAP case;
+    # nothing is changed automatically) and the give-up record of a Rahkaran import retried with backoff
+    *(
+        _spec(
+            f"warehouse.input_need.{v}",
+            WH,
+            "warehouse.input_need",
+            f"warehouse input need {v} (an upstream change hit open warehouse work; never auto-changed)",
+            {
+                "id": U,
+                "kind": CODE,
+                "target_type": CODE,
+                "separation_id": _NU,
+                "gap_case_id": _NU,
+                "serial_id": _NU,
+                "status": CODE,
+            },
+        )
+        for v in ("raised", "resolved", "dismissed")
+    ),
+    _spec(
+        "platform.integration.import_failed",
+        INT,
+        "platform.integration_source",
+        "Rahkaran import gave up after its retries (rolled back, nothing stored); hash and error code only",
+        {"source_code": KEY, "sha256": SHA, "attempts": N, "error_code": CODE},
+    ),
 )
 
 
@@ -1565,7 +1592,7 @@ _PHASE08: Final[tuple[EventSpec, ...]] = (
         drafted="sampling plan revision drafted",
         changed="draft of a sampling plan revision changed",
         submitted="sampling plan revision submitted for approval",
-        approved="sampling plan revision approved (gated by N8-3)",
+        approved="sampling plan revision approved by a second person (N8-3)",
         superseded="sampling plan revision replaced by a newer approved one",
         rejected="sampling plan revision rejected",
     ),
@@ -1591,10 +1618,10 @@ _PHASE08: Final[tuple[EventSpec, ...]] = (
         changed="open case changed",
         contained="case contained",
         investigated="root cause recorded",
-        action_approved="action plan approved (gated by N8-6)",
+        action_approved="action plan approved by a second person (N8-6)",
         plan_reopened="case back to analysis: an action failed or was cancelled after approval",
-        verified="case verified (gated by N8-6)",
-        closed="case closed with evidence (gated by N8-6; final)",
+        verified="effect verified by the quality manager (N8-6)",
+        closed="case closed with evidence (N8-6; final)",
     ),
     *_quality(
         "capa_action",

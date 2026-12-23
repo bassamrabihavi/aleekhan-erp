@@ -175,6 +175,11 @@ PHASE06_BODIES: Final[dict[str, dict[str, F]]] = {
         "uom": UOM_REQ,
         "note": NOTE,
     },
+    # ---------------------------------------------------------------------------- 06.6 input needs
+    "WarehouseInputNeedResolveRequest": {
+        "outcome": F("str", required=True, choices=("RESOLVED", "DISMISSED")),
+        "note": REASON,
+    },
 }
 
 BODIES.update(PHASE06_BODIES)

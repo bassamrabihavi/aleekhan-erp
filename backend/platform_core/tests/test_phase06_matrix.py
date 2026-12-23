@@ -32,6 +32,7 @@ import pytest
 from django.conf import settings
 from django.db import IntegrityError, connection, transaction
 
+from platform_core.devtools import phase07_factories as f7
 from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission
 from platform_core.tests import test_api_phase06_contract as c06
 from platform_core.tests.conftest import assert_throwaway_test_db
@@ -39,14 +40,16 @@ from platform_core.tests.migration_helpers import (
     drop_all_added_kind_counters as _drop_synthetic_new_kind_counters,
 )
 from platform_core.tests.phase08_names import HEAD as P08_HEAD
+from platform_core.tests.phase08_names import holders as holders_on_top
 from platform_core.tests.phase08_names import versions as versions_on_top
 from platform_core.tests.test_phase04_migrations import _applied, _catalogue, _leaf, _migrate, _snapshot
 from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx  # pytest fixture
 
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+V70 = f7.migration("phase07_matrix_v70")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 APP = "platform_core"
-HEAD = P08_HEAD  # PHASE_08 / 08.2 (work-ahead) sits on top of 0057
+HEAD = P08_HEAD  # PHASE_07 and PHASE_08 sit on top
 BEFORE = (APP, "0053_phase06_rollback_guard")
 OWNER_GUARDS = ("platform_role_permission_guard", "platform_role_kind_guard", "platform_permission_ba_guard")
 
@@ -182,7 +185,9 @@ def test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants() -> None:
         Permission.objects.filter(decision_id="DEC-094").values_list("matrix_version", "module").distinct()
     ) == {("6.0", m) for m in ("warehouse", "integration", "qa", "supply")}
     grants = _db_grants()
-    assert grants == {a: set(codes) for a, codes in V60.GRANTS.items()}
+    # v8.0 (08.2): the lot grade moved from qa_inspector to quality_manager, who also reads stock and holds
+    assert grants == holders_on_top({a: set(codes) for a, codes in V60.GRANTS.items()})
+    assert grants["qa.material_grade.set"] == {"quality_manager"}
     assert not set(grants) & set(V60.WITHHELD)
     assert set(
         RolePermission.objects.filter(permission__decision_id="DEC-094").values_list(
@@ -194,15 +199,17 @@ def test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants() -> None:
     assert {(r.kind, r.status, r.decision_id, r.provenance) for r in new.values()} == {
         ("BUSINESS", "ACTIVE", "DEC-094", "MIGRATION_SEED")
     }
-    # the PHASE_08 matrix moved qa_inspector, owner_admin and commercial_manager on; the v6.0 grants stay
-    assert {c: r.matrix_version for c, r in new.items()} == versions_on_top(dict.fromkeys(V60.ROLES, "6.0"))
+    # v7.0 (07.2) and v8.0 (08.2) moved some of these roles on; the v6.0 grants stay
+    now = {c: "7.0" if c in V70.PREVIOUS_VERSIONS else "6.0" for c in (*V60.ROLES, *V60.PREVIOUS_VERSIONS)}
+    now = versions_on_top(now)
+    assert {c: r.matrix_version for c, r in new.items()} == {c: now[c] for c in V60.ROLES}
     assert not RoleAssignment.objects.filter(role__code__in=list(V60.ROLES)).exists()  # DEC-003
     versions = dict(
         Role.objects.filter(code__in=list(V60.PREVIOUS_VERSIONS)).values_list("code", "matrix_version")
     )
-    assert versions == versions_on_top(dict.fromkeys(V60.PREVIOUS_VERSIONS, "6.0"))
+    assert versions == {c: now[c] for c in V60.PREVIOUS_VERSIONS}
     # nobody else holds a PHASE_06 permission (employee, it_ops, security_auditor, toolroom_keeper, ...)
-    assert set().union(*grants.values()) == set(V60.ROLES) | set(V60.PREVIOUS_VERSIONS)
+    assert set().union(*grants.values()) == {*V60.ROLES, *V60.PREVIOUS_VERSIONS, "quality_manager"}
     for role in ("employee", "it_ops", "security_auditor", "toolroom_keeper"):
         assert not RolePermission.objects.filter(role__code=role, permission__decision_id="DEC-094").exists()
 

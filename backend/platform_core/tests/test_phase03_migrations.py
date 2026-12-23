@@ -14,6 +14,7 @@ import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
+from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.tests.migration_helpers import ALL_ADDED_COUNTER_KINDS, drop_all_added_kind_counters
 from platform_core.tests.phase08_names import HEAD as P08_HEAD
@@ -121,8 +122,8 @@ def _function_source(name: str) -> str:
 def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix() -> None:
     leaf = _leaf()
     # PHASE_04 0039-0045 (04.2 / 04.3 / 04.6), PHASE_05 0046-0050 (05.2 / 05.6) and PHASE_06 0051-0054 (06.2)
-    # + 0055 (06.3 R1) + 0056 (06.4, DEC-095 (c)) + 0057 (06.4 REV-0641) sit on top
-    # + the PHASE_08 / 08.2 quality core (work-ahead)
+    # + 0055 (06.3 R1) + 0056 (06.4, DEC-095 (c)) + 0057 (06.4 REV-0641) + 0058 + 0059 (06.6) sit on top
+    # + PHASE_07 0700-0703 + PHASE_08 0800-0803
     assert leaf == P08_HEAD
     _drop_synthetic_new_kind_counters()
     schema_before, matrix_before = _snapshot(), _matrix()
@@ -308,9 +309,15 @@ def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v50.GRANTS.items() for role in roles}
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")  # 06.2, on top of 0049
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v60.GRANTS.items() for role in roles}
-    v40_grants |= {  # PHASE_08 matrix, on top of 0057
-        (role, a, V80._mode(a, role), "") for a, roles in V80.GRANTS.items() for role in roles
+    v70 = f7.migration("phase07_matrix_v70")  # 07.2, on top of 0054
+    v40_grants |= {
+        (role, a, v70.grant_mode(a, role), "") for a, roles in v70.GRANTS.items() for role in roles
     }
+    v40_grants |= {  # 08.2, on top of v7.0
+        (role, a, V80.grant_mode(a, role), "") for a, roles in V80.GRANTS.items() for role in roles
+    }
+    v40_grants |= {(role, a, "SCOPE", cap) for (role, a), cap in V80.EXTRA_GRANTS.items()}
+    v40_grants -= {(role, a, "SCOPE", "") for role, a in V80.TAKEN}
     try:
         _migrate((APP, "0037_phase03_integration"))
         cons = _run_constraints()

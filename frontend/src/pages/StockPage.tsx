@@ -25,8 +25,9 @@ import { locationCode, materialOf, useAllPages, useLocations, useMaterials, useP
 import { useAction } from "../lib/useAction";
 import { Section, ToggleBar } from "./phase05Shared";
 import { MaterialRef, P6Pager, P6Tabs, SnapshotFreshness, WithheldAction } from "./phase06Shared";
+import { lotQuery, type StockFilter } from "./stockFilters";
 
-type Filter = "all" | "released" | "hold" | "expiry";
+type Filter = StockFilter;
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "همه" },
   { id: "released", label: "مجاز" },
@@ -69,14 +70,13 @@ function StockWorkspace() {
   const reserved = useCount("/warehouse/reservations", { state: "RESERVED" }, can(PERM6.reservationRead));
   const quarantine = useCount("/warehouse/lots", { quality_status: "QUARANTINE" }, true);
   const openCounts = useCount("/warehouse/cycle-counts", { status: "OPEN" }, true);
-  const status = filter === "released" ? "RELEASED" : filter === "hold" ? "ON_HOLD" : undefined;
   // REV-0651: every table is cursor-paged (P6Pager); the KPIs count whole lists (useCount: all pages)
   const lotPaging = usePaging({ filter });
   const countPaging = usePaging("counts");
   const remPaging = usePaging("remnants");
   const lots = useQuery({
     queryKey: [...K6.stock, "lots", filter, lotPaging.cursor],
-    queryFn: async ({ signal }) => (await get6("/warehouse/lots", g6.lotPage, { quality_status: status, cursor: lotPaging.cursor, page_size: 50 }, signal)).data,
+    queryFn: async ({ signal }) => (await get6("/warehouse/lots", g6.lotPage, { ...lotQuery(filter), cursor: lotPaging.cursor, page_size: 50 }, signal)).data,
   });
   const counts = useQuery({
     queryKey: [...K6.stock, "counts", countPaging.cursor],
@@ -89,10 +89,8 @@ function StockWorkspace() {
   const locs = useLocations();
   const mats = useMaterials();
   const b = banner.data?.banner;
-  const shownLots = (lots.data?.items ?? [])
-    .filter((l) => (filter === "hold" ? l.quality_status === "ON_HOLD" || l.quality_status === "QUARANTINE" : true))
-    .filter((l) => (filter === "expiry" ? l.expiry_date !== null : true))
-    .sort((a, c) => (filter === "expiry" ? (a.expiry_date ?? "").localeCompare(c.expiry_date ?? "") : 0));
+  // REV-0655: filter and order come from the server for the whole list (stockFilters.lotQuery), never this page
+  const shownLots = lots.data?.items ?? [];
   const mayCount = can(PERM6.countManage);
   return (
     <>

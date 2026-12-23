@@ -129,6 +129,23 @@ REVOKE UPDATE, DELETE ON warehouse_stock_ledger, warehouse_receipt, integration_
     warehouse_source_snapshot_line, warehouse_gap_receipt_allocation, supply_eta_revision, supply_requirement_run,
     supply_requirement_row FROM :"app";
 
+-- PHASE_07 / 07.2 part A (phase07_schema, phase07_db_guards). Defence in depth on top of the triggers.
+-- no hard delete of an order, batch, operation, balance, request, bundle, activity, shift, station, device, downtime,
+-- maintenance order or instrument; a receipt, label and handover count is only closed once
+REVOKE DELETE ON maintenance_instrument, maintenance_order, maintenance_spare_part_need, production_activity,
+    production_activity_participant, production_batch_operation, production_batch_transfer,
+    production_bundle, production_downtime, production_line_split_request, production_offline_conflict,
+    production_reason_code, production_replacement_request, production_rework_order,
+    production_shift_handover, production_shift_instance, production_shift_presence, production_station,
+    production_terminal_device, production_wip_balance, production_work_batch, production_work_order,
+    production_fg_receipt, production_shift_handover_line, production_bundle_label FROM :"app";
+-- append-only: posting, quantity ledger, links, QC history, request lines, targets, offline events, calibration
+REVOKE UPDATE, DELETE ON maintenance_calibration_record, production_batch_link, production_line_split_request_operation,
+    production_line_split_request_share, production_offline_event, production_posting, production_work_order_separate_pair,
+    production_qc_disposition_entry, production_qc_disposition_reversal, production_qc_submission,
+    production_quantity_ledger, production_quantity_ledger_withdrawal,
+    production_replacement_request_allowance, production_replacement_request_scrap,
+    production_shift_target_revision FROM :"app";
 -- PHASE_08 / 08.2 (work-ahead, quality core). Defence in depth on top of the phase08_* triggers.
 -- no hard delete of any grade, defect code, sampling plan / standard (+ revisions), case, action, defect report or
 -- permit (status ends instead). The rows of a DRAFT revision and the defects of an OPEN case keep DELETE: the

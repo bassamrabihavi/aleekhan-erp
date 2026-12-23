@@ -97,8 +97,8 @@ class R8(StrEnum):
     DEVIATION_POLICY_NOT_DECIDED = "DEVIATION_POLICY_NOT_DECIDED"  # DEC-019 Q6 (decided: its gate is open)
     DEVIATION_KIND_NOT_DECIDED = "DEVIATION_KIND_NOT_DECIDED"  # N8-8
     DEFECT_MASTER_NOT_DECIDED = "DEFECT_MASTER_NOT_DECIDED"  # N8-2
-    SAMPLING_NOT_DECIDED = "SAMPLING_NOT_DECIDED"  # N8-3
-    NCR_POLICY_NOT_DECIDED = "NCR_POLICY_NOT_DECIDED"  # N8-6
+    SAMPLING_NOT_DECIDED = "SAMPLING_NOT_DECIDED"  # N8-3 (decided; the gate is open)
+    NCR_POLICY_NOT_DECIDED = "NCR_POLICY_NOT_DECIDED"  # N8-6 (decided; the gate is open)
 
 
 # gate id -> its reason; exactly the keys that ``gates.py`` can open

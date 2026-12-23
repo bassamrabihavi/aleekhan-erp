@@ -55,7 +55,7 @@ from platform_core.quality.services import (
     standards,
 )
 from platform_core.warehouse import holds as p6_holds
-from platform_core.warehouse.models import MaterialLot
+from platform_core.warehouse.models import MaterialLot, QualityHold
 
 from .phase08_world import ALL_GATES, NOTE, World, open_gates, refused, world
 from .test_phase08_engine_pure import _commands
@@ -140,24 +140,27 @@ def _attempts(w: World, who: Who) -> dict[str, Callable[[], Any]]:
 GATE_OF = {
     "approveQualityGrade": "DEC-019-Q2-MATERIAL",
     "approveDefectCode": "N8-2",
-    "approveSamplePlanRevision": "N8-3",
-    "approveNcrAction": "N8-6",
-    "verifyNcr": "N8-6",
-    "closeNcr": "N8-6",
-    "cancelApprovedCapaAction": "N8-6",
-    "recordCapaEffectiveness": "N8-6",
     "approveDeviationPermit/kind": "N8-8",
 }
+# decided (N8-3, N8-6): a second person acts, no gate is in the way
+DECIDED = {"approveSamplePlanRevision", "approveNcrAction", "verifyNcr", "closeNcr",
+           "cancelApprovedCapaAction", "recordCapaEffectiveness"}  # fmt: skip
 CLOSED_GATES = sorted(set(ALL_GATES) - set(gates.APPROVED_GATES))
 
 
 def test_closed_gates_refuse_with_their_own_decision_and_write_nothing(w: World) -> None:
     gated = set(gates.OPERATION_GATES) | {op for op, _c in gates.CONDITIONAL_GATES}
-    assert {name.partition("/")[0] for name in GATE_OF} == gated
+    assert {name.partition("/")[0] for name in GATE_OF} == gated - DECIDED
     assert set(GATE_OF.values()) == set(CLOSED_GATES)
     for name, attempt in _attempts(w, w.a).items():
         if name == "approveDeviationPermit":  # decided (DEC-019 Q6): past the gate, the file is missing
             refused(attempt, R8.DEVIATION_CONSENT_MISSING)
+            continue
+        if name == "closeNcr":  # verifyNcr ran just before on the same object: past the gate, old version
+            refused(attempt, code="VERSION_CONFLICT")
+            continue
+        if name in DECIDED:
+            attempt()
             continue
         gate = GATE_OF[name]
         exc = refused(attempt, GATE_REASON[gate])
@@ -170,10 +173,12 @@ def test_an_open_gate_opens_no_other(w: World, monkeypatch: pytest.MonkeyPatch, 
     for name, attempt in _attempts(w, w.a).items():
         if name == "approveDeviationPermit":
             refused(attempt, R8.DEVIATION_CONSENT_MISSING)  # its own decision is made (DEC-019 Q6)
-        elif GATE_OF[name] != gate:
-            refused(attempt, GATE_REASON[GATE_OF[name]])
         elif name == "closeNcr":  # verifyNcr ran just before on the same object: past the gate, old version
             refused(attempt, code="VERSION_CONFLICT")
+        elif name in DECIDED:
+            attempt()
+        elif GATE_OF[name] != gate:
+            refused(attempt, GATE_REASON[GATE_OF[name]])
         else:
             attempt()
 
@@ -552,6 +557,45 @@ def test_a_later_revision_leaves_no_gap(w: World) -> None:
     assert now[5] == ("APPROVED", start, None) and in_force() == 5
 
 
+def test_rev1260_retiring_a_scheduled_revision_gives_the_earlier_one_its_own_end_back(w: World) -> None:
+    g = f8.product_grades()["A"]
+    retire = standards.retire_spec_revision
+
+    def approve(s: QualitySpec, start: Any = None) -> QualitySpecRevision:
+        r = _submitted(w, g, s)
+        w.do(standards.approve_spec_revision, w.a, r, note=NOTE, effective_from=start)
+        return r
+
+    def end(r: QualitySpecRevision) -> Any:
+        return QualitySpecRevision.objects.get(pk=r.pk).effective_to
+
+    t1, t2, t3 = (db_now() + n * DAY for n in (1, 2, 3))
+    # (1) a planned end stays, whether the successor starts at that time or before it
+    for start in (t2, t1):
+        s = f8.spec()
+        first = approve(s)
+        w.do(retire, w.a, first, reason=NOTE, effective_to=t2)
+        second = approve(s, start)
+        assert end(first) == start
+        w.do(retire, w.a, second, reason=NOTE)
+        assert end(first) == t2
+    # (2) an open one stays open, although the successor had a planned end; that end lies after its start
+    s = f8.spec()
+    first, second = approve(s), approve(s, t1)
+    for wrong in (t1, t1 - DAY / 2):
+        refused(lambda t=wrong, r=second: w.call(retire, w.a, r, reason=NOTE, effective_to=t), R8.INVALID)  # type: ignore[misc]
+    w.do(retire, w.a, second, reason=NOTE, effective_to=t3)
+    w.do(retire, w.a, second, reason=NOTE)
+    assert end(first) is None
+    # (3) three in a row: the middle one goes, the first runs until the third; then that goes too
+    second, third = approve(s, t1), approve(s, t2)
+    second.refresh_from_db()  # approving the third gave it an end
+    w.do(retire, w.a, second, reason=NOTE)
+    assert end(first) == t2
+    w.do(retire, w.a, third, reason=NOTE)
+    assert end(first) is None
+
+
 def test_a_scheduled_revision_takes_over_at_its_time_without_a_command(w: World) -> None:
     g = f8.product_grades()["A"]
     s = f8.spec()
@@ -801,6 +845,26 @@ def test_who_acted_never_checks_verifies_or_cancels(opened: World) -> None:
             ),
             R8.VERIFIER_IS_ACTION_OWNER,
         )
+
+
+def test_n86_a_preventive_action_alone_does_not_close_a_case(w: World) -> None:
+    """No gate is opened here: the decision is in the product."""
+    case = f8.investigated()
+    prevent = _plan(w, case, kind="PREVENTIVE")
+    refused(lambda: w.call(ncr.approve_action_plan, w.a, case, note=NOTE), R8.CAPA_ACTION_MISSING)
+    correct = _plan(w, case)
+    w.do(ncr.approve_action_plan, w.a, case, note=NOTE)
+    verify: dict[str, Any] = {"note": NOTE, "evidence_document_revision_ids": files(w.a)}
+    refused(lambda: w.call(ncr.verify_ncr, w.a, case, **verify), R8.CAPA_NOT_EFFECTIVE)  # nothing done yet
+    _act(w, prevent, "EFFECTIVE")
+    correct.refresh_from_db()
+    w.do(capa.cancel_approved_action, w.a, correct, reason=NOTE)
+    refused(lambda: w.call(ncr.verify_ncr, w.a, case, **verify), R8.CAPA_ACTION_MISSING)
+    again = _plan(w, case)
+    case.refresh_from_db()
+    w.do(ncr.approve_action_plan, w.a, case, note=NOTE)
+    _act(w, again, "EFFECTIVE")
+    w.do(ncr.verify_ncr, w.a, case, **verify)
 
 
 def test_an_owner_completes_only_his_own_action(w: World) -> None:
@@ -1132,6 +1196,10 @@ def test_hold_state(w: World) -> None:
         if status != start:
             MaterialLot.objects.filter(pk=lot.pk).update(quality_status=status)
         assert ask(material_lot_id=lot.pk) == state
+    # an active hold wins over a status that says released
+    held = f6.lot(mat, user(), "RELEASED")
+    QualityHold.objects.create(lot=held, kind="QUALITY_HOLD", reason=NOTE, applied_by=user())
+    assert ask(material_lot_id=held.pk) == "ON_HOLD"
     refused(ask, R8.INVALID)
     refused(lambda: ask(work_batch_id=uuid.uuid4(), material_lot_id=uuid.uuid4()), R8.INVALID)
     refused(

@@ -77,7 +77,6 @@ NEEDS_CUSTOMER_STANDARD = {
 USES_Q3 = NEEDS_CUSTOMER_STANDARD | {"approveQualitySpecRevision", "getEffectiveQualitySpec"}
 REQUIRED_PENDING = {
     "approveDefectCode": {"N8-2"},
-    "approveSamplePlanRevision": {"N8-3"},
     "decideIncomingInspection": {"N8-4"},
     "startProductInspection": {"N8-5"},
     "decideQcDisposition": {"N8-5"},
@@ -88,11 +87,6 @@ REQUIRED_PENDING = {
     "decideReturnDisposition": {"N8-5"},
     "reverseQcDisposition": {"N8-5"},
     "decideBlockedGoods": {"N8-5"},
-    "approveNcrAction": {"N8-6"},
-    "verifyNcr": {"N8-6"},
-    "closeNcr": {"N8-6"},
-    "recordCapaEffectiveness": {"N8-6"},
-    "cancelApprovedCapaAction": {"N8-6"},
     "approveDeviationPermit": {"N8-8"},
 }
 WAITS_PHASE_07 = {
@@ -1011,7 +1005,7 @@ def test_a_failed_or_impossible_action_never_blocks_the_case_for_ever() -> None:
     assert [s for s, nxt in ncr.items() if not nxt] == ["CLOSED"]
     assert "INVESTIGATED" in ncr["ACTION_APPROVED"] and "CANCELLED" in capa["APPROVED"]
     rule = conv["ncr_verification_rule"]
-    assert rule["proposal"] == "N8-6"
+    assert rule["decided_by"] == "N8-6" and rule["minimum_effective_corrective"] == 1
     assert rule["answer_field"] in _schemas()["CapaActionCreateRequest"]["properties"]
     assert {"supersedes_action_id", "superseded_by_action_id", "cancel_reason"} <= set(
         _schemas()["CapaAction"]["required"]

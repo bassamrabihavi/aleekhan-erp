@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import time
 import uuid
 from typing import Any
 
@@ -28,6 +29,7 @@ from platform_core.devtools import phase06_factories as f6
 from platform_core.devtools import phase08_factories as f8
 from platform_core.devtools.phase01_factories import org_unit
 from platform_core.devtools.phase02_engine import Who, holder
+from platform_core.documents.models import Document
 from platform_core.engine.context import db_now
 from platform_core.identity.models import User
 from platform_core.models import AuditEvent, OutboxEvent
@@ -318,10 +320,31 @@ def test_sampling_plan_and_defect_code(opened: World) -> None:
     assert a.do(f"{one}/retire", reason, d[DEFECT], d["row_version"])["status"] == "RETIRED"
 
 
+def test_rev1261_lists_belong_to_their_parent_and_a_standard_past_its_end_is_not_in_force(w: World) -> None:
+    a = Api(w.a)
+    one, other = f8.spec_revision(), f8.spec_revision()
+    listed = a.get(f"{Q}/specs/{{{SPEC}}}/revisions", one.spec_id)["items"]
+    assert [r["spec_revision_id"] for r in listed] == [str(one.pk)] and other.spec_id != one.spec_id
+    table, _other = f8.sample_plan_revision(), f8.sample_plan_revision()
+    listed = a.get(f"{Q}/sample-plans/{{{PLAN}}}/revisions", table.sample_plan_id)["items"]
+    assert [r[PLAN_REV] for r in listed] == [str(table.pk)]
+
+    used = _standard_of(f2.customer(), f8.product_grades()["A"])
+    path = f"{Q}/specs/{{{SPEC}}}"
+    assert a.get(path, used.spec_id)["approved_revision_id"] == str(used.pk)
+    soon = db_now() + dt.timedelta(seconds=1)
+    data = {**reason, "effective_to": utc(soon)}
+    a.do(f"{Q}/spec-revisions/{{{SPEC_REV}}}/retire", data, used.pk, used.row_version)
+    used.refresh_from_db()
+    assert used.status == "APPROVED" and used.effective_to is not None
+    time.sleep(max(0.0, (used.effective_to - db_now()).total_seconds() + 0.05))
+    assert a.get(path, used.spec_id)["approved_revision_id"] is None
+
+
 # ------------------------------------------------------------------------------------------- the case
-def test_a_case_from_report_to_closure(opened: World) -> None:
-    """QC-03: closed only with evidence, an effective action and a verification, by other people."""
-    w = opened
+def test_a_case_from_report_to_closure(w: World) -> None:
+    """QC-03, N8-6: closed only with evidence, an effective action and a verification, by other people. No
+    gate is opened by the test."""
     m, a, a2, op = Api(w.m), Api(w.a), Api(w.a2), Api(w.op)
     R, C, one = f"{Q}/defect-reports", f"{Q}/ncrs", f"{Q}/ncrs/{{{NCR}}}"
     A = f"{Q}/capa-actions/{{{ACTION}}}"
@@ -349,7 +372,7 @@ def test_a_case_from_report_to_closure(opened: World) -> None:
     step(m, "investigate", {"root_cause_fa": NOTE, "evidence_document_revision_ids": files(w.m)})
     plan = {"kind": "CORRECTIVE", "description_fa": NOTE, "owner_user_id": str(w.op.pk)}
     acts = [m.do(f"{one}/capa-actions", plan, n[NCR]) for _ in range(3)]
-    acts[0] = m.do(A, {"kind": "PREVENTIVE"}, acts[0][ACTION], acts[0]["row_version"], "patch")
+    acts[1] = m.do(A, {"kind": "PREVENTIVE"}, acts[1][ACTION], acts[1]["row_version"], "patch")
     dropped = m.do(f"{A}/cancel", reason, acts[2][ACTION], acts[2]["row_version"])
     assert (dropped["state"], dropped["cancelled_by"]) == ("CANCELLED", str(w.m.pk))
     assert step(a, "approve-action", note)["state"] == "ACTION_APPROVED"
@@ -371,7 +394,9 @@ def test_a_case_from_report_to_closure(opened: World) -> None:
     a.no(f"{one}/verify", {**note, "evidence_document_revision_ids": []}, (*BAD, None), n[NCR], now)
     assert step(a, "verify", verify)["verification"]["verified_by"] == str(w.a.pk)
     end = step(a, "close", close)
-    assert end["state"] == "CLOSED" and end["closure"]["evidence_document_revision_ids"]
+    assert end["state"] == "CLOSED"
+    for stage, sent in (("verification", verify), ("closure", close)):  # each step shows its own files
+        assert end[stage]["evidence_document_revision_ids"] == sent["evidence_document_revision_ids"]
     assert end == m.get(one, n[NCR])
     assert [x[NCR] for x in m.get(C, state="CLOSED", serial_id=str(ser.pk))["items"]] == [n[NCR]]
     assert m.get(C, state="OPEN")["items"] == []
@@ -407,6 +432,9 @@ def test_a_permit_needs_two_people_in_two_capacities(opened: World) -> None:
     L, one = f"{Q}/deviation-permits", f"{Q}/deviation-permits/{{{PERMIT}}}"
     data = _permit_data(w, g)
     m.no(L, {**data, "accepted_grade_id": str(g["A+"].pk)}, (*BAD, "DEVIATION_GRADES_NOT_LOWER"))
+    secret = f8.clean_file(w.op.user)  # not his, and above the level that he may read (S2)
+    Document.objects.filter(pk=secret.document_id).update(sensitivity="S3")
+    m.no(L, {**data, "customer_consent_document_revision_id": str(secret.pk)}, MISSING)
     p = m.do(L, data)
     assert (p["remaining_quantity"], p["reserved_quantity"], p["dispatched_quantity"]) == (3, 0, 0)
     p = m.do(one, {"quantity": 2}, p[PERMIT], p["row_version"], "patch")
@@ -445,34 +473,12 @@ def test_the_open_questions_are_closed_on_records_in_the_right_state(w: World) -
     a = Api(w.a)
     material = f8.grade(applies_to="MATERIAL")
     code_ = f8.defect(approved=False)
-    plan = f8.submit(f8.sample_plan_revision(method="FULL_INSPECTION"))
-    case = f8.investigated()
-    f8.action(case)
-    ready = f8.investigated()
-    act, running = f8.action(ready), f8.action(ready, 2)
-    with transaction.atomic():
-        f8.approve_plan(ready)
-    act.refresh_from_db()
-    running.refresh_from_db()
-    f8.complete(act)
-    ready.refresh_from_db()
     other = f8.submit(f8.permit(valid_from=db_now() - DAY, valid_to=db_now() + DAY))
-    proof = {**note, "evidence_document_revision_ids": files(w.a)}
     qa = {"capacity": "QA", **note}
-    n, c = f"{Q}/ncrs/{{{NCR}}}", f"{Q}/capa-actions/{{{ACTION}}}"
     dec = "DEC-019"
     rows: list[tuple[str, Any, dict[str, Any], str, str | None, str]] = [
         (f"{Q}/grades/{{{GRADE}}}/approve", material, note, "GRADE_POLICY_NOT_DECIDED", dec, "DEC-019-Q2"),
         (f"{Q}/defects/{{{DEFECT}}}/approve", code_, note, "DEFECT_MASTER_NOT_DECIDED", None, "N8-2"),
-        (f"{Q}/sample-plan-revisions/{{{PLAN_REV}}}/approve", plan, note, "SAMPLING_NOT_DECIDED", None,
-         "N8-3"),
-        (f"{n}/approve-action", case, note, "NCR_POLICY_NOT_DECIDED", None, "N8-6"),
-        (f"{n}/verify", ready, proof, "NCR_POLICY_NOT_DECIDED", None, "N8-6"),
-        (f"{n}/close", ready, {**proof, "verification_acknowledged": True}, "NCR_POLICY_NOT_DECIDED", None,
-         "N8-6"),
-        (f"{c}/cancel-approved", running, reason, "NCR_POLICY_NOT_DECIDED", None, "N8-6"),
-        (f"{c}/effectiveness-checks", act, {"result": "EFFECTIVE", **proof}, "NCR_POLICY_NOT_DECIDED", None,
-         "N8-6"),
         (f"{Q}/deviation-permits/{{{PERMIT}}}/approve", other, qa, "DEVIATION_KIND_NOT_DECIDED", None,
          "N8-8"),
     ]  # fmt: skip

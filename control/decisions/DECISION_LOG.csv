@@ -176,3 +176,27 @@ DEC-127,APPROVED,APPROVED (employer card PHASE_09),2026-12-22,"N9-12 (a)"
 DEC-128,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-22,"N9-3 (a)"
 DEC-129,PROVISIONAL,DEC-068 default,2026-12-23,PHASE_09 card asked 00:32 UTC 2026-12-23 unanswered 2h: (a)
 DEC-129,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N9-6 (a)"
+DEC-128,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 04:31 UTC 2026-12-23 (a) never more than ordered; confirms the default
+DEC-129,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 04:33 UTC (b): wrong dispatch/receipt goes the return route via quarantine+QC; replaces PROVISIONAL (a)
+DEC-130,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 04:33 UTC (a)
+DEC-131,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 04:49 UTC (a)
+DEC-132,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 04:56 UTC (a)
+DEC-133,APPROVED,Bassam (employer),2026-12-23,PHASE_11 card 04:34 UTC (a)
+DEC-128,APPROVED,APPROVED (employer card PHASE_09),2026-12-23,"N9-3 (a)"
+DEC-129,APPROVED,APPROVED (employer card PHASE_09),2026-12-23,"N9-6 (b) replaces PROVISIONAL (a)"
+DEC-130,APPROVED,APPROVED (employer card PHASE_09),2026-12-23,"N9-8 (a)"
+DEC-131,APPROVED,APPROVED (employer card PHASE_09),2026-12-23,"N9-11 (a)"
+DEC-132,APPROVED,APPROVED (employer card PHASE_09),2026-12-23,"N9-9 (a)"
+DEC-133,APPROVED,APPROVED (employer card PHASE_11),2026-12-23,"N11-2 (a)"
+DEC-143,APPROVED,Bassam (employer),2026-12-23,PHASE_08 card 06:06 UTC 2026-12-23 (a)
+DEC-137,APPROVED,Bassam (employer),2026-12-23,"PHASE_11 card 06:07 UTC (a): 90 days, then text deleted; only the user reads it"
+DEC-113,APPROVED,Bassam (employer),2026-12-23,PHASE_07 card 04:32:43 UTC (a): only first-pass good work earns SWU; SWU value still open
+DEC-114,APPROVED,Bassam (employer),2026-12-23,PHASE_07 card 04:32:15 UTC (a)
+DEC-115,APPROVED,Bassam (employer),2026-12-23,PHASE_07 card 04:32:02 UTC (a)
+DEC-117,APPROVED,Bassam (employer),2026-12-23,PHASE_07 card 06:06:02 UTC (a)
+DEC-143,APPROVED,APPROVED (employer card PHASE_08),2026-12-23,"N8-1 (a)"
+DEC-137,APPROVED,APPROVED (employer card PHASE_11),2026-12-23,"N11-6 (a) 90 days"
+DEC-113,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-2 (a)"
+DEC-114,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-3 (a)"
+DEC-115,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-4 (a)"
+DEC-117,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-6 (a)"

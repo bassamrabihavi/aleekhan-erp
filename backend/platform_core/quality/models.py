@@ -11,7 +11,7 @@ product holds, returns, the use ledger of a permit, permissions, audit / outbox 
   material standard belongs to the factory, one per material (DECIDED, see :class:`QualitySpec`). The
   optional product type only divides one customer's standard (our proposal), see :class:`QualitySpec`.
 * Rules that one row can show are CHECKs here; rules over several rows, life cycles and immutability are the
-  triggers of the guard migration. N8-6 / N8-8 are open: the engine keeps those commands closed.
+  triggers of the guard migration. N8-6 is decided, N8-8 is open: the engine keeps that command closed.
 """
 
 from __future__ import annotations
@@ -405,6 +405,9 @@ class QualitySpecRevision(EditedColumns):
     change_reason = models.CharField(max_length=500)
     effective_from = models.DateTimeField(null=True, blank=True)  # given with the approval
     effective_to = models.DateTimeField(null=True, blank=True)  # NULL = no end; equal to the start = never
+    # the end a person gave; ``effective_to`` may be earlier because of a successor and goes back to this one
+    # when the successor is retired before it starts (REV-1260)
+    planned_effective_to = models.DateTimeField(null=True, blank=True)
     submitted_by = _user_fk()
     submitted_at = models.DateTimeField(null=True, blank=True)
     decided_by = _user_fk()
@@ -423,6 +426,11 @@ class QualitySpecRevision(EditedColumns):
                 condition=(Q(effective_to__isnull=True) & ~states("status", _ENDED))
                 | (all_set("effective_from", "effective_to") & Q(effective_to__gte=F("effective_from"))),
                 name="ck_quality_spec_revision_effective_window",
+            ),
+            CheckConstraint(
+                condition=Q(planned_effective_to__isnull=True)
+                | (Q(effective_to__isnull=False) & Q(effective_to__lte=F("planned_effective_to"))),
+                name="ck_quality_spec_revision_planned_end",
             ),
             *_revision_constraints("quality_spec_revision"),
         ]

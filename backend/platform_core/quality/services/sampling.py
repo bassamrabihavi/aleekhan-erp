@@ -1,5 +1,6 @@
 """Sampling plans and their revisions (6.1). The platform ships no table and derives no number; everything is
-factory input, and approving a table is closed until N8-3 is decided."""
+factory input. N8-3 (employer card, 2026-12-23): every product is inspected until the factory's own table is
+registered here and approved by a second person."""
 
 from __future__ import annotations
 
@@ -202,7 +203,7 @@ def approve_sample_plan_revision(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """Closed until N8-3 is decided. The approved revision before it becomes SUPERSEDED."""
+    """By a second person (N8-3). The approved revision before it becomes SUPERSEDED."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:

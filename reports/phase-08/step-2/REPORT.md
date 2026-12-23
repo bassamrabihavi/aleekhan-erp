@@ -232,3 +232,76 @@ Not run: full suite (DEC-083), frontend, Playwright, backup drill and rollback r
 
 **At integration:** `PHASE_08_INTEGRATION_NOTES.md` §2 (labels and the places that name them) and §19 (texts for the registers).
 **Open:** the 11 cells; who decides when the quality manager himself worked on a case; the PHASE_06 grants above; the two points of §4.2c.
+
+## 14. Integration with PHASE_06 and PHASE_07 (part 1; uncommitted merge of 168d950 into a807093)
+
+**Numbers.** `0800_phase08_quality_core`, `0801_phase08_quality_core_guards`, `0802_phase08_rollback_guard`, `0803_phase08_matrix_v80`. The migration before them
+(`0703_phase07_matrix_v70`) is named in one place, `dependencies` of 0800; the tests and `db_roundtrip.sh` read it from there.
+
+**Conflicts (20 files).** Nothing was taken blindly from one side. A script compared every resolved file with both parents: only texts that this section replaces are gone.
+| Files | How resolved |
+|---|---|
+| `engine/events.py`, golden event catalogue | union: 362 types of PHASE_07 and 407 of ours give 411, none of either side missing; head 0803; four texts changed for N8-3 and N8-6 |
+| `models.py`, `test_schema.py`, `ruff.toml`, `grants.sql`, `roles_check.sh`, `engine_fixtures.py` | both blocks, PHASE_07 first, then PHASE_08 |
+| `db_roundtrip.sh` | both rollback steps: first to the PHASE_07 head, then to 0059; both function families counted |
+| `test_phase01_schema`, `test_api_phase02_integration_access`, `test_phase03_schema`, `test_phase03_step7_privacy`, `test_phase04_schema`, `test_phase05_schema`, `test_phase06_matrix` | role versions combined: 7.0 of PHASE_07, then 8.0 for the four roles that our matrix moves |
+| `test_phase03/04/05/06_migrations` | head = 0803; the expected catalogue takes away 8.0 first, then 7.0 |
+
+**Rule changes**
+- **N8-1 = DEC-143**, matrix 8.0 on top of 7.0 (`qa_inspector`, `operator_terminal` 7.0 → 8.0; `owner_admin`, `commercial_manager` 6.0 → 8.0).
+- **Request of PHASE_06:** `qa.material_grade.set` moved from `qa_inspector` to `quality_manager`. `qa.material_hold.release` stays WITHHELD; its recipient (`WITHHELD` in 0803) is
+  `quality_manager`. The inspector keeps reading and applying holds.
+- **REV-1263:** both permit approvers read the permit and its consent file. `platform.document.read` / `.download`, cap S2, for `qc_inspector`, `quality_manager`, `commercial_manager`.
+- **N8-3 decided** (card, 06:31 UTC): a sampling table is approved by a second person; without one the inspected quantity is the submitted quantity (`pure.least_inspected`; the database
+  rule follows with the inspection table).
+- **N8-6 decided** (card, 10:32 UTC): the five operations are open. New rule: at least one **corrective** action worked; a preventive one alone does not close a case. Checked at the
+  verification and already at the plan approval (otherwise a case could get stuck), in the engine and in the database. The database now also refuses a verifier who did an action for its owner.
+  Not decided and left open: number format (INTERIM), a waiting period (none is enforced), who verifies when the quality manager carried out the action (403 `VERIFIER_IS_ACTION_OWNER`).
+- **REV-1260:** new column `quality_spec_revision.planned_effective_to` = the end that a person gave. When a scheduled successor is retired, the earlier revision gets this end back (or
+  none), but not beyond the start of the next approved revision.
+- **REV-1261:** tests for the five rules and the sampling plan list. **REV-1262:** documents and step-4 report say that N8-1 is answered.
+- `quality_hold_state` uses `warehouse.reads.lot_quality_status`; an active hold wins over a status that says released. Its permission is `qa.material_hold.read`: `line_supervisor` and
+  `operator_terminal` do not hold it (note for PHASE_07).
+
+**Not asked for, please confirm**
+1. `qa_inspector` also got document read and download (S2): since N8-6 every step of a case needs a file, and no inspector can upload one.
+2. `quality_manager` also got `warehouse.stock.read` and `qa.material_hold.read`: without them he cannot open the lot or the hold that he decides on.
+3. "Corrective" is taken literally (action kind CORRECTIVE).
+4. A document above S2 cannot be opened by these roles; a consent file must not be classified higher.
+
+**Tests of other phases that were edited**, besides the conflicts above
+| File | Why |
+|---|---|
+| `phase06_world.py` | the withheld release goes to the recipient of matrix 8.0; persons `qm` and `both` instead of the second inspector |
+| `test_api_phase06_flows.py`, `test_phase06_engine_services.py`, `test_phase06_engine_races.py` | releases and lot grades are done by the quality manager; the four-eyes case uses one person with both roles; new: an inspector gets 403 on a release |
+| `test_phase06_matrix.py`, `test_api_phase06_contract.py` | holders of three permissions; `quality_manager` added to the role grid |
+| `test_phase01_schema.py` | the document cells of the four roles, as was done for matrix 3.1 |
+| `test_phase03_migrations.py` | the given and taken cells in the expected grants |
+| `test_phase07_migrations.py`, `test_phase07_matrix.py` | our migrations stand on top: head, tables and versions |
+| `frontend/`: `MaterialQaPage.tsx` (one refusal text), `e2e/phase06.spec.ts`, `e2e/phase06-helpers.ts` | the grade is set by the quality manager |
+
+**Verification** (`reports/phase-08/step-2/logs/integration/`)
+| Check | Result | Log |
+|---|---|---|
+| ruff check and format, repository root | PASS (900 files) | 01_ruff.log |
+| mypy | PASS (576 files) | 02_mypy.log |
+| makemigrations --check, manage.py check | no changes, no issues | 03_makemigrations_check.log |
+| all PHASE_08 tests, planned contract, event catalogue | 262 passed | 04_pytest_phase08.log |
+| schema, migration, matrix, privacy tests of PHASE_01 – 03 | 272 passed, **1 failed** (`test_seeded_grants_equal_the_approved_matrix_document`: the document cells) | 05a_pytest_phase01_03.log |
+| that file after the correction | 31 passed | 05c_pytest_phase01_schema_after_fix.log |
+| the same for PHASE_04 – 05 | 160 passed | 05b_pytest_phase04_05.log |
+| PHASE_06 matrix, migrations, schema, engine, races, reads, API | 237 passed | 06a_pytest_phase06.log |
+| all PHASE_07 tests | 639 passed | 06b_pytest_phase07.log |
+| contracts, route parity, IDOR | 6033 passed | 07_pytest_contracts.log |
+| head → 0703 → head and head → `0057_phase06_count_entry_mark` → head | 0 lines of difference in schema and in roles, permissions, grants, both targets | 08_migrate_roundtrip.log |
+| `db_roundtrip.sh` (all partial rollbacks, zero, up again) | ROUNDTRIP OK | 08b_db_roundtrip.log |
+| `roles_check.sh` | 373 passed, **2 failed** | 09_roles_check.log |
+| mutation | 23 of 25 detected; the 2 missed ones after correcting one test and one selection: 2 of 2 | 10_mutation.log, 10b_mutation_second_run.log |
+| secret scan | 0 findings | 11_secret_scan.log |
+
+**The two failures of `roles_check.sh` are not ours:** the application role may delete rows of `warehouse_input_need` and `warehouse_input_signal` and change the second one (the triggers still refuse it);
+the tables of 0058 are missing in `grants.sql` and in the probed lists. The merged commit 168d950 has the same gap. PHASE_06 closed it in its commit 8e328ce (06.7), which is not in
+168d950. Not duplicated here, to avoid a second conflict.
+
+**Not run:** full suite (DEC-083); Playwright (the edited spec QA-01 only passed type check and lint, on Node 22 in a scratch copy; the project asks for Node 24); PHASE_01 – 05 engine and flow
+tests; backup drill and rollback rehearsal. PHASE_07 has a newer commit (bfa73f6) than the merged 168d950.

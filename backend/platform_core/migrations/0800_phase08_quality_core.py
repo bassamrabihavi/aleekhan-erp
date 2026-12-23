@@ -1,18 +1,18 @@
 """PHASE_08 / 08.2 (WORK-AHEAD, the phase is not formally started), part a: the quality core tables - generated
 from ``platform_core/quality/models.py``.
 
-TEMPORARY NAME: ``0057_wa08a`` sorts after the PHASE_06 head 0057; the three ``0057_wa08*`` files get the next free
-numbers when PHASE_06 is accepted (docs/discovery/PHASE_08_INTEGRATION_NOTES.md section 2). The name keeps the
-``NNNN_name`` form because ``ck_outbox_event_schema_migration_fmt`` refuses anything else.
+THE NUMBERS 08xx ARE TEMPORARY, as 0700 - 0703 of PHASE_07: renumbering = rename + ``dependencies``
+(docs/discovery/PHASE_08_INTEGRATION_NOTES.md section 2). The name keeps the ``NNNN_name`` form because
+``ck_outbox_event_schema_migration_fmt`` refuses anything else.
 
 19 tables (docs/discovery/PHASE_08_DISCOVERY.md section 5, the part that is independent of PHASE_07 / PHASE_09 and of
 any PHASE_06 change): grade codes, defect master, sampling plans, quality standards, non-conformity cases with CAPA,
 checks and evidence, defect reports, deviation permits. Every PK / FK (PROTECT) / UNIQUE / partial UNIQUE / CHECK /
 index is declared in the CreateModel ``options``. Triggers, the exclusion constraint and the FK naming follow in
-``0057_wa08b``, the rollback guard in ``0057_wa08c``. Seeds nothing: no grade, criterion, defect, sample size, limit,
+``0801``, the rollback guard in ``0802``. Seeds nothing: no grade, criterion, defect, sample size, limit,
 permission, role or grant.
 
-Reverse: drops the tables (the ``0057_wa08c`` reverse refuses first while any of them holds a row).
+Reverse: drops the tables (the ``0802`` reverse refuses first while any of them holds a row).
 """
 
 import uuid
@@ -26,8 +26,10 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+    # THE ONLY PLACE that names the migration before PHASE_08 (tests and scripts read it from here); the number is
+    # temporary, PHASE_07 depends on 0059_phase06_profile_revision_decision_guard in the same way
     dependencies = [
-        ("platform_core", "0057_phase06_count_entry_mark"),
+        ("platform_core", "0703_phase07_matrix_v70"),
     ]
 
     operations = [
@@ -2388,6 +2390,7 @@ class Migration(migrations.Migration):
                 ("change_reason", models.CharField(max_length=500)),
                 ("effective_from", models.DateTimeField(blank=True, null=True)),
                 ("effective_to", models.DateTimeField(blank=True, null=True)),
+                ("planned_effective_to", models.DateTimeField(blank=True, null=True)),
                 (
                     "submitted_by",
                     models.ForeignKey(
@@ -2456,6 +2459,17 @@ class Migration(migrations.Migration):
                             _connector="OR",
                         ),
                         name="ck_quality_spec_revision_effective_window",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("planned_effective_to__isnull", True),
+                            models.Q(
+                                ("effective_to__isnull", False),
+                                ("effective_to__lte", models.F("planned_effective_to")),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_spec_revision_planned_end",
                     ),
                     models.UniqueConstraint(
                         fields=("spec", "revision_no"), name="uq_quality_spec_revision_no"

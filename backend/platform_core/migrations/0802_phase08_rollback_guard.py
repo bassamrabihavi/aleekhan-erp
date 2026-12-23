@@ -1,5 +1,5 @@
 """PHASE_08 / 08.2 (WORK-AHEAD), part c: rollback guard of the quality core - **seeds nothing**.
-TEMPORARY NAME, see ``0057_wa08a_quality_core``.
+Temporary number, see ``0800_phase08_quality_core``.
 
 * Grades: A+ > A > B > C are decided for products (DEC-019 Q2), but the codes are typed in and approved by a second
   person in the system. A migration would record an approval nobody gave, so no row is written.
@@ -60,7 +60,7 @@ def refuse_while_used(apps: Any, schema_editor: Any) -> None:
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("platform_core", "0057_wa08b_quality_core_guards"),
+        ("platform_core", "0801_phase08_quality_core_guards"),
     ]
 
     operations = [

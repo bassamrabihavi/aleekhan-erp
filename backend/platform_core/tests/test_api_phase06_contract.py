@@ -1,4 +1,5 @@
-"""06.4 contract parity of the PHASE_06 endpoints with docs/api/openapi-draft.yaml (0.17.0-draft).
+"""06.4 contract parity of the PHASE_06 endpoints with docs/api/openapi-draft.yaml (0.18.0-draft; 06.6 adds
+the warehouse input freshness / input-need operations).
 
 Successor of ``test_api_contract_planned_phase06`` (06.1 planned rules): 63 of the 81 PHASE_06 operations are
 IMPLEMENTED, so the rules pin what is served:
@@ -153,7 +154,9 @@ SUPO, SUPM, DIO, PO, PM, CM = (
     "commercial_manager",
 )
 # matrix v6.0 (DEC-094 APPROVED, PERMISSION_MATRIX_DRAFT section 14) for the routed operations - pinned
-# independently of migration 0054; the five WITHHELD permissions are held by nobody (empty set)
+# independently of migration 0054, with the three cells of the quality manager of matrix v8.0 (DEC-143);
+# the five WITHHELD permissions are held by nobody (empty set)
+QM = "quality_manager"
 GRANTS: dict[str, set[str]] = {
     "warehouse.snapshot.read": {OA, MGT, WHO, WHM, SUPO, SUPM, DIO, PO, PM},
     "warehouse.snapshot.account": {OA, WHM},
@@ -165,7 +168,7 @@ GRANTS: dict[str, set[str]] = {
     "integration.reconciliation.read": {OA, MGT, WHO, WHM, QAI, SUPO, DIO, PO, PM},
     "integration.reconciliation.manage": {WHO, WHM, DIO},
     "integration.reconciliation.signoff": {OA, WHM},
-    "warehouse.stock.read": {OA, MGT, WHO, WHM, QAI, SUPO, SUPM, DIO, PO, PM, CM},
+    "warehouse.stock.read": {OA, MGT, WHO, WHM, QAI, QM, SUPO, SUPM, DIO, PO, PM, CM},
     "warehouse.location.manage": {WHO, WHM},
     "warehouse.receipt.post": set(),
     "warehouse.stock.move": {WHO, WHM},
@@ -173,10 +176,10 @@ GRANTS: dict[str, set[str]] = {
     "warehouse.opening.post": set(),
     "warehouse.count.manage": {WHO, WHM},
     "warehouse.count.approve": {OA, WHM},
-    "qa.material_hold.read": {OA, MGT, WHO, WHM, QAI, SUPO, PO, PM},
+    "qa.material_hold.read": {OA, MGT, WHO, WHM, QAI, QM, SUPO, PO, PM},
     "qa.material_hold.apply": {WHO, WHM, QAI},
     "qa.material_hold.release": set(),
-    "qa.material_grade.set": {QAI},
+    "qa.material_grade.set": {QM},
     "warehouse.reservation.read": {OA, MGT, WHO, WHM, SUPO, PO, PM, CM},
     "warehouse.reservation.request": {WHO, WHM, PO},
     "warehouse.reservation.confirm": {WHO, WHM},
@@ -185,7 +188,7 @@ GRANTS: dict[str, set[str]] = {
     "warehouse.gap.close": {WHO, WHM},
     "supply.requirement.read": {OA, MGT, WHM, SUPO, SUPM, PO},
 }
-GRID_ROLES = (OA, MGT, WHO, WHM, QAI, SUPO, SUPM, DIO, PO, PM, CM, "employee")
+GRID_ROLES = (OA, MGT, WHO, WHM, QAI, QM, SUPO, SUPM, DIO, PO, PM, CM, "employee")
 
 
 def all_phase06_operations() -> list[tuple[str, str, dict[str, Any]]]:
@@ -256,7 +259,9 @@ def _reachable(nodes: list[Any]) -> set[str]:
 # ---------------------------------------------------------------------------------------- static rules
 def test_phase06_operations_are_implemented_except_the_kept_planned() -> None:
     every = all_phase06_operations()
-    assert len(every) == 81 and len(phase06_operations()) == 63
+    # 06.6: + getWarehouseInputFreshness, listWarehouseInputNeeds, getWarehouseInputNeed,
+    #       resolveWarehouseInputNeed
+    assert len(every) == 85 and len(phase06_operations()) == 67
     planned = oc.planned_paths()
     for path, _m, op in every:
         item = oc.spec()["paths"][path]
@@ -267,7 +272,7 @@ def test_phase06_operations_are_implemented_except_the_kept_planned() -> None:
         else:
             assert path not in planned and "x-aleekhan-step" not in item, path
     assert {op["operationId"] for p, _m, op in every if p in planned} == KEPT_PLANNED
-    assert oc.spec()["info"]["version"] == "0.17.0-draft"
+    assert oc.spec()["info"]["version"] == "0.18.0-draft"
 
 
 def test_contract_conventions_name_the_phase06_rules() -> None:

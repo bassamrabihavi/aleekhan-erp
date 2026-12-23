@@ -9,9 +9,9 @@ from enum import StrEnum
 from typing import Any, Final
 
 from platform_core.authz.policy import Caller
-from platform_core.product_identity.usecase import authorize
-from platform_core.warehouse.models import LotQualityStatus, MaterialLot
-from platform_core.warehouse.snapshots import STOCK_READ
+from platform_core.engine.errors import NotFound
+from platform_core.warehouse.models import LotQualityStatus
+from platform_core.warehouse.reads import lot_quality_status
 
 from .. import inputs
 from ..refusals import R8, refuse
@@ -36,15 +36,19 @@ def quality_hold_state(
 ) -> HoldState:
     """CLEAR, ON_HOLD or UNKNOWN for exactly one batch or lot; never a reason text.
 
-    Lot: the quality status that PHASE_06 keeps, read with the permission of its own lot read.
-    An unknown lot is UNKNOWN. Batch: always UNKNOWN until product holds and held units exist (PHASE_07), so
-    nothing may start on this answer yet."""
+    Lot: the public read of PHASE_06 (``warehouse.reads``), with its permission ``qa.material_hold.read``.
+    An active hold wins over a status that says released. An unknown lot is UNKNOWN.
+    Batch: always UNKNOWN until product holds and held units exist, so nothing may start on it yet."""
     batch = inputs.optional_ident(work_batch_id, "work_batch_id")
     lot = inputs.optional_ident(material_lot_id, "material_lot_id")
     if (batch is None) == (lot is None):
         refuse(R8.INVALID, field="work_batch_id", detail="exactly one of batch and lot")
     if lot is None:
         return HoldState.UNKNOWN
-    authorize(caller, STOCK_READ)
-    status = MaterialLot.objects.filter(pk=lot).values_list("quality_status", flat=True).first()
-    return _OF_LOT.get(status, HoldState.UNKNOWN) if status is not None else HoldState.UNKNOWN
+    try:
+        facts = lot_quality_status(caller, material_lot_id=lot)
+    except NotFound:
+        return HoldState.UNKNOWN
+    if facts.has_active_hold:
+        return HoldState.ON_HOLD
+    return _OF_LOT.get(facts.quality_status, HoldState.UNKNOWN)

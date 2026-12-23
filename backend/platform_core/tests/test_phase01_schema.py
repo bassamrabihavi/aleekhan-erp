@@ -242,6 +242,12 @@ def test_seeded_grants_equal_the_approved_matrix_document() -> None:
     # matrix v3.1 (0036, DEC-062 amendment 2026-12-15; section 10): the engineering roles also read documents
     v31 = {code: ("SCOPE", "S2") for code in ("engineering_officer", "engineering_approver")}
     assert {c: seeded["platform.document.read"].pop(c) for c in v31} == v31
+    # matrix v8.0 (0803, DEC-143): the four quality and commercial roles open consent files and evidence
+    v80 = {
+        c: ("SCOPE", "S2") for c in ("qa_inspector", "qc_inspector", "quality_manager", "commercial_manager")
+    }
+    for verb in ("read", "download"):
+        assert {c: seeded[f"platform.document.{verb}"].pop(c) for c in v80} == v80
     for action, (flags, grants) in doc.items():
         assert seeded[action] == grants, action
         p = Permission.objects.get(action=action)
@@ -298,9 +304,10 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
     # added three BUSINESS roles at 5.0 and moved owner_admin, management_viewer, planning_officer,
     # production_manager and commercial_manager to 5.0 (PHASE_05 section 13); matrix v6.0 (0054, DEC-094 =
     # N6-1 (a) APPROVED) added five BUSINESS roles at 6.0 and moved owner_admin, management_viewer,
-    # planning_officer, production_manager, commercial_manager and supply_officer to 6.0 (PHASE_06, section
-    # 14); the PHASE_08 matrix (N8-1, temporary label 8.0) added two BUSINESS roles and moved owner_admin,
-    # commercial_manager, qa_inspector and operator_terminal on
+    # planning_officer, production_manager, commercial_manager and supply_officer to 6.0 (section 14);
+    # matrix v7.0 (07.2, DEC-112 APPROVED) added no role and moved eleven roles to 7.0 (PHASE_07 section 9);
+    # matrix v8.0 (DEC-143) added two BUSINESS roles and moved owner_admin, commercial_manager,
+    # qa_inspector and operator_terminal to 8.0
     changed = {c: r.matrix_version for c, r in roles.items() if r.matrix_version != "1.0"}
     assert changed == {
         **{code: "2.0" for code in PHASE02_ROLE_COLUMNS.values()},
@@ -314,12 +321,23 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         "engineering_officer": "4.0",
         "engineering_approver": "4.0",
         "supply_officer": "6.0",
-        "planning_officer": "6.0",
         "owner_admin": "8.0",
-        "management_viewer": "6.0",
         "product_data_steward": "4.0",
-        "production_manager": "6.0",
         "commercial_manager": "8.0",
+        **dict.fromkeys(
+            (
+                "line_supervisor",
+                "production_manager",
+                "planning_manager",
+                "planning_officer",
+                "maintenance_officer",
+                "warehouse_officer",
+                "warehouse_manager",
+                "management_viewer",
+                "it_ops",
+            ),
+            "7.0",
+        ),
     }
     technical = {c for c, r in roles.items() if r.kind == "TECHNICAL"}
     assert technical == {"owner_admin", "it_ops", "security_auditor"}

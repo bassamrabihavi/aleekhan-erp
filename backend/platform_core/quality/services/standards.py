@@ -215,6 +215,16 @@ def _make_room(c: Command, old: QualitySpecRevision, start: Any, now: Any) -> No
     _record(c, old, "supersede", "superseded")
 
 
+def _run_on(c: Command, before: QualitySpecRevision) -> None:
+    """The successor of ``before`` never applies: its own planned end counts again, or none, but not beyond
+    the start of the next approved revision (REV-1260)."""
+    ends = [r.effective_from for r in _approved(before.spec_id) if r.revision_no > before.revision_no]
+    end = min((e for e in [*ends, before.planned_effective_to] if e is not None), default=None)
+    if end != before.effective_to:
+        c.update(before, effective_to=end)
+        _record(c, before, "set_window", "window_changed")
+
+
 # ------------------------------------------------------------------------------------------- commands
 def create_spec(
     caller: Caller,
@@ -448,7 +458,7 @@ def retire_spec_revision(
                 refuse(R8.STATE_NOT_ALLOWED, field="status", detail="the revision is over")
             if planned <= max(now, r.effective_from):
                 refuse(R8.INVALID, field="effective_to", detail="a planned end lies ahead, after the start")
-            c.update(r, effective_to=planned)
+            c.update(r, effective_to=planned, planned_effective_to=planned)
             return _record(c, r, "set_window", "window_changed", why)
         if r.effective_from > now:
             last = r.effective_from
@@ -458,8 +468,7 @@ def retire_spec_revision(
         if r.effective_from > now:
             for before in _approved(r.spec_id):
                 if before.effective_to == r.effective_from:
-                    c.update(before, effective_to=end)
-                    _record(c, before, "set_window", "window_changed")
+                    _run_on(c, before)
         return _record(c, r, "retire", "retired", why)
 
     return run("retireQualitySpecRevision", arguments, work)

@@ -926,7 +926,7 @@ def test_matrix_v20_seed_equals_section_7_of_the_matrix_document_cell_by_cell() 
     # PHASE_08 matrix (temporary label 8.0): commercial_manager approves deviation permits
     assert {c: r.matrix_version for c, r in new.items()} == {
         **{c: "2.0" for c in new},
-        "planning_officer": "6.0",
+        "planning_officer": "7.0",  # 07.2 (DEC-112)
         "product_data_steward": "4.0",
         "commercial_manager": "8.0",
     }

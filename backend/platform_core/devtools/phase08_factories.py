@@ -16,10 +16,11 @@ from datetime import UTC, datetime, timedelta
 from importlib import import_module
 from typing import Any
 
+from django.db import connection
 from django.db.models.functions import Now
 
 from platform_core.documents.models import DocumentRevision
-from platform_core.identity.models import Permission, User
+from platform_core.identity.models import Permission, Role, RolePermission, User
 from platform_core.product_identity.models import Serial
 from platform_core.quality.models import (
     QualityCapaAction,
@@ -59,9 +60,26 @@ def ensure_phase08_catalogue() -> None:
     after ``ensure_phase06_catalogue`` (re-used roles move on from 6.0)."""
     from .phase03_factories import _ensure_matrix_v30
 
-    matrix = import_module("platform_core.migrations.0057_wa08d_quality_matrix")
+    matrix = import_module("platform_core.migrations.0803_phase08_matrix_v80")
     if not Permission.objects.filter(action__in=list(matrix.PERMISSIONS)).exists():
         _ensure_matrix_v30(matrix)
+        with (
+            connection.cursor() as cur
+        ):  # test DB owner: the cells of earlier phases that this matrix changes
+            cur.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER trg_role_permission_guard")
+            try:
+                for (code, action), cap in matrix.EXTRA_GRANTS.items():
+                    RolePermission.objects.create(
+                        role=Role.objects.get(code=code),
+                        permission_id=action,
+                        grant_mode="SCOPE",
+                        max_sensitivity=cap,
+                    )
+                for code, action in matrix.TAKEN:
+                    RolePermission.objects.filter(role__code=code, permission_id=action).delete()
+                cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            finally:
+                cur.execute("ALTER TABLE platform_role_permission ENABLE TRIGGER trg_role_permission_guard")
 
 
 def step(obj: Any, by: User, state: str, **cols: Any) -> Any:

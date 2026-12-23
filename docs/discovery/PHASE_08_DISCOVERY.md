@@ -21,6 +21,12 @@ Abbreviations: `P08` = PHASE_08.md; `ROLES` = `handoff/05_SECURITY/ROLE_PERMISSI
 `SECURITY_BASELINE_FA.md`; `STATE_EVENT`, `DOMAIN` = the files in `handoff/02_DOMAIN_CONTRACTS/`; `ARCH` =
 `ARCHITECTURE_OVERVIEW_FA.md`; `21_28…`, `45_52…` = the two design-catalogue folders; `WH` = `backend/platform_core/warehouse/`.
 
+**Revision 10 (2026-12-23, integration).** The branches of PHASE_06 (to 0059) and PHASE_07 (0700 - 0703) are merged; the migrations are 0800 - 0803. N8-1 is DEC-143.
+**N8-3 is decided** (employer card, 06:31 UTC): every product is inspected until a sampling table of the factory is registered and approved. The hold read uses the
+public read of PHASE_06. **N8-6 is decided** (employer card, 10:32 UTC): a case closes only when at least one corrective action was done and the quality manager, who did not carry it out,
+verifies its effect with evidence. Not part of the answer: number format (INTERIM), a waiting period before the check (none enforced), who verifies when the quality manager acted himself
+(refused). Material grade and the later hold release move from `qa_inspector` to `quality_manager` (request of PHASE_06). The end that a person gave to a standard is kept when a scheduled successor is retired (REV-1260: `planned_effective_to`).
+
 **Revision 9 (2026-12-23, permission matrix).** New: N8-1 decided (employer card, 06:06 UTC) and the matrix of the routed operations (§10), N8-3 asked, all findings of §4.2c
 closed with PHASE_09 (read at **c005ba5**) and PHASE_07 (read at **2c492b5**): notice of PHASE_09, source_kind RECEIPT_REVERSED, origin GRADE_ERROR.
 
@@ -103,10 +109,10 @@ RESOLVED cites a rule; PROPOSED is a technical proposal; OPEN names its decision
 | P08-C-08 | Page 24 "reject lot" vs the known PHASE_06 limit: a lot with suspended reservations cannot be rejected | `WH/holds.py` "Known 06.2 schema limit" | NOTED: 409 `RESERVATION_SUSPENDED` is passed on and shown; the fix belongs to PHASE_06 |
 | P08-C-09 | "Lower than required never without concession" presumes an order between grades | `21_28…/QA_TESTS.md` l.42; DEC-019 Q1 | RESOLVED for products by Q1 (employer, 2026-12-22 16:46 UTC). The order is DECIDED by Q2 (17:30 UTC): A+ > A > B > C. Material: separate list, content OPEN |
 | P08-C-10 | Cards «عالی / استاندارد / قابل بررسی / دارای محدودیت» and «عیب بحرانی: صفر مجاز (نمونه)» look like rules | page 24 / 25 previews | RESOLVED: DRAFT samples, not rules (`DECISION_AND_PRECEDENCE.md` last line; `21_28…/README_FA.md`) |
-| P08-C-11 | Sample sizes in the page 24 table; "Sampling/AQL" required on page 50; no table in the handoff | previews; `app.js` l.45 | OPEN → N8-3 |
+| P08-C-11 | Sample sizes in the page 24 table; "Sampling/AQL" required on page 50; no table in the handoff | previews; `app.js` l.45 | decided, N8-3: all products until the own table of the factory is approved |
 | P08-C-12 | NCR has six states; page 50 shows seven steps and other status words | STATE_EVENT l.9; `app.js` l.43, l.45 | PROPOSED: the six states are stored; the seven steps are a display (§8.3) |
 | P08-C-13 | Evidence (STATE_EVENT), verification (QC-03), effectiveness pass (page 50): one gate or three? | as cited | PROPOSED: effectiveness is per action; VERIFIED = all actions effective; CLOSED = VERIFIED + evidence |
-| P08-C-14 | The handoff does not say that verifier and action owner are different people | STATE_EVENT l.9; ROLES l.21 (general split of duty) | PROPOSED (N8-6): different person |
+| P08-C-14 | The handoff does not say that verifier and action owner are different people | STATE_EVENT l.9; ROLES l.21 (general split of duty) | DECIDED (N8-6): different person |
 | P08-C-15 | NCR needs `serial_or_batch`, yet page 24 opens an NCR on a material lot | 45_52 `DATA_MODEL.md` l.89; `21_28…/API_CONTRACT.md` l.51 | PROPOSED: typed subject, exactly one reference |
 | P08-C-16 | NCR `required_grade` is mandatory in the mock; an order may have none | 45_52 `DATA_MODEL.md` l.90 | PROPOSED: nullable snapshot |
 | P08-C-17 | `ProductionBatch` has one state after QC, but a batch can be split; SCRAP is missing | STATE_EVENT l.8 | Hand-over with quantities (§4), N8-5; the batch state is derived by PHASE_07 |
@@ -385,8 +391,8 @@ Invariants:
   all its release records happen in one transaction.
 - **P08-INV-25** (PROPOSED by both threads) Goods in store under a held release leave only on a blocked-goods disposition; the hold is not lifted
   while one is OPEN.
-- **P08-INV-26** (PROPOSED, N8-6) A case is VERIFIED only when every action is EFFECTIVE, CANCELLED or superseded by an EFFECTIVE one (directly or
-  through a chain), and at least one is EFFECTIVE. A failed action and its check stay visible.
+- **P08-INV-26** (N8-6 decided: a corrective action worked; the chain rule is our method) A case is VERIFIED only when every action is EFFECTIVE, CANCELLED or superseded by an EFFECTIVE one (directly or
+  through a chain), and at least one **corrective** action is EFFECTIVE. A plan is approved only with a corrective action that can still work. A failed action and its check stay visible.
 - **P08-INV-27** (PROPOSED, state of agreement §4.4) Locks are taken in the order work batch → QC release record → deviation permit → stock balance, never backwards;
   several rows of one kind in ascending id.
 
@@ -426,15 +432,15 @@ PHASE_09 return. A return can be cancelled there only before the goods arrive, s
 | → OPEN | one subject, severity, description | PROPOSED |
 | OPEN → CONTAINED | containment note; an active hold, or a reason why none is needed | PROPOSED; compulsory hold for CRITICAL = N8-2 |
 | CONTAINED → INVESTIGATED | root cause text | PROPOSED |
-| INVESTIGATED → ACTION_APPROVED | ≥ 1 planned action; approver is not the author or an owner | PROPOSED, N8-6 |
+| INVESTIGATED → ACTION_APPROVED | ≥ 1 planned action; at least one corrective; approver is not the author or an owner | corrective action DECIDED (N8-6); approver PROPOSED |
 | ACTION_APPROVED → INVESTIGATED | a new action is planned because one is NOT_EFFECTIVE or was cancelled after approval; same transaction; the new plan needs a new approval; actions already approved keep running | PROPOSED, N8-6 |
-| ACTION_APPROVED → VERIFIED | P08-INV-26; evidence; verifier is not an action owner | effectiveness DECIDED (page 50 DRAFT + QC-03); superseding and **different person PROPOSED**, N8-6 |
+| ACTION_APPROVED → VERIFIED | P08-INV-26; evidence; verifier is not an action owner | effectiveness and **different person DECIDED** (N8-6); superseding PROPOSED |
 | VERIFIED → CLOSED | evidence ≥ 1; no linked hold still ACTIVE | evidence DECIDED; hold check PROPOSED |
-CLOSED is terminal. A recurrence is a new case. A case opened by mistake has no exit in the handoff → N8-6.
+CLOSED is terminal. A recurrence is a new case. A case opened by mistake has no exit in the handoff; not part of the N8-6 answer.
 ### 6.7 CAPA action — PROPOSED
 `PLANNED → APPROVED → DONE → EFFECTIVE | NOT_EFFECTIVE`; `PLANNED → CANCELLED`; `APPROVED → CANCELLED` (cannot be done any more: reason, and a second
 person who is neither owner nor planner). NOT_EFFECTIVE is final and is answered by a new action that names it (`supersedes_action_id`); if that
-one fails too, the next answers it. A cancelled answer frees the place for another. Part of proposal N8-6.
+one fails too, the next answers it. A cancelled answer frees the place for another. Our method; the N8-6 answer does not name it.
 Path that must work (08.3 test): action 1 NOT_EFFECTIVE → case INVESTIGATED → action 2 supersedes 1 → approve → EFFECTIVE → VERIFIED → CLOSED.
 ### 6.8 Deviation permit — PROPOSED
 `DRAFT → SUBMITTED → APPROVED → EXPIRED | REVOKED`; `SUBMITTED → REJECTED`. Expiry is evaluated at use time, not only by a job. "Used up" is no state:
@@ -522,12 +528,13 @@ standard 25, defect 9, inspection 21, release 14, NCR 17, deviation 9, overview 
 - Q2 is decided for products: `approveQualityGrade` is open for A+, A, B, C and closed only for the material list. The approval step stays.
 - Q1 is decided: `getReleaseStatus` and `releaseProductHold` are no longer blocked by DEC-019. Operations that apply Q1 or Q2 name it in
   `x-aleekhan-decided-questions`.
-- Waiting for a proposal (18): N8-2 `approveDefectCode`; N8-3 `approveSamplePlanRevision`; N8-4 `decideIncomingInspection`; N8-5
+- N8-3 is decided: `approveSamplePlanRevision` is open, with the second person. Without an approved table the inspected quantity is the submitted quantity.
+- N8-6 is decided: plan approval, effect check, verification, closing and the cancelling of an approved action are open.
+- Waiting for a proposal (12): N8-2 `approveDefectCode`; N8-4 `decideIncomingInspection`; N8-5
   `startProductInspection`, `decideQcDisposition`, `releaseProductHold`, `withdrawReleaseRecord`, `correctReleaseRecord`,
-  `startReturnInspection`, `decideReturnDisposition`, `reverseQcDisposition`, `decideBlockedGoods`; N8-6 `approveNcrAction`,
-  `verifyNcr`, `closeNcr`, `recordCapaEffectiveness`, `cancelApprovedCapaAction`; N8-8 `approveDeviationPermit`. `applyProductHold` has no gate: stopping is always possible.
+  `startReturnInspection`, `decideReturnDisposition`, `reverseQcDisposition`, `decideBlockedGoods`; N8-8 `approveDeviationPermit`. `applyProductHold` has no gate: stopping is always possible.
 - `x-aleekhan-build-order`: INDEPENDENT 62, WAITS_PHASE_06 11 (the inspection table is created with
-  the incoming inspection), WAITS_PHASE_07 17, WAITS_PHASE_09 7. 53 operations are independent **and** have no open rule gate.
+  the incoming inspection), WAITS_PHASE_07 17, WAITS_PHASE_09 7. 59 operations are independent **and** have no open rule gate.
 - N8-1 is decided: the 58 routed operations have a holder (§10); the 13 permissions that only other operations use follow with their step.
 - No path, operation id or own schema name collides with the drafts of PHASE_07 (1e48a7d), PHASE_09 (4c0d715) and
   PHASE_11 (b2d13ab). For that `listQcSubmissions` and `QcSubmission` were renamed here (PHASE_07 owns those names).
@@ -539,9 +546,9 @@ GradeLot, QuarantineLot → PHASE_06 `setLotGrade`, `applyQualityHold`; ApproveL
 `listSubmissionsForInspection` + start; GradeUnits → `proposeActualGrades`; SubmitCAPA → `createCapaAction`; ApproveDeviation → `approveDeviationPermit`;
 VerifyCAPAEffectiveness → `recordCapaEffectiveness`; GetDeviationEffectivity → `getDeviationPermit`.
 
-## 10. Permission matrix (N8-1 DECIDED; temporary version 8.0)
+## 10. Permission matrix (N8-1 = DEC-143; version 8.0)
 **DECIDED (employer card, 2026-12-23 06:06 UTC):** inspectors of materials and inspectors of products inspect, the quality manager decides, nobody decides on
-his own inspection. Built for the **routed** operations: migration `0057_wa08d_quality_matrix` (name, version 8.0 and `DEC-999` are temporary labels).
+his own inspection. Built for the **routed** operations: migration `0803_phase08_matrix_v80`, on top of the production matrix 7.0.
 OA = owner_admin, QAI = `qa_inspector` (materials, exists since v6.0), QCI = `qc_inspector` (products, new), QM = `quality_manager` (new), CM =
 commercial_manager, OP = operator_terminal. ● = granted, own = own records only.
 
@@ -562,6 +569,10 @@ commercial_manager, OP = operator_terminal. ● = granted, own = own records onl
 | deviation.request | | | | ● | | | |
 | deviation.approve | MFA, BA, SoD | | | | ● | ● | |
 | deviation.revoke | MFA, BA, SoD | | | | ● | | |
+
+Existing permissions `platform.document.read` and `platform.document.download`, cap S2, for QAI, QCI, QM and CM: the inspector attaches the consent file of the customer and both
+approvers open it (REV-1263); every step of a case names files as evidence (N8-6), and inspectors cannot upload. S2 is the cap of the engineering roles (0036). QM also reads stock and
+material holds and sets the grade of a lot (`qa.material_grade.set`, taken from QAI).
 
 **No role both prepares and decides.** One person may still get two roles; then the record rules stop him on his own work. A right opens no rule gate.
 The owner reads and decides nothing (DEC-003). No user is assigned.
@@ -585,8 +596,8 @@ The owner reads and decides nothing (DEC-003). No user is assigned.
 product_hold.read / .apply / .release, release_status.read, release_record.withdraw / .correct, summary.read. After the N8-1 answer
 `incoming_inspection.decide` belongs to QM only (this text had proposed QAI too).
 
-**To settle with PHASE_06, nothing changed here:** v6.0 gives `qa.material_grade.set` (a business approval) to `qa_inspector` and plans
-`qa.material_hold.release` (WITHHELD, P08-C-07) for him. After N8-1 the quality manager decides on material.
+**Material (settled with PHASE_06, 2026-12-23):** `qa.material_grade.set` moved from `qa_inspector` to `quality_manager`; `qa.material_hold.release` stays WITHHELD (DEC-015) and its
+later recipient is `quality_manager`. The inspector keeps reading and applying holds.
 
 **Staffing risk:** with one quality manager, a case he worked on cannot be decided by him, and no substitute is named yet (still open from the N8-1 question).
 
@@ -599,7 +610,7 @@ phase.** A decision blocks *use*, not building: gated operations are built close
 | Permission seed | routed operations: built (§10) | with their operations | with their operations | none (N8-1 decided); 11 cells listed in §10 |
 | Grade codes and rank | table, propose, retire, list; comparison function with synthetic ranks | — | — | product: none (Q2 decided); material list: rest of Q2 |
 | QualitySpec + revision | tables, draft, submit, reject, retire, diff | — | — | approve: none (Q3 decided); grading waits for the customer's approved criteria; effective revision: Q5 |
-| SamplePlan | tables, draft, submit, reject | — | — | approve: N8-3 |
+| SamplePlan | tables, draft, submit, reject, approve | — | — | none (N8-3 decided); no table is shipped |
 | Defect master | table, propose, edit, retire | — | — | approve: N8-2 |
 | Defect report | create, list, triage (serial) | — | batch reference | — |
 | Inspection core (measurement, defect rows, evidence, submit, cancel) | pure engine, judgement function | table and its 9 operations: migration needs the lot table (exists here, phase unaccepted) | submission reference | instrument register from 07; effect N8-7 |
@@ -608,8 +619,8 @@ phase.** A decision blocks *use*, not building: gated operations are built close
 | QC release record, hold, withdrawal | pure state machine | — | tables (work batch), locks, all operations | lift, withdraw, correct: N8-5; correct also needs the customer's approved criteria |
 | Grade allowance, release status | pure rule of Q1 (decided) with synthetic ranks and permits | — | released quantities | none; answers REFUSED until the grades are approved in the system |
 | Lot eligibility function `eligible(...)` | pure function with the exact rule, compared with `lot_refusal` | wiring by PHASE_06 | — | use: DEC-096 |
-| NCR | full machine for LOT / SERIAL subjects | lot FK (exists here) | batch / submission subjects | approve action, verify, close: N8-6 |
-| CAPA + effectiveness | all | — | — | effectiveness check: N8-6 |
+| NCR | full machine for LOT / SERIAL subjects | lot FK (exists here) | batch / submission subjects | none (N8-6 decided) |
+| CAPA + effectiveness | all | — | — | none (N8-6 decided) |
 | Deviation permit | draft, submit, reject, revoke, expiry, use arithmetic | — | coverage check at release; use at dispatch (PHASE_09) | approve: none for a lower grade (Q6 decided); other kinds and effect on lots N8-8 |
 | Reversal of a disposition | — | — | ledger service `reverse_quality_disposition` | N8-5 |
 | Blocked-goods disposition | pure limit rule | — | release record; also **waits for 09** | N8-5 |
@@ -668,6 +679,6 @@ inspection → product quality.
 - `openapi-draft.yaml`: merge `docs/api/planned/phase-08.yaml`; drop the copies listed in
   `x-aleekhan-conventions.shared_components`; bump the version and `CONTRACT_VERSION`; move the test helpers to `openapi_contract`.
 - `API_RUNTIME.md`, `CHANGELOG.md`: "08.1 planned contract (work-ahead): 97 planned operations, none routed".
-- `control/decisions`: DEC-019 Q1, Q2, Q3 (with materials) and Q6 answers; N8-1 DECIDED (2026-12-23 06:06 UTC), N8-3 ASKED (2026-12-23, about 06:25 UTC); DEC ids for N8-1 … N8-9; asked times of the other questions.
+- `control/decisions`: DEC-019 Q1, Q2, Q3 (with materials) and Q6 answers; N8-1 = DEC-143, N8-3 DECIDED (2026-12-23 06:31 UTC); DEC ids for N8-2 … N8-9; asked times of the other questions.
 - PHASE_06 thread: findings P08-C-05 and P08-C-31 passed on; `eligible(...)` to be wired there. PHASE_05 text l.97 / 256 vs l.258: P08-C-20.
 - PHASE_07 thread: `open_returned_goods_rework`, the lock order, the `disposition_id` link and the hold read are in their text since ebb2820. PHASE_09 thread: the permit row in the lock order and the booking per shipment are agreed (§4.2); still open: closing a blocked-goods disposition short, and the two points at the end of §4.2c.

@@ -471,12 +471,18 @@ from platform_core.planning import integration_models as _planning_integration_m
 from platform_core.planning import models as _planning_models  # noqa: E402,F401
 from platform_core.product_identity import models as _product_identity_models  # noqa: E402,F401
 
+# PHASE_07 / 07.2 part A: work orders, batches, quantity ledger, shop floor, maintenance orders.
+from platform_core.production import models as _production_models  # noqa: E402,F401
+
 # PHASE_08 / 08.2 (work-ahead, independent part): grades, standards, sampling, defects, NCR / CAPA, permits.
 from platform_core.quality import models as _quality_models  # noqa: E402,F401
 from platform_core.resources import models as _resources_models  # noqa: E402,F401
 from platform_core.supply import material_models as _supply_material_models  # noqa: E402,F401
 from platform_core.supply import models as _supply_models  # noqa: E402,F401
 from platform_core.toolroom import models as _toolroom_models  # noqa: E402,F401
+
+# PHASE_06 / 06.6: warehouse input signals + input needs (warehouse integration).
+from platform_core.warehouse import integration_models as _warehouse_integration_models  # noqa: E402,F401
 from platform_core.warehouse import models as _warehouse_models  # noqa: E402,F401
 from platform_core.workflow import models as _workflow_models  # noqa: E402,F401
 from platform_core.workforce import models as _workforce_models  # noqa: E402,F401

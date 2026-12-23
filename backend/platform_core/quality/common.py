@@ -16,7 +16,7 @@ from django.db.models.lookups import LessThanOrEqual
 
 from platform_core.schema_common import min_length, trimmed_nonempty
 
-DOC_NO_MAX = 32  # ncr_no / permit_no (number format = N8-6, open: no pattern here)
+DOC_NO_MAX = 32  # ncr_no / permit_no (number format: INTERIM, not part of the N8-6 answer: no pattern here)
 UOM_TEXT_MAX = 16  # unit text of a characteristic / of the affected quantity (contract maxLength)
 GRADE_TEXT_MAX = 64  # required grade exactly as written on the order (DEC-058)
 

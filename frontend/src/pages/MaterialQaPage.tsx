@@ -286,7 +286,7 @@ function LotQaDialog({ lot, holds, onClose }: { lot: MaterialLot; holds: Quality
           </div>
         </form>
       ) : (
-        <DisabledAction label="ثبت گرید" reason="ثبت گرید لات نقش بازرس کیفیت (با MFA) می‌خواهد." testId="qa-grade-disabled" />
+        <DisabledAction label="ثبت گرید" reason="ثبت گرید لات نقش مدیر کیفیت (با MFA) می‌خواهد." testId="qa-grade-disabled" />
       )}
       <ActionError error={action.error} />
       <div className="form__actions">

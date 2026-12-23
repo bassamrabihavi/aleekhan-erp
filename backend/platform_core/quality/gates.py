@@ -8,10 +8,10 @@ consists of questions that are answered one by one, and the N8 proposals have no
 
 Open because decided by the employer (DEC-019, no gate): Q1 (same or higher grade is free, products), Q2 for
 products (A+ > A > B > C), Q3 (a standard belongs to one customer, no fallback). Q6 (who approves a permit for
-a lower grade) had a gate and is decided too: see :data:`APPROVED_GATES`. Still open, not gated here
-because no operation of this step applies them: Q4 (where the required grade is set), Q5 (which revision a
-running order uses), Q7, N8-4, N8-5, N8-7, N8-9. N8-1 (roles) is decided and has no gate:
-the matrix migration gives the rights, and a right opens no gate.
+a lower grade), N8-3 (sampling) and N8-6 (closing a case) had a gate and are decided too:
+see :data:`APPROVED_GATES`. Still open, not gated here because no operation of this step applies them:
+Q4 (where the required grade is set), Q5 (which revision a running order uses), Q7, N8-4, N8-5, N8-7, N8-9.
+N8-1 (roles) is decided and has no gate: the matrix migration gives the rights, and a right opens no gate.
 
 :data:`IMPLEMENTED` says what the code behind a closed gate does. These are recommended options that the
 employer has NOT approved; nothing there is a decision.
@@ -32,6 +32,19 @@ APPROVED_GATES: Mapping[str, str] = MappingProxyType(
             "employer card, 2026-12-23 04:34 UTC: a permit for a lower grade needs the quality manager and "
             "the commercial manager, two different people, and the written consent of the customer. The "
             "longest window of a permit is not decided. Other kinds of permit stay closed (N8-8)"
+        ),
+        "N8-3": (
+            "employer card, 2026-12-23 06:31 UTC (needs a DEC id): every product is inspected until a "
+            "sampling table of the factory is registered and approved. So a second person may approve "
+            "a table; without an approved one the inspected quantity is the submitted quantity "
+            "(``pure.least_inspected``). No table and no number is shipped"
+        ),
+        "N8-6": (
+            "employer card, 2026-12-23 10:32 UTC (needs a DEC id): a case closes only when at least one "
+            "corrective action was done and the quality manager, who is not the person who carried it out, "
+            "verifies its effect with evidence. Not decided: the number format (INTERIM), a waiting period "
+            "before the check (none is enforced), who verifies when the quality manager carried out the "
+            "action (refused)"
         ),
     }
 )
@@ -61,11 +74,6 @@ IMPLEMENTED: Final[Mapping[str, str]] = MappingProxyType(
     {
         "DEC-019-Q2-MATERIAL": "a material grade is approved by a second person, without a rank; no list",
         "N8-2": "(a): one severity per code, approved by a second person; no hold rule for critical defects",
-        "N8-3": "(b): a factory table approved by a second person; no number is shipped",
-        "N8-6": (
-            "(a): at least one action, checker and verifier did not act themselves, evidence at closing, "
-            "a failed action is answered by a new one, an impossible one is cancelled by a second person"
-        ),
         "N8-8": (
             "(a): one form for every kind; quality and commercial approve, engineering is added for material "
             "and process; one person never counts in two capacities; no effect on material lots (DEC-096)"

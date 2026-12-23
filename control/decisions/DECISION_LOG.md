@@ -522,3 +522,16 @@ To go faster: each step runs the tests related to its change (plus lint/type and
 - PHASE_07: DEC-112..DEC-124 reserved for N7-1..N7-13 in order. 19:55 UTC DEC-112 (N7-1) APPROVED (a) — each acts in own role, nobody approves own request. 19:58 UTC DEC-116 (N7-5) APPROVED (a) — no skill record → work does not start; missing committed plan only warns.
 - PHASE_09 batch: DEC-125 (N9-5) APPROVED (a) 19:58 UTC returns → quarantine + QC re-inspection; DEC-126 (N9-10) APPROVED (a) 19:59 UTC count < QC → counted received + discrepancy, count > QC → back to QC; DEC-127 (N9-12) APPROVED (a) 20:01 UTC goods lost in transit still owed, serial re-opens; DEC-128 (N9-3) PROVISIONAL (DEC-068 default, asked 20:01 UTC) (a) never ship more than ordered, fewer keeps serial open.
 - 2026-12-23 02:37 UTC (PHASE_09): DEC-129 (N9-6) PROVISIONAL (DEC-068 default, asked 00:32 UTC) (a) — warehouse manager reverses a wrong dispatch before customer receipt, or a wrong receipt while goods are in store, with a reason; both entries stay visible.
+- 2026-12-23 batch (employer cards in parallel threads):
+  - DEC-019 (PHASE_08) 04:32 UTC: purchased materials use ONE factory standard per material, the same for all customers; lots are not tied to a customer (product standards stay per customer). 04:34 UTC Q6: a lower-grade shipping permit needs the quality manager AND the commercial manager (two different people) plus the customer's written consent. DEC-019 stays OPEN (material grade list, required grade per order line, effective version, off-grade goods without permit).
+  - DEC-128 APPROVED (a) 04:31 (confirms default). DEC-129 APPROVED (b) 04:33 — replaces PROVISIONAL (a): no in-place reversal; a wrong dispatch/receipt goes the return route (quarantine + QC).
+  - DEC-125 addition 04:45: re-sending returned or lost goods needs a new sales issue; a mis-entered dispatch keeps its own.
+  - DEC-130 (N9-8) APPROVED (a) 04:33; DEC-131 (N9-11) APPROVED (a) 04:49; DEC-132 (N9-9) APPROVED (a) 04:56.
+  - DEC-133 (N11-2) APPROVED (a) 04:34 (employer answered; the earlier DEC-068 default is not needed).
+  - DEC-134..142 reserved OPEN for N11-1, N11-3b, N11-4, N11-6, N11-7, N11-8, N11-9, N11-10, N11-11.
+- 2026-12-23 later batch:
+  - DEC-109 addition (PHASE_09 card 06:06 UTC, (a)): orders half-delivered before go-live are entered with the REMAINING quantity only; the delivered part stays outside. Add to the pilot data-entry checklist.
+  - DEC-143 (N8-1) APPROVED (a) 06:06 UTC: material and product inspectors inspect, the quality manager decides; nobody decides on their own inspection.
+  - DEC-137 (N11-6) APPROVED (a) 06:07 UTC: assistant Q&A kept 90 days, then text deleted; only the user can read it.
+  - DEC-144 reserved OPEN for N11-12 (which rule wins when several scopes fit one record).
+  - PHASE_07, all (a): DEC-115 (N7-4) 04:32:02 production manager approves scrap replacement, at most the scrapped qty; DEC-114 (N7-3) 04:32:15 one order on two lines asked by supervisor/planner, approved by planning manager; DEC-113 (N7-2) 04:32:43 only first-pass good work earns SWU (SWU value still OPEN); DEC-117 (N7-6) 06:06:02 operator corrects own entry until shift end if the next operation has not used the pieces, then line supervisor, after shift close the production manager, always with a reason.

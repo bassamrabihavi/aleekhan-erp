@@ -1,0 +1,8 @@
+$ (backend) mypy .
+platform_core/devtools/phase07_factories.py:156: error: "ReleaseCheck" has no attribute "kits"  [attr-defined]
+platform_core/tests/test_phase07_guards.py:72: error: "ReleaseCheck" has no attribute "kits"  [attr-defined]
+platform_core/tests/test_phase07_guards.py:645: error: "Route" has no attribute "kits"  [attr-defined]
+platform_core/tests/test_phase07_db_equivalence.py:75: error: "ReleaseCheck" has no attribute "kits"  [attr-defined]
+platform_core/tests/test_phase07_db_equivalence.py:78: error: "Shopfloor" has no attribute "material_steps"  [attr-defined]
+Found 5 errors in 3 files (checked 525 source files)
+exit=1

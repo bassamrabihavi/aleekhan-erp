@@ -6,7 +6,7 @@ info:
   summary: PLANNED and work-ahead operations of PHASE_08 (QA / QC / NCR / CAPA).
   description: 'Work-ahead draft of step 08.1 (2026-12-22). PHASE_08 is NOT formally started. Every operation is a proposal
     for step 08.4. Paths with x-aleekhan-status implemented-work-ahead are routed (58 operations); who may use them says
-    the permission matrix of the quality core (N8-1; version and decision id are temporary labels). The other paths are
+    the permission matrix of the quality core (DEC-143). The other paths are
     not routed. No grade criterion, defect code, sample size, AQL figure, tolerance or severity threshold is contained
     in this file. Sources and open questions: docs/discovery/PHASE_08_DISCOVERY.md and PHASE_08_DECISION_INPUTS.md.'
   contact:
@@ -1172,7 +1172,7 @@ paths:
         (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is
         never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until N8-3 is decided; nothing is written.'
+        N8-3 is decided (employer card, 2026-12-23): every product is inspected until such a table is approved.'
       x-aleekhan-permission: quality.sample_plan.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -1215,8 +1215,6 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-pending-proposal:
-      - N8-3
       x-aleekhan-build-order: INDEPENDENT
   /quality/sample-plan-revisions/{sample_plan_revision_id}/reject:
     x-aleekhan-status: implemented-work-ahead
@@ -3898,7 +3896,7 @@ paths:
         (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is
         never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until N8-6 is decided; nothing is written.'
+        N8-6 is decided (employer card, 2026-12-23), so no rule gate.'
       x-aleekhan-permission: quality.ncr.approve_action
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -3941,8 +3939,6 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-pending-proposal:
-      - N8-6
       x-aleekhan-build-order: INDEPENDENT
   /quality/ncrs/{ncr_id}/verify:
     x-aleekhan-status: implemented-work-ahead
@@ -3957,8 +3953,7 @@ paths:
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.verify` (N8-1
         decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
         the
-        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule
-        gate: 409 RULE_NOT_APPROVED until N8-6 is decided; nothing is written.'
+        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). N8-6 is decided (employer card, 2026-12-23), so no rule gate.'
       x-aleekhan-permission: quality.ncr.verify
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -4001,8 +3996,6 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-pending-proposal:
-      - N8-6
       x-aleekhan-build-order: INDEPENDENT
   /quality/ncrs/{ncr_id}/close:
     x-aleekhan-status: implemented-work-ahead
@@ -4017,8 +4010,7 @@ paths:
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.close` (N8-1
         decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
         the
-        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule
-        gate: 409 RULE_NOT_APPROVED until N8-6 is decided; nothing is written.'
+        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). N8-6 is decided (employer card, 2026-12-23), so no rule gate.'
       x-aleekhan-permission: quality.ncr.close
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -4061,8 +4053,6 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-pending-proposal:
-      - N8-6
       x-aleekhan-build-order: INDEPENDENT
   /quality/capa-actions:
     x-aleekhan-status: implemented-work-ahead
@@ -4324,7 +4314,7 @@ paths:
         (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is
         never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until N8-6 is decided; nothing is written. The person who cancels is neither the
+        N8-6 is decided (employer card, 2026-12-23), so no rule gate. The person who cancels is neither the
         action owner nor the one who planned it.'
       x-aleekhan-permission: quality.ncr.approve_action
       x-aleekhan-mfa-step-up: true
@@ -4368,8 +4358,6 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-pending-proposal:
-      - N8-6
       x-aleekhan-build-order: INDEPENDENT
   /quality/capa-actions/{capa_action_id}/complete:
     x-aleekhan-status: implemented-work-ahead
@@ -4440,7 +4428,7 @@ paths:
         `quality.capa.verify_effectiveness` (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers
         404). Fresh MFA step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until N8-6 is decided; nothing is written.'
+        N8-6 is decided (employer card, 2026-12-23), so no rule gate.'
       x-aleekhan-permission: quality.capa.verify_effectiveness
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -4483,8 +4471,6 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-pending-proposal:
-      - N8-6
       x-aleekhan-build-order: INDEPENDENT
   /quality/deviation-permits:
     x-aleekhan-status: implemented-work-ahead
@@ -5294,7 +5280,7 @@ components:
       - VERIFIED
       - CLOSED
       description: STATE_EVENT l.9. CLOSED needs evidence (handoff) and a verification (QC-03); the only step back is ACTION_APPROVED
-        -> INVESTIGATED after a NOT_EFFECTIVE check or a cancelled APPROVED action (proposal N8-6).
+        -> INVESTIGATED after a NOT_EFFECTIVE check or a cancelled APPROVED action (N8-6).
     NcrSubjectKind:
       type: string
       enum:
@@ -5312,7 +5298,7 @@ components:
       - NOT_EFFECTIVE
       - CANCELLED
       description: EFFECTIVE, NOT_EFFECTIVE and CANCELLED are terminal. A NOT_EFFECTIVE action stays visible and is answered
-        by a superseding action (proposal N8-6).
+        by a superseding action (N8-6).
     CapaKind:
       type: string
       enum:
@@ -8348,7 +8334,7 @@ components:
           type: string
           minLength: 1
           maxLength: 32
-          description: Number format is N8-6; no pattern before it is decided.
+          description: The number format is not decided (INTERIM); no pattern.
         state:
           $ref: '#/components/schemas/NcrState'
         subject_kind:
@@ -8506,7 +8492,7 @@ components:
             type: string
             format: uuid
           description: Document revision ids (scan CLEAN only; otherwise 409 FILE_NOT_RELEASED).
-      description: verified_by is never an owner of one of the actions (proposal N8-6).
+      description: verified_by is never an owner of one of the actions (N8-6).
     NcrClosure:
       type: object
       additionalProperties: false
@@ -9937,8 +9923,6 @@ x-aleekhan-conventions:
       getEffectiveQualitySpec:
       - DEC-019
     pending_new_decisions:
-      approveSamplePlanRevision:
-      - N8-3
       approveDefectCode:
       - N8-2
       startProductInspection:
@@ -9961,16 +9945,6 @@ x-aleekhan-conventions:
       - N8-5
       decideBlockedGoods:
       - N8-5
-      approveNcrAction:
-      - N8-6
-      verifyNcr:
-      - N8-6
-      closeNcr:
-      - N8-6
-      cancelApprovedCapaAction:
-      - N8-6
-      recordCapaEffectiveness:
-      - N8-6
       approveDeviationPermit:
       - N8-8
     blocked_by_dependency:
@@ -10032,6 +10006,12 @@ x-aleekhan-conventions:
     provisional_operations:
       decideIncomingInspection:
       - DEC-015
+    approver_access: Approving a permit needs its row version and the consent file of the customer. So both approving
+      roles (quality manager, commercial manager) also hold quality.deviation.read and read and download of documents
+      up to the level of that file; the matrix 8.0 gives both. Whoever requests the permit attaches the file and needs
+      to read it too.
+    inspected_quantity: Without an approved sampling table the inspected quantity is the submitted quantity (N8-3,
+      employer card, 2026-12-23). With one, at least the sample size of its row.
     conditionally_blocked:
       decideIncomingInspection:
       - DEC-096
@@ -10323,7 +10303,7 @@ x-aleekhan-conventions:
       NOT_EFFECTIVE: []
       CANCELLED: []
     ncr_verification_rule:
-      proposal: N8-6
+      decided_by: N8-6
       settled_states:
       - EFFECTIVE
       - CANCELLED
@@ -10331,8 +10311,9 @@ x-aleekhan-conventions:
       answer_field: supersedes_action_id
       answer_must_end_in: EFFECTIVE
       minimum_effective: 1
+      minimum_effective_corrective: 1
     closure_rule: An NCR is CLOSED only from VERIFIED, with evidence and a verification by a person who owns none of the actions
-      (QC-03, STATE_EVENT l.9; different person = proposal N8-6).
+      (QC-03, STATE_EVENT l.9; different person = N8-6, decided).
     grade_rule: 'RequiredGrade and ActualGrade are separate records. The rank of a product grade is approved data (decided
       order: DEC-019 Q2), never derived from its name; unknown or unranked = refuse.'
     money_rule: No price, cost, salary or customer contact field.

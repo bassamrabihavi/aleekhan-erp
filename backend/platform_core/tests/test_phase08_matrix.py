@@ -1,19 +1,20 @@
 """PHASE_08 (WORK-AHEAD): permission matrix of the routed quality operations (N8-1, employer card 2026-12-23
-06:06 UTC; version 8.0 and DEC-999 are temporary labels until integration).
+06:06 UTC, DEC-143), version 8.0 on top of the production matrix 7.0.
 
 * the 28 permissions are exactly those of the routed operations of ``docs/api/planned/phase-08.yaml``, with
   the same MFA flag; the permissions of all other planned operations are listed as ``LATER`` and not seeded;
 * :data:`GRID` is written out here a second time, independently of the migration;
 * no role both prepares and decides; one person with both roles still never decides on his own record;
-* the owner reads and decides nothing (DEC-003); no user is assigned; the v6.0 grants do not change;
+* the owner reads and decides nothing (DEC-003); no user is assigned; the grants of 6.0 and 7.0 do not change;
 * every role x every routed operation over HTTP: allowed, 403, and 401 without fresh MFA;
-* the reverse restores the state of 0057 and is refused while a new role has an assignment.
+* the reverse restores matrix 7.0 and is refused while a new role has an assignment.
 
 Synthetic data only."""
 
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from importlib import import_module
 from typing import Any
 
@@ -22,10 +23,14 @@ from django.conf import settings as django_settings
 from django.db import IntegrityError, connection, transaction
 from django.db.models.functions import Now
 
+from platform_core.api.phase01.common import utc
 from platform_core.authz import policy
+from platform_core.devtools import phase06_factories as f6
 from platform_core.devtools import phase08_factories as f8
 from platform_core.devtools.engine_fixtures import INTERNAL_CIDRS
+from platform_core.devtools.phase01_factories import user
 from platform_core.devtools.phase02_engine import holder
+from platform_core.engine.context import db_now
 from platform_core.engine.errors import AleekhanError
 from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission
 from platform_core.quality.services import defects, grades, permits, reads
@@ -33,17 +38,19 @@ from platform_core.quality.services import defects, grades, permits, reads
 from . import openapi_contract as oc
 from . import phase08_names as names
 from .conftest import assert_throwaway_test_db
-from .phase01_api import code, if_match, session_client, with_roles
+from .phase01_api import body, code, get, idem, if_match, post, session_client, with_roles
 from .phase08_world import planned_block
 from .test_api_phase08_contract import OPS, _call
 from .test_phase04_migrations import _applied, _catalogue, _leaf, _migrate, _rows, _snapshot
 from .test_phase04_migrations import phase04_tx as phase04_tx  # pytest fixture
 
 M = names.V80
+DAY = timedelta(days=1)
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+V70 = import_module(f"platform_core.migrations.{names.BEFORE}")
 OWNER, QAI, QCI, QM = "owner_admin", "qa_inspector", "qc_inspector", "quality_manager"
 CM, OPERATOR = "commercial_manager", "operator_terminal"
-P06_HEAD = (names.APP, names.BEFORE)
+P07_HEAD = (names.APP, names.BEFORE)
 
 # permission (without "quality.") -> roles; "*" = own records only. Pinned independently of the migration.
 GRID: dict[str, str] = {
@@ -81,6 +88,14 @@ CELLS = {(f"quality.{a}", r.rstrip("*"), "OWN" if r[-1] == "*" else "SCOPE")
 HELD: dict[str, set[str]] = {
     role: {a for a, r, _mode in CELLS if r == role} for role in (OWNER, QAI, QCI, QM, CM, OPERATOR)
 }
+# cells of earlier phases that this matrix changes, written out a second time. Files: evidence of a case and
+# the consent of a permit (REV-1263). The quality manager decides on the material grade (DEC-143)
+GIVEN = {(role, f"platform.document.{verb}", "SCOPE", "S2")
+         for role in (QAI, QCI, QM, CM) for verb in ("read", "download")} | {
+    (QM, action, "SCOPE", "")
+    for action in ("warehouse.stock.read", "qa.material_hold.read", "qa.material_grade.set")
+}  # fmt: skip
+TAKEN = {(QAI, "qa.material_grade.set", "SCOPE", "")}
 DECIDES = {a for a, v in M.PERMISSIONS.items() if v[2]} | {"quality.defect_report.triage"}
 PREPARES = {a for a in M.PERMISSIONS if a.endswith((".manage", ".create", ".request", ".complete"))}
 
@@ -122,7 +137,7 @@ def test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned() -> None:
     rows = Permission.objects.filter(action__startswith="quality.")
     seeded = {p.action: (p.description_fa, p.mfa_step_up, p.business_approval, p.maker_checker) for p in rows}
     assert seeded == M.PERMISSIONS
-    assert {(p.module, p.matrix_version, p.decision_id) for p in rows} == {("quality", "8.0", "DEC-999")}
+    assert {(p.module, p.matrix_version, p.decision_id) for p in rows} == {("quality", "8.0", "DEC-143")}
     grants = RolePermission.objects.filter(permission__action__startswith="quality.")
     assert set(grants.values_list("permission_id", "role__code", "grant_mode")) == CELLS
     assert set(grants.values_list("max_sensitivity", flat=True)) == {""}
@@ -130,12 +145,15 @@ def test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned() -> None:
     assert {(r.code, r.name_fa, r.kind, r.status, r.matrix_version, r.provenance) for r in new} == {
         (c, n, "BUSINESS", "ACTIVE", "8.0", "MIGRATION_SEED") for c, n in M.ROLES.items()
     }
-    # the two new roles hold nothing outside quality; no user holds them (DEC-003)
-    assert (
-        not RolePermission.objects.filter(role__in=new)
-        .exclude(permission__action__startswith="quality.")
-        .exists()
-    )
+    # outside quality exactly the given cells; no user holds the new roles (DEC-003)
+    outside = RolePermission.objects.exclude(permission__action__startswith="quality.")
+    row = ("role__code", "permission_id", "grant_mode", "max_sensitivity")
+    assert set(outside.filter(role__in=new).values_list(*row)) == {g for g in GIVEN if g[0] in (QCI, QM)}
+    of_two = outside.filter(role__code__in=(CM, QAI), permission__action__startswith="platform.document.")
+    assert set(of_two.values_list(*row)) == {g for g in GIVEN if g[0] in (CM, QAI)}
+    # still withheld (DEC-015); the later recipient is the quality manager and nobody else
+    assert not RolePermission.objects.filter(permission_id="qa.material_hold.release").exists()
+    assert M.WITHHELD == {"qa.material_hold.release": (QM,)}
     assert not RoleAssignment.objects.filter(role__in=new).exists()
     assert dict(
         Role.objects.filter(code__in=M.PREVIOUS_VERSIONS).values_list("code", "matrix_version")
@@ -143,11 +161,16 @@ def test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned() -> None:
 
 
 @pytest.mark.django_db
-def test_the_v60_grants_of_the_material_inspector_are_unchanged() -> None:
+def test_the_material_inspector_loses_only_the_grade() -> None:
     held = RolePermission.objects.filter(role__code=QAI).exclude(permission__action__startswith="quality.")
-    assert set(held.values_list("permission_id", flat=True)) == {
-        a for a, roles in V60.GRANTS.items() if QAI in roles
-    }
+    before = {a for grants in (V60.GRANTS, V70.GRANTS) for a, roles in grants.items() if QAI in roles}
+    now = (before - {a for _r, a, *_ in TAKEN}) | {a for r, a, *_ in GIVEN if r == QAI}
+    assert set(held.values_list("permission_id", flat=True)) == now
+    assert {
+        "qa.material_hold.apply",
+        "qa.material_hold.read",
+        "warehouse.stock.read",
+    } <= now  # inspects, records
 
 
 @pytest.mark.django_db
@@ -222,11 +245,11 @@ def test_one_person_with_both_roles_never_decides_on_his_own_record() -> None:
         rank=2,
         idempotency_key=uuid.uuid4(),
     )
-    body = out.as_body()
-    args = {"note": f8.NOTE, "expected_version": body["row_version"]}
+    made = out.as_body()
+    args = {"note": f8.NOTE, "expected_version": made["row_version"]}
 
     def approve(who: Any) -> Any:
-        return grades.approve_grade(who.caller, uuid.UUID(body["id"]), **args, idempotency_key=uuid.uuid4())
+        return grades.approve_grade(who.caller, uuid.UUID(made["id"]), **args, idempotency_key=uuid.uuid4())
 
     assert _refusal(lambda: approve(both)) == ("SELF_APPROVAL_FORBIDDEN", ["APPROVER_IS_MAKER"])
     assert _refusal(lambda: approve(holder(QAI))) == ("ACCESS_DENIED", [])
@@ -245,10 +268,123 @@ def test_an_operator_reports_and_sees_only_his_own_reports() -> None:
     assert _refusal(lambda: reads.list_records(one.caller, "ncr"))[0] == "ACCESS_DENIED"
 
 
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("api_db", "clear_cache")
+def test_rev1263_both_approvers_open_the_permit_and_its_consent_file_and_approve() -> None:
+    """With the roles of the product: nobody here holds a role of another phase."""
+    inspector, manager, commercial = with_roles(QCI), with_roles(QM), with_roles(CM)
+    g, ser, now = f8.product_grades(), f8.a_serial(), db_now()
+    standard = f8.spec_revision(f8.spec(customer=ser.customer))
+    f8.criterion(standard, g["A"])
+    standard = f8.approve_revision(f8.submit(standard))
+    consent = f8.clean_file(user())  # uploaded by somebody else
+    ask = session_client(inspector)
+    r = post(ask, "/quality/deviation-permits", {
+        "kind": "GRADE_DIFFERENCE", "serial_id": str(ser.pk), "quantity": 1,
+        "valid_from": utc(now - DAY), "valid_to": utc(now + DAY), "justification_fa": f8.NOTE,
+        "required_grade_id": str(g["A"].pk), "accepted_grade_id": str(g["B"].pk),
+        "spec_revision_id": str(standard.pk), "customer_consent_document_revision_id": str(consent.pk),
+    }, **idem())  # fmt: skip
+    assert r.status_code == 201, r.content
+    path = f"/quality/deviation-permits/{body(r)['deviation_permit_id']}"
+    r = post(ask, f"{path}/submit", {"note": f8.NOTE}, **if_match(body(r)["row_version"]))
+    assert r.status_code == 200, r.content
+    for who, capacity, state in ((manager, "QA", "SUBMITTED"), (commercial, "COMMERCIAL", "APPROVED")):
+        c = session_client(who)
+        seen = body(get(c, path))
+        file = seen["customer_consent_document_revision_id"]
+        assert file == str(consent.pk)
+        assert get(c, f"/documents/{consent.document_id}/revisions/{file}").status_code == 200
+        r = post(
+            c, f"{path}/approve", {"capacity": capacity, "note": f8.NOTE}, **if_match(seen["row_version"])
+        )
+        assert (r.status_code, body(r)["state"]) == (200, state), r.content
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("api_db", "clear_cache")
+@pytest.mark.parametrize("with_hold", [False, True])
+def test_n86_a_case_is_closed_by_the_quality_manager_who_did_not_act(with_hold: bool) -> None:
+    """The roles, rights and gates of the product: an action that was done, evidence, another person."""
+    lot = f6.received_lot()[0]
+    maker, both, manager = with_roles(QAI), with_roles(QAI, QM), with_roles(QM)
+    inspector, doubled, qm = (session_client(u) for u in (maker, both, manager))
+    proof = {"note": f8.NOTE, "evidence_document_revision_ids": [str(f8.clean_file(user()).pk)]}
+
+    def send(c: Any, path: str, data: dict[str, Any], *want: Any) -> Any:
+        """A write with the current version; ``want`` = (status, code, reason) of a refusal."""
+        kind = path.rsplit("/", 1)[0] if path.count("/") > 3 else path
+        r = post(c, path, data, **if_match(body(get(qm, kind))["row_version"]))
+        if want:
+            assert (r.status_code, code(r)) == want[:2], r.content
+            assert want[2] is None or want[2] in [e["code"] for e in body(r)["errors"]], r.content
+        else:
+            assert r.status_code == 200, r.content
+        return body(r)
+
+    hold = None
+    if with_hold:
+        r = post(
+            inspector, "/qa/material-holds", {"material_lot_id": str(lot.pk), "reason": f8.NOTE}, **idem()
+        )
+        hold = body(r)["quality_hold_id"]
+    r = post(inspector, "/quality/ncrs", {
+        "subject_kind": "MATERIAL_LOT", "material_lot_id": str(lot.pk), "severity": "MINOR",
+        "title_fa": f8.NOTE, "description_fa": f8.NOTE, "defect_ids": [],
+    }, **idem())  # fmt: skip
+    assert r.status_code == 201, r.content
+    case = f"/quality/ncrs/{body(r)['ncr_id']}"
+    why = {"quality_hold_id": hold} if hold else {"no_hold_reason": f8.NOTE}
+    send(inspector, f"{case}/contain", {"containment_note": f8.NOTE, **why})
+    send(inspector, f"{case}/investigate", {"root_cause_fa": f8.NOTE, "evidence_document_revision_ids": []})
+    note = {"note": f8.NOTE}
+    send(qm, f"{case}/approve-action", note, 409, "STATE_TRANSITION_NOT_ALLOWED", "CAPA_ACTION_MISSING")
+    actions = []
+    for _ in range(2):
+        plan = {"kind": "CORRECTIVE", "description_fa": f8.NOTE, "owner_user_id": str(both.pk)}
+        r = post(inspector, f"{case}/capa-actions", plan, **idem())
+        assert r.status_code == 201, r.content
+        actions.append(f"/quality/capa-actions/{body(r)['capa_action_id']}")
+    denied = (403, "ACCESS_DENIED", None)
+    send(inspector, f"{case}/approve-action", note, *denied)
+    send(qm, f"{case}/approve-action", note)
+    act, lost = actions
+    send(inspector, f"{lost}/cancel-approved", {"reason": f8.NOTE}, *denied)
+    send(qm, f"{lost}/cancel-approved", {"reason": f8.NOTE})
+    not_yet = (409, "STATE_TRANSITION_NOT_ALLOWED", "CAPA_NOT_EFFECTIVE")
+    send(qm, f"{case}/verify", proof, *not_yet)  # approved, but nobody has done it
+    send(doubled, f"{act}/complete", proof)
+    send(qm, f"{case}/verify", proof, *not_yet)  # done, the effect is not checked
+
+    effect, itself = (
+        {"result": "EFFECTIVE", **proof},
+        (403, "SELF_APPROVAL_FORBIDDEN", "VERIFIER_IS_ACTION_OWNER"),
+    )
+    bare = {"note": f8.NOTE, "evidence_document_revision_ids": []}
+    send(inspector, f"{act}/effectiveness-checks", effect, *denied)
+    send(doubled, f"{act}/effectiveness-checks", effect, *itself)  # a quality manager, but he did it
+    send(qm, f"{act}/effectiveness-checks", {**effect, **bare}, 400, "VALIDATION_FAILED", None)
+    send(qm, f"{act}/effectiveness-checks", effect)
+    send(inspector, f"{case}/verify", proof, *denied)
+    send(doubled, f"{case}/verify", proof, *itself)
+    send(qm, f"{case}/verify", bare, 400, "VALIDATION_FAILED", None)
+    last = {**proof, "verification_acknowledged": True}
+    send(qm, f"{case}/close", last, 409, "STATE_TRANSITION_NOT_ALLOWED", "NCR_NOT_VERIFIED")
+    send(qm, f"{case}/verify", proof)
+    send(inspector, f"{case}/close", last, *denied)
+    send(qm, f"{case}/close", {**last, **bare}, 400, "VALIDATION_FAILED", None)
+    if with_hold:
+        send(qm, f"{case}/close", last, 409, "STATE_TRANSITION_NOT_ALLOWED", "NCR_HOLD_STILL_ACTIVE")
+        assert body(get(qm, case))["state"] == "VERIFIED"
+    else:
+        send(qm, f"{case}/close", last)
+        assert body(get(qm, case))["state"] == "CLOSED"
+
+
 # ------------------------------------------------------------------------------------------- reverse
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.usefixtures("phase04_tx")
-def test_the_reverse_restores_matrix_v60_and_forward_the_same_rows() -> None:
+def test_the_reverse_restores_matrix_v70_and_forward_the_same_rows() -> None:
     def cells() -> set[tuple[Any, ...]]:
         return set(
             _rows(
@@ -263,9 +399,9 @@ def test_the_reverse_restores_matrix_v60_and_forward_the_same_rows() -> None:
         _migrate((names.APP, names.ROLLBACK_GUARD))
         assert names.MATRIX not in _applied() and names.ROLLBACK_GUARD in _applied()
         assert _catalogue() == names.without_v80(catalogue)
-        assert cells() == {c for c in before if not c[1].startswith("quality.")}
+        assert cells() == {c for c in before if not c[1].startswith("quality.")} - GIVEN | TAKEN
         versions = {c: v for c, _k, _s, v in _catalogue()["roles"] if c in M.PREVIOUS_VERSIONS}
-        assert versions == {OWNER: "6.0", QAI: "6.0", CM: "6.0", OPERATOR: "1.0"}
+        assert versions == {OWNER: "6.0", QAI: "7.0", CM: "6.0", OPERATOR: "7.0"}
         # the guards are on again
         assert not _rows("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg_role%%' AND tgenabled = 'D'")
     finally:
@@ -286,7 +422,7 @@ def test_the_reverse_is_refused_while_a_new_role_has_an_assignment(role: str, en
         )
     try:
         with pytest.raises(RuntimeError, match=rf"PHASE08_MATRIX_ROLLBACK_REFUSED: .*{role}"):
-            _migrate(P06_HEAD)
+            _migrate(P07_HEAD)
         assert set(names.MIGRATIONS) <= _applied()
         assert set(Role.objects.filter(code__in=M.ROLES).values_list("code", flat=True)) == {QCI, QM}
         assert RoleAssignment.objects.filter(role__code=role, user=who.user).count() == 1

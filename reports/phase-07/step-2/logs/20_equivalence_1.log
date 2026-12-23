@@ -1,0 +1,5 @@
+$ PHASE07_PROPERTY_SCALE=5 PHASE07_FIRST_SEED=0 pytest -q -s test_phase07_db_equivalence.py
+........................................................................................................................................................................................................{'ck_production_quantity_ledger_edge': 2374, 'refused': 2964, 'accepted': 4286, 'ck_production_wip_balance_qty_nonneg': 204, 'ck_production_quantity_ledger_ceiling': 315, 'ck_production_fg_receipt_finished': 36, 'ck_production_work_batch_sent_back': 5, 'ck_production_work_batch_lifecycle': 30}
+....
+204 passed in 190.51s (0:03:10)
+exit 0

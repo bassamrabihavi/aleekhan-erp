@@ -30,6 +30,7 @@ from typing import Any
 import pytest
 from django.test import Client
 
+from platform_core.devtools import phase07_factories as f7
 from platform_core.identity.models import Permission, Role, RolePermission
 from platform_core.tests.phase08_names import V80
 from platform_core.tests.phase08_names import versions as versions_on_top
@@ -87,7 +88,10 @@ def expected_matrix_versions() -> dict[str, str]:
     # PHASE_03 / 04 roles and are checked by the PHASE_06 matrix tests)
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
     out.update(dict.fromkeys(v60.PREVIOUS_VERSIONS, v60.MATRIX_VERSION))
-    return versions_on_top(out)  # PHASE_08 matrix
+    # 07.2, DEC-112 (a) APPROVED: matrix v7.0 moved eleven roles on
+    v70 = f7.migration("phase07_matrix_v70")
+    out.update((c, v70.MATRIX_VERSION) for c in v70.PREVIOUS_VERSIONS if c in out)
+    return versions_on_top(out)  # matrix v8.0
 
 
 def _url(path: str) -> str:

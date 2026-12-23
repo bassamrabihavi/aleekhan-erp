@@ -1,8 +1,7 @@
 """PHASE_08 (WORK-AHEAD), part d: permission matrix of the ROUTED quality operations, reversible and additive.
-TEMPORARY NAME (see ``0057_wa08a_quality_core``), TEMPORARY LABELS: ``matrix_version`` 8.0 and ``DEC-999`` stand for
-the version and the decision id that the orchestrator gives at integration.
+Temporary number, see ``0800_phase08_quality_core``.
 
-Source: N8-1, answered by the employer (card, 2026-12-23 06:06 UTC): material inspectors and product inspectors
+Source: DEC-143 (= N8-1 (a)), APPROVED by the employer (card, 2026-12-23 06:06 UTC): material inspectors and product inspectors
 inspect, the quality manager decides, nobody decides on his own inspection. DEC-019 Q6 (card, 04:34 UTC): a permit
 for a lower grade is approved by the quality manager and the commercial manager. Handoff ROLE_PERMISSION_MATRIX: QA /
 QC row, "Production Operator: C defect report". A cell that neither settles has the narrower right; the list is in
@@ -12,12 +11,19 @@ docs/discovery/PHASE_08_DISCOVERY.md section 10.
   docs/api/planned/phase-08.yaml. MFA as in the contract; every MFA row is a business approval with maker != checker
   (``ck_permission_ba_is_sod_and_mfa``, DEC-032). ``LATER`` lists the permissions of operations that are not routed;
   they are NOT seeded.
-* New BUSINESS roles ``qc_inspector`` (products) and ``quality_manager``. ``qa_inspector`` (v6.0) stays the inspector
-  of materials; its v6.0 grants do not change. No user is assigned (DEC-003).
+* New BUSINESS roles ``qc_inspector`` (products) and ``quality_manager``. ``qa_inspector`` stays the inspector
+  of materials. No user is assigned (DEC-003).
 * **No role both prepares and decides**: inspectors draft and record, the quality manager decides.
 * ``owner_admin`` reads, as in the earlier matrices, and decides nothing (DEC-003): the exception list of
   ``ck_role_technical_no_business_approval`` is not touched. ``commercial_manager`` approves permits.
   ``operator_terminal`` reports defects and reads only his own reports (grant mode OWN).
+* ``EXTRA_GRANTS``: existing permissions for further roles. Documents, read and download, cap S2 (the level that 0036
+  gave the engineering roles; a wider one needs an answer of the employer): whoever asks for a permit or approves one
+  opens the consent file of the customer (REV-1263), and every step of a case names files as evidence (N8-6).
+  The quality manager reads stock and holds, because he decides on them.
+* **Material (request of PHASE_06, follows from DEC-143):** ``qa.material_grade.set`` moves from ``qa_inspector`` to
+  ``quality_manager``. ``qa.material_hold.release`` stays WITHHELD (DEC-015); its recipient is now ``quality_manager``
+  too (``WITHHELD``). ``qa_inspector`` still inspects and applies holds; its other 6.0 and 7.0 grants stay.
 * The rule gates stay as they are; a grant opens none of them.
 
 ACTIVE roles are frozen: the schema owner disables the guard trigger inside the migration transaction as 0054 does;
@@ -33,15 +39,15 @@ from typing import Any
 
 from django.db import migrations
 
-MATRIX_VERSION = "8.0"  # temporary label
-DECISION = "DEC-999"  # temporary label: N8-1 has no DEC id yet
+MATRIX_VERSION = "8.0"
+DECISION = "DEC-143"
 SEED = "MIGRATION_SEED"
 OWNER = "owner_admin"
 QAI = "qa_inspector"
 CM = "commercial_manager"
 OPERATOR = "operator_terminal"
 # role -> matrix version before this one
-PREVIOUS_VERSIONS: dict[str, str] = {OWNER: "6.0", QAI: "6.0", CM: "6.0", OPERATOR: "1.0"}
+PREVIOUS_VERSIONS: dict[str, str] = {OWNER: "6.0", QAI: "7.0", CM: "6.0", OPERATOR: "7.0"}
 
 # code -> name_fa (all BUSINESS)
 ROLES: dict[str, str] = {
@@ -141,11 +147,22 @@ LATER: tuple[str, ...] = (
     "quality.release_status.read",
     "quality.summary.read",
 )
+# existing permissions given to further roles: (role, permission) -> sensitivity cap; removed again by the reverse
+EXTRA_GRANTS: dict[tuple[str, str], str] = {
+    **{(r, f"platform.document.{verb}"): "S2" for r in (QAI, QCI, QM, CM) for verb in ("read", "download")},
+    (QM, "warehouse.stock.read"): "",
+    (QM, "qa.material_hold.read"): "",
+    (QM, "qa.material_grade.set"): "",
+}
+# taken away here and given back by the reverse
+TAKEN: tuple[tuple[str, str], ...] = ((QAI, "qa.material_grade.set"),)
+# not granted to anybody: permission -> who gets it when its decision (DEC-015) is APPROVED; replaces the cell of 0054
+WITHHELD: dict[str, tuple[str, ...]] = {"qa.material_hold.release": (QM,)}
 assert set(MATRIX) == set(PERMISSIONS) and not set(LATER) & set(PERMISSIONS)
 assert all(role in MATRIX[action] for action, role in OWN_CELLS)
 
 
-def _mode(action: str, code: str) -> str:
+def grant_mode(action: str, code: str) -> str:
     return "OWN" if (action, code) in OWN_CELLS else "SCOPE"
 
 
@@ -157,6 +174,7 @@ def _earlier_roles(apps: Any, db: str) -> bool:
 def seed(apps: Any, schema_editor: Any) -> None:
     db = schema_editor.connection.alias
     permission = apps.get_model("platform_core", "Permission").objects.using(db)
+    known = set(permission.filter(action__in=[a for _r, a in EXTRA_GRANTS]).values_list("action", flat=True))
     role = apps.get_model("platform_core", "Role").objects.using(db)
     grant = apps.get_model("platform_core", "RolePermission").objects.using(db)
     for action, (desc, mfa, ba, sod) in PERMISSIONS.items():
@@ -177,15 +195,16 @@ def seed(apps: Any, schema_editor: Any) -> None:
         )
 
     def give(codes: Any) -> None:
-        for action, holders in MATRIX.items():
-            for code in holders:
-                if code in codes:
-                    grant.create(
-                        role=role.get(code=code),
-                        permission_id=action,
-                        grant_mode=_mode(action, code),
-                        max_sensitivity="",
-                    )
+        cells = [(a, c, "") for a, holders in MATRIX.items() for c in holders]
+        cells += [(a, c, cap) for (c, a), cap in EXTRA_GRANTS.items() if a in known]
+        for action, code, cap in cells:
+            if code in codes:
+                grant.create(
+                    role=role.get(code=code),
+                    permission_id=action,
+                    grant_mode=grant_mode(action, code),
+                    max_sensitivity=cap,
+                )
 
     give(ROLES)
     role.filter(code__in=list(ROLES)).update(status="ACTIVE", matrix_version=MATRIX_VERSION)
@@ -195,6 +214,8 @@ def seed(apps: Any, schema_editor: Any) -> None:
     schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
     schema_editor.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER trg_role_permission_guard")
     give(PREVIOUS_VERSIONS)
+    for code, action in TAKEN:
+        grant.filter(role__code=code, permission_id=action).delete()
     schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")  # flush deferred FK checks before ALTER
     schema_editor.execute("ALTER TABLE platform_role_permission ENABLE TRIGGER trg_role_permission_guard")
     schema_editor.execute("ALTER TABLE platform_role DISABLE TRIGGER trg_role_kind_guard")
@@ -223,6 +244,19 @@ def unseed(apps: Any, schema_editor: Any) -> None:
     schema_editor.execute(
         "DELETE FROM platform_role_permission WHERE permission_action = ANY(%s)", [list(PERMISSIONS)]
     )
+    for code, action in EXTRA_GRANTS:
+        schema_editor.execute(
+            "DELETE FROM platform_role_permission WHERE permission_action = %s AND role_id IN "
+            "(SELECT id FROM platform_role WHERE code = %s)",
+            [action, code],
+        )
+    for code, action in TAKEN:
+        schema_editor.execute(
+            "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) "
+            "SELECT r.id, p.action, 'SCOPE', '' FROM platform_role r, platform_permission p "
+            "WHERE r.code = %s AND p.action = %s",
+            [code, action],
+        )
     schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
     schema_editor.execute("ALTER TABLE platform_role_permission ENABLE TRIGGER trg_role_permission_guard")
     # raw DELETE: the ORM collector of the historical models cannot follow the reverse relations here
@@ -241,7 +275,7 @@ def unseed(apps: Any, schema_editor: Any) -> None:
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("platform_core", "0057_wa08c_quality_core_rollback_guard"),
+        ("platform_core", "0802_phase08_rollback_guard"),
     ]
 
     operations = [

@@ -173,7 +173,7 @@ test("REQ-01 (page 20): no run can exist (WITHHELD): honest empty table, PLANNED
   });
 });
 
-test("QA-01 (page 24): hold applied by QA; release / reject WITHHELD; grade refused 409 (DEC-096) after MFA", async ({ browser }) => {
+test("QA-01 (page 24): hold applied by QA; release / reject WITHHELD; grade by the quality manager refused 409 (DEC-096) after MFA", async ({ browser }) => {
   const qa = await who("qa", browser);
   const p = qa.page;
   await go(p, "/qa/materials", "qa-page");
@@ -193,10 +193,16 @@ test("QA-01 (page 24): hold applied by QA; release / reject WITHHELD; grade refu
     await expect(d.getByTestId(id)).toBeDisabled();
     await expect(d.getByTestId(id)).toHaveAttribute("title", /WITHHELD/);
   }
-  await d.getByTestId("qa-grade").fill("A");
-  await d.getByTestId("qa-grade-submit").click();
-  await answerStepUp(p, qa.totp, 4000);
-  await expectRuleBlocked(d, /DEC-096/);
+  // matrix 8.0 (DEC-143): the inspector no longer sets the lot grade, the quality manager does
+  await expect(d.getByTestId("qa-grade-disabled")).toBeDisabled();
+  const qm = await who("qm", browser);
+  await go(qm.page, "/qa/materials", "qa-page");
+  await qm.page.getByTestId("qa-row").filter({ hasText: seed.w6.quarantine_lot_no }).getByTestId("qa-open").click();
+  const g = qm.page.getByTestId("qa-lot-dialog");
+  await g.getByTestId("qa-grade").fill("A");
+  await g.getByTestId("qa-grade-submit").click();
+  await answerStepUp(qm.page, qm.totp, 4000);
+  await expectRuleBlocked(g, /DEC-096/);
   await p.keyboard.press("Escape");
   await expect(p.getByTestId("qa-alert")).toHaveCount(holdsBefore + 1, { timeout: 15_000 });
   await expectNoAxeViolations(p);

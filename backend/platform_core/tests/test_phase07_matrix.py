@@ -1,0 +1,157 @@
+"""07.2: permission matrix v7.0 (DEC-112 = N7-1 (a), APPROVED) against the discovery, section 9, and the
+planned operations."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from platform_core.authz import policy
+from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission
+from platform_core.tests import phase08_names as p08
+from platform_core.tests.migration_helpers import drop_all_added_kind_counters
+from platform_core.tests.test_phase04_migrations import APP, _applied, _catalogue, _leaf, _migrate, _snapshot
+from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx  # pytest fixture
+
+from ..devtools import phase07_factories as f7
+
+DOCS = Path(__file__).resolve().parents[3] / "docs"
+V70 = f7.migration("phase07_matrix_v70")
+SHORT = {
+    "OPT": ("operator_terminal",),
+    "LSUP": ("line_supervisor",),
+    "PM": ("production_manager",),
+    "PLM": ("planning_manager",),
+    "PO": ("planning_officer",),
+    "MNT": ("maintenance_officer",),
+    "WH": ("warehouse_officer", "warehouse_manager"),
+    "QA": ("qa_inspector",),
+    "MV": ("management_viewer",),
+    "IT": ("it_ops",),
+}
+# APPROVED (a) by the employer (control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md, 2026-12-22 and 2026-12-23)
+DECIDED = {"DEC-112", "DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-118"}
+
+
+def _section_9() -> dict[str, tuple[str, str, set[str]]]:
+    """permission -> (flags, holders, operations)"""
+    text = (DOCS / "discovery/PHASE_07_DISCOVERY.md").read_text(encoding="utf-8")
+    part = text.split("\n## 9.")[1].split("\n## 10.")[0]
+    rows = re.findall(r"^\| `([a-z_.]+)`([^|]*)\|([^|]*)\|([^|]*)\|$", part, re.M)
+    return {a: (flags, who, set(re.findall(r"`(\w+)`", ops))) for a, flags, who, ops in rows}
+
+
+def _operations() -> list[dict[str, Any]]:
+    doc = yaml.safe_load((DOCS / "api/planned/phase-07.yaml").read_text(encoding="utf-8"))
+    return [
+        op
+        for item in doc["paths"].values()
+        for op in item.values()
+        if isinstance(op, dict) and op.get("x-aleekhan-permission")
+    ]
+
+
+def _decision(item: str) -> str:
+    """N7-k of the discovery is DEC-(111 + k)."""
+    n7 = re.fullmatch(r"N7-(\d+)", item)
+    return f"DEC-{111 + int(n7[1])}" if n7 else item
+
+
+def test_the_cells_are_section_9() -> None:
+    rows = _section_9()
+    assert len(rows) == len(V70.PERMISSIONS) == 44 and set(rows) == set(V70.MATRIX)
+    for action, (flags, who, _ops) in rows.items():
+        cells = {c for s in re.findall(r"\b[A-Z]{2,4}\b", re.sub(r"\(.*?\)", "", who)) for c in SHORT[s]}
+        assert set(V70.MATRIX[action]) == cells, action
+        _desc, mfa, ba, sod = V70.PERMISSIONS[action]
+        assert (mfa, ba, sod) == ("MFA" in flags, "BA" in flags, "BA" in flags), action
+        assert ("S3" in flags) == (V70.SENSITIVITY.get(action) == "S3"), action
+        own = "OPT own" in who
+        assert ((action, "operator_terminal") in V70.OWN_CELLS) == own, action
+    assert {c for _a, c in V70.OWN_CELLS} == {"operator_terminal"}
+
+
+def test_permissions_and_mfa_are_those_of_the_planned_operations() -> None:
+    planned: dict[str, set[str]] = {}
+    for op in _operations():
+        action = op["x-aleekhan-permission"]
+        planned.setdefault(action, set()).add(op["operationId"])
+        assert bool(op.get("x-aleekhan-mfa-step-up")) == V70.PERMISSIONS[action][1], op["operationId"]
+    assert planned == {a: ops for a, (_f, _w, ops) in _section_9().items()}
+
+
+def test_withheld_are_the_permissions_with_only_undecided_operations() -> None:
+    waits: dict[str, list[set[str]]] = {}
+    for op in _operations():
+        open_items = op.get("x-aleekhan-blocked-by", []) + op.get("x-aleekhan-pending-proposal", [])
+        items = {_decision(i) for i in open_items} - DECIDED
+        waits.setdefault(op["x-aleekhan-permission"], []).append(items)
+    expected = {a: set().union(*per_op) for a, per_op in waits.items() if all(per_op)}
+    assert {a: set(d) for a, d in V70.WITHHELD.items()} == expected
+
+
+def test_duties_stay_apart() -> None:
+    def held(role: str) -> set[str]:
+        return {a for a, codes in V70.MATRIX.items() if role in codes}
+
+    approvals = {a for a, v in V70.PERMISSIONS.items() if v[2]}
+    for role in ("operator_terminal", "line_supervisor", "it_ops", "qa_inspector", "planning_officer"):
+        assert not held(role) & approvals, role
+    assert "owner_admin" not in set().union(*V70.MATRIX.values())
+    assert all(a.endswith(".read") for a in held("management_viewer") | held("qa_inspector"))
+    assert not {a for a in policy.OWNER_BA_ACTIONS if a.startswith("production.")}
+
+
+@pytest.mark.django_db
+def test_the_database_has_these_rights_and_no_other() -> None:
+    seeded = {
+        p.action: (p.description_fa, p.mfa_step_up, p.business_approval, p.maker_checker)
+        for p in Permission.objects.filter(decision_id="DEC-112", matrix_version="7.0")
+    }
+    assert seeded == V70.PERMISSIONS
+    assert Permission.objects.get(action="production.performance.read").sensitivity == "S3"
+    grants = set(
+        RolePermission.objects.filter(permission__decision_id="DEC-112").values_list(
+            "permission_id", "role__code", "grant_mode", "max_sensitivity"
+        )
+    )
+    assert grants == {(a, r, V70.grant_mode(a, r), "") for a, codes in V70.GRANTS.items() for r in codes}
+    assert not {a for a, *_ in grants} & set(V70.WITHHELD)
+    assert (len({a for a, *_ in grants}), len(V70.WITHHELD)) == (35, 9)
+    assert {(r, mode) for a, r, mode, _ in grants if a == "production.ledger.reverse"} == {  # DEC-117 (a)
+        ("operator_terminal", "OWN"),
+        ("line_supervisor", "SCOPE"),
+        ("production_manager", "SCOPE"),
+    }
+    handover = {(a, r) for a, r, *_ in grants if a.startswith("production.shift.")}  # DEC-118 (a)
+    assert {r for a, r in handover if a == "production.shift.manage"} == {
+        "line_supervisor",
+        "production_manager",
+    }
+    assert ("production.shift.read", "production_manager") in handover  # he sees the marker
+    changed = Role.objects.filter(code__in=V70.PREVIOUS_VERSIONS)
+    assert dict(changed.values_list("code", "matrix_version")) == p08.versions(
+        dict.fromkeys(V70.PREVIOUS_VERSIONS, "7.0")
+    )
+    assert "owner_admin" not in V70.PREVIOUS_VERSIONS
+    assert not RoleAssignment.objects.filter(role__in=changed).exists()  # DEC-003
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("phase04_tx")
+def test_reverse_puts_every_role_back() -> None:
+    drop_all_added_kind_counters()
+    leaf, schema, catalogue = _leaf(), _snapshot(), _catalogue()
+    try:
+        _migrate((APP, f7.migration_name("phase07_rollback_guard")))
+        assert f7.migration_name("phase07_matrix_v70") not in _applied()
+        assert not Permission.objects.filter(action__in=list(V70.PERMISSIONS)).exists()
+        versions = Role.objects.filter(code__in=list(V70.PREVIOUS_VERSIONS))
+        assert dict(versions.values_list("code", "matrix_version")) == V70.PREVIOUS_VERSIONS
+    finally:
+        _migrate(leaf)
+    assert (_snapshot(), _catalogue()) == (schema, catalogue)

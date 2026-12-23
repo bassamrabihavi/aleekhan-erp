@@ -81,7 +81,7 @@ Today it is one free text on the whole order (P08-C-04).
 
 ## 2. New proposals
 
-### N8-1 (P0) — who inspects, who decides **DECIDED: (a)**
+### N8-1 (P0) = DEC-143 — who inspects, who decides **DECIDED: (a)**
 - **Answer of the employer (card, 2026-12-23 06:06 UTC):** inspectors of materials and inspectors of products inspect, the quality manager decides, nobody decides
   on his own inspection. Do not ask again. Built: matrix of the routed operations (DISCOVERY §10).
 - Not answered: who decides when the quality manager himself worked on the case. Until then such a case waits for a second person with the role.
@@ -89,7 +89,7 @@ Today it is one free text on the whole order (P08-C-04).
   quality manager approves standards, grades, permits and closures (with MFA). Recommended «فقط پیشنهاد»**. (b) one quality role that does
   everything — contradicts "maker-checker … grade" (SEC l.7). (c) the owner decides — admin is not a business approval (DEC-003).
 - Open question: who decides when the manager himself inspected? Also the 11 cells of DISCOVERY §10, where the narrower right was taken.
-- Also needed: a later matrix version that grants `qa.material_hold.release` (WITHHELD today, migration 0054).
+- Also needed: a later matrix version that grants `qa.material_hold.release` to the quality manager (WITHHELD today, DEC-015).
 - Blocks: nothing any more. Nobody is assigned by a migration.
 
 ### N8-2 (P0) — defect list and severity
@@ -99,13 +99,13 @@ Today it is one free text on the whole order (P08-C-04).
 - Factory must supply: the list, and in its own words what critical, major and minor mean.
 - Blocks: `approveDefectCode` (and so recording defects). Provisional safe? Method yes; **list no**.
 
-### N8-3 (P0) — how many pieces are inspected **ASKED**
-- **State: ASKED by card on 2026-12-23, about 06:25 UTC. No answer yet.** Recommended on the card: (a). The gate stays closed.
-- (a) **every product is inspected until the factory approves a sampling table; for material the inspector writes down how much he inspected.
-  Recommended «فقط پیشنهاد»**. (b) a factory table by quantity. (c) a named public standard; the factory names the standard and its limits.
-- Consequence: (a) costs the most QC time and is the strictest. The platform ships no table.
-- Question: today, all pieces or a sample? If a sample, how many?
-- Blocks: `approveSamplePlanRevision`. Provisional safe? (a) yes; (b) / (c) numbers no.
+### N8-3 (P0) — how many pieces are inspected **DECIDED: (a)**
+- **Answer of the employer (card, 2026-12-23 06:31 UTC):** every product is inspected until a sampling table of the factory is registered and approved. Do not ask again.
+- Effect: the gate of `approveSamplePlanRevision` is open, with a second person. Without an approved table the inspected quantity is the submitted quantity.
+- (a) **every product is inspected until the factory approves a sampling table; for material the inspector writes down how much he inspected**.
+  (b) a factory table by quantity. (c) a named public standard; the factory names the standard and its limits.
+- Not decided and not invented: any table, number or limit. The factory registers its own table when it wants one.
+- Blocks: nothing any more.
 
 ### N8-4 (P1) — material: is an inspection record compulsory before release?
 - (a) **yes for a lot in quarantine: release only from a submitted inspection by another person; QA can later exempt material groups (same list as
@@ -131,19 +131,15 @@ Today it is one free text on the whole order (P08-C-04).
   `startReturnInspection`, `decideReturnDisposition`, `reverseQcDisposition`, `decideBlockedGoods`.
   Provisional safe? Only after the 07.1 review.
 
-### N8-6 (P1) — non-conformity cases
-- (a) **a case is compulsory for a rejected lot, a critical defect and a deviation permit, otherwise voluntary; at least one action; the
-  person who checks the effect is not the one who did the action; closing needs a file as evidence; an ineffective action returns the case
-  to analysis and is answered by a new action that names it; an approved action that can no longer be done is cancelled with a reason by a second
-  person; at least one action must have worked; number `NCR-` + Jalali year + running number as in DEC-058. Recommended «فقط پیشنهاد»**. (b) as (a) but small cases may close
-  without an action, with a reason. (c) one person may do and check — weakens QC-03.
-- Question: how is a case that was opened by mistake ended? Proposal: closed with that reason and evidence, never deleted.
-- **Two points to name in the question (REV-1244).** Both are allowed by the proposal (a) and by the code behind the closed gate:
-  1. May the person who recorded the root cause also approve the action plan? (Today only the author of the case, the planner and the action owner are
-     excluded.) Stricter alternative: no.
-  2. May one person check the effect, verify the case and close it? Stricter alternative: the closer is another person than the checker.
-- Not fixed by the handoff: that the two persons differ. Fixed: evidence and verification.
-- Blocks: `approveNcrAction`, `verifyNcr`, `closeNcr`, `recordCapaEffectiveness`, `cancelApprovedCapaAction`. Provisional safe? Yes (strictest).
+### N8-6 (P1) — non-conformity cases **DECIDED**
+- **Answer of the employer (card, 2026-12-23 10:32 UTC):** a case closes only when at least one corrective action was done and the quality manager, who must not be the person who
+  carried it out, verifies its effect with evidence. Do not ask again.
+- Effect: `approveNcrAction`, `verifyNcr`, `closeNcr`, `recordCapaEffectiveness`, `cancelApprovedCapaAction` are open. A preventive action alone does not close a case.
+- Our method around it, not part of the answer: an ineffective action is answered by a new one that names it; an approved action that can no longer be done is cancelled with a reason by
+  a second person; the plan is approved by a person who neither planned nor owns an action.
+- **Still open:** the number format (INTERIM text); how long to wait before the effect is checked (no number of days is enforced); **who verifies when the quality manager carried out the
+  action himself** (refused); when a case is compulsory; how a case opened by mistake ends; whether the person who recorded the root cause may approve the plan, and whether one person may
+  check, verify and close (REV-1244; both allowed today).
 
 ### N8-7 (P1) — effect of a missing or expired calibration on a measurement
 - **Ownership is not asked here.** The instrument list, certificates and `calibration_state` belong to PHASE_07 (page 51) and are asked there as
@@ -191,10 +187,10 @@ Today it is one free text on the whole order (P08-C-04).
 | DEC-019 Q7 | P0 | (b) hold, case by case | — | yes | — |
 | N8-1 roles | P0 | **DECIDED: (a) inspectors inspect, the quality manager decides** (2026-12-23 06:06 UTC) | — | — | substitute of the manager |
 | N8-2 defects | P0 | (a) | defect codes | method only | list, meaning of classes |
-| N8-3 sampling | P0 | (a) all pieces first, **ASKED 2026-12-23** | sampling | (a) yes | table |
+| N8-3 sampling | P0 | (a) all pieces first, **DECIDED 2026-12-23 06:31 UTC** | nothing | — | own table, when wanted |
 | N8-4 incoming | P1 | (a) compulsory | lot decision | yes | exempt groups |
 | N8-5 hand-over | P0 | (a) exact split | product QC | after the 07.1 review | — |
-| N8-6 cases | P1 | (a) | approve, verify, close | yes | — |
+| N8-6 cases | P1 | **DECIDED 2026-12-23 10:32 UTC** | nothing | — | substitute of the manager, number format, waiting period |
 | N8-7 effect of calibration | P1 | (a) label, later refuse | — | yes | — (instrument list: N7-13) |
 | N8-8 other permits | P1 | (a) one form | those permits | yes | — |
 | N8-9 evidence | P1 | (a) | — | yes | — |

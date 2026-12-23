@@ -1,4 +1,4 @@
-"""PHASE_08 / 08.2 (WORK-AHEAD) migrations: reverse to the PHASE_06 head and forward again on the test
+"""PHASE_08 / 08.2 (WORK-AHEAD) migrations: reverse to the PHASE_07 head and forward again on the test
 database. The reverse leaves no quality table, function or trigger and changes nothing else but the matrix
 rows of part d; forward restores the identical schema; it is refused while a row exists.
 The migration names live in ``phase08_names`` only. Synthetic data only."""
@@ -27,16 +27,16 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 
 GUARDS = import_module(f"platform_core.migrations.{names.GUARDS}")
 SEED = import_module(f"platform_core.migrations.{names.ROLLBACK_GUARD}")
-P06_HEAD = (names.APP, names.BEFORE)
+P07_HEAD = (names.APP, names.BEFORE)
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("phase04_tx")]
 
 
-def test_reverse_to_the_phase06_head_and_forward_restore_the_same_schema() -> None:
+def test_reverse_to_the_phase07_head_and_forward_restore_the_same_schema() -> None:
     assert _leaf() == names.HEAD
     before, catalogue = _snapshot(), _catalogue()
     try:
-        _migrate(P06_HEAD)
+        _migrate(P07_HEAD)
         applied = _applied()
         assert not set(names.MIGRATIONS) & applied and names.BEFORE in applied
         assert not _rows("SELECT 1 FROM pg_tables WHERE tablename LIKE 'quality\\_%%'", [])
@@ -57,7 +57,7 @@ def test_reverse_is_refused_while_a_quality_row_exists() -> None:
     g = f.grade("A+")
     try:
         with pytest.raises(RuntimeError, match=r"PHASE08_ROLLBACK_REFUSED: .*quality_grade"):
-            _migrate(P06_HEAD)
+            _migrate(P07_HEAD)
         # the matrix (nobody holds a new role) reverses first, then the guard refuses: the tables stay
         assert set(names.MIGRATIONS) - {names.MATRIX} <= _applied()
         assert _rows("SELECT code FROM quality_grade") == [("A+",)]

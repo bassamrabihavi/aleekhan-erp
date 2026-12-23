@@ -24,6 +24,7 @@ export const ROLES6 = {
   whm: "warehouse_manager",
   whm2: "warehouse_manager",
   qa: "qa_inspector",
+  qm: "quality_manager",
   dio: "data_integration_officer",
   po: "planning_officer",
   viewer: "management_viewer",
