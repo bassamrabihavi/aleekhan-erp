@@ -98,7 +98,7 @@ Revert the commit. There is no migration and no data.
 
 ## 9. Follow-up after the review (preparatory)
 
-Commit: `PENDING_COMMIT_SHA` (base f961d87). Sections 1 to 8 describe 2a64445. No migration, no permission key, no grant; the
+Commit: `4a2b58d` (base f961d87). Sections 1 to 8 describe 2a64445. No migration, no permission key, no grant; the
 assistant stays OFF and nothing calls a real provider.
 
 | Item | Change |
