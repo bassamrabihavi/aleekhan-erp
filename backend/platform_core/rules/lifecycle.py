@@ -168,7 +168,9 @@ def decide(kind: Kind, uow: UnitOfWork, caller: Caller, rev: Any, *, approve: bo
 
 def check_publisher(caller: Caller, author_ids: Sequence[str]) -> None:
     if str(caller.user_id) in author_ids:
-        refuse(R11.PUBLISHER_IS_AUTHOR, detail="an author never publishes it (rules: DEC-111, layouts: DEC-136)")
+        refuse(
+            R11.PUBLISHER_IS_AUTHOR, detail="an author never publishes it (rules: DEC-111, layouts: DEC-136)"
+        )
 
 
 def check_publishable(kind: Kind, caller: Caller, rev: Any) -> None:
