@@ -34,7 +34,7 @@ PROPOSAL_DECISION: Final[Mapping[str, str | None]] = MappingProxyType(
     {
         "N11-1": "DEC-134",  # who may do what (the approver of rules is DEC-111)
         "N11-2": "DEC-133",  # what page 47 covers: APPROVED (a). Not which scope wins: that is N11-12
-        "N11-3": "DEC-135",  # the open rest: is one person enough for a rollback
+        "N11-3": "DEC-135",  # the open rest: is one person enough for a rollback or a retirement (REV-1175)
         "N11-4": "DEC-136",  # dynamic fields and form layouts: APPROVED (a)
         "N11-6": "DEC-137",  # how long questions and answers are kept, and who reads them
         "N11-7": "DEC-138",  # suggestions of the assistant
@@ -55,11 +55,11 @@ OPERATION_GATES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
         "publishRuleRevision": ("DEC-111",),
         "rollbackRule": ("DEC-111", "N11-3"),
         "publishDynamicField": ("N11-4",),
-        "retireDynamicField": ("N11-4",),
+        "retireDynamicField": ("N11-4", "N11-3"),
         "approveFormLayoutRevision": ("N11-4",),
         "rejectFormLayoutRevision": ("N11-4",),
         "publishFormLayoutRevision": ("N11-4",),
-        "rollbackFormLayout": ("N11-4",),
+        "rollbackFormLayout": ("N11-4", "N11-3"),
         "updateDynamicFieldValues": ("N11-4",),
         "retryJob": ("N11-8",),
         "replayDeadLetter": ("N11-8",),
@@ -94,7 +94,8 @@ IMPLEMENTED_OPTION: Final[Mapping[str, str]] = MappingProxyType(
         "N11-8": "(a) replay owner / IT, discard owner, retry of housekeeping jobs only",
     }
 )
-# N11-3 (b): the restored revision goes to IN_REVIEW and a second person decides it. One reviewed line.
+# N11-3 (b), rules and form layouts: the restored revision goes to IN_REVIEW and a second
+# person decides it. One reviewed line.
 ROLLBACK_NEEDS_REVIEW: Final[bool] = False
 
 

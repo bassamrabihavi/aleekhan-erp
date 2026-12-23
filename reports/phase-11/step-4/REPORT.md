@@ -150,7 +150,7 @@ calls a real provider. Contract `0.7.0-unmerged`, policy version 11.3-5.
 | REV-1165 | Answers and notes are judged twice: with the known ids as a break, and with a space in their place. `_` is no edge of an id. In a note a name glued to an id is taken off it and replaced like every name; an amount or phone number glued to it refuses the note |
 | REV-1166 | A list after a code word is read as numbers only if every item is one, so the question of the review is refused and stored, not 500 |
 | Refused tool revocation | Audited like the switch (`platform.ai_tool_permission.revoke`, `DENIED`), also for an unknown id. Shared code in `ai/owner_only.py` |
-| DEC-136 (employer, 2026-12-23 11:30 UTC, option (a)) | Open: publish and retire a field; approve, reject, publish and roll back a layout; change form values. Values of a serial still wait for DEC-134 |
+| DEC-136 (employer, 2026-12-23 11:30 UTC, option (a)) | Open: publish a field; approve, reject and publish a layout; change form values (retirement and rollback: DEC-135, see below). Values of a serial still wait for DEC-134 |
 | Its four rules | Five forms only; the approver of a layout and the publisher of a field never worked on it, without an exception for the owner; a duty counts only for records made after its start. New: a duty that was dropped and came back starts again. No S3 field: our design limit, not his words |
 | Effective layout | Each field also has `label_fa`, `datatype`, `allowed_values`, `reference_scope`; `required` and `order` were there. New schema `EffectiveLayoutField` |
 
@@ -173,7 +173,11 @@ After these runs only a comment in `engine/rules.py` was wrapped. Skipped: full 
 sources, migrations up/down (none changed). `makemigrations --check` has no database to compare with.
 
 Open:
-- The filter is stricter now: figures that no tool returned, separated only by an id, can be refused in an answer.
-- One person can roll back a layout (its content was approved before) or retire a field. The answer does not speak about either.
+- The filter is stricter now: figures on both sides of an id with only spaces between them are refused in an answer, **also when a
+  tool returned them** («<id> 480 <id> 1200»). With a word, a unit or a sign between them the answer passes. Corrected after
+  REV-1176; the filter keeps this rule, because judging such figures apart would weaken the check of split numbers (REV-1165).
+- Rollback of a layout and retirement of a field are closed again and wait for DEC-135 (REV-1175, fixed with 11.5 part B). The
+  answer to DEC-136 does not speak about either. A layout can then go to a second person by one line (`ROLLBACK_NEEDS_REVIEW`);
+  a second person for a retirement needs a new step.
 - Module fields have no options in the effective layout; their lists stay with the module. The preview still has no labels.
 - The open points of section 9 stay, except the audit of a refused revocation.

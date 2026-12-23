@@ -191,7 +191,8 @@ def retire_field(
     reason: str,
     request_id: uuid.UUID | None = None,
 ) -> DynamicFieldDefinition:
-    """PUBLISHED -> RETIRED: old values stay. Refused while a layout in use demands the field."""
+    """PUBLISHED -> RETIRED: old values stay. Waits for DEC-135 (one person or two; two need a new
+    step). Refused while a layout in use demands the field."""
     authorize(caller, FIELD_PUBLISH)
     gates.require_operation("retireDynamicField")
     why = reason_of(reason)

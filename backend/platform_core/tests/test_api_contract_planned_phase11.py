@@ -54,7 +54,7 @@ _FIELD = ("publishDynamicField", "retireDynamicField", "updateDynamicFieldValues
 _QUESTION = ("createAiConversation", "askAiQuestion", "confirmAiQuestion", "enableAiGateway")
 REQUIRED_BLOCKS: dict[str, set[str]] = {
     "requestJobForceCancel": {"DEC-024"},
-    "rollbackRule": {"DEC-135"},
+    **{k: {"DEC-135"} for k in ("rollbackRule", "rollbackFormLayout", "retireDynamicField")},
     "createAiActionProposal": {"DEC-138"},
     **{k: {"DEC-139"} for k in ("replayDeadLetter", "discardDeadLetter", "retryJob")},
     **{k: {"DEC-140"} for k in (*_QUESTION, "setAiBudget")},

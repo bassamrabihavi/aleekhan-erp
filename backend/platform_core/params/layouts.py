@@ -70,7 +70,6 @@ KIND: Final = lifecycle.Kind(
     content=("fields",),
     scope=(),
     past_start=R11.LAYOUT_EFFECTIVE_IN_PAST,
-    publisher_is_checked=False,  # the second person is the approver (DEC-136); DEC-111 is about rules
 )
 Entry = dict[str, Any]
 
@@ -473,7 +472,9 @@ def rollback_layout(
     reason: str,
     request_id: uuid.UUID | None = None,
 ) -> FormLayoutRevision:
-    """``expected_version`` = version of the **layout**. Refused when the old layout names a field that has
+    """Waits for DEC-135 (one person or two).
+
+    ``expected_version`` = version of the **layout**. Refused when the old layout names a field that has
     been retired since."""
     authorize(caller, PUBLISH)
     gates.require_operation("rollbackFormLayout")
@@ -484,7 +485,9 @@ def rollback_layout(
         target = lifecycle.load(KIND, layout_id, target_revision_id)
         lifecycle.check_restorable(target)
         _require_valid(form(lay.entity_scope), target.fields)
-        rev: FormLayoutRevision = lifecycle.restore(KIND, uow, caller, lay, target, why, needs_review=False)
+        rev: FormLayoutRevision = lifecycle.restore(
+            KIND, uow, caller, lay, target, why, needs_review=gates.ROLLBACK_NEEDS_REVIEW
+        )
     return rev
 
 

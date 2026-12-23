@@ -83,23 +83,23 @@ Running migrations:
   Applying platform_core.1101_phase11_schema... OK
   Applying platform_core.1102_phase11_db_guards... OK
   Applying platform_core.1103_phase11_seed_rollback_guard... OK
-== playwright: real backend (build commit 343d862eab93) specs: e2e/phase11.spec.ts e2e/phase11b.spec.ts
+== playwright: real backend (build commit 0885fc9ac35e) specs: e2e/phase11.spec.ts e2e/phase11b.spec.ts
 
 Running 11 tests using 1 worker
 
-  ✓   1 [chromium] › e2e/phase11.spec.ts:63:1 › RULE-01 (page 47): draft, golden case and submission by the author; approval by a second person with MFA; publication waits (18.4s)
-  ✓   2 [chromium] › e2e/phase11.spec.ts:120:1 › RULE-02 (page 47): module rules read-only, rollback waits for DEC-135, failed case, simulation without figures (8.9s)
-  ✓   3 [chromium] › e2e/phase11.spec.ts:146:1 › page 47: screenshots and axe (list, dossier, editor) (7.3s)
-  ✓   4 [chromium] › e2e/phase11.spec.ts:161:1 › OPS-01 (page 36): parts, queues and events; no force stop; retry and replay wait for DEC-139 (17.4s)
-  ✓   5 [chromium] › e2e/phase11.spec.ts:190:1 › [simulated failure] loading, error and stale states of both pages (35.7s)
-  ✓   6 [chromium] › e2e/phase11.spec.ts:217:1 › keyboard: tabs, a rule and its dialog with the keyboard only (Enter / Tab / Escape) (2.9s)
-  ✓   7 [chromium] › e2e/phase11.spec.ts:237:1 › denied roles: a reader has disabled actions with the reason; without the permission nothing is read (6.8s)
-  ✓   8 [chromium] › e2e/phase11b.spec.ts:61:1 › LAYOUT-01 (page 42): field and layout by one person, published by another; author blocked; rollback and retire (1.0m)
-  ✓   9 [chromium] › e2e/phase11b.spec.ts:150:1 › page 42: a wrong draft is not sent; states; the reader changes nothing; axe and screenshots (11.4s)
-  ✓  10 [chromium] › e2e/phase11b.spec.ts:187:1 › AI-01 (page 45): as delivered OFF, waiting for DEC-140, no sample conversation; owner and IT (16.7s)
-  ✓  11 [chromium] › e2e/phase11b.spec.ts:227:1 › AI-02 (page 45) [test server, scripted provider]: ask, confirm, sources, note, tool taken away, cost stop (52.5s)
+  ✓   1 [chromium] › e2e/phase11.spec.ts:63:1 › RULE-01 (page 47): draft, golden case and submission by the author; approval by a second person with MFA; publication waits (18.3s)
+  ✓   2 [chromium] › e2e/phase11.spec.ts:120:1 › RULE-02 (page 47): module rules read-only, rollback waits for DEC-135, failed case, simulation without figures (9.2s)
+  ✓   3 [chromium] › e2e/phase11.spec.ts:146:1 › page 47: screenshots and axe (list, dossier, editor) (6.8s)
+  ✓   4 [chromium] › e2e/phase11.spec.ts:161:1 › OPS-01 (page 36): parts, queues and events; no force stop; retry and replay wait for DEC-139 (16.5s)
+  ✓   5 [chromium] › e2e/phase11.spec.ts:190:1 › [simulated failure] loading, error and stale states of both pages (35.2s)
+  ✓   6 [chromium] › e2e/phase11.spec.ts:217:1 › keyboard: tabs, a rule and its dialog with the keyboard only (Enter / Tab / Escape) (2.7s)
+  ✓   7 [chromium] › e2e/phase11.spec.ts:237:1 › denied roles: a reader has disabled actions with the reason; without the permission nothing is read (6.4s)
+  ✓   8 [chromium] › e2e/phase11b.spec.ts:66:1 › LAYOUT-01 (page 42): field and layout by one person, published by another; author blocked; rollback and retirement wait for DEC-135 (59.2s)
+  ✓   9 [chromium] › e2e/phase11b.spec.ts:161:1 › page 42: a wrong draft is not sent; states; the reader changes nothing; axe and screenshots (10.0s)
+  ✓  10 [chromium] › e2e/phase11b.spec.ts:198:1 › AI-01 (page 45): as delivered OFF, waiting for DEC-140, no sample conversation; owner and IT (14.1s)
+  ✓  11 [chromium] › e2e/phase11b.spec.ts:238:1 › AI-02 (page 45) [test server, scripted provider]: ask, confirm, sources, note, tool taken away, cost stop (49.9s)
 
-  11 passed (4.4m)
+  11 passed (4.2m)
 == playwright: backend stopped (E2E_MODE=backend-down)
 
 Running 1 test using 1 worker

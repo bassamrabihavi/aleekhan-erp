@@ -1416,10 +1416,13 @@ paths:
       summary: PUBLISHED to RETIRED (values are kept)
       x-aleekhan-permission: platform.config.field.publish
       x-aleekhan-mfa-step-up: true
+      x-aleekhan-blocked-by:
+      - DEC-135
       x-aleekhan-decided-by:
       - DEC-136
       description: 'Requires permission `platform.config.field.publish` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. Its rule gate DEC-136 is open.'
+        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED
+        (decision_id DEC-135) until it is decided whether one person is enough.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2121,10 +2124,13 @@ paths:
       summary: Republish an earlier published layout as a new revision
       x-aleekhan-permission: platform.config.layout.publish
       x-aleekhan-mfa-step-up: true
+      x-aleekhan-blocked-by:
+      - DEC-135
       x-aleekhan-decided-by:
       - DEC-136
       description: 'Requires permission `platform.config.layout.publish` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. Its rule gate DEC-136 is open.'
+        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED
+        (decision_id DEC-135) until it is decided whether one person is enough.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6722,6 +6728,10 @@ x-aleekhan-conventions:
   - /admin/jobs/{job_id}
   blocked_by_decisions:
     rollbackRule:
+    - DEC-135
+    rollbackFormLayout:
+    - DEC-135
+    retireDynamicField:
     - DEC-135
     replayDeadLetter:
     - DEC-139

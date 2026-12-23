@@ -174,6 +174,16 @@ def test_rev1165_a_name_glued_to_an_id(form: str, name: str) -> None:
                 assert kept is None or (name not in kept and MARKER in kept), (text, kept)
 
 
+@pytest.mark.parametrize("name", [FA, LATIN])
+@pytest.mark.parametrize("form", GLUED_NAMES)
+def test_rev1176_a_name_glued_to_an_id_that_the_model_invented(form: str, name: str) -> None:
+    names = book(FA, LATIN)
+    for n in range(300):
+        pk = str(uuid.UUID(int=random.Random(n + 1000).getrandbits(128), version=4))  # noqa: S311 - test data
+        text = form.replace("{n}", name).replace("{}", pk)
+        assert outbound.answer_problem(text, [], names, sources=1), text
+
+
 def test_rev1165_a_name_split_by_an_id_and_no_oracle() -> None:
     names, pk = book(FA), IDS[0]
     text = f"سفارش آلفا{pk}پوش"

@@ -1028,7 +1028,8 @@ def answer_problem(
     rest = "\n".join(canonical(line) for line in text.splitlines())
     named = PLACEHOLDER_RE.sub(" ", rest)
     if _LINK.search(rest) or any(
-        mentions_name(t, names) for t in (named, replace_system_ids(named, system_ids))
+        mentions_name(t, names)
+        for t in (named, replace_system_ids(named, system_ids), _ANY_ID.sub(" ", named))
     ):
         return True
     returned = {canonical(v) for v in sent_values}

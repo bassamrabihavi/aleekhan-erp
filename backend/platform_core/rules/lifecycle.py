@@ -62,7 +62,6 @@ class Kind:
     content: tuple[str, ...]  # columns a rollback repeats
     scope: tuple[str, ...]  # columns that, with the owner, allow one published revision
     past_start: R11
-    publisher_is_checked: bool  # DEC-111 covers rules only
 
     @property
     def rows(self) -> models.QuerySet[Any]:
@@ -167,14 +166,14 @@ def decide(kind: Kind, uow: UnitOfWork, caller: Caller, rev: Any, *, approve: bo
     write(kind, uow, rev, verb, past, values=values, reason=reason)
 
 
-def check_publisher(kind: Kind, caller: Caller, author_ids: Sequence[str]) -> None:
-    if kind.publisher_is_checked and str(caller.user_id) in author_ids:
-        refuse(R11.PUBLISHER_IS_AUTHOR, detail="an author of the rule never publishes it (DEC-111)")
+def check_publisher(caller: Caller, author_ids: Sequence[str]) -> None:
+    if str(caller.user_id) in author_ids:
+        refuse(R11.PUBLISHER_IS_AUTHOR, detail="an author never publishes it (rules: DEC-111, layouts: DEC-136)")
 
 
 def check_publishable(kind: Kind, caller: Caller, rev: Any) -> None:
     edge(rev.status, S.PUBLISHED)
-    check_publisher(kind, caller, rev.author_ids)
+    check_publisher(caller, rev.author_ids)
     # a rollback that waited for a second person starts at its publication (1102)
     if rev.restored_from_id is None and rev.effective_from < db_now():
         refuse(kind.past_start, field="effective_from", detail="the start time has passed; draft it again")
@@ -226,7 +225,7 @@ def restore(
     """After :func:`check_restorable`. A new revision with the content of ``target``: published at once by one
     person, or sent to a second person (``needs_review``; the open rest of N11-3)."""
     if not needs_review:
-        check_publisher(kind, caller, target.author_ids)
+        check_publisher(caller, target.author_ids)
         _supersede(kind, uow, caller, target, reason)
     who = caller.user_id
     state: dict[str, Any] = (

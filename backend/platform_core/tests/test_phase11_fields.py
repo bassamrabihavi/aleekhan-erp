@@ -192,6 +192,42 @@ def test_without_dec_136_fields_and_layouts_are_closed(p: w.People, monkeypatch:
     assert values_of(p.author, c) == {}
 
 
+def test_rev1175_rollback_and_retirement_wait_for_dec_135(
+    p: w.People, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Real registry (DEC-136 open, DEC-135 not): nobody changes the live form alone."""
+    d = f.dynamic_field(author=p.author.user)
+    lay = layout_of(p.author)
+    one = published(p, lay)
+    published(p, lay)
+    lay.refresh_from_db()
+    monkeypatch.undo()
+    w.grant(w.AUTHOR, "platform.config.layout.publish", "platform.config.field.publish")
+    for who in (p.author, p.checker):
+        for call in (
+            partial(step, fields.retire_field, who, d),
+            partial(
+                layouts.rollback_layout,
+                who.caller,
+                lay.pk,
+                target_revision_id=one.pk,
+                expected_version=lay.row_version,
+                reason="xxx",
+            ),
+        ):
+            err = refused(call, "RULE_NOT_APPROVED", R11.GOVERNANCE_NOT_OPEN)
+            assert err.decision_id == "DEC-135"
+    d.refresh_from_db()
+    one.refresh_from_db()
+    assert (d.status, one.status) == ("PUBLISHED", "SUPERSEDED")
+
+
+def test_dec_135_with_two_persons_is_one_line(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gates, "ROLLBACK_NEEDS_REVIEW", True)
+    lay = layout_of(p.author)
+    assert in_force(p, lay).status == "IN_REVIEW"
+
+
 # ------------------------------------------------------------------------------------------------ layout
 def test_layout_problems_are_all_named(p: w.People) -> None:
     lay = layout_of(p.author)
@@ -280,6 +316,8 @@ def test_the_approver_of_a_layout_is_a_second_person(p: w.People) -> None:
     refused(partial(act, layouts.approve_revision, p.owner, lay, rev), "SELF_APPROVAL_FORBIDDEN")
     refused(partial(act, layouts.approve_revision, p.author, lay, rev), "ACCESS_DENIED")
     rev = act(layouts.approve_revision, p.checker, lay, rev)
+    mine = partial(act, layouts.publish_revision, p.owner, lay, rev)
+    refused(mine, "SELF_APPROVAL_FORBIDDEN", R11.PUBLISHER_IS_AUTHOR)
     refused(
         lambda: layouts.publish_revision(
             p.checker.caller, lay.pk, rev.pk, expected_version=1, reason="synthetic"

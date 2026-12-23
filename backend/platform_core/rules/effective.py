@@ -55,7 +55,6 @@ RULES: Final = Kind(
     ),
     scope=("scope_level", *SCOPE_ID_COLUMNS),
     past_start=R11.RULE_EFFECTIVE_IN_PAST,
-    publisher_is_checked=True,
 )
 
 

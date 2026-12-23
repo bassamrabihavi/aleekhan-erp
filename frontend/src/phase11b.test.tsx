@@ -103,6 +103,29 @@ describe("page 42: form layouts and fields", () => {
     expect(screen.getByTestId("field-publish-disabled")).toBeDisabled();
   });
 
+  it("rollback and retirement stay visible and wait for DEC-135, not as an error (REV-1175)", async () => {
+    const waiting = () => prob("RULE_NOT_APPROVED", 409, "DEC-135");
+    stub(CONFIG, config(layoutRev({ status: "SUPERSEDED" }), {
+      "GET /admin/dynamic-fields": () => page([{ ...FIELD, status: "PUBLISHED" }]),
+      [`POST /admin/form-layouts/${LAY}/rollback`]: waiting,
+      "POST /admin/dynamic-fields/syn_one/retire": waiting,
+    }));
+    open("#/parameters");
+    expect(await screen.findByTestId("layout-rollback-note")).toHaveTextContent("DEC-135");
+    for (const button of ["layout-rollback", "field-retire"]) {
+      if (button === "field-retire") {
+        await userEvent.click(screen.getByTestId("field-open-syn_one"));
+        expect(await screen.findByTestId("field-retire-note")).toHaveTextContent("DEC-135");
+      }
+      await userEvent.click(screen.getByTestId(button));
+      await userEvent.type(screen.getByTestId("reason-input"), "دلیل ساختگی");
+      await userEvent.click(screen.getByTestId("reason-submit"));
+      expect(await screen.findByTestId("rule-blocked")).toHaveTextContent("DEC-135");
+      expect(screen.queryByTestId("action-error")).not.toBeInTheDocument();
+      await userEvent.keyboard("{Escape}");
+    }
+  });
+
   it("problems of the server are named; trial values go to the preview only when asked", async () => {
     const path = `/admin/form-layouts/${LAY}/revisions/${LREV}/preview`;
     const calls = stub(CONFIG, config(layoutRev(), { [`POST ${path}`]: () => ok({ revision_id: LREV, fields: [{ ...entry("syn_one", 1), required_now: false }], problems: [{ field_key: "syn_two", code: "FIELD_NOT_EDITABLE" }] }) }));

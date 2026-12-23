@@ -52,7 +52,7 @@ Which scope wins over another is DEC-144 (N11-12, open) and is not in the databa
 | `1102_phase11_db_guards` | 33 `phase11_*` functions, their triggers, the generic triggers of 0005 / 0031 / 0047, names of keys and indexes | triggers and functions dropped, names restored |
 | `1103_phase11_seed_rollback_guard` | the gateway row, `OFF` | **refused** (`PHASE11_ROLLBACK_REFUSED`) while a PHASE_11 table has a row (runner heartbeats do not count, 11.3), the gateway was changed, a dynamic field is more than a PHASE_01 draft, a draft has an editor between its creator and its last editor (PHASE_01 would forget him), or a job run is a retry. **One health sample is enough to refuse**, and samples cannot be deleted (§5) |
 
-Rollback: `python manage.py migrate platform_core 0057_phase06_count_entry_mark`.
+Rollback: `python manage.py migrate platform_core 0060_dec015_matrix_v61`.
 
 ## 3. Guards
 | Requirement | How the database enforces it |

@@ -39,7 +39,7 @@ owner, `replayDeadLetter` owner or IT, layouts and values also the right of the 
 
 | Decision | Operations |
 |---|---|
-| DEC-135 | `rollbackRule` |
+| DEC-135 | `rollbackRule`, `rollbackFormLayout`, `retireDynamicField` (is one person enough?) |
 | DEC-138 | `createAiActionProposal` |
 | DEC-139 | `replayDeadLetter`, `discardDeadLetter`, `retryJob` |
 | DEC-140 | `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`, `enableAiGateway`, `setAiBudget` |
@@ -47,7 +47,8 @@ owner, `replayDeadLetter` owner or IT, layouts and values also the right of the 
 | DEC-134 | `updateDynamicFieldValues` for a serial |
 | DEC-024 | `requestJobForceCancel`: always |
 
-DEC-136 is open since 2026-12-23: fields, layouts and values wait only for the permissions (DEC-134).
+DEC-136 is open since 2026-12-23: fields, layouts and values wait only for the permissions (DEC-134),
+except rollback and retirement (DEC-135).
 
 A test compares these markers with `rules/gates.py` and with the decision log.
 

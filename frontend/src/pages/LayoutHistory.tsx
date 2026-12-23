@@ -1,6 +1,6 @@
 // Page 42, history of one form layout (11.5): revisions, difference to the one in force and the decisions. A second person
 // approves or rejects and publishes; whoever wrote on the revision never decides, the owner included (DEC-136). A roll
-// back repeats an older released revision as a new one.
+// back repeats an older released revision as a new one; it waits for DEC-135 (is one person enough?).
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -15,7 +15,7 @@ import { toneLabel } from "../lib/labels";
 import { FORM_SCOPE, REVISION11 } from "../lib/labels11";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11 } from "./phase11Shared";
+import { Action11, WaitingNote } from "./phase11Shared";
 
 type Move = "approve" | "reject" | "publish" | "rollback";
 const MOVES: Record<Move, { title: string; text: string; button: string }> = {
@@ -106,6 +106,7 @@ function Decide({ layout, rev, rows, choices }: { layout: FormLayout; rev: Layou
         <Action11 label="بازگشت به این نسخه" perm={PERM11.layoutPublish} blocked={rev.status === "SUPERSEDED" ? null : "فقط به نسخه منتشرشده پیشین می‌توان بازگشت."} onClick={start("rollback")} testId="layout-rollback" />
       </div>
       {own && waiting ? <p className="gatenote" data-testid="layout-author-note">{own}</p> : null}
+      {rev.status === "SUPERSEDED" ? <WaitingNote decision="DEC-135" testId="layout-rollback-note">تا آن زمان سرور بازگشت چیدمان را انجام نمی‌دهد.</WaitingNote> : null}
       <Difference path={path} rev={rev} rows={rows} choices={choices} />
       {move ? (
         <ReasonDialog

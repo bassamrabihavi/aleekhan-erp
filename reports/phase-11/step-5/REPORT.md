@@ -1,17 +1,20 @@
-# PHASE_11 step 11.5 — UI, part A: pages 36 and 47 (preparatory)
+# PHASE_11 step 11.5 — UI: part A (pages 36, 47) and part B (pages 42, 45) (preparatory)
 
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_11 (NOT formally started; preparatory work)
-STEP: 11.5 UI, part A (page 36 system health and jobs, page 47 rules and master data)
-COMMIT SHA: dc909ca (base 85bff40; WIP ea65dde)
+STEP: 11.5 UI, pages 36, 42, 45 and 47
+COMMIT SHA: part A dc909ca (base 85bff40; WIP ea65dde); part B and rework PENDING_COMMIT_SHA (WIP 0885fc9)
 BRANCH/PR: claude/project-thread-wcrwyw
-STATUS: part A is written and tested. Part B (42, 45) is not started. No step status, PASS or Gate is claimed.
+STATUS: both parts are written and tested. No step status, PASS or Gate is claimed.
 TIME OF REPORT (UTC): 2026-12-23
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 ```
 
-## 1. Summary
+**Read sections 10 to 15 first.** Sections 1 to 9 describe part A as delivered in dc909ca. Its logs, screenshots and fidelity
+files were overwritten by the later run, so the counts and scores that hold today are in sections 13 and 14.
+
+## 1. Summary (part A)
 
 - Page 47 is new (`#/rules`). Page 36 (`#/ops`) keeps its PHASE_01 part and has the layout of the mockup.
 - Fidelity is at least 95 % for both pages at all four sizes. Lowest: 97.2 % (page 36, 1180) and 96.3 % (page 47, 390).
@@ -111,4 +114,113 @@ Three backend tests. No migration, no permission key, no grant. `openapi-draft.y
 
 ## 9. Rollback
 
-Revert the commit. There is no migration and no data.
+Revert the commits. There is no migration and no data.
+
+## 10. Part B: what the pages do
+
+**Page 42 (`#/parameters`)**, the existing page extended. The PHASE_01 parameter list is unchanged and stands below.
+- Five forms only (DEC-136): customer, product, style, order, serial.
+- Layout: create, draft from the current or the module fields, move by keyboard or mouse, place, access, mandatory or mandatory
+  by condition, add and remove, save, preview with trial values, submit, approve, reject, publish, difference, history.
+- Fields: define, label and options, publish. An author sees why he may not approve or publish; the owner is no exception.
+- **Rollback of a layout and retirement of a field stay visible and wait for DEC-135** (section 11, REV-1175).
+- The preview shows what the person himself may see, and names what stops the submission.
+
+**Page 45 (`#/assistant`)**
+- As delivered: «دستیار هوشمند خاموش است», waiting for the employer's decision on the provider (DEC-140). No question field, no
+  sample conversation, answer or figure of the mockup. Everybody who is signed in can read this; without a permission no
+  request is sent.
+- Which data may leave (DEC-110), which never, and the 90 days (DEC-137) are always shown.
+- Switched on (tested only with the scripted provider of the test environment): a question, the exact outbound text, confirmation
+  or cancellation by the person, the answer with sources and trace, archive, notes.
+- Switch, cost ceiling and taking a tool away: the owner alone. IT sees state and reason, with disabled buttons, also when it holds
+  the permission. No amount is suggested in the ceiling form.
+- After a cost stop everybody reads that the system stopped itself and that only the owner can turn it on again.
+- Administration: use of 30 days, tools per role (a second person decides), who asked when, without any text.
+
+## 11. Review items
+
+| Issue | What changed |
+|---|---|
+| REV-1171 (P1) | The self-test reads the result of each part: all read, «N از M بخش خوانده نشد», or «اندازه‌گیری انجام نشد». The message is visible, and old cards get a stale mark. Test: full, partial, failed |
+| REV-1172 | A list with a height limit says under it how many rows are in view («۵ از ۱۷ …»), counted in the browser. Parts of the system are sorted by state, unhealthy first. The CSS comment tells the truth. Larger least heights at 768 for the rules and the parts. Section 13 gives the scores without the limits |
+| REV-1173 | The API names every author (`author_ids`); creator, editor and submitter see disabled buttons. Test: an editor who is not the creator |
+| REV-1174 | `MEASURED_PHASES` contains 11; heading test; measured again |
+| REV-1175 (P1) | `rollbackFormLayout` and `retireDynamicField` wait for DEC-135 in the same gate as `rollbackRule`: 409, contract marker, runtime document, UI text. Tests with the real registry: author and second person are both refused. If the answer is «two persons», `ROLLBACK_NEEDS_REVIEW` sends layouts to a second person as well; **a retirement would need a new step** |
+| REV-1176 | (b) fixed: a name glued to an id the model invented is found (4,200 texts tested). (a) not fixed: figures on both sides of an id with only spaces between stay refused, because reading them apart would weaken REV-1165. The sentence in `step-4/REPORT.md` is corrected |
+| REV-1177 | The rollback command of the ERD stops at `0060_dec015_matrix_v61` |
+
+## 12. Contract and backend additions of part B (`phase-11.yaml` 0.8.0-unmerged)
+
+| Addition | Why |
+|---|---|
+| `listFormLayoutFields`: `GET /admin/form-layouts/{layout_id}/fields`, `platform.config.layout.read` | names, types and options of the fields a layout may use; `previewFormLayout` stays as it was |
+| `author_ids` on rule revisions, layout revisions and field options | the UI can tell every author, not only the creator |
+| `listMyAiTools` also answers `state`, `stopped_by`, `blockers` | a user without administration rights learns why the assistant is off (small read-only function in `ai/gateway.py`) |
+| DEC-135 markers on two operations | REV-1175 |
+
+No migration, no permission key, no grant. `openapi-draft.yaml` and `CONTRACT_VERSION` are unchanged.
+
+## 13. Fidelity (one enforced run of all 34 pages; `fidelity/BASELINE.md`, `logs/fidelity.txt`)
+
+| Page | 1440 | 1180 | 768 | 390 | Lowest |
+|---|---|---|---|---|---|
+| 36 | 97.3 % | 97.1 % | 98.7 % | 98.5 % | 97.1 % |
+| 42 | 96.7 % | 97.2 % | 98.2 % | 96.2 % | 96.2 % |
+| 45 | 98.0 % | 98.6 % | 98.8 % | 98.6 % | 98.0 % |
+| 47 | 98.2 % | 96.1 % | 96.4 % | 96.5 % | 96.1 % |
+| lowest of the other 30 | 95.5 % (page 20) | 95.0 % (page 24) | 95.0 % (page 16) | 95.1 % (page 18) | 95.0 % (page 24) |
+
+All 34 pages reach 95 % at every size. No older page is below it.
+
+**The numbers of pages 36, 42 and 47 depend on height limits of long lists.** Without the limits:
+
+| Page | 1440 | 1180 | 768 | 390 | Measured by |
+|---|---|---|---|---|---|
+| 36 | 88.5 % | 87.8 % | 89.3 % | 91.1 % | the reviewer; my repetition gives the same |
+| 47 | 95.7 % | 96.1 % | 94.1 % | 93.8 % | the reviewer; my repetition gives the same |
+| 42 | 96.7 % | 97.4 % | 98.2 % | 93.7 % | this step |
+| 45 | 98.0 % | 98.6 % | 98.8 % | 98.6 % | this step; the page has no limit |
+
+- Page 45 is scored as delivered (OFF). Excluded from the mockups: demo fields, values, the sample conversation.
+- Weights, thresholds and tolerances are unchanged; no spec of an older page was touched.
+- The run was made on a tree that is not committed yet (`BASELINE.md` names the files); a Gate needs a clean one.
+
+## 14. Tests of the final state
+
+| Group | Result | Log |
+|---|---|---|
+| Unit tests: pages 36, 42, 45, 47, PHASE_01 and PHASE_06 pages, fidelity scorer | 103 passed | `vitest.txt` |
+| E2E of the four pages, real stack | 11 passed, and 1 with the backend stopped | `e2e-phase11.txt` |
+| E2E of PHASE_01 | 10 passed, and 1 with the backend stopped | `e2e-phase01.txt` |
+| PHASE_11 HTTP contract, flows, hardening, planned contract | 109 passed | `pytest-api-phase11.txt` |
+| fields, rules, review, schema, races | 235 passed | `pytest-engine.txt` |
+| assistant engine, filter, reviews, system ids | 1005 passed | `pytest-assistant.txt` |
+| contracts and route parity | 5190 passed | `pytest-contracts.txt` |
+| Type check, eslint, build, ruff, mypy, Django check, missing migrations, OpenAPI validation, fit CSS, secret scan (no history) | clean | the logs of the same name |
+
+- After the last backend runs only two docstrings changed.
+- E2E covers: field and layout with two people, author blocked, keyboard move, preview, rollback and retirement waiting; a wrong draft;
+  the assistant off, owner and IT; on with the scripted provider: ceiling, tool for a role, confirmation, sources, note, cancel,
+  cost stop, tool taken away; axe; four sizes.
+- **ON is tested on a second, test-only server** (`e2e/phase11_fake_server.py`). It opens DEC-138 and DEC-140 in its own process,
+  runs only on the throw-away database and makes no connection outside. The ordinary server of the suite stays closed.
+- The screenshots folder was overwritten on purpose (`E2E_SCREENSHOT_OVERWRITE=1`).
+- Skipped: full CI (DEC-083), migrations up/down (none changed), tests with private sources.
+
+## 15. Gaps, risks and questions of part B
+
+- **As delivered the new parts of page 42 are closed for everybody** until DEC-134 names who gets the permissions.
+- DEC-136 says nobody publishes his own layout. The page blocks it. Added by the orchestrator after this
+  round: the server refuses an author as **publisher** of a layout too, as it did as approver and as publisher of a field.
+- The places of a form («مشخصات سفارش» …) are names of the UI only; the server accepts any key. No module form draws its
+  fields from a layout yet, so a published layout changes no form today.
+- A new conversation gets a date as its title. Unknown words in questions, titles and notes are replaced by «[نامشخص]» on the
+  server; the page says so.
+- «نوع تحلیل» only tells what the assistant can read. It adds nothing to the question.
+- An automatic stop sends no message to the owner; he sees it on the page.
+- People and roles appear as short id or code. The list of layout revisions shows the newest 20.
+- Rejection of a layout and of a tool, REFERENCE fields, conditions («اجباری به شرط») and a ceiling per day have no browser test.
+- Out of scope / proposed: use the layouts in the module forms; `run_ai_requests` as a service.
+
+Questions: DEC-135 (one person or two, for rules, layouts and fields), DEC-134 (permissions), DEC-138 (notes), DEC-140 (provider).

@@ -1,4 +1,4 @@
-$ FIDELITY_PAGES=36,47 FIDELITY_ENFORCE=1 npm run fidelity   (WebServer request lines removed)
+$ FIDELITY_ENFORCE=1 FIDELITY_OUT=$PWD/reports/phase-11/step-5/fidelity npm --prefix frontend run fidelity
 
 > aleekhan-frontend@0.0.0 fidelity
 > bash scripts/fidelity.sh
@@ -79,17 +79,23 @@ Running migrations:
   Applying platform_core.0057_phase06_count_entry_mark... OK
   Applying platform_core.0058_phase06_integration... OK
   Applying platform_core.0059_phase06_profile_revision_decision_guard... OK
+  Applying platform_core.0060_dec015_matrix_v61... OK
   Applying platform_core.1101_phase11_schema... OK
   Applying platform_core.1102_phase11_db_guards... OK
   Applying platform_core.1103_phase11_seed_rollback_guard... OK
-== playwright: fidelity harness (build commit ea65dde86935)
+== playwright: fidelity harness (build commit 0885fc9ac35e)
 
 Running 2 tests using 1 worker
 
-  ✓  1 [chromium] › e2e/fidelity/fidelity.spec.ts:540:1 › @fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against the mockup sha256 (283ms)
-  ✓  2 [chromium] › e2e/fidelity/fidelity.spec.ts:557:1 › @fidelity built pages: score per page per width, baseline + side-by-side screenshots (1.2m)
+  ✓  1 [chromium] › e2e/fidelity/fidelity.spec.ts:541:1 › @fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against the mockup sha256 (262ms)
+fidelity capture: full width 942 (viewport 768, rtl, dx 174) mockup handoff/08_UI_AND_UX/DESIGN_CATALOG_52/04_product_style/product_style_360.html
+fidelity capture: full width 915 (viewport 768, rtl, dx 147) mockup handoff/08_UI_AND_UX/DESIGN_CATALOG_52/07_08_die_extract_registry/index.html?page=registry
+fidelity capture: full width 845 (viewport 390, rtl, dx 455) mockup handoff/08_UI_AND_UX/DESIGN_CATALOG_52/07_08_die_extract_registry/index.html?page=registry
+fidelity capture: full width 1212 (viewport 390, rtl, dx 822) mockup handoff/08_UI_AND_UX/DESIGN_CATALOG_52/05_06_prd_listgh/production_sheet.html
+  ✓  2 [chromium] › e2e/fidelity/fidelity.spec.ts:558:1 › @fidelity built pages: score per page per width, baseline + side-by-side screenshots (13.6m)
 
-  2 passed (1.3m)
+  Slow test file: [chromium] › e2e/fidelity/fidelity.spec.ts (13.6m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  2 passed (13.7m)
 == results: fidelity rc=0
 == drop throw-away database test_p11ui
-exit (see rc line)

@@ -17,7 +17,7 @@ import { FIELD_STATUS, FIELD_TYPE, FORM_SCOPE, SECURITY_CLASS } from "../lib/lab
 import { useDynamicFields } from "../lib/queries11";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11 } from "./phase11Shared";
+import { Action11, WaitingNote } from "./phase11Shared";
 import { ReasonField, Submit } from "./RuleEditor";
 
 const KEY = /^[a-z][a-z0-9_]{2,63}$/;
@@ -164,6 +164,7 @@ function FieldDialog({ field, onClose }: { field: DynamicField; onClose: () => v
         <Action11 label="بازنشسته کردن" perm={PERM11.fieldPublish} blocked={field.status === "PUBLISHED" ? null : "فقط فیلد منتشرشده بازنشسته می‌شود."} tone="danger" onClick={() => { action.reset(); setMove("retire"); }} testId="field-retire" />
       </div>
       {own && field.status === "DRAFT" ? <p className="gatenote" data-testid="field-author-note">شما در نوشتن این فیلد نقش داشته‌اید؛ نفر دوم باید آن را منتشر کند (DEC-136).</p> : null}
+      {field.status === "PUBLISHED" ? <WaitingNote decision="DEC-135" testId="field-retire-note">تا آن زمان سرور فیلد را بازنشسته نمی‌کند.</WaitingNote> : null}
       <div className="form__actions"><button type="button" className="btn btn--secondary" onClick={onClose}>بستن</button></div>
     </Dialog>
   );
