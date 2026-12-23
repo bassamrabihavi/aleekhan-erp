@@ -7,7 +7,7 @@ time and the 2-hour deadline (DEC-068), translates, and asks **one question at a
 Asked: `<YYYY-MM-DD HH:MM UTC>`. Default after: `<asked + 2 h>`.
 Never by default: any further data for the cloud (N11-10), provider, account and cost ceiling (N11-9), a rule value, the period for keeping AI text, Gate acceptance.
 
-Order: N11-9, N11-1, N11-3, N11-2, DEC-024, N11-4, N11-8, N11-6, N11-7; later N11-10.
+Order: N11-9, N11-1, N11-3, DEC-024, N11-4, N11-8, N11-6, N11-7; later N11-10.
 
 ## DEC-023 (P0) — answered, do not ask again
 The employer chose (b), an external cloud service, on 2026-12-22 16:46 UTC. It covers the kind of service only.
@@ -51,14 +51,19 @@ The approver is answered (DEC-111, see N11-1); (c) is out. To ask only: one pers
 
 Blocked while open: publishing and undoing rules.
 
-## N11-2 (P1) — which rules belong on page 47?
+## N11-2 (P1) — answered, do not ask again
+Option (a) («نمایش همه، تغییر جدیدها»), on 2026-12-23 04:34 UTC. The number follows. The question was: which rules belong on
+page 47?
 - (a) All rules are shown; product code, die code, waste and time rules are still changed in their own pages; new rules are
   made here. **Recommended.**
 - (b) Move every rule here and approve them again.
 - (c) Show only.
 
-Separate question: which rule should be first, and what is its value?
-Blocked while open: registering new rules.
+Two separate questions are left:
+1. If a rule for the whole factory and a rule for one style both fit, does the more specific one win? **Recommended: yes.**
+2. Which rule should be first, and what is its value?
+
+Blocked until the number is in the log: registering new rules.
 
 ## DEC-024 (P1) — may a running job be force-stopped?
 - (a) No. Only safe stop; migration, backup and restore are never stopped. **Recommended.**

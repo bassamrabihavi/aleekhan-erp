@@ -11,6 +11,8 @@ approved (N11-10). Still open: retention (N11-6), provider, account and cost cei
 are decided. The exact card text is in the decision inputs.
 At 17:29 UTC he answered who approves and publishes a **rule**: a second person or the owner, never its author (approver part of
 N11-1 and N11-3; not layouts). The decision log now has both answers: DEC-110 = N11-5, DEC-111 = N11-3.
+On 2026-12-23 04:34 UTC he answered **N11-2 with option (a)**: page 47 shows all rules, existing rules stay in their modules,
+new ones are changed on page 47. The number follows in the log. Which scope wins is still to be confirmed.
 Reworked after the independent review (`reports/phase-11/step-1/REVIEW.md`, REV-1101 … REV-1107).
 
 Pages: 36, 42 (both shared with PHASE_01), 45, 47 (`handoff/08_UI_AND_UX/UI_PAGE_PHASE_MAP.csv` l.37, 43, 46, 48). All
@@ -83,7 +85,7 @@ production tools and module rules not):
 ## 4. Conflicts
 | ID | Conflict | Treatment |
 |---|---|---|
-| P11-C-01 | Page 47 shows all rules in one engine; five kinds of rule already live in their modules (`product_identity/models.py` l.434, `engineering/models.py` l.730, `engineering/bom_models.py` l.167, `engineering/time_models.py` l.85, `planning/snapshot.py` l.124) | OPEN → N11-2. Proposed: module rules are shown read-only with a link; nothing is migrated |
+| P11-C-01 | Page 47 shows all rules in one engine; five kinds of rule already live in their modules (`product_identity/models.py` l.434, `engineering/models.py` l.730, `engineering/bom_models.py` l.167, `engineering/time_models.py` l.85, `planning/snapshot.py` l.124) | ANSWERED by N11-2 (a), 2026-12-23: module rules are shown read-only with a link; nothing is migrated |
 | P11-C-02 | "Publish" on page 47 vs `engine/rules.py` l.7–8: a decision is unlocked only by a reviewed commit | PROPOSED: publishing changes a rule's content; it never unlocks a decision. Publish is refused while the decision is not in the registry |
 | P11-C-03 | "Rollback" vs immutable history | PROPOSED: rollback publishes the earlier content as a **new** revision. Needs N11-3 |
 | P11-C-04 | Page 36 offers force cancel; security baseline §4 forbids it until a recovery path exists | OPEN → DEC-024 (continues C-25 / C-31). Refusal-only operation meanwhile |

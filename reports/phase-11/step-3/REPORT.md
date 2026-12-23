@@ -144,9 +144,9 @@ Run again after the rework:
 | assistant: engine, filter, static | 245 passed | `pytest-rework-ai.txt` |
 | rules, fields, expression, races, planned contract | 191 passed | `pytest-rework-phase11-a.txt` |
 | schema, monitoring; existing jobs, registry and PHASE_06 rule tests | 358 passed | `pytest-rework-phase11-b.txt` |
-| existing migrations and those of PHASE_11, three databases | @MIG@ | `pytest-rework-migrations-a.txt`, `-b`, `-c` |
-| migration round trip | @RT@ | `db_roundtrip-rework.txt` |
-| rights of the database roles | @ROLES@ | `roles_check-rework.txt` |
+| existing migrations and those of PHASE_11, three databases | 14 + 9 + 11 passed | `pytest-rework-migrations-a.txt`, `-b`, `-c` |
+| migration round trip | ROUNDTRIP OK, exit 0 | `db_roundtrip-rework.txt` |
+| rights of the database roles | 309 passed, 0 failed | `roles_check-rework.txt` |
 | ruff, format, mypy (561 files), makemigrations, secret scan | clean | one `-rework` log each |
 | new tests with the old code | 141 of 173 fail, as expected | `rework-regression-before-fix.txt` |
 
@@ -177,14 +177,17 @@ the console output of the dead letters had a new field; the code was corrected a
 - **Timers.** No systemd timer exists for `run_rule_simulations`, `run_ai_requests` and `run_housekeeping --queued`.
 - **Provider health** is `UNKNOWN`: a test call would cost money.
 - `docs/integration/EVENT_CATALOGUE.md` needs the new types at integration.
+- **N11-2 is answered** (option (a), 2026-12-23 04:34 UTC). Its number is not in the log, so creating a rule stays closed.
+  The same gate also covers "which scope wins", which the text of the choice does not mention. Confirm this first.
 
 ## 8. Questions
 
-1. How long are health samples kept? It needs a number in the decision list.
-2. N11-9: provider, account, ceiling, tariff, and Jalali or Gregorian month?
-3. N11-6: how many days are questions and answers kept?
-4. N11-1: who uses the assistant, who turns it on, who approves tools?
-5. Are the technical limits in `ai/policy.py` acceptable (30 questions an hour, 3 open, 6 calls, 60 s a call)?
+1. When two scopes of one rule fit, does the more specific one win (part of N11-2)?
+2. How long are health samples kept? It needs a number in the decision list.
+3. N11-9: provider, account, ceiling, tariff, and Jalali or Gregorian month?
+4. N11-6: how many days are questions and answers kept?
+5. N11-1: who uses the assistant, who turns it on, who approves tools?
+6. Are the technical limits in `ai/policy.py` acceptable (30 questions an hour, 3 open, 6 calls, 60 s a call)?
 
 ## 9. Rollback
 

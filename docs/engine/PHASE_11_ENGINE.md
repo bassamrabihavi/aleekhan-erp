@@ -46,11 +46,11 @@ decides on the committed result of the winner.
 
 | Operation | Needs |
 |---|---|
-| create a rule | N11-2 |
+| create a rule | N11-2: answered (a) on 2026-12-23, number not in the log yet |
 | approve, reject, publish a rule | DEC-111 |
 | publish a rule, use its result | also the decision the rule names (`decision_id`) |
 | roll a rule back | DEC-111 and N11-3 |
-| two scopes of one rule fit one record | N11-2 |
+| two scopes of one rule fit one record | N11-2; which scope wins is still to be confirmed |
 | publish or retire a field; approve, reject, publish, roll back a layout; write values | N11-4 |
 | write values of a serial | N11-4 and N11-1 |
 | repeat a job; replay or discard a dead letter | N11-8 |

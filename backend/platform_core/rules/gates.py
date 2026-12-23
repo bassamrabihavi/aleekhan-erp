@@ -30,7 +30,9 @@ from .refusals import R11, ProposalNotDecided, refuse
 PROPOSAL_DECISION: Final[Mapping[str, str | None]] = MappingProxyType(
     {
         "N11-1": None,  # who may do what (the approver of rules is DEC-111)
-        "N11-2": None,  # what the registry covers and how scopes rank
+        # answered (a) by the employer 2026-12-23 04:34 UTC; the number follows. How scopes rank was not in
+        # the text of the choice: confirm it before the number opens CONDITIONAL_GATES["scope_precedence"] too
+        "N11-2": None,
         "N11-3": None,  # the open rest: is one person enough for a rollback
         "N11-4": None,  # dynamic fields and form layouts
         "N11-6": None,  # how long questions and answers are kept, and who reads them

@@ -58,7 +58,7 @@ author of the rule, also when the author is the owner. The database refuses it b
 Still open: the rest of the table (who drafts, AI users, gateway, operations) and who approves layouts. No right is granted
 by a migration of 11.2; the grants follow with a later matrix. Logged as DEC-111.
 
-## N11-2 (P1) — what the rule engine covers
+## N11-2 (P1) — what the rule engine covers: ANSWERED (a)
 **Question.** Does page 47 replace the module rules, how do scopes rank, and which rule is first?
 - (a) **Catalogue of all rules, but rules that already have a home stay there (read-only on page 47); new rules without a
   home use the registry. The more specific scope wins (style, product, line, unit, factory). Recommended.**
@@ -66,8 +66,15 @@ by a migration of 11.2; the grants follow with a later matrix. Logged as DEC-111
   re-approved.
 - (c) Catalogue only, no registry. Consequence: the Gate item "publish and rollback" is met only by module rules.
 
-**Needed from the employer:** the first real rule and its value. None is proposed here.
-**Default?** (a) for structure yes; a rule value never. **Blocks:** `createRule`.
+**Answer.** Option (a), chosen by the employer on the decision card, 2026-12-23 04:34 UTC. Question: «صفحه قوانین، کدام
+قانون‌ها را مدیریت کند؟». Chosen: «نمایش همه، تغییر جدیدها». Page 47 shows all rules; existing rules are changed only in their
+modules; new rules are made and changed on page 47. The decision number is not in the log yet, so `createRule` stays closed
+under the name N11-2.
+
+**To confirm before the gate opens: which scope wins** (style, product, line, unit, factory). It is part of option (a) above,
+but not of the text of the choice. The same gate name closes this case too (`rules/gates.py`, `scope_precedence`).
+
+**Still needed from the employer:** the first real rule and its value. None is proposed here, and it is never a default.
 
 ## N11-3 (P0) — approval, publication and rollback of a rule
 - (a) **Second person approves; publication needs passing golden cases and an approved decision; start time is never in the
