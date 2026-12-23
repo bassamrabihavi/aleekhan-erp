@@ -126,6 +126,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-23T19:58:01+00:00` decision id=DEC-120 status=APPROVED by=Bassam (employer) note=PHASE_07 card 11:29:48 UTC 2026-12-23 option (c): person's figures seen by the person, line supervisor, production manager and management; no ranking, no export, no pay link; retention open
 - `2026-12-23T18:39:48+00:00` decision id=DEC-096 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins
 - `2026-12-23T18:39:48+00:00` decision id=DEC-136 status=APPROVED by=Bassam (employer) note=PHASE_11 card 11:30 UTC 2026-12-23 (a): base forms first (customer, product, style, order, serial), second-person approval, mandatory field only for new records
 - `2026-12-23T15:19:25+00:00` decision id=DEC-097 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 11:46 UTC 2026-12-23 option (a): warehouse reserves specific rolls/lots per serial (system suggests nearest expiry then oldest); missing = shortage; order of two serials as warehouse confirms; release needs a reason
@@ -140,4 +141,3 @@ flowchart LR
 - `2026-12-23T08:33:41+00:00` step phase=PHASE_06 step=06.7 state=IN_REVIEW commit=8e328ce
 - `2026-12-23T08:33:09+00:00` decision id=DEC-118 status=APPROVED by=Bassam (employer) note=PHASE_07 card 06:31:49 UTC (a)
 - `2026-12-23T08:33:09+00:00` decision id=DEC-145 status=APPROVED by=Bassam (employer) note=PHASE_08 card 06:31 UTC 2026-12-23 (a)
-- `2026-12-23T08:33:09+00:00` decision_added id=DEC-146 status=OPEN

@@ -3233,13 +3233,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-9 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_07 card 11:29:48 UTC 2026-12-23 option (c): person's figures seen by the person, line supervisor, production manager and management; no ranking, no export, no pay link; retention open",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T19:58:01+00:00"
     },
     {
       "id": "DEC-121",
@@ -7537,7 +7537,15 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins"
+    },
+    {
+      "at": "2026-12-23T19:58:01+00:00",
+      "kind": "decision",
+      "id": "DEC-120",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card 11:29:48 UTC 2026-12-23 option (c): person's figures seen by the person, line supervisor, production manager and management; no ranking, no export, no pay link; retention open"
     }
   ],
-  "updated_at": "2026-12-23T18:39:48+00:00"
+  "updated_at": "2026-12-23T19:58:01+00:00"
 }
