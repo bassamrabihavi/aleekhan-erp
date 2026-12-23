@@ -27,7 +27,9 @@ pricing uses rates, not salaries. Blocks: use of every `hr.payroll*` operation. 
   salaries. **Recommended.**
 - (b) One average labour rate for the factory. Simpler, less accurate.
 - (c) Labour rates computed from real salaries. Can reveal pay in small groups.
-Blocks: a complete estimate. Follow-up: overhead drivers; whether set-up and waiting time are charged;
+**Overhead, answered by employer card 2026-12-23 07:37 UTC: per labour minute.** Finance enters one overhead rate per minute
+of labour, a second person approves it. Rejected: a percentage of the material cost; per machine minute; not charged for now.
+Blocks: a complete estimate. Follow-up: whether set-up and waiting time are charged;
 how tooling, packaging and the fixed cost of an order are charged (until then an estimate says it is incomplete).
 
 ## P10-D1 (P0) — roles
@@ -93,6 +95,10 @@ minutes times a productivity factor.
 - (a) The full cost to the employer: base pay, benefits, employer insurance and year-end provisions. **Recommended.**
 - (b) Base pay and benefits only. (c) Base pay only.
 Blocks: nothing more; the question of successive runs (P10-D8, REV-1081) is answered too.
+
+### Period of a pay value
+No document says whether the pay value HR enters is for a month or a year. Asked by card 2026-12-23 08:00 UTC: one Jalali month,
+with yearly items as one twelfth (recommended), or one Jalali year. DEC-068 default from 10:00 UTC.
 
 ## P10-D10 (P1) — fresh prices after an offer has ended
 Not asked yet. **Our own choice until the employer answers: (a), built in 10.3.**
