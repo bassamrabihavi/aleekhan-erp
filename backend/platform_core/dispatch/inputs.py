@@ -1,0 +1,88 @@
+"""Shape checks of the arguments of the dispatch commands. A wrong shape is 400 with the field, never a
+500."""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from collections.abc import Mapping
+from typing import Any, Final
+
+from .refusals import R9, refuse
+
+MAX_LINES: Final = 200  # contract: maxItems of ``lines``
+MAX_NUMBER: Final = 1_000_000  # contract: maximum of line_no and qty
+
+
+def storable(value: str) -> bool:
+    """PostgreSQL takes neither NUL nor a lone surrogate."""
+    return "\x00" not in value and not any("\ud800" <= c <= "\udfff" for c in value)
+
+
+def text(value: Any, *, field: str, max_len: int, min_len: int = 1) -> str:
+    if value is None:
+        refuse(R9.REQUIRED, field=field)
+    if not isinstance(value, str) or not storable(value):
+        refuse(R9.INVALID, field=field)
+    out = value.strip()
+    if len(out) < min_len:
+        refuse(R9.REQUIRED, field=field, detail=f"at least {min_len} characters")
+    if len(out) > max_len:
+        refuse(R9.INVALID, field=field, detail=f"at most {max_len} characters")
+    return out
+
+
+def reason(value: Any) -> str:
+    return text(value, field="reason", max_len=500, min_len=3)
+
+
+def uid(value: Any, *, field: str) -> uuid.UUID:
+    if value is None:
+        refuse(R9.REQUIRED, field=field)
+    try:
+        return value if isinstance(value, uuid.UUID) else uuid.UUID(str(value))
+    except ValueError:
+        refuse(R9.INVALID, field=field)
+
+
+def number(value: Any, *, field: str) -> int:
+    """A whole number 1 .. MAX_NUMBER; ``True``, a float and a text are refused."""
+    if value is None:
+        refuse(R9.REQUIRED, field=field)
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_NUMBER:
+        refuse(R9.INVALID, field=field, detail="a whole number within the limits")
+    return value
+
+
+def date(value: Any, *, field: str) -> dt.date:
+    if isinstance(value, dt.date) and not isinstance(value, dt.datetime):
+        return value
+    if isinstance(value, str) and len(value) == 10:
+        try:
+            return dt.date.fromisoformat(value)
+        except ValueError:
+            pass
+    refuse(R9.INVALID, field=field, detail="a date YYYY-MM-DD")
+
+
+def choice(value: Any, allowed: list[str], *, field: str) -> str:
+    if value is None:
+        refuse(R9.REQUIRED, field=field)
+    if not isinstance(value, str) or value not in allowed:
+        refuse(R9.INVALID, field=field)
+    return str(value)
+
+
+def rows(value: Any, *, keys: tuple[str, ...], field: str = "lines") -> list[Mapping[str, Any]]:
+    """1 .. MAX_LINES objects with exactly these keys."""
+    if value is None or value == []:
+        refuse(R9.REQUIRED, field=field)
+    if not isinstance(value, list) or len(value) > MAX_LINES:
+        refuse(R9.INVALID, field=field)
+    for i, row in enumerate(value):
+        if not isinstance(row, Mapping) or set(row) - set(keys):
+            refuse(R9.INVALID, field=f"{field}[{i}]")
+        for key in keys:
+            if row.get(key) is None:
+                refuse(R9.REQUIRED, field=f"{field}[{i}].{key}")
+    return value

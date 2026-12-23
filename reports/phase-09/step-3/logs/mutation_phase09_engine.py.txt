@@ -1,0 +1,97 @@
+"""Used for 08_mutation.log. Usage: python mutation_phase09_engine.py.txt <copy of the repository> <shard> <shards>
+
+Works on a COPY: changes one place of the dispatch engine, the pure and service tests must fail, then restores
+the file. The rows marked "races" run the race tests. Needs PG* and ALEEKHAN_TEST_DB_NAME=test_... (existing
+database, --reuse-db)."""
+
+import os
+import pathlib
+import subprocess
+import sys
+
+ROOT, SHARD, SHARDS = pathlib.Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+D = ROOT / "backend/platform_core/dispatch"
+T = "platform_core/tests/test_phase09_engine_"
+C, DOC, SH, RD, LOC = "commands.py", "services/documents.py", "services/shipments.py", "services/reads.py", "services/locations.py"
+LOCK = "select_for_update(no_key=True)."
+M = [  # name, file, old, new, tests
+    ("no permission check", C, "    authorize(caller, PERMISSION[operation])\n", "", ""),
+    ("version not compared", C, "        check_version(obj, expected)\n", "", ""),
+    ("missing version accepted", C, 'raise PreconditionRequired("the row version (If-Match) is required")', "expected = 1", ""),
+    ("UPDATE without the person", C, ".update(**values, updated_by_id=self.by)", ".update(**values)", ""),
+    ("answer not stored", C, "        complete(started.claim, StoredResponse(200, outcome.as_body()))\n    assert", "    assert", ""),
+    ("reason not in the payload hash", C, '"request_id")\n\n# rule', '"request_id", "reason")\n\n# rule', ""),
+    ("version not in the payload hash", C, '"request_id")\n\n# rule', '"request_id", "expected_version")\n\n# rule', ""),
+    ("answer of an identical repeat not stored", C, "    if outcome.unchanged and not outcome.replayed:", "    if False:", ""),
+    ("rows locked in any order", C, '.filter(pk__in=wanted).order_by("pk")', ".filter(pk__in=wanted)", ""),
+    ("lock rank not checked", C, "        if rank < self._rank:", "        if False:", ""),
+    ("no row locks in the engine", C, LOCK, "", ""),
+    ("no row locks in the engine (races)", C, LOCK, "", "races"),
+    ("states of part B open", C, "    open_here = machine is not SHIPMENT_MACHINE or {src, dst} <= PART_A_STATES", "    open_here = True", ""),
+    ("database rules not mapped", C, '        reason = DB_RULES.get(rule_name(exc) or "")', "        reason = None", ""),
+    ("missing row not noticed", C, "        if len(found) != len(wanted):", "        if False:", ""),
+    ("audit without state", C, 'after={"state": _state_of(obj)}', "after=None", ""),
+    ("conflict taken as the same", DOC, "is DocumentOutcome.SAME", "is not None", ""),
+    ("cancelled number stays taken", DOC, "_LIVE, fiscal_year=key", "fiscal_year=key", ""),
+    ("faster writer not judged", DOC, "        except AleekhanError:", "        except ZeroDivisionError:", "races"),
+    ("document serial of another customer", DOC, "            if owner[serial] != customer:", "            if False:", ""),
+    ("similar numbers of every customer", DOC, "elif o.customer_id == d.customer_id and", "elif", ""),
+    ("similar numbers not compared", DOC, " and keys[d.pk].resembles(key):", ":", ""),
+    ("no warning for a cancelled number", DOC, "                if key == keys[d.pk]:", "                if False:", ""),
+    ("document in use cancelled", DOC, "CANCELLED and in_use.exists():", "CANCELLED and False:", ""),
+    ("cancelled shipments block a document", DOC, "(ShipmentState.DRAFT, ShipmentState.CANCELLED)", "(ShipmentState.DRAFT,)", ""),
+    ("line number twice", DOC, "    if len({no for no, _s, _q in out}) != len(out):", "    if False:", ""),
+    ("plan: other customer", SH, "        if owners[ln.pk] != sh.customer_id:", "        if False:", ""),
+    ("plan: order line not live", SH, "        _live(ln)\n", "", ""),
+    ("plan: more than ordered", SH, "        if elsewhere[serial] + qty > ln.quantity:", "        if False:", ""),
+    ("plan: lines not summed", SH, "        wanted[serial] += qty", "        wanted[serial] = qty", ""),
+    ("plan: old order lines not locked", SH, '*old.values_list("order_line_id", flat=True)', "", ""),
+    ("plan: header not written", SH, "        cmd.update(sh, planned_date=when or sh.planned_date)\n", "", ""),
+    ("update: not only a DRAFT", SH, "        if sh.state != ShipmentState.DRAFT:", "        if False:", ""),
+    ("match: state not checked first", SH, "        edge(SHIPMENT_MACHINE, sh.state, ShipmentState.DOCUMENT_MATCHED)\n", "", ""),
+    ("match: line of another shipment", SH, "        if set(pairs) - named:", "        if False:", ""),
+    ("match: line without a document", SH, "        if named - set(pairs):", "        if False:", ""),
+    ("match: line named twice", SH, "    if len(out) != len(rows):", "    if False:", ""),
+    ("match: unusable document", SH, "        if doc.state not in (SalesDocumentState.ENTERED, SalesDocumentState.MATCHED):", "        if False:", ""),
+    ("match: other serial or customer", SH, "        if dl.serial_id != sl.serial_id or doc.customer_id != sh.customer_id:", "        if False:", ""),
+    ("match: own document", SH, "        if doc.entered_by_id == cmd.by:", "        if False:", ""),
+    ("match: order line not live", SH, "        _live(order_lines[sl.order_line_id])\n", "", ""),
+    ("match: quantities", SH, "    refuse_conflicts(quantity", "    tuple(quantity", ""),
+    ("match: own plan counted twice", SH, "- (everywhere[ln.serial_id] - mine[ln.serial_id])", "- everywhere[ln.serial_id]", ""),
+    ("match: drawn quantity ignored", SH, "dl.qty - dl.drawn_qty", "dl.qty", ""),
+    ("match: no trace on the document", SH, "            if doc.state == SalesDocumentState.ENTERED:", "            if False:", ""),
+    ("match: trace on every document", SH, "            if doc.state == SalesDocumentState.ENTERED:", "            if True:", ""),
+    ("list without scope", RD, "filter(scope_q(caller, action, unit_field=None, owner_fields=()))", "all()", ""),
+    ("read without permission", RD, "    authorize(caller, PERMISSION[operation])\n", "", ""),
+    ("eligible in part A", RD, '"eligible": False', '"eligible": True', ""),
+    ("lowered order not shown", RD, "and plan[sl.serial_id] > sl.order_line.quantity", "and False", ""),
+    ("finished serials listed", RD, "rows.exclude(serial__status__in=DONE_SERIALS)", "rows", ""),
+    ("retired location changes", LOC, "        if before != FgLocationStatus.ACTIVE:", "        if False:", ""),
+]  # fmt: skip
+
+
+def tests(kind: str) -> str:
+    names = ["races.py"] if kind else ["pure.py", "services.py"]
+    cmd = [sys.executable, "-m", "pytest", "--reuse-db", "-q", "-x", *[T + n for n in names]]
+    out = subprocess.run(cmd, cwd=ROOT / "backend", capture_output=True, text=True).stdout
+    lines = [x for x in out.splitlines() if x.startswith(("FAILED", "ERROR"))]
+    return lines[0].split("::")[-1][:90] if lines else "SURVIVED " + (out.splitlines() or ["?"])[-1]
+
+
+survived = 0
+mine = M[SHARD::SHARDS]
+for name, file, old, _new, _kind in M:
+    assert (D / file).read_text(encoding="utf-8").count(old) == 1, name
+for name, file, old, new, kind in mine:
+    path = D / file
+    source = path.read_text(encoding="utf-8")
+    assert source.count(old) == 1, (name, source.count(old))
+    path.write_text(source.replace(old, new), encoding="utf-8")
+    try:
+        verdict = tests(kind)
+    finally:
+        path.write_text(source, encoding="utf-8")
+    survived += verdict.startswith("SURVIVED")
+    print(f"{'SURVIVED' if verdict.startswith('SURVIVED') else 'KILLED  '} {name}: {verdict}", flush=True)
+print(f"shard {SHARD}: mutations {len(mine)}, survived {survived}")
+sys.exit(bool(survived))

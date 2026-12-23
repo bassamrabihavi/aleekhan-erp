@@ -1,4 +1,4 @@
-# PHASE_09 / 09.2 part A — integration notes
+# PHASE_09 / part A — integration notes (09.2 database: §1 – §9; 09.3 engine: §10 – §14)
 
 Work-ahead: PHASE_09 is not formally started. Built 2026-12-23 on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` from
 `PHASE_09_DISCOVERY.md` (§5 build order, §6, §7.1). No shared register was edited. The orchestrator pastes the texts below
@@ -104,6 +104,73 @@ Each is changed by one new migration that re-creates the named function; no data
 ## 9. Open points
 1. Solved: a CANCELLED document frees its number (partial UNIQUE), so the right document can be entered after a wrong one.
 2. The contract has no operation to correct an ENTERED document, and none that sets or ends CONFLICT.
+   (09.3: see §14.1.)
 3. `updateFgLocation` in the contract accepts ACTIVE; the database refuses it for a retired location.
 4. `cancel_reason` (document, shipment), `reopen_reason` and `document_matched_by/at` (shipment) are not in the table of §5 or in the
    contract. They are needed to prove the reason and the second person per shipment.
+
+## 10. The engine of 09.3 part A
+`backend/platform_core/dispatch/`: `commands.py` (how a command runs), `refusals.py`, `inputs.py`, `services/{locations,documents,shipments,reads}.py`.
+Nine commands and seven reads of the contract; `commands.PERMISSION` lists them. **No permission is seeded**, so every call answers 403 in the product.
+- A command: permission → audit chain lock → idempotency claim over all arguments → row locks → `If-Match` → rules → audit row and event →
+  stored answer, all in one transaction. A refusal writes nothing and keeps its key free.
+- `Command.create` and `Command.update` are the only places that write a row, so `updated_by` is always there (REV-0948). A test reads the
+  source for it, another one every UPDATE that runs. The lines of a DRAFT are the only rows removed; the header is written first and names the person.
+- `Command.lock_all` locks rows of one kind in id order; a step backwards in `LOCK_RANK` is a programming error.
+- `DB_RULES` turns the rule names of the 0901 guards into contract reasons. A test fails when a guard gets a new rule name that is neither
+  mapped nor named there as unreachable.
+
+## 11. What part B must change in the engine
+1. `PART_A_STATES`: open PICKED and later. `reopen_shipment_draft` and `cancel_shipment` free the picks first.
+2. `phase09_serial_planned` is the one definition of the planned quantity; the engine calls it. Changing it (§6.2) changes the engine.
+   `_check_match` and `_write_lines` compare with the ordered quantity minus that sum.
+3. `update_location`: refuse the retirement while the location holds stock.
+4. `LOCK_RANK`: batch, QC release, deviation permit and balance come **after** the document line for a departure (INV-09-05) and in the order of
+   INV-09-13 for a receipt. Both fit: batch < QC release < permit < balance, all above 40.
+5. `reads.py`: fill what `not_available` and `not_checked` name today, then remove the two keys. `eligible` is the constant `False`.
+   Use `rules.serial_quantities` and `rules.dispatch_refusals`.
+6. `rules.SHIPMENT_MACHINE` has DEC-019 as gate of pick and departure; `Command.step` does not ask for it, because no gated step is open in part A.
+7. Nothing to do for "document in use": `cancel_sales_document` counts every shipment state but DRAFT and CANCELLED already.
+
+## 12. What 09.4 (API) must know
+- A command returns `Outcome` (id, state, version, warnings, `unchanged`, `replayed`). The body comes from the read view. `enterSalesDocument`: 200 when
+  `unchanged`, else 201. `warnings`: `SIMILAR_NUMBER`, `NUMBER_OF_CANCELLED_DOCUMENT`; both kinds of record are in `similar_document_ids`.
+- Pass `expected_version=None` when `If-Match` is missing: the engine answers 428. The engine stores the HTTP key under a derived id, so the API layer
+  may keep the same key for its own response.
+- Lists: put the cursor on `query_*`, then call `*_views` for the page. The orders are `(-created_at, id)`, locations `(code, id)`. The contract allows 200
+  items, `limit` here at most 100 as in `api/pagination.py`.
+- The views have two keys that the contract does not know: `not_available` (shipment line, commitment) and `not_checked` (eligibility). The contract
+  requires `quantities`, `dispatchable_qty`, `picks`, `received_qty` … as numbers. **Do not fill them with 0.** Either route these three operations
+  only after part B, or add the keys to the fragment and make the fields nullable.
+- `row_version` of a document does not rise when a second shipment draws from it: do not answer 304 from it.
+- The fragment needs five more reasons that the other modules use as well: `REQUIRED`, `INVALID`, `CODE_ALREADY_EXISTS` (400), `STATE_NOT_ALLOWED` (409),
+  `APPROVER_IS_MAKER` (403, who entered the document tries to match it).
+- An unknown customer, serial or document line in a body is 404, as in PHASE_02. A serial of another customer in a plan is `INVALID`; in a document or a
+  match it is `DOCUMENT_SERIAL_MISMATCH`.
+- `updateShipment` with `lines` replaces all lines; they get new ids. The contract cannot clear `planned_date`, so the engine cannot either.
+
+## 13. Texts for the shared registers (09.3)
+- `docs/integration/EVENT_CATALOGUE.md`, new section "PHASE_09, part A": `fg.location.created | updated | retired` (id, kind, status);
+  `dispatch.sales_document.entered | matched | cancelled` and `dispatch.shipment.created | updated | document_matched | reopened | cancelled` (id, customer_id,
+  state). None moves stock. DISCOVERY §7.5 names none of the eleven, because it lists only what part B sends; they follow from
+  "every write has an audit row and an event" (INV-09-08).
+- `docs/engine/ERROR_CODES.md`: the reasons of `dispatch/refusals.py` with the codes of the fragment.
+- `CHANGELOG.md`: "09.3 Engine, part A (work-ahead): nine commands and seven reads for locations, sales documents and shipment plans; 11 event types.
+  No migration, permission or route."
+- Permission matrix at the seed: `fg.location.manage`, `fg.stock.read`, `dispatch.document.enter`, `dispatch.shipment.plan`,
+  `dispatch.shipment.match_document`, `dispatch.shipment.read`, planned roles in the fragment. Whoever enters documents must not be the only one who matches.
+
+## 14. Strict readings and open points of 09.3
+1. **Other content under a known number** is refused (409 `ERP_DOCUMENT_CONFLICT`) and writes nothing, whatever the state of the first record. So **no
+   command writes the state CONFLICT**; it is respected (no match, ends in CANCELLED) for a later import. DISCOVERY says "raises a conflict", R9-4 "conflict
+   record". Consequence: while nobody cancels the first record, it can still be matched, and only the person who got the refusal
+   knows about the difference. The alternative, setting an ENTERED document to CONFLICT, would let one typing error block the right document. A question for 09.4 / PHASE_12.
+2. An identical repeat writes no audit row and no event (contract: "nothing was added"); only its answer is kept for the key.
+3. A plan is allowed while the order is on hold or not released: §7.1 asks for no more than the quantity. The eligibility check shows it.
+4. Whoever may enter documents may cancel any of them, also one entered by somebody else (contract; the database allows it).
+5. A person with both roles can plan and match one shipment. Only the author of the document is excluded.
+6. Audit rows have ids and states only. Which quantities a DRAFT had before a change is therefore not kept anywhere.
+7. `shipment_no` is an interim text `SH-<Jalali year>-<10 hex>`; the format was not asked.
+8. A location code is stored in capital letters, as in PHASE_06.
+9. A number of a sales document that is similar to a **cancelled** one gives no warning, only exactly the same number does.
+10. `run`, `canonical` and the locks do the same as `quality/commands.py` of PHASE_08 (not on this branch). One shared helper after the merge.

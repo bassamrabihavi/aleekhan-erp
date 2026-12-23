@@ -1554,7 +1554,40 @@ _PHASE06: tuple[EventSpec, ...] = (
 )
 
 
-CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06))
+# PHASE_09 / 09.3 part A (work-ahead): finished-goods locations, sales documents, shipment plans. S1: ids and
+# states only - never a document number, a quantity, a name, an address or a price (INV-09-09). None of them
+# moves stock.
+DSP: Final = "platform_core.dispatch"
+_DOCUMENT = {"id": U, "customer_id": U, "state": CODE}
+_PHASE09: tuple[EventSpec, ...] = (
+    *(
+        _spec(f"fg.location.{v}", DSP, "fg.location", f"finished-goods location {v}", _LOC)
+        for v in ("created", "updated", "retired")
+    ),
+    *(
+        _spec(
+            f"dispatch.sales_document.{v}",
+            DSP,
+            "dispatch.sales_document",
+            f"sales document {v}; evidence only, it never posts stock (FG-02)",
+            _DOCUMENT,
+        )
+        for v in ("entered", "matched", "cancelled")
+    ),
+    *(
+        _spec(
+            f"dispatch.shipment.{v}",
+            DSP,
+            "dispatch.shipment",
+            f"shipment plan {v.replace('_', ' ')}; nothing has left the factory",
+            _DOCUMENT,
+        )
+        for v in ("created", "updated", "document_matched", "reopened", "cancelled")
+    ),
+)
+
+
+CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06, *_PHASE09))
 
 
 def _synthetic_allowed(event_type: str) -> bool:
