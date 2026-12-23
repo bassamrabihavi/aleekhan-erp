@@ -1,0 +1,3 @@
+$ mypy .
+Success: no issues found in 587 source files
+exit 0

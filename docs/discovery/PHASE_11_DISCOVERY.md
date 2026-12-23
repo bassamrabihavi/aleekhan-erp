@@ -17,6 +17,9 @@ The other numbers: N11-1 = DEC-134, N11-3 (rest) = DEC-135, N11-4 = DEC-136, N11
 N11-9 = DEC-140, N11-10 = DEC-141, N11-11 (retention of health samples) = DEC-142. All are open, except:
 On 2026-12-23 06:07 UTC he answered **N11-6 (DEC-137)**: questions and answers are kept 90 days, then deleted, and only the user reads
 them. The gate opens after the decision log shows it APPROVED.
+On 2026-12-23 he also answered parts of **N11-1 (DEC-134, stays OPEN)**: 08:14 UTC only the owner turns the assistant on and off, IT may
+not stop it; 10:41 UTC the automatic stop after an abnormal cost report stays, the owner is told, and only the owner turns it on
+again. Only the owner may revoke a tool of the assistant (11:04 UTC).
 Reworked after the independent review (`reports/phase-11/step-1/REVIEW.md`, REV-1101 … REV-1107).
 
 Pages: 36, 42 (both shared with PHASE_01), 45, 47 (`handoff/08_UI_AND_UX/UI_PAGE_PHASE_MAP.csv` l.37, 43, 46, 48). All
@@ -177,7 +180,7 @@ Invariants:
 - **P11-INV-06** Payroll, price, contact, employee, credential and private-source data have no tool and are never sent; a role
   grant cannot add one.
 - **P11-INV-07** An answer cites at least one source returned in the same request, otherwise it is refused.
-- **P11-INV-08** The gateway is installed `OFF`; the stop always works; no question reaches a provider while N11-6 or
+- **P11-INV-08** The gateway is installed `OFF`; the stop by the owner always works; no question reaches a provider while N11-6 or
   N11-9 is open, and no tool outside the approved outbound categories can be approved.
 - **P11-INV-09** Every request, denied call and refusal is stored; no question or answer text goes to log, audit or event.
 - **P11-INV-10** A protected job is never stopped; a refused attempt is audited.
@@ -202,7 +205,8 @@ Invariants:
 - **Rule / layout revision:** `DRAFT → IN_REVIEW → APPROVED → PUBLISHED → SUPERSEDED`; `IN_REVIEW → REJECTED`. Rollback
   creates a new revision that is `PUBLISHED` directly because its content was approved before (N11-3, N11-4).
 - **Dynamic field:** `DRAFT → PUBLISHED → RETIRED`.
-- **Gateway:** `OFF → ON` (N11-9 decided, ceiling set, MFA); `ON → SUSPENDED` (stop); `SUSPENDED → ON` (as enabling).
+- **Gateway:** `OFF → ON` (N11-9 decided, ceiling set, MFA); `ON → SUSPENDED` (stop by the owner, or by the
+  system after an impossible cost report); `SUSPENDED → ON` (as enabling). Only the owner moves it.
 - **AI request:** the local filter runs first: `→ QUEUED` (unchanged text), `→ NEEDS_CONFIRMATION` (text changed or filter
   unsure) or `→ REFUSED`. `NEEDS_CONFIRMATION → QUEUED | CANCELLED`. `QUEUED → RUNNING | REFUSED | FAILED | CANCELLED`.
   `RUNNING → ANSWERED | REFUSED | FAILED | CANCELLED`. Nothing leaves the company before `RUNNING`.
@@ -274,10 +278,11 @@ The matrix version number is the coordinator's. No migration of 11.2 grants anyt
 | `platform.ops.job.force_cancel` | MFA | nobody until DEC-024 |
 | `ai.assistant.use`, `ai.proposal.create` | | AIU |
 | `ai.gateway.read`, `ai.usage.read` | | OA, IT |
-| `ai.gateway.enable`, `ai.budget.set` | MFA | OA |
-| `ai.gateway.disable` | | OA, IT |
+| `ai.gateway.enable`, `ai.budget.set` | MFA | OA only; the engine asks for the owner role too |
+| `ai.gateway.disable` | | **OA only** (employer, 2026-12-23 08:14 UTC: IT may not stop it); the engine asks for the owner role too |
 | `ai.tool_policy.read` | | OA, IT, AUD |
-| `ai.tool_policy.propose`, `.revoke` | | OA, IT |
+| `ai.tool_policy.propose` | | OA, IT |
+| `ai.tool_policy.revoke` | | OA only (employer, 2026-12-23 11:04 UTC) |
 | `ai.tool_policy.approve` | MFA, SoD | OA |
 | `ai.audit.read` | MFA | AUD, OA |
 

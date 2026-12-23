@@ -1,0 +1,5 @@
+$ 20,000 random record ids through the filter
+20000 random ids (seed 1162)
+money filter on the raw text, as before: 366 hits
+question check with the system ids known: 0 hits
+answer check with the system ids known: 0 hits

@@ -63,6 +63,7 @@ from .outbound import (
     has_confidential_topic,
     load_names,
     mentions_name,
+    without_system_ids,
 )
 from .policy import INSTRUCTIONS, LIMITS, TOOLS, USE
 from .provider import (
@@ -254,8 +255,16 @@ def _converse(run: _Run, on_step: Callable[[], None]) -> tuple[str, list[int]]:
 
 
 def _forbidden_question(run: _Run) -> bool:
+    """The text is judged once more, without what the system put in it: placeholders and ids of codes."""
     text = PLACEHOLDER_RE.sub(" ; ", run.question)
-    return has_confidential_topic(text) or mentions_name(text, run.names)
+    if has_confidential_topic(without_system_ids(text, _system_ids(run))):
+        return True
+    return mentions_name(text, run.names)
+
+
+def _system_ids(run: _Run) -> frozenset[uuid.UUID]:
+    """Records that the codes of the question or the tools of this question named."""
+    return frozenset(run.known.ids.values()) | {s.entity_id for _call, s in run.sources.values()}
 
 
 def _still_allowed(run: _Run) -> None:
@@ -406,7 +415,7 @@ def _checked_answer(run: _Run, answer: FinalAnswer) -> tuple[str, list[int]]:
     if (
         not text
         or len(text) > LIMITS.max_answer_chars
-        or answer_problem(text, run.values, run.names, sources=len(run.sources))
+        or answer_problem(text, run.values, run.names, sources=len(run.sources), system_ids=_system_ids(run))
     ):
         raise _End(refusal=Reason.OUTPUT_BLOCKED)
     cited = list(dict.fromkeys(answer.sources))[:50] if isinstance(answer.sources, tuple | list) else []

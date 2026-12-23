@@ -30,13 +30,16 @@ Without internet the assistant does not work; the rest of the system does.
 Blocked while open: turning the assistant on.
 
 ## N11-1 = DEC-134 (P0) — who may do what?
-- (a) A rule editor drafts, the configuration approver approves, the owner turns AI on, the owner or IT can stop it at
-  once, AI users are named by the owner. **Recommended.**
+- (a) A rule editor drafts, the configuration approver approves, only the owner turns AI on and off, AI users are named by the owner. **Recommended.**
 - (b) As (a), and the owner may also approve rules drafted by others.
 - (c) Only existing roles.
 
 Answered for **rules** (DEC-111), 2026-12-22 17:29 UTC («نفر دوم یا مالک»): a second person or the owner approves and publishes, never
-the author. Do not ask this part again. To ask: who drafts, who approves layouts, who uses and controls the assistant.
+the author. Do not ask this part again.
+Answered for the **switch of the assistant**, 2026-12-23: only the owner turns it on and off, IT may not stop it (08:14 UTC); the
+automatic stop after an abnormal cost report stays, the owner is told and only he turns it on again (10:41 UTC).
+Answered on 2026-12-23 too: only people named by the owner use the assistant (06:31 UTC), and only such people draft rules and
+layouts (07:29 UTC). Only the owner revokes a tool of the assistant (11:04 UTC). To ask: who approves layouts, how the owner is told.
 
 Blocked while open: access to all new pages.
 

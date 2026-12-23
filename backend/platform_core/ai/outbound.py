@@ -31,7 +31,7 @@ import secrets
 import unicodedata
 import uuid
 from bisect import bisect_left
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal
@@ -45,7 +45,8 @@ from .models import AiRefusalReason as Refusal
 from .vocabulary import DIGIT_WORDS, GRAMMAR, KNOWN_WORDS, LABELS, PLURALS, SUFFIXES, TIME_WORDS, UNITS
 
 MARKER: Final = "[نامشخص]"
-PLACEHOLDER_RE: Final = re.compile(r"\b(?:CUSTOMER|BRAND)_[A-Z0-9]{8,32}\b")
+# a Persian ending may stand right behind a placeholder
+PLACEHOLDER_RE: Final = re.compile(r"(?<![A-Za-z0-9_])(?:CUSTOMER|BRAND)_[A-Z0-9]{8,32}(?![A-Za-z0-9_])")
 _ALPHABET: Final = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 # ------------------------------------------------------------------------------------------- one spelling
@@ -78,6 +79,7 @@ def fold(text: str) -> str:
 _DATE = re.compile(r"(?<![\w/.-])(\d{1,4})([/.-])(\d{1,2})\2(\d{1,4})(?![\w/-]|\.\d)")
 _CODE = re.compile(r"\b(?:SO|CR|CU)-(?:1[34]|20)\d\d-\d{6,10}\b", re.I)
 _UUID = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", re.I)
+_SYSTEM_ID = re.compile(r"(?<![0-9a-z])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-z])", re.I)
 _CONTACT = re.compile(r"[^\s@]@[^\s@]|(?<!\w)@\w{3}|\bIR\s?\d{2}[\d\s]{10}", re.I)
 _LINK = re.compile(r"\w://|\bwww\.|\bdata:|\bjavascript:|\]\(|<\s{0,9}\w[^>]{0,300}>", re.I)
 _CURRENCY = re.compile("[$\u20ac\u00a3\u00a5\u20b9\u20bd\u20ba]")
@@ -213,6 +215,12 @@ def _without_dates(text: str) -> str:
 
 def _blank(m: re.Match[str]) -> str:
     return BREAK * len(m.group())
+
+
+def without_system_ids(text: str, ids: Container[uuid.UUID]) -> str:
+    """``text`` with :data:`BREAK` for every record id in ``ids``. The system made these ids: letters in them
+    («…f-ee…») are no word and their digits no number. Any other id stays and is judged."""
+    return _SYSTEM_ID.sub(lambda m: BREAK if uuid.UUID(m.group()) in ids else m.group(), text)
 
 
 def _chains(text: str) -> list[_Chain]:
@@ -755,12 +763,20 @@ def _replace_unlisted(pieces: list[_Piece], names: NameBook) -> list[str]:
 
 
 def screen_note(
-    raw: str, *, sees_customers: bool, names: NameBook, known_names: Mapping[str, Party]
+    raw: str,
+    *,
+    sees_customers: bool,
+    names: NameBook,
+    known_names: Mapping[str, Party],
+    system_ids: Container[uuid.UUID] = frozenset(),
 ) -> str | None:
     """A title or a note. It is never sent, but it is stored like a question: ``None`` = refused, names become
-    a placeholder of the same question or the marker."""
+    a placeholder of the same question or the marker. Placeholders (``known_names``) and record ids
+    (``system_ids``) of that question may be copied into the note; the system made their letters."""
     base = canonical(raw)
-    if has_contact_data(base) or has_confidential_topic(base):
+    judged = PLACEHOLDER_RE.sub(lambda m: BREAK if m.group() in known_names else m.group(), base)
+    judged = without_system_ids(judged, system_ids)
+    if has_contact_data(judged) or has_confidential_topic(judged):
         return None
     pieces = _pieces(base)
     if sees_customers:
@@ -967,10 +983,17 @@ def mentions_name(text: str, names: NameBook) -> bool:
     return False
 
 
-def answer_problem(text: str, sent_values: Iterable[str], names: NameBook, *, sources: int = 0) -> bool:
+def answer_problem(
+    text: str,
+    sent_values: Iterable[str],
+    names: NameBook,
+    *,
+    sources: int = 0,
+    system_ids: Container[uuid.UUID] = frozenset(),
+) -> bool:
     """Contact data, an amount, a confidential topic, a link or a known name in an answer. Values that the
     tools returned in this question (codes, quantities, dates) and the numbers of its sources are no contact
-    data; figures are compared by value (:class:`KnownNumbers`)."""
+    data; figures are compared by value (:class:`KnownNumbers`). ``system_ids``: records of this question."""
     rest = "\n".join(canonical(line) for line in text.splitlines())
     if _LINK.search(rest) or mentions_name(PLACEHOLDER_RE.sub(" ", rest), names):
         return True
@@ -982,7 +1005,8 @@ def answer_problem(text: str, sent_values: Iterable[str], names: NameBook, *, so
         code = len(bare) > 3 and (len(bare) > 9 or not _FIGURE.fullmatch(bare)) and bare in returned
         return BREAK + token[len(bare) :] if code else token
 
-    rest = VALUE_TOKEN.sub(known_code, PLACEHOLDER_RE.sub(BREAK, rest))
+    rest = without_system_ids(PLACEHOLDER_RE.sub(BREAK, rest), system_ids)
+    rest = VALUE_TOKEN.sub(known_code, rest)
     rest = re.sub(r"\[([1-9]\d?)\]", lambda m: BREAK if int(m.group(1)) <= sources else m.group(), rest)
     figures = KnownNumbers(returned)
     return has_contact_data(rest, figures) or has_confidential_topic(rest, figures)

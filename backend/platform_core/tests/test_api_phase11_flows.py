@@ -344,6 +344,7 @@ def test_values_of_a_record_of_somebody_else_do_not_exist(p: w.People) -> None:
     refused(patch(c, path, other, **key), VALUES, "patch", 422, "IDEMPOTENCY_KEY_REUSED")
     refused(patch(c, path, other, **if_match(etag_version(r))), VALUES, "patch", 412, "VERSION_CONFLICT")
     assert ok(get(c, path), VALUES, "get")["values"] == [{"field_key": d.field_key, "value": secret}]
+    assert_hash_is_keyed("PATCH", path, data)
     # the audit row keeps the old and the new value, as for every record; the other two do not
     assert secret not in stored_texts(audit=False)
 
@@ -354,6 +355,14 @@ def test_values_of_a_record_of_somebody_else_do_not_exist(p: w.People) -> None:
     writes = [patch(outsider, x, data, **if_match(1)) for x in (path, unknown)]
     problems = [refused(x, VALUES, "patch", 404, "NOT_FOUND") for x in writes]
     assert without_ids(problems[0]) == without_ids(problems[1])
+
+
+def assert_hash_is_keyed(method: str, path: str, data: Any) -> None:
+    """The request was stored for replay, and a guessed text cannot be tested against its hash."""
+    row = IdempotencyRecord.objects.get(
+        method=method, endpoint=f"{oc.BASE_PATH}{path}", response_status__lt=300
+    )
+    assert row.request_hash != request_hash(method, row.endpoint, data)
 
 
 def without_ids(problem: dict[str, Any]) -> dict[str, Any]:
@@ -487,6 +496,7 @@ def test_the_assistant_answers_with_a_source_and_leaves_no_text_behind(
     question, answer, note = f"وضعیت سفارش {no} چیست؟", f"سفارش {no} تأیید است [1]", "یادداشت-محرمانه"
     with running(aw, use("order_lookup", order=no), say(answer, 1)) as provider:
         talk = new_talk(c, title)
+        assert_hash_is_keyed("POST", TALKS, {"title": title})
         asked = ask_http(c, talk, question)
         assert asked["state"] == "NEEDS_CONFIRMATION" and not provider.messages  # always, for every question
         path = f"/ai/requests/{asked['request_id']}"
@@ -502,6 +512,7 @@ def test_the_assistant_answers_with_a_source_and_leaves_no_text_behind(
         made = ok(post(c, f"{path}/action-proposals", {"text": note, "target_page": 5}, **idem()),
                   f"{REQ}/action-proposals", status=201)  # fmt: skip
         assert set(made) == {"proposal_id", "status", "row_version"}
+        assert_hash_is_keyed("POST", f"{path}/action-proposals", {"text": note, "target_page": 5})
         [shown] = ok(get(c, NOTES), NOTES, "get")["items"]
         assert shown["text"] == note and shown["executable"] is False
         gone = ok(post(c, f"{NOTES}/{made['proposal_id']}/dismiss", WHY, **if_match(made["row_version"])),
@@ -556,6 +567,27 @@ def test_conversations_of_another_person_do_not_exist(aw: AiWorld) -> None:
         c1 = ok(get(mine, f"{TALKS}/{talk}"), f"{TALKS}/{{conversation_id}}", "get")
         ok(post(mine, f"{TALKS}/{talk}/archive", **if_match(c1["row_version"])),
            f"{TALKS}/{{conversation_id}}/archive")  # fmt: skip
+
+
+def test_a_note_of_another_person_does_not_exist(aw: AiWorld) -> None:
+    """BOLA: people with the same right neither see nor dismiss it, nor can they tell that it is there."""
+    c, no, tpl = cl(aw.seer), aw.order.order_no, f"{NOTES}/{{proposal_id}}/dismiss"
+    with running(aw, use("order_lookup", order=no), say("آماده [1]", 1)):
+        r = confirm_and_run(c, ask_http(c, new_talk(c), f"وضعیت سفارش {no}"))
+    path = f"/ai/requests/{r['request_id']}/action-proposals"
+    made = ok(post(c, path, {"text": "یادداشت"}, **idem()), f"{REQ}/action-proposals", status=201)
+    mine, invented = (f"{NOTES}/{x}/dismiss" for x in (made["proposal_id"], uuid.uuid4()))
+    for who in (aw.blind, aw.owner):
+        other = cl(who)
+        assert ok(get(other, NOTES), NOTES, "get")["items"] == []
+        there, none = (
+            refused(post(other, x, WHY, **if_match(made["row_version"])), tpl, "post", 404, "NOT_FOUND")
+            for x in (mine, invented)
+        )
+        assert without_ids(there) == without_ids(none)
+    [shown] = ok(get(c, NOTES), NOTES, "get")["items"]
+    assert (shown["status"], shown["row_version"]) == ("OPEN", made["row_version"])
+    ok(post(c, mine, WHY, **if_match(made["row_version"])), tpl)
 
 
 def test_an_answer_is_withheld_when_the_right_ends(aw: AiWorld) -> None:

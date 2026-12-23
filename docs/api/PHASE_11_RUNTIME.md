@@ -32,8 +32,8 @@ DEC-134, so nothing is built for it.
 `decision_id`), record (404), version (412), state (409).
 
 A few operations look up the record before the gate, for example `rollbackRule` (module rule or unknown rule first).
-Some ask for more than the permission: `setAiBudget` and `discardDeadLetter` the owner, `replayDeadLetter` owner or IT, layouts and
-values also the right of the module that owns the record.
+Some ask for more than the permission: `enableAiGateway`, `disableAiGateway`, `setAiBudget` and `discardDeadLetter` the
+owner, `replayDeadLetter` owner or IT, layouts and values also the right of the module that owns the record.
 
 ## 3. Closed gates
 
@@ -59,11 +59,20 @@ A test compares these markers with `rules/gates.py` and with the decision log.
 - **Every question is confirmed.** `askAiQuestion` stores and filters; the state is `NEEDS_CONFIRMATION`. The page shows
   `outbound_question` and `flagged_items`; `confirmAiQuestion` with the ETag of that text queues it. A runner of the server sends.
 - **`answer_withheld`**: the reader lost a right of the data behind the answer. Text and sources are empty.
-- **Force stop.** Never 2xx. Every attempt is audited, also without the permission. A repeated `Idempotency-Key` is a new
-  attempt. A request without a usable session is refused before (401), and one without the required headers too (428).
+- **Force stop.** Never 2xx. Every attempt that reaches the engine is audited, also without the permission, without a fresh
+  MFA, and with a body that is wrong or too large (it counts as an empty reason: 400, not 413). A repeated `Idempotency-Key`
+  is a new attempt. Refused before the engine, without an audit row: no usable session (401), no CSRF token (403), the rate limit
+  (429), and, for a person with the right, missing or broken headers (428, 400, 412 for a weak ETag).
+- **Switch of the assistant.** Only the owner, for on and off. Everybody else gets 403, also with the permission, and also when his MFA
+  is old. The refusal is audited (`platform.ai_gateway.enable` / `.disable`, outcome `DENIED`). The same requests are refused before
+  that, without a row, as above. The stop needs no `If-Match` and no fresh MFA.
+- **After an automatic stop** the status says `SUSPENDED` with `stopped_by = COST_REPORT`. No message is sent to the owner; he
+  sees it on the status page and in the health of `ai_assistant`.
 - **`retryJob`** answers the new run, with another id.
 - **`changeRuleGoldenCases`** (PATCH) overwrites the numbers given and adds new ones. Cases are never deleted.
 - **`previewFormLayout`** stores nothing and takes no `Idempotency-Key`.
+- **A body that JSON in UTF-8 cannot carry** (half of a surrogate pair, `1e999`, thousands of nested lists) is 400, and a key in the
+  path that no record can have (NUL, too long) is 404. Both are refused before the `Idempotency-Key` is used.
 - **A figure is text**: amounts, literals and golden cases as JSON numbers are 400.
 - Messages of a problem never repeat a submitted text. An unknown record and a foreign one give the same 404.
 

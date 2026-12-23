@@ -43,7 +43,8 @@ class AleekhanCursorPagination(CursorPagination):
         raw = request.query_params.get(self.page_size_query_param)
         if raw is None:
             return self.page_size
-        if not raw.isascii() or not raw.isdigit() or not 1 <= int(raw) <= MAX_PAGE_SIZE:
+        # the length first: Python refuses to convert thousands of digits
+        if len(raw) > 9 or not raw.isascii() or not raw.isdigit() or not 1 <= int(raw) <= MAX_PAGE_SIZE:
             raise ValidationFailed(
                 f"page_size must be an integer between 1 and {MAX_PAGE_SIZE}",
                 errors=[FieldError(field="page_size", code="OUT_OF_RANGE")],
@@ -55,9 +56,12 @@ class AleekhanCursorPagination(CursorPagination):
         if raw is not None and len(raw) > MAX_CURSOR_LEN:
             raise _invalid_cursor()
         try:
-            return super().decode_cursor(request)
+            cursor = super().decode_cursor(request)
         except DrfNotFound:
             raise _invalid_cursor() from None
+        if cursor is not None and "\x00" in str(cursor.position):  # PostgreSQL stores no NUL
+            raise _invalid_cursor()
+        return cursor
 
     def encode_cursor(self, cursor: Cursor) -> str:
         """Return only the opaque token (``next_cursor``), not a full URL."""

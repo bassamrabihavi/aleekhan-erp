@@ -56,8 +56,16 @@ FREE = {"previewFormLayout"}
 db = pytest.mark.django_db
 committed = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("api_db", "clear_cache")]
 # the engine asks for more than the permission: the right of the module that owns the form, or the role the
-# employer named (cost ceiling: owner; dead letters: owner / IT)
-NARROWER = {"getEffectiveFormLayout", "setAiBudget", "replayDeadLetter", "discardDeadLetter"}
+# employer named (cost ceiling, switch and tool revocation of the assistant: owner; dead letters: owner / IT)
+NARROWER = {
+    "getEffectiveFormLayout",
+    "setAiBudget",
+    "enableAiGateway",
+    "disableAiGateway",
+    "revokeAiToolPermission",
+    "replayDeadLetter",
+    "discardDeadLetter",
+}
 ALL_GATES = tuple(k for k in gates.PROPOSAL_DECISION if k != "PHASE_06_GATE")
 
 

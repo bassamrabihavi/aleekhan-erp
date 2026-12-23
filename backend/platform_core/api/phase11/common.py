@@ -30,7 +30,7 @@ from rest_framework.response import Response
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.errors import FieldError, ValidationFailed
-from platform_core.engine.idempotency import StoredResponse
+from platform_core.engine.idempotency import StoredResponse, checked_request_hash
 from platform_core.engine.uow import UnitOfWork
 
 from ..idempotent import idempotent_response
@@ -142,6 +142,8 @@ def _decode(raw: str | None) -> tuple[str, str] | None:
         value = json.loads(base64.b64decode(raw + "=" * (-len(raw) % 4), altchars=b"-_", validate=True))
         if not isinstance(value, list) or len(value) != 2 or not all(isinstance(v, str) for v in value):
             raise ValueError
+        if "\x00" in "".join(value).encode().decode():  # half of a surrogate pair fails to encode
+            raise ValueError
     except (ValueError, binascii.Error, RecursionError):
         raise ValidationFailed(
             "cursor is malformed or expired", errors=[FieldError("cursor", "INVALID_CURSOR")]
@@ -151,11 +153,20 @@ def _decode(raw: str | None) -> tuple[str, str] | None:
 
 # ------------------------------------------------------------------------------------------------ input
 def body11(request: Request, schema: str) -> dict[str, Any]:
-    """``body_of``; a document nested deeper than the interpreter can follow is a wrong body, no crash."""
+    """``body_of`` of a document that has a canonical form (:func:`_data_of`)."""
+    _data_of(request)
+    return body_of(request, schema)
+
+
+def _data_of(request: Request) -> Any:
+    """The parsed body. One that is nested deeper than the interpreter can follow, or holds a number or a
+    character that JSON in UTF-8 cannot carry, is a wrong body and no crash."""
     try:
-        return body_of(request, schema)
+        data = request.data
     except RecursionError:
         raise ValidationFailed(errors=[FieldError("body", "TOO_DEEP")]) from None
+    checked_request_hash("", "", data)
+    return data
 
 
 def value_map(rows: Sequence[Mapping[str, Any]]) -> dict[str, str | None]:
@@ -178,7 +189,8 @@ def write11(view: Phase11View, run: Run, *, status: int = 200, private: bool = F
         body = wire(run(caller, rid))
         return StoredResponse(status, body, {"ETag": f'"{body["row_version"]}"'})
 
-    hashed = {"body": {"keyed": _keyed(view.request.data)}} if private else {}
+    data = _data_of(view.request)
+    hashed = {"body": {"keyed": _keyed(data)}} if private else {}
     response = idempotent_response(
         view.request, endpoint=view.request.path, handler=handler, require_event=False, **hashed
     )

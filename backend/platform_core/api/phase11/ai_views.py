@@ -20,8 +20,9 @@ from platform_core.ai import budget, conversations, gateway, proposals, tool_pol
 from platform_core.ai.models import AiActionProposal, AiConversation, AiRequest
 from platform_core.ai.policy import USE
 from platform_core.authz.policy import Caller
-from platform_core.engine.errors import FieldError, ValidationFailed
+from platform_core.engine.errors import AccessDenied, FieldError, MfaRequired, ValidationFailed
 
+from ..permissions import principal_of
 from ..phase01.common import if_match
 from ..phase05.common import query_date, query_ts
 from .common import AskView, AssistantView, Phase11View, body11, page_of, plain, rows_of, versioned, write11
@@ -194,7 +195,24 @@ class GatewayView(Phase11View):
         return versioned(gateway.status(self.caller()))
 
 
-class EnableGatewayView(Phase11View):
+class _SwitchView(Phase11View):
+    """Only the owner, and every refused attempt is audited. This is asked here, before ``run_idempotent``
+    opens the unit of work that would take the audit row back."""
+
+    def check_permissions(self, request: Request) -> None:
+        refused: AccessDenied | MfaRequired | None = None
+        try:
+            super().check_permissions(request)
+        except (AccessDenied, MfaRequired) as exc:
+            refused = exc
+        caller = getattr(principal_of(request), "caller", None)
+        if request.method == "POST" and isinstance(caller, Caller) and self.required_action:
+            gateway.require_switch(caller, self.required_action, request_id=self.rid())
+        if refused is not None:
+            raise refused
+
+
+class EnableGatewayView(_SwitchView):
     required_action = gateway.ENABLE
 
     def post(self, request: Request) -> Response:
@@ -214,8 +232,8 @@ class EnableGatewayView(Phase11View):
         return write11(self, run)
 
 
-class DisableGatewayView(Phase11View):
-    """The stop: one permission and a reason. No ``If-Match``, no MFA, none of the narrow rate limits."""
+class DisableGatewayView(_SwitchView):
+    """The stop: the owner and a reason. No ``If-Match``, no MFA, none of the narrow rate limits."""
 
     required_action = gateway.DISABLE
 

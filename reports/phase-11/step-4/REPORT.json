@@ -1,13 +1,14 @@
 {
   "phase": "PHASE_11",
   "step": "11.4",
-  "commit_sha": "2a64445",
+  "commit_sha": "PENDING_COMMIT_SHA",
   "status": "COMPLETE",
   "scope": [
     "PREPARATORY work: PHASE_11 is not formally started. COMPLETE refers to the preparatory API only; no step status, PASS or Gate is claimed",
     "HTTP views for everything that 11.3 built: 77 operations on 64 paths, none left unrouted",
     "Contract file phase-11.yaml brought in line with the engine; not merged into openapi-draft.yaml",
-    "Gate of DEC-137 opened, N11-12 mapped to DEC-144"
+    "Gate of DEC-137 opened, N11-12 mapped to DEC-144",
+    "FOLLOW-UP after REVIEW.md (base f961d87; first round 2a64445): REV-1161 to REV-1164 and the owner-only switch of the assistant"
   ],
   "changes": [
     "NEW backend/platform_core/api/phase11/ (bodies, common, rule_views, layout_views, ops_views, ai_views, urls)",
@@ -16,7 +17,14 @@
     "CHANGED ai/gateway.py: stopping an assistant that is not on is audited instead of an error 500",
     "CHANGED engine/rules.py (DEC-137), rules/gates.py (DEC-144)",
     "CHANGED docs/api/planned/phase-11.yaml 0.5.0-unmerged; NEW docs/api/PHASE_11_RUNTIME.md; docs/engine/PHASE_11_ENGINE.md, docs/db/PHASE_11_ERD.md",
-    "NEW tests test_api_phase11_contract, test_api_phase11_flows, helper phase11_api; CHANGED planned contract test, route parity test, expected decision lists"
+    "NEW tests test_api_phase11_contract, test_api_phase11_flows, helper phase11_api; CHANGED planned contract test, route parity test, expected decision lists",
+    "FOLLOW-UP api/phase11/ops_views.py: oversized force-stop attempt is audited (REV-1161)",
+    "FOLLOW-UP ai/outbound.py, runner.py, proposals.py, policy.py 11.3-4: system ids and placeholders are no money words (REV-1162)",
+    "FOLLOW-UP shared: engine/idempotency.py, api/idempotent.py, api/pagination.py, api/problems.py; api/phase11/common.py: malformed input is 400 or 404 (REV-1163)",
+    "FOLLOW-UP ai/gateway.py, api/phase11/ai_views.py: enable and disable need the owner role, refusals are audited",
+    "FOLLOW-UP ai/tool_policy.py: comment only",
+    "FOLLOW-UP NEW tests test_api_phase11_hardening, test_phase11_ai_system_ids; CHANGED flows (REV-1164), contract, planned contract, stock test",
+    "FOLLOW-UP docs: discovery, decision inputs, packet draft, engine, runtime, phase-11.yaml"
   ],
   "migrations": [],
   "test_evidence": [
@@ -88,6 +96,76 @@
     {
       "command": "full CI (DEC-083), Playwright (no UI), tests with private sources, migrations up/down (none changed)",
       "outcome": "SKIPPED"
+    },
+    {
+      "command": "FOLLOW-UP: pytest PHASE_11 HTTP contract, flows, hardening (77 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup-pytest-api-phase11.txt"
+    },
+    {
+      "command": "FOLLOW-UP: pytest assistant engine, filter, reviews, system ids (934 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup-pytest-assistant.txt"
+    },
+    {
+      "command": "FOLLOW-UP: pytest contracts, route parity, permissions of routes, settings (5229 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup-pytest-contract-and-permissions.txt"
+    },
+    {
+      "command": "FOLLOW-UP: pytest idempotency, platform API, errors, BOLA, login (169 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup-pytest-shared-api.txt"
+    },
+    {
+      "command": "FOLLOW-UP: pytest rules, fields, monitoring, races, jobs (203 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup-pytest-engine.txt"
+    },
+    {
+      "command": "FOLLOW-UP: pytest PHASE_01 flows, PHASE_06 contract and flows (137 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup-pytest-existing-api.txt"
+    },
+    {
+      "command": "FOLLOW-UP: 12 deliberate faults, all caught",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup-deliberate-faults.txt"
+    },
+    {
+      "command": "FOLLOW-UP: 20,000 random ids through the filter, 0 hits",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup-random-ids.txt"
+    },
+    {
+      "command": "FOLLOW-UP: ruff check and format",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup-ruff.txt"
+    },
+    {
+      "command": "FOLLOW-UP: mypy . (587 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup-mypy.txt"
+    },
+    {
+      "command": "FOLLOW-UP: manage.py check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup-django-check.txt"
+    },
+    {
+      "command": "FOLLOW-UP: makemigrations --check --dry-run (no database to compare with)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup-makemigrations-check.txt"
+    },
+    {
+      "command": "FOLLOW-UP: python tools/secret_scan.py",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup-secret_scan.txt"
+    },
+    {
+      "command": "FOLLOW-UP: openapi_spec_validator on phase-11.yaml",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup-openapi-validate.txt"
     }
   ],
   "security_evidence": [
@@ -96,11 +174,13 @@
     "BOLA: conversation, question, note, form value and rule revision of another owner or parent are 404, equal to an unknown id",
     "SEC-02 over HTTP: never 2xx, every attempt audited, also without the permission",
     "AI-01 and AI-02 over HTTP with the scripted provider",
-    "No question, answer, title or note text in a log, audit row, event or idempotency record; the stored hash is keyed"
+    "No question, answer, title or note text in a log, audit row, event or idempotency record; the stored hash is keyed",
+    "Only the owner turns the assistant on or off; every refusal for a missing permission or role leaves a DENIED audit row",
+    "A force-stop attempt with an oversized body leaves a DENIED audit row"
   ],
   "decisions": [
     "DEC-137 APPROVED: gate open; DEC-144 (N11-12) OPEN: closed",
-    "DEC-134 stays closed; the answer of 06:31 UTC (only people the owner names) settles only the users of the assistant and is not in the log yet",
+    "DEC-134 stays OPEN; answered in part: users of the assistant (06:31 UTC), rule editors (07:29 UTC), owner-only switch (08:14 UTC), automatic stop (10:41 UTC). The last two are not in the log yet",
     "DEC-023 is OPEN in the log, so the contract no longer names it as decided",
     "Still closed: DEC-134, 135, 136, 138, 139, 140, 141, 142, 144, 024"
   ],
@@ -109,7 +189,10 @@
     "No timers for the runners",
     "Rate limits are technical defaults and count per cache",
     "scope_entity_id tells a reader of rules whether an id exists",
-    "The contract must be merged at the formal start"
+    "The contract must be merged at the formal start",
+    "No channel tells the owner about an automatic stop",
+    "A body with 20,000 nested lists is still 500 on older endpoints",
+    "How the owner is told about an automatic stop is unanswered"
   ],
   "evidence_paths": [
     "reports/phase-11/step-4/REPORT.md",

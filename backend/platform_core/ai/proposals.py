@@ -18,8 +18,9 @@ from platform_core.rules.p11common import authorize, check_version, clean, db_gu
 from platform_core.rules.refusals import R11, refuse
 
 from . import placeholders, texts
-from .models import AiActionProposal, AiRequest, AiRequestState, ProposalStatus
+from .models import AiActionProposal, AiRequest, AiRequestState, AiSourceReference, ProposalStatus
 from .outbound import load_names, screen_note
+from .runner import load_lookup
 
 CREATE: Final = "ai.proposal.create"
 RESOURCE: Final = "platform.ai_action_proposal"
@@ -44,6 +45,7 @@ def create(
         sees_customers=placeholders.sees_customers(caller),
         names=load_names(),
         known_names=placeholders.of_request(ai_request_id),
+        system_ids=_record_ids(caller, ai_request_id),
     )
     if not stored:
         refuse(R11.INVALID, field="text", detail="no contact, payroll, price or password data in a note")
@@ -62,6 +64,15 @@ def create(
         p.refresh_from_db()
         record11(uow, RESOURCE, "create", "created", p, {"id": str(p.pk), "status": p.status})
     return p
+
+
+def _record_ids(caller: Caller, ai_request_id: uuid.UUID) -> set[uuid.UUID]:
+    """Records of the person's own question: a note may copy their ids from the question or the answer."""
+    r = AiRequest.objects.filter(pk=ai_request_id, conversation__owner_id=caller.user_id).first()
+    if r is None or r.text_deleted_at is not None:
+        return set()
+    typed = {ref.record_id for ref in load_lookup(r)[0] if ref.record_id is not None}
+    return typed | set(AiSourceReference.objects.filter(request=r).values_list("entity_id", flat=True))
 
 
 def my_rows(caller: Caller) -> models.QuerySet[AiActionProposal]:

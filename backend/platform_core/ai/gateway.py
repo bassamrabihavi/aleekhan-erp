@@ -3,9 +3,14 @@
 * Turning on needs every condition: the decisions N11-9 and N11-6, a provider of the reviewed list, a
   retention period, a cost ceiling and a data key. Address and secret are server configuration and never pass
   here.
-* The system itself stops it when a provider reports more than a question can cost (``suspend_for_cost``).
-* The stop needs one permission and a reason: no gate, no MFA, no version. Waiting questions are refused at
-  once, a running one before its next call; an answer that arrives later is thrown away.
+* **Only the owner** turns it on and off (employer, 2026-12-23 08:14 UTC): the permission alone is not enough,
+  and IT cannot stop it. A refused attempt is audited (:func:`require_switch`).
+* The system itself stops it when a provider reports more than a question can cost (``suspend_for_cost``;
+  employer, 10:41 UTC: this stays, the owner is told, and only the owner turns it on again). Nothing sends
+  the owner a message yet: the stop is an audit row, the event ``platform.ai_gateway.suspended`` and a state
+  on the status and health pages.
+* The stop needs the owner and a reason: no gate, no MFA, no version. Waiting questions are refused at once, a
+  running one before its next call; an answer that arrives later is thrown away.
 """
 
 from __future__ import annotations
@@ -17,10 +22,18 @@ from typing import Any, Final
 
 from django.db.models.functions import Now
 
-from platform_core.authz.policy import Caller, RecordScope, require_record
+from platform_core.authz.policy import (
+    Caller,
+    RecordScope,
+    require_owner_admin,
+    require_record,
+    require_step_up,
+)
 from platform_core.engine.context import Actor, RequestContext, db_now
-from platform_core.engine.uow import NothingToDo, unit_of_work, unit_of_work_or_nothing
+from platform_core.engine.errors import AccessDenied
+from platform_core.engine.uow import NothingToDo, inside_unit_of_work, unit_of_work, unit_of_work_or_nothing
 from platform_core.identity import crypto
+from platform_core.models import AuditOutcome
 from platform_core.ops.models import SubsystemState
 from platform_core.rules import gates
 from platform_core.rules.p11common import authorize, check_version, clean, db_guard, lock, reason_of, record11
@@ -34,6 +47,7 @@ READ: Final = "ai.gateway.read"
 ENABLE: Final = "ai.gateway.enable"
 DISABLE: Final = "ai.gateway.disable"
 RESOURCE: Final = "platform.ai_gateway"
+_AUDITED_AS: Final = {ENABLE: f"{RESOURCE}.enable", DISABLE: f"{RESOURCE}.disable"}
 _NUMBERED = re.compile(r"DEC-[0-9]{3}|N11-[0-9]+")
 
 
@@ -81,6 +95,29 @@ def _stopped_by(g: AiGateway) -> str | None:
     return "PERSON" if g.suspended_by_id is not None else "COST_REPORT"
 
 
+def require_switch(caller: Caller, action: str, *, request_id: uuid.UUID | None = None) -> None:
+    """The permission (``ENABLE`` or ``DISABLE``) **and** the owner. A refusal leaves an audit row of its own.
+
+    Inside a unit of work the row would be rolled back with the refusal, so there none is written: the API
+    asks before it opens one."""
+    try:
+        require_record(caller, action, RecordScope())
+        require_owner_admin(caller)
+    except AccessDenied as refusal:
+        if not inside_unit_of_work():
+            g = AiGateway.objects.get()
+            with unit_of_work(caller.context(request_id), require_event=False) as uow:
+                uow.audit(
+                    action=_AUDITED_AS[action],
+                    resource_type=RESOURCE,
+                    resource_id=str(g.pk),
+                    resource_version=g.row_version,
+                    outcome=AuditOutcome.DENIED,
+                    after={"refused_with": str(refusal.code), "state": g.state},
+                )
+        raise
+
+
 def enable(
     caller: Caller,
     *,
@@ -90,7 +127,8 @@ def enable(
     reason: str,
     request_id: uuid.UUID | None = None,
 ) -> dict[str, Any]:
-    authorize(caller, ENABLE)
+    require_switch(caller, ENABLE, request_id=request_id)
+    require_step_up(caller, ENABLE)
     gates.require_operation("enableAiGateway")
     why = reason_of(reason)
     key = clean(provider_key, field="provider_key", max_len=64)
@@ -125,9 +163,9 @@ def enable(
 
 
 def disable(caller: Caller, *, reason: str, request_id: uuid.UUID | None = None) -> dict[str, Any]:
-    """Always possible. Stopping a gateway that is not on changes nothing and is no error; the attempt is
-    audited, without an event."""
-    require_record(caller, DISABLE, RecordScope())  # no MFA here: a stop only takes access away
+    """Always possible for the owner. Stopping a gateway that is not on changes nothing and is no error; the
+    attempt is audited, without an event."""
+    require_switch(caller, DISABLE, request_id=request_id)  # no MFA here: a stop only takes access away
     why = reason_of(reason)
     with unit_of_work(caller.context(request_id), require_event=False) as uow:
         g = lock(AiGateway, 1)

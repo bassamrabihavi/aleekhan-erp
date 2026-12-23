@@ -14,6 +14,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict
 from typing import Any, NoReturn
 
+from django.core.exceptions import RequestDataTooBig
 from rest_framework.exceptions import APIException
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -152,10 +153,11 @@ class RequestJobForceCancelView(CostlyView):
         )
 
     def _reason(self) -> str:
-        """As typed; the engine keeps what it can and refuses the rest. A wrong body is an attempt too."""
+        """As typed; the engine keeps what it can and refuses the rest. A wrong body, also one above the size
+        limit, is an attempt too."""
         try:
             data = self.request.data
-        except (APIException, RecursionError):
+        except (APIException, RequestDataTooBig, RecursionError):
             return ""
         reason = data.get("reason") if isinstance(data, dict) else None
         return reason if isinstance(reason, str) else ""

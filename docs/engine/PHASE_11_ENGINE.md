@@ -66,6 +66,13 @@ decides on the committed result of the winner.
 
 Without a gate: stop of the assistant, cancel, archive, dismiss, reject, revoke. They only take something away.
 Stopping an assistant that is not on changes nothing; the attempt is audited without an event (11.4).
+
+**Who moves the switch.** `gateway.enable` and `gateway.disable` need their permission **and** the role `owner_admin` (employer,
+2026-12-23 08:14 UTC; `require_switch`). IT cannot stop it. A refusal for a missing permission or role is an audit row with outcome
+`DENIED`, written in its own unit of work; inside another one no row could survive, so the API asks first.
+`tool_policy.revoke` needs its permission **and** the role `owner_admin` as well (employer, 2026-12-23 11:04 UTC): revoking every
+tool would have the effect of a stop.
+
 Force stop (DEC-024) has no gate either: there is no code behind it.
 
 **Naming.** A closed gate answers `RULE_NOT_APPROVED` with the reason `GOVERNANCE_NOT_OPEN` and the number in `decision_id`.
@@ -237,7 +244,15 @@ answer and sources are not shown (`answer_withheld`).
 costs its upper bound. A report above the reservation cannot be true: the reservation is booked, the question fails with
 `COST_REPORT_ABOVE_BOUND`, the use list counts it (`excess_count`), and the system stops the gateway
 (`stopped_by = COST_REPORT`). A negative number of tokens, or 10^12 and more, does the same; its
-figures are not booked and the audit says `IMPOSSIBLE`. The owner looks at it and turns it on again.
+figures are not booked and the audit says `IMPOSSIBLE`. Only the owner turns it on again (employer, 10:41 UTC: the
+automatic stop stays and the owner is told). **Nothing tells him by itself yet.** There is the audit row, the event
+`platform.ai_gateway.suspended` in the outbox, `stopped_by` on the status page and `AI_GATEWAY_SUSPENDED` in the health of
+the subsystem `ai_assistant`. No consumer turns the event into a message, `job_status` and `outbox_status` do not look at the
+gateway, and the program has no notification channel.
+
+**Ids and placeholders of the system.** Before the check for money words, the text loses the record ids that the system knows
+in this question (resolved codes, tool results, sources) and the placeholders (`without_system_ids`; REV-1162). Letters in them are no
+word. Any other id, and every word or number next to one, is judged as before.
 
 **Stop.** Waiting questions are refused at once, a running one before its next step. A late answer is thrown away.
 

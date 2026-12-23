@@ -44,13 +44,20 @@ stop a runner process from the web.
 
 ## N11-1 = DEC-134 (P0) — who may do what
 **Question.** Who drafts, approves and publishes rules and layouts, who uses and controls the assistant?
-- (a) **Table in Discovery §9: two new roles (rule editor, AI user); `config_approver` approves; the owner switches the
-  gateway; IT may stop it. Recommended.** Nobody receives a role automatically.
+- (a) **Table in Discovery §9: two new roles (rule editor, AI user); `config_approver` approves; the owner alone switches the
+  gateway on and off. Recommended.** Nobody receives a role automatically.
 - (b) As (a), and the owner may also approve and publish rules and layouts (as DEC-056 did for parameters), never his own
   draft. Suits a small team.
 - (c) Existing roles only. Consequence: IT would draft business rules; not recommended.
 
 **Default?** (a) yes, no user is assigned. **Blocks:** every new PHASE_11 page and action.
+
+**Answered in part: the switch of the assistant (2026-12-23; DEC-134 stays OPEN).**
+- 08:14 UTC: only the owner turns it on and off. IT may not stop it, so the earlier proposal "IT may stop it" is dropped.
+- 10:41 UTC: the automatic stop after an abnormal cost report stays; the owner is told; only the owner turns it on again.
+- Built: permission and owner role for both; a refusal is audited. Missing: a way to tell the owner (no channel exists).
+- 11:04 UTC: only the owner revokes a tool of the assistant, not IT. Without its tools the assistant answers no question
+  about data, so this has nearly the effect of the stop. Built: permission and owner role.
 
 **Answered in part: who approves and publishes a rule (DEC-111, logged as N11-3).** Exact card text. Question: «چه کسی قانون جدید سیستم را تأیید و منتشر
 کند؟». Chosen: «نفر دوم یا مالک», 2026-12-22 17:29 UTC. Consequence text of that option: «شما هم می‌توانید تأیید کنید، ولی نه
@@ -201,7 +208,7 @@ monitoring limits stay as they are in `docs/ops/JOB_MONITORING.md`. No value is 
 |---|---|---|---|---|
 | DEC-023 | P0 | answered: (b) external cloud service | not applicable | gateway frame with a fake provider |
 | DEC-024 | P1 | (a) no force stop | yes | all |
-| N11-1 = DEC-134 | P0 | answered for rules: second person or owner, never the author; rest (a) | rest yes | engine; no page access |
+| N11-1 = DEC-134 | P0 | answered for rules (second person or owner, never the author) and for the switch of the assistant (owner only); rest (a) | rest yes | engine; no page access |
 | N11-2 = DEC-133 | P1 | answered: (a) | not applicable | catalogue, creating rules |
 | N11-3 = DEC-135 | P0 | approver answered (DEC-111); rest (a) | rest yes | drafts, simulation |
 | N11-4 = DEC-136 | P1 | (a) | yes | drafts, preview |

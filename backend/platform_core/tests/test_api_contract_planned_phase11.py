@@ -397,8 +397,8 @@ def test_no_ai_call_can_succeed_while_its_blockers_are_open() -> None:
     answer = _conv()["provider_decision"]
     assert answer["decision_id"] == "DEC-023" and answer["answer"].startswith("(b) external cloud service")
     assert answer["still_open"] == ["DEC-140"]
-    if _decisions()[1].get("DEC-023") != "APPROVED":  # the log entry is missing: nothing may lean on it
-        assert "not in the decision log yet" in answer["note"]
+    if _decisions()[1].get("DEC-023") != "APPROVED":  # answered in part only: nothing may lean on it
+        assert "the decision log keeps DEC-023 OPEN" in answer["note"]
 
 
 def test_operations_sharing_a_permission_share_the_mfa_flag() -> None:

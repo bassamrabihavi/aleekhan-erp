@@ -2912,7 +2912,9 @@ paths:
       x-aleekhan-decided-by:
       - DEC-137
       description: 'Requires permission `ai.gateway.enable` (PROPOSED, DEC-134; not in the catalogue, nobody holds
-        it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-140) until it is approved. Refused
+        it: 403). Owner only (employer, 2026-12-23 08:14 UTC), also after an automatic stop (10:41 UTC): any other
+        holder of the permission gets 403 ACCESS_DENIED. Every refusal for a missing permission or role is
+        audited. Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-140) until it is approved. Refused
         while no cost ceiling is set (setAiBudget). Provider address and secret come from server configuration,
         never from this API. text_retention_days must be the approved period (DEC-137). The list of providers is
         part of the program and is empty before DEC-140: any key answers 400 AI_PROVIDER_UNKNOWN.'
@@ -2964,10 +2966,13 @@ paths:
       tags:
       - ai-administration
       operationId: disableAiGateway
-      summary: Emergency stop of all AI calls
+      summary: Emergency stop of all AI calls by the owner
       x-aleekhan-permission: ai.gateway.disable
       description: 'Requires permission `ai.gateway.disable` (PROPOSED, DEC-134; not in the catalogue, nobody holds
-        it: 403). Always allowed, no If-Match and no MFA: it only removes access.'
+        it: 403). Owner only (employer, 2026-12-23 08:14 UTC): any other holder of the permission, IT too, gets
+        403 ACCESS_DENIED. Every refusal for a missing permission or role is audited. For the owner always
+        possible, without If-Match and without MFA: it only removes access. The system also stops it by itself
+        after an impossible cost report (stopped_by COST_REPORT); only the owner turns it on again.'
       x-aleekhan-writes:
       - platform_ai_gateway
       parameters:
@@ -3287,7 +3292,8 @@ paths:
       summary: ACTIVE to REVOKED, effective at the next tool call
       x-aleekhan-permission: ai.tool_policy.revoke
       description: 'Requires permission `ai.tool_policy.revoke` (PROPOSED, DEC-134; not in the catalogue, nobody
-        holds it: 403).'
+        holds it: 403) and the role `owner_admin`: only the owner may revoke, not IT (employer,
+        2026-12-23 11:04 UTC).'
       x-aleekhan-writes:
       - platform_ai_tool_permission
       parameters:
@@ -6469,7 +6475,7 @@ x-aleekhan-conventions:
   side_effect_free_operations:
   - previewFormLayout
   if_match_exempt:
-    disableAiGateway: 'Emergency stop: it only removes access and must work with a stale page.'
+    disableAiGateway: 'Emergency stop by the owner: it only removes access and must work with a stale page.'
   if_match_on_create:
     addRuleGoldenCases: Changes the parent DRAFT revision.
     enableAiGateway: Singleton with row_version.
@@ -6494,7 +6500,7 @@ x-aleekhan-conventions:
     answered_at: '2026-12-22T16:46:00Z'
     still_open:
     - DEC-140
-    note: 'Answered on the card but not in the decision log yet, so no operation names DEC-023 in
+    note: 'Answered in part: the decision log keeps DEC-023 OPEN, so no operation names it in
       x-aleekhan-decided-by. It fixes the kind of provider only. Provider, account, terms and ceiling are DEC-140
       (OPEN); the period of the texts is DEC-137 (APPROVED: 90 days, read by their user only).'
   outbound_data_decision:

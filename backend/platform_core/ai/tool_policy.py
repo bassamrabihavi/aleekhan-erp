@@ -12,7 +12,7 @@ from typing import Any, Final
 from django.db import models
 from django.db.models.functions import Now
 
-from platform_core.authz.policy import Caller
+from platform_core.authz.policy import Caller, require_owner_admin
 from platform_core.engine.errors import NotFound
 from platform_core.engine.uow import unit_of_work
 from platform_core.identity.models import Role
@@ -159,8 +159,10 @@ def revoke(
     reason: str,
     request_id: uuid.UUID | None = None,
 ) -> AiToolPermission:
-    """No gate and nobody else needed: it only takes access away."""
+    """No gate and nobody else needed: it only takes access away. The owner alone (employer, 2026-12-23):
+    revoking every tool would have the effect of stopping the assistant."""
     authorize(caller, REVOKE)
+    require_owner_admin(caller)
     return _move(caller, permission_id, expected_version, reason, request_id, T.ACTIVE, T.REVOKED)
 
 

@@ -49,6 +49,7 @@ from platform_core.ai.provider import (
 )
 from platform_core.commercial import reads as order_reads
 from platform_core.devtools import phase02_factories as f2
+from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase06_factories as f6
 from platform_core.devtools import phase11_factories as f11
 from platform_core.engine.context import db_now
@@ -644,12 +645,24 @@ def test_plan_figures_have_no_person_and_every_commitment_its_source(
     assert list(ids) == [plan, rows[1]["commitment_id"]]
 
 
-def test_the_stock_tool_behind_its_condition(aw: AiWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "pk",
+    [
+        "10000000-0000-4000-8000-000000000001",
+        "39fee67e-0000-4000-8000-000000000001",  # REV-1162: «fee» in an id is no word
+        "10000000-0000-4000-8000-00000000f6ee",
+        "1000000f-ee00-4000-8000-000000000001",
+    ],
+)
+def test_the_stock_tool_behind_its_condition(aw: AiWorld, monkeypatch: pytest.MonkeyPatch, pk: str) -> None:
     w.open_gates(monkeypatch, *a.GATES, "PHASE_06_GATE", "DEC-015")
-    lt, _where, _entry = f6.received_lot("10")
-    pk = str(lt.material_id)
-    with running(aw, use("stock_availability", material=pk), say("ده واحد [1]")) as p:
+    lt, _where, _entry = f6.received_lot("10", material=f4.material(f4.uom("AREA"), id=uuid.UUID(pk)))
+    text = f"موجودی ماده:{pk} و {pk.upper()} ده واحد است [1]"
+    with running(aw, use("stock_availability", material=pk), say(text)) as p:
         r = answered(aw.seer, f"موجودی ماده {lt.material.code}")
+        assert (r.state, r.refusal_reason) == ("ANSWERED", None)
+        note = proposals.create(aw.seer.caller, r.pk, text=f"ماده {pk} بررسی شود")
+        assert pk in proposals.view(aw.seer.caller, note)["text"]
     assert AiToolCall.objects.get(request=r).outcome == "RETURNED"
     data = last_result(p.messages[1])["data"]
     assert set(data["balances"][0]) == {"on_hand_qty", "reserved_qty", "free_qty", "uom"}

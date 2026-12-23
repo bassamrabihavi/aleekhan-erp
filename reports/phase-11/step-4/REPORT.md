@@ -66,6 +66,9 @@ New in the contract: `changeRuleGoldenCases`, `createFormLayout`, `previewFormLa
 | ruff, mypy, Django check, missing migrations, secret scan, OpenAPI validation | clean | the logs of the same name |
 
 - Per permission two different people: one holds only it, the other holds all the others.
+- After the owner-only revocation the orchestrator ran: PHASE_11 HTTP 76 of 78 passed (`final-pytest-api-phase11.txt`), the two failures were
+  in the tests themselves (expected list, setup) and passed after the fix (`final-pytest-api-phase11-rerun.txt`); assistant 941 passed
+  (`final-pytest-assistant.txt`); contracts 52 passed (`final-pytest-contract.txt`).
 - Skipped: full CI (DEC-083), Playwright (no UI), tests with private sources, migrations up/down (no migration changed).
 - `makemigrations --check` could not compare with a database (the development one does not exist here); it reports no change.
 - After the group with 5229 tests, only two test files of the first group were edited, and that group was repeated.
@@ -92,3 +95,47 @@ New in the contract: `changeRuleGoldenCases`, `createFormLayout`, `previewFormLa
 ## 8. Rollback
 
 Revert the commit. There is no migration and no data.
+
+## 9. Follow-up after the review (preparatory)
+
+Commit: `PENDING_COMMIT_SHA` (base f961d87). Sections 1 to 8 describe 2a64445. No migration, no permission key, no grant; the
+assistant stays OFF and nothing calls a real provider.
+
+| Item | Change |
+|---|---|
+| REV-1161 | A force-stop attempt with a body above the size limit counts as an attempt without a reason: one `DENIED` row, also without the right. The runtime notes name the refusals before the engine (401, CSRF 403, 429, missing headers) |
+| REV-1162 | Before the money check the text loses the record ids known in this question and its placeholders, in the question, the answer and a note. Other ids, words, amounts and phone numbers next to an id are judged as before. Policy version 11.3-4. The stock test that failed at random now uses four fixed ids, three with «fee» |
+| REV-1163 | Shared: a body that cannot be hashed is 400; a path that cannot be stored is 404; length check of `page_size`; NUL in a cursor; names of unknown fields that cannot be encoded. PHASE_11 only: a body nested too deep |
+| REV-1164 | The stored hash is checked for form values, notes and titles; a note of another person cannot be dismissed (404) |
+| Switch of the assistant | On and off need the permission **and** the owner role (employer, 2026-12-23 08:14 UTC). A refusal is audited, over HTTP and in the service. The automatic stop stays; only the owner turns it on again (10:41 UTC) |
+| `ai.tool_policy.revoke` | Needs the role `owner_admin` too (employer, 2026-12-23 11:04 UTC; added by the orchestrator after the follow-up round) |
+| Documents | discovery section 9, decision inputs, packet draft, engine, runtime, `phase-11.yaml`. DEC-134 stays OPEN |
+
+**Telling the owner about an automatic stop: not possible yet.** There is the audit row, the event `platform.ai_gateway.suspended`, the
+status page (`COST_REPORT`) and the health of `ai_assistant` (`UNKNOWN`, `AI_GATEWAY_SUSPENDED`). Missing: a notification channel, a
+consumer of the event, and a look at the gateway in the monitoring commands. Nothing was invented.
+
+| Group | Result | Log |
+|---|---|---|
+| PHASE_11 HTTP: contract, flows, hardening | 77 passed | `followup-pytest-api-phase11.txt` |
+| assistant engine, filter, reviews, system ids | 934 passed | `followup-pytest-assistant.txt` |
+| contracts, route parity, permissions of routes, settings | 5229 passed | `followup-pytest-contract-and-permissions.txt` |
+| idempotency, platform API, errors, BOLA, login | 169 passed | `followup-pytest-shared-api.txt` |
+| rules, fields, monitoring, races, jobs | 203 passed | `followup-pytest-engine.txt` |
+| PHASE_01 flows, PHASE_06 contract and flows | 137 passed | `followup-pytest-existing-api.txt` |
+| 12 deliberate faults, among them the three of REV-1164 | all caught | `followup-deliberate-faults.txt` |
+| 20,000 random ids | 366 hits on the raw text, 0 with the change | `followup-random-ids.txt` |
+| ruff, mypy, Django check, missing migrations, secret scan, OpenAPI validation, report schema | clean | `followup-*.txt` of the same name |
+
+- The first run of the shared group had one failure: an existing test pins `ValueError` for the hash function. The function was put
+  back and the 400 moved to the place that runs the request. The shared group and the PHASE_11 HTTP group were run again after that; the
+  assistant and the contract group were not (they ran just before it).
+- Skipped: full CI (DEC-083), Playwright (no UI), tests with private sources, migrations up/down (none changed). `makemigrations --check`
+  has no database to compare with.
+
+Open:
+- A body with 20,000 nested lists is still 500 on the older endpoints (seen on `POST /admin/dynamic-fields`). The place would be the
+  JSON parser of all endpoints, so it was not changed here.
+- Someone who loses the owner role between the check of the API and the write is refused, but without an audit row.
+- The answers of 08:14, 10:41 and 11:04 UTC were sent to the PHASE_06 thread and are not in the decision log yet.
+- Question: how is the owner told about an automatic stop?
