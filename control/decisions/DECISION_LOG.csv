@@ -227,3 +227,5 @@ DEC-098,PROVISIONAL,DEC-068 default,2026-12-23,"card asked in PHASE_06 thread 18
 DEC-098,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N6-5 (a)"
 DEC-148,PROVISIONAL,DEC-068 default,2026-12-23,PHASE_09 card 19:00 UTC unanswered 2h: (a)
 DEC-148,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N9-13 (a)"
+DEC-017,PROVISIONAL,DEC-068 default,2026-12-23,"card asked in PHASE_06 thread 20:46 UTC 2026-12-23, unanswered 2h; option (b); reversible, later answer wins"
+DEC-017,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"(b)"
