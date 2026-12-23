@@ -306,7 +306,7 @@ def test_only_a_listed_source_is_accepted(maker: Who) -> None:
 def test_a_name_taken_off_the_list_closes_what_was_made_with_it(
     maker: Who, checker: Who, published: MetricRevision, monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
-    store(published, computed(*rows("1")))
+    snap, _ = store(published, computed(*rows("1")))
     waiting, approved = propose(maker), decide(checker, propose(maker))
     code = M10.METRIC_DIMENSION_NOT_LISTED if name == "DIMENSIONS" else M10.METRIC_SOURCE_NOT_LISTED
     monkeypatch.setattr(policy, name, frozenset())
@@ -314,6 +314,7 @@ def test_a_name_taken_off_the_list_closes_what_was_made_with_it(
     refused(code, publish, checker, approved)
     refused(code, store, published, computed(*rows("2")))
     refused(code, metrics.query_metric, maker.caller, metric_code="syn_metric", **PERIOD)
+    refused(code, metrics.get_lineage, maker.caller, snap.pk)  # REV-1101
     assert decide(checker, waiting, "REJECT").status == "REJECTED"
 
 

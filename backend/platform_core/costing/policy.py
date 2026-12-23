@@ -23,6 +23,7 @@ RULE_VERSION: Final = "p10-standard-cost-2"
 
 # P10-D8, PROVISIONAL (DEC-068 default, 2026-12-23): a group with FEWER members than this is small, its rate
 # is pay data. A later answer of the employer wins. None would treat every labour group as small (closed).
+# NOT enough once labour rate runs exist: see the condition at rates.create_labour_rate_run (REV-1081).
 SMALL_GROUP_BELOW: int | None = 3
 
 

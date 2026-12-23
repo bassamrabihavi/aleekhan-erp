@@ -53,6 +53,7 @@ from platform_core.engine.errors import (
     AccessDenied,
     AleekhanError,
     EngineContractError,
+    IdempotencyKeyReused,
     MfaRequired,
     NotFound,
     SelfApprovalForbidden,
@@ -106,11 +107,11 @@ def _outermost() -> None:
 
 
 def _to_audit(exc: AleekhanError) -> bool:
-    """Every refusal for who the caller is, and the one that tells a pay fact: the start date of the newest
-    pay of a person can be found by trying dates (REV-1070)."""
-    return isinstance(exc, (AccessDenied, MfaRequired, NotFound, SelfApprovalForbidden)) or any(
-        e.code == H10.PAY_START_NOT_AFTER_LATEST for e in exc.errors
-    )
+    """Every refusal for who the caller is, and the two that tell a pay fact: the start date of the newest pay
+    of a person can be found by trying dates (REV-1070), and a typed value by trying values with a known
+    idempotency key (REV-1102)."""
+    told = (AccessDenied, MfaRequired, NotFound, SelfApprovalForbidden, IdempotencyKeyReused)
+    return isinstance(exc, told) or any(e.code == H10.PAY_START_NOT_AFTER_LATEST for e in exc.errors)
 
 
 @contextmanager

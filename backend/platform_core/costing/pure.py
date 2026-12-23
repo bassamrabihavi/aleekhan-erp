@@ -258,6 +258,36 @@ def _in_force(first: dt.date, end: dt.date | None, day: dt.date) -> bool:
     return first <= day and (end is None or day < end)
 
 
+def _prices(
+    m: MaterialIn, inp: CostInputs
+) -> tuple[list[PriceIn], list[PriceIn], list[tuple[PriceIn, Decimal]]]:
+    """The prices of the material in force, those of them that have not expired, and those of these that the
+    line's unit can be converted to, with the factor. No amount is looked at."""
+    unit = m.line.unit
+    if unit is None or m.line.material_key is None:
+        return [], [], []
+    known = [
+        p
+        for p in inp.prices
+        if p.material_key == m.line.material_key and _in_force(p.effective_from, p.effective_to, inp.as_of)
+    ]
+    live = [p for p in known if p.valid_until is None or p.valid_until >= inp.as_of]
+    usable: list[tuple[PriceIn, Decimal]] = []
+    for p in live:
+        if p.unit == unit:
+            usable.append((p, ONE))
+        elif unit in inp.units and p.unit in inp.units:
+            f = find_factor(
+                Unit(unit, inp.units[unit]),
+                Unit(p.unit, inp.units[p.unit]),
+                inp.factors,
+                material_id=uuid.UUID(m.line.material_key),
+            )
+            if f is not None:
+                usable.append((p, f.factor))
+    return known, live, usable
+
+
 def _material_line(m: MaterialIn, gross: Decimal | None, chosen: bool, inp: CostInputs) -> CostLine:
     def line(qty: Decimal | None, unit: str, problem: P | None, price: PriceIn | None = None) -> CostLine:
         amount = None if problem or price is None or qty is None else round_money(qty * price.amount)
@@ -278,29 +308,11 @@ def _material_line(m: MaterialIn, gross: Decimal | None, chosen: bool, inp: Cost
         return line(None, unit or UNDECIDED_UNIT, P.BOM_INCOMPLETE)
     if not chosen:
         return line(gross, unit, P.COMPONENT_POLICY_MISSING)
-    known = [
-        p
-        for p in inp.prices
-        if p.material_key == m.line.material_key and _in_force(p.effective_from, p.effective_to, inp.as_of)
-    ]
-    live = [p for p in known if p.valid_until is None or p.valid_until >= inp.as_of]
+    known, live, usable = _prices(m, inp)
     if not known:
         return line(gross, unit, P.MATERIAL_PRICE_MISSING)
     if not live:
         return line(gross, unit, P.MATERIAL_PRICE_EXPIRED, min(known, key=lambda p: str(p.id)))
-    usable: list[tuple[PriceIn, Decimal]] = []
-    for p in live:
-        if p.unit == unit:
-            usable.append((p, ONE))
-        elif unit in inp.units and p.unit in inp.units:
-            f = find_factor(
-                Unit(unit, inp.units[unit]),
-                Unit(p.unit, inp.units[p.unit]),
-                inp.factors,
-                material_id=uuid.UUID(m.line.material_key),
-            )
-            if f is not None:
-                usable.append((p, f.factor))
     if not usable:
         return line(gross, unit, P.UOM_CONVERSION_MISSING)
     if len(usable) > 1:  # several bases or units: which one counts is not decided (P10-D3)
@@ -507,27 +519,18 @@ def _undecided(inp: CostInputs, policy: CostPolicy) -> list[CostLine]:
 
 
 # ---------------------------------------------------------------------------------------------- limits
-def _largest_factor(m: MaterialIn, inp: CostInputs) -> Decimal:
-    """Over every approved conversion of the line's unit, not the one its price needs: which unit a price has
-    is no business of this check."""
-    own = (None, m.line.material_key)
-    return max(
-        (
-            f.factor
-            for f in inp.factors
-            if f.from_code == m.line.unit and (str(f.material_id) if f.material_id else None) in own
-        ),
-        default=ONE,
-    )
-
-
 def check_limits(inp: CostInputs, policy: CostPolicy) -> None:
     """Refuses inputs whose result might not fit (:class:`OutOfRange`), from the quantity, BOM, minutes and
-    conversion factors alone: no rate, no price and not whether one exists.
+    the conversion to the unit of the price in force. That a price exists and its unit are no secret; no
+    amount of a rate or price is looked at, so the answer cannot depend on one. A conversion that no price in
+    force needs does not count (REV-1082).
 
-    Proof that nothing after it overflows. Let u_i be the quantities of the priced lines. Each is counted
-    below with a factor at least as large as the one used, so sum(u_i) <= MAX_USE, and a rate or price above
-    MAX_AMOUNT is never used. Rounding adds at most 0.00005 to each of n lines:
+    Proof that nothing after it overflows. A material line is priced only if exactly one price is usable, and
+    its quantity u_i is then gross x the factor of that price. Below every line counts with the largest factor
+    of all usable prices, at least 1, so with no less than u_i, also when several are in force and none is
+    chosen. All measured minutes of work count. So sum(u_i) <= MAX_USE over the priced lines, and a rate or
+    price above MAX_AMOUNT is never used, while its factor still counts. Rounding adds at most
+    0.00005 to each of n lines:
     total <= MAX_USE x MAX_AMOUNT + 0.00005 n = 10^18 - 10^9 + 0.00005 n < 10^18 for n < 2 x 10^13.
     The quantity is whole and at least 1, so unit cost <= total. A unit price is in [0, 10^18), so the margin
     is between -10^18 and 10^18. MAX_DIGITS keeps every product exact, so no amount raises ``Inexact`` either.
@@ -545,7 +548,7 @@ def check_limits(inp: CostInputs, policy: CostPolicy) -> None:
                     continue
                 if len(qty.as_tuple().digits) > MAX_DIGITS:
                     raise OutOfRange("digits")
-                used += qty * max(ONE, _largest_factor(m, inp))
+                used += qty * max([ONE, *(factor for _price, factor in _prices(m, inp)[2])])
             for std in (o.standard for o in inp.operations if o.standard is not None):
                 used += ((std.person_min or ZERO) + (std.machine_min or ZERO)) * inp.quantity
                 used += ((std.setup_person_min or ZERO) + (std.setup_machine_min or ZERO)) * batches

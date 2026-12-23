@@ -309,14 +309,14 @@ def withdraw_quote_revision(
     caller: Caller,
     revision_id: uuid.UUID,
     *,
-    note: Any,
+    reason: Any,
     expected_version: int | None,
     request_id: uuid.UUID | None = None,
 ) -> QuoteRevision:
     """Ends an issued offer. The author may do it with the issue permission: it approves nothing.
     After the last valid day the offer has ended by itself: it becomes EXPIRED, with the reason kept."""
     authorize(caller, ISSUE)
-    why = text(note, field="note")
+    why = text(reason, field="reason")
     with unit_of_work(caller.context(request_id)) as uow:
         rev = _locked(revision_id, expected_version)
         ended = rev.valid_until is not None and rev.valid_until < today()

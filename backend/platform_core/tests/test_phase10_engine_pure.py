@@ -195,16 +195,29 @@ def test_the_largest_consumption_fits_and_the_next_does_not_whatever_the_amounts
             calculate(_amounts(dataclasses.replace(fits, quantity=D(2)), amount), POLICY, rule_version=RULE)
 
 
-def test_the_limit_counts_every_conversion_and_not_the_one_of_the_price() -> None:
+def test_the_limit_counts_the_conversion_of_a_price_in_force_and_no_other() -> None:
+    """REV-1082, with REV-1041: the same answer for every amount."""
     huge = (Factor("SQM", "SQDM", pure.MAX_USE),)
-    for unit in ("SQM", "SQDM"):
-        price = PriceIn(PRICE_A, str(MAT_A), unit, D(1), START)
+    a, b = base().prices
+    other_unit = dataclasses.replace(a, id=uid(93), unit="SQDM")
+    late, expired = (
+        dataclasses.replace(other_unit, effective_from=dt.date(2020, 2, 2)),
+        dataclasses.replace(other_unit, valid_until=dt.date(2020, 1, 31)),
+    )
+    for amount in (D(0), D("0.0001"), pure.MAX_AMOUNT, pure.LIMIT - 1):
+
+        def go(*prices: PriceIn, amount: Decimal = amount) -> pure.Calculation:
+            return calculate(_amounts(base(prices=prices, factors=huge), amount), POLICY, rule_version=RULE)
+
+        for fits in ((a, b), (), (a, b, late), (a, b, expired)):
+            go(*fits)
+        for refused in ((other_unit, b), (a, other_unit, b), (other_unit, a, b)):  # also when none is chosen
+            with pytest.raises(pure.OutOfRange):
+                go(*refused)
+        # one of two prices in force above the limit hides neither the other nor its factor
         with pytest.raises(pure.OutOfRange):
-            run(prices=(price, base().prices[1]), factors=huge)
-    with pytest.raises(pure.OutOfRange):
-        run(prices=(), factors=huge)
-    other = (Factor("SQM", "SQDM", pure.MAX_USE, uid(94)),)  # of a material that is not used
-    assert run(factors=other).complete
+            run(prices=(a, dataclasses.replace(other_unit, amount=amount), b), factors=huge)
+    assert run(factors=huge, quantity=D(10_000)).complete
 
 
 def test_a_deep_tree_with_many_digits_is_refused_whatever_the_amounts() -> None:

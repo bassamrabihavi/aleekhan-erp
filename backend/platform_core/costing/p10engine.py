@@ -4,6 +4,7 @@ reason of their own and the idempotent form of their writes."""
 from __future__ import annotations
 
 import inspect
+import re
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final, NoReturn
@@ -51,6 +52,28 @@ def refuse_as(code: ErrorCode, reason: str, *, field: str = "", detail: str = ""
     raise exc
 
 
+_RESERVED: Final = frozenset({"request_id", "expected_version"})  # of the request, never of its body
+
+
+def _check_keys(service: Callable[..., Any], body: Mapping[str, Any]) -> None:
+    """The body holds the keyword arguments of the service and nothing else. A name is repeated in the refusal
+    only when it looks like a field: an unknown key is typed text and could hold a value."""
+    fields = {
+        name: p.default is p.empty
+        for name, p in inspect.signature(service).parameters.items()
+        if p.kind is p.KEYWORD_ONLY and name not in _RESERVED
+    }
+    for name in body:
+        if name not in fields:
+            field = name if isinstance(name, str) and re.fullmatch(r"[a-z][a-z_]{0,63}", name) else "body"
+            refuse_as(
+                ErrorCode.VALIDATION_FAILED, "INVALID", field=field, detail="not a field of this request"
+            )
+    for name, required in fields.items():
+        if required and name not in body:
+            refuse_as(ErrorCode.VALIDATION_FAILED, "INVALID", field=name, detail="the field is missing")
+
+
 def _plain(body: Mapping[str, Any]) -> Sequence[Any]:
     return (dict(body),)
 
@@ -72,8 +95,10 @@ def run_command(
     """The result keeps the HTTP status, because a replayed refusal comes back as a stored problem and not as
     an exception; ``seal`` turns the body into what may be hashed into the idempotency record, first the form
     for a new record, then other forms an existing record of this key may have. A body without a canonical
-    form (a lone surrogate, an integer of thousands of digits) is INVALID."""
+    form (a lone surrogate, an integer of thousands of digits) is INVALID, and so is an unknown, missing
+    or reserved field."""
     service, view = commands[operation]
+    _check_keys(service, body)
     versioned = "expected_version" in inspect.signature(service).parameters
     extra: dict[str, Any] = {"expected_version": expected_version} if versioned else {}
     path = () if target is None else (target,)

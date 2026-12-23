@@ -1,0 +1,5 @@
+$ pytest -q platform_core/tests/test_phase10_hr_pure.py platform_core/tests/test_phase10_hr_services.py platform_core/tests/test_phase10_hr_races.py platform_core/tests/test_phase10_metrics_engine.py (orchestrator run)
+........................................................................ [ 92%]
+......                                                                   [100%]
+78 passed in 110.11s (0:01:50)
+exit=0

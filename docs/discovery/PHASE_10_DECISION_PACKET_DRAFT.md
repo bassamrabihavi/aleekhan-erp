@@ -69,8 +69,14 @@ every answer shows the time of calculation and of the sources.
 ## P10-D8 (P0) — hiding the rate of a small skill group
 Asked by card 2026-12-22 20:13 UTC with the group size as options: fewer than 3 people (recommended), fewer than 5, or no
 hiding. **PROVISIONAL (DEC-068 default), applied 2026-12-23 00:33 UTC without an answer: fewer than 3 people hidden**
-(`SMALL_GROUP_BELOW = 3`). A later answer of the employer wins. Open besides: two successive rates of a large group show the
-pay of the person who joined or left (review of 10.3).
+(`SMALL_GROUP_BELOW = 3`). A later answer of the employer wins.
+**Still open, and it must be settled before labour rate runs are opened (`createLabourRateRun`, REV-1081).** The group size
+alone does not protect a person in a large group: from two rates that cost readers may see, the pay of one person can be
+calculated. This happens when somebody joins or leaves between two runs, when one member gets a pay rise, and when two skill
+groups share members. The reviewer proposes two ways; neither is chosen or built:
+- (i) A rate is also hidden when its members or their pay records differ from another visible run by fewer people than the
+  threshold.
+- (ii) All labour rates stay visible only to people who may see pay.
 Follows from DEC-021 (c) together with DEC-022 (Finance sees no individual pay).
 - (a) The rate of a small group, and figures that reveal it, are visible only to people who may see pay. The smallest
   group size is given by the employer. **Recommended.**
@@ -93,6 +99,10 @@ The question: after the last valid day of an offer, must a new offer to the same
 - (c) No; whoever issues the offer decides.
 Consequence of (a): the estimate is calculated and reviewed again, also when no price has changed. Another customer or
 another style is not affected. Changing it later is one condition in `costing/quotes.py`; no stored offer changes.
+Second question, about the time **before** the end (REV-1084): may an offer that is still valid be replaced by a new one at the
+old prices, with a later last day? Today it may: on its last valid day an offer can be renewed on the same old estimate, and
+this can be repeated without end. Options: allow it (as built), or ask for fresh prices also for a renewal. No change is
+made before the answer.
 
 ## P10-D11 (P1) — cancelling an approved pay change before it starts
 Not asked yet. **Today: not possible.** An approved change with a later start date takes effect on that day; a mistake can only

@@ -384,8 +384,10 @@ def _visible_tables(caller: Caller) -> list[str]:
 def get_lineage(caller: Caller, snapshot_id: uuid.UUID, *, after: int = 0, limit: int = 50) -> dict[str, Any]:
     """``after`` = the ``next_cursor`` of the page before. Hidden rows are counted over the whole snapshot."""
     authorize(caller, READ)
-    if not MetricSnapshot.objects.filter(pk=snapshot_id).exists():
+    snap = MetricSnapshot.objects.select_related("metric_revision").filter(pk=snapshot_id).first()
+    if snap is None:
         raise NotFound()
+    _listed(snap.metric_revision.required_sources, snap.metric_revision.allowed_dimensions)  # REV-1101
     rows = MetricLineage.objects.filter(snapshot_id=snapshot_id)
     visible = rows.filter(source_type__in=_visible_tables(caller))
     size = max(1, min(limit, MAX_PAGE))

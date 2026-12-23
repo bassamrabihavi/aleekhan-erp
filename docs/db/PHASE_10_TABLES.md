@@ -147,7 +147,8 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
   employer (P10-D9 (a)).
 - Technical limits of an estimate, so that no result overflows and no refusal depends on a rate or price (engine,
   `costing/pure.check_limits`): at most 10^7 products, whole numbers only; a rate or price of at most 10^9 rial; at most
-  10^9 - 1 units of material and minutes together. A stored amount above the limit counts as absent.
+  10^9 - 1 units of material (in the unit of the price in force) and minutes together. A stored amount above
+  the limit counts as absent.
 - Start day of a time standard against `as_of`, its revalidation flag and its output unit: engine, named problems
   `TIME_STANDARD_MISSING` and `UOM_CONVERSION_MISSING`. A standard that is already superseded is not used for an earlier
   `as_of`.

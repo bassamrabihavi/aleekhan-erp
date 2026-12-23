@@ -1,3 +1,51 @@
+VERDICT: PASS (advisory: ahead of the formal start, DEC-036 open; REV-1061..1071 closed, two new P3)
+PHASE/STEP: PHASE_10 / 10.3 part 2, round 2 (R2) COMMIT: fb0162f (compared with fb1a6f6), worktree /tmp/wt102; reviewed 2026-12-23. Round 1 (REWORK) is kept below.
+
+CHECKS (R2):
+- R01 ✔ The diff holds the fixes, tests, own docs, the part 1 review and logs. No `control/`, `handoff/` or migration change.
+- R02 ✔ The lists of dimensions and sources are empty (P10-D5, P10-D7), so every metric definition is refused by name. The maximum age of a source is named as open and no number is invented.
+- R03 ✔ No migration; reviewer run `makemigrations --check`: no changes.
+- R04 ✔ Race and replay tests re-run and pass.
+- R05 ✔ State, zero, order of sources and lineage as described; `estimates._operations` gives the calculation the same answer for 2 and for any larger number.
+- R06 ✔ `computed_at` is required in the contract and present in the answer. `run_command` without `seal` hashes the same form as before.
+- R07 n/a no UI.
+- R08 ✔ No way left to find a pay value through stored hashes. Remaining gap in the trace: REV-1102. No secret in the diff; synthetic data only.
+- R09 ✔ The new read of `IdempotencyRecord` in `p10engine.py` is read only and limited to the caller's own record.
+- R10 ✔ Watermarks order the snapshots. R11 ✔ The sweep goes on after a failure and reports it.
+- R12 ✔ Reviewer runs on a clean export: 147 passed in 153.79 s (four part-2 files, costing services, contract, identity); ruff, format, mypy (541 files) clean. Logs r2_06, r2_07 and r2_08 read, not repeated as a whole; full suite not run.
+- R13 ✔ Tables document and decision packet (P10-D11, D12) updated. There is still no REPORT for part 2.
+- R14 n/a employer, at Gate time.
+
+ROUND 1 ISSUES (each with a probe of the reviewer, five tests, removed afterwards; test databases dropped):
+- REV-1061 closed. The same body with the value 300 gave no hash equal to the victim's for: another requester with a new key, another requester with the victim's key, the victim with a second key, and another requester after a key change. A person without the permission leaves no record at all.
+  - Refused stage decision: the record holds a 403 problem and no typed text; its hash is bound to person and key.
+  - DENIED rows: only code, reasons and member id. The value typed as reason is not in them; five odd member ids (null, number, 5000 digits, list, decimal text) are refused normally.
+  - Stolen key together with the login of its owner: REV-1102.
+- REV-1062 closed. Five person-like names and the shipped (empty) list are refused.
+- REV-1063 closed. Tomorrow is refused for a level, a certificate and the end of a training; today is accepted.
+- REV-1064 closed. A request for the own pay leaves one DENIED row.
+- REV-1065 closed. The middle one of three members fails in the database: two records, `PaySweepIncomplete`, log line with id and error type only.
+- REV-1066 closed. `valid_to` = today is refused, as scheduling reads it.
+- REV-1067 closed. Coverage 0 of 10 is UNAVAILABLE; an older source, also mixed with a newer one, stores nothing; a future watermark is an error. Ageing is named as an open rule and `computed_at` is shown.
+- REV-1068 closed. Both reads and the list are refused inside an outer transaction; a plain read writes its log row.
+- REV-1069 closed. A retry after a key change is replayed. With the old key removed it gets 422, as documented.
+- REV-1070 closed. The refusal leaves a DENIED row.
+- REV-1071 closed. Three of the six tables were tried again and are refused as not listed.
+
+NEW ISSUES:
+- REV-1101 [P3] backend/platform_core/analytics/metrics.py:384 — `analytics/policy.py` says that taking a name off a list also closes what was made with it when it is read, but `get_lineage` does not check the lists. Repro: store a snapshot, give its source a permission in `SOURCE_READ`, empty `SOURCES`: `query_metric` is refused, `get_lineage` still shows the row with its contribution 9. Both constants are empty today, so nothing is visible. Fix: call `_listed` for the revision of the snapshot. Regression test: extend `test_a_name_taken_off_the_list_closes_what_was_made_with_it` with the lineage.
+- REV-1102 [P3] backend/platform_core/hr/pay.py:108 — guessing with the login of the requester and a known idempotency key leaves no trace. With the same key, a wrong value answers `IDEMPOTENCY_KEY_REUSED` and the right one replays the stored answer. Repro: 100, 200, 300 give refused, refused, replayed; 0 audit rows and 0 access-log rows. It needs the session of the person who typed the value (creating asks for no fresh MFA) and the key, which a database reader can see, within 24 hours. The answer itself belongs to idempotency; the missing trace does not. Fix: audit `IDEMPOTENCY_KEY_REUSED` on pay writes, and set a rate limit in 10.4. Regression test: a second value with the same key leaves one DENIED row without a value.
+
+Note, no issue number: an unknown body field is still a `TypeError`; the schema check of 10.4 must come first.
+
+EMPLOYER ATTENTION:
+- دو پرسش P10-D11 (لغو تغییر حقوقِ تأییدشده پیش از تاریخ شروع) و P10-D12 (تغییر حقوق فرد غیرفعال) در بستهٔ تصمیم ثبت شده‌اند و هنوز پرسیده نشده‌اند.
+- هنگام انتخاب نخستین شاخص‌ها باید مشخص شود دادهٔ منبع از چه سنی به بعد دیگر معتبر نشان داده نشود.
+
+---
+
+# Round 1 (commit c7d41ea)
+
 VERDICT: REWORK (advisory: ahead of the formal start, DEC-036 open; one P1, two P2)
 PHASE/STEP: PHASE_10 / 10.3 part 2 (HR, pay and metrics engine, service layer) COMMIT: c7d41ea (base b20c55f), worktree /tmp/wt102; reviewed 2026-12-23
 

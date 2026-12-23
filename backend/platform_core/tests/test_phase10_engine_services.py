@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import datetime as dt
 import functools
+import inspect
 import json
 import uuid
 from collections.abc import Callable
@@ -13,7 +14,10 @@ from typing import Any
 
 import jsonschema  # type: ignore[import-untyped]
 import pytest
+from django.db import transaction
+from django.db.models.functions import Now
 
+from platform_core.analytics import commands as metric_commands
 from platform_core.costing import commands, estimates, p10common, quotes, rates, read
 from platform_core.costing.models import (
     Estimate,
@@ -32,13 +36,22 @@ from platform_core.devtools import phase10_factories as f
 from platform_core.devtools.engine_fixtures import caller
 from platform_core.devtools.phase01_factories import user
 from platform_core.devtools.phase02_engine import Who
-from platform_core.engine.errors import AccessDenied, AleekhanError, ErrorCode, MfaRequired, VersionConflict
+from platform_core.engine.errors import (
+    AccessDenied,
+    AleekhanError,
+    EngineContractError,
+    ErrorCode,
+    MfaRequired,
+    VersionConflict,
+)
 from platform_core.engine.events import CATALOGUE
 from platform_core.engine.redaction import REDACTED
 from platform_core.engineering.bom_models import BomRevision
 from platform_core.engineering.opc_models import OpcResourceRequirement
 from platform_core.engineering.time_models import TimeStandard
+from platform_core.hr import commands as hr_commands
 from platform_core.hr.models import LabourRateRun, PayAccessLog
+from platform_core.material.models import MaterialUomConversion
 from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
 from platform_core.tests import phase10_world as w
 from platform_core.tests import test_api_contract_planned_phase10 as contract
@@ -142,7 +155,7 @@ def test_without_the_permission_every_use_case_is_403_and_nothing_is_written() -
         lambda: quotes.revise_quote(nobody, pk, **rev, **v),
         lambda: quotes.review_quote_revision(nobody, pk, **note),
         lambda: quotes.issue_quote_revision(nobody, pk, valid_until="2099-01-01", **note),
-        lambda: quotes.withdraw_quote_revision(nobody, pk, **note),
+        lambda: quotes.withdraw_quote_revision(nobody, pk, reason="x", **v),
         lambda: read.list_rate_cards(nobody),
         lambda: read.list_rate_revisions(nobody, pk),
         lambda: read.list_material_prices(nobody),
@@ -495,6 +508,34 @@ def test_a_failed_access_log_fails_the_read(
         read.get_estimate(paid.caller, est.pk)
 
 
+def test_a_restricted_figure_is_not_read_inside_an_outer_transaction(
+    maker: Who, checker: Who, paid: Who, complete: None
+) -> None:
+    """As REV-1068: a rollback of the caller would take the log with it."""
+    world = w.world()
+    assert world.labour is not None
+    card = world.labour.card_id
+    est = reviewed(maker, checker, world)
+    q, _rev = offer(maker, est)
+    calls: list[Callable[[Who], Any]] = [
+        lambda who: read.list_rate_revisions(who.caller, card),
+        lambda who: read.get_estimate(who.caller, est.pk),
+        lambda who: read.list_estimates(who.caller),
+        lambda who: read.get_quote(who.caller, q.pk),
+        lambda who: read.list_quotes(who.caller),
+    ]
+    for call in calls:
+        with pytest.raises(EngineContractError, match="outer transaction"), transaction.atomic():
+            call(paid)
+        with transaction.atomic():
+            call(maker)  # sees nothing restricted, so nothing has to be logged
+    assert not PayAccessLog.objects.exists()
+    assert not AuditEvent.objects.filter(action="costing.restricted_rate.read").exists()
+    for call in calls:
+        call(paid)
+    assert PayAccessLog.objects.count() == len(calls)
+
+
 # ------------------------------------------------------------------------------------------------ quotes
 def test_the_life_of_a_quote(maker: Who, checker: Who, complete: None) -> None:
     est = reviewed(maker, checker, w.world(labour=False))
@@ -523,7 +564,7 @@ def test_the_life_of_a_quote(maker: Who, checker: Who, complete: None) -> None:
     first.refresh_from_db()
     assert first.status == "REVISED" and first.closed_at is not None
     refused(R10.STATE_NOT_ALLOWED, issue, checker, second)  # older than the issued one
-    end: dict[str, Any] = {"note": SECRET, "expected_version": third.row_version}
+    end: dict[str, Any] = {"reason": SECRET, "expected_version": third.row_version}
     third = quotes.withdraw_quote_revision(checker.caller, third.pk, **end)
     assert (third.status, third.close_reason) == ("WITHDRAWN", SECRET)
     shown = read.get_quote(maker.caller, q.pk)
@@ -580,7 +621,7 @@ def again(who: Who, q: Quote, est: Estimate) -> QuoteRevision:
 def withdraw(who: Who, rev: QuoteRevision) -> QuoteRevision:
     rev.refresh_from_db()
     return quotes.withdraw_quote_revision(
-        who.caller, rev.pk, note="synthetic reason", expected_version=rev.row_version
+        who.caller, rev.pk, reason="synthetic reason", expected_version=rev.row_version
     )
 
 
@@ -697,6 +738,23 @@ def test_the_consumption_limit_is_an_invalid_quantity(maker: Who, complete: None
         assert estimated(maker, world, quantity="9").completeness == "COMPLETE"
         exc = refused(R10.INVALID, estimated, maker, world, quantity="11")
         assert exc.code == ErrorCode.VALIDATION_FAILED and exc.errors[0].field == "quantity"
+
+
+def test_an_approved_conversion_that_no_price_needs_does_not_block_an_order(
+    maker: Who, complete: None
+) -> None:
+    """REV-1082: square metre to square millimetre, while the price is per square metre."""
+    world = w.world()
+    small, unit = f4.uom("AREA"), world.line.qty_uom_id
+    assert unit is not None
+    row = MaterialUomConversion.objects.create(
+        from_uom_id=unit, to_uom=small, factor=D(1_000_000), basis_note=SECRET,
+        created_by=user(),
+    )  # fmt: skip
+    MaterialUomConversion.objects.filter(pk=row.pk).update(
+        status="APPROVED", decided_by=user(), decided_at=Now()
+    )
+    assert estimated(maker, world, quantity="10000").completeness == "COMPLETE"
 
 
 def test_amounts_above_the_limit_are_refused_at_entry_and_at_approval(maker: Who, checker: Who) -> None:
@@ -874,6 +932,45 @@ def test_lists_are_paged_by_id(maker: Who) -> None:
     first = read.list_rate_cards(maker.caller, limit=2)
     rest = read.list_rate_cards(maker.caller, limit=2, after=uuid.UUID(first[-1]["id"]))
     assert [len(first), len(rest)] == [2, 1] and first[-1]["id"] < rest[0]["id"]
+
+
+# ------------------------------------------------------------------------------------------------ bodies
+@pytest.mark.parametrize("module", [commands, hr_commands, metric_commands], ids=["costing", "hr", "metrics"])
+def test_a_body_with_a_wrong_key_is_invalid_and_names_the_field(module: Any) -> None:
+    """REV-1085, for every operation. The refusal comes before the idempotency record."""
+    who = w.holder(*w.PERMISSIONS)
+    schemas = contract._schemas()
+    asked = {op["operationId"]: op for _path, _method, op in contract._operations()}
+
+    def send(operation: str, body: dict[Any, Any]) -> tuple[str, str]:
+        exc = refused(
+            R10.INVALID, module.run, who.caller,
+            key=uuid.uuid4(), operation=operation, body=body, target=uuid.uuid4(), expected_version=1,
+        )  # fmt: skip
+        assert exc.code == ErrorCode.VALIDATION_FAILED and "987654" not in f"{exc} {exc.errors}"
+        return exc.errors[0].field, str(exc)
+
+    for operation in sorted(module.OPERATIONS):
+        for key in ("zzz", "request_id", "expected_version", "caller", "card_id", "quote_id"):
+            assert send(operation, {key: "987654"})[0] == key, operation
+        for bad in ("987654", "a987654", "salary\x00", "\ud800", "x" * 5000, "", 987654, None):
+            assert send(operation, {bad: "987654"})[0] == "body", operation
+        if operation not in asked:  # completeTrainingRecord is missing in the contract (10.4)
+            continue
+        ref = asked[operation]["requestBody"]["content"]["application/json"]["schema"]["$ref"]
+        schema = schemas[ref.rsplit("/", 1)[1]]
+        required = schema.get("required", [])
+        taken = {
+            n: p.default is p.empty
+            for n, p in inspect.signature(module._COMMANDS[operation][0]).parameters.items()
+            if p.kind is p.KEYWORD_ONLY and n not in ("request_id", "expected_version")
+        }
+        assert set(taken) == set(schema["properties"]), operation  # a request of the contract is accepted
+        assert {n for n, needed in taken.items() if needed} == set(required), operation
+        for missing in required:
+            body = {n: "987654" for n in required if n != missing}
+            assert send(operation, body)[0] == missing, operation
+    assert not IdempotencyRecord.objects.exists()
 
 
 # ------------------------------------------------------------------------------------------------ idempotency

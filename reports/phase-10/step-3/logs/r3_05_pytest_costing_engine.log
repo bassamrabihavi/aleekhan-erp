@@ -1,0 +1,5 @@
+$ pytest -q --tb=short platform_core/tests/test_phase10_engine_pure.py platform_core/tests/test_phase10_engine_services.py platform_core/tests/test_phase10_engine_races.py
+........................................................................ [ 87%]
+..........                                                               [100%]
+82 passed in 117.98s (0:01:57)
+exit=0

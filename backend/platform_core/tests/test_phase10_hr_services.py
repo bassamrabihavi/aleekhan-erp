@@ -758,6 +758,18 @@ def test_a_retry_after_a_key_change_gets_its_answer(committed: None, settings: A
     assert PayChangeRequest.objects.count() == 1
 
 
+@pytest.mark.django_db(transaction=True)
+def test_a_second_value_with_a_known_key_leaves_a_trace(committed: None) -> None:
+    """REV-1102."""
+    maker, body, key = w.holder(*REQUEST), _body(f5.member()), uuid.uuid4()
+    send = functools.partial(commands.run, maker.caller, key=key, operation="createPayChangeRequest")
+    send(body=body)
+    refused_with(ErrorCode.IDEMPOTENCY_KEY_REUSED, send, body={**body, "proposed_salary_value": "98765"})
+    denied = AuditEvent.objects.get(outcome="DENIED", actor_id=maker.caller.user_id)
+    assert denied.after is not None and denied.after["code"] == "IDEMPOTENCY_KEY_REUSED"
+    assert "98765" not in json.dumps([denied.after, denied.before, denied.reason], default=str)
+
+
 def refused_with(code: ErrorCode, fn: Callable[..., Any], /, *args: Any, **kw: Any) -> AleekhanError:
     with pytest.raises(AleekhanError) as info:
         fn(*args, **kw)

@@ -10,7 +10,8 @@
 * Answers of writes are built with :data:`WRITE`: idempotency records store them, so they hold no cost,
   margin or labour rate, whatever the caller may read.
 * Showing a restricted figure is audited in the same transaction, and for a group of one person also logged in
-  ``hr_pay_access_log``: there the rate is that person's pay. If that fails, the read fails.
+  ``hr_pay_access_log``: there the rate is that person's pay. If that fails, the read fails, and
+  so it does inside an outer transaction, which could undo the rows.
 """
 
 from __future__ import annotations
@@ -83,10 +84,15 @@ def restricted_runs(estimate_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, set[
 def log_restricted(
     caller: Caller, resource: str, run_ids: Iterable[uuid.UUID], request_id: uuid.UUID | None
 ) -> None:
-    """Call before a read returns figures that reveal the rates of ``run_ids``."""
+    """Call before a read returns figures that reveal the rates of ``run_ids``. Refused inside an outer
+    transaction: its rollback would remove the log after the figure was shown (as REV-1068)."""
+    # not at the top: hr.pay imports costing.read, which imports this module
+    from platform_core.hr.pay import _outermost
+
     runs = sorted(set(run_ids))
     if not runs:
         return
+    _outermost()
     with unit_of_work(caller.context(request_id), require_event=False) as uow:
         uow.audit(
             action="costing.restricted_rate.read",

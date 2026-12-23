@@ -120,7 +120,12 @@ def create_rate_card(
 def create_labour_rate_run(
     caller: Caller, *, resource_class_id: Any, as_of: Any, request_id: uuid.UUID | None = None
 ) -> LabourRateRun:
-    """Refused until the minutes basis is decided; then HR computes it with ``pure.group_rate``."""
+    """Refused until the minutes basis is decided; then HR computes it with ``pure.group_rate``.
+
+    DO NOT OPEN before P10-D8 is settled for successive and overlapping runs (REV-1081). The threshold
+    ``policy.SMALL_GROUP_BELOW`` looks at one run alone. Two visible runs of large groups that differ in one
+    member or one pay record, or two classes that share members, give one person's pay by subtraction to a
+    reader without the pay permission. The packet names two ways; neither is chosen."""
     authorize(caller, LABOUR_RUN)
     refuse(R10.COSTING_METHOD_NOT_APPROVED, field="resource_class_id", detail=_LABOUR_CLOSED)
 
@@ -144,6 +149,7 @@ def propose_rate(
         if card.kind == RateKind.LABOUR:
             if amount_rial is not None:  # INV-10-16
                 refuse(R10.INVALID, field="amount_rial", detail="a labour rate is never typed in")
+            # REV-1081: the condition at create_labour_rate_run holds for opening this one too
             refuse(R10.COSTING_METHOD_NOT_APPROVED, field="labour_rate_run_id", detail=_LABOUR_CLOSED)
         if card.kind == RateKind.OVERHEAD:
             refuse(R10.COSTING_METHOD_NOT_APPROVED, field="card_id", detail="no overhead driver is approved")
