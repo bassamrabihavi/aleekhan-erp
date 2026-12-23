@@ -29,8 +29,8 @@ export interface AssistantState {
   state: GatewayState | null;
   stoppedBy: StoppedBy;
   blockers: string[];
-  /** False: the caller has no permission of the assistant; `state` is then how this version is delivered. */
-  live: boolean;
+  /** False: the caller has no permission that shows the state. It is then unknown to him, on or off (REV-1183). */
+  visible: boolean;
   loading: boolean;
 }
 
@@ -38,10 +38,9 @@ function useAssistantState(): AssistantState {
   const { canAny } = useAuth();
   const mine = useMyTools();
   const gateway = useGateway();
-  // this version cannot be switched on before DEC-140 (the gate is code), so OFF is true for everybody without a right
-  if (!canAny([PERM11.aiUse, PERM11.aiGateway])) return { state: "OFF", stoppedBy: null, blockers: ["DEC-140"], live: false, loading: false };
+  if (!canAny([PERM11.aiUse, PERM11.aiGateway])) return { state: null, stoppedBy: null, blockers: [], visible: false, loading: false };
   const seen = gateway.data ?? mine.data;
-  return { state: seen?.state ?? null, stoppedBy: seen?.stopped_by ?? null, blockers: seen?.blockers ?? [], live: true, loading: !seen && !gateway.isError && !mine.isError };
+  return { state: seen?.state ?? null, stoppedBy: seen?.stopped_by ?? null, blockers: seen?.blockers ?? [], visible: true, loading: !seen && !gateway.isError && !mine.isError };
 }
 
 export function AssistantPage({ conversationId }: { conversationId: string | null }) {
@@ -52,7 +51,7 @@ export function AssistantPage({ conversationId }: { conversationId: string | nul
   const [draft, setDraft] = useState("");
   const rows = questions.data?.items ?? [];
   const shown = rows.find((r) => r.request_id === traced) ?? [...rows].reverse().find((r) => r.state === "ANSWERED" || r.state === "REFUSED" || r.state === "FAILED") ?? null;
-  const off = now.state === "ON" ? null : now.state === null ? "وضعیت دستیار دریافت نشده است." : now.state === "OFF" ? "دستیار خاموش است و منتظر تصمیم کارفرما (DEC-140) است." : "دستیار متوقف شده است.";
+  const off = !now.visible ? "وضعیت دستیار بدون مجوز آن دیده نمی‌شود." : now.state === "ON" ? null : now.state === null ? "وضعیت دستیار دریافت نشده است." : now.state === "OFF" ? (now.blockers.includes("DEC-140") ? "دستیار خاموش است و منتظر تصمیم کارفرما (DEC-140) است." : "دستیار خاموش است و فقط مالک آن را روشن می‌کند.") : "دستیار متوقف شده است.";
   return (
     <div className="page p5page p5fit p11fit p11fit--p45" data-testid="page-assistant">
       <PageHead
@@ -66,7 +65,7 @@ export function AssistantPage({ conversationId }: { conversationId: string | nul
               owner="دستیار هوشمند · AI Gateway"
               sources={[
                 { label: "داده پاسخ", detail: "ماژول‌های سفارش، سریال، برنامه و موجودی؛ با شماره نسخه و زمان" },
-                { label: "تأمین‌کننده", detail: "انتخاب نشده؛ منتظر تصمیم کارفرما (DEC-140)" },
+                { label: "تأمین‌کننده", detail: "انتخاب آن با کارفرماست (DEC-140)" },
                 { label: "سابقه", detail: "پرسش و پاسخ رمزشده؛ متن پس از ۹۰ روز پاک می‌شود (DEC-137)" },
               ]}
             />
@@ -101,7 +100,7 @@ function Figures({ now, rows }: { now: AssistantState; rows: AiRequest[] | null 
       <Kpi label="درخواست‌های امروز" value={usage.data ? toFaDigits(usage.data.items.reduce((n, r) => n + r.request_count, 0)) : "—"} note={usage.data ? "همه کاربران" : can(PERM11.aiUsage) ? "دریافت نشده" : "مجوز دیدن ندارید"} testId="kpi-today" />
       <Kpi label="پاسخ‌های دارای مرجع" value={rows ? `${toFaDigits(answered.filter((r) => r.sources.length > 0).length)} از ${toFaDigits(answered.length)}` : "—"} note={rows ? "در این گفتگو" : "گفتگویی باز نیست"} testId="kpi-sourced" />
       <Kpi label="پیشنهاد در انتظار تأیید" value={open === undefined ? "—" : toFaDigits(open)} note={can(PERM11.aiNote) ? "یادداشت باز شما؛ بدون اقدام خودکار" : "بدون اقدام خودکار"} tone="critical" testId="kpi-notes" />
-      <Kpi label="وضعیت ارائه‌دهنده" value={st?.label ?? "—"} note={now.state === "OFF" ? "انتخاب نشده؛ DEC-140" : now.stoppedBy === "COST_REPORT" ? "توقف خودکار به‌خاطر هزینه" : now.loading ? "در حال دریافت…" : now.state === null ? "دریافت نشد" : "فقط با مالک روشن می‌شود"} testId="kpi-gateway" />
+      <Kpi label="وضعیت ارائه‌دهنده" value={st?.label ?? "—"} note={!now.visible ? "مجوز دیدن ندارید" : now.state === "OFF" && now.blockers.includes("DEC-140") ? "انتخاب نشده؛ DEC-140" : now.stoppedBy === "COST_REPORT" ? "توقف خودکار به‌خاطر هزینه" : now.loading ? "در حال دریافت…" : now.state === null ? "دریافت نشد" : "فقط با مالک روشن می‌شود"} testId="kpi-gateway" />
     </ul>
   );
 }
@@ -142,7 +141,7 @@ function DataPolicy() {
         </table>
       </TableWrap>
       <ul className="plain-list">
-        <li>این فهرست تصمیم کارفرما (DEC-110) است و فقط وقتی دستیار روشن باشد به‌کار می‌آید؛ تا آن زمان هیچ داده‌ای بیرون نمی‌رود.</li>
+        <li>این فهرست تصمیم کارفرما (DEC-110) است و فقط وقتی دستیار روشن باشد به‌کار می‌آید؛ هنگام خاموشی هیچ داده‌ای بیرون نمی‌رود.</li>
         <li>متن پرسش و پاسخ رمزشده نگهداری و پس از ۹۰ روز پاک می‌شود (DEC-137). فقط خود پرسنده متن را می‌بیند.</li>
         <li>هر پرسش جدا فرستاده می‌شود؛ پرسش‌ها و پاسخ‌های پیشین همراه آن نمی‌رود.</li>
       </ul>

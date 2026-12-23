@@ -26,7 +26,7 @@ import { useAction } from "../lib/useAction";
 import { DefineFieldDialog, FieldsSection } from "./DynamicFields";
 import { LayoutWorkspace } from "./LayoutDesigner";
 import { Section } from "./phase05Shared";
-import { Action11, P11Tabs } from "./phase11Shared";
+import { Action11, NOT_IN_FORMS, P11Tabs } from "./phase11Shared";
 
 const C = { propose: "platform.config.parameter.propose", publish: "platform.config.parameter.publish" };
 
@@ -63,11 +63,11 @@ export function ParametersPage() {
       <PageHead
         page={OWNER}
         title={TITLE}
-        lead="فیلد فرم، محل و ترتیب نمایش، دسترسی، پیش‌نمایش و انتشار نسخه‌دار."
+        lead={NOT_IN_FORMS}
         actions={
           <>
             <PageInfoButtons
-              help={<p>فقط چیدمان پنج فرم تنظیم می‌شود: مشتری، محصول، استایل، سفارش و سریال. نویسنده پیش‌نویس می‌سازد، پیش‌نمایش می‌بیند و ارسال می‌کند؛ نفر دوم تأیید و منتشر می‌کند و هیچ‌کس، حتی مالک، کار خودش را تأیید نمی‌کند (DEC-136). چیدمان دسترسی را بیشتر نمی‌کند؛ سرور هر بار دوباره بررسی می‌کند.</p>}
+              help={<p>فقط چیدمان پنج فرم تنظیم می‌شود: مشتری، محصول، استایل، سفارش و سریال. نویسنده پیش‌نویس می‌سازد، پیش‌نمایش می‌بیند و ارسال می‌کند؛ نفر دوم تأیید و منتشر می‌کند و هیچ‌کس، حتی مالک، کار خودش را تأیید نمی‌کند (DEC-136). چیدمان فقط می‌تواند دسترسی را محدودتر کند. {NOT_IN_FORMS}</p>}
               owner="مدیریت سیستم · پیکربندی فیلد و UI"
               sources={[
                 { label: "فیلدهای ماژول", detail: "تعریف خود ماژول؛ این‌جا فقط محل، ترتیب و محدودیت آن تنظیم می‌شود" },
@@ -126,7 +126,7 @@ const CONTROLS: readonly (readonly [string, string, ToneLabel])[] = [
   ["نوع داده و UOM", "متن، عدد، تاریخ، گزینه، ارجاع؛ بدون واحد", { label: "سنجش نوع در سرور", tone: "success" }],
   ["قابل جستجو و گزارش", "فیلد پویا هنوز در جستجو و گزارش نمی‌آید", { label: "هنوز ساخته نشده", tone: "neutral" }],
   ["وابستگی فرمول", "شرط اجباری بودن فقط از فیلدهای همان چیدمان", { label: "مانع ارسال و انتشار", tone: "warning" }],
-  ["Field Permissions", "مخفی / فقط خواندنی / قابل ویرایش", { label: "در سرور اعمال می‌شود", tone: "success" }],
+  ["Field Permissions", "مخفی / فقط خواندنی / قابل ویرایش", { label: "فرم‌ها هنوز نمی‌خوانند", tone: "neutral" }],
   ["نسخه UI", "تأیید نفر دوم، انتشار و بازگشت", { label: "ثبت در ممیزی", tone: "info" }],
 ];
 

@@ -65,7 +65,7 @@ export function ChatPanel({ conversationId, now, off, questions, draft, onDraft,
       }
     >
       <ActionError error={archive.error} />
-      {now.state === "OFF" ? null : <StateNote now={now} />}
+      {now.state === "OFF" || !now.visible ? null : <StateNote now={now} />}
       {conversationId && can(PERM11.aiUse) ? (
         <DataView query={questions} loading="در حال دریافت گفتگو…" errorTitle="گفتگو دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "در این گفتگو هنوز پرسشی نیست." }}>
           {(d) => (
@@ -83,12 +83,24 @@ export function ChatPanel({ conversationId, now, off, questions, draft, onDraft,
 /** Off or stopped is a state with a reason, in plain words. */
 function StateNote({ now }: { now: AssistantState }) {
   if (now.state === "ON") return null;
+  if (!now.visible) {
+    return (
+      <div data-testid="assistant-state">
+        <strong>وضعیت دستیار برای شما دیده نمی‌شود.</strong>
+        <p>دیدن وضعیت (روشن یا خاموش) و پرسیدن، مجوز دستیار می‌خواهد که شما ندارید. تقسیم این مجوزها منتظر تصمیم کارفرما (<bdi dir="ltr">DEC-134</bdi>) است.</p>
+      </div>
+    );
+  }
   if (now.state === null) return <p className="notice notice--warning" role="status" data-testid="assistant-state">{now.loading ? "در حال دریافت وضعیت دستیار…" : "وضعیت دستیار دریافت نشد؛ تا دریافت آن پرسشی فرستاده نمی‌شود."}</p>;
   if (now.state === "OFF") {
     return (
       <div data-testid="assistant-state">
         <strong>دستیار هوشمند خاموش است.</strong>
-        <p>منتظر تصمیم کارفرما درباره تأمین‌کننده، قرارداد و سقف هزینه است (<bdi dir="ltr">DEC-140</bdi>). تا آن زمان پرسشی گرفته نمی‌شود، داده‌ای از شرکت بیرون نمی‌رود و پاسخی برای نمایش نیست.</p>
+        {now.blockers.includes("DEC-140") ? (
+          <p>منتظر تصمیم کارفرما درباره تأمین‌کننده، قرارداد و سقف هزینه است (<bdi dir="ltr">DEC-140</bdi>). تا آن زمان پرسشی گرفته نمی‌شود، داده‌ای از شرکت بیرون نمی‌رود و پاسخی برای نمایش نیست.</p>
+        ) : (
+          <p>فقط مالک آن را روشن می‌کند. تا آن زمان پرسشی گرفته نمی‌شود و داده‌ای از شرکت بیرون نمی‌رود.</p>
+        )}
         {now.blockers.filter((b) => b !== "DEC-140").length > 0 ? <p>تصمیم‌های باز دیگر: <bdi dir="ltr">{now.blockers.filter((b) => b !== "DEC-140").join("، ")}</bdi></p> : null}
       </div>
     );
@@ -123,7 +135,7 @@ function AskBox({ now, conversationId, archived, off, draft, onDraft }: { now: A
   }
   return (
     <form className="callout11" onSubmit={(e) => { e.preventDefault(); if (useIt) void ask(); }} data-testid="ask-form">
-      {now.state === "OFF" ? <StateNote now={now} /> : null}
+      {now.state === "OFF" || !now.visible ? <StateNote now={now} /> : null}
       {useIt ? (
         <>
           <label className="field__label" htmlFor="ai-question">پرسش شما</label>

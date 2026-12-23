@@ -23,7 +23,7 @@ import { useAction } from "../lib/useAction";
 import { DefineFieldDialog } from "./DynamicFields";
 import { LayoutHistory } from "./LayoutHistory";
 import { Section } from "./phase05Shared";
-import { Action11, CutHint } from "./phase11Shared";
+import { Action11, CutHint, NOT_IN_FORMS } from "./phase11Shared";
 import { ExpressionEditor, ReasonField, Submit } from "./RuleEditor";
 
 const NO_LAYOUT_RIGHT = "دیدن چیدمان فرم‌ها مجوز platform.config.layout.read می‌خواهد. تقسیم این مجوزها منتظر تصمیم کارفرما (DEC-134) است.";
@@ -104,9 +104,9 @@ export function LayoutWorkspace({ children }: { children: ReactNode }) {
             <DataView query={layouts} loading="در حال دریافت چیدمان‌ها…" errorTitle="چیدمان فرم‌ها دریافت نشد">
               {() =>
                 !layout ? (
-                  <p className="field__hint" data-testid="layout-none">برای فرم «{FORM_SCOPE[scope]}» چیدمانی ساخته نشده است؛ فرم همان شکل ماژول خود را دارد.</p>
+                  <p className="field__hint" data-testid="layout-none">برای فرم «{FORM_SCOPE[scope]}» چیدمانی ساخته نشده است.</p>
                 ) : (
-                  <DataView query={revisions} loading="در حال دریافت نسخه‌ها…" errorTitle="نسخه‌های چیدمان دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "این چیدمان هنوز نسخه‌ای ندارد؛ فرم همان شکل ماژول خود را دارد." }}>
+                  <DataView query={revisions} loading="در حال دریافت نسخه‌ها…" errorTitle="نسخه‌های چیدمان دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "این چیدمان هنوز نسخه‌ای ندارد." }}>
                     {() => <FieldList fields={fields} zone={zone} choices={known} locked={locked} onChange={change} onSettings={(f) => { setDialog({ settings: f }); }} />}
                   </DataView>
                 )
@@ -238,7 +238,7 @@ function PreviewPanel({ layout, rev, dirty, zone, choices }: { layout: FormLayou
                 {shown.map((f) => (
                   <TrialField key={f.field_key} entry={f} choice={choices?.get(f.field_key)} value={mine[f.field_key] ?? ""} onChange={(v) => { setTyped({ of: id, values: v === "" ? Object.fromEntries(Object.entries(mine).filter(([k]) => k !== f.field_key)) : { ...mine, [f.field_key]: v } }); }} />
                 ))}
-                {shown.length === 0 ? <p className="field__hint">با مجوزهای شما فیلدی در این محل نمایش داده نمی‌شود؛ پیش‌نمایش همان چیزی است که خود شما در فرم می‌بینید.</p> : null}
+                {shown.length === 0 ? <p className="field__hint">با مجوزهای شما فیلدی در این محل نمایش داده نمی‌شود؛ پیش‌نمایش با مجوزهای خود شما ساخته می‌شود.</p> : null}
               </div>
               <CutHint what="فیلد" />
               {p.problems.length > 0 ? (
@@ -255,7 +255,7 @@ function PreviewPanel({ layout, rev, dirty, zone, choices }: { layout: FormLayou
       ) : (
         <p className="field__hint">{nothing}</p>
       )}
-      <p className="ruleline ruleline--warning ruleline--tight">فیلد اجباری تازه فقط برای رکوردهایی لازم است که پس از تاریخ شروع آن ساخته شوند؛ رکوردهای پیشین معتبر می‌مانند (DEC-136).</p>
+      <p className="ruleline ruleline--warning ruleline--tight">هیچ فرمی هنوز فیلد اجباری چیدمان را نمی‌خواهد. وقتی بخواهد، فقط برای رکوردهای پس از تاریخ شروع آن است (DEC-136).</p>
       <ol className="steps5" aria-label="مسیر نسخه" data-testid="layout-steps">
         {STEPS.map((x, i) => (
           <li key={x} className={i < reached ? "step5 step5--on" : "step5"} data-fid-item title={STEP_FA[i]} aria-current={rev && i === Math.min(reached, 5) - 1 ? "step" : undefined}>
@@ -309,7 +309,7 @@ function CreateLayoutDialog({ scope, onClose }: { scope: string; onClose: () => 
   return (
     <ReasonDialog
       title={`ساخت چیدمان فرم ${FORM_SCOPE[scope] ?? scope}`}
-      description="برای هر فرم یک چیدمان ساخته می‌شود. تا انتشار نخستین نسخه، فرم همان شکل ماژول خود را دارد."
+      description={`برای هر فرم یک چیدمان ساخته می‌شود. ${NOT_IN_FORMS}`}
       submitLabel="ساخت چیدمان"
       action={action}
       onClose={onClose}

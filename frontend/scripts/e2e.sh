@@ -76,6 +76,10 @@ echo "== server: $("$PSQL" -d postgres -Atc 'SHOW server_version')"
 echo "== create throw-away database $DB"
 "$PSQL" -d postgres -v ON_ERROR_STOP=1 -qc "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null || exit 1
 "$PSQL" -d postgres -v ON_ERROR_STOP=1 -qc "CREATE DATABASE $DB ENCODING 'UTF8' TEMPLATE template0" >/dev/null || exit 1
+# REV-1182: a random mark of this run on the database itself; TEST-ONLY servers refuse a database without it.
+E2E_DB_MARKER="aleekhan-e2e-throwaway:$("$E2E_PYTHON" -c 'import secrets; print(secrets.token_hex(16))' | tr -d '\r')"
+export E2E_DB_MARKER
+"$PSQL" -d postgres -v ON_ERROR_STOP=1 -qc "COMMENT ON DATABASE $DB IS '$E2E_DB_MARKER'" >/dev/null || exit 1
 
 # Backend env for runserver (dev). The build commit is the real HEAD so the UI can be tied to a commit.
 export PGDATABASE="$DB"

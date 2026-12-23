@@ -15,14 +15,14 @@ import { toneLabel } from "../lib/labels";
 import { FORM_SCOPE, REVISION11 } from "../lib/labels11";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11, WaitingNote } from "./phase11Shared";
+import { Action11, NOT_IN_FORMS, WaitingNote } from "./phase11Shared";
 
 type Move = "approve" | "reject" | "publish" | "rollback";
 const MOVES: Record<Move, { title: string; text: string; button: string }> = {
   approve: { title: "تأیید چیدمان", text: "چیدمان تأیید می‌شود و منتظر انتشار می‌ماند.", button: "تأیید" },
   reject: { title: "رد چیدمان", text: "این نسخه بسته می‌شود؛ نویسنده پیش‌نویس تازه می‌سازد.", button: "رد" },
-  publish: { title: "انتشار چیدمان", text: "از تاریخ اثر، فرم برای همه با این چیدمان نشان داده می‌شود. رکوردهای پیشین معتبر می‌مانند.", button: "انتشار" },
-  rollback: { title: "بازگشت به این چیدمان", text: "محتوای این نسخه به‌صورت یک نسخه تازه بی‌درنگ جاری می‌شود. اگر فیلدی از آن بازنشسته شده باشد، بازگشت رد می‌شود.", button: "بازگشت" },
+  publish: { title: "انتشار چیدمان", text: `این نسخه با تاریخ اثر خود «منتشرشده» ثبت می‌شود. ${NOT_IN_FORMS} این کار فرم‌ها را تغییر نمی‌دهد.`, button: "انتشار" },
+  rollback: { title: "بازگشت به این چیدمان", text: `محتوای این نسخه به‌صورت یک نسخه تازه بی‌درنگ منتشر می‌شود. اگر فیلدی از آن بازنشسته شده باشد، بازگشت رد می‌شود. ${NOT_IN_FORMS} این کار فرم‌ها را تغییر نمی‌دهد.`, button: "بازگشت" },
 };
 const OWN = "شما در نوشتن این نسخه نقش داشته‌اید؛ نفر دوم تصمیم می‌گیرد و مالک هم استثنا نیست (DEC-136).";
 
@@ -57,7 +57,7 @@ export function LayoutHistory({ layout, scope, query, rev, choices, dirty, onPic
                       {d.items.map((r) => (
                         <tr key={r.revision_id} aria-selected={r === rev} data-testid={`layout-revision-${String(r.revision_no)}`}>
                           <td><button type="button" className="linkbtn" aria-pressed={r === rev} disabled={dirty} title={dirty ? "تغییر ذخیره‌نشده دارید." : undefined} onClick={() => { onPick(r.revision_id); }}>نسخه {toFaDigits(r.revision_no)}</button></td>
-                          <td><StatusChip {...toneLabel(REVISION11, r.status)} />{r.revision_id === layout.published_revision_id ? (Date.parse(r.effective_from) > query.dataUpdatedAt ? " از تاریخ اثر" : " جاری") : ""}</td>
+                          <td><StatusChip {...toneLabel(REVISION11, r.status)} />{r.revision_id === layout.published_revision_id ? (Date.parse(r.effective_from) > query.dataUpdatedAt ? " از تاریخ اثر" : " آخرین منتشرشده") : ""}</td>
                           <td>{toFaDigits(r.fields.length)}</td>
                           <td>{formatJalaliDateTime(r.effective_from)}</td>
                           <td>{r.reason}</td>
@@ -144,13 +144,13 @@ function Difference({ path, rev, rows, choices }: { path: string; rev: LayoutRev
   };
   return (
     <section aria-labelledby="layout-diff" data-testid="layout-diff">
-      <h4 id="layout-diff" className="panel__sub">تفاوت با چیدمان جاری</h4>
+      <h4 id="layout-diff" className="panel__sub">تفاوت با آخرین چیدمان منتشرشده</h4>
       <DataView query={q} loading="در حال مقایسه…" errorTitle="مقایسه دریافت نشد">
         {(d) =>
           d.base_revision_id === null ? (
-            <p className="field__hint">چیدمان جاری دیگری نیست؛ چیزی برای مقایسه وجود ندارد.</p>
+            <p className="field__hint">چیدمان منتشرشده دیگری نیست؛ چیزی برای مقایسه وجود ندارد.</p>
           ) : d.changes.length === 0 ? (
-            <p className="field__hint">محتوا با چیدمان جاری یکی است.</p>
+            <p className="field__hint">محتوا با آخرین چیدمان منتشرشده یکی است.</p>
           ) : (
             <TableWrap>
               <table className="table table--plain">

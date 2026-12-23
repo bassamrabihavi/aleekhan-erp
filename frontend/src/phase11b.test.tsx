@@ -95,6 +95,23 @@ describe("page 42: form layouts and fields", () => {
     expect(screen.getByTestId("layout-rollback-disabled")).toHaveAttribute("title", expect.stringContaining("نسخه منتشرشده پیشین"));
   });
 
+  it("says on the page and in the publish dialogs that no form uses a layout yet (REV-1181)", async () => {
+    const told = "هنوز هیچ فرمی از این چیدمان‌ها و فیلدها استفاده نمی‌کند";
+    stub(CONFIG, config(layoutRev({ status: "APPROVED" }), {
+      "GET /admin/dynamic-fields/syn_one/options": () => ok({ field_key: "syn_one", datatype: "ENUM", allowed_values: ["الف"], reference_scope: null, status: "DRAFT", author_ids: [OTHER], row_version: 3 }),
+    }));
+    open("#/parameters");
+    expect(await screen.findByTestId("page-parameters")).toHaveTextContent(told);
+    await userEvent.click(await screen.findByTestId("layout-publish"));
+    expect(screen.getByTestId("layout-decide-dialog")).toHaveTextContent(told);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByTestId("field-open-syn_one"));
+    await waitFor(() => { expect(screen.getByTestId("field-publish")).toBeEnabled(); });
+    await userEvent.click(screen.getByTestId("field-publish"));
+    expect(screen.getByTestId("field-move-dialog")).toHaveTextContent(told);
+    expect(document.body).not.toHaveTextContent(/نشان داده می‌شود\. رکوردهای پیشین|در سرور اعمال می‌شود|از فرم‌ها برداشته/);
+  });
+
   it("the author of a field sees why he cannot publish it", async () => {
     stub(CONFIG, config(layoutRev()));
     open("#/parameters");
@@ -184,11 +201,24 @@ describe("page 45: assistant", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
-  it("without any permission of the assistant: the same true text and no request", async () => {
-    const calls = stub([], {});
+  it("without a permission of the assistant the state is unknown to him, on or off: no claim and no request (REV-1183)", async () => {
+    for (const state of ["ON", "OFF"]) {
+      const calls = stub([], assistant(state));
+      const one = open("#/assistant");
+      expect(await screen.findByTestId("assistant-state")).toHaveTextContent("وضعیت دستیار برای شما دیده نمی‌شود");
+      expect(screen.getByTestId("kpi-gateway")).toHaveTextContent("مجوز دیدن ندارید");
+      expect(screen.getByTestId("page-assistant")).not.toHaveTextContent(/دستیار (هوشمند )?خاموش است|DEC-140/);
+      expect(screen.getByTestId("ask-disabled")).toBeDisabled();
+      expect(calls.some((c) => c.path.includes("/ai/"))).toBe(false);
+      one.unmount();
+    }
+  });
+
+  it("OFF without an open decision does not name DEC-140 as the reason", async () => {
+    stub(ASK, assistant("OFF", [], { "GET /ai/tools": () => ok({ state: "OFF", stopped_by: null, blockers: [], items: [] }) }));
     open("#/assistant");
-    expect(await screen.findByTestId("assistant-state")).toHaveTextContent("DEC-140");
-    expect(calls.some((c) => c.path.includes("/ai/"))).toBe(false);
+    await waitFor(() => { expect(screen.getByTestId("assistant-state")).toHaveTextContent("فقط مالک آن را روشن می‌کند"); });
+    expect(screen.getByTestId("page-assistant")).not.toHaveTextContent("DEC-140");
   });
 
   it("a state that could not be read stays unknown and blocks the question", async () => {

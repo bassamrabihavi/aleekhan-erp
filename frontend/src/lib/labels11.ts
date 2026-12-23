@@ -40,7 +40,7 @@ export const REASON11: Readonly<Record<string, string>> = {
   JOB_OWNED_BY_MODULE: "این پردازش فقط از صفحه ماژول خودش تکرار می‌شود.",
   JOB_FORCE_CANCEL_PROTECTED: "پردازش محافظت‌شده متوقف نمی‌شود.",
   APPROVER_IS_AUTHOR: "نویسنده نسخه نمی‌تواند آن را تأیید یا رد کند (DEC-111).",
-  PUBLISHER_IS_AUTHOR: "نویسنده نسخه نمی‌تواند آن را منتشر کند (DEC-111).",
+  PUBLISHER_IS_AUTHOR: "نویسنده نسخه نمی‌تواند آن را منتشر کند (قاعده‌ها: DEC-111، چیدمان و فیلد: DEC-136).",
   RULE_DECISION_NOT_APPROVED: "تصمیمی که این قاعده به آن تکیه دارد هنوز در فهرست تصمیم‌های تصویب‌شده سامانه نیست.",
   RULE_NOT_IN_FORCE: "نسخه جاری وجود ندارد.",
   LAYOUT_FIELD_NOT_PUBLISHED: "این فیلد منتشر نشده یا بازنشسته شده است.",

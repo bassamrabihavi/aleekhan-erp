@@ -10,6 +10,9 @@ import { DECISION_FA11 } from "../lib/labels11";
 import { rowsInView } from "../lib/rowsInView";
 import { AI_ANY, OWNER_ROLE, PERM11 } from "../api/phase11";
 
+/** REV-1181: true today, on page 42 and in its dialogs. Remove it (and its uses) when the module forms read the layouts. */
+export const NOT_IN_FORMS = "هنوز هیچ فرمی از این چیدمان‌ها و فیلدها استفاده نمی‌کند.";
+
 /** «منتظر تصمیم کارفرما» next to an action that the server refuses until the decision is made. Not an error. */
 export function WaitingNote({ decision, children, testId = "waiting-note" }: { decision: string; children?: ReactNode; testId?: string }) {
   return (

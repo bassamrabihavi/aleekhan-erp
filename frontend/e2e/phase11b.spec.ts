@@ -134,7 +134,10 @@ test("LAYOUT-01 (page 42): field and layout by one person, published by another;
     await reason(approver, "بررسی ساختگی");
     await expect(c.getByTestId("layout-detail-status")).toContainText("منتظر انتشار", { timeout: 15_000 });
     if (round === 1) await shots11(c, "page42-approved", async () => { await expect(c.getByTestId("layout-detail")).toBeVisible(); });
+    await expect(c.getByTestId("page-parameters").getByText("هنوز هیچ فرمی از این چیدمان‌ها").first()).toBeVisible();
     await c.getByTestId("layout-publish").click();
+    await expect(c.getByTestId("layout-decide-dialog")).toContainText("هنوز هیچ فرمی"); // REV-1181
+    if (round === 1) await shots11(c, "page42-publish-dialog", async () => { await expect(c.getByTestId("layout-decide-dialog")).toBeVisible(); });
     await reason(approver, "انتشار ساختگی");
     await expect(c.getByTestId("layout-detail-status")).toContainText("منتشرشده", { timeout: 15_000 });
     await openForm(p, "customer");
@@ -189,7 +192,7 @@ test("page 42: a wrong draft is not sent; states; the reader changes nothing; ax
   d.on("request", (r) => { if (/form-layouts|dynamic-fields|\/ai\//.test(r.url())) asked.push(r.url()); });
   await go(d, "/parameters", "page-parameters");
   await go(d, "/assistant", "assistant-state");
-  await expect(d.getByTestId("assistant-state")).toContainText("DEC-140");
+  await expect(d.getByTestId("assistant-state")).toContainText("برای شما دیده نمی‌شود");
   await expect(d.getByTestId("ask-disabled")).toBeDisabled();
   expect(asked).toHaveLength(0);
   await expect.poll(() => d.evaluate(async () => (await fetch("/api/v1/admin/form-layouts")).status)).toBe(403);
@@ -274,6 +277,16 @@ test("AI-02 (page 45) [test server, scripted provider]: ask, confirm, sources, n
   await go(it.page, "/assistant", "gateway-panel");
   await expect(it.page.getByTestId("gateway-disable-disabled")).toBeDisabled();
   await expect(it.page.getByTestId("tool-revoke-disabled")).toBeDisabled();
+  // a person without a permission of the assistant, while it is ON: nothing false, no request (REV-1183)
+  const denied = await who("denied", browser);
+  await sendToFakeAssistant(denied.ctx);
+  const asked: string[] = [];
+  denied.page.on("request", (r) => { if (r.url().includes("/ai/")) asked.push(r.url()); });
+  await go(denied.page, "/assistant", "assistant-state");
+  await expect(denied.page.getByTestId("assistant-state")).toContainText("برای شما دیده نمی‌شود");
+  await expect(denied.page.getByTestId("page-assistant")).not.toContainText(/خاموش است|DEC-140/);
+  expect(asked).toHaveLength(0);
+  await shots11(denied.page, "page45-no-permission-on", async () => { await expect(denied.page.getByTestId("assistant-state")).toBeVisible(); });
 
   // a question: nothing leaves before the person has seen and confirmed the exact text
   await go(p, "/assistant", "ai-question");

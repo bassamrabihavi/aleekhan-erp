@@ -2072,7 +2072,8 @@ paths:
       - DEC-136
       description: 'Requires permission `platform.config.layout.publish` (PROPOSED, DEC-134; not in the catalogue,
         nobody holds it: 403). Fresh MFA step-up. Its rule gate DEC-136 is open. A field that
-        becomes mandatory is demanded only from records made after the start of the layout.'
+        becomes mandatory is demanded only from records made after the start of the layout.
+        Whoever wrote on the revision is refused with 409 `PUBLISHER_IS_AUTHOR`, the owner included (DEC-136).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'

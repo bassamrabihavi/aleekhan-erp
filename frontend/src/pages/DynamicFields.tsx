@@ -17,7 +17,7 @@ import { FIELD_STATUS, FIELD_TYPE, FORM_SCOPE, SECURITY_CLASS } from "../lib/lab
 import { useDynamicFields } from "../lib/queries11";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11, WaitingNote } from "./phase11Shared";
+import { Action11, NOT_IN_FORMS, WaitingNote } from "./phase11Shared";
 import { ReasonField, Submit } from "./RuleEditor";
 
 const KEY = /^[a-z][a-z0-9_]{2,63}$/;
@@ -114,8 +114,8 @@ export function DefineFieldDialog({ scope, onClose }: { scope: string; onClose: 
 }
 
 const MOVE = {
-  publish: { title: "انتشار فیلد", text: "فیلد منتشر می‌شود و دیگر تغییر نمی‌کند. تا یک چیدمان منتشرشده آن را نیاورد، در هیچ فرمی دیده نمی‌شود.", button: "انتشار" },
-  retire: { title: "بازنشسته کردن فیلد", text: "فیلد از فرم‌ها برداشته می‌شود. مقدارهای ثبت‌شده حذف نمی‌شود.", button: "بازنشسته کردن" },
+  publish: { title: "انتشار فیلد", text: `فیلد منتشر می‌شود، دیگر تغییر نمی‌کند و می‌توان آن را در چیدمان گذاشت. ${NOT_IN_FORMS} این کار فرم‌ها را تغییر نمی‌دهد.`, button: "انتشار" },
+  retire: { title: "بازنشسته کردن فیلد", text: `فیلد دیگر در چیدمان تازه نمی‌آید. مقدارهای ثبت‌شده حذف نمی‌شود. ${NOT_IN_FORMS} این کار فرم‌ها را تغییر نمی‌دهد.`, button: "بازنشسته کردن" },
 } as const;
 
 function FieldDialog({ field, onClose }: { field: DynamicField; onClose: () => void }) {

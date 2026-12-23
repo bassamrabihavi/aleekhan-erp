@@ -4,14 +4,14 @@
 PROJECT: Aleekhan
 PHASE: PHASE_11 (NOT formally started; preparatory work)
 STEP: 11.5 UI, pages 36, 42, 45 and 47
-COMMIT SHA: part A dc909ca (base 85bff40; WIP ea65dde); part B and rework 5f153b9 (WIP 0885fc9)
+COMMIT SHA: part A dc909ca (base 85bff40; WIP ea65dde); part B and rework 5f153b9 (WIP 0885fc9); second rework (section 16) PENDING_COMMIT_SHA
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: both parts are written and tested. No step status, PASS or Gate is claimed.
 TIME OF REPORT (UTC): 2026-12-23
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 ```
 
-**Read sections 10 to 15 first.** Sections 1 to 9 describe part A as delivered in dc909ca. Its logs, screenshots and fidelity
+**Read sections 10 to 16 first; section 16 is the newest.** Sections 1 to 9 describe part A as delivered in dc909ca. Its logs, screenshots and fidelity
 files were overwritten by the later run, so the counts and scores that hold today are in sections 13 and 14.
 
 ## 1. Summary (part A)
@@ -128,8 +128,8 @@ Revert the commits. There is no migration and no data.
 
 **Page 45 (`#/assistant`)**
 - As delivered: «دستیار هوشمند خاموش است», waiting for the employer's decision on the provider (DEC-140). No question field, no
-  sample conversation, answer or figure of the mockup. Everybody who is signed in can read this; without a permission no
-  request is sent.
+  sample conversation, answer or figure of the mockup. Without a permission of the assistant the page says that the
+  state is not visible to this person and sends no request (REV-1183, section 16).
 - Which data may leave (DEC-110), which never, and the 90 days (DEC-137) are always shown.
 - Switched on (tested only with the scripted provider of the test environment): a question, the exact outbound text, confirmation
   or cancellation by the person, the answer with sources and trace, archive, notes.
@@ -224,3 +224,36 @@ All 34 pages reach 95 % at every size. No older page is below it.
 - Out of scope / proposed: use the layouts in the module forms; `run_ai_requests` as a service.
 
 Questions: DEC-135 (one person or two, for rules, layouts and fields), DEC-134 (permissions), DEC-138 (notes), DEC-140 (provider).
+
+## 16. Second rework: REV-1181 to REV-1184 (PENDING_COMMIT_SHA)
+
+| Issue | What changed |
+|---|---|
+| REV-1181 (P1) | «هنوز هیچ فرمی از این چیدمان‌ها و فیلدها استفاده نمی‌کند.» is the line under the title of page 42. The dialogs for publishing and going back (layout) and for publishing and retiring (field) say it too, with «این کار فرم‌ها را تغییر نمی‌دهد». Corrected: «جاری» is now «آخرین منتشرشده»; "Field Permissions" says the forms do not read it yet; the texts on mandatory fields, preview, a form without a layout, creation and the page help. The sentence is one constant, `NOT_IN_FORMS`, to be removed when the forms read layouts |
+| REV-1182 (P2) | `phase11_fake_server.py` refuses `DATABASE_URL`, an `ALEEKHAN_ENV` other than dev or test (also unset), and a missing marker. After `django.setup()` it asks the real connection for the database name and its comment. `scripts/e2e.sh` writes a random marker of the run as that comment. The gates are opened only after these checks |
+| REV-1183 (P3) | Without a permission the page says «وضعیت دستیار برای شما دیده نمی‌شود», sends no request and names neither OFF nor DEC-140. No server change was needed. Found on the way: an OFF state without an open decision no longer names DEC-140 as its reason |
+| REV-1184 (P3) | The refusal names DEC-111 (rules) and DEC-136 (layouts and fields); `publishFormLayoutRevision` says that an author is refused. The contract version stays 0.8.0-unmerged (text only) |
+
+| Check | Result | Log |
+|---|---|---|
+| Unit tests (same six groups as section 14) | 105 passed | `vitest.txt` |
+| E2E of pages 42 and 45, real stack | 4 passed, and 1 with the backend stopped | `e2e-pages-42-45.txt` |
+| Refused cases of the test server (11), and `runserver_e2e` (5) | 16 passed | `pytest-fake-server-guard.txt` |
+| PHASE_11 HTTP contract, flows, hardening, planned contract | 109 passed | `pytest-api-phase11.txt` |
+| Contracts and route parity | 5190 passed | `pytest-contracts.txt` |
+| Type check, eslint, build, ruff, mypy, OpenAPI validation, fit CSS, secret scan (no history) | clean | the logs of the same name |
+
+Fidelity, enforced, own folder `fidelity-rework/` (`fidelity-42-45.txt`):
+
+| Page | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 42 | 96.6 % | 97.2 % | 98.1 % | 96.1 % |
+| 45 | 98.0 % | 98.6 % | 98.8 % | 98.6 % |
+
+- These rows replace those of pages 42 and 45 in section 13. The other 32 pages were not measured again.
+- As a separate box in the designer panel the sentence cost page 42 its score at 390 (93.5 %); therefore it is the line under the
+  title, in place of the general description that stood there.
+- Page 45 is scored as OFF for a person with permission; the text for a person without one is not scored.
+- The E2E of pages 36 and 47 and of PHASE_01 was not repeated. `scripts/e2e.sh` serves every phase and now also writes the marker.
+- `[WebServer]` lines were removed from the two saved browser logs.
+- The tree was not committed during the runs. No migration, no permission, no change in backend code except one new test file.

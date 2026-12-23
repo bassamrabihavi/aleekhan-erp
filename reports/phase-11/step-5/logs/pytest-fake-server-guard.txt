@@ -1,0 +1,4 @@
+$ pytest -q -p no:cacheprovider --create-db platform_core/tests/test_phase11_fake_server_guard.py platform_core/tests/test_runserver_e2e.py
+................                                                         [100%]
+16 passed in 88.57s (0:01:28)
+exit 0

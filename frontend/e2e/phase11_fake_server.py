@@ -1,7 +1,8 @@
 """TEST-ONLY second server of the PHASE_11 E2E suite: page 45 with the assistant switched ON.
 
 ``python3 e2e/phase11_fake_server.py <port>`` (started and stopped by ``e2e/phase11-assistant.ts``). It serves the
-throw-away E2E database under ``ALEEKHAN_ENV=test`` and, in this process only, treats the open decisions DEC-138 and
+throw-away E2E database under ``ALEEKHAN_ENV=test`` (REV-1182: it refuses every other database, judged on the connection
+Django really uses and the marker of ``scripts/e2e.sh``) and, in this process only, treats the open decisions DEC-138 and
 DEC-140 as approved and installs the scripted ``FakeProvider`` of the backend tests: no connection leaves the machine and
 every answer is synthetic. The ordinary server of the suite keeps every gate closed and has no provider."""
 
@@ -15,9 +16,14 @@ import time
 from pathlib import Path
 from types import MappingProxyType
 
-DB = os.environ.get("PGDATABASE", "")
-if not DB or DB != os.environ.get("E2E_DB", "aleekhan_e2e"):
-    sys.exit("refused: only the throw-away database of scripts/e2e.sh")
+DB = os.environ.get("E2E_DB", "aleekhan_e2e")
+MARKER = os.environ.get("E2E_DB_MARKER", "")
+if os.environ.get("DATABASE_URL"):
+    sys.exit("refused: DATABASE_URL is set")
+if os.environ.get("ALEEKHAN_ENV") not in ("dev", "test"):
+    sys.exit("refused: ALEEKHAN_ENV is not dev or test")
+if not re.fullmatch(r"aleekhan-e2e-throwaway:[0-9a-f]{32}", MARKER):
+    sys.exit("refused: no throw-away marker (run through scripts/e2e.sh)")
 os.environ["ALEEKHAN_ENV"] = "test"
 os.environ["DJANGO_SETTINGS_MODULE"] = "aleekhan.settings"
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
@@ -27,7 +33,19 @@ import django
 django.setup()
 
 from django.core.management import call_command
-from django.db import connections
+from django.db import connection, connections
+
+with connection.cursor() as cur:
+    cur.execute(
+        "SELECT datname, shobj_description(oid, 'pg_database') FROM pg_database"
+        " WHERE datname = current_database()"
+    )
+    used, comment = cur.fetchone()
+if used != DB:
+    sys.exit(f"refused: Django uses the database {used}, not {DB}")
+if comment != MARKER:
+    sys.exit(f"refused: the database {used} has no marker of this run")
+
 from platform_core.ai import runner
 from platform_core.ai.provider import (
     FinalAnswer,
