@@ -34,11 +34,12 @@ P04_HEAD = (APP, "0045_phase04_integration")
 P05_SEED = (APP, "0048_phase05_seed_catalogue")
 # PHASE_06 0051-0054 (06.2) sit on top: empty in these tests, they reverse first (refused while PHASE_06 data
 # or a v6.0 role holder exists - test_phase06_migrations.py)
-HEAD = (APP, "1003_phase10_rollback_guard")  # PHASE_10 (temporary number) on top of 0056
+HEAD = (APP, "1004_phase10_matrix_v100")  # PHASE_10 (temporary number) on top of 0056
 GUARDS05 = import_module("platform_core.migrations.0047_phase05_db_guards")
 SEED05 = import_module("platform_core.migrations.0048_phase05_seed_catalogue")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
 GUARDS04 = import_module("platform_core.migrations.0040_phase04_db_guards")
 P05_MIGRATIONS = {
     "0046_phase05_schema",
@@ -82,13 +83,20 @@ def test_0046_0049_reverse_to_0045_and_forward_restore_the_same_schema_and_catal
         assert after["permissions"] == [
             p
             for p in catalogue_before["permissions"]
-            if p[0] not in V50.PERMISSIONS and p[0] not in V60.PERMISSIONS
+            if not any(p[0] in v.PERMISSIONS for v in (V50, V60, V100))
         ]
         # 0054 (v6.0) reverses first, then 0049 (v5.0)
         assert after["roles"] == [
-            (code, kind, status, V50.PREVIOUS_VERSIONS.get(code, V60.PREVIOUS_VERSIONS.get(code, version)))
+            (
+                code,
+                kind,
+                status,
+                V50.PREVIOUS_VERSIONS.get(
+                    code, V60.PREVIOUS_VERSIONS.get(code, V100.PREVIOUS_VERSIONS.get(code, version))
+                ),
+            )
             for code, kind, status, version in catalogue_before["roles"]
-            if code not in V50.ROLES and code not in V60.ROLES
+            if not any(code in v.ROLES for v in (V50, V60, V100))
         ]
         assert after["sources"] == catalogue_before["sources"]
     finally:
@@ -140,15 +148,22 @@ def test_0049_reverse_is_refused_while_a_user_holds_a_v50_role() -> None:
 
 
 def without_v60(catalogue: dict[str, list[tuple[Any, ...]]]) -> dict[str, list[tuple[Any, ...]]]:
-    """The catalogue as the reverse of 0054 (matrix v6.0, DEC-094) leaves it: no v6.0 permission or role, the
-    re-used roles back on their previous version."""
+    """The catalogue as the reverse of 1004 (v10.0) and 0054 (v6.0, DEC-094) leaves it: none of their
+    permissions and roles, the re-used roles back on their previous version."""
     return {
         "sources": catalogue["sources"],
-        "permissions": [p for p in catalogue["permissions"] if p[0] not in V60.PERMISSIONS],
+        "permissions": [
+            p for p in catalogue["permissions"] if p[0] not in {*V60.PERMISSIONS, *V100.PERMISSIONS}
+        ],
         "roles": [
-            (code, kind, status, V60.PREVIOUS_VERSIONS.get(code, version))
+            (
+                code,
+                kind,
+                status,
+                V60.PREVIOUS_VERSIONS.get(code, V100.PREVIOUS_VERSIONS.get(code, version)),
+            )
             for code, kind, status, version in catalogue["roles"]
-            if code not in V60.ROLES
+            if code not in V60.ROLES and code not in V100.ROLES
         ],
     }
 

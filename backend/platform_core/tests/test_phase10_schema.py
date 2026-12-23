@@ -58,6 +58,7 @@ from platform_core.tests.test_phase05_db_races import _second_session_waits_for_
 
 GUARDS = import_module("platform_core.migrations.1002_phase10_db_guards")
 ROLLBACK = import_module("platform_core.migrations.1003_phase10_rollback_guard")
+MATRIX = import_module("platform_core.migrations.1004_phase10_matrix_v100")
 TABLES = list(GUARDS.PHASE10_TABLES)
 APP = "platform_core"
 BEFORE = (APP, "0056_phase06_unlotted_opening")
@@ -89,8 +90,12 @@ def test_tables_exist_are_listed_everywhere_and_hold_no_row() -> None:
     assert set(ROLLBACK.DATA_TABLES) == set(TABLES)
     for t in TABLES:
         assert _rows(f"SELECT count(*) FROM public.{t}") == [(0,)], t  # noqa: S608 - fixed table names
-    # no permission or role of the phase before P10-D1 is decided
-    assert not _rows("SELECT 1 FROM platform_permission WHERE action ~ '^(costing|hr|analytics)[.]'")
+    # the roles of 1004 exist, and nobody holds one (DEC-003)
+    assert not _rows(
+        "SELECT 1 FROM platform_role_assignment a JOIN platform_role r ON r.id = a.role_id "
+        "WHERE r.code = ANY(%s)",
+        [list(MATRIX.ROLES)],
+    )
 
 
 @db
@@ -1520,6 +1525,19 @@ def test_a_line_and_a_backdated_end_of_its_price_never_both_succeed() -> None:
 P10 = {"1001_phase10_schema", "1002_phase10_db_guards", "1003_phase10_rollback_guard"}
 
 
+def without_v100(catalogue: dict[str, list[tuple[Any, ...]]]) -> dict[str, list[tuple[Any, ...]]]:
+    """The catalogue as the reverse of 1004 leaves it."""
+    return {
+        "sources": catalogue["sources"],
+        "permissions": [p for p in catalogue["permissions"] if p[0] not in MATRIX.PERMISSIONS],
+        "roles": [
+            (code, kind, status, MATRIX.PREVIOUS_VERSIONS.get(code, version))
+            for code, kind, status, version in catalogue["roles"]
+            if code not in MATRIX.ROLES
+        ],
+    }
+
+
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.usefixtures("phase10_tx")
 def test_migrate_down_and_up_restores_the_same_schema_and_touches_nothing_else() -> None:
@@ -1527,9 +1545,9 @@ def test_migrate_down_and_up_restores_the_same_schema_and_touches_nothing_else()
     full, catalogue = _snapshot(), _catalogue()
     try:
         _migrate(BEFORE)
-        assert not P10 & _applied()
+        assert not (P10 | {"1004_phase10_matrix_v100"}) & _applied()
         down = _snapshot()
-        assert _catalogue() == catalogue
+        assert _catalogue() == without_v100(catalogue)
         views = _rows("SELECT viewname FROM pg_views WHERE schemaname = 'public' AND viewname ~ '^hr_'")
         assert views == []
     finally:
@@ -1553,7 +1571,7 @@ def test_rollback_is_refused_while_a_row_exists() -> None:
     try:
         with pytest.raises(RuntimeError, match=r"PHASE10_ROLLBACK_REFUSED: .*analytics_metric"):
             _migrate(BEFORE)
-        assert P10 <= _applied()
+        assert P10 <= _applied()  # 1004 (nobody holds a role of it) went first, then 1003 refused
         assert Metric.objects.filter(pk=metric.pk).exists()
     finally:
         _migrate(_leaf())

@@ -675,8 +675,9 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
 Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 43 of 44 operations are routed;
 `GET /hr/performance-summary` waits for PHASE_07 and is not (404). The merge into `openapi-draft.yaml` is open.
 
-- **Nobody can use it yet.** P10-D1 is open, no PHASE_10 permission or role is seeded: every operation answers
-  403. `POST /hr/labour-rate-runs` is refused for everybody (409 `RULE_NOT_APPROVED`).
+- **Roles**: matrix v10.0, seeded by migration 1004 ([PHASE_10_PERMISSION_MATRIX.md](../security/PHASE_10_PERMISSION_MATRIX.md);
+  P10-D1 (a), PROVISIONAL). No person is assigned to a new role; without a role every operation answers 403. A pay
+  request cannot pass its first stage yet: no role holds the performance review or the management approval. `POST /hr/labour-rate-runs` is refused for everybody (409 `RULE_NOT_APPROVED`).
 - **Order**: rate limit, session, permission (+ fresh MFA), `Idempotency-Key`, `If-Match`, body, engine. A
   permission held outside the GLOBAL scope gives an empty list and 404 elsewhere (also for the list of pay
   requests, because that refusal is audited).

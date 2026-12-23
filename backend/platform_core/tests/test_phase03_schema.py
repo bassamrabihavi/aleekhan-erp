@@ -286,6 +286,8 @@ def test_matrix_v30_seed_equals_section_9_of_the_matrix_document_cell_by_cell() 
     # 0054, DEC-094 = N6-1 (a) APPROVED (section 14): every role re-used by PHASE_06 moved to 6.0
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
     later.update({c: v60.MATRIX_VERSION for c in v60.PREVIOUS_VERSIONS})
+    v100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")  # P10-D1 (a) PROVISIONAL
+    later.update({c: v100.MATRIX_VERSION for c in v100.PREVIOUS_VERSIONS})
     assert {c: (r.status, r.matrix_version) for c, r in roles.items()} == {
         c: ("ACTIVE", later.get(c, "3.0")) for c in V30_COLUMNS.values()
     }

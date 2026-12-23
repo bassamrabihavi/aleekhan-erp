@@ -9,7 +9,8 @@ INV-10-07, -08). Pay is the full cost to the employer (P10-D9 (a)).
 * **Stages.** Each stage is decided by one person who is neither the requester nor the writer, nor an earlier
   decider, nor the member. WHO decides a stage is open (names, DEC-022), so it is a permission:
   ``hr.payroll_request.decide`` of the contract plus the one of the stage (:data:`STAGE_PERMISSION`). With the
-  contract permission alone an HR person could give the management approval. No role holds any of them.
+  contract permission alone an HR person could give the management approval. Migration 1004 gives the HR stage
+  to ``hr_manager`` and the other two to no role, so a request stops at the first stage until they are named.
 * **Effect.** The pay record is written in the transaction of the last approval when the start date has come,
   otherwise by :func:`apply_due_pay` on that day; ``created_by`` is the person who gave the last approval.
   Requests that could never take effect are refused (start not after the newest record, or equal to that of

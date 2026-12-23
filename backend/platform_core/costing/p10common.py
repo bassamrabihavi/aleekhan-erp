@@ -4,8 +4,8 @@
   locks), the caller's ``expected_version`` (412), maker != checker, the state machine, the write, one audit
   row and one catalogued outbox event. Reads that feed a decision happen inside the unit of work, so all
   PHASE_10 writes are serialised by the chain lock and see the newest committed rows (READ COMMITTED).
-* No PHASE_10 permission exists in the catalogue yet (P10-D1 is open), so on a real database every use case
-  answers 403 until a matrix version adds them.
+* Who holds which permission: matrix v10.0 (migration 1004, P10-D1 (a) PROVISIONAL); without a role every
+  use case answers 403.
 * Audit and event values hold ids, revision numbers and states. A typed reason, note or margin basis may
   quote an amount: it is stored in its own column and never copied into the audit row (P10-C16).
 * :func:`db_guard` maps the rule names of migration 1002 to refusal reasons; other database errors are

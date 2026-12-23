@@ -1,5 +1,5 @@
-"""PHASE_10 / 10.4: who may call what over HTTP, and what a caller sees. P10-D1 is open: on a real database
-nobody may call anything. SYNTHETIC permissions, people and values only (``phase10_world``)."""
+"""PHASE_10 / 10.4: who may call what over HTTP, and what a caller sees. The real roles are tested in
+``test_phase10_matrix``. SYNTHETIC roles, people and values only (``phase10_world``)."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from platform_core.devtools.phase02_engine import Who
 from platform_core.engineering.opc_models import OpcOperation
 from platform_core.hr import pay
 from platform_core.hr.models import PayAccessLog
-from platform_core.identity.models import Permission, RoleAssignment, RolePermission
+from platform_core.identity.models import Permission, RoleAssignment
 from platform_core.material.models import MaterialUomConversion
 from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
 from platform_core.tests import phase01_api as api
@@ -65,13 +65,13 @@ def everything(c: Any, op_id: str) -> Any:
 
 # ------------------------------------------------------------------------------------------------ matrix
 @db
-def test_on_a_real_database_every_operation_is_403(http: None) -> None:
+def test_without_a_role_every_operation_is_403(http: None) -> None:
+    """The state after migration 1004: the roles exist, and no person holds one (DEC-003)."""
     ours = {op["x-aleekhan-permission"] for _m, _p, op in OPS.values()} | set(pay.STAGE_PERMISSION.values())
-    assert ours <= set(w.PERMISSIONS)
-    assert not Permission.objects.filter(action__in=ours).exists()
-    assert not RolePermission.objects.filter(permission_id__in=ours).exists()
-    boss = api.superuser()  # every permission that exists
-    client = api.session_client(boss)
+    assert Permission.objects.filter(action__in=ours).count() == len(ours)
+    assert not RoleAssignment.objects.filter(role__code__in=list(w.MATRIX.ROLES)).exists()
+    nobody = person()
+    client = api.session_client(nobody)
     for op_id in OPS:
         got = everything(client, op_id)
         assert (got.status_code, api.code(got)) == (403, "ACCESS_DENIED"), op_id
@@ -80,7 +80,7 @@ def test_on_a_real_database_every_operation_is_403(http: None) -> None:
         assert call(Client(), op_id).status_code == 401
     assert not IdempotencyRecord.objects.exists() and not PayAccessLog.objects.exists()
     denied = AuditEvent.objects.filter(outcome="DENIED", action__startswith="hr.pay")
-    assert denied.count() == 2 * len(PAY) and set(denied.values_list("actor_id", flat=True)) == {boss.pk}
+    assert denied.count() == 2 * len(PAY) and set(denied.values_list("actor_id", flat=True)) == {nobody.pk}
     assert api.get(client, "/hr/performance-summary").status_code == 404
 
 

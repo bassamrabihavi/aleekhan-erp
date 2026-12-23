@@ -43,8 +43,9 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
+V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")  # moved some v6.0 roles on
 APP = "platform_core"
-HEAD = (APP, "1003_phase10_rollback_guard")  # PHASE_10 (temporary number) on top of 0056
+HEAD = (APP, "1004_phase10_matrix_v100")  # PHASE_10 (temporary number) on top of 0056
 BEFORE = (APP, "0053_phase06_rollback_guard")
 OWNER_GUARDS = ("platform_role_permission_guard", "platform_role_kind_guard", "platform_permission_ba_guard")
 
@@ -189,14 +190,16 @@ def test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants() -> None:
     ) == {("SCOPE", "")}
     new = {r.code: r for r in Role.objects.filter(code__in=list(V60.ROLES))}
     assert set(new) == set(V60.ROLES) and len(new) == 5
-    assert {(r.kind, r.status, r.matrix_version, r.decision_id, r.provenance) for r in new.values()} == {
-        ("BUSINESS", "ACTIVE", "6.0", "DEC-094", "MIGRATION_SEED")
+    assert {(r.kind, r.status, r.decision_id, r.provenance) for r in new.values()} == {
+        ("BUSINESS", "ACTIVE", "DEC-094", "MIGRATION_SEED")
     }
+    later = dict.fromkeys(V100.PREVIOUS_VERSIONS, V100.MATRIX_VERSION)
+    assert {c: r.matrix_version for c, r in new.items()} == {c: later.get(c, "6.0") for c in V60.ROLES}
     assert not RoleAssignment.objects.filter(role__code__in=list(V60.ROLES)).exists()  # DEC-003
     versions = dict(
         Role.objects.filter(code__in=list(V60.PREVIOUS_VERSIONS)).values_list("code", "matrix_version")
     )
-    assert versions == dict.fromkeys(V60.PREVIOUS_VERSIONS, "6.0")
+    assert versions == {c: later.get(c, "6.0") for c in V60.PREVIOUS_VERSIONS}
     # nobody else holds a PHASE_06 permission (employee, it_ops, security_auditor, toolroom_keeper, ...)
     assert set().union(*grants.values()) == set(V60.ROLES) | set(V60.PREVIOUS_VERSIONS)
     for role in ("employee", "it_ops", "security_auditor", "toolroom_keeper"):

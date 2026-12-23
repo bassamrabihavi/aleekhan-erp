@@ -1,0 +1,5 @@
+$ (backend/) pytest -q --show-capture=no --tb=short --create-db platform_core/tests/test_api_phase10_contract.py platform_core/tests/test_api_phase10_pay.py platform_core/tests/test_api_contract_planned_phase10.py platform_core/tests/test_phase10_schema.py
+........................................................................ [ 84%]
+.............                                                            [100%]
+85 passed in 207.34s (0:03:27)
+exit=0

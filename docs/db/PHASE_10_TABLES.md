@@ -2,10 +2,11 @@
 
 Status: built 2026-12-22 from `docs/discovery/PHASE_10_DISCOVERY.md` sections 5 to 7. PHASE_10 is NOT ACTIVE.
 Kept apart from `ERD.md` while several phases work in parallel; merged there when the migrations get their final
-numbers. **Nothing is seeded**: no rate, price, metric, person, role or permission. DEC-021 is answered: (c), labour
+numbers. **No data is seeded**: no rate, price, metric or person. Permissions and roles are seeded by 1004 (P10-D1 (a),
+PROVISIONAL: [PHASE_10_PERMISSION_MATRIX.md](../security/PHASE_10_PERMISSION_MATRIX.md)). DEC-021 is answered: (c), labour
 rates are computed from real pay; machine and overhead rates are entered. P10-D9 is answered: (a), pay is the full cost
-to the employer; the minutes it is divided by are open. P10-D1 .. D8 are open; DEC-022 is answered for the owner, the
-names of the approvers are open.
+to the employer; the minutes it is divided by are open. P10-D8 is PROVISIONAL too, P10-D2 .. D7 are open; DEC-022 is
+answered for the owner, the names of the approvers are open.
 
 ## 1. Migrations (temporary numbers, app `platform_core`)
 | Migration | Content | Reverse |
@@ -13,9 +14,11 @@ names of the approvers are open.
 | `1001_phase10_schema` | 20 new tables; every CHECK / UNIQUE / FK / index inside `CreateModel`; depends on `0056` | tables dropped |
 | `1002_phase10_db_guards` | exclusion constraints, ciphertext CHECKs, `phase10_*` trigger functions, generic triggers, view `hr_pay_record_period_v`, `fk_` renaming | all removed, names restored |
 | `1003_phase10_rollback_guard` | seeds nothing | **refused** (`PHASE10_ROLLBACK_REFUSED`) while any PHASE_10 row exists |
+| `1004_phase10_matrix_v100` | permission matrix v10.0: 29 permissions, 4 new roles, 40 grants; no person; no schema change | **refused** (`PHASE10_MATRIX_ROLLBACK_REFUSED`) while a person holds a new role |
 
 No existing table, trigger or function is changed (tested: the schema at `0056` is equal before and after).
-To renumber: rename the files, move the dependency of the first one, then change `SCHEMA_MIGRATION_HEAD`, the event
+To renumber: rename the files, move the dependency of the first one, set `PREVIOUS_VERSIONS` of 1004 to the matrix
+before it, then change `SCHEMA_MIGRATION_HEAD`, the event
 golden file, the `HEAD` pins of the migration tests and the names in `test_schema.py` / `test_phase10_schema.py`.
 
 ## 2. Tables

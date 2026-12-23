@@ -19,12 +19,12 @@
       "log_path": "reports/phase-10/step-4/logs/12_orch_api.log"
     },
     {
-      "command": "pytest engine sets (55 passed)",
+      "command": "pytest engine sets (108 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-10/step-4/logs/12_orch_engine.log"
     },
     {
-      "command": "pytest contract and settings (108 passed)",
+      "command": "pytest contract and settings (55 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-10/step-4/logs/12_orch_contract.log"
     },

@@ -1,8 +1,8 @@
 """Synthetic PHASE_10 costing world for the 10.3 engine tests (not a test module). Every value is SYNTHETIC
 («محیط آزمایشی — داده ساختگی»): rates, prices, minutes, quantities and margins are invented test inputs.
 
-* :func:`holder` - TEST-ONLY: P10-D1 is open, so no migration seeds a PHASE_10 permission. The permissions of
-  the planned contract and one role per set of them are written to the throw-away test database.
+* :func:`holder` - TEST-ONLY: a person with exactly the given permissions of the seeded catalogue, through a
+  synthetic role of its own. Who gets what from the real roles is tested in ``test_phase10_matrix``.
 * :data:`POLICY` - TEST-ONLY: a policy that closes the open DEC-021 follow-ups, so that an estimate can be
   COMPLETE and the review and issue paths run. The shipped policy leaves every one open.
 * :func:`world` - an approved BOM and OPC with published time standards, and decided prices and rates.
@@ -16,6 +16,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from decimal import Decimal
+from importlib import import_module
 from types import MappingProxyType
 from typing import Any
 
@@ -34,7 +35,7 @@ from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase10_factories as f
-from platform_core.devtools.engine_fixtures import caller, give_role, person
+from platform_core.devtools.engine_fixtures import caller, ensure_catalogue, give_role, person
 from platform_core.devtools.phase01_factories import SYN, user
 from platform_core.devtools.phase02_engine import Who
 from platform_core.engineering.bom_models import BomLine, BomRevision
@@ -51,39 +52,11 @@ AS_OF = dt.date(2020, 2, 1)
 FAR = dt.date(2099, 1, 1)
 START_UTC = dt.datetime(2019, 12, 1, tzinfo=dt.UTC)
 
-# x-permission -> fresh MFA, as in docs/api/phase10-planned.yaml (compared by the service tests)
-PERMISSIONS = {
-    "costing.rate.read": False,
-    "costing.rate.propose": False,
-    "costing.rate.approve": True,
-    "costing.material_price.read": False,
-    "costing.material_price.propose": False,
-    "costing.material_price.approve": True,
-    "costing.estimate.read": False,
-    "costing.estimate.manage": False,
-    "costing.estimate.review": False,
-    "costing.breakdown.read": False,
-    "costing.margin.read": False,
-    "costing.quote.read": False,
-    "costing.quote.manage": False,
-    "costing.quote.issue": True,
-    "hr.labour_rate.run": True,
-    "hr.payroll.read": True,
-    "hr.skill.read": False,
-    "hr.skill.manage": False,
-    "hr.skill.approve": True,
-    "hr.payroll_request.read": True,
-    "hr.payroll_request.create": False,
-    "hr.payroll_request.decide": True,
-    # one per stage (hr/pay.STAGE_PERMISSION)
-    "hr.payroll_performance.decide": True,
-    "hr.payroll_hr.decide": True,
-    "hr.payroll_management.decide": True,
-    "analytics.metric.read": False,
-    "analytics.metric.manage": False,
-    "analytics.metric.approve": True,
-    # an existing permission of another module, for the lineage tests
-    "commercial.order.read": False,
+# permission -> fresh MFA: the matrix of migration 1004 (test_phase10_matrix compares it with the contract)
+MATRIX = import_module("platform_core.migrations.1004_phase10_matrix_v100")
+PERMISSIONS: dict[str, bool] = {
+    **{action: flags[1] for action, flags in MATRIX.PERMISSIONS.items()},
+    "commercial.order.read": False,  # of another module, for the lineage tests
 }
 COSTING = tuple(p for p in PERMISSIONS if p.startswith("costing."))
 PAYROLL = "hr.payroll.read"
@@ -109,21 +82,11 @@ def approve_metric_names(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def holder(*permissions: str, mfa: bool = True) -> Who:
     assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+    if not Permission.objects.filter(action=PAYROLL).exists():  # flushed by an earlier test
+        ensure_catalogue()
     code = f"syn_p10_{secrets.token_hex(4)}"
     role = Role.objects.create(code=code, name_fa=SYN, kind="BUSINESS", status="DRAFT")
     for action in permissions:
-        Permission.objects.get_or_create(
-            action=action,
-            defaults={
-                "module": action.split(".")[0],
-                "description_fa": SYN,
-                "mfa_step_up": PERMISSIONS[action],
-                "business_approval": False,
-                "maker_checker": False,
-                "matrix_version": "99.0",
-                "decision_id": "DEC-021",
-            },
-        )
         RolePermission.objects.create(role=role, permission_id=action, grant_mode="SCOPE")
     Role.objects.filter(pk=role.pk).update(status="ACTIVE", matrix_version="99.0")
     who = person()

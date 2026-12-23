@@ -1,9 +1,9 @@
 """Shared machinery of the PHASE_10 endpoints (10.4) on top of the PHASE_01 / PHASE_02 helpers.
 
 * **Permission** per operation as in ``docs/api/phase10-planned.yaml``, with a fresh MFA where the permission
-  asks for it. P10-D1 is open: no PHASE_10 permission is in the catalogue, so every operation answers 403 on a
-  real database. A permission held outside the GLOBAL scope gives an empty list, and 404 everywhere else (the
-  engine).
+  asks for it. The matrix v10.0 (migration 1004) gives them to roles; no person holds a new role until the
+  owner assigns one, and without a role every operation answers 403. A permission held outside the GLOBAL
+  scope gives an empty list, and 404 everywhere else (the engine).
 * **Order**: rate limit, permission, ``Idempotency-Key``, ``If-Match``, body, engine.
 * **Writes** go only through ``commands.run`` of their module (:func:`write`), never through
   ``api.idempotent``: the engine checks and hashes the request, for pay as a keyed fingerprint. The stored

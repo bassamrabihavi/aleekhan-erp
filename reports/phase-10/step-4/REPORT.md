@@ -7,8 +7,8 @@
    shared files: `api/urls.py`, `api/throttling.py`, `settings.py`, `.env.example`, `docs/api/API_RUNTIME.md`, and a named
    exception for PHASE_10 paths in the route-parity test, to be removed when the contract is merged with the main one.
 4. MIGRATIONS: none.
-5. TEST EVIDENCE (`logs/`), orchestrator runs: API 29 passed (12_orch_api), engine sets 55 passed (12_orch_engine), contract and
-   settings 108 passed (12_orch_contract). After them one variable in a test was renamed (secret scan false positive) and that
+5. TEST EVIDENCE (`logs/`), orchestrator runs: API 29 passed (12_orch_api), engine sets 108 passed (12_orch_engine), contract and
+   settings 55 passed (12_orch_contract). After them one variable in a test was renamed (secret scan false positive) and that
    file re-run: 12 passed (13). Implementer runs: route and contract parity 4,843 passed (06), costing 82 (07), HR, metrics and
    schema 131 (08), PHASE_01 to 06 contract and privacy 1,198 (10); log 09 shows 159 passed and 1 FAILED (`.env.example` lacked
    two variables), fixed and that file re-run: 24 passed (11). Full suite not run (DEC-083).

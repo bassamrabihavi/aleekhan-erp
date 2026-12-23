@@ -1,0 +1,4 @@
+$ (backend/) pytest -q --show-capture=no --tb=short --create-db platform_core/tests/test_phase10_matrix.py platform_core/tests/test_api_phase10_access.py
+.......................                                                  [100%]
+23 passed in 142.51s (0:02:22)
+exit=0

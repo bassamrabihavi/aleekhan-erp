@@ -1,0 +1,8 @@
+$ (backend/) pytest -q --show-capture=no --tb=short --create-db platform_core/tests/test_phase06_matrix.py platform_core/tests/test_phase01_schema.py platform_core/tests/test_phase01_step5_backend.py platform_core/tests/test_phase01_step7_dec056_v13.py platform_core/tests/test_phase01_authz_engine.py platform_core/tests/test_phase01_roles.py platform_core/tests/test_phase02_schema.py platform_core/tests/test_phase03_schema.py platform_core/tests/test_phase04_schema.py platform_core/tests/test_phase05_schema.py platform_core/tests/test_phase06_schema.py platform_core/tests/test_schema.py platform_core/tests/test_integration_events.py
+........................................................................ [ 24%]
+........................................................................ [ 48%]
+........................................................................ [ 72%]
+........................................................................ [ 96%]
+............                                                             [100%]
+300 passed in 174.66s (0:02:54)
+exit=0

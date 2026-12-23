@@ -85,6 +85,9 @@ def expected_matrix_versions() -> dict[str, str]:
     # PHASE_03 / 04 roles and are checked by the PHASE_06 matrix tests)
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
     out.update(dict.fromkeys(v60.PREVIOUS_VERSIONS, v60.MATRIX_VERSION))
+    # 1004 (P10-D1 (a) PROVISIONAL) moved some of them on to 10.0; only roles that are already listed here
+    v100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
+    out.update({r: v100.MATRIX_VERSION for r in v100.PREVIOUS_VERSIONS if r in out})
     return out
 
 
@@ -136,9 +139,10 @@ def test_migrated_grants_equal_the_seed_constants() -> None:
     v50_roles = set(import_module("platform_core.migrations.0049_dec084_matrix_v50").ROLES)
     # and the five PHASE_06 roles of 0054 (matrix v6.0, DEC-094)
     v60_roles = set(import_module("platform_core.migrations.0054_dec094_matrix_v60").ROLES)
+    v100_roles = set(import_module("platform_core.migrations.1004_phase10_matrix_v100").ROLES)
     assert (
         set(Role.objects.values_list("code", flat=True))
-        == set(ROLES) | set(_V40.ROLES) | v50_roles | v60_roles
+        == set(ROLES) | set(_V40.ROLES) | v50_roles | v60_roles | v100_roles
     )
     assert not RolePermission.objects.filter(
         role__code__in=list(_V40.ROLES), permission__action__in=PHASE03_ACTIONS

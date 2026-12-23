@@ -3,7 +3,7 @@ info:
   title: Aleekhan Factory Platform API - PHASE_10 operations
   version: 10.4.0-draft
   description: |
-    DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). No role holds a PHASE_10 permission while P10-D1 is open, so on a real database every operation answers 403.
+    DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), PROVISIONAL). No person holds one of the new roles yet; without a role every operation answers 403.
     Kept apart from openapi-draft.yaml while several phases work in parallel; the merge is done with the PHASE_06 thread. No schema name collides with that file.
     Common parameters, headers and responses are references into openapi-draft.yaml. Temporary ids P10-*: docs/discovery/PHASE_10_DISCOVERY.md and PHASE_10_DECISION_PACKET_DRAFT.md.
     DEC-021 is answered (c) and P10-D9 (a). Operations keep naming them because follow-ups are open: overhead drivers, tooling, packaging and fixed cost (DEC-021) and the minutes basis of the labour rate (P10-D9).

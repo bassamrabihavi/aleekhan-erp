@@ -2,11 +2,12 @@
 ``platform_core/costing/models.py``, ``hr/models.py`` and ``analytics/models.py``.
 
 TEMPORARY NUMBER (P10-R5): PHASE_10 is prepared ahead of its formal start while other phases add 0057 and up;
-1001 .. 1003 are renumbered (and their first dependency moved to the then newest migration) before the merge.
+1001 .. 1004 are renumbered (and their first dependency moved to the then newest migration) before the merge.
 
 20 new tables, no change to an existing table. Every FK (PROTECT) / UNIQUE / CHECK / index is declared in the
 CreateModel ``options``; triggers, exclusion constraints, the ciphertext CHECKs and the FK renaming follow in
-1002, the rollback guard in 1003. Nothing is seeded: no rate, price, metric, person, role or permission.
+1002, the rollback guard in 1003. Nothing is seeded: no rate, price, metric or person; permissions and
+roles follow in 1004.
 
 Reverse: drops the tables (the 1003 reverse refuses first while any PHASE_10 row exists).
 """

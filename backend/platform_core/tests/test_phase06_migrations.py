@@ -32,7 +32,7 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 from platform_core.tests.test_phase05_migrations import without_v60
 
 P05_HEAD = (APP, "0050_phase05_integration")
-HEAD = (APP, "1003_phase10_rollback_guard")  # PHASE_10 (temporary number) on top of 0056
+HEAD = (APP, "1004_phase10_matrix_v100")  # PHASE_10 (temporary number) on top of 0056
 GUARDS06 = import_module("platform_core.migrations.0052_phase06_db_guards")
 SEED06 = import_module("platform_core.migrations.0053_phase06_rollback_guard")
 GUARDS05 = import_module("platform_core.migrations.0047_phase05_db_guards")

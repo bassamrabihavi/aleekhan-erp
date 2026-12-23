@@ -12,6 +12,7 @@ import secrets
 import uuid
 from datetime import date
 from decimal import Decimal
+from importlib import import_module
 from typing import Any
 
 from django.db import connection, transaction
@@ -38,7 +39,7 @@ from platform_core.hr.models import (
     SkillAssessment,
 )
 from platform_core.identity import crypto
-from platform_core.identity.models import User
+from platform_core.identity.models import Permission, User
 from platform_core.workforce.models import SkillValidity, WorkforceMember
 
 from . import phase02_factories as f2
@@ -53,6 +54,16 @@ D0 = date(2020, 1, 1)  # synthetic calendar; past dates because a pay record is 
 
 def _n() -> str:
     return secrets.token_hex(4)
+
+
+def ensure_phase10_catalogue() -> None:
+    """After a transactional flush: matrix v10.0 of 1004, same frozen values (what it withholds stays
+    ungranted). Call after ``ensure_phase06_catalogue`` (re-used roles -> 10.0)."""
+    from .phase03_factories import _ensure_matrix_v30
+
+    v100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
+    if not Permission.objects.filter(action__in=list(v100.PERMISSIONS)).exists():
+        _ensure_matrix_v30(v100)  # generic: permissions, new roles, grants
 
 
 def sha(text: str) -> str:

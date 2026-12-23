@@ -37,7 +37,9 @@ option (a)**, roles only. No person is assigned to a role; who holds each role i
   Supply proposes material prices and the supply manager approves them; Commercial drafts quotes and the commercial
   manager issues them. **Recommended.**
 - (b) Existing roles only; the owner approves.
-Until decided no role holds a PHASE_10 permission.
+Built as matrix v10.0 (`docs/security/PHASE_10_PERMISSION_MATRIX.md`). Our own choices there, to be confirmed: the commercial
+manager sees cost and margin, the commercial officer does not; the owner sees pay and metrics, not rates or quotes; the HR
+officer sees pay. No role decides the performance and management stages of a pay change until the approvers are named.
 
 ## P10-D2 (P1) — currency
 - (a) Stored in rial; the screen can show toman, always labelled. **Recommended.** (b) Rial only.

@@ -202,6 +202,10 @@ def ensure_catalogue() -> None:
     from .phase06_factories import ensure_phase06_catalogue
 
     ensure_phase06_catalogue()
+    # PHASE_10: matrix v10.0 of 1004 (P10-D1 (a) PROVISIONAL), same frozen values
+    from .phase10_factories import ensure_phase10_catalogue
+
+    ensure_phase10_catalogue()
 
 
 # 04.7: the data seeds of migrations 0003 / 0006 / 0026 that ``ensure_catalogue`` does not cover; re-run with

@@ -1,0 +1,4 @@
+$ (backend/) pytest -q --show-capture=no --tb=short --create-db platform_core/tests/test_phase04_migrations.py
+.........                                                                [100%]
+9 passed in 1108.56s (0:18:28)
+exit=0

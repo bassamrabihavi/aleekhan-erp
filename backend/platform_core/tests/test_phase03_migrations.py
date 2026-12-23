@@ -119,8 +119,8 @@ def _function_source(name: str) -> str:
 def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix() -> None:
     leaf = _leaf()
     # PHASE_04 0039-0045 (04.2 / 04.3 / 04.6), PHASE_05 0046-0050 (05.2 / 05.6) and PHASE_06 0051-0054 (06.2)
-    # + 0055 (06.3 R1) + 0056 (06.4, DEC-095 (c)) + PHASE_10 1001-1003 sit on top
-    assert leaf == (APP, "1003_phase10_rollback_guard")
+    # + 0055 (06.3 R1) + 0056 (06.4, DEC-095 (c)) + PHASE_10 1001-1004 sit on top
+    assert leaf == (APP, "1004_phase10_matrix_v100")
     _drop_synthetic_new_kind_counters()
     schema_before, matrix_before = _snapshot(), _matrix()
     try:
@@ -305,6 +305,8 @@ def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v50.GRANTS.items() for role in roles}
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")  # 06.2, on top of 0049
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v60.GRANTS.items() for role in roles}
+    v100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")  # on top of all of them
+    v40_grants |= {(role, a, "SCOPE", "") for a, roles in v100.GRANTS.items() for role in roles}
     try:
         _migrate((APP, "0037_phase03_integration"))
         cons = _run_constraints()
