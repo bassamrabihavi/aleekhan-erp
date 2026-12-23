@@ -21,6 +21,9 @@
 #      0054 matrix v6.0 rows migration-only (withheld / cross-duty grants refused), no v6.0 role assigned
 #      PHASE_08 (08.2, work-ahead): no hard delete, append-only evidence, case history written by the database only,
 #      the case / CAPA / permit path as the app role
+#      0054 matrix v6.0 rows migration-only (withheld / cross-duty grants refused), no v6.0 role assigned;
+#      06.7: the 0058 tables (input signals append-only, input needs no hard delete), the 0058 / 0059 guards not
+#      removable, and the PHASE_06 runtime as the app role (seed_phase06, job_status, outbox_status)
 #   4. as the READONLY role: SELECT works, writes are refused
 #   5. always drop the database and the roles (trap)
 #
@@ -423,9 +426,12 @@ P06_NO_DELETE="warehouse_location warehouse_material_lot warehouse_lot_balance w
   warehouse_separation warehouse_separation_line warehouse_reservation warehouse_cycle_count
   warehouse_cycle_count_line warehouse_source_snapshot warehouse_gap_case supply_supplier
   supply_purchase_requisition supply_order supply_order_line integration_import_profile
-  integration_import_profile_revision integration_reconciliation integration_reconciliation_finding"
+  integration_import_profile_revision integration_reconciliation integration_reconciliation_finding
+  warehouse_input_need"
+# 06.7: + the 0058 tables (warehouse input signals append-only, input needs never deleted)
 P06_APPEND_ONLY="warehouse_stock_ledger warehouse_receipt integration_source_cell warehouse_source_snapshot_line
-  warehouse_gap_receipt_allocation supply_eta_revision supply_requirement_run supply_requirement_row"
+  warehouse_gap_receipt_allocation supply_eta_revision supply_requirement_run supply_requirement_row
+  warehouse_input_signal"
 for t in $P06_NO_DELETE; do
   expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
 done
@@ -554,6 +560,32 @@ for cmd in "run_capacity_solves --status" "run_capacity_solves" "job_status --js
     record "app: manage.py $cmd (05.7)" PASS
   else
     record "app: manage.py $cmd (05.7)" FAIL
+  fi
+done
+
+echo "== app role: PHASE_06 objects of 0058-0059 and the PHASE_06 runtime (06.7)"
+# 0058 / 0059 guard triggers are not removable by the app role
+expect_denied "app: DISABLE input-need lifecycle trigger (0058)" "$APP" "ALTER TABLE warehouse_input_need DISABLE TRIGGER trg_warehouse_input_need_c_lifecycle"
+expect_denied "app: DROP warehouse input-signal append-only trigger (0058)" "$APP" "DROP TRIGGER trg_warehouse_input_signal_append_only ON warehouse_input_signal"
+expect_denied "app: TRUNCATE warehouse input signals (0058)" "$APP" "TRUNCATE warehouse_input_signal"
+expect_denied "app: DROP the profile-revision decision-only trigger (0059)" "$APP" "DROP TRIGGER trg_integration_import_profile_revision_d_decision_only ON integration_import_profile_revision"
+expect_denied "app: replace the 0059 decision-only function" "$APP" "CREATE OR REPLACE FUNCTION phase06_profile_revision_decision_only() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+# the PHASE_06 runtime under least privilege: item import, import profile + approval, Rahkaran stock import with
+# retries (raw cells, staging, STAGED snapshot, conflict item), locations, a move, a QA hold, a blind count
+# approved by another person, the warehouse input consumer (outbox drained), all as the app role
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from platform_core.devtools.phase06_engine import seed_phase06
+counts = seed_phase06(label='roles')
+assert counts['lots'] >= 2 and counts['ledger_entries'] >= 4 and counts['signals'] >= 1, counts
+" >/dev/null 2>"$OUT/app_phase06_runtime.err"
+); then record "app: PHASE_06 import + profile approval + locations + move + hold + count approval + input consumer (06.7) as the app role" PASS; else record "app: PHASE_06 runtime as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase06_runtime.err" | tail -n1 | cut -c1-200)"; fi
+for cmd in "job_status --json" "outbox_status --json"; do
+  # shellcheck disable=SC2086
+  if (cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py $cmd >/dev/null 2>&1); then
+    record "app: manage.py $cmd after the PHASE_06 runtime (06.7)" PASS
+  else
+    record "app: manage.py $cmd after the PHASE_06 runtime (06.7)" FAIL
   fi
 done
 
