@@ -129,6 +129,7 @@ Blocks nothing beyond DEC-020.
 Blocks: `postFgReceipt`, `resolveFgDiscrepancy`.
 
 ## N9-11 (P2) — periodic count of finished goods
+**ANSWERED by the employer (card, 2026-12-23 04:49 UTC): option (a).** The contract keeps its N9-11 gate until it has a DEC id.
 - (a) **Same as the material count: blind, approved by another person, difference posted with a reason.** Recommended.
 Blocks: `approveFgCount`.
 

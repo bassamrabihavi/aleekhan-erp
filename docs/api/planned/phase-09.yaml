@@ -3696,7 +3696,8 @@ components:
           format: uuid
     ReturnReceiveRequest:
       type: object
-      description: The location is a QUARANTINE location. counted_qty is at most the authorised quantity (RETURN_EXCEEDS_DELIVERED).
+      description: '0 when nothing arrived: the return then closes without QC. The location is a QUARANTINE location.
+        counted_qty is at most the authorised quantity (RETURN_EXCEEDS_DELIVERED).'
       additionalProperties: false
       required:
       - counted_qty
@@ -3704,7 +3705,7 @@ components:
       properties:
         counted_qty:
           type: integer
-          minimum: 1
+          minimum: 0
           maximum: 1000000
         location_id:
           type: string

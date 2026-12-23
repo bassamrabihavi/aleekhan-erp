@@ -107,3 +107,4 @@ N9-6 (b) replaces the provisional (a): nothing is reversed in place, a wrong ent
 `reverseFgReceipt` became `returnFgReceipt`. PHASE_08 is asked to accept a re-inspection request that names a receipt instead of a
 shipment line. N9-8 (a) is the rule already built.
 New sales document only for returned and lost goods, answered 04:45 UTC; texts and one contract description.
+N9-11 answered (a) at 04:49 UTC, as recommended; texts only.

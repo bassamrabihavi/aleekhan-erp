@@ -214,8 +214,9 @@ left of it.
 
 (*) Not given back: sending returned, refused or lost goods again needs a further sales document. A departure recorded by
 mistake gives its quantity back, so the same document is used again (employer, 2026-12-23 04:45 UTC). Fewer pieces arriving than authorised: only the counted ones change anything; the rest stays with the
-customer (after acceptance) and may be authorised again. Refused pieces that never arrive are lost goods: their return
-stays open until N9-12 is answered. Pieces nobody has accounted for stay in transit.
+customer (after acceptance) and may be authorised again. Refused pieces that never arrive are lost goods, still
+owed (DEC-127): their return is counted with what arrived (0 is
+allowed) and closed. Pieces nobody has accounted for stay in transit.
 
 ## 7. State machines (PROPOSED)
 ### 7.1 Shipment
