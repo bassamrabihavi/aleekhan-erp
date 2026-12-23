@@ -2,7 +2,7 @@
   "phase": "PHASE_06",
   "step": "06.7",
   "status": "COMPLETE",
-  "commit_sha": "pending-orchestrator",
+  "commit_sha": "8e328ce",
   "migrations": [],
   "decisions": [
     "No decision opened. Proposed: 'material labels hidden from warehouse roles' not found in matrix v6.0 / contract - employer decides as a new DEC if wanted",
@@ -88,5 +88,5 @@
     "reports/phase-06/step-7/logs/",
     "docs/security/PHASE_06_SECURITY_CHECKLIST.md"
   ],
-  "rollback": "no migration; revert the step commit (COMMIT SHA pending-orchestrator); re-apply ops/db/grants.sql of the previous revision"
+  "rollback": "no migration; revert the step commit (COMMIT SHA 8e328ce); re-apply ops/db/grants.sql of the previous revision"
 }
