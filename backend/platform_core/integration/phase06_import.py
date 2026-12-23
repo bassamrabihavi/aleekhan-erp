@@ -21,14 +21,20 @@ warehouse snapshot is built by ``warehouse/snapshots.py`` from the VALIDATED bat
 * 06.6 (integration): :func:`import_stock_workbook_with_retry` runs the import with retries + exponential
   backoff (``engine.outbox.backoff_delay``, :data:`imports.APPLY_RETRY_POLICY` TECHNICAL DEFAULT) on transient
   database failures (serialization failure, deadlock, lock not available); every attempt is a fresh
-  transaction / savepoint (a failed attempt left nothing behind). When it gives up, a separate unit of work
-  records ``platform.integration.import_failed`` (file hash, attempt count and error code only) - surfaced by
-  the warehouse freshness read model (``IMPORT_FAILED``) - and a transient cause answers 503
-  ``DEPENDENCY_UNAVAILABLE`` (retry later with the same Idempotency-Key). A refusal (profile, header, sheet,
-  workbook) is an answer, never retried. The snapshot lines that need a human (UNMATCHED item code, DISPUTED
-  material, MISMATCH of the opening / in / out / closing figures; C-209) are raised into the PHASE_00 conflict
-  queue of the source in the import transaction - one item per (kind, snapshot), cell references only, never
-  a quantity or a code - so the queue shows them; resolving an item never writes business data.
+  transaction / savepoint (a failed attempt left nothing behind). 06.7 REV-0662: inside an outer transaction
+  a serialization failure (40001) is not retried - the outer snapshot cannot change, so a savepoint retry
+  would only add delay; only the outermost transaction owner can retry it. When it gives up, the failure
+  (``platform.integration.import_failed``: file hash, attempt count and error code only; audit FAILED) is
+  recorded by its own unit of work - surfaced by the warehouse freshness read model (``IMPORT_FAILED``) - and
+  a transient cause answers 503 ``DEPENDENCY_UNAVAILABLE`` (retry later with the same Idempotency-Key).
+  06.7 REV-0661: called outside any transaction (operator / job) the record is committed at once; called
+  inside an outer transaction (the HTTP idempotency transaction) it would be rolled back with the 503, so it
+  travels on the exception (:class:`PendingImportFailure`) and the outermost caller records it after the
+  rollback (:func:`import_failure_survives`, used by ``createImportBatch``). A refusal (profile, header,
+  sheet, workbook) is an answer, never retried. The snapshot lines that need a human (UNMATCHED item code,
+  DISPUTED material, MISMATCH of the opening / in / out / closing figures; C-209) are raised into the PHASE_00
+  conflict queue of the source in the import transaction - one item per (kind, snapshot), cell references
+  only, never a quantity or a code - so the queue shows them; resolving an item never writes business data.
 """
 
 from __future__ import annotations
@@ -36,10 +42,12 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import io
+import logging
 import time
 import uuid
 import zipfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Final
@@ -113,6 +121,7 @@ REQUIRED_STOCK_FIELDS: Final = ("item_code", "uom_label", "closing_qty")
 QTY_FIELDS: Final = ("opening_qty", "inbound_qty", "outbound_qty", "closing_qty")
 _IGNORED: Final = ("IGNORED", "IGNORED_SENSITIVE")
 ZIP_MAGIC: Final = b"PK"
+_log = logging.getLogger(__name__)
 
 
 # ------------------------------------------------------------------------------------------- profiles
@@ -666,12 +675,17 @@ def import_stock_workbook_with_retry(
     sleep: Callable[[float], None] = time.sleep,
 ) -> ImportRun:
     """:func:`import_stock_workbook` with retries + exponential backoff on transient database failures (see
-    the module docstring). Inside an outer transaction (the HTTP idempotency transaction) every attempt is a
-    savepoint, and the give-up record is part of that transaction: the request answers 503 and the client
-    retries with the same key; called outside a transaction (operator / job) the record is committed."""
+    the module docstring). Every attempt is its own transaction, or a savepoint inside an outer transaction.
+
+    Give-up record (REV-0661): outside any transaction it is committed here, by its own unit of work. Inside
+    an outer transaction it cannot be written here (it would be rolled back with the error), so the raised
+    exception carries a :class:`PendingImportFailure` and the owner of the outermost transaction records it
+    after the rollback (:func:`import_failure_survives`). REV-0662: inside an outer transaction a
+    serialization failure (SQLSTATE 40001) is not retried (the outer snapshot cannot change)."""
     if policy.max_attempts < 1:
         raise ValueError("max_attempts must be >= 1")
     sha = hashlib.sha256(content).hexdigest()
+    nested = in_outer_transaction()
     attempt = 0
     while True:
         attempt += 1
@@ -689,7 +703,9 @@ def import_stock_workbook_with_retry(
         except AleekhanError:
             raise  # a refusal / validation answer: never retried, never a failure record
         except Exception as exc:
-            if im.is_transient(exc) and attempt < policy.max_attempts:
+            transient = im.is_transient(exc)
+            retryable = transient and not (nested and im.sqlstate_of(exc) in NOT_RETRIED_WHEN_NESTED)
+            if retryable and attempt < policy.max_attempts:
                 delay = backoff_delay(
                     attempt,
                     base=policy.base,
@@ -700,17 +716,92 @@ def import_stock_workbook_with_retry(
                 )
                 sleep(delay.total_seconds())
                 continue
-            record_import_failure(caller.context(request_id), sha256=sha, attempts=attempt, exc=exc)
-            if im.is_transient(exc):
-                raise DependencyUnavailable(
+            pending = PendingImportFailure(caller.context(request_id), sha, attempt, im.failure_code(exc))
+            if not nested:
+                pending.record()
+            if transient:
+                gave_up = DependencyUnavailable(
                     "the import did not get through after its retries; try again later"
-                ) from exc
+                )
+                if nested:
+                    setattr(
+                        gave_up, PENDING_ATTR, pending
+                    )  # the outermost caller records it after its rollback
+                raise gave_up from exc
+            if nested:
+                setattr(exc, PENDING_ATTR, pending)
             raise
 
 
-def record_import_failure(ctx: RequestContext, *, sha256: str, attempts: int, exc: BaseException) -> None:
-    """Audit (FAILED) + ``platform.integration.import_failed``: hash, attempts and a value-free code only."""
-    code = im.failure_code(exc)
+# SQLSTATEs never retried inside an outer transaction (REV-0662): a serialization failure belongs to the
+# outer snapshot; a deadlock (40P01) / lock timeout (55P03) victim savepoint may still succeed on a retry.
+NOT_RETRIED_WHEN_NESTED: Final = frozenset({"40001"})
+PENDING_ATTR: Final = "aleekhan_pending_import_failure"
+
+
+def in_outer_transaction(using: str = "default") -> bool:
+    """True inside an atomic block that is not a test case wrapper (Django's ``_from_testcase`` marks the
+    atomics of ``TestCase``; the same rule Django uses for ``durable=True``)."""
+    conn = transaction.get_connection(using)
+    return (
+        any(not getattr(a, "_from_testcase", False) for a in conn.atomic_blocks)
+        if conn.in_atomic_block
+        else False
+    )
+
+
+@dataclass(frozen=True)
+class PendingImportFailure:
+    """The give-up record of an import attempt series, not yet written (REV-0661)."""
+
+    ctx: RequestContext
+    sha256: str
+    attempts: int
+    error_code: str
+
+    def record(self) -> None:
+        record_import_failure(self.ctx, sha256=self.sha256, attempts=self.attempts, code=self.error_code)
+
+
+def pending_import_failure(exc: BaseException) -> PendingImportFailure | None:
+    pending = getattr(exc, PENDING_ATTR, None)
+    return pending if isinstance(pending, PendingImportFailure) else None
+
+
+@contextmanager
+def import_failure_survives() -> Iterator[None]:
+    """Wrap the OUTERMOST transaction of a caller of :func:`import_stock_workbook_with_retry` (the HTTP
+    write): when it fails with a pending give-up record, the record is written after the rollback by its own
+    unit of work, so exactly one committed FAILED audit + ``platform.integration.import_failed`` event
+    survives the error response (REV-0661). The original exception always propagates."""
+    try:
+        yield
+    except BaseException as exc:
+        pending = pending_import_failure(exc)
+        if pending is not None and not in_outer_transaction():
+            delattr(exc, PENDING_ATTR)  # recorded once, even if an outer wrapper sees it again
+            try:
+                pending.record()
+            except Exception as rec_exc:  # never mask the original error; the log carries codes only
+                _log.error(
+                    "import failure record not written (error_code=%s, record_error=%s)",
+                    pending.error_code,
+                    im.failure_code(rec_exc),
+                )
+        raise
+
+
+def record_import_failure(
+    ctx: RequestContext,
+    *,
+    sha256: str,
+    attempts: int,
+    exc: BaseException | None = None,
+    code: str | None = None,
+) -> None:
+    """Audit (FAILED) + ``platform.integration.import_failed`` in ONE unit of work of its own (commits when
+    called outside a transaction): hash, attempts and a value-free code only."""
+    code = code if code is not None else im.failure_code(exc) if exc is not None else "IMPORT_FAILED"
     with unit_of_work_or_nothing(ctx) as uow:
         src = IntegrationSource.objects.filter(code=RAHKARAN_SOURCE).first()
         if src is None:

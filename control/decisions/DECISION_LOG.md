@@ -535,3 +535,10 @@ To go faster: each step runs the tests related to its change (plus lint/type and
   - DEC-137 (N11-6) APPROVED (a) 06:07 UTC: assistant Q&A kept 90 days, then text deleted; only the user can read it.
   - DEC-144 reserved OPEN for N11-12 (which rule wins when several scopes fit one record).
   - PHASE_07, all (a): DEC-115 (N7-4) 04:32:02 production manager approves scrap replacement, at most the scrapped qty; DEC-114 (N7-3) 04:32:15 one order on two lines asked by supervisor/planner, approved by planning manager; DEC-113 (N7-2) 04:32:43 only first-pass good work earns SWU (SWU value still OPEN); DEC-117 (N7-6) 06:06:02 operator corrects own entry until shift end if the next operation has not used the pieces, then line supervisor, after shift close the production manager, always with a reason.
+- 2026-12-23 08:30 UTC batch:
+  - DEC-134 (N11-1, roles) partial, stays OPEN: 06:31 UTC the assistant may be used only by people the owner names; 07:29 UTC rule drafts and form layouts are written only by owner-named people through a new rule-editor role.
+  - DEC-023 answered in part: external cloud service (16:46 UTC 2026-12-22); data scope DEC-110; provider, account and cost ceiling are DEC-140 (OPEN).
+  - DEC-145 (N8-3) APPROVED (a) 06:31 UTC: final inspection checks every product until a factory sampling table is registered and approved.
+  - DEC-118 (N7-7) APPROVED (a) 06:31:49 UTC: the supervisor closes the day; the next working day's supervisor accepts or disputes; if the same person, it is marked and the production manager sees it.
+  - DEC-018 offline part (PHASE_07 card 06:40:59 UTC, (a)): for now nothing is recorded while the hall network is down. Labels, devices and limits stay OPEN.
+  - DEC-146 reserved OPEN for N7-14 (order closed complete or short when goods from a reversed receipt became scrap).

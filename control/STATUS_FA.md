@@ -129,6 +129,10 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-23T08:33:09+00:00` decision id=DEC-118 status=APPROVED by=Bassam (employer) note=PHASE_07 card 06:31:49 UTC (a)
+- `2026-12-23T08:33:09+00:00` decision id=DEC-145 status=APPROVED by=Bassam (employer) note=PHASE_08 card 06:31 UTC 2026-12-23 (a)
+- `2026-12-23T08:33:09+00:00` decision_added id=DEC-146 status=OPEN
+- `2026-12-23T08:33:08+00:00` decision_added id=DEC-145 status=OPEN
 - `2026-12-23T06:52:37+00:00` step phase=PHASE_06 step=06.7 state=IN_PROGRESS
 - `2026-12-23T06:52:37+00:00` step phase=PHASE_06 step=06.6 state=PASS
 - `2026-12-23T06:40:03+00:00` step phase=PHASE_06 step=06.6 state=IN_REVIEW commit=53b24f7
@@ -140,7 +144,3 @@ flowchart LR
 - `2026-12-23T06:36:18+00:00` decision id=DEC-143 status=APPROVED by=Bassam (employer) note=PHASE_08 card 06:06 UTC 2026-12-23 (a)
 - `2026-12-23T06:36:18+00:00` decision_added id=DEC-144 status=OPEN
 - `2026-12-23T06:36:18+00:00` decision_added id=DEC-143 status=OPEN
-- `2026-12-23T05:32:29+00:00` decision id=DEC-133 status=APPROVED by=Bassam (employer) note=PHASE_11 card 04:34 UTC (a)
-- `2026-12-23T05:32:29+00:00` decision id=DEC-132 status=APPROVED by=Bassam (employer) note=PHASE_09 card 04:56 UTC (a)
-- `2026-12-23T05:32:29+00:00` decision id=DEC-131 status=APPROVED by=Bassam (employer) note=PHASE_09 card 04:49 UTC (a)
-- `2026-12-23T05:32:29+00:00` decision id=DEC-130 status=APPROVED by=Bassam (employer) note=PHASE_09 card 04:33 UTC (a)
