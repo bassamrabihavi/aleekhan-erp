@@ -102,7 +102,8 @@ Blocks nothing any more.
 **ANSWERED by the employer (card, 2026-12-22 19:54 UTC): option (b), not the recommended (a). It replaces the provisional
 (a) of 19:36 UTC. The system starts with new production only; older goods are shipped outside it.**
 Removed for it: opening counts, earlier deliveries (4 operations), the request for a QC release without a batch (C9-16).
-Consequence to manage before the pilot: R9-3 (orders already half delivered).
+Follow-up R9-3 **ANSWERED by the employer (card, 2026-12-23 06:06 UTC): option (a), as recommended.** Orders already half
+delivered are entered with the remaining quantity only; the delivered part stays outside the system.
 - (a) **A counted opening list: finished goods per serial, approved by the manager, shippable only after QC has recorded
   a release; and for open serials the quantity already delivered, entered by Commercial and approved by a second
   person.** Recommended.

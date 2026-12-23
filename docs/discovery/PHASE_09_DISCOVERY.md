@@ -310,7 +310,7 @@ Every list has loading, empty, error, no-permission and stale states; phone show
 |---|---|---|---|---|
 | R9-1 | PHASE_07 / 08 define other records than assumed here | M | H | §4 sent now; no foreign key before their schema is committed |
 | R9-2 | Goods leave physically before the system knows (paper habit), so stock is wrong | H | H | short dispatch flow, daily list "picked, not dispatched", count (N9-11) |
-| R9-3 | An order that was half delivered before go-live shows its full quantity as owed: it never closes, and planning would ask to produce the delivered pieces again | H | H | follows from N9-7 (b). Before the pilot: enter such orders with the remaining quantity only (suggestion, not decided) |
+| R9-3 | An order that was half delivered before go-live shows its full quantity as owed: it never closes, and planning would ask to produce the delivered pieces again | H | H | follows from N9-7 (b). DECIDED by the employer (card, 2026-12-23 06:06 UTC, option a): such orders are entered with the remaining quantity only. Belongs in the pilot data-entry checklist |
 | R9-4 | Sales document typed wrongly | M | M | second person matches; conflict record; later import (PHASE_12) |
 | R9-5 | A serial is closed although the customer got fewer or damaged goods and nobody reports it (DEC-020 option b) | M | M | re-opens by itself on return, refusal or loss; list of departures without a recorded receipt, by age, as information |
 | R9-6 | Two dispatches of the same serial at once exceed the order | M | H | INV-09-05 locks, race test |
