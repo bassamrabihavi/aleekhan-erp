@@ -20,10 +20,12 @@ import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
 import { HOLD_KIND, HOLD_STATUS, LOT_KIND, LOT_STATUS, qty } from "../lib/labels06";
+import { tehranMidnight } from "../lib/labels05";
+import { useAllCount, useAllPages, usePaging } from "../lib/queries06";
 import { useAction } from "../lib/useAction";
 import { Denied, InfoButtons, Kpis, SearchField, StatusFilter } from "./engTemplate";
 import { P3Head } from "./phase03Shared";
-import { GateNote, MaterialRef, ProductionChips, SnapshotFreshness, WithheldAction } from "./phase06Shared";
+import { GateNote, MaterialRef, P6Pager, ProductionChips, SnapshotFreshness, WithheldAction } from "./phase06Shared";
 
 export function MaterialQaPage() {
   const { can } = useAuth();
@@ -40,30 +42,47 @@ const FLOW: readonly (readonly [string, IconName, string])[] = [
   ["تخصیص گرید", "layers", "DEC-096"],
   ["آزاد / Hold / رد", "check", "WITHHELD تا DEC-015"],
 ];
-const DAY = 24 * 3600 * 1000;
 
 function QaView() {
   const { can } = useAuth();
   const [status, setStatus] = useState("");
   const [term, setTerm] = useState("");
   const [lotId, setLotId] = useState<string | null>(null);
+  // REV-0651: the lot table is cursor-paged; every figure (KPIs, status cards, alerts) reads the WHOLE list (all
+  // pages, refused past the cap: then «—»), never the visible page
+  const paging = usePaging({ status });
   const lots = useQuery({
-    queryKey: [...K6.qa, "lots", status],
-    queryFn: async ({ signal }) => (await get6("/warehouse/lots", g6.lotPage, { quality_status: status || undefined, page_size: 100 }, signal)).data,
+    queryKey: [...K6.qa, "lots", status, paging.cursor],
+    queryFn: async ({ signal }) => (await get6("/warehouse/lots", g6.lotPage, { quality_status: status || undefined, cursor: paging.cursor, page_size: 50 }, signal)).data,
     enabled: can(PERM6.stockRead),
   });
-  const holds = useQuery({
-    queryKey: [...K6.qa, "holds"],
-    queryFn: async ({ signal }) => (await get6("/qa/material-holds", g6.holdPage, { page_size: 100 }, signal)).data,
-  });
+  const holds = useAllPages([...K6.qa, "holds"], "/qa/material-holds", g6.holdPage);
+  const byStatus = {
+    RELEASED: useAllCount([...K6.qa], "/warehouse/lots", { quality_status: "RELEASED" }, can(PERM6.stockRead)),
+    QUARANTINE: useAllCount([...K6.qa], "/warehouse/lots", { quality_status: "QUARANTINE" }, can(PERM6.stockRead)),
+    ON_HOLD: useAllCount([...K6.qa], "/warehouse/lots", { quality_status: "ON_HOLD" }, can(PERM6.stockRead)),
+    REJECTED: useAllCount([...K6.qa], "/warehouse/lots", { quality_status: "REJECTED" }, can(PERM6.stockRead)),
+  };
   const all = lots.data?.items ?? [];
   const hs = holds.data?.items ?? [];
   const active = hs.filter((h) => h.status === "ACTIVE");
-  const [now] = useState(() => Date.now());
-  const releasedToday = hs.filter((h) => h.status === "RELEASED" && h.released_at && now - Date.parse(h.released_at) < DAY).length;
+  const [dayStart] = useState(() => tehranMidnight(Date.now()));
+  // «امروز» = since 00:00 Asia/Tehran (REV-0653: the label and the count say the same)
+  const releasedToday = hs.filter((h) => h.status === "RELEASED" && h.released_at && Date.parse(h.released_at) >= dayStart).length;
   const shown = all.filter((l) => !term.trim() || l.lot_no.includes(term.trim()) || (l.physical_tag ?? "").includes(term.trim()));
-  const statusCount = (s: string) => (lots.isSuccess && !status ? toFaDigits(all.filter((l) => l.quality_status === s).length) : "—");
-  const lot = all.find((l) => l.material_lot_id === lotId) ?? null;
+  const statusCount = (s: keyof typeof byStatus) => {
+    const q = byStatus[s];
+    return q.isPending && can(PERM6.stockRead) ? "…" : q.isSuccess ? toFaDigits(q.data) : "—";
+  };
+  const holdFig = (n: number) => (holds.isPending ? "…" : holds.isSuccess ? toFaDigits(n) : "—");
+  // a lot opened from an alert may sit on another page of the table: read it by id
+  const onPage = all.find((l) => l.material_lot_id === lotId) ?? null;
+  const byId = useQuery({
+    queryKey: [...K6.qa, "lot", lotId],
+    enabled: !!lotId && !onPage && can(PERM6.stockRead),
+    queryFn: async ({ signal }) => (await get6(`/warehouse/lots/${lotId ?? ""}`, g6.lot, undefined, signal)).data,
+  });
+  const lot = onPage ?? byId.data ?? null;
   return (
     <div className="page p3page p3page--t p3page--p24 p6qa" data-testid="qa-page">
       <P3Head
@@ -79,9 +98,9 @@ function QaView() {
       />
       <ProductionChips active="24" />
       <Kpis label="خلاصه کیفیت مواد">
-        <IconKpi icon="clock" label="کالا در انتظار بازرسی" value={lots.isPending && can(PERM6.stockRead) ? "…" : statusCount("QUARANTINE")} note="لات در قرنطینه ورودی" tone="warn" testId="kpi-qa-waiting" />
-        <IconKpi icon="alert" label="کالا قرنطینه" value={holds.isPending ? "…" : holds.isSuccess ? toFaDigits(active.length) : "—"} note="Hold فعال" tone={active.length > 0 ? "critical" : undefined} testId="kpi-qa-holds" />
-        <IconKpi icon="check" label="قبول‌شده امروز" value={holds.isPending ? "…" : holds.isSuccess ? toFaDigits(releasedToday) : "—"} note="Hold آزادشده در ۲۴ ساعت" tone="good" testId="kpi-qa-released" />
+        <IconKpi icon="clock" label="کالا در انتظار بازرسی" value={statusCount("QUARANTINE")} note="لات در وضعیت قرنطینه (همه صفحه‌ها)" tone="warn" testId="kpi-qa-waiting" />
+        <IconKpi icon="alert" label="کالا قرنطینه · Hold فعال" value={holdFig(active.length)} note="Hold کیفی فعال روی لات" tone={active.length > 0 ? "critical" : undefined} testId="kpi-qa-holds" />
+        <IconKpi icon="check" label="قبول‌شده امروز" value={holdFig(releasedToday)} note="Hold آزادشده از ۰۰:۰۰ امروز (تهران)" tone="good" testId="kpi-qa-released" />
         <IconKpi icon="quality" label="استاندارد فعال" value="—" note="فهرست گرید مواد تصویب نشده (DEC-096)" tone="later" testId="kpi-qa-standard" />
       </Kpis>
       <div className="p6qa__grid">
@@ -110,7 +129,7 @@ function QaView() {
               </div>
             </div>
             <div className="p6qa__filters">
-              <SearchField value={term} onChange={setTerm} label="جستجو در Lot" />
+              <SearchField value={term} onChange={setTerm} label="جستجو در Lot (همین صفحه)" />
               <StatusFilter value={status} onChange={setStatus} options={LOT_STATUS} />
             </div>
             {can(PERM6.stockRead) ? (
@@ -137,7 +156,9 @@ function QaView() {
                   </TableWrap>
                 )}
               </DataView>
-            ) : (
+            ) : null}
+            {can(PERM6.stockRead) ? <P6Pager paging={paging} next={lots.data?.page.next_cursor} /> : null}
+            {can(PERM6.stockRead) ? null : (
               <p className="state" role="status">فهرست لات‌ها مجوز warehouse.stock.read می‌خواهد.</p>
             )}
           </section>

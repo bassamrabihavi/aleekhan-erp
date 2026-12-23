@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "threshold": 0.95,
-  "commit": "4635a8ccbfd6",
+  "commit": "6810efe8713a",
   "date": "2026-12-23",
   "channel": "chromium",
-  "tree": "modified (frontend/e2e/fidelity/README.md, frontend/e2e/fidelity/config.ts, frontend/e2e/fidelity/fidelity.spec.ts, frontend/scripts/e2e.sh, frontend/src/App.tsx, frontend/src/components/ActionError.tsx, frontend/src/components/AppShell.tsx, frontend/src/components/Phase03.tsx, frontend/src/lib/nav.ts, frontend/src/main.tsx)",
+  "tree": "modified (control/PROJECT_STATUS.json, frontend/src/lib/queries06.ts, frontend/src/pages/GapPage.tsx, frontend/src/pages/ImportsPage.tsx, frontend/src/pages/MaterialQaPage.tsx, frontend/src/pages/ReconciliationPage.tsx, frontend/src/pages/SeparationPage.tsx, frontend/src/pages/StockPage.tsx, frontend/src/pages/engTemplate.tsx, frontend/src/pages/phase06Shared.tsx, frontend/src/styles/phase06.css)",
   "env": "node v24.22.3, browser 158.0.8127.88, reduced motion, Vazirmatn loaded",
   "results": [
     {
@@ -14,7 +14,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9602692307692308,
+          "score": 0.9600833333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -23,8 +23,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6026923076923076,
-          "form": 0.8675641025641025,
+          "structure": 0.6008333333333333,
+          "form": 0.8669444444444443,
           "regions": [
             {
               "id": "side-menu",
@@ -136,7 +136,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5057
+              "ssim": 0.4993
             },
             {
               "id": "header-actions",
@@ -336,7 +336,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2489
+              "ssim": 0.2408
             }
           ],
           "style_checks": [
@@ -379,7 +379,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9582435897435898,
+          "score": 0.9582423076923077,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -388,8 +388,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5824358974358973,
-          "form": 0.8608119658119657,
+          "structure": 0.5824230769230769,
+          "form": 0.8608076923076923,
           "regions": [
             {
               "id": "side-menu",
@@ -501,7 +501,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4982
+              "ssim": 0.4909
             },
             {
               "id": "header-actions",
@@ -701,7 +701,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2283
+              "ssim": 0.2355
             }
           ],
           "style_checks": [
@@ -744,7 +744,7 @@
         },
         {
           "width": 768,
-          "score": 0.9579333333333334,
+          "score": 0.9578566666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -753,8 +753,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5793333333333334,
-          "form": 0.8597777777777778,
+          "structure": 0.5785666666666667,
+          "form": 0.8595222222222222,
           "regions": [
             {
               "id": "topbar",
@@ -868,7 +868,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4234
+              "ssim": 0.4211
             },
             {
               "id": "stage-flow",
@@ -1031,7 +1031,7 @@
         },
         {
           "width": 390,
-          "score": 0.95718,
+          "score": 0.9570366666666666,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1040,8 +1040,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5718,
-          "form": 0.8572666666666666,
+          "structure": 0.5703666666666667,
+          "form": 0.8567888888888888,
           "regions": [
             {
               "id": "topbar",
@@ -1163,7 +1163,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.33
+              "ssim": 0.3257
             },
             {
               "id": "stage-flow",
@@ -1325,7 +1325,7 @@
           ]
         }
       ],
-      "min": 0.95718,
+      "min": 0.9570366666666666,
       "passed": true
     },
     {
@@ -1335,7 +1335,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.963726388888889,
+          "score": 0.9636180555555556,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1344,8 +1344,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.637263888888889,
-          "form": 0.8790879629629628,
+          "structure": 0.6361805555555556,
+          "form": 0.8787268518518517,
           "regions": [
             {
               "id": "side-menu",
@@ -1457,7 +1457,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5057
+              "ssim": 0.4993
             },
             {
               "id": "header-actions",
@@ -1613,7 +1613,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2126
+              "ssim": 0.2112
             }
           ],
           "style_checks": [
@@ -1656,7 +1656,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9619055555555556,
+          "score": 0.9617805555555555,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1665,8 +1665,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6190555555555555,
-          "form": 0.8730185185185184,
+          "structure": 0.6178055555555555,
+          "form": 0.8726018518518518,
           "regions": [
             {
               "id": "side-menu",
@@ -1778,7 +1778,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4982
+              "ssim": 0.4909
             },
             {
               "id": "header-actions",
@@ -1934,7 +1934,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1956
+              "ssim": 0.1939
             }
           ],
           "style_checks": [
@@ -1977,7 +1977,7 @@
         },
         {
           "width": 768,
-          "score": 0.9575750000000001,
+          "score": 0.9574791666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -1986,8 +1986,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.57575,
-          "form": 0.8585833333333333,
+          "structure": 0.5747916666666667,
+          "form": 0.8582638888888889,
           "regions": [
             {
               "id": "topbar",
@@ -2101,7 +2101,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4234
+              "ssim": 0.4211
             },
             {
               "id": "stage-flow",
@@ -2224,7 +2224,7 @@
         },
         {
           "width": 390,
-          "score": 0.9584583333333333,
+          "score": 0.9582708333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -2233,8 +2233,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5845833333333333,
-          "form": 0.8615277777777777,
+          "structure": 0.5827083333333334,
+          "form": 0.8609027777777777,
           "regions": [
             {
               "id": "topbar",
@@ -2356,7 +2356,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.33
+              "ssim": 0.3257
             },
             {
               "id": "stage-flow",
@@ -2436,7 +2436,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.088
+              "ssim": 0.0878
             }
           ],
           "style_checks": [
@@ -2478,7 +2478,7 @@
           ]
         }
       ],
-      "min": 0.9575750000000001,
+      "min": 0.9574791666666667,
       "passed": true
     },
     {
@@ -2488,7 +2488,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9660880952380952,
+          "score": 0.9660154761904762,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -2500,8 +2500,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6608809523809523,
-          "form": 0.8869603174603173,
+          "structure": 0.6601547619047619,
+          "form": 0.8867182539682539,
           "regions": [
             {
               "id": "side-menu",
@@ -2733,7 +2733,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1511
+              "ssim": 0.145
             },
             {
               "id": "stage-distribution",
@@ -2824,7 +2824,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9672273809523809,
+          "score": 0.9671464285714286,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -2836,8 +2836,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6722738095238096,
-          "form": 0.8907579365079364,
+          "structure": 0.6714642857142856,
+          "form": 0.890488095238095,
           "regions": [
             {
               "id": "side-menu",
@@ -3069,7 +3069,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1279
+              "ssim": 0.1211
             },
             {
               "id": "stage-distribution",
@@ -3160,7 +3160,7 @@
         },
         {
           "width": 768,
-          "score": 0.9576089743589744,
+          "score": 0.9575705128205129,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -3172,8 +3172,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5760897435897436,
-          "form": 0.8586965811965812,
+          "structure": 0.5757051282051282,
+          "form": 0.8585683760683761,
           "regions": [
             {
               "id": "side-menu",
@@ -3393,7 +3393,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1707
+              "ssim": 0.1677
             },
             {
               "id": "stage-distribution",
@@ -3484,7 +3484,7 @@
         },
         {
           "width": 390,
-          "score": 0.9586606060606061,
+          "score": 0.958669696969697,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -3496,8 +3496,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5866060606060607,
-          "form": 0.8622020202020202,
+          "structure": 0.5866969696969697,
+          "form": 0.8622323232323232,
           "regions": [
             {
               "id": "topbar",
@@ -3683,7 +3683,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2058
+              "ssim": 0.2064
             },
             {
               "id": "stage-distribution",
@@ -3773,7 +3773,7 @@
           ]
         }
       ],
-      "min": 0.9576089743589744,
+      "min": 0.9575705128205129,
       "passed": true
     },
     {
@@ -4992,7 +4992,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9788363636363636,
+          "score": 0.9788151515151515,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -5001,8 +5001,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7883636363636364,
-          "form": 0.9294545454545454,
+          "structure": 0.7881515151515152,
+          "form": 0.9293838383838382,
           "regions": [
             {
               "id": "side-menu",
@@ -5166,7 +5166,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5316
+              "ssim": 0.5315
             },
             {
               "id": "change-compare",
@@ -5194,7 +5194,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4969
+              "ssim": 0.4956
             },
             {
               "id": "revision-effectivity",
@@ -5261,7 +5261,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9574466666666668,
+          "score": 0.9574166666666668,
           "presence": 1,
           "layout": 0.9,
           "layout_in_place": 0.9,
@@ -5270,8 +5270,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8244666666666667,
-          "form": 0.9414888888888888,
+          "structure": 0.8241666666666667,
+          "form": 0.9413888888888888,
           "regions": [
             {
               "id": "side-menu",
@@ -5451,7 +5451,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4397
+              "ssim": 0.4379
             },
             {
               "id": "revision-effectivity",
@@ -5518,7 +5518,7 @@
         },
         {
           "width": 768,
-          "score": 0.987835,
+          "score": 0.9878316666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -5527,8 +5527,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.87835,
-          "form": 0.9594499999999999,
+          "structure": 0.8783166666666666,
+          "form": 0.9594388888888888,
           "regions": [
             {
               "id": "topbar",
@@ -5680,7 +5680,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4405
+              "ssim": 0.4413
             },
             {
               "id": "change-compare",
@@ -5708,7 +5708,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5571
+              "ssim": 0.5561
             },
             {
               "id": "revision-effectivity",
@@ -5775,7 +5775,7 @@
         },
         {
           "width": 390,
-          "score": 0.9827400000000001,
+          "score": 0.9827066666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -5784,8 +5784,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8273999999999999,
-          "form": 0.9424666666666665,
+          "structure": 0.8270666666666667,
+          "form": 0.9423555555555554,
           "regions": [
             {
               "id": "topbar",
@@ -5937,7 +5937,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2105
+              "ssim": 0.2099
             },
             {
               "id": "change-compare",
@@ -5965,7 +5965,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4597
+              "ssim": 0.4583
             },
             {
               "id": "revision-effectivity",
@@ -6031,7 +6031,7 @@
           ]
         }
       ],
-      "min": 0.9574466666666668,
+      "min": 0.9574166666666668,
       "passed": true
     },
     {
@@ -6041,7 +6041,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9769230769230769,
+          "score": 0.9769333333333333,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6050,8 +6050,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.769230769230769,
-          "form": 0.923076923076923,
+          "structure": 0.7693333333333333,
+          "form": 0.9231111111111111,
           "regions": [
             {
               "id": "side-menu",
@@ -6214,7 +6214,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3588
+              "ssim": 0.3585
             },
             {
               "id": "geometry-preview",
@@ -6296,7 +6296,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4863
+              "ssim": 0.4874
             }
           ],
           "style_checks": [
@@ -6339,7 +6339,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9721807692307692,
+          "score": 0.9721846153846154,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6348,8 +6348,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7218076923076924,
-          "form": 0.9072692307692308,
+          "structure": 0.7218461538461539,
+          "form": 0.9072820512820512,
           "regions": [
             {
               "id": "side-menu",
@@ -6594,7 +6594,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3544
+              "ssim": 0.3547
             }
           ],
           "style_checks": [
@@ -6637,7 +6637,7 @@
         },
         {
           "width": 768,
-          "score": 0.9745358974358974,
+          "score": 0.9745269230769231,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6646,8 +6646,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7453589743589742,
-          "form": 0.915119658119658,
+          "structure": 0.7452692307692307,
+          "form": 0.9150897435897434,
           "regions": [
             {
               "id": "side-menu",
@@ -6810,7 +6810,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2434
+              "ssim": 0.2433
             },
             {
               "id": "geometry-preview",
@@ -6892,7 +6892,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1534
+              "ssim": 0.1528
             }
           ],
           "style_checks": [
@@ -6935,7 +6935,7 @@
         },
         {
           "width": 390,
-          "score": 0.9613486111111111,
+          "score": 0.9613513888888889,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -6944,8 +6944,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6134861111111111,
-          "form": 0.871162037037037,
+          "structure": 0.6135138888888888,
+          "form": 0.8711712962962961,
           "regions": [
             {
               "id": "topbar",
@@ -7189,7 +7189,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1335
+              "ssim": 0.1337
             }
           ],
           "style_checks": [
@@ -7231,7 +7231,7 @@
           ]
         }
       ],
-      "min": 0.9613486111111111,
+      "min": 0.9613513888888889,
       "passed": true
     },
     {
@@ -7241,7 +7241,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9717777777777777,
+          "score": 0.9717791666666666,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -7250,8 +7250,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7177777777777777,
-          "form": 0.9059259259259258,
+          "structure": 0.7177916666666665,
+          "form": 0.9059305555555555,
           "regions": [
             {
               "id": "side-menu",
@@ -7419,7 +7419,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4511
+              "ssim": 0.4516
             },
             {
               "id": "selected-die",
@@ -7452,7 +7452,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3247
+              "ssim": 0.3243
             },
             {
               "id": "coding-steps",
@@ -7531,7 +7531,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9730597222222223,
+          "score": 0.9729486111111111,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -7540,8 +7540,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7305972222222223,
-          "form": 0.910199074074074,
+          "structure": 0.7294861111111111,
+          "form": 0.9098287037037036,
           "regions": [
             {
               "id": "side-menu",
@@ -7709,7 +7709,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4785
+              "ssim": 0.4757
             },
             {
               "id": "selected-die",
@@ -7742,7 +7742,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3631
+              "ssim": 0.3579
             },
             {
               "id": "coding-steps",
@@ -7821,7 +7821,7 @@
         },
         {
           "width": 768,
-          "score": 0.9723486111111111,
+          "score": 0.9722777777777778,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -7830,8 +7830,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7234861111111112,
-          "form": 0.9078287037037036,
+          "structure": 0.7227777777777776,
+          "form": 0.9075925925925925,
           "regions": [
             {
               "id": "side-menu",
@@ -7999,7 +7999,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3452
+              "ssim": 0.3422
             },
             {
               "id": "selected-die",
@@ -8032,7 +8032,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2799
+              "ssim": 0.2778
             },
             {
               "id": "coding-steps",
@@ -8111,7 +8111,7 @@
         },
         {
           "width": 390,
-          "score": 0.9673242424242424,
+          "score": 0.9672863636363637,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -8120,8 +8120,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6732424242424243,
-          "form": 0.891080808080808,
+          "structure": 0.6728636363636364,
+          "form": 0.8909545454545453,
           "regions": [
             {
               "id": "topbar",
@@ -8283,7 +8283,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2777
+              "ssim": 0.2775
             },
             {
               "id": "selected-die",
@@ -8316,7 +8316,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2718
+              "ssim": 0.2695
             },
             {
               "id": "coding-steps",
@@ -8394,7 +8394,7 @@
           ]
         }
       ],
-      "min": 0.9673242424242424,
+      "min": 0.9672863636363637,
       "passed": true
     },
     {
@@ -8404,7 +8404,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9609615384615385,
+          "score": 0.9609602564102564,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -8413,8 +8413,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6096153846153847,
-          "form": 0.8698717948717948,
+          "structure": 0.6096025641025642,
+          "form": 0.8698675213675213,
           "regions": [
             {
               "id": "side-menu",
@@ -8605,7 +8605,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.251
+              "ssim": 0.2509
             },
             {
               "id": "relations",
@@ -8722,7 +8722,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9571679487179487,
+          "score": 0.9571782051282052,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -8731,8 +8731,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5716794871794871,
-          "form": 0.8572264957264957,
+          "structure": 0.5717820512820513,
+          "form": 0.8572606837606838,
           "regions": [
             {
               "id": "side-menu",
@@ -8923,7 +8923,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.237
+              "ssim": 0.2378
             },
             {
               "id": "relations",
@@ -9040,7 +9040,7 @@
         },
         {
           "width": 768,
-          "score": 0.963201388888889,
+          "score": 0.9632041666666666,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9049,8 +9049,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6320138888888889,
-          "form": 0.8773379629629628,
+          "structure": 0.6320416666666666,
+          "form": 0.8773472222222222,
           "regions": [
             {
               "id": "side-menu",
@@ -9229,7 +9229,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2478
+              "ssim": 0.248
             },
             {
               "id": "relations",
@@ -9346,7 +9346,7 @@
         },
         {
           "width": 390,
-          "score": 0.9542433333333333,
+          "score": 0.9542416666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9355,8 +9355,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5424333333333334,
-          "form": 0.8474777777777778,
+          "structure": 0.5424166666666668,
+          "form": 0.8474722222222222,
           "regions": [
             {
               "id": "topbar",
@@ -9516,7 +9516,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1905
+              "ssim": 0.1904
             },
             {
               "id": "relations",
@@ -9637,7 +9637,7 @@
           ]
         }
       ],
-      "min": 0.9542433333333333,
+      "min": 0.9542416666666667,
       "passed": true
     },
     {
@@ -9647,7 +9647,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9620064102564103,
+          "score": 0.9620115384615385,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9656,8 +9656,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6200641025641025,
-          "form": 0.8733547008547007,
+          "structure": 0.6201153846153846,
+          "form": 0.8733717948717947,
           "regions": [
             {
               "id": "side-menu",
@@ -9923,7 +9923,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0642
+              "ssim": 0.0646
             }
           ],
           "style_checks": [
@@ -9966,7 +9966,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9645717948717949,
+          "score": 0.9645730769230769,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -9975,8 +9975,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6457179487179486,
-          "form": 0.8819059829059828,
+          "structure": 0.6457307692307691,
+          "form": 0.8819102564102562,
           "regions": [
             {
               "id": "side-menu",
@@ -10242,7 +10242,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2215
+              "ssim": 0.2216
             }
           ],
           "style_checks": [
@@ -10285,7 +10285,7 @@
         },
         {
           "width": 768,
-          "score": 0.9630916666666667,
+          "score": 0.9631208333333333,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -10294,8 +10294,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6309166666666667,
-          "form": 0.876972222222222,
+          "structure": 0.6312083333333333,
+          "form": 0.8770694444444443,
           "regions": [
             {
               "id": "side-menu",
@@ -10549,7 +10549,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1732
+              "ssim": 0.1753
             }
           ],
           "style_checks": [
@@ -10592,7 +10592,7 @@
         },
         {
           "width": 390,
-          "score": 0.960245,
+          "score": 0.9602516666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -10601,8 +10601,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.60245,
-          "form": 0.8674833333333333,
+          "structure": 0.6025166666666667,
+          "form": 0.8675055555555554,
           "regions": [
             {
               "id": "topbar",
@@ -10837,7 +10837,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0755
+              "ssim": 0.0759
             }
           ],
           "style_checks": [
@@ -10879,7 +10879,7 @@
           ]
         }
       ],
-      "min": 0.960245,
+      "min": 0.9602516666666667,
       "passed": true
     },
     {
@@ -16907,7 +16907,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.965204761904762,
+          "score": 0.9652154761904762,
           "presence": 0.9642857142857143,
           "layout": 1,
           "layout_in_place": 1,
@@ -16919,8 +16919,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7591904761904763,
-          "form": 0.9197301587301586,
+          "structure": 0.7592976190476192,
+          "form": 0.919765873015873,
           "regions": [
             {
               "id": "side-menu",
@@ -17067,7 +17067,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.8571
+              "ssim": 0.8524
             },
             {
               "id": "order-card",
@@ -17089,7 +17089,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2951
+              "ssim": 0.296
             },
             {
               "id": "review-card",
@@ -17133,7 +17133,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.755
+              "ssim": 0.7706
             },
             {
               "id": "materials",
@@ -17156,7 +17156,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.0313
+              "ssim": -0.0323
             }
           ],
           "style_checks": [
@@ -17199,7 +17199,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9655756410256411,
+          "score": 0.9655820512820513,
           "presence": 0.9615384615384616,
           "layout": 1,
           "layout_in_place": 1,
@@ -17211,8 +17211,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7711410256410256,
-          "form": 0.9237136752136751,
+          "structure": 0.7712051282051282,
+          "form": 0.9237350427350427,
           "regions": [
             {
               "id": "side-menu",
@@ -17347,7 +17347,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.8308
+              "ssim": 0.8272
             },
             {
               "id": "order-card",
@@ -17369,7 +17369,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5454
+              "ssim": 0.5459
             },
             {
               "id": "review-card",
@@ -17413,7 +17413,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.6651
+              "ssim": 0.6952
             },
             {
               "id": "materials",
@@ -17436,7 +17436,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.0082
+              "ssim": -0.0203
             }
           ],
           "style_checks": [
@@ -17479,7 +17479,7 @@
         },
         {
           "width": 768,
-          "score": 0.9598500000000001,
+          "score": 0.9592902777777779,
           "presence": 0.9583333333333334,
           "layout": 1,
           "layout_in_place": 1,
@@ -17491,8 +17491,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7235,
-          "form": 0.9078333333333333,
+          "structure": 0.7179027777777778,
+          "form": 0.9059675925925925,
           "regions": [
             {
               "id": "topbar",
@@ -17626,7 +17626,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2995
+              "ssim": 0.2979
             },
             {
               "id": "order-card",
@@ -17648,7 +17648,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3015
+              "ssim": 0.2994
             },
             {
               "id": "review-card",
@@ -17692,7 +17692,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.4564
+              "ssim": 0.4254
             },
             {
               "id": "materials",
@@ -17715,7 +17715,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1011
+              "ssim": 0.0955
             }
           ],
           "style_checks": [
@@ -17758,7 +17758,7 @@
         },
         {
           "width": 390,
-          "score": 0.9516222222222223,
+          "score": 0.9510319444444445,
           "presence": 0.9583333333333334,
           "layout": 1,
           "layout_in_place": 1,
@@ -17770,8 +17770,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6412222222222222,
-          "form": 0.8804074074074074,
+          "structure": 0.6353194444444445,
+          "form": 0.8784398148148148,
           "regions": [
             {
               "id": "topbar",
@@ -17927,7 +17927,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4207
+              "ssim": 0.4233
             },
             {
               "id": "review-card",
@@ -17971,7 +17971,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.3217
+              "ssim": 0.2753
             },
             {
               "id": "materials",
@@ -17989,7 +17989,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.118
+              "ssim": 0.1193
             }
           ],
           "style_checks": [
@@ -18031,7 +18031,7 @@
           ]
         }
       ],
-      "min": 0.9516222222222223,
+      "min": 0.9510319444444445,
       "passed": true
     },
     {
@@ -18041,7 +18041,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9728189976689976,
+          "score": 0.9722977855477855,
           "presence": 0.972027972027972,
           "layout": 1,
           "layout_in_place": 1,
@@ -18052,8 +18052,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8121060606060606,
-          "form": 0.9373686868686869,
+          "structure": 0.8068939393939393,
+          "form": 0.9356313131313131,
           "regions": [
             {
               "id": "side-menu",
@@ -18200,7 +18200,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.8911
+              "ssim": 0.8868
             },
             {
               "id": "cut-head",
@@ -18240,7 +18240,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4238
+              "ssim": 0.3894
             }
           ],
           "style_checks": [
@@ -18283,7 +18283,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9685758974358973,
+          "score": 0.9685475641025639,
           "presence": 0.9692307692307691,
           "layout": 1,
           "layout_in_place": 1,
@@ -18294,8 +18294,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7780666666666667,
-          "form": 0.9260222222222222,
+          "structure": 0.7777833333333334,
+          "form": 0.9259277777777777,
           "regions": [
             {
               "id": "side-menu",
@@ -18430,7 +18430,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.8484
+              "ssim": 0.8452
             },
             {
               "id": "cut-head",
@@ -18470,7 +18470,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3807
+              "ssim": 0.379
             }
           ],
           "style_checks": [
@@ -18513,7 +18513,7 @@
         },
         {
           "width": 768,
-          "score": 0.9672454415954417,
+          "score": 0.9684880341880343,
           "presence": 0.9658119658119657,
           "layout": 1,
           "layout_in_place": 1,
@@ -18524,8 +18524,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7750185185185186,
-          "form": 0.9250061728395061,
+          "structure": 0.7874444444444445,
+          "form": 0.9291481481481481,
           "regions": [
             {
               "id": "topbar",
@@ -18659,7 +18659,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3118
+              "ssim": 0.3102
             },
             {
               "id": "cut-head",
@@ -18699,7 +18699,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3072
+              "ssim": 0.3759
             }
           ],
           "style_checks": [
@@ -18742,7 +18742,7 @@
         },
         {
           "width": 390,
-          "score": 0.9609398860398861,
+          "score": 0.960402849002849,
           "presence": 0.9658119658119657,
           "layout": 1,
           "layout_in_place": 1,
@@ -18753,8 +18753,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7119629629629629,
-          "form": 0.9039876543209876,
+          "structure": 0.7065925925925925,
+          "form": 0.9021975308641974,
           "regions": [
             {
               "id": "topbar",
@@ -18923,7 +18923,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3225
+              "ssim": 0.2935
             }
           ],
           "style_checks": [
@@ -18965,7 +18965,7 @@
           ]
         }
       ],
-      "min": 0.9609398860398861,
+      "min": 0.960402849002849,
       "passed": true
     },
     {
@@ -18975,7 +18975,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9650166666666667,
+          "score": 0.9650044444444444,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -18986,8 +18986,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6501666666666668,
-          "form": 0.8833888888888888,
+          "structure": 0.6500444444444445,
+          "form": 0.8833481481481481,
           "regions": [
             {
               "id": "side-menu",
@@ -19199,7 +19199,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.171
+              "ssim": 0.1699
             },
             {
               "id": "table",
@@ -19222,7 +19222,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.0914
+              "ssim": -0.1186
             },
             {
               "id": "tasks",
@@ -19301,7 +19301,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9655944444444444,
+          "score": 0.9656633333333333,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -19312,8 +19312,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6559444444444444,
-          "form": 0.8853148148148148,
+          "structure": 0.6566333333333334,
+          "form": 0.8855444444444444,
           "regions": [
             {
               "id": "side-menu",
@@ -19525,7 +19525,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2125
+              "ssim": 0.2187
             },
             {
               "id": "table",
@@ -19548,7 +19548,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.1579
+              "ssim": -0.1626
             },
             {
               "id": "tasks",
@@ -19627,7 +19627,7 @@
         },
         {
           "width": 768,
-          "score": 0.9562771062271063,
+          "score": 0.9565245421245422,
           "presence": 0.9982142857142857,
           "layout": 1,
           "layout_in_place": 1,
@@ -19638,8 +19638,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5681282051282052,
-          "form": 0.8560427350427349,
+          "structure": 0.5706025641025642,
+          "form": 0.8568675213675213,
           "regions": [
             {
               "id": "topbar",
@@ -19849,7 +19849,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1516
+              "ssim": 0.1551
             },
             {
               "id": "table",
@@ -19872,7 +19872,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.195
+              "ssim": 0.2108
             },
             {
               "id": "tasks",
@@ -19951,7 +19951,7 @@
         },
         {
           "width": 390,
-          "score": 0.958124358974359,
+          "score": 0.9581692307692308,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -19962,8 +19962,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5812435897435897,
-          "form": 0.8604145299145298,
+          "structure": 0.5816923076923076,
+          "form": 0.8605641025641024,
           "regions": [
             {
               "id": "topbar",
@@ -20173,7 +20173,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1422
+              "ssim": 0.1457
             },
             {
               "id": "table",
@@ -20196,7 +20196,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.0489
+              "ssim": -0.0563
             },
             {
               "id": "tasks",
@@ -20274,7 +20274,7 @@
           ]
         }
       ],
-      "min": 0.9562771062271063,
+      "min": 0.9565245421245422,
       "passed": true
     },
     {
@@ -20284,7 +20284,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9563988888888889,
+          "score": 0.9564233333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -20293,8 +20293,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.563988888888889,
-          "form": 0.8546629629629628,
+          "structure": 0.5642333333333334,
+          "form": 0.8547444444444443,
           "regions": [
             {
               "id": "side-menu",
@@ -20506,7 +20506,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2569
+              "ssim": 0.2591
             },
             {
               "id": "table",
@@ -20608,7 +20608,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9578777777777778,
+          "score": 0.95789,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -20617,8 +20617,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5787777777777777,
-          "form": 0.8595925925925925,
+          "structure": 0.5789000000000001,
+          "form": 0.8596333333333332,
           "regions": [
             {
               "id": "side-menu",
@@ -20830,7 +20830,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2882
+              "ssim": 0.2893
             },
             {
               "id": "table",
@@ -20932,7 +20932,7 @@
         },
         {
           "width": 768,
-          "score": 0.9504835164835165,
+          "score": 0.9502360805860806,
           "presence": 0.9982142857142857,
           "layout": 1,
           "layout_in_place": 1,
@@ -20941,8 +20941,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5101923076923077,
-          "form": 0.8367307692307692,
+          "structure": 0.5077179487179487,
+          "form": 0.835905982905983,
           "regions": [
             {
               "id": "topbar",
@@ -21152,7 +21152,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2062
+              "ssim": 0.1869
             },
             {
               "id": "table",
@@ -21254,7 +21254,7 @@
         },
         {
           "width": 390,
-          "score": 0.9609217948717949,
+          "score": 0.9608089743589744,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -21263,8 +21263,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6092179487179488,
-          "form": 0.8697393162393162,
+          "structure": 0.6080897435897437,
+          "form": 0.8693632478632478,
           "regions": [
             {
               "id": "topbar",
@@ -21474,7 +21474,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1369
+              "ssim": 0.1281
             },
             {
               "id": "table",
@@ -21575,7 +21575,7 @@
           ]
         }
       ],
-      "min": 0.9504835164835165,
+      "min": 0.9502360805860806,
       "passed": true
     },
     {
@@ -21585,7 +21585,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9713333333333334,
+          "score": 0.9712200000000001,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -21594,8 +21594,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7133333333333334,
-          "form": 0.9044444444444444,
+          "structure": 0.7122,
+          "form": 0.9040666666666666,
           "regions": [
             {
               "id": "side-menu",
@@ -21771,7 +21771,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3364
+              "ssim": 0.3366
             },
             {
               "id": "line-load",
@@ -21794,7 +21794,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.309
+              "ssim": 0.2895
             },
             {
               "id": "bottlenecks",
@@ -21817,7 +21817,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4993
+              "ssim": 0.5077
             },
             {
               "id": "risk-serials",
@@ -21863,7 +21863,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2283
+              "ssim": 0.2296
             },
             {
               "id": "commitments",
@@ -21881,7 +21881,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4368
+              "ssim": 0.4362
             }
           ],
           "style_checks": [
@@ -21924,7 +21924,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9716877777777778,
+          "score": 0.9715477777777778,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -21933,8 +21933,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.716877777777778,
-          "form": 0.9056259259259258,
+          "structure": 0.7154777777777778,
+          "form": 0.9051592592592591,
           "regions": [
             {
               "id": "side-menu",
@@ -22110,7 +22110,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4173
+              "ssim": 0.4158
             },
             {
               "id": "line-load",
@@ -22133,7 +22133,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3933
+              "ssim": 0.3886
             },
             {
               "id": "bottlenecks",
@@ -22156,7 +22156,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4552
+              "ssim": 0.4473
             },
             {
               "id": "risk-serials",
@@ -22202,7 +22202,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1991
+              "ssim": 0.1997
             },
             {
               "id": "commitments",
@@ -22220,7 +22220,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4284
+              "ssim": 0.4293
             }
           ],
           "style_checks": [
@@ -22263,7 +22263,7 @@
         },
         {
           "width": 768,
-          "score": 0.9672559523809524,
+          "score": 0.967152380952381,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -22272,8 +22272,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6725595238095238,
-          "form": 0.8908531746031745,
+          "structure": 0.6715238095238095,
+          "form": 0.8905079365079365,
           "regions": [
             {
               "id": "side-menu",
@@ -22437,7 +22437,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4327
+              "ssim": 0.4297
             },
             {
               "id": "line-load",
@@ -22460,7 +22460,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4829
+              "ssim": 0.4812
             },
             {
               "id": "bottlenecks",
@@ -22483,7 +22483,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4013
+              "ssim": 0.3973
             },
             {
               "id": "risk-serials",
@@ -22529,7 +22529,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1662
+              "ssim": 0.1655
             },
             {
               "id": "commitments",
@@ -22547,7 +22547,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5156
+              "ssim": 0.5163
             }
           ],
           "style_checks": [
@@ -22590,7 +22590,7 @@
         },
         {
           "width": 390,
-          "score": 0.9623513888888889,
+          "score": 0.9621194444444444,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -22599,8 +22599,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6235138888888888,
-          "form": 0.8745046296296295,
+          "structure": 0.6211944444444444,
+          "form": 0.8737314814814814,
           "regions": [
             {
               "id": "topbar",
@@ -22749,7 +22749,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.208
+              "ssim": 0.2079
             },
             {
               "id": "line-load",
@@ -22772,7 +22772,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2695
+              "ssim": 0.2533
             },
             {
               "id": "bottlenecks",
@@ -22800,7 +22800,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4764
+              "ssim": 0.4756
             },
             {
               "id": "risk-serials",
@@ -22846,7 +22846,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1546
+              "ssim": 0.1544
             },
             {
               "id": "commitments",
@@ -22864,7 +22864,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5498
+              "ssim": 0.5504
             }
           ],
           "style_checks": [
@@ -22906,7 +22906,7 @@
           ]
         }
       ],
-      "min": 0.9623513888888889,
+      "min": 0.9621194444444444,
       "passed": true
     },
     {
@@ -22916,19 +22916,19 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9785222222222222,
+          "score": 0.9785333333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
           "extra_above": 0,
           "extra_sections": [],
           "extra_free": [
-            "section.panel[version-panel] «نسخه‌ها و خطوط پیش‌بینی — برنامه ماه ساختگی G1KF6 (محیط آزما»"
+            "section.panel[version-panel] «نسخه‌ها و خطوط پیش‌بینی — برنامه ماه ساختگی JNXNR (محیط آزما»"
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7852222222222222,
-          "form": 0.9284074074074072,
+          "structure": 0.7853333333333333,
+          "form": 0.9284444444444444,
           "regions": [
             {
               "id": "side-menu",
@@ -23069,7 +23069,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0498
+              "ssim": 0.0506
             },
             {
               "id": "program-structure",
@@ -23097,7 +23097,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.6046
+              "ssim": 0.6054
             },
             {
               "id": "double-count",
@@ -23207,7 +23207,7 @@
           "extra_above": 0,
           "extra_sections": [],
           "extra_free": [
-            "section.panel[version-panel] «نسخه‌ها و خطوط پیش‌بینی — برنامه ماه ساختگی G1KF6 (محیط آزما»"
+            "section.panel[version-panel] «نسخه‌ها و خطوط پیش‌بینی — برنامه ماه ساختگی JNXNR (محیط آزما»"
           ],
           "style": 1,
           "form_checks": 1,
@@ -23369,7 +23369,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.633
+              "ssim": 0.6355
             },
             {
               "id": "double-count",
@@ -23472,19 +23472,19 @@
         },
         {
           "width": 768,
-          "score": 0.9757272727272728,
+          "score": 0.9757212121212121,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
           "extra_above": 0,
           "extra_sections": [],
           "extra_free": [
-            "section.panel[version-panel] «نسخه‌ها و خطوط پیش‌بینی — برنامه ماه ساختگی G1KF6 (محیط آزما»"
+            "section.panel[version-panel] «نسخه‌ها و خطوط پیش‌بینی — برنامه ماه ساختگی JNXNR (محیط آزما»"
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7572727272727273,
-          "form": 0.9190909090909091,
+          "structure": 0.7572121212121213,
+          "form": 0.919070707070707,
           "regions": [
             {
               "id": "topbar",
@@ -23613,7 +23613,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0912
+              "ssim": 0.0908
             },
             {
               "id": "program-structure",
@@ -23641,7 +23641,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.6291
+              "ssim": 0.6283
             },
             {
               "id": "double-count",
@@ -23744,19 +23744,19 @@
         },
         {
           "width": 390,
-          "score": 0.9854363636363637,
+          "score": 0.9855090909090909,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
           "extra_above": 0,
           "extra_sections": [],
           "extra_free": [
-            "section.panel[version-panel] «نسخه‌ها و خطوط پیش‌بینی — برنامه ماه ساختگی G1KF6 (محیط آزما»"
+            "section.panel[version-panel] «نسخه‌ها و خطوط پیش‌بینی — برنامه ماه ساختگی JNXNR (محیط آزما»"
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8543636363636363,
-          "form": 0.9514545454545453,
+          "structure": 0.855090909090909,
+          "form": 0.9516969696969696,
           "regions": [
             {
               "id": "topbar",
@@ -23885,7 +23885,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.331
+              "ssim": 0.3358
             },
             {
               "id": "program-structure",
@@ -24015,7 +24015,7 @@
           ]
         }
       ],
-      "min": 0.9757272727272728,
+      "min": 0.9757212121212121,
       "passed": true
     },
     {
@@ -24025,7 +24025,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9712621212121212,
+          "score": 0.9710242424242425,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -24036,8 +24036,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7126212121212121,
-          "form": 0.9042070707070706,
+          "structure": 0.7102424242424242,
+          "form": 0.9034141414141413,
           "regions": [
             {
               "id": "side-menu",
@@ -24196,7 +24196,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0374
+              "ssim": 0.0356
             },
             {
               "id": "risk-commitments",
@@ -24219,7 +24219,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.232
+              "ssim": 0.2181
             },
             {
               "id": "replanning-rules",
@@ -24280,7 +24280,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9788816666666666,
+          "score": 0.97875,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -24291,8 +24291,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7888166666666666,
-          "form": 0.9296055555555555,
+          "structure": 0.7874999999999999,
+          "form": 0.9291666666666665,
           "regions": [
             {
               "id": "side-menu",
@@ -24439,7 +24439,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0697
+              "ssim": 0.0667
             },
             {
               "id": "risk-commitments",
@@ -24462,7 +24462,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3715
+              "ssim": 0.3666
             },
             {
               "id": "replanning-rules",
@@ -24523,7 +24523,7 @@
         },
         {
           "width": 768,
-          "score": 0.9829616666666667,
+          "score": 0.9826683333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -24534,8 +24534,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8296166666666667,
-          "form": 0.9432055555555554,
+          "structure": 0.8266833333333332,
+          "form": 0.9422277777777777,
           "regions": [
             {
               "id": "topbar",
@@ -24682,7 +24682,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1757
+              "ssim": 0.1726
             },
             {
               "id": "risk-commitments",
@@ -24705,7 +24705,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.18
+              "ssim": 0.1655
             },
             {
               "id": "replanning-rules",
@@ -24766,7 +24766,7 @@
         },
         {
           "width": 390,
-          "score": 0.9875633333333333,
+          "score": 0.9876816666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -24777,8 +24777,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8756333333333334,
-          "form": 0.9585444444444443,
+          "structure": 0.8768166666666666,
+          "form": 0.9589388888888888,
           "regions": [
             {
               "id": "topbar",
@@ -24925,7 +24925,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3425
+              "ssim": 0.3411
             },
             {
               "id": "risk-commitments",
@@ -24948,7 +24948,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3447
+              "ssim": 0.3532
             },
             {
               "id": "replanning-rules",
@@ -25008,7 +25008,7 @@
           ]
         }
       ],
-      "min": 0.9712621212121212,
+      "min": 0.9710242424242425,
       "passed": true
     },
     {
@@ -25018,7 +25018,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9685136363636364,
+          "score": 0.9684848484848485,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -25030,8 +25030,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6851363636363637,
-          "form": 0.8950454545454545,
+          "structure": 0.6848484848484849,
+          "form": 0.8949494949494948,
           "regions": [
             {
               "id": "side-menu",
@@ -25195,7 +25195,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4405
+              "ssim": 0.4396
             },
             {
               "id": "net-effect",
@@ -25223,7 +25223,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4332
+              "ssim": 0.4322
             },
             {
               "id": "resources",
@@ -25246,7 +25246,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.3114
+              "ssim": -0.309
             }
           ],
           "style_checks": [
@@ -25289,7 +25289,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9708866666666667,
+          "score": 0.97087,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -25301,8 +25301,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7088666666666666,
-          "form": 0.9029555555555554,
+          "structure": 0.7087,
+          "form": 0.9028999999999998,
           "regions": [
             {
               "id": "side-menu",
@@ -25454,7 +25454,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2437
+              "ssim": 0.2428
             },
             {
               "id": "net-effect",
@@ -25482,7 +25482,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3907
+              "ssim": 0.3906
             },
             {
               "id": "resources",
@@ -25505,7 +25505,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.3506
+              "ssim": -0.3535
             }
           ],
           "style_checks": [
@@ -25548,7 +25548,7 @@
         },
         {
           "width": 768,
-          "score": 0.9739866666666667,
+          "score": 0.9739966666666667,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -25560,8 +25560,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7398666666666667,
-          "form": 0.9132888888888889,
+          "structure": 0.7399666666666667,
+          "form": 0.913322222222222,
           "regions": [
             {
               "id": "topbar",
@@ -25713,7 +25713,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3276
+              "ssim": 0.3267
             },
             {
               "id": "net-effect",
@@ -25741,7 +25741,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3531
+              "ssim": 0.3546
             },
             {
               "id": "resources",
@@ -25764,7 +25764,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.2209
+              "ssim": -0.2178
             }
           ],
           "style_checks": [
@@ -25807,7 +25807,7 @@
         },
         {
           "width": 390,
-          "score": 0.9759566666666667,
+          "score": 0.9759466666666666,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -25819,8 +25819,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7595666666666666,
-          "form": 0.9198555555555554,
+          "structure": 0.7594666666666666,
+          "form": 0.9198222222222221,
           "regions": [
             {
               "id": "topbar",
@@ -25972,7 +25972,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1595
+              "ssim": 0.1585
             },
             {
               "id": "net-effect",
@@ -26000,7 +26000,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3966
+              "ssim": 0.3976
             },
             {
               "id": "resources",
@@ -26023,7 +26023,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2878
+              "ssim": 0.2872
             }
           ],
           "style_checks": [
@@ -26065,7 +26065,7 @@
           ]
         }
       ],
-      "min": 0.9685136363636364,
+      "min": 0.9684848484848485,
       "passed": true
     },
     {
@@ -26075,19 +26075,19 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9666848484848485,
+          "score": 0.9669409090909091,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
           "extra_above": 0,
           "extra_sections": [],
           "extra_free": [
-            "section.panel[machine-capacity] «اثر ظرفیت ماشین SYN-M-094311D1»"
+            "section.panel[machine-capacity] «اثر ظرفیت ماشین SYN-M-072DB4FA»"
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6668484848484849,
-          "form": 0.8889494949494949,
+          "structure": 0.669409090909091,
+          "form": 0.8898030303030302,
           "regions": [
             {
               "id": "side-menu",
@@ -26251,7 +26251,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.0074
+              "ssim": 0.0175
             },
             {
               "id": "maintenance",
@@ -26274,7 +26274,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3355
+              "ssim": 0.3349
             },
             {
               "id": "service-flow",
@@ -26340,19 +26340,19 @@
         },
         {
           "width": 1180,
-          "score": 0.9760783333333334,
+          "score": 0.9762183333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
           "extra_above": 0,
           "extra_sections": [],
           "extra_free": [
-            "section.panel[machine-capacity] «اثر ظرفیت ماشین SYN-M-094311D1»"
+            "section.panel[machine-capacity] «اثر ظرفیت ماشین SYN-M-072DB4FA»"
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7607833333333334,
-          "form": 0.9202611111111111,
+          "structure": 0.7621833333333334,
+          "form": 0.9207277777777777,
           "regions": [
             {
               "id": "side-menu",
@@ -26504,7 +26504,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1062
+              "ssim": 0.1142
             },
             {
               "id": "maintenance",
@@ -26527,7 +26527,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3175
+              "ssim": 0.3179
             },
             {
               "id": "service-flow",
@@ -26593,19 +26593,19 @@
         },
         {
           "width": 768,
-          "score": 0.9780616666666667,
+          "score": 0.9778433333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
           "extra_above": 0,
           "extra_sections": [],
           "extra_free": [
-            "section.panel[machine-capacity] «اثر ظرفیت ماشین SYN-M-094311D1»"
+            "section.panel[machine-capacity] «اثر ظرفیت ماشین SYN-M-072DB4FA»"
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7806166666666667,
-          "form": 0.9268722222222222,
+          "structure": 0.7784333333333333,
+          "form": 0.9261444444444443,
           "regions": [
             {
               "id": "topbar",
@@ -26757,7 +26757,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1277
+              "ssim": 0.1216
             },
             {
               "id": "maintenance",
@@ -26780,7 +26780,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0922
+              "ssim": 0.0852
             },
             {
               "id": "service-flow",
@@ -26846,19 +26846,19 @@
         },
         {
           "width": 390,
-          "score": 0.9743566666666666,
+          "score": 0.9742433333333334,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
           "extra_above": 0,
           "extra_sections": [],
           "extra_free": [
-            "section.panel[machine-capacity] «اثر ظرفیت ماشین SYN-M-094311D1»"
+            "section.panel[machine-capacity] «اثر ظرفیت ماشین SYN-M-072DB4FA»"
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7435666666666667,
-          "form": 0.9145222222222221,
+          "structure": 0.7424333333333334,
+          "form": 0.9141444444444443,
           "regions": [
             {
               "id": "topbar",
@@ -27010,7 +27010,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1417
+              "ssim": 0.1365
             },
             {
               "id": "maintenance",
@@ -27033,7 +27033,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0938
+              "ssim": 0.0922
             },
             {
               "id": "service-flow",
@@ -27098,7 +27098,7 @@
           ]
         }
       ],
-      "min": 0.9666848484848485,
+      "min": 0.9669409090909091,
       "passed": true
     },
     {
@@ -27108,7 +27108,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.97635,
+          "score": 0.9757681818181818,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -27117,8 +27117,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7635000000000001,
-          "form": 0.9211666666666667,
+          "structure": 0.7576818181818182,
+          "form": 0.9192272727272727,
           "regions": [
             {
               "id": "side-menu",
@@ -27259,7 +27259,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2376
+              "ssim": 0.2373
             },
             {
               "id": "stock",
@@ -27282,7 +27282,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2238
+              "ssim": 0.1987
             },
             {
               "id": "counts",
@@ -27305,7 +27305,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4669
+              "ssim": 0.4539
             },
             {
               "id": "flow",
@@ -27371,7 +27371,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9534700000000002,
+          "score": 0.9535616666666668,
           "presence": 1,
           "layout": 0.9,
           "layout_in_place": 0.9,
@@ -27380,8 +27380,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7847000000000001,
-          "form": 0.9282333333333331,
+          "structure": 0.7856166666666666,
+          "form": 0.9285388888888889,
           "regions": [
             {
               "id": "side-menu",
@@ -27510,7 +27510,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2689
+              "ssim": 0.2669
             },
             {
               "id": "stock",
@@ -27533,7 +27533,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1746
+              "ssim": 0.1826
             },
             {
               "id": "counts",
@@ -27556,7 +27556,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2103
+              "ssim": 0.2098
             },
             {
               "id": "flow",
@@ -27622,7 +27622,7 @@
         },
         {
           "width": 768,
-          "score": 0.9597216666666668,
+          "score": 0.9595916666666667,
           "presence": 1,
           "layout": 0.9,
           "layout_in_place": 0.9,
@@ -27631,8 +27631,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8472166666666666,
-          "form": 0.949072222222222,
+          "structure": 0.8459166666666667,
+          "form": 0.9486388888888888,
           "regions": [
             {
               "id": "topbar",
@@ -27761,7 +27761,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3844
+              "ssim": 0.384
             },
             {
               "id": "stock",
@@ -27784,7 +27784,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2713
+              "ssim": 0.2735
             },
             {
               "id": "counts",
@@ -27807,7 +27807,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2584
+              "ssim": 0.2488
             },
             {
               "id": "flow",
@@ -27873,7 +27873,7 @@
         },
         {
           "width": 390,
-          "score": 0.9557016666666668,
+          "score": 0.9555700000000001,
           "presence": 1,
           "layout": 0.9,
           "layout_in_place": 0.9,
@@ -27882,8 +27882,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8070166666666667,
-          "form": 0.9356722222222221,
+          "structure": 0.8057000000000001,
+          "form": 0.9352333333333334,
           "regions": [
             {
               "id": "topbar",
@@ -28012,7 +28012,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4031
+              "ssim": 0.3989
             },
             {
               "id": "stock",
@@ -28035,7 +28035,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5557
+              "ssim": 0.5531
             },
             {
               "id": "counts",
@@ -28058,7 +28058,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2167
+              "ssim": 0.2156
             },
             {
               "id": "flow",
@@ -28123,7 +28123,7 @@
           ]
         }
       ],
-      "min": 0.9534700000000002,
+      "min": 0.9535616666666668,
       "passed": true
     },
     {
@@ -28133,7 +28133,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9630733333333333,
+          "score": 0.9633111111111111,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -28142,8 +28142,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6307333333333335,
-          "form": 0.8769111111111111,
+          "structure": 0.6331111111111112,
+          "form": 0.8777037037037038,
           "regions": [
             {
               "id": "side-menu",
@@ -28309,7 +28309,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.5693
+              "ssim": 0.55
             },
             {
               "id": "qa-gate",
@@ -28355,7 +28355,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.161
+              "ssim": 0.1929
             },
             {
               "id": "table",
@@ -28378,7 +28378,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2854
+              "ssim": 0.2942
             },
             {
               "id": "tasks",
@@ -28457,7 +28457,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9543311111111111,
+          "score": 0.9544155555555556,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -28466,8 +28466,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5433111111111111,
-          "form": 0.8477703703703703,
+          "structure": 0.5441555555555555,
+          "form": 0.8480518518518517,
           "regions": [
             {
               "id": "side-menu",
@@ -28633,7 +28633,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.3303
+              "ssim": 0.3168
             },
             {
               "id": "qa-gate",
@@ -28679,7 +28679,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1219
+              "ssim": 0.1414
             },
             {
               "id": "table",
@@ -28702,7 +28702,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2528
+              "ssim": 0.2544
             },
             {
               "id": "tasks",
@@ -28781,7 +28781,7 @@
         },
         {
           "width": 768,
-          "score": 0.9537858974358975,
+          "score": 0.9541897435897436,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -28790,8 +28790,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5378589743589745,
-          "form": 0.8459529914529914,
+          "structure": 0.541897435897436,
+          "form": 0.8472991452991453,
           "regions": [
             {
               "id": "topbar",
@@ -28955,7 +28955,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.3453
+              "ssim": 0.3246
             },
             {
               "id": "qa-gate",
@@ -29001,7 +29001,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1516
+              "ssim": 0.1842
             },
             {
               "id": "table",
@@ -29024,7 +29024,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3301
+              "ssim": 0.3497
             },
             {
               "id": "tasks",
@@ -29103,7 +29103,7 @@
         },
         {
           "width": 390,
-          "score": 0.9525858974358975,
+          "score": 0.9530705128205128,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -29112,8 +29112,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5258589743589742,
-          "form": 0.8419529914529913,
+          "structure": 0.5307051282051283,
+          "form": 0.8435683760683761,
           "regions": [
             {
               "id": "topbar",
@@ -29277,7 +29277,7 @@
               "note": "",
               "form_checks": [],
               "form": null,
-              "ssim": 0.5045
+              "ssim": 0.4975
             },
             {
               "id": "qa-gate",
@@ -29311,7 +29311,7 @@
               "id": "visual",
               "label_fa": "Manifest بسته فنی",
               "presence": 1,
-              "iou": 0.9378248085304518,
+              "iou": 0.8785120494611193,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -29323,13 +29323,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1552
+              "ssim": 0.1746
             },
             {
               "id": "table",
               "label_fa": "نسخه‌های داخل بسته",
               "presence": 1,
-              "iou": 0.9310711272117203,
+              "iou": 0.7891076107705423,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -29346,13 +29346,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1784
+              "ssim": 0.2038
             },
             {
               "id": "tasks",
               "label_fa": "تسک‌ها و هشدارهای مرتبط",
               "presence": 1,
-              "iou": 0.8969153100811261,
+              "iou": 0.6243056811023138,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -29370,7 +29370,7 @@
               "id": "process",
               "label_fa": "مسیر فرآیند و مالکیت",
               "presence": 1,
-              "iou": 0.9373128119840318,
+              "iou": 0.6538359228283015,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -29424,7 +29424,7 @@
           ]
         }
       ],
-      "min": 0.9525858974358975,
+      "min": 0.9530705128205128,
       "passed": true
     },
     {
@@ -29434,7 +29434,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9613455555555556,
+          "score": 0.9614055555555556,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -29443,8 +29443,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6134555555555556,
-          "form": 0.871151851851852,
+          "structure": 0.6140555555555556,
+          "form": 0.8713518518518517,
           "regions": [
             {
               "id": "side-menu",
@@ -29656,7 +29656,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2003
+              "ssim": 0.2057
             },
             {
               "id": "table",
@@ -29758,7 +29758,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9577866666666667,
+          "score": 0.9576744444444445,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -29767,8 +29767,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5778666666666666,
-          "form": 0.8592888888888888,
+          "structure": 0.5767444444444443,
+          "form": 0.8589148148148147,
           "regions": [
             {
               "id": "side-menu",
@@ -29980,7 +29980,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2117
+              "ssim": 0.2146
             },
             {
               "id": "table",
@@ -30003,7 +30003,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2226
+              "ssim": 0.2096
             },
             {
               "id": "tasks",
@@ -30082,7 +30082,7 @@
         },
         {
           "width": 768,
-          "score": 0.9562153846153847,
+          "score": 0.9563346153846154,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -30091,8 +30091,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5621538461538462,
-          "form": 0.854051282051282,
+          "structure": 0.5633461538461539,
+          "form": 0.854448717948718,
           "regions": [
             {
               "id": "topbar",
@@ -30302,7 +30302,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1065
+              "ssim": 0.1087
             },
             {
               "id": "table",
@@ -30325,7 +30325,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3816
+              "ssim": 0.3887
             },
             {
               "id": "tasks",
@@ -30404,7 +30404,7 @@
         },
         {
           "width": 390,
-          "score": 0.9513461538461538,
+          "score": 0.9518166666666666,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -30413,8 +30413,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5134615384615384,
-          "form": 0.8378205128205128,
+          "structure": 0.5181666666666666,
+          "form": 0.8393888888888889,
           "regions": [
             {
               "id": "topbar",
@@ -30624,7 +30624,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0557
+              "ssim": 0.0593
             },
             {
               "id": "table",
@@ -30647,7 +30647,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2398
+              "ssim": 0.2729
             },
             {
               "id": "tasks",
@@ -30725,7 +30725,7 @@
           ]
         }
       ],
-      "min": 0.9513461538461538,
+      "min": 0.9518166666666666,
       "passed": true
     },
     {
@@ -30735,7 +30735,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9553122222222222,
+          "score": 0.9552988888888889,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -30744,8 +30744,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5531222222222223,
-          "form": 0.8510407407407408,
+          "structure": 0.5529888888888889,
+          "form": 0.8509962962962963,
           "regions": [
             {
               "id": "side-menu",
@@ -30957,7 +30957,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1868
+              "ssim": 0.1856
             },
             {
               "id": "table",
@@ -31059,7 +31059,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9548088888888889,
+          "score": 0.9548188888888889,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -31068,8 +31068,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5480888888888888,
-          "form": 0.849362962962963,
+          "structure": 0.5481888888888888,
+          "form": 0.8493962962962963,
           "regions": [
             {
               "id": "side-menu",
@@ -31281,7 +31281,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1636
+              "ssim": 0.1645
             },
             {
               "id": "table",
@@ -31383,7 +31383,7 @@
         },
         {
           "width": 768,
-          "score": 0.9520884615384616,
+          "score": 0.9520897435897436,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -31392,8 +31392,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5208846153846154,
-          "form": 0.8402948717948717,
+          "structure": 0.520897435897436,
+          "form": 0.8402991452991453,
           "regions": [
             {
               "id": "topbar",
@@ -31603,7 +31603,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1359
+              "ssim": 0.136
             },
             {
               "id": "table",
@@ -31705,7 +31705,7 @@
         },
         {
           "width": 390,
-          "score": 0.9537551282051282,
+          "score": 0.9537705128205128,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -31714,8 +31714,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.537551282051282,
-          "form": 0.8458504273504274,
+          "structure": 0.5377051282051282,
+          "form": 0.8459017094017093,
           "regions": [
             {
               "id": "topbar",
@@ -31925,7 +31925,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.222
+              "ssim": 0.2232
             },
             {
               "id": "table",
@@ -32026,7 +32026,7 @@
           ]
         }
       ],
-      "min": 0.9520884615384616,
+      "min": 0.9520897435897436,
       "passed": true
     },
     {
@@ -32036,7 +32036,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9600333333333334,
+          "score": 0.9587755555555556,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -32045,8 +32045,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6003333333333334,
-          "form": 0.8667777777777776,
+          "structure": 0.5877555555555555,
+          "form": 0.862585185185185,
           "regions": [
             {
               "id": "side-menu",
@@ -32200,7 +32200,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4801
+              "ssim": 0.3774
             },
             {
               "id": "flow",
@@ -32241,7 +32241,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1248
+              "ssim": 0.1106
             },
             {
               "id": "standard",
@@ -32259,7 +32259,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3002
+              "ssim": 0.3004
             },
             {
               "id": "alerts",
@@ -32295,7 +32295,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5859
+              "ssim": 0.5894
             },
             {
               "id": "rules",
@@ -32356,7 +32356,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9555722222222223,
+          "score": 0.9544955555555555,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -32365,8 +32365,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5557222222222222,
-          "form": 0.8519074074074074,
+          "structure": 0.5449555555555555,
+          "form": 0.8483185185185185,
           "regions": [
             {
               "id": "side-menu",
@@ -32520,7 +32520,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3171
+              "ssim": 0.2258
             },
             {
               "id": "flow",
@@ -32561,7 +32561,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0863
+              "ssim": 0.0762
             },
             {
               "id": "standard",
@@ -32579,7 +32579,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.315
+              "ssim": 0.3148
             },
             {
               "id": "alerts",
@@ -32615,7 +32615,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5155
+              "ssim": 0.5202
             },
             {
               "id": "rules",
@@ -32676,7 +32676,7 @@
         },
         {
           "width": 768,
-          "score": 0.9573384615384616,
+          "score": 0.9577128205128206,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -32685,8 +32685,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5733846153846154,
-          "form": 0.8577948717948718,
+          "structure": 0.5771282051282052,
+          "form": 0.859042735042735,
           "regions": [
             {
               "id": "topbar",
@@ -32838,7 +32838,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3426
+              "ssim": 0.3725
             },
             {
               "id": "flow",
@@ -32879,7 +32879,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.0494
+              "ssim": -0.0663
             },
             {
               "id": "standard",
@@ -32897,7 +32897,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3964
+              "ssim": 0.3957
             },
             {
               "id": "alerts",
@@ -32933,7 +32933,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.601
+              "ssim": 0.6038
             },
             {
               "id": "rules",
@@ -32994,7 +32994,7 @@
         },
         {
           "width": 390,
-          "score": 0.9514025641025642,
+          "score": 0.9505653846153846,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -33003,8 +33003,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5140256410256411,
-          "form": 0.838008547008547,
+          "structure": 0.5056538461538461,
+          "form": 0.8352179487179486,
           "regions": [
             {
               "id": "topbar",
@@ -33156,7 +33156,7 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.1061
+              "ssim": -0.1198
             },
             {
               "id": "flow",
@@ -33197,7 +33197,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1742
+              "ssim": 0.1013
             },
             {
               "id": "standard",
@@ -33251,7 +33251,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4035
+              "ssim": 0.4111
             },
             {
               "id": "rules",
@@ -33311,7 +33311,7 @@
           ]
         }
       ],
-      "min": 0.9514025641025642,
+      "min": 0.9505653846153846,
       "passed": true
     },
     {
@@ -33321,7 +33321,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9775847222222223,
+          "score": 0.9774125,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -33329,13 +33329,13 @@
           "extra_sections": [],
           "extra_free": [
             "section.panel[import-batches] «دسته‌های ورود»",
-            "section.panel[batch-detail] «دسته syn-stock-g1kf6.xlsx»",
+            "section.panel[batch-detail] «دسته syn-stock-jnxnr.xlsx»",
             "section.panel[snapshots-panel] «Snapshotهای راهکاران»"
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7758472222222222,
-          "form": 0.9252824074074073,
+          "structure": 0.7741250000000002,
+          "form": 0.9247083333333334,
           "regions": [
             {
               "id": "side-menu",
@@ -33476,7 +33476,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1977
+              "ssim": 0.1933
             },
             {
               "id": "wizard",
@@ -33527,7 +33527,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2066
+              "ssim": 0.1986
             },
             {
               "id": "load-control",
@@ -33611,7 +33611,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9828727272727272,
+          "score": 0.9829348484848485,
           "presence": 1,
           "layout": 1,
           "layout_in_place": 1,
@@ -33619,13 +33619,13 @@
           "extra_sections": [],
           "extra_free": [
             "section.panel[import-batches] «دسته‌های ورود»",
-            "section.panel[batch-detail] «دسته syn-stock-g1kf6.xlsx»",
+            "section.panel[batch-detail] «دسته syn-stock-jnxnr.xlsx»",
             "section.panel[snapshots-panel] «Snapshotهای راهکاران»"
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8287272727272726,
-          "form": 0.9429090909090908,
+          "structure": 0.8293484848484849,
+          "form": 0.9431161616161615,
           "regions": [
             {
               "id": "side-menu",
@@ -33754,7 +33754,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1962
+              "ssim": 0.2005
             },
             {
               "id": "wizard",
@@ -33805,7 +33805,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2671
+              "ssim": 0.2669
             },
             {
               "id": "load-control",
@@ -33889,7 +33889,7 @@
         },
         {
           "width": 768,
-          "score": 0.9537818181818182,
+          "score": 0.9537727272727273,
           "presence": 1,
           "layout": 0.9090909090909091,
           "layout_in_place": 0.9090909090909091,
@@ -33897,13 +33897,13 @@
           "extra_sections": [],
           "extra_free": [
             "section.panel[import-batches] «دسته‌های ورود»",
-            "section.panel[batch-detail] «دسته syn-stock-g1kf6.xlsx»",
+            "section.panel[batch-detail] «دسته syn-stock-jnxnr.xlsx»",
             "section.panel[snapshots-panel] «Snapshotهای راهکاران»"
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7650909090909092,
-          "form": 0.9216969696969696,
+          "structure": 0.7650000000000001,
+          "form": 0.9216666666666666,
           "regions": [
             {
               "id": "topbar",
@@ -34032,7 +34032,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2885
+              "ssim": 0.2913
             },
             {
               "id": "wizard",
@@ -34083,7 +34083,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0935
+              "ssim": 0.0901
             },
             {
               "id": "load-control",
@@ -34167,7 +34167,7 @@
         },
         {
           "width": 390,
-          "score": 0.9629530303030304,
+          "score": 0.9629636363636364,
           "presence": 1,
           "layout": 0.9090909090909091,
           "layout_in_place": 0.9090909090909091,
@@ -34175,13 +34175,13 @@
           "extra_sections": [],
           "extra_free": [
             "section.panel[import-batches] «دسته‌های ورود»",
-            "section.panel[batch-detail] «دسته syn-stock-g1kf6.xlsx»",
+            "section.panel[batch-detail] «دسته syn-stock-jnxnr.xlsx»",
             "section.panel[snapshots-panel] «Snapshotهای راهکاران»"
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.8568030303030304,
-          "form": 0.9522676767676768,
+          "structure": 0.856909090909091,
+          "form": 0.9523030303030302,
           "regions": [
             {
               "id": "topbar",
@@ -34310,7 +34310,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2464
+              "ssim": 0.2476
             },
             {
               "id": "wizard",
@@ -34361,7 +34361,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3122
+              "ssim": 0.3117
             },
             {
               "id": "load-control",
@@ -34444,7 +34444,7 @@
           ]
         }
       ],
-      "min": 0.9537818181818182,
+      "min": 0.9537727272727273,
       "passed": true
     },
     {
@@ -34454,7 +34454,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9674867965367966,
+          "score": 0.9682686147186148,
           "presence": 0.9935064935064936,
           "layout": 1,
           "layout_in_place": 1,
@@ -34463,8 +34463,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6943484848484849,
-          "form": 0.8981161616161615,
+          "structure": 0.7021666666666667,
+          "form": 0.9007222222222221,
           "regions": [
             {
               "id": "side-menu",
@@ -34630,7 +34630,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1636
+              "ssim": 0.2129
             },
             {
               "id": "control",
@@ -34658,7 +34658,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2398
+              "ssim": 0.2421
             },
             {
               "id": "authority",
@@ -34719,7 +34719,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9752638095238094,
+          "score": 0.9754854761904761,
           "presence": 0.9928571428571429,
           "layout": 1,
           "layout_in_place": 1,
@@ -34728,8 +34728,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7740666666666666,
-          "form": 0.9246888888888888,
+          "structure": 0.7762833333333333,
+          "form": 0.9254277777777777,
           "regions": [
             {
               "id": "side-menu",
@@ -34883,7 +34883,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2259
+              "ssim": 0.2402
             },
             {
               "id": "control",
@@ -34911,7 +34911,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.286
+              "ssim": 0.285
             },
             {
               "id": "authority",
@@ -34972,7 +34972,7 @@
         },
         {
           "width": 768,
-          "score": 0.9753504761904761,
+          "score": 0.9758321428571428,
           "presence": 0.9928571428571429,
           "layout": 1,
           "layout_in_place": 1,
@@ -34981,8 +34981,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7749333333333334,
-          "form": 0.9249777777777778,
+          "structure": 0.77975,
+          "form": 0.9265833333333333,
           "regions": [
             {
               "id": "topbar",
@@ -35136,7 +35136,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1599
+              "ssim": 0.1879
             },
             {
               "id": "control",
@@ -35164,7 +35164,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1877
+              "ssim": 0.1886
             },
             {
               "id": "authority",
@@ -35225,7 +35225,7 @@
         },
         {
           "width": 390,
-          "score": 0.9755371428571428,
+          "score": 0.9754838095238095,
           "presence": 0.9928571428571429,
           "layout": 1,
           "layout_in_place": 1,
@@ -35234,8 +35234,8 @@
           "extra_free": [],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7767999999999999,
-          "form": 0.9256,
+          "structure": 0.7762666666666667,
+          "form": 0.9254222222222221,
           "regions": [
             {
               "id": "topbar",
@@ -35389,7 +35389,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2884
+              "ssim": 0.2842
             },
             {
               "id": "control",
@@ -35417,7 +35417,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2244
+              "ssim": 0.2254
             },
             {
               "id": "authority",
@@ -35477,7 +35477,7 @@
           ]
         }
       ],
-      "min": 0.9674867965367966,
+      "min": 0.9682686147186148,
       "passed": true
     }
   ]

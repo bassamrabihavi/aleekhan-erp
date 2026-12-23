@@ -19,11 +19,12 @@ import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { GAP_STATE, qty } from "../lib/labels06";
+import { useAllPages, usePaging } from "../lib/queries06";
 import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { Cards, Denied, Gate, InfoButtons, Kpis, Process, SearchField, Shell, StatusFilter, TablePanel, Tasks, Visual } from "./engTemplate";
 import { P3Head } from "./phase03Shared";
-import { GateNote, MaterialRef } from "./phase06Shared";
+import { GateNote, MaterialRef, P6Pager } from "./phase06Shared";
 
 export function GapPage({ gapId }: { gapId: string | null }) {
   const { can } = useAuth();
@@ -42,10 +43,14 @@ function GapView({ gapId }: { gapId: string | null }) {
   const [term, setTerm] = useState("");
   const [serial, setSerial] = useState("");
   const [dialog, setDialog] = useState<"raise" | "close" | "cancel" | null>(null);
+  const serialId = /^[0-9a-f-]{36}$/i.test(serial.trim()) ? serial.trim() : undefined;
+  // REV-0651: the table is cursor-paged; the KPIs read every GAP (all pages; refused past the cap: then «—»)
+  const paging = usePaging({ state, serialId });
   const list = useQuery({
-    queryKey: [...K6.gaps, "list", state, serial],
-    queryFn: async ({ signal }) => (await get6("/warehouse/gaps", g6.gapPage, { state: state || undefined, serial_id: /^[0-9a-f-]{36}$/i.test(serial.trim()) ? serial.trim() : undefined, page_size: 100 }, signal)).data,
+    queryKey: [...K6.gaps, "list", state, serialId, paging.cursor],
+    queryFn: async ({ signal }) => (await get6("/warehouse/gaps", g6.gapPage, { state: state || undefined, serial_id: serialId, cursor: paging.cursor, page_size: 50 }, signal)).data,
   });
+  const every = useAllPages([...K6.gaps, "kpi"], "/warehouse/gaps", g6.gapPage);
   const all = list.data?.items ?? [];
   const selId = gapId ?? all[0]?.gap_case_id ?? null;
   const one = useQuery({
@@ -58,10 +63,11 @@ function GapView({ gapId }: { gapId: string | null }) {
   const base = g ? `/warehouse/gaps/${g.gap_case_id}` : "";
   const inv = [K6.gaps, K6.separations];
   const shown = all.filter((x) => !term.trim() || x.gap_no.includes(term.trim()) || x.serial_id.startsWith(term.trim()));
-  const open = all.filter((x) => OPEN_STATES.includes(x.state));
-  const changed = all.filter((x) => x.eta_revision_count > 1).length;
-  const awaiting = all.filter((x) => x.state === "SUPPLY_ANNOUNCED").length;
-  const known = list.isSuccess;
+  const whole = every.data?.items ?? [];
+  const open = whole.filter((x) => OPEN_STATES.includes(x.state));
+  const changed = whole.filter((x) => x.eta_revision_count > 1).length;
+  const awaiting = whole.filter((x) => x.state === "SUPPLY_ANNOUNCED").length;
+  const fig = (n: number) => (every.isPending ? "…" : every.isSuccess ? toFaDigits(n) : "—");
   const mayManage = can(PERM6.gapManage);
   const mayClose = can(PERM6.gapClose);
   const step = g ? (g.state === "OPEN" ? 1 : g.state === "REFERRED_TO_SUPPLY" ? 2 : g.state === "SUPPLY_ANNOUNCED" ? 3 : 5) : null;
@@ -89,10 +95,10 @@ function GapView({ gapId }: { gapId: string | null }) {
       }
       kpis={
         <Kpis label="خلاصه پرونده‌های GAP">
-          <IconKpi icon="alert" label="GAP باز" value={known ? toFaDigits(open.length) : "…"} note="باز، در تأمین یا اعلام تحویل" tone={open.length > 0 ? "critical" : undefined} testId="kpi-gap-open" />
+          <IconKpi icon="alert" label="GAP باز" value={fig(open.length)} note="باز، در تأمین یا اعلام تحویل" tone={open.length > 0 ? "critical" : undefined} testId="kpi-gap-open" />
           <IconKpi icon="priority" label="بحرانی" value="—" note={PRIORITY} tone="later" testId="kpi-gap-critical" />
-          <IconKpi icon="clock" label="وعده تغییر یافته" value={known ? toFaDigits(changed) : "…"} note="بیش از یک بازنگری ETA" tone="warn" testId="kpi-gap-eta" />
-          <IconKpi icon="inbox" label="در انتظار تأیید انبار" value={known ? toFaDigits(awaiting) : "…"} note="تحویل اعلام شده؛ رسید ثبت نشده" testId="kpi-gap-await" />
+          <IconKpi icon="clock" label="وعده تغییر یافته" value={fig(changed)} note="بیش از یک بازنگری ETA" tone="warn" testId="kpi-gap-eta" />
+          <IconKpi icon="inbox" label="در انتظار تأیید انبار" value={fig(awaiting)} note="تحویل اعلام شده؛ رسید ثبت نشده" testId="kpi-gap-await" />
         </Kpis>
       }
       filters={
@@ -181,6 +187,7 @@ function GapView({ gapId }: { gapId: string | null }) {
               </TableWrap>
             )}
           </DataView>
+          <P6Pager paging={paging} next={list.data?.page.next_cursor} />
           {g ? <EtaHistory g={g} /> : null}
         </TablePanel>
       }

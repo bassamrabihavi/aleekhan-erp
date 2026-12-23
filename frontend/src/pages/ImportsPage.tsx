@@ -25,11 +25,13 @@ import { BATCH_STATUS, countOf, PROFILE_STATUS, REVISION_STATUS, ROW_STATUS, SNA
 import { PICK_PAGE } from "../lib/p3pickers";
 import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
+import { useAllPages, usePaging, type Paged } from "../lib/queries06";
 import { Section } from "./phase05Shared";
-import { FreshnessBanner, GateNote, P6Tabs } from "./phase06Shared";
+import { FreshnessBanner, GateNote, P6Pager, P6Tabs } from "./phase06Shared";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const WIZARD = ["انتخاب پروفایل", "خواندن خام", "تطبیق هدر", "اعتبارسنجی", "Reconciliation", "تأیید ورود"];
+const RECENT = 20;
 const FLOW = ["راهکاران", "Raw Excel", "Staging", "Validation", "Reconciliation", "Operational Read Model"];
 
 export function ImportsPage({ batchId }: { batchId: string | null }) {
@@ -53,13 +55,17 @@ function ImportsWorkspace({ batchId }: { batchId: string | null }) {
   const { can, me } = useAuth();
   const [profileId, setProfileId] = useState<string>("");
   const [dialog, setDialog] = useState<"profile" | "revision" | null>(null);
-  const profiles = useQuery({
-    queryKey: [...K6.imports, "profiles"],
-    queryFn: async ({ signal }) => (await get6("/integration/import-profiles", g6.profilePage, { page_size: 50 }, signal)).data,
-  });
+  // REV-0651: the profile list / KPI reads every page; the batch table is cursor-paged; the batch KPIs read the
+  // newest page only and say so («۲۰ دسته اخیر»)
+  const profiles = useAllPages([...K6.imports, "profiles"], "/integration/import-profiles", g6.profilePage);
+  const batchPaging = usePaging("batches");
   const batches = useQuery({
-    queryKey: [...K6.imports, "batches"],
-    queryFn: async ({ signal }) => (await get6("/integration/import-batches", g6.batchPage, { page_size: 20 }, signal)).data,
+    queryKey: [...K6.imports, "batches", batchPaging.cursor],
+    queryFn: async ({ signal }) => (await get6("/integration/import-batches", g6.batchPage, { cursor: batchPaging.cursor, page_size: 20 }, signal)).data,
+  });
+  const recent = useQuery({
+    queryKey: [...K6.imports, "batches", "recent"],
+    queryFn: async ({ signal }) => (await get6("/integration/import-batches", g6.batchPage, { page_size: RECENT }, signal)).data,
   });
   const list = profiles.data?.items ?? [];
   const pid = profileId || list.find((p) => p.status === "ACTIVE")?.import_profile_id || list[0]?.import_profile_id || "";
@@ -73,9 +79,9 @@ function ImportsWorkspace({ batchId }: { batchId: string | null }) {
   const current = revs.find((r) => r.import_profile_revision_id === p?.current_revision_id) ?? null;
   const proposed = revs.find((r) => r.status === "PROPOSED") ?? null;
   const shown = proposed ?? current;
-  const latest = batches.data?.items[0] ?? null;
+  const latest = recent.data?.items[0] ?? null;
   const selBatch = batchId ?? latest?.import_batch_id ?? null;
-  const errors = (batches.data?.items ?? []).reduce((s, b) => s + b.error_row_count, 0);
+  const errors = (recent.data?.items ?? []).reduce((s, b) => s + b.error_row_count, 0);
   const action = useAction();
   const mayUpload = can(PERM6.importUpload);
   const mayApprove = can(PERM6.profileApprove);
@@ -108,9 +114,9 @@ function ImportsWorkspace({ batchId }: { batchId: string | null }) {
       <P6Tabs current="imports" />
       <ul className="kpis" data-fid="kpis" aria-label="شاخص‌های ورود">
         <Kpi label="پروفایل‌های ورود" value={countOf(profiles.data?.items.length, profiles.isPending)} note={`${toFaDigits(list.filter((x) => x.status === "ACTIVE").length)} فعال`} testId="kpi-profiles" />
-        <Kpi label="آخرین فایل بررسی‌شده" value={latest ? formatJalaliDateTime(latest.received_at) : countOf(null, batches.isPending)} note={latest ? latest.original_name : "دسته‌ای ثبت نشده است"} testId="kpi-last-file" />
-        <Kpi label="ردیف Staging" value={latest ? toFaDigits(latest.row_count) : countOf(null, batches.isPending)} note="آخرین دسته" testId="kpi-staging" />
-        <Kpi label="مورد خطای نمونه" value={countOf(batches.isSuccess ? errors : null, batches.isPending)} note="ردیف خطادار در دسته‌های اخیر" tone={errors > 0 ? "critical" : undefined} testId="kpi-errors" />
+        <Kpi label="آخرین فایل بررسی‌شده" value={latest ? formatJalaliDateTime(latest.received_at) : countOf(null, recent.isPending)} note={latest ? latest.original_name : "دسته‌ای ثبت نشده است"} testId="kpi-last-file" />
+        <Kpi label="ردیف Staging" value={latest ? toFaDigits(latest.row_count) : countOf(null, recent.isPending)} note="آخرین دسته" testId="kpi-staging" />
+        <Kpi label="مورد خطای نمونه" value={countOf(recent.isSuccess ? errors : null, recent.isPending)} note={`ردیف خطادار در ${toFaDigits(RECENT)} دسته اخیر`} tone={errors > 0 ? "critical" : undefined} testId="kpi-errors" />
       </ul>
       <div className="grid-main grid-main--p51">
         <Section fid="wizard" title="جادوگر ورود Excel به Staging" titleId="p43-wizard" testId="import-wizard">
@@ -186,7 +192,7 @@ function ImportsWorkspace({ batchId }: { batchId: string | null }) {
           <p className="alert6" role="note">سند رسمی راهکاران اینجا تغییر نمی‌کند؛ مغایرت به صفحه ۴۴ ارجاع می‌شود.</p>
         </Section>
       </div>
-      <Batches batches={batches} selected={selBatch} />
+      <Batches batches={batches} selected={selBatch} paging={batchPaging} />
       {selBatch ? <BatchDetail id={selBatch} /> : null}
       <Snapshots />
       {dialog === "profile" ? <NewProfileDialog onClose={() => { setDialog(null); }} onDone={(id) => { setDialog(null); setProfileId(id); }} /> : null}
@@ -274,7 +280,7 @@ function ImportForm({ profiles, profileId, onProfile, currentRevision }: { profi
   );
 }
 
-function Batches({ batches, selected }: { batches: UseQueryResult<Page<ImportBatch>>; selected: string | null }) {
+function Batches({ batches, selected, paging }: { batches: UseQueryResult<Page<ImportBatch>>; selected: string | null; paging: Paged }) {
   return (
     <Section title="دسته‌های ورود" titleId="p43-batches" testId="import-batches">
       <DataView query={batches} loading="در حال دریافت دسته‌ها…" errorTitle="دسته‌های ورود دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "هنوز فایلی وارد نشده است." }}>
@@ -297,6 +303,7 @@ function Batches({ batches, selected }: { batches: UseQueryResult<Page<ImportBat
           </TableWrap>
         )}
       </DataView>
+      <P6Pager paging={paging} next={batches.data?.page.next_cursor} />
     </Section>
   );
 }
@@ -308,7 +315,8 @@ function BatchDetail({ id }: { id: string }) {
   const [raw, setRaw] = useState(false);
   const one = useQuery({ queryKey: [...K6.imports, "batch", id], queryFn: ({ signal }) => get6(`/integration/import-batches/${id}`, g6.batch, undefined, signal) });
   const findings = useQuery({ queryKey: [...K6.imports, "findings", id], queryFn: async ({ signal }) => (await get6(`/integration/import-batches/${id}/findings`, g6.findings, undefined, signal)).data });
-  const rows = useQuery({ queryKey: [...K6.imports, "rows", id], queryFn: async ({ signal }) => (await get6(`/integration/import-batches/${id}/staging-rows`, g6.stagingPage, { page_size: 20 }, signal)).data });
+  const rowPaging = usePaging(id);
+  const rows = useQuery({ queryKey: [...K6.imports, "rows", id, rowPaging.cursor], queryFn: async ({ signal }) => (await get6(`/integration/import-batches/${id}/staging-rows`, g6.stagingPage, { cursor: rowPaging.cursor, page_size: 20 }, signal)).data });
   const cells = useQuery({ queryKey: [...K6.imports, "raw", id], enabled: raw, retry: false, queryFn: async ({ signal }) => (await get6(`/integration/import-batches/${id}/raw-cells`, g6.rawCells, { limit: 20 }, signal)).data });
   const b = one.data?.data ?? null;
   const version = one.data?.version ?? b?.row_version ?? null;
@@ -348,6 +356,7 @@ function BatchDetail({ id }: { id: string }) {
                 </TableWrap>
               )}
             </DataView>
+            <P6Pager paging={rowPaging} next={rows.data?.page.next_cursor} label="ردیف‌های Staging" />
             <div className="actions6">
               {can(PERM6.rawCellRead) ? <button type="button" className="btn btn--outline btn--small" onClick={() => { setRaw(true); }} data-testid="raw-cells">سلول‌های خام (فرمول)</button> : null}
               <DisabledAction label="اعتبارسنجی دوباره" reason={PLANNED6.validateImportBatch ?? ""} testId="batch-validate-planned" />
@@ -374,10 +383,11 @@ function Snapshots() {
   const { can } = useAuth();
   const action = useAction();
   const [rejecting, setRejecting] = useState<SourceSnapshot | null>(null);
+  const snapPaging = usePaging("snapshots");
   const q = useQuery({
-    queryKey: [...K6.snapshots, "list"],
+    queryKey: [...K6.snapshots, "list", snapPaging.cursor],
     enabled: can(PERM6.snapshotRead),
-    queryFn: async ({ signal }) => (await get6("/warehouse/source-snapshots", g6.snapshotPage, { page_size: 20 }, signal)).data,
+    queryFn: async ({ signal }) => (await get6("/warehouse/source-snapshots", g6.snapshotPage, { cursor: snapPaging.cursor, page_size: 20 }, signal)).data,
   });
   if (!can(PERM6.snapshotRead)) return null;
   const mayAccount = can(PERM6.snapshotAccount);
@@ -412,6 +422,7 @@ function Snapshots() {
           </>
         )}
       </DataView>
+      <P6Pager paging={snapPaging} next={q.data?.page.next_cursor} />
       <GateNote decisions={GATED6.accountSourceSnapshot ?? []} testId="snapshot-gate-note" />
       <ActionError error={action.error} />
       {rejecting ? <ReasonDialog title="رد Snapshot" submitLabel="رد" danger action={action} testId="snapshot-reject-dialog" onClose={() => { setRejecting(null); }} onSubmit={async (reason) => !!(await action.run((key) => send6(`/warehouse/source-snapshots/${rejecting.source_snapshot_id}/reject`, g6.snapshot, { reason }, key, rejecting.row_version), [K6.snapshots]))} /> : null}
