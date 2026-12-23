@@ -59,6 +59,16 @@ counts already include the ``dxf_extraction`` job runs):
   ``IMPORT_APPLY_FAILED``). The legacy BOM source has no apply policy (apply closed, DEC-031) and is shown by
   :func:`bom_dry_run_health` instead.
 * The PHASE_04 events (``material``, ``engineering``) are families of :func:`event_families`.
+
+06.7 (PHASE_06 Security & Ops), command output only (``job_status``; ``/admin/health`` is unchanged):
+
+* :func:`warehouse_inputs_health` - the 06.6 warehouse input consumer (undelivered / retrying / dead-letter
+  counts of its upstream event types, the highest attempt count of a retrying event, inputs lost to a dead
+  letter, open input needs) and the Rahkaran stock import (give-ups since the last success and in 24 h per
+  error code, attempts of the last give-up). Reasons ``WAREHOUSE_INPUT_LOST``, ``WAREHOUSE_INPUT_BACKLOG``,
+  ``RAHKARAN_IMPORT_FAILED`` (``warn``).
+* The PHASE_06 events (``warehouse``, ``qa``, ``supply``, ``platform.integration``) are families of
+  :func:`event_families`.
 """
 
 from __future__ import annotations
@@ -494,6 +504,147 @@ def capacity_solve_verdict(h: CapacitySolveHealth) -> list[str]:
         reasons.append("CAPACITY_SOLVE_BACKLOG")
     if h.planning_inputs_lost:
         reasons.append("PLANNING_INPUT_LOST")
+    return reasons
+
+
+# ----------------------------------------------------------------- warehouse inputs + Rahkaran import (06.7)
+# TECHNICAL DEFAULT (06.7): an upstream event of the warehouse consumer waiting longer than this = backlog.
+WAREHOUSE_INPUT_BACKLOG_WARN: Final = timedelta(minutes=15)
+IMPORT_FAILED_EVENT: Final = "platform.integration.import_failed"
+
+
+@dataclass(frozen=True)
+class WarehouseInputsHealth:
+    """The 06.6 warehouse input consumer (``warehouse.material_inputs``) and the Rahkaran stock import with
+    its retries (``phase06_import.import_stock_workbook_with_retry``): counts, ages, attempts and machine
+    error codes only."""
+
+    consumer: str
+    undelivered: int
+    retrying: int
+    max_attempts_retrying: int | None
+    dead_letters: int
+    lost_inputs: int
+    oldest_undelivered_age_seconds: int | None
+    backlog_warn_seconds: int
+    open_input_needs: int
+    delivery_failed_needs: int
+    last_signal_at: datetime | None
+    import_source_code: str
+    import_failures_since_success: int
+    import_failures_24h: dict[str, int]
+    last_import_failed_at: datetime | None
+    last_import_failed_attempts: int | None
+    last_import_success_at: datetime | None
+    import_retry_max_attempts: int
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "consumer": self.consumer,
+            "undelivered": self.undelivered,
+            "retrying": self.retrying,
+            "max_attempts_retrying": self.max_attempts_retrying,
+            "dead_letters": self.dead_letters,
+            "lost_inputs": self.lost_inputs,
+            "oldest_undelivered_age_seconds": self.oldest_undelivered_age_seconds,
+            "backlog_warn_seconds": self.backlog_warn_seconds,
+            "open_input_needs": self.open_input_needs,
+            "delivery_failed_needs": self.delivery_failed_needs,
+            "last_signal_at": _ts(self.last_signal_at),
+            "import": {
+                "source_code": self.import_source_code,
+                "failures_since_success": self.import_failures_since_success,
+                "failures_24h": dict(sorted(self.import_failures_24h.items())),
+                "last_failed_at": _ts(self.last_import_failed_at),
+                "last_failed_attempts": self.last_import_failed_attempts,
+                "last_success_at": _ts(self.last_import_success_at),
+                "retry_max_attempts": self.import_retry_max_attempts,
+            },
+        }
+
+
+def warehouse_inputs_health(*, using: str = "default", now: datetime | None = None) -> WarehouseInputsHealth:
+    """Plain SELECTs. Delivery side: upstream events of the subscribed types not delivered yet, those waiting
+    for a retry (FAILED, attempts so far), dead letters, inputs lost to a dead letter and neither replayed nor
+    discarded (``warehouse.integration.lost_inputs``), open input needs (the warehouse queue, counted only).
+    Import side: give-up records of the Rahkaran import (``platform.integration.import_failed``; attempts and
+    error code only) since the source's last success and in the last 24 h. A retry that succeeded leaves no
+    record (by design: the batch is the evidence), so retries are visible only when they gave up."""
+    from platform_core.integration.imports import APPLY_RETRY_POLICY
+    from platform_core.integration.models import IntegrationSource
+    from platform_core.warehouse import integration as wi
+    from platform_core.warehouse.integration_models import (
+        InputNeedReason,
+        InputNeedStatus,
+        WarehouseInputNeed,
+        WarehouseInputSignal,
+    )
+
+    now = now if now is not None else db_now(using)
+    events = OutboxEvent.objects.using(using).filter(event_type__in=sorted(wi.EVENTS))
+    agg = events.aggregate(
+        undelivered=Count("id", filter=Q(delivery_status__in=UNDELIVERED)),
+        oldest=Min("created_at", filter=Q(delivery_status__in=UNDELIVERED)),
+        retrying=Count("id", filter=Q(delivery_status=DeliveryStatus.FAILED)),
+        max_attempts=Max("attempts", filter=Q(delivery_status=DeliveryStatus.FAILED)),
+        dead=Count("id", filter=Q(delivery_status=DeliveryStatus.DEAD_LETTER)),
+    )
+    needs = WarehouseInputNeed.objects.using(using).filter(status=InputNeedStatus.OPEN)
+    src = IntegrationSource.objects.using(using).filter(code=wi.RAHKARAN_SOURCE).first()
+    failures = OutboxEvent.objects.using(using).filter(
+        event_type=IMPORT_FAILED_EVENT, payload__source_code=wi.RAHKARAN_SOURCE
+    )
+    since = failures
+    if src is not None and src.last_success_at is not None:
+        since = failures.filter(created_at__gt=src.last_success_at)
+    codes: dict[str, int] = {}
+    for payload in failures.filter(created_at__gte=now - timedelta(hours=24)).values_list(
+        "payload", flat=True
+    ):
+        code = str((payload or {}).get("error_code") or "UNKNOWN")[:40]
+        codes[code] = codes.get(code, 0) + 1
+    last = failures.order_by("-created_at", "-id").values_list("created_at", "payload").first()
+    last_attempts = (last[1] or {}).get("attempts") if last is not None else None
+    return WarehouseInputsHealth(
+        consumer=wi.CONSUMER,
+        undelivered=int(agg["undelivered"]),
+        retrying=int(agg["retrying"]),
+        max_attempts_retrying=agg["max_attempts"],
+        dead_letters=int(agg["dead"]),
+        lost_inputs=wi.lost_inputs(using),
+        oldest_undelivered_age_seconds=_age(now, agg["oldest"]),
+        backlog_warn_seconds=int(WAREHOUSE_INPUT_BACKLOG_WARN.total_seconds()),
+        open_input_needs=needs.count(),
+        delivery_failed_needs=needs.filter(reason=InputNeedReason.INPUT_DELIVERY_FAILED).count(),
+        last_signal_at=WarehouseInputSignal.objects.using(using).aggregate(t=Max("received_at"))["t"],
+        import_source_code=wi.RAHKARAN_SOURCE,
+        import_failures_since_success=since.count(),
+        import_failures_24h=codes,
+        last_import_failed_at=last[0] if last is not None else None,
+        last_import_failed_attempts=int(last_attempts) if isinstance(last_attempts, int) else None,
+        last_import_success_at=src.last_success_at if src is not None else None,
+        import_retry_max_attempts=APPLY_RETRY_POLICY.max_attempts,
+    )
+
+
+def warehouse_inputs_verdict(h: WarehouseInputsHealth) -> list[str]:
+    """Reasons, all ``warn``: ``WAREHOUSE_INPUT_LOST`` (an input of the warehouse was dead-lettered and
+    neither replayed nor discarded by the owner: freshness INPUT_UNKNOWN), ``WAREHOUSE_INPUT_BACKLOG`` (the
+    oldest undelivered upstream event of the consumer waits longer than
+    :data:`WAREHOUSE_INPUT_BACKLOG_WARN`: the dispatcher is not keeping up / not running) and
+    ``RAHKARAN_IMPORT_FAILED`` (an import gave up after its retries since the source's last success). A dead
+    letter itself is ``DEAD_LETTER_PRESENT`` (critical) of ``outbox_status``; open input needs are the
+    warehouse's queue (page 49), counted only."""
+    reasons: list[str] = []
+    if h.lost_inputs:
+        reasons.append("WAREHOUSE_INPUT_LOST")
+    if (
+        h.oldest_undelivered_age_seconds is not None
+        and h.oldest_undelivered_age_seconds > h.backlog_warn_seconds
+    ):
+        reasons.append("WAREHOUSE_INPUT_BACKLOG")
+    if h.import_failures_since_success:
+        reasons.append("RAHKARAN_IMPORT_FAILED")
     return reasons
 
 

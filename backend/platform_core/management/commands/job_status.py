@@ -10,7 +10,9 @@ extraction runner queue (``dxf_extraction``; reasons ``DXF_RUN_STALE`` / ``DXF_Q
 legacy BOM dry-run reader (``bom_dry_run``; reasons ``BOM_DRY_RUN_STALE`` / ``BOM_DRY_RUN_RETRY_NEEDED``); the
 Rahkaran item list import is one of the ``imports`` (``rahkaran_item_list_xlsx``). 05.6: the capacity
 solver worker queue (``capacity_solve``; reasons ``CAPACITY_SOLVE_STALE`` / ``CAPACITY_SOLVE_BACKLOG``) and
-the planning input consumer (``PLANNING_INPUT_LOST``; open repair needs are counted only).
+the planning input consumer (``PLANNING_INPUT_LOST``; open repair needs are counted only). 06.7: the warehouse
+input consumer and the Rahkaran stock import retries (``warehouse_inputs``; reasons ``WAREHOUSE_INPUT_LOST`` /
+``WAREHOUSE_INPUT_BACKLOG`` / ``RAHKARAN_IMPORT_FAILED``; open input needs are counted only).
 ``--json`` prints one JSON object; ``--fail-on warn`` exits 1 on ``warn`` (cron / systemd timer / monitoring
 agent). Machine error codes only; no actor ids, hostnames or exception texts.
 """
@@ -33,6 +35,8 @@ from platform_core.ops.monitoring import (
     housekeeping_verdict,
     import_health,
     import_verdict,
+    warehouse_inputs_health,
+    warehouse_inputs_verdict,
 )
 
 
@@ -53,12 +57,14 @@ class Command(BaseCommand):
         dxf = dxf_extraction_health(using=options["database"])  # 03.7: the DXF extraction runner
         bom_dry = bom_dry_run_health(using=options["database"])  # 04.7: the legacy BOM dry-run reader
         solve = capacity_solve_health(using=options["database"])  # 05.6: the capacity solver worker
+        wh = warehouse_inputs_health(using=options["database"])  # 06.7: warehouse inputs + Rahkaran import
         reasons = [
             *reasons,
             *import_verdict(imports),
             *dxf_extraction_verdict(dxf),
             *bom_dry_run_verdict(bom_dry),
             *capacity_solve_verdict(solve),
+            *warehouse_inputs_verdict(wh),
         ]
         verdict = "warn" if reasons else verdict
         if options["json"]:
@@ -70,6 +76,7 @@ class Command(BaseCommand):
                 "dxf_extraction": dxf.as_dict(),
                 "bom_dry_run": bom_dry.as_dict(),
                 "capacity_solve": solve.as_dict(),
+                "warehouse_inputs": wh.as_dict(),
             }
             self.stdout.write(json.dumps(body, sort_keys=True))
         else:
@@ -109,6 +116,17 @@ class Command(BaseCommand):
                 f"oldest_queued_age_seconds={c['oldest_queued_age_seconds']} "
                 f"failed_24h={sum(c['failed_24h'].values())} "
                 f"planning_inputs_lost={c['planning_inputs_lost']} open_repair_needs={c['open_repair_needs']}"
+            )
+            h = wh.as_dict()
+            self.stdout.write(
+                f"warehouse_inputs: undelivered={h['undelivered']} retrying={h['retrying']} "
+                f"max_attempts_retrying={h['max_attempts_retrying']} dead_letters={h['dead_letters']} "
+                f"lost_inputs={h['lost_inputs']} "
+                f"oldest_undelivered_age_seconds={h['oldest_undelivered_age_seconds']} "
+                f"open_input_needs={h['open_input_needs']} "
+                f"import_failures_since_success={h['import']['failures_since_success']} "
+                f"import_failures_24h={sum(h['import']['failures_24h'].values())} "
+                f"last_import_failed_attempts={h['import']['last_failed_attempts']}"
             )
             self.stdout.write(f"verdict: {verdict} {' '.join(reasons)}".rstrip())
         if options["fail_on"] == "warn" and verdict == "warn":

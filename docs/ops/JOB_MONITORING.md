@@ -274,3 +274,32 @@ real pass, bad argument).
   audited per user); a per-user queue cap is a proposal in docs/security/PHASE_05_SECURITY_CHECKLIST.md section 0.
 
 Evidence: `backend/platform_core/tests/test_phase05_step7_ops.py`.
+
+
+## 06.7 additions (warehouse input consumer, Rahkaran stock import retries)
+
+06.6 left the `job_status` block of the warehouse open; 06.7 adds it (command output only, `/admin/health` unchanged).
+
+- **`job_status` block `warehouse_inputs`** (`ops.monitoring.warehouse_inputs_health`, plain SELECTs on the
+  `--database` alias). Delivery side of the consumer `warehouse.material_inputs`: `undelivered` (its upstream event
+  types not delivered yet), `retrying` (FAILED, will retry) with `max_attempts_retrying`, `dead_letters`,
+  `lost_inputs` (dead-lettered, neither replayed nor discarded by the owner), `oldest_undelivered_age_seconds`,
+  `open_input_needs` / `delivery_failed_needs` (the warehouse queue of page 49, counted only), `last_signal_at`.
+  Import side (`import`): `failures_since_success` (give-up records `platform.integration.import_failed` of the
+  `rahkaran_excel` source after its last success), `failures_24h` per machine error code (`SQLSTATE_40P01`, ...),
+  `last_failed_at`, `last_failed_attempts`, `last_success_at`, `retry_max_attempts` (the TECHNICAL DEFAULT policy).
+  A retry series that succeeded leaves no record (the batch is the evidence); only give-ups are visible. Counts,
+  ages, attempts and codes only - no id, hash, item code or label.
+
+| Verdict | Reason code | Meaning / action |
+|---|---|---|
+| warn | `WAREHOUSE_INPUT_LOST` | an upstream event of the warehouse consumer is dead-lettered: fix the cause and replay it (`outbox_dead_letter replay`), or the owner discards it with a reason; until then the freshness of page 49 reads `INPUT_UNKNOWN` and an `INPUT_DELIVERY_FAILED` input need is open |
+| warn | `WAREHOUSE_INPUT_BACKLOG` | the oldest undelivered upstream event waits longer than 15 min (`WAREHOUSE_INPUT_BACKLOG_WARN`): the outbox dispatcher timer is not running or not keeping up |
+| warn | `RAHKARAN_IMPORT_FAILED` | a Rahkaran stock import gave up after its retries (transient DB failure: deadlock / lock timeout / serialization) since the source's last success: the data officer retries the upload with the same Idempotency-Key once the database is healthy; nothing was written by the failed attempts |
+
+- **REV-0661**: the give-up record survives the HTTP 503: it is written by its own unit of work after the request
+  transaction rolled back (`phase06_import.import_failure_survives`), so a failed browser upload is visible here and in
+  the freshness queue (`IMPORT_FAILED`). **REV-0662**: inside an outer transaction a serialization failure (40001) is
+  not retried (one attempt, then 503); the client's retry runs at top level.
+
+Evidence: `backend/platform_core/tests/test_phase06_step7_ops.py`.

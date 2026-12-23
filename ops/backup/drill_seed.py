@@ -63,17 +63,33 @@ repair need of the 05.6 consumer (the outbox is drained). ``DRILL_SKIP_PHASE05=1
 role created by matrix v5.0 (the run is approved by ``owner_admin``): the rollback rehearsal scenario J then
 reverses 0050 and 0049 and stops BY DESIGN at 0048 (PHASE_05 rows exist).
 
+PHASE_06 / 06.7: also a labelled PHASE_06 row set (migrations 0051-0059,
+``platform_core.devtools.phase06_engine.seed_phase06``): an APPLIED synthetic item import, an approved
+import profile (maker != checker), a synthetic Rahkaran stock workbook imported through the 06.6 retry path
+(VALIDATED batch, raw cells without the price column, staging rows, a STAGED snapshot, a conflict item), a
+location tree created through the engine, two received lots, a move, a QA hold, a blind cycle count approved
+by another person (COUNT_ADJUSTMENT entry) and the warehouse input signals of the 06.6 consumer (the outbox
+is drained). ``DRILL_SKIP_PHASE06=1`` leaves them out (scenarios A-J of the rollback rehearsal);
+``DRILL_SKIP_PHASE06_SIGNALS=1`` does not drain the outbox and ``DRILL_SKIP_PHASE06_V60_ROLES=1`` writes
+builder rows only (no v6.0 role holder): scenario L then stops BY DESIGN at 0053 (PHASE_06 rows exist).
+``DRILL_WAREHOUSE_CONSUMER=0`` drains the outbox of the PHASE_05 seed without the 06.6 warehouse consumer
+(the rehearsal scenarios of PHASE_05 and older roll back below 0058, as on a system on which the PHASE_06
+consumer never ran).
+
 Usage: python ops/backup/drill_seed.py [N]   (N = number of audit/outbox pairs and staging rows, default 200)
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sys
 import uuid
+from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 BACKEND = Path(__file__).resolve().parents[2] / "backend"
 sys.path.insert(0, str(BACKEND))
@@ -144,11 +160,13 @@ def main() -> int:
     phase02 = 0 if os.environ.get("DRILL_SKIP_PHASE02", "") == "1" else seed_phase02()
     phase03 = 0 if os.environ.get("DRILL_SKIP_PHASE03", "") == "1" else seed_phase03()
     phase04 = {} if os.environ.get("DRILL_SKIP_PHASE04", "") == "1" else seed_phase04()
-    phase05 = {} if os.environ.get("DRILL_SKIP_PHASE05", "") == "1" else seed_phase05()
+    with warehouse_consumer(os.environ.get("DRILL_WAREHOUSE_CONSUMER", "1") != "0"):
+        phase05 = {} if os.environ.get("DRILL_SKIP_PHASE05", "") == "1" else seed_phase05()
+    phase06 = {} if os.environ.get("DRILL_SKIP_PHASE06", "") == "1" else seed_phase06()
     print(
         f"drill_seed: seeded n={n} source={source.code} phase01_rows={phase01} phase02_rows={phase02} "
         f"phase03_runs={phase03} phase04={json.dumps(phase04, sort_keys=True)} "
-        f"phase05={json.dumps(phase05, sort_keys=True)}"
+        f"phase05={json.dumps(phase05, sort_keys=True)} phase06={json.dumps(phase06, sort_keys=True)}"
     )
     return 0
 
@@ -399,6 +417,44 @@ def seed_phase05() -> dict[str, int]:
         signals=os.environ.get("DRILL_SKIP_PHASE05_SIGNALS", "") != "1",
         v50_roles=os.environ.get("DRILL_SKIP_PHASE05_V50_ROLES", "") != "1",
     )
+
+
+def seed_phase06() -> dict[str, int]:
+    """One labelled PHASE_06 row set (see the module docstring). Returns counts only."""
+    from platform_core.devtools.phase06_engine import seed_phase06 as seed
+
+    return seed(
+        signals=os.environ.get("DRILL_SKIP_PHASE06_SIGNALS", "") != "1",
+        v60_roles=os.environ.get("DRILL_SKIP_PHASE06_V60_ROLES", "") != "1",
+    )
+
+
+@contextlib.contextmanager
+def warehouse_consumer(enabled: bool) -> Iterator[None]:
+    """``enabled=False``: the dispatcher registry of this seed process leaves out the 06.6 warehouse consumer
+    (module docstring, ``DRILL_WAREHOUSE_CONSUMER=0``); the outbox rows are still acknowledged."""
+    if enabled:
+        yield
+        return
+    from platform_core.integration import dispatcher
+
+    real = dispatcher.build_registry
+
+    def without_warehouse() -> Any:
+        from platform_core.engine.consumers import HandlerRegistry
+        from platform_core.engineering.projection import HANDLER as TOOL_PROJECTION
+        from platform_core.planning.integration import HANDLER as PLANNING_INPUTS
+
+        registry = HandlerRegistry()
+        registry.register(TOOL_PROJECTION)
+        registry.register(PLANNING_INPUTS)
+        return registry
+
+    dispatcher.build_registry = without_warehouse  # type: ignore[assignment]
+    try:
+        yield
+    finally:
+        dispatcher.build_registry = real  # type: ignore[assignment]
 
 
 if __name__ == "__main__":
