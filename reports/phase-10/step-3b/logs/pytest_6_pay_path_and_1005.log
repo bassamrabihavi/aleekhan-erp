@@ -1,0 +1,17 @@
+============================= test session starts ==============================
+collecting ... collected 19 items / 7 deselected / 12 selected
+
+platform_core/tests/test_phase10_matrix.py::test_pay_is_read_by_hr_and_the_owner_and_decided_by_the_named_roles_only PASSED [  8%]
+platform_core/tests/test_phase10_matrix.py::test_a_pay_change_goes_through_the_production_manager_hr_and_the_owner PASSED [ 16%]
+platform_core/tests/test_phase10_matrix.py::test_the_production_manager_sees_only_the_amount_that_waits_for_him PASSED [ 25%]
+platform_core/tests/test_phase10_matrix.py::test_a_request_about_the_decider_himself_waits_for_another_holder_of_the_role[production_manager] PASSED [ 33%]
+platform_core/tests/test_phase10_matrix.py::test_a_request_about_the_decider_himself_waits_for_another_holder_of_the_role[owner_admin] PASSED [ 41%]
+platform_core/tests/test_phase10_matrix.py::test_one_person_with_two_roles_decides_one_stage_and_never_his_own_request PASSED [ 50%]
+platform_core/tests/test_phase10_matrix.py::test_down_is_refused_while_a_person_holds_a_new_role[cost_officer] PASSED [ 58%]
+platform_core/tests/test_phase10_matrix.py::test_down_is_refused_while_a_person_holds_a_new_role[finance_manager] PASSED [ 66%]
+platform_core/tests/test_phase10_matrix.py::test_down_is_refused_while_a_person_holds_a_new_role[hr_officer] PASSED [ 75%]
+platform_core/tests/test_phase10_matrix.py::test_down_is_refused_while_a_person_holds_a_new_role[hr_manager] PASSED [ 83%]
+platform_core/tests/test_phase10_matrix.py::test_1005_goes_down_and_up_and_not_while_a_run_or_a_charged_overhead_exists PASSED [ 91%]
+platform_core/tests/test_phase10_matrix.py::test_maker_and_checker_are_apart_and_the_owner_approves_only_the_last_stage_of_pay PASSED [100%]
+
+================= 12 passed, 7 deselected in 140.19s (0:02:20) =================

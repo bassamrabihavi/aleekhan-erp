@@ -106,3 +106,5 @@ The lowest cell of the 30 earlier pages is page 16 at 768 with 95.0; the earlier
 was not scored. In `34-one` and `34-all` only the opened estimate is rewritten, so the version list still shows the seeded
 figure. Wide tables (versions at 768; skills, certificates, training, material prices at 390) scroll sideways inside
 their panel, so their last columns are partly outside until scrolled.
+
+Committed as `ca4d977` after the orchestrator re-ran part of the checks (`logs/*orch*`).

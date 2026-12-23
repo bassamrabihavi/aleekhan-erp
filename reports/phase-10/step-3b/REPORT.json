@@ -1,0 +1,94 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "commit_sha": "b950e0d",
+ "status": "COMPLETE",
+ "scope": [
+  "10.3b: labour rate runs, labour rates from them, hiding by comparison",
+  "Overhead per running labour minute",
+  "Approvers of a pay change (DEC-022)"
+ ],
+ "changes": [
+  "NEW hr/labour_runs.py, hr/disclosure.py",
+  "MOD hr/labour.py, hr/pay.py, costing engine, api/phase10, engine/events.py, authz/policy.py",
+  "MOD contract 10.5.0-draft, API_RUNTIME, PHASE_10 tables, events, matrix, packet, discovery"
+ ],
+ "migrations": [
+  "1005_phase10_labour_overhead (reversible; reverse refused while a run or a charged overhead line exists)"
+ ],
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy, makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3b/logs/static.log"
+  },
+  {
+   "command": "pytest labour, disclosure, pure, matrix, races, events (138 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3b/logs/pytest_1_labour_matrix_races_events.log"
+  },
+  {
+   "command": "pytest PHASE_10 services and contract (158 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3b/logs/pytest_2_services_contract.log"
+  },
+  {
+   "command": "pytest PHASE_10 schema, access, pay (70 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3b/logs/pytest_3_schema_api.log"
+  },
+  {
+   "command": "pytest migrations PHASE_03 and 05 (10 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3b/logs/pytest_4a_migrations_03_05.log"
+  },
+  {
+   "command": "pytest migrations PHASE_04 and 06 (15 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3b/logs/pytest_4b_migrations_04_06.log"
+  },
+  {
+   "command": "pytest roles, schema, privacy of PHASE_01 to 06 (1 failed, 429 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3b/logs/pytest_5_roles_schema_privacy.log"
+  },
+  {
+   "command": "pytest test_phase01_step5_backend.py after the fix (11 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3b/logs/pytest_5b_step5_backend_again.log"
+  },
+  {
+   "command": "pytest pay path and 1005 down/up, verbose (12 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3b/logs/pytest_6_pay_path_and_1005.log"
+  },
+  {
+   "command": "full test suite; frontend checks",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "security_evidence": [
+  "Attack tests as Finance: joiner, leaver, pay rise, overlapping groups, three runs, repeated run, total minus lines",
+  "Two runs at once are judged one after the other",
+  "No pay, rate, member or count in events, audit and stored answers of the tested path",
+  "Production manager sees only the amount waiting at his stage; every view logged"
+ ],
+ "decisions": [
+  "DEC-021 (c), overhead per labour minute",
+  "P10-D9: pay value for one Jalali year",
+  "P10-D8 way (i); threshold 3 PROVISIONAL",
+  "DEC-022 approvers, 2026-12-23 10:32 UTC",
+  "Own choices: packet, section Built in 10.3b"
+ ],
+ "risks": [
+  "A calendar revision that starts in mid-year blocks all runs of that year",
+  "A pay request about the only holder of a deciding role waits without end",
+  "Own-request rule needs the link between user and roster entry",
+  "Comparison can hold the lock of all writes for seconds after years of monthly runs"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3b/logs/"
+ ],
+ "rollback": "migrate to 1004, then revert the changes",
+ "review_request": "PASS"
+}
