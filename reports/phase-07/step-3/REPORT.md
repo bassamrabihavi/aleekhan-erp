@@ -6,7 +6,7 @@ PHASE: PHASE_07
 STEP: 07.3 part A (rules without a database)
 COMMIT SHA: 2c03b17 (part A), ebb2820 (Rework 1, reviewed: REWORK); 0abc11f (Rework 2), 5267ec3 (section 14, reviewed: REWORK); 7f4bf3c (Rework 3, section 15, merge 30a2d6f); section 16: d8c1c8e
 BRANCH/PR: claude/project-thread-w4pp16 (based on ba99835)
-STATUS: PARTIAL — WORK AHEAD, phase NOT formally started, PHASE_06 not accepted; part B: services in section 20, not committed yet
+STATUS: PARTIAL — WORK AHEAD, phase NOT formally started, PHASE_06 not accepted; part B: services in section 20, fe044ff
 TIME OF REPORT (UTC): 2026-12-23
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 MACHINE: cloud-vm, ALEEKHAN_PRIVATE_DIR not set, no PostgreSQL used
@@ -289,7 +289,7 @@ Commit: b892fc9. No engine change.
 | planned contract | 34 passed | `90_dec118_contract.log` |
 
 ## 20. Part B: review leftovers, DEC-146 and the services
-Commit: not committed yet. No HTTP. Nothing of the factory is seeded or assumed.
+Commit: fe044ff. No HTTP. Nothing of the factory is seeded or assumed.
 
 **Leftovers.** REV-0982, 0983, 0993: texts corrected (step 2 and 3 reports, discovery, decision documents, docstring of
 `WorkOrderSeparatePair`). DEC-018 offline part (a) is in the policy; the replay code stays switched off. REV-0992: step 2, section 17.

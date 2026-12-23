@@ -271,7 +271,7 @@ Commit: b892fc9.
 Not repeated: other PHASE_07 tests, round trip of all migrations, roles check.
 
 ## 17. REV-0992 and DEC-146 in the guards
-Commit: not committed yet. Only `0701` changed; no table, column, constraint or grant. **`production_qc_submission` and `production_fg_receipt` are
+Commit: fe044ff. Only `0701` changed; no table, column, constraint or grant. **`production_qc_submission` and `production_fg_receipt` are
 unchanged.**
 - **REV-0992.** An operation with units keeps its line, except to a line of an APPROVED line split that names the operation
   (`ck_production_batch_operation_used_line`, `PARALLEL_LINE_NEEDS_SPLIT_APPROVAL`). Clearing it is refused.
