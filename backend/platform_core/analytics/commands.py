@@ -16,10 +16,10 @@ from . import metrics, views
 
 _COMMANDS: Final[Mapping[str, Command]] = MappingProxyType(
     {
-        "proposeMetricRevision": (metrics.propose_metric, views.metric_revision),
-        "decideMetricRevision": (metrics.decide_metric, views.metric_revision),
-        "publishMetricRevision": (metrics.publish_metric, views.metric_revision),
-        "retireMetricRevision": (metrics.retire_metric, views.metric_revision),
+        "proposeMetricRevision": (metrics.propose_metric, views.metric_revision, metrics.MANAGE),
+        "decideMetricRevision": (metrics.decide_metric, views.metric_revision, metrics.APPROVE),
+        "publishMetricRevision": (metrics.publish_metric, views.metric_revision, metrics.APPROVE),
+        "retireMetricRevision": (metrics.retire_metric, views.metric_revision, metrics.APPROVE),
     }
 )
 OPERATIONS: Final = frozenset(_COMMANDS)

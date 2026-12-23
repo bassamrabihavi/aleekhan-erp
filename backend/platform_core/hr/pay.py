@@ -270,6 +270,36 @@ def withdraw_pay_request(
     )  # fmt: skip
 
 
+def _stages(caller: Caller) -> list[PayStage]:
+    return [stage for stage, permission in STAGE_PERMISSION.items() if _may(caller, permission)]
+
+
+def _listed(caller: Caller) -> Q:
+    """The rows of :func:`list_pay_requests`."""
+    if _may(caller, PAY_READ):
+        return Q()
+    return Q(requested_by_id=caller.user_id) | Q(stage__in=_stages(caller))
+
+
+def _knows(caller: Caller, pay_request_id: uuid.UUID) -> bool:
+    """Is it waiting at a stage of the caller, or in the list the caller may read?"""
+    shown = _listed(caller) if _may(caller, READ) else Q(stage__in=_stages(caller))
+    return PayChangeRequest.objects.filter(shown, pk=pay_request_id).exists()
+
+
+def check_decider(caller: Caller, pay_request_id: uuid.UUID) -> None:
+    """Before a decision or its replay: a request the caller does not know is an unknown one (REV-1123). The
+    own decision is known as long as the caller holds the permission of its stage; without it the stored
+    answer is not given again (REV-1122)."""
+    authorize(caller, DECIDE)
+    own = PayChangeDecision.objects.filter(request_id=pay_request_id, decided_by_id=caller.user_id).first()
+    held = own is not None and own.stage in _stages(caller)
+    if not held and not _knows(caller, pay_request_id):
+        raise NotFound()
+    if own is not None and not held:
+        raise AccessDenied()
+
+
 def decide_pay_request(
     caller: Caller,
     pay_request_id: uuid.UUID,
@@ -279,18 +309,23 @@ def decide_pay_request(
     expected_version: int | None,
     request_id: uuid.UUID | None = None,
 ) -> PayChangeRequest:
-    """Decide the current stage. The database moves the request when the decision row is inserted."""
+    """Decide the current stage. The database moves the request when the decision row is inserted. Whoever
+    does not know the request gets the answer of an unknown id, before its version and stage are looked at."""
     authorize(caller, DECIDE)
     if decision not in PayDecision.values:
         refuse10(R10.INVALID, field="decision")
     why = text(note, field="note")
     with unit_of_work(caller.context(request_id), require_event=False) as uow:
         req = lock(PayChangeRequest, pay_request_id)
+        if not _knows(caller, req.pk):
+            raise NotFound()
         check_version(req, expected_version)
         if req.stage not in DECISION_STAGES:
             refuse(H10.PAY_REQUEST_STAGE_ORDER, field="stage", detail="the request is at no decision stage")
         stage = PayStage(req.stage)
-        authorize(caller, STAGE_PERMISSION[stage])
+        if not _may(caller, STAGE_PERMISSION[stage]):
+            raise AccessDenied()  # without the name of the permission: it tells the stage
+        authorize(caller, STAGE_PERMISSION[stage])  # its fresh MFA
         not_own(caller, WorkforceMember.objects.get(pk=req.member_id))
         not_maker(caller, req.requested_by_id, req.created_by_id)
         if PayChangeDecision.objects.filter(request=req, decided_by_id=caller.user_id).exists():
@@ -392,11 +427,9 @@ def list_pay_requests(
     reader of pay."""
     with refusal_audited(caller, f"{REQUEST}.list", REQUEST, None, request_id):
         authorize(caller, READ)
-    qs = PayChangeRequest.objects.all()
-    if not _may(caller, PAY_READ):
-        stages = [s for s, permission in STAGE_PERMISSION.items() if _may(caller, permission)]
-        qs = qs.filter(Q(requested_by_id=caller.user_id) | Q(stage__in=stages))
-    return _page(qs, after, limit).map(views.pay_request_summary)
+    return _page(PayChangeRequest.objects.filter(_listed(caller)), after, limit).map(
+        views.pay_request_summary
+    )
 
 
 def _may(caller: Caller, action: str) -> bool:
@@ -442,7 +475,7 @@ def get_member_pay(
                 raise NotFound()
             log_id = _log(uow, caller, member_id, why, request_id)
             rows = list(PayRecord.objects.filter(member_id=member_id).order_by("effective_from"))
-            ends = [r.effective_from for r in rows[1:]] + [None]
+            ends = [*(r.effective_from for r in rows[1:]), None][: len(rows)]  # no record: nothing ends
             records = [
                 views.member_pay_record(
                     r,

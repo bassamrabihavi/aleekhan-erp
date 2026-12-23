@@ -47,18 +47,18 @@ def _rate(r: RateRevision) -> dict[str, Any]:
 
 _COMMANDS: Final[Mapping[str, Command]] = MappingProxyType(
     {
-        "createCostRateCard": (rates.create_rate_card, views.rate_card),
-        "proposeCostRateRevision": (rates.propose_rate, _rate),
-        "decideCostRateRevision": (rates.decide_rate, _rate),
-        "proposeMaterialPrice": (rates.propose_material_price, views.material_price),
-        "decideMaterialPrice": (rates.decide_material_price, views.material_price),
-        "createEstimate": (estimates.create_estimate, _estimate),
-        "reviewEstimate": (estimates.review_estimate, _estimate),
-        "createQuote": (quotes.create_quote, _quote),
-        "createQuoteRevision": (quotes.revise_quote, _quote_revision),
-        "reviewQuoteRevision": (quotes.review_quote_revision, _quote_revision),
-        "issueQuoteRevision": (quotes.issue_quote_revision, _quote_revision),
-        "withdrawQuoteRevision": (quotes.withdraw_quote_revision, _quote_revision),
+        "createCostRateCard": (rates.create_rate_card, views.rate_card, rates.RATE_PROPOSE),
+        "proposeCostRateRevision": (rates.propose_rate, _rate, rates.RATE_PROPOSE),
+        "decideCostRateRevision": (rates.decide_rate, _rate, rates.RATE_APPROVE),
+        "proposeMaterialPrice": (rates.propose_material_price, views.material_price, rates.PRICE_PROPOSE),
+        "decideMaterialPrice": (rates.decide_material_price, views.material_price, rates.PRICE_APPROVE),
+        "createEstimate": (estimates.create_estimate, _estimate, estimates.MANAGE),
+        "reviewEstimate": (estimates.review_estimate, _estimate, estimates.REVIEW),
+        "createQuote": (quotes.create_quote, _quote, quotes.MANAGE),
+        "createQuoteRevision": (quotes.revise_quote, _quote_revision, quotes.MANAGE),
+        "reviewQuoteRevision": (quotes.review_quote_revision, _quote_revision, quotes.MANAGE),
+        "issueQuoteRevision": (quotes.issue_quote_revision, _quote_revision, quotes.ISSUE),
+        "withdrawQuoteRevision": (quotes.withdraw_quote_revision, _quote_revision, quotes.ISSUE),
     }
 )
 OPERATIONS: Final = frozenset(_COMMANDS)

@@ -138,14 +138,15 @@ def test_pay_needs_the_permission_of_the_stage_and_of_the_value(http: None) -> N
     req.refresh_from_db()
     general = Session.of(w.holder(pay.DECIDE))
     yes = {"decision": "APPROVE", "note": "x"}
-    general.fail("decidePayChangeRequest", yes, status=403, target=req.pk, version=req.row_version)
+    general.fail("decidePayChangeRequest", yes, status=404, target=req.pk, version=req.row_version)
     hr = Session.of(w.holder(pay.DECIDE, "hr.payroll_hr.decide"))
-    hr.fail("decidePayChangeRequest", yes, status=403, target=req.pk, version=req.row_version)
+    hr.fail("decidePayChangeRequest", yes, status=404, target=req.pk, version=req.row_version)
     for only in (pay.READ, pay.PAY_READ):
         who = Session.of(w.holder(only))
         who.fail("getPayChangeRequest", {"purpose": "x"}, status=403, target=req.pk)
     assert not PayAccessLog.objects.exists()
-    assert AuditEvent.objects.filter(outcome="DENIED", after__code="ACCESS_DENIED").count() == 4
+    assert AuditEvent.objects.filter(outcome="DENIED", after__code="ACCESS_DENIED").count() == 2
+    assert AuditEvent.objects.filter(outcome="DENIED", after__code="NOT_FOUND").count() == 2
 
 
 # ------------------------------------------------------------------------------------------------ fields

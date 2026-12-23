@@ -691,9 +691,14 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 43 of 44 op
   permission held outside the GLOBAL scope gives an empty list and 404 elsewhere (also for the list of pay
   requests, because that refusal is audited).
 - **Idempotency** is that of the engine (`commands.run`), not of `api/idempotent.py`. A replay has the status,
-  `ETag` and body of the first answer and `Idempotent-Replayed: true`.
+  `ETag` and body of the first answer and `Idempotent-Replayed: true`; it needs the present permission and scope.
+- **Pay decisions**: a request that the caller's list hides is 404 like an unknown id, whatever its version or
+  stage, and the attempt is audited.
 - **Pay**: a value leaves the server only in the two `POST .../view` operations (purpose in the body, fresh
   MFA, one access-log row per answer). A refused attempt leaves one DENIED audit row, except above the rate
   limit. The body is not logged, cached or hashed without a key; the frames that hold it are marked for error
   reports.
 - Every answer is `no-store`. Fields that the caller may not see are absent.
+- **Known follow-up for the merge, shared code (REV-1124)**: `api/pagination.py` gives 500 on a `page_size` of
+  thousands of digits; PHASE_10 checks the length itself until then.
+- **Known follow-up for the merge, shared code (REV-1125)**: a body with very deep JSON nesting is 500, not 400.

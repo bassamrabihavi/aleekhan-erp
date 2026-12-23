@@ -1,0 +1,5 @@
+$ (backend/) python -m pytest platform_core/tests/test_phase10_engine_pure.py platform_core/tests/test_phase10_engine_services.py platform_core/tests/test_phase10_engine_races.py
+........................................................................ [ 87%]
+..........                                                               [100%]
+82 passed in 115.47s (0:01:55)
+exit=0

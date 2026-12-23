@@ -379,10 +379,11 @@ def test_each_stage_has_its_own_permission_and_person(maker: Who, deciders: list
     everything = w.holder("hr.payroll_request.decide", *STAGES)
     general = w.holder("hr.payroll_request.decide")
     req = propose_pay(maker)
-    refused(H10.PAY_REQUEST_STAGE_ORDER, judge, line, req)  # still a draft
+    with pytest.raises(NotFound):  # still a draft: not known to this person
+        judge(line, req)
     submit(maker, req)
     for who in (management, general):  # not the stage of this person
-        with pytest.raises(AccessDenied):
+        with pytest.raises(NotFound):
             judge(who, req)
     judge(everything, req)
     exc = refused(H10.PAY_STAGE_ALREADY_DECIDED, judge, everything, req)
@@ -395,6 +396,7 @@ def test_each_stage_has_its_own_permission_and_person(maker: Who, deciders: list
 
 def test_requester_writer_and_the_person_concerned_never_decide(maker: Who) -> None:
     both = w.holder(*REQUEST, "hr.payroll_request.decide", *STAGES)
+    refused(H10.PAY_REQUEST_STAGE_ORDER, judge, both, propose_pay(both))  # the own draft is known
     refused(R10.APPROVER_IS_MAKER, judge, both, submit(both, propose_pay(both)))
     written = f.pay_request(requested_by=user(), created_by=both.user)
     f.submit_pay(written)
@@ -408,7 +410,8 @@ def test_a_rejected_or_withdrawn_request_ends(maker: Who, deciders: list[Who]) -
     end = pay.withdraw_pay_request
     refused(R10.STATE_NOT_ALLOWED, end, maker.caller, req.pk, expected_version=req.row_version)
     assert judge(deciders[0], req, "REJECT").stage == "REJECTED"
-    refused(H10.PAY_REQUEST_STAGE_ORDER, judge, deciders[1], req)
+    with pytest.raises(NotFound):
+        judge(deciders[1], req)
     draft = propose_pay(maker)
     other = w.holder(*REQUEST)
     for call in (end, pay.submit_pay_request):
@@ -738,7 +741,7 @@ def test_the_other_pay_writes_store_nothing_without_the_permission(committed: No
                 outsider.caller, key=uuid.uuid4(), operation=operation, body=body, target=uuid.uuid4(),
                 expected_version=1,
             )  # fmt: skip
-    assert {*bodies, "createPayChangeRequest"} == set(commands._PAY_PERMISSION)
+    assert {*bodies, "createPayChangeRequest"} == set(commands._PAY)
     assert not IdempotencyRecord.objects.exists()
 
 

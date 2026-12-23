@@ -27,13 +27,15 @@ from platform_core.engine.idempotency import (
     run_idempotent,
 )
 from platform_core.engine.uow import UnitOfWork
+from platform_core.engineering.common import authorize
 from platform_core.models import IdempotencyRecord
 
 # P10-D* have no DEC number yet, but the error contract demands one: a placeholder that is no decision. The
 # ``detail`` names the open question. Replace it when the numbers are assigned.
 UNNUMBERED: Final = "DEC-000"
 
-type Command = tuple[Callable[..., Any], Callable[[Any], dict[str, Any]]]
+# the use case, the view of its result and the permission of the operation
+type Command = tuple[Callable[..., Any], Callable[[Any], dict[str, Any]], str]
 
 
 def refuse_as(code: ErrorCode, reason: str, *, field: str = "", detail: str = "") -> NoReturn:
@@ -91,14 +93,22 @@ def run_command(
     request_id: uuid.UUID | None,
     require_event: bool = True,
     seal: Callable[[Mapping[str, Any]], Sequence[Any]] = _plain,
+    guard: Callable[[], None] | None = None,
 ) -> IdempotentResult:
     """The result keeps the HTTP status, because a replayed refusal comes back as a stored problem and not as
     an exception; ``seal`` turns the body into what may be hashed into the idempotency record, first the form
     for a new record, then other forms an existing record of this key may have. A body without a canonical
     form (a lone surrogate, an integer of thousands of digits) is INVALID, and so is an unknown, missing
-    or reserved field."""
-    service, view = commands[operation]
+    or reserved field.
+
+    The permission is checked before the idempotency record is looked at: a replay gives the stored answer
+    only to somebody who may still do the operation (REV-1122). ``guard`` = a further check of the caller and
+    the target, also before the record."""
+    service, view, permission = commands[operation]
+    authorize(caller, permission)
     _check_keys(service, body)
+    if guard is not None:
+        guard()
     versioned = "expected_version" in inspect.signature(service).parameters
     extra: dict[str, Any] = {"expected_version": expected_version} if versioned else {}
     path = () if target is None else (target,)

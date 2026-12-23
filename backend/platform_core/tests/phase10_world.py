@@ -36,12 +36,12 @@ from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase10_factories as f
 from platform_core.devtools.engine_fixtures import caller, ensure_catalogue, give_role, person
-from platform_core.devtools.phase01_factories import SYN, user
+from platform_core.devtools.phase01_factories import SYN, org_unit, user
 from platform_core.devtools.phase02_engine import Who
 from platform_core.engineering.bom_models import BomLine, BomRevision
 from platform_core.engineering.opc_models import OpcResourceRequirement, OpcRevision
 from platform_core.engineering.time_models import TimePolicy, TimeStandard, TimeStudy
-from platform_core.identity.models import Permission, Role, RolePermission
+from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission
 from platform_core.material.models import MaterialUom
 from platform_core.tests.conftest import assert_throwaway_test_db
 from platform_core.tests.test_phase04_schema import _policy, _standard
@@ -92,6 +92,16 @@ def holder(*permissions: str, mfa: bool = True) -> Who:
     who = person()
     give_role(who, code)
     return Who(who, caller(who, mfa=mfa))
+
+
+def narrow(who: Who, *, to_unit: bool = True) -> None:
+    """TEST-ONLY: the roles of ``who`` end, and with ``to_unit`` hold again for one organisation unit only."""
+    held = list(RoleAssignment.objects.filter(user=who.user, status="ACTIVE").select_related("role"))
+    RoleAssignment.objects.filter(pk__in=[a.pk for a in held]).update(
+        status="REVOKED", revoked_at=Now(), revoked_by=user(), revoke_reason="synthetic revoke"
+    )
+    for a in held if to_unit else ():
+        give_role(who.user, a.role.code, scope_kind="ORG_UNIT", scope_unit=org_unit())
 
 
 @dataclass(frozen=True)
