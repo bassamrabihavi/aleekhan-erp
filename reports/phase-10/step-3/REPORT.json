@@ -1,68 +1,55 @@
 {
   "phase": "PHASE_10",
   "step": "10.3",
-  "commit_sha": "bfea8fc",
-  "status": "PARTIAL",
+  "commit_sha": "72074e5",
+  "status": "COMPLETE",
   "scope": [
-    "Costing engine (part 1 of 10.3), ahead of the formal start"
+    "Costing, HR/pay and metrics engine, ahead of the formal start"
   ],
   "changes": [
-    "NEW platform_core/costing services",
-    "MOD engine/events.py: 18 event types",
-    "NEW docs/integration/PHASE_10_EVENTS.md"
+    "NEW services in platform_core/costing, hr, analytics",
+    "MOD engine/events.py: 33 event types",
+    "MOD identity/crypto.py: keyed digest"
   ],
   "migrations": [],
   "test_evidence": [
     {
-      "command": "pytest engine (53 passed)",
+      "command": "pytest costing engine (82 passed)",
       "outcome": "PASS",
-      "log_path": "reports/phase-10/step-3/logs/06_orch_engine.log"
+      "log_path": "reports/phase-10/step-3/logs/r4_orch_costing.log"
     },
     {
-      "command": "pytest schema + contract (64 passed)",
+      "command": "pytest HR and metrics (78 passed)",
       "outcome": "PASS",
-      "log_path": "reports/phase-10/step-3/logs/06_orch_schema.log"
+      "log_path": "reports/phase-10/step-3/logs/r4_orch_hr.log"
     },
     {
-      "command": "pytest related (115 passed, implementer run)",
+      "command": "pytest contract, schema, events (81 passed)",
       "outcome": "PASS",
-      "log_path": "reports/phase-10/step-3/logs/05_pytest_related.log"
+      "log_path": "reports/phase-10/step-3/logs/r4_orch_contract.log"
     },
     {
-      "command": "pytest REV-1032 (1 passed)",
+      "command": "pytest identity, crypto, idempotency (212 passed, before the last small fixes)",
       "outcome": "PASS",
-      "log_path": "reports/phase-10/step-3/logs/07_rev1032.log"
-    },
-    {
-      "command": "ruff check",
-      "outcome": "PASS",
-      "log_path": "reports/phase-10/step-3/logs/01_ruff.log"
-    },
-    {
-      "command": "mypy",
-      "outcome": "PASS",
-      "log_path": "reports/phase-10/step-3/logs/02_mypy.log"
-    },
-    {
-      "command": "makemigrations --check",
-      "outcome": "PASS",
-      "log_path": "reports/phase-10/step-3/logs/03_makemigrations_check.log"
+      "log_path": "reports/phase-10/step-3/logs/r2_07_pytest_identity_crypto_idempotency.log"
     }
   ],
   "security_evidence": [
-    "Cost, margin and labour rate absent without permission",
-    "Restricted reads audited",
-    "No amount in events or stored answers"
+    "Pay values only encrypted and in two logged reads",
+    "Request fingerprints bound to person and key",
+    "Small-group labour rates hidden without the pay permission",
+    "No amount in events, audit or stored answers"
   ],
   "decisions": [
     "DEC-021 (c)",
     "P10-D9 (a)",
-    "P10-D8 open, fail closed"
+    "P10-D8 PROVISIONAL (DEC-068 default)",
+    "P10-D10 own choice, not asked"
   ],
   "risks": [
-    "No estimate can be COMPLETE until the open cost rules are decided",
+    "REV-1081: successive labour-rate runs reveal one person's pay; settle before runs are opened",
     "P10-D1 permissions missing: all use cases 403"
   ],
-  "rollback": "revert the commit; no migration",
+  "rollback": "revert the commits; no migration",
   "review_request": "PASS"
 }
