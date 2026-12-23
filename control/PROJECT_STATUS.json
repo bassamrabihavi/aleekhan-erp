@@ -2925,13 +2925,13 @@
       "gate": "Phase-6",
       "domain": "Supply",
       "issue": "چرخه عمر و بستن پرونده GAP (WH-04) — N6-5",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_06",
       "source": "06.1 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card asked in PHASE_06 thread 18:41 UTC 2026-12-23, unanswered 2h; option (a); reversible, later answer wins",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-23T20:45:57+00:00"
     },
     {
       "id": "DEC-099",
@@ -3233,13 +3233,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-9 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_07 card 11:29:48 UTC 2026-12-23 option (c): person's figures seen by the person, line supervisor, production manager and management; no ranking, no export, no pay link; retention open",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T19:58:01+00:00"
     },
     {
       "id": "DEC-121",
@@ -3618,6 +3618,20 @@
       "resolution": "PHASE_08 card 10:32 UTC (a)",
       "decided_by": "Bassam (employer)",
       "decided_at": "2026-12-23T11:28:29+00:00"
+    },
+    {
+      "id": "DEC-148",
+      "priority": "P1",
+      "gate": "Phase-9",
+      "domain": "Dispatch",
+      "issue": "شماره حواله تکراری با محتوای دیگر: ورود دوم رد و حواله اول در وضعیت CONFLICT متوقف تا رفع — N9-13",
+      "status": "PROVISIONAL",
+      "owner": "کارفرما",
+      "phase": "PHASE_09",
+      "source": "PHASE_09 thread 2026-12-23",
+      "resolution": "PHASE_09 card 19:00 UTC unanswered 2h: (a)",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-23T21:13:55+00:00"
     }
   ],
   "ready_for_test": [
@@ -7537,7 +7551,37 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins"
+    },
+    {
+      "at": "2026-12-23T19:58:01+00:00",
+      "kind": "decision",
+      "id": "DEC-120",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card 11:29:48 UTC 2026-12-23 option (c): person's figures seen by the person, line supervisor, production manager and management; no ranking, no export, no pay link; retention open"
+    },
+    {
+      "at": "2026-12-23T20:45:57+00:00",
+      "kind": "decision",
+      "id": "DEC-098",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "card asked in PHASE_06 thread 18:41 UTC 2026-12-23, unanswered 2h; option (a); reversible, later answer wins"
+    },
+    {
+      "at": "2026-12-23T21:13:55+00:00",
+      "kind": "decision_added",
+      "id": "DEC-148",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T21:13:55+00:00",
+      "kind": "decision",
+      "id": "DEC-148",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_09 card 19:00 UTC unanswered 2h: (a)"
     }
   ],
-  "updated_at": "2026-12-23T18:39:48+00:00"
+  "updated_at": "2026-12-23T21:13:55+00:00"
 }
