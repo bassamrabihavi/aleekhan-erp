@@ -15,6 +15,7 @@ import pytest
 from django.conf import settings
 from django.db import connection
 
+from platform_core.devtools import phase07_factories as f7
 from platform_core.tests.conftest import assert_throwaway_test_db
 from platform_core.tests.migration_helpers import (
     drop_all_added_kind_counters as _drop_synthetic_new_kind_counters,
@@ -32,7 +33,7 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 from platform_core.tests.test_phase05_migrations import without_v60
 
 P05_HEAD = (APP, "0050_phase05_integration")
-HEAD = (APP, "0057_phase06_count_entry_mark")  # 06.4: 0056 DEC-095 (c) + 0057 REV-0641
+HEAD = (APP, f7.migration_name("phase07_matrix_v70"))  # PHASE_07 (07.2) sits on top
 GUARDS06 = import_module("platform_core.migrations.0052_phase06_db_guards")
 SEED06 = import_module("platform_core.migrations.0053_phase06_rollback_guard")
 GUARDS05 = import_module("platform_core.migrations.0047_phase05_db_guards")

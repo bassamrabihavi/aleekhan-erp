@@ -166,7 +166,7 @@ def test_migration_0027_reverse_is_exact_and_forward_restores_it() -> None:
     assert before[2] == {
         **dict.fromkeys(V22.CHANGED_ROLES, "4.0"),
         "owner_admin": "6.0",
-        "management_viewer": "6.0",
+        "management_viewer": "7.0",  # 07.2 (DEC-112)
     }
     with connection.schema_editor(atomic=True) as editor:
         V22.backward(apps, editor)

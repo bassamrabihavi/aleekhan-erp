@@ -15,6 +15,7 @@ from django.conf import settings
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
+from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.tests.conftest import assert_throwaway_test_db
 from platform_core.tests.migration_helpers import (
@@ -27,13 +28,14 @@ BEFORE = (APP, "0038_dec073_dxf_run_retry")
 # PHASE_05 data or a v5.0 role holder exists - test_phase05_migrations.py)
 # PHASE_06 0051-0054 (06.2) sit on top too: empty here, they reverse first (refused while PHASE_06 data
 # or a v6.0 role holder exists - test_phase06_migrations.py / test_phase06_matrix.py)
-HEAD = (APP, "0057_phase06_count_entry_mark")  # 06.4: 0056 DEC-095 (c) + 0057 REV-0641
+HEAD = (APP, f7.migration_name("phase07_matrix_v70"))  # PHASE_07 (07.2) sits on top
 P04_SEED = (APP, "0041_phase04_seed_catalogue")
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
 SEED = import_module("platform_core.migrations.0041_phase04_seed_catalogue")
 V40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+V70 = f7.migration("phase07_matrix_v70")
 P03 = import_module("platform_core.migrations.0031_phase03_db_guards")
 
 
@@ -140,7 +142,7 @@ def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None
         assert after["permissions"] == [
             p
             for p in catalogue_before["permissions"]
-            if p[0] not in V40.PERMISSIONS and p[0] not in V50.PERMISSIONS and p[0] not in V60.PERMISSIONS
+            if not any(p[0] in v.PERMISSIONS for v in (V40, V50, V60, V70))
         ]
         assert after["roles"] == [
             (
@@ -148,7 +150,10 @@ def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None
                 kind,
                 status,
                 V40.PREVIOUS_VERSIONS.get(
-                    code, V50.PREVIOUS_VERSIONS.get(code, V60.PREVIOUS_VERSIONS.get(code, version))
+                    code,
+                    V50.PREVIOUS_VERSIONS.get(
+                        code, V60.PREVIOUS_VERSIONS.get(code, V70.PREVIOUS_VERSIONS.get(code, version))
+                    ),
                 ),
             )
             for code, kind, status, version in catalogue_before["roles"]

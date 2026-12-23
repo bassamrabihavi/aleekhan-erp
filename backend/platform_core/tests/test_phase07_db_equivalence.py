@@ -7,6 +7,7 @@ made by an engine without rules and written too: the database must refuse it by 
 from __future__ import annotations
 
 import copy
+import os
 from collections import Counter
 from itertools import product
 from typing import Any
@@ -26,8 +27,22 @@ from .phase07_world import Player, random_route, rng
 pytestmark = pytest.mark.django_db
 
 STEPS = 70
-SEEDS = range(40)
+SCALE = int(os.environ.get("PHASE07_PROPERTY_SCALE", "1"))
+FIRST = int(os.environ.get("PHASE07_FIRST_SEED", "0"))  # to run several parts at the same time
+SEEDS = range(FIRST, FIRST + 40 * SCALE)
 TOTAL: Counter[str] = Counter()
+
+
+def snapshot(p: Player) -> Player:
+    """The player before a step: own book and own random state."""
+    q = copy.copy(p)
+    q.r, q.book = copy.copy(p.r), copy.copy(p.book)
+    for k, v in vars(p.book).items():
+        if isinstance(v, (list, dict, set)):
+            setattr(q.book, k, copy.copy(v))
+    q.book.batches = [b.snapshot() for b in p.book.batches]
+    q.accepted, q.refused = Counter(p.accepted), Counter(p.refused)
+    return q
 
 
 def without_rules(before: Player, monkeypatch: pytest.MonkeyPatch) -> Player | None:
@@ -45,7 +60,7 @@ def test_random_runs_give_the_same_figures_and_refusals(seed: int, monkeypatch: 
     m.attempt(p.book)
     m.compare(p.book)
     for _ in range(STEPS):
-        before = copy.deepcopy(p)
+        before = snapshot(p)
         if p.step():
             m.attempt(p.book)
             m.compare(p.book)
@@ -53,19 +68,54 @@ def test_random_runs_give_the_same_figures_and_refusals(seed: int, monkeypatch: 
             continue
         wrong = without_rules(before, monkeypatch)
         if wrong is not None:
-            with pytest.raises(DatabaseError, match="ck_production"):
+            with pytest.raises(DatabaseError, match="ck_production") as stop:
                 m.attempt(wrong.book)
+            TOTAL[str(stop.value).split(":")[0]] += 1
             TOTAL["refused"] += 1
     m.compare(p.book)
     settle_and_close(p, m)
 
 
+ACTIONS = (
+    "decide_replacement",
+    "request_replacement",
+    "complete_rework",
+    "apply_disposition",
+    "submit",
+    "output",
+    "receive",
+)
+
+
+def one_by_one(book: Any, m: Mirror) -> None:
+    """``Player.finish`` makes many actions in a row: write each as its own transaction, as a service does.
+    (Written together, a batch could go from PLANNED to QC_RELEASED, which no single action can.)"""
+    inside = False
+
+    def written(act: Any) -> Any:
+        def run(*args: Any, **kwargs: Any) -> Any:
+            nonlocal inside
+            if inside:  # an action of the engine that uses another one
+                return act(*args, **kwargs)
+            inside = True
+            try:
+                result = act(*args, **kwargs)
+            finally:
+                inside = False
+            m.attempt(book)
+            return result
+
+        return run
+
+    for name in ACTIONS:
+        setattr(book, name, written(getattr(book, name)))
+
+
 def settle_and_close(p: Player, m: Mirror) -> None:
     """Finish everything, close the order; then only a reversed receipt opens it again."""
+    one_by_one(p.book, m)
     p.finish()
-    m.attempt(p.book)
     p.receive_all()
-    m.attempt(p.book)
     m.compare(p.book)
     status.close_order(p.book, m.state, open_material_returns=False)
     m.attempt(p.book)
@@ -84,7 +134,14 @@ def test_the_runs_meant_something() -> None:
     """Runs after the seeds in the same process; skipped when a single seed was chosen."""
     if TOTAL["accepted"] < 500:
         pytest.skip("only with the whole file")
-    assert TOTAL["refused"] >= 50, TOTAL
+    print(dict(TOTAL))
+    assert TOTAL["refused"] >= 200, TOTAL
+    assert {
+        "ck_production_quantity_ledger_edge",
+        "ck_production_quantity_ledger_ceiling",
+        "ck_production_fg_receipt_finished",
+        "ck_production_wip_balance_qty_nonneg",
+    } <= set(TOTAL), TOTAL
 
 
 def test_the_move_check_is_the_table_of_the_engine() -> None:

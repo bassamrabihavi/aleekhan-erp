@@ -8,6 +8,7 @@ import pytest
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
 
+from platform_core.devtools import phase07_factories as f7
 from platform_core.models import SchemaMeta
 
 PLATFORM_TABLES = [
@@ -119,6 +120,8 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
     phase05_integration = import_module("platform_core.migrations.0050_phase05_integration").TABLES
     # PHASE_06 / 06.2 (migration 0051): warehouse_* / supply_* (material purchasing) / integration_*
     phase06 = import_module("platform_core.migrations.0052_phase06_db_guards").PHASE06_TABLES
+    # PHASE_07 / 07.2 part A: production_* and the maintenance work of the shop floor
+    phase07 = f7.migration("phase07_db_guards").PHASE07_TABLES
     with connection.cursor() as cur:
         cur.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
         tables = {r[0] for r in cur.fetchall()}
@@ -133,6 +136,7 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
         *phase05,
         *phase05_integration,
         *phase06,
+        *phase07,
         "platform_number_counter",
         "django_migrations",
     }

@@ -158,7 +158,7 @@ class WorkOrder(AuditColumns):
     opc_revision = _fk("platform_core.OpcRevision", null=True)
     quantity = models.IntegerField()
     uom = _fk("platform_core.UnitOfMeasure")
-    schedule_version = _fk("platform_core.ScheduleVersion", null=True)  # null: no committed plan (N7-5 (a))
+    schedule_version = _fk("platform_core.ScheduleVersion", null=True)  # null: no plan (DEC-116)
     status = _state(OrderState, default=OrderState.DRAFT)
     note = models.CharField(max_length=500, blank=True, db_default="")
     released_by = _user_fk()
@@ -722,7 +722,7 @@ def _decision(stem: str, undecided: list[str], decided: list[str]) -> list[Check
 
 
 class LineSplitRequest(AuditColumns):
-    """N7-3 is open: the service refuses it until it is decided; without an APPROVED one no operation of an
+    """DEC-114 is open: the service refuses it until it is decided; without an APPROVED one no operation of an
     order runs on two lines (P07-INV-07)."""
 
     id = _pk()
@@ -1354,7 +1354,7 @@ class TargetSource(StrEnum):
 
 
 class ShiftTargetRevision(models.Model):
-    """Target in person-minutes; append-only. N7-2 is open: no service writes it yet."""
+    """Target in person-minutes; append-only. DEC-113 is open: no service writes it yet."""
 
     id = _pk()
     shift_instance = _fk("platform_core.ShiftInstance")
@@ -1503,7 +1503,7 @@ class ReasonState(StrEnum):
 
 
 class ProductionReasonCode(AuditColumns):
-    """Empty at the start: the factory proposes and approves its own list (N7-8)."""
+    """Empty at the start: the factory proposes and approves its own list (DEC-119)."""
 
     id = _pk()
     kind = _state(ReasonKind)

@@ -1,17 +1,18 @@
-"""N7-1 (a), APPROVED by the employer 2026-12-22 19:55 UTC (control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md):
+"""DEC-112 (= N7-1 (a)), APPROVED by the employer 2026-12-22 19:55 UTC
+(control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md):
 permission matrix v7.0 - the PHASE_07 permissions (reversible, additive). Source: docs/discovery/PHASE_07_DISCOVERY.md
 section 9, cell by cell. A later answer is a new matrix version, never an edit.
 
 THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = rename + ``dependencies``.
 
-* ``DECISION`` IS A PLACEHOLDER: ``platform_permission.decision_id`` accepts only ``DEC-###`` and N7-1 gets its DEC id at
-  integration. ``DEC-000`` is no decision; replace this one constant then.
 * No new role, no user assigned (DEC-003). ``owner_admin`` gets nothing: section 9 gives him no cell, so the guard
   functions of 0054 stay as they are.
 * ``own`` cells of the operator are grant mode OWN; all others SCOPE (the own line is the record scope of 07.4).
 * BA permissions are maker != checker with fresh MFA; ``production.terminal_device.manage`` needs MFA only.
 * ``WITHHELD``: permissions whose every planned operation waits for an undecided item exist without a grant. A
-  granted permission may still have waiting operations: the service refuses those (``RULE_NOT_APPROVED``).
+  granted permission may still have waiting operations: the service refuses those (``RULE_NOT_APPROVED``). DEC-115 (N7-4,
+  replacement of scrap) is PROVISIONAL (a) since 2026-12-23, therefore ``production.replacement.request`` is granted;
+  another answer of the employer is a new matrix version.
 
 Reverse: removes grants and permissions and puts each role back to its earlier version. No role is new, so nobody can lose
 a role by it. Frozen data: this file must not import application code.
@@ -22,7 +23,7 @@ from typing import Any
 from django.db import migrations
 
 MATRIX_VERSION = "7.0"
-DECISION = "DEC-000"  # placeholder of N7-1, see above
+DECISION = "DEC-112"
 
 OPT = "operator_terminal"
 LSUP = "line_supervisor"
@@ -146,7 +147,7 @@ MATRIX: dict[str, tuple[str, ...]] = {
     "production.terminal_device.manage": (IT,),
     "production.offline_conflict.read": (OPT, LSUP, PM),
     "production.offline_conflict.resolve": (LSUP, PM),
-    "production.public_board.read": (PM, LSUP),  # the display account is part of N7-10
+    "production.public_board.read": (PM, LSUP),  # the display account is part of DEC-121
     "maintenance.order.read": (MNT, PM, LSUP),
     "maintenance.order.manage": (MNT,),
     "maintenance.instrument.read": (MNT, QA, PM),
@@ -164,18 +165,17 @@ SENSITIVITY = {"production.performance.read": "S3"}  # working times of a person
 
 # permission -> the undecided items on EVERY one of its planned operations
 WITHHELD: dict[str, tuple[str, ...]] = {
-    "production.order.cancel": ("N7-12",),
+    "production.order.cancel": ("DEC-123",),
     "production.label.issue": ("DEC-018",),
-    "production.ledger.reverse": ("N7-6",),
-    "production.replacement.request": ("N7-4",),
-    "production.material.consume": ("N7-11",),
-    "production.shift_target.manage": ("N7-2",),
-    "production.performance.read": ("N7-2", "N7-9"),
-    "production.reason_code.approve": ("N7-8",),
+    "production.ledger.reverse": ("DEC-117",),
+    "production.material.consume": ("DEC-122",),
+    "production.shift_target.manage": ("DEC-113",),
+    "production.performance.read": ("DEC-113", "DEC-120"),
+    "production.reason_code.approve": ("DEC-119",),
     "production.terminal_device.manage": ("DEC-018",),
     "production.offline_conflict.resolve": ("DEC-018",),
-    "production.public_board.read": ("N7-10",),
-    "maintenance.instrument.manage": ("N7-13",),
+    "production.public_board.read": ("DEC-121",),
+    "maintenance.instrument.manage": ("DEC-124",),
 }
 GRANTS: dict[str, tuple[str, ...]] = {a: codes for a, codes in MATRIX.items() if a not in WITHHELD}
 assert set(MATRIX) == set(PERMISSIONS)

@@ -39,7 +39,7 @@ from . import phase04_factories as f4
 from . import phase06_factories as f6
 from .phase01_factories import SYN, user
 
-T0 = datetime(2030, 5, 1, 8, 0, tzinfo=UTC)  # synthetic clock, never a factory date
+T0 = datetime(2026, 1, 5, 8, 0, tzinfo=UTC)  # synthetic clock, never a factory date
 APP = "platform_core"
 BEFORE = "0057_phase06_count_entry_mark"  # the migration PHASE_07 builds on
 
@@ -92,7 +92,9 @@ def ensure_phase07_catalogue() -> None:
                     for action, codes in v70.GRANTS.items():
                         for code in codes:
                             RolePermission.objects.create(
-                                role=roles[code], permission_id=action, grant_mode=v70.grant_mode(action, code)
+                                role=roles[code],
+                                permission_id=action,
+                                grant_mode=v70.grant_mode(action, code),
                             )
                 cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
             finally:
@@ -160,7 +162,7 @@ def posting(order: WorkOrder, by: User | None = None, **over: Any) -> Production
 
 
 def reason(kind: str = "SCRAP", status: str = "ACTIVE", **over: Any) -> ProductionReasonCode:
-    """A synthetic reason; the factory has none yet (N7-8)."""
+    """A synthetic reason; the factory has none yet (DEC-119)."""
     data: dict[str, Any] = {
         "kind": kind,
         "code": f"SYN-{_n().upper()}",
@@ -266,3 +268,21 @@ def batch(
     data.update(over)
     row = WorkBatch.objects.create(**data)
     return row, write_route(row, route, ops)
+
+
+def returned_goods(source: WorkBatch, source_id: uuid.UUID, *, returned_qty: int, qty: int) -> WorkBatch:
+    """The batch row alone, before its route, link and entries."""
+    assert source.opc_revision_id is not None
+    return WorkBatch.objects.create(
+        batch_no=f"SYN-RG-{_n()}",
+        batch_kind="RETURNED_GOODS",
+        work_order_id=source.work_order_id,
+        serial_id=source.serial_id,
+        opc_revision_id=source.opc_revision_id,
+        planned_qty=qty,
+        source_kind="CUSTOMER_RETURN",
+        source_id=source_id,
+        source_work_batch=source,
+        returned_qty=returned_qty,
+        opening_key=f"syn-{uuid.uuid4()}",
+    )

@@ -1,0 +1,5 @@
+$ pytest -q --reuse-db platform_core/tests/test_phase06_matrix.py platform_core/tests/test_phase06_migrations.py platform_core/tests/test_phase05_migrations.py platform_core/tests/test_phase05_schema.py platform_core/tests/test_phase05_step7_privacy.py platform_core/tests/test_phase05_db_races.py
+........................................................................ [ 84%]
+.............                                                            [100%]
+85 passed in 1110.65s (0:18:30)
+exit 0

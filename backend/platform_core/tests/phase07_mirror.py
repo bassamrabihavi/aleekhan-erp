@@ -190,7 +190,7 @@ class Mirror:
                         rework_order=self.reworks[w.id],
                         started_at=f7.T0,
                     )
-                    ProductionActivity.objects.filter(pk=act.pk).update(state="CLOSED", closed_at=Now())
+                    ProductionActivity.objects.filter(pk=act.pk).update(state="CLOSED", closed_at=f7.T0)
                 self.worked.add(w.id)
 
     def _entries(self, book: OrderBook) -> None:
@@ -220,6 +220,7 @@ class Mirror:
             if e.reverses is None:
                 for p, s in e.withdrawn:
                     edge = BatchRouteEdge.objects.get(predecessor=rows[p], successor=rows[s])
+                    assert edge.section_branch is not None
                     LedgerWithdrawal.objects.create(
                         ledger_entry=row, route_edge=edge, section_branch=edge.section_branch
                     )
@@ -236,6 +237,7 @@ class Mirror:
                 )
 
     def _requests(self, book: OrderBook) -> None:
+        self._decisions(book)  # a rejected request frees its scrap for the new ones
         for q in book.replacements[len(self.requests) :]:
             row = ReplacementRequest.objects.create(
                 batch_operation=self.rows[q.batch][q.op],
@@ -244,12 +246,13 @@ class Mirror:
                 requested_by=self.people["syn-a"],
             )
             for e, n in q.takes:
-                ReplacementScrap.objects.create(
-                    replacement_request=row, ledger_entry=self.entries[e], qty=n
-                )
+                ReplacementScrap.objects.create(replacement_request=row, ledger_entry=self.entries[e], qty=n)
             self.requests.append(row)
             self.request_states.append(RequestState.REQUESTED)
-        for q in book.replacements:
+        self._decisions(book)
+
+    def _decisions(self, book: OrderBook) -> None:
+        for q in book.replacements[: len(self.requests)]:
             old = self.request_states[q.id]
             if q.state == old:
                 continue

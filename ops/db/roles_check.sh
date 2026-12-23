@@ -406,9 +406,11 @@ expect_denied "app: DISABLE commitment guard" "$APP" "ALTER TABLE planning_commi
 expect_denied "app: DROP committed-allocation overlap exclusion" "$APP" "ALTER TABLE planning_committed_allocation DROP CONSTRAINT ex_planning_committed_allocation_overlap"
 expect_denied "app: replace the 0047 schedule version guard function" "$APP" "CREATE OR REPLACE FUNCTION phase05_schedule_version_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
 expect_denied "app: replace the 0047 allocation resource / machine slot check (REV-0521)" "$APP" "CREATE OR REPLACE FUNCTION phase05_allocation_resource_check(text, text, uuid, integer) RETURNS void LANGUAGE plpgsql AS 'BEGIN END'"
-gap05="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(planning|resource|workforce|maintenance)_' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+# the maintenance tables of PHASE_07 (07.2) are probed in their own section
+P07_MAINTENANCE='^maintenance_(order|spare_part_need|instrument|calibration_record)$'
+gap05="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(planning|resource|workforce|maintenance)_' AND c.relname !~ '$P07_MAINTENANCE' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
 if [ -z "$gap05" ]; then record "PHASE_05 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_05 guarded tables: privileges revoked" FAIL "$gap05"; fi
-n05="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(planning|resource|workforce|maintenance)_' AND g.tgname ~ '_(no_delete|append_only)\$'")"
+n05="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(planning|resource|workforce|maintenance)_' AND c.relname !~ '$P07_MAINTENANCE' AND g.tgname ~ '_(no_delete|append_only)\$'")"
 expected05=$(( $(echo $P05_NO_DELETE | wc -w) + $(echo $P05_APPEND_ONLY | wc -w) ))
 if [ "$n05" = "$expected05" ]; then record "PHASE_05 guarded tables = the probed lists ($n05)" PASS; else record "PHASE_05 guarded tables = the probed lists" FAIL "triggers on $n05, probed $expected05"; fi
 echo "== app role: PHASE_06 tables (06.2 grants)"
@@ -447,6 +449,39 @@ expect_denied "app: UPDATE v6.0 permission flags (catalogue is migration-only)" 
 nv60="$(admin -d "$DB" -c "SELECT count(*) FROM platform_permission WHERE decision_id = 'DEC-094' AND matrix_version = '6.0'")"
 na60="$(admin -d "$DB" -c "SELECT count(*) FROM platform_role_assignment a JOIN platform_role r ON r.id = a.role_id WHERE r.decision_id = 'DEC-094'")"
 if [ "$nv60" = "37" ] && [ "$na60" = "0" ]; then record "0054 matrix v6.0: 37 permissions, no user assigned to a v6.0 role" PASS; else record "0054 matrix v6.0 catalogue" FAIL "permissions $nv60, assignments $na60"; fi
+echo "== app role: PHASE_07 tables (07.2 part A grants)"
+P07_NO_DELETE="maintenance_instrument maintenance_order maintenance_spare_part_need production_activity
+  production_activity_participant production_batch_operation production_batch_transfer production_bundle
+  production_downtime production_line_split_request production_offline_conflict production_reason_code
+  production_replacement_request production_rework_order production_shift_handover
+  production_shift_instance production_shift_presence production_station production_terminal_device
+  production_wip_balance production_work_batch production_work_order"
+P07_CLOSE_ONCE="production_fg_receipt production_shift_handover_line production_bundle_label"
+P07_APPEND_ONLY="maintenance_calibration_record production_batch_link production_line_split_request_operation
+  production_line_split_request_share production_offline_event production_posting
+  production_qc_disposition_entry production_qc_disposition_reversal production_qc_submission
+  production_quantity_ledger production_quantity_ledger_withdrawal
+  production_replacement_request_allowance production_replacement_request_scrap
+  production_shift_target_revision"
+for t in $P07_NO_DELETE $P07_CLOSE_ONCE; do
+  expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
+done
+for t in $P07_APPEND_ONLY; do
+  expect_denied "app: UPDATE $t (append-only)" "$APP" "UPDATE $t SET id = id"
+  expect_denied "app: DELETE $t (append-only)" "$APP" "DELETE FROM $t"
+done
+expect_ok "app: SELECT PHASE_07 tables" "$APP" "SELECT (SELECT count(*) FROM production_quantity_ledger) + (SELECT count(*) FROM production_wip_balance)"
+expect_denied "app: TRUNCATE quantity ledger" "$APP" "TRUNCATE production_quantity_ledger"
+expect_denied "app: DISABLE balance guard" "$APP" "ALTER TABLE production_wip_balance DISABLE TRIGGER USER"
+P07_RE="^production_|$P07_MAINTENANCE"
+gap07="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P07_RE' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND c.relname <> ALL (string_to_array('$P07_CLOSE_ONCE', ' ')) AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+if [ -z "$gap07" ]; then record "PHASE_07 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_07 guarded tables: privileges revoked" FAIL "$gap07"; fi
+n07="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P07_RE' AND g.tgname ~ '_(no_delete|append_only)\$'")"
+expected07=$(echo $P07_NO_DELETE $P07_CLOSE_ONCE $P07_APPEND_ONLY | wc -w)
+if [ "$n07" = "$expected07" ]; then record "PHASE_07 guarded tables = the probed lists ($n07)" PASS; else record "PHASE_07 guarded tables = the probed lists" FAIL "triggers on $n07, probed $expected07"; fi
+expect_refused "app: grant the withheld v7.0 order cancel (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'production.order.cancel', 'SCOPE', '' FROM platform_role r WHERE r.code = 'production_manager'" ck_role_permission_draft_only
+nv70="$(admin -d "$DB" -c "SELECT count(*) FROM platform_permission WHERE decision_id = 'DEC-112' AND matrix_version = '7.0'")"
+if [ "$nv70" = "44" ]; then record "matrix v7.0: 44 permissions" PASS; else record "matrix v7.0 catalogue" FAIL "permissions $nv70"; fi
 echo "== app role: PHASE_05 objects of 0049-0050 and the PHASE_05 runtime (05.7)"
 # 0049 matrix v5.0 rows are migration-only; 0050 guard triggers are not removable by the app role
 expect_refused "app: grant the v5.0 schedule apply to management_viewer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'planning.schedule.apply', 'GLOBAL', '' FROM platform_role r WHERE r.code = 'management_viewer'" ck_role_permission_draft_only

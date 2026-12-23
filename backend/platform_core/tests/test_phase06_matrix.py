@@ -32,6 +32,7 @@ import pytest
 from django.conf import settings
 from django.db import IntegrityError, connection, transaction
 
+from platform_core.devtools import phase07_factories as f7
 from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission
 from platform_core.tests import test_api_phase06_contract as c06
 from platform_core.tests.conftest import assert_throwaway_test_db
@@ -42,9 +43,10 @@ from platform_core.tests.test_phase04_migrations import _applied, _catalogue, _l
 from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx  # pytest fixture
 
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+V70 = f7.migration("phase07_matrix_v70")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 APP = "platform_core"
-HEAD = (APP, "0057_phase06_count_entry_mark")  # 06.4: 0056 DEC-095 (c) + 0057 REV-0641
+HEAD = (APP, f7.migration_name("phase07_matrix_v70"))  # PHASE_07 (07.2) sits on top
 BEFORE = (APP, "0053_phase06_rollback_guard")
 OWNER_GUARDS = ("platform_role_permission_guard", "platform_role_kind_guard", "platform_permission_ba_guard")
 
@@ -189,14 +191,17 @@ def test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants() -> None:
     ) == {("SCOPE", "")}
     new = {r.code: r for r in Role.objects.filter(code__in=list(V60.ROLES))}
     assert set(new) == set(V60.ROLES) and len(new) == 5
-    assert {(r.kind, r.status, r.matrix_version, r.decision_id, r.provenance) for r in new.values()} == {
-        ("BUSINESS", "ACTIVE", "6.0", "DEC-094", "MIGRATION_SEED")
+    assert {(r.kind, r.status, r.decision_id, r.provenance) for r in new.values()} == {
+        ("BUSINESS", "ACTIVE", "DEC-094", "MIGRATION_SEED")
     }
+    # v7.0 (07.2) moved some of these roles on
+    now = {c: "7.0" if c in V70.PREVIOUS_VERSIONS else "6.0" for c in (*V60.ROLES, *V60.PREVIOUS_VERSIONS)}
+    assert {c: r.matrix_version for c, r in new.items()} == {c: now[c] for c in V60.ROLES}
     assert not RoleAssignment.objects.filter(role__code__in=list(V60.ROLES)).exists()  # DEC-003
     versions = dict(
         Role.objects.filter(code__in=list(V60.PREVIOUS_VERSIONS)).values_list("code", "matrix_version")
     )
-    assert versions == dict.fromkeys(V60.PREVIOUS_VERSIONS, "6.0")
+    assert versions == {c: now[c] for c in V60.PREVIOUS_VERSIONS}
     # nobody else holds a PHASE_06 permission (employee, it_ops, security_auditor, toolroom_keeper, ...)
     assert set().union(*grants.values()) == set(V60.ROLES) | set(V60.PREVIOUS_VERSIONS)
     for role in ("employee", "it_ops", "security_auditor", "toolroom_keeper"):

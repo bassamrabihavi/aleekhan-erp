@@ -1,0 +1,4 @@
+$ pytest -q --reuse-db platform_core/tests/test_phase01_concurrency.py platform_core/tests/test_phase01_dec055.py platform_core/tests/test_phase01_auth_engine.py
+...............................                                          [100%]
+31 passed in 7.41s
+exit 0
