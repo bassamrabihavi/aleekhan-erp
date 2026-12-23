@@ -1,0 +1,21 @@
+# python -m pytest --create-db -q --tb=short --durations=3 platform_core/tests/test_schema.py platform_core/tests/test_integration_events.py
+# head 5640843 + uncommitted 09.2 part A, 2026-12-23T08:09:10Z
+...F..................                                                   [100%]
+=================================== FAILURES ===================================
+_________ test_only_platform_tables_no_business_or_django_auth_tables __________
+platform_core/tests/test_schema.py:129: in test_only_platform_tables_no_business_or_django_auth_tables
+    assert tables == {
+E   AssertionError: assert {'commercial_...er_type', ...} == {'commercial_...er_type', ...}
+E     
+E     Extra items in the left set:
+E     'warehouse_input_need'
+E     'warehouse_input_signal'
+E     Use -v to get more diff
+============================= slowest 3 durations ==============================
+63.72s setup    platform_core/tests/test_schema.py::test_seed_row_present_and_singleton
+4.37s call     platform_core/tests/test_integration_events.py::test_health_endpoint_exposes_integration_freshness
+1.26s call     platform_core/tests/test_integration_events.py::test_every_literal_event_type_in_the_code_is_catalogued
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_schema.py::test_only_platform_tables_no_business_or_django_auth_tables
+1 failed, 21 passed in 74.07s (0:01:14)
+exit=1

@@ -1,0 +1,5 @@
+# bash -c python manage.py makemigrations --check --dry-run && python manage.py check
+# head 5640843 + uncommitted 09.2 part A, 2026-12-23T08:19:29Z
+No changes detected
+System check identified no issues (0 silenced).
+exit=0

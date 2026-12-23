@@ -38,6 +38,7 @@ from platform_core.tests.conftest import assert_throwaway_test_db
 from platform_core.tests.migration_helpers import (
     drop_all_added_kind_counters as _drop_synthetic_new_kind_counters,
 )
+from platform_core.tests.phase09_names import HEAD as P09_HEAD
 from platform_core.tests.test_phase04_migrations import _applied, _catalogue, _leaf, _migrate, _snapshot
 from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx  # pytest fixture
 
@@ -45,7 +46,7 @@ V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 APP = "platform_core"
 # 06.4: 0056 DEC-095 (c) + 0057 REV-0641; 06.6: 0058 + 0059
-HEAD = (APP, "0059_phase06_profile_revision_decision_guard")
+HEAD = P09_HEAD  # PHASE_09 / 09.2 (work-ahead) sits on top of 0059
 BEFORE = (APP, "0053_phase06_rollback_guard")
 OWNER_GUARDS = ("platform_role_permission_guard", "platform_role_kind_guard", "platform_permission_ba_guard")
 

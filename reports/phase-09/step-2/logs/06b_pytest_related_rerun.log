@@ -1,0 +1,5 @@
+# python -m pytest --create-db -q --tb=short platform_core/tests/test_schema.py
+# head 5640843 + uncommitted 09.2 part A, 2026-12-23T08:15:20Z
+.....                                                                    [100%]
+5 passed in 73.60s (0:01:13)
+exit=0

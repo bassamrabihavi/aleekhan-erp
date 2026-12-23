@@ -1,0 +1,6 @@
+# pytest platform_core/tests/test_phase09_schema.py platform_core/tests/test_phase09_db_races.py platform_core/tests/test_phase09_migrations.py platform_core/tests/test_phase09_rules_pure.py platform_core/tests/test_api_contract_planned_phase09.py
+# orchestrator run, 2026-12-23T08:33:15Z, partial UNIQUE included
+........................................................................ [ 75%]
+........................                                                 [100%]
+96 passed in 117.83s (0:01:57)
+exit=0

@@ -1,0 +1,5 @@
+# pytest platform_core/tests/test_schema.py platform_core/tests/test_integration_events.py platform_core/tests/test_phase06_matrix.py
+# orchestrator run, 2026-12-23T08:33:15Z, partial UNIQUE included
+..............................                                           [100%]
+30 passed in 117.17s (0:01:57)
+exit=0

@@ -1,0 +1,5 @@
+# bash -c cd .. && ruff check . && ruff format --check .
+# head 5640843 + uncommitted 09.2 part A, 2026-12-23T08:19:24Z
+All checks passed!
+815 files already formatted
+exit=0

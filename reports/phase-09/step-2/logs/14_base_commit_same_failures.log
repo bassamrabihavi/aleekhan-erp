@@ -1,0 +1,19 @@
+# unchanged base commit 5640843 (git archive), without 09.2
+...F.                                                                    [100%]
+=================================== FAILURES ===================================
+_________ test_only_platform_tables_no_business_or_django_auth_tables __________
+platform_core/tests/test_schema.py:126: in test_only_platform_tables_no_business_or_django_auth_tables
+    assert tables == {
+E   AssertionError: assert {'commercial_...er_type', ...} == {'commercial_...er_type', ...}
+E     
+E     Extra items in the left set:
+E     'warehouse_input_signal'
+E     'warehouse_input_need'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_schema.py::test_only_platform_tables_no_business_or_django_auth_tables
+1 failed, 4 passed in 63.86s (0:01:03)
+== ops/db/roles_check.sh of the same commit
+FAIL PHASE_06 guarded tables: privileges revoked  (warehouse_input_need,warehouse_input_signal)
+FAIL PHASE_06 guarded tables = the probed lists  (triggers on 29, probed 27)
+== roles check: passed=277 failed=2

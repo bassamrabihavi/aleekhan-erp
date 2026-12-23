@@ -1,0 +1,57 @@
+{
+  "phase": "PHASE_09",
+  "step": "09.2",
+  "commit_sha": "PENDING",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK-AHEAD: PHASE_09 not formally started",
+    "Part A only: fg_location, dispatch_sales_document(_line), dispatch_shipment(_line)",
+    "Not built (part B): receipt, discrepancy, ledger, balance, count, pick, delivery proof, return, closeout; PICKED and later states are refused by the database",
+    "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+  ],
+  "changes": [
+    "NEW backend/platform_core/dispatch/models.py",
+    "NEW devtools/phase09_factories.py; tests phase09_names.py, test_phase09_schema.py, test_phase09_db_races.py, test_phase09_migrations.py",
+    "CHANGED models.py, engine/events.py, event_catalogue.golden.json, test_schema.py, test_phase03/04/05/06_migrations.py, test_phase06_matrix.py, ops/db/grants.sql, ops/db/roles_check.sh, backend/scripts/db_roundtrip.sh, ruff.toml",
+    "NEW docs/discovery/PHASE_09_INTEGRATION_NOTES.md"
+  ],
+  "migrations": [
+    "0900_phase09_dispatch_core",
+    "0901_phase09_dispatch_core_guards",
+    "0902_phase09_dispatch_core_rollback_guard"
+  ],
+  "test_evidence": [
+    {"command": "ruff check . && ruff format --check . (815 files)", "outcome": "PASS", "log_path": "reports/phase-09/step-2/logs/01_ruff.log"},
+    {"command": "mypy . (514 files)", "outcome": "PASS", "log_path": "reports/phase-09/step-2/logs/02_mypy.log"},
+    {"command": "makemigrations --check --dry-run; manage.py check", "outcome": "PASS", "log_path": "reports/phase-09/step-2/logs/03_makemigrations_check.log"},
+    {"command": "python tools/secret_scan.py (0 findings)", "outcome": "PASS", "log_path": "reports/phase-09/step-2/logs/04_secret_scan.log"},
+    {"command": "pytest PHASE_09 schema, race, migration, pure and contract tests (96 passed)", "outcome": "PASS", "log_path": "reports/phase-09/step-2/logs/05_pytest_phase09.log"},
+    {"command": "pytest test_schema, test_integration_events, first run (21 passed, 1 failed; the failure exists on the base commit)", "outcome": "FAIL", "log_path": "reports/phase-09/step-2/logs/06a_pytest_related_first_run.log"},
+    {"command": "pytest test_schema after the fix (5 passed)", "outcome": "PASS", "log_path": "reports/phase-09/step-2/logs/06b_pytest_related_rerun.log"},
+    {"command": "pytest PHASE_03 migration tests (5 passed)", "outcome": "PASS", "log_path": "reports/phase-09/step-2/logs/07a_pytest_migrations_phase03.log"},
+    {"command": "pytest PHASE_04 migration tests (9 passed)", "outcome": "PASS", "log_path": "reports/phase-09/step-2/logs/07b_pytest_migrations_phase04.log"},
+    {"command": "pytest PHASE_05 and PHASE_06 migration tests, PHASE_06 matrix (22 passed)", "outcome": "PASS", "log_path": "reports/phase-09/step-2/logs/07c_pytest_migrations_phase05_06.log"},
+    {"command": "head -> 0059 -> head: schema diff 0 lines", "outcome": "PASS", "log_path": "reports/phase-09/step-2/logs/08_migrate_roundtrip.log"},
+    {"command": "ops/db/roles_check.sh (287 passed, 2 failed: PHASE_06 tables of migration 0058, same on the base commit)", "outcome": "FAIL", "log_path": "reports/phase-09/step-2/logs/09_roles_check.log"},
+    {"command": "backend/scripts/db_roundtrip.sh (ROUNDTRIP OK, diff empty)", "outcome": "PASS", "log_path": "reports/phase-09/step-2/logs/10_db_roundtrip.log"},
+    {"command": "mutation of 30 triggers and 6 lock places (36 of 36 detected)", "outcome": "PASS", "log_path": "reports/phase-09/step-2/logs/11_mutation.log"},
+    {"command": "base commit without this step: test_schema and roles_check.sh (same 1 + 2 failures)", "outcome": "FAIL", "log_path": "reports/phase-09/step-2/logs/14_base_commit_same_failures.log"},
+    {"command": "full suite, frontend, Playwright, golden tests from factory files", "outcome": "SKIPPED"}
+  ],
+  "security_evidence": [
+    "Runtime role: no DELETE on 3 tables, cannot remove a guard: reports/phase-09/step-2/logs/09_roles_check.log",
+    "No permission seeded, no operation routed",
+    "Synthetic fixtures only; logs redacted"
+  ],
+  "decisions": [
+    "No decision taken. Strict readings are listed in REPORT.md section 7 and PHASE_09_INTEGRATION_NOTES.md section 8"
+  ],
+  "risks": [
+    "grants.sql and roles_check.sh miss the two PHASE_06 tables of migration 0058 (found here, not fixed)",
+    "Temporary migration names; re-point 0900 when PHASE_07 / PHASE_08 are merged",
+    "PHASE_02 can change an order line that a matched shipment uses (C9-8)"
+  ],
+  "evidence_paths": ["reports/phase-09/step-2/logs/"],
+  "rollback": "migrate platform_core 0059_phase06_profile_revision_decision_guard (refused while a row exists), then revert the commit",
+  "review_request": "PASS"
+}

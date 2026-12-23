@@ -1,0 +1,10 @@
+# python -m pytest --create-db -q --tb=short --durations=3 platform_core/tests/test_phase09_schema.py platform_core/tests/test_phase09_db_races.py platform_core/tests/test_phase09_migrations.py platform_core/tests/test_phase09_rules_pure.py platform_core/tests/test_api_contract_planned_phase09.py
+# head 5640843 + uncommitted 09.2 part A, 2026-12-23T08:07:20Z
+........................................................................ [ 75%]
+........................                                                 [100%]
+============================= slowest 3 durations ==============================
+65.10s setup    platform_core/tests/test_phase09_schema.py::test_tables_models_and_rollback_guard_agree
+13.19s call     platform_core/tests/test_api_contract_planned_phase09.py::test_fragment_merges_into_the_shared_contract
+6.54s call     platform_core/tests/test_phase09_migrations.py::test_reverse_to_the_phase06_head_and_forward_restore_the_same_schema
+96 passed in 107.82s (0:01:47)
+exit=0

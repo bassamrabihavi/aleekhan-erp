@@ -19,6 +19,8 @@
 #      PHASE_05 runtime as the app role (solver run, approval, apply, absence, downtime, input consumer,
 #      run_capacity_solves, job_status); PHASE_06 (06.2): no hard delete, append-only ledgers / raw cells, the
 #      0054 matrix v6.0 rows migration-only (withheld / cross-duty grants refused), no v6.0 role assigned
+#      PHASE_09 (09.2 part A, work-ahead): no hard delete, guards not removable, the match / reopen / cancel path as
+#      the app role
 #   4. as the READONLY role: SELECT works, writes are refused
 #   5. always drop the database and the roles (trap)
 #
@@ -439,6 +441,32 @@ if [ -z "$gap06" ]; then record "PHASE_06 guarded tables: DELETE (and UPDATE on 
 n06="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P06_RE' AND g.tgname ~ '_(no_delete|append_only)\$'")"
 expected06=$(( $(echo $P06_NO_DELETE | wc -w) + $(echo $P06_APPEND_ONLY | wc -w) ))
 if [ "$n06" = "$expected06" ]; then record "PHASE_06 guarded tables = the probed lists ($n06)" PASS; else record "PHASE_06 guarded tables = the probed lists" FAIL "triggers on $n06, probed $expected06"; fi
+echo "== app role: PHASE_09 tables (09.2 part A grants, work-ahead)"
+# grants.sql "PHASE_09 / 09.2": no hard delete of a location, sales document or shipment. The lines of an ENTERED
+# document and of a DRAFT shipment keep DELETE (triggers).
+P09_NO_DELETE="fg_location dispatch_sales_document dispatch_shipment"
+for t in $P09_NO_DELETE; do
+  expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
+done
+expect_denied "app: DISABLE the shipment guards" "$APP" "ALTER TABLE dispatch_shipment DISABLE TRIGGER USER"
+expect_denied "app: open the later shipment states" "$APP" "CREATE OR REPLACE FUNCTION phase09_unproven_state_closed() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+expect_denied "app: DROP the drawn quantity limit" "$APP" "ALTER TABLE dispatch_sales_document_line DROP CONSTRAINT ck_dispatch_sales_document_line_drawn_within_qty"
+expect_denied "app: TRUNCATE sales documents" "$APP" "TRUNCATE dispatch_sales_document CASCADE"
+gap09="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(dispatch|fg)_' AND g.tgname ~ '_no_delete\$' AND has_table_privilege('$APP', c.oid, 'DELETE')")"
+if [ -z "$gap09" ]; then record "PHASE_09 guarded tables: DELETE revoked from the app role" PASS; else record "PHASE_09 guarded tables: privileges revoked" FAIL "$gap09"; fi
+n09="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(dispatch|fg)_' AND g.tgname ~ '_no_delete\$'")"
+expected09=$(echo $P09_NO_DELETE | wc -w)
+if [ "$n09" = "$expected09" ]; then record "PHASE_09 guarded tables = the probed lists ($n09)" PASS; else record "PHASE_09 guarded tables = the probed lists" FAIL "triggers on $n09, probed $expected09"; fi
+# document entered, two shipments matched, one reopened, one cancelled (every trigger under least privilege)
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from django.db import transaction
+from platform_core.devtools.phase09_factories import seed_dispatch_core
+with transaction.atomic():
+    counts = seed_dispatch_core()
+assert counts == {'drawn_after_match': 10, 'drawn_after_reopen': 7, 'drawn_after_cancel': 0}, counts
+" >/dev/null 2>"$OUT/app_phase09_runtime.err"
+); then record "app: PHASE_09 document, two matches, reopen and cancel as the app role" PASS; else record "app: PHASE_09 rows as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase09_runtime.err" | tail -n1 | cut -c1-200)"; fi
 # 0054 matrix v6.0 (DEC-094) rows are migration-only: a withheld cell (DEC-015 open) or a cross-duty grant needs
 # a new matrix version; the app role can neither grant it nor assign itself a seeded role silently
 expect_refused "app: grant the withheld v6.0 receipt posting to warehouse_officer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'warehouse.receipt.post', 'SCOPE', '' FROM platform_role r WHERE r.code = 'warehouse_officer'" ck_role_permission_draft_only

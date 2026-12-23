@@ -1,0 +1,4 @@
+# mypy .
+# head 5640843 + uncommitted 09.2 part A, 2026-12-23T08:19:27Z
+Success: no issues found in 514 source files
+exit=0

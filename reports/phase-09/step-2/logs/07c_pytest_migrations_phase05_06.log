@@ -1,0 +1,9 @@
+# python -m pytest --create-db -q --tb=short --durations=3 platform_core/tests/test_phase05_migrations.py platform_core/tests/test_phase06_migrations.py platform_core/tests/test_phase06_matrix.py
+# head 5640843 + uncommitted 09.2 part A, 2026-12-23T08:07:20Z
+......................                                                   [100%]
+============================= slowest 3 durations ==============================
+83.85s call     platform_core/tests/test_phase05_migrations.py::test_0046_0049_reverse_to_0045_and_forward_restore_the_same_schema_and_catalogue
+67.06s setup    platform_core/tests/test_phase06_matrix.py::test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants
+60.79s call     platform_core/tests/test_phase05_migrations.py::test_reverse_is_refused_while_phase05_rows_exist_and_the_database_stays_at_the_head
+22 passed in 569.97s (0:09:29)
+exit=0

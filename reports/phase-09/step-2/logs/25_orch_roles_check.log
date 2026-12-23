@@ -1,0 +1,12 @@
+psql: error: connection to server at "127.0.0.1", port 5432 failed: Connection refused
+	Is the server running on that host and accepting TCP/IP connections?
+== server: 
+== throw-away database aleekhan_roles_check, roles owner/app/ro with suffix d37d4872 (NOLOGIN, no password)
+psql: error: connection to server at "127.0.0.1", port 5432 failed: Connection refused
+	Is the server running on that host and accepting TCP/IP connections?
+== cleanup: drop aleekhan_roles_check and roles *_d37d4872
+WARN: drop database failed
+WARN: drop role failed
+WARN: drop role failed
+WARN: drop role failed
+exit=1

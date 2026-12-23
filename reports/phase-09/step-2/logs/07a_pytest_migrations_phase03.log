@@ -1,0 +1,9 @@
+# python -m pytest --create-db -q --tb=short --durations=3 platform_core/tests/test_phase03_migrations.py
+# head 5640843 + uncommitted 09.2 part A, 2026-12-23T08:07:20Z
+.....                                                                    [100%]
+============================= slowest 3 durations ==============================
+155.57s call     platform_core/tests/test_phase03_migrations.py::test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix
+145.85s call     platform_core/tests/test_phase03_migrations.py::test_0036_adds_exactly_four_read_grants_and_reverses_cleanly
+126.48s call     platform_core/tests/test_phase03_migrations.py::test_0034_widens_the_counter_kinds_and_reverses_cleanly
+5 passed in 725.61s (0:12:05)
+exit=0
