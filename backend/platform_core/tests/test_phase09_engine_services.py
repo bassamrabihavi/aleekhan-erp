@@ -439,6 +439,25 @@ def test_unknown_customer_or_serial_is_404(w: World, ln: CustomerOrderLine) -> N
         )
 
 
+@pytest.mark.parametrize("case", ["customer", "serial", "foreign"])
+def test_content_that_could_not_be_entered_does_not_stop_the_first_document(
+    w: World, ln: CustomerOrderLine, case: str
+) -> None:
+    """REV-0960: the new content is checked before the known number is judged."""
+    enter = documents.enter_sales_document
+    pk = w.call(enter, w.co, **_doc(ln)).id
+    serial = f9.order_lines()[0].serial_id if case == "foreign" else uuid.uuid4()
+    bad = {"customer_id": uuid.uuid4()} if case == "customer" else {"lines": [{**_ROW, "serial_id": serial}]}
+    attempt = lambda: w.call(enter, w.co2, **_doc(ln, **bad))  # noqa: E731
+    if case == "foreign":
+        refused(attempt, R9.DOCUMENT_SERIAL_MISMATCH)
+    else:
+        refused(attempt, code="NOT_FOUND")
+    doc = DispatchSalesDocument.objects.get(pk=pk)
+    assert (doc.state, doc.row_version) == ("ENTERED", 1)
+    assert not AuditEvent.objects.filter(action="dispatch.sales_document.conflict").exists()
+
+
 def test_a_document_is_cancelled_only_while_no_live_shipment_uses_it(w: World, ln: CustomerOrderLine) -> None:
     dl = w.document(ln)
     doc = dl.sales_document
@@ -801,8 +820,12 @@ def test_eligibility_is_never_ok_and_names_what_it_did_not_check(w: World, ln: C
             status="ON_HOLD", status_before_hold="CONFIRMED", hold_reason="synthetic hold", current_version=2
         )
         assert found() == {"SERIAL_NOT_SHIPPABLE", "ORDER_ON_HOLD"}
+        (line,) = reads.get_shipment(who, sh.pk)["lines"]
+        assert line["document_state"] == "MATCHED"
         f9.step(dl.sales_document, w.co.user, "CONFLICT")
         assert "SALES_DOCUMENT_NOT_VALID" in found()
+        (line,) = reads.get_shipment(who, sh.pk)["lines"]
+        assert line["document_state"] == "CONFLICT"
         transaction.set_rollback(True)
 
 

@@ -17,6 +17,8 @@ export interface ShipmentLine {
   serial_number: string;
   order_line_id: string;
   document_line_id: string | null;
+  /** State of the linked document now; it can be stopped after the match (DEC-148). */
+  document_state: SalesDocument["state"] | null;
   qty: number;
   /** Contract fields nobody knows before pick and departure (part B). */
   not_available: string[];
@@ -85,7 +87,7 @@ export interface FgLocation {
 // ------------------------------------------------------------------------------------------- guards
 const texts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 const shipmentLine = (v: unknown): v is ShipmentLine =>
-  shape<ShipmentLine>("shipment_line_id", "line_no", "serial_id", "serial_number", "document_line_id", "qty")(v) && texts(v.not_available);
+  shape<ShipmentLine>("shipment_line_id", "line_no", "serial_id", "serial_number", "document_line_id", "document_state", "qty")(v) && texts(v.not_available);
 const shipment = (v: unknown): v is Shipment =>
   shape<Shipment>("shipment_id", "shipment_no", "customer_id", "state", "planned_date", "lines", "row_version")(v) && Array.isArray(v.lines) && v.lines.every(shipmentLine);
 const commitment = (v: unknown): v is OpenCommitment =>
@@ -122,6 +124,11 @@ export interface Write9 {
   body: unknown;
 }
 export const fingerprint = (w: Write9): string => JSON.stringify([w.method, w.path, w.body]);
+
+/** A live shipment whose sales document was stopped or cancelled after the match: it must not look ready. */
+export function documentStopped(s: Shipment): boolean {
+  return s.state !== "CANCELLED" && s.lines.some((l) => l.document_state === "CONFLICT" || l.document_state === "CANCELLED");
+}
 
 /** The entry was refused and the first document with this number is stopped now (DEC-148). */
 export function isDocumentConflict(e: unknown): boolean {

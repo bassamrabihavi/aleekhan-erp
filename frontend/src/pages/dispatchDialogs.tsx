@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 
 import { ApiError } from "../api/client";
-import { g9, get9, K9, PERM9, type FgLocation, type OpenCommitment, type SalesDocument, type Shipment } from "../api/phase09";
+import { documentStopped, g9, get9, isDocumentConflict, K9, PERM9, type FgLocation, type OpenCommitment, type SalesDocument, type Shipment } from "../api/phase09";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView } from "../components/DataView";
@@ -17,7 +17,7 @@ import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
-import { DOCUMENT_STATE, DOCUMENT_WARNING, LATER9, LOCATION_KIND9, NOT_AVAILABLE, NOT_AVAILABLE_WHY, notChecked, REASON9_HERE, reasonText, SHIPMENT_STATE, wholeNumber } from "../lib/labels09";
+import { CONFLICT_TITLE9, DOCUMENT_STATE, DOCUMENT_STOPPED, DOCUMENT_WARNING, LATER9, LOCATION_KIND9, NOT_AVAILABLE, NOT_AVAILABLE_WHY, notChecked, REASON9_HERE, REPLAYED9, reasonText, SHIPMENT_STATE, wholeNumber } from "../lib/labels09";
 import { documentNo } from "../lib/p9pickers";
 import { useCustomerNames } from "../lib/queries02";
 import { usePaging } from "../lib/queries06";
@@ -25,7 +25,13 @@ import { useDocumentsOf, useEligibility, useShipment, type Command9 } from "../l
 import { P6Pager } from "./phase06Shared";
 
 export function Failure({ error }: { error: unknown }) {
-  return <ActionError error={error} reasons={REASON9_HERE} />;
+  return <ActionError error={error} reasons={REASON9_HERE} title={isDocumentConflict(error) ? CONFLICT_TITLE9 : undefined} />;
+}
+
+/** After a lost answer the server may give the stored result of the first attempt: said, so that nobody reads it as new. */
+export function Replayed({ commands }: { commands: Commands }) {
+  if (!Object.values(commands).some((c: Command9) => c.replayed)) return null;
+  return <p className="notice notice--warning" role="status" data-testid="replayed">{REPLAYED9}</p>;
 }
 
 /** «هنوز در دسترس نیست» for the values that the API itself names, never a 0. */
@@ -50,11 +56,12 @@ export interface DraftLine {
   line_no: string;
   qty: string;
 }
-const newLine = (serial_id: string, serial_number: string, lines: readonly DraftLine[], qty = ""): DraftLine => ({
+/** `line_no` stays empty: only the paper knows it, and a wrong one would stop a right document (DEC-148). */
+const newLine = (serial_id: string, serial_number: string, qty = ""): DraftLine => ({
   key: crypto.randomUUID(),
   serial_id,
   serial_number,
-  line_no: String(1 + Math.max(0, ...lines.map((l) => wholeNumber(l.line_no) ?? 0))),
+  line_no: "",
   qty,
 });
 const linesOf = (s: Shipment): DraftLine[] => s.lines.map((l) => ({ key: l.shipment_line_id, serial_id: l.serial_id, serial_number: l.serial_number, line_no: String(l.line_no), qty: String(l.qty) }));
@@ -71,7 +78,7 @@ function LineEditor({ lines, onLines, customer, onCustomer, numbered = false }: 
   const set = (key: string, change: Partial<DraftLine>) => { onLines(lines.map((l) => (l.key === key ? { ...l, ...change } : l))); };
   const add = (c: OpenCommitment) => {
     onCustomer(c.customer_id);
-    onLines([...lines, newLine(c.serial_id, c.serial_number, lines)]);
+    onLines([...lines, newLine(c.serial_id, c.serial_number)]);
   };
   const remove = (key: string) => {
     const rest = lines.filter((l) => l.key !== key);
@@ -88,7 +95,7 @@ function LineEditor({ lines, onLines, customer, onCustomer, numbered = false }: 
             <span className="p9lines__serial">سریال <Num value={l.serial_number} /></span>
             {numbered ? (
               <label className="p9lines__field">ردیف حواله
-                <input className="input" inputMode="numeric" dir="ltr" aria-label={`شماره ردیف حواله برای سریال ${l.serial_number}`} value={l.line_no} aria-invalid={wholeNumber(l.line_no) === null} onChange={(e) => { set(l.key, { line_no: e.target.value }); }} data-testid="line-no" />
+                <input className="input" inputMode="numeric" dir="ltr" aria-label={`شماره ردیف حواله برای سریال ${l.serial_number}`} value={l.line_no} aria-invalid={l.line_no !== "" && wholeNumber(l.line_no) === null} onChange={(e) => { set(l.key, { line_no: e.target.value }); }} data-testid="line-no" />
               </label>
             ) : null}
             <label className="p9lines__field">مقدار
@@ -236,7 +243,7 @@ export function DocumentWarnings({ doc }: { doc: SalesDocument }) {
 export function DocumentDialog({ shipment, command, onClose }: { shipment: Shipment | null; command: Command9; onClose: () => void }) {
   const [year, setYear] = useState("");
   const [no, setNo] = useState("");
-  const [lines, setLines] = useState<DraftLine[]>(() => (shipment ? linesOf(shipment).map((l) => ({ ...l, qty: "" })) : []));
+  const [lines, setLines] = useState<DraftLine[]>(() => (shipment ? linesOf(shipment).map((l) => ({ ...l, line_no: "", qty: "" })) : []));
   const [customer, setCustomer] = useState<string | null>(shipment?.customer_id ?? null);
   const [done, setDone] = useState<{ doc: SalesDocument; known: boolean } | null>(null);
   const latinYear = wholeNumber(year);
@@ -250,7 +257,7 @@ export function DocumentDialog({ shipment, command, onClose }: { shipment: Shipm
   if (done) {
     return (
       <Dialog title={`حواله ${documentNo(done.doc)}`} onClose={onClose} testId="document-done">
-        <p className="notice notice--info" role="status" data-testid="document-result">{done.known ? "این حواله با همین محتوا قبلاً ثبت شده بود؛ چیزی اضافه نشد." : "حواله ثبت شد."}{done.doc.state === "CONFLICT" ? "" : " تطبیق آن با ارسال باید به دست شخص دیگری انجام شود."}</p>
+        <p className={command.replayed ? "notice notice--warning" : "notice notice--info"} role="status" data-testid="document-result">{command.replayed ? REPLAYED9 : done.known ? "این حواله با همین محتوا قبلاً ثبت شده بود؛ چیزی اضافه نشد." : "حواله ثبت شد."}{done.doc.state === "CONFLICT" || command.replayed ? "" : " تطبیق آن با ارسال باید به دست شخص دیگری انجام شود."}</p>
         {done.doc.state === "CONFLICT" ? <p className="notice notice--warning" data-testid="document-stopped">این حواله متوقف است، چون شماره آن با محتوای دیگری هم وارد شده است. برای رفع اختلاف، آن را لغو و حواله درست را دوباره ثبت کنید.</p> : null}
         <DocumentWarnings doc={done.doc} />
         <div className="form__actions"><button type="button" className="btn btn--primary" onClick={onClose} data-testid="document-close">بستن</button></div>
@@ -379,12 +386,13 @@ export function ShipmentDialog({ id, commands, onClose }: { id: string; commands
     <>
       <Dialog title={s ? `ارسال ${s.shipment_no}` : "ارسال"} onClose={onClose} testId="shipment-dialog">
         <div className="p9wide">
+          <Replayed commands={commands} />
           {q.isError && q.error instanceof ApiError && q.error.status === 404 ? <p className="state state--empty" data-testid="shipment-missing">این ارسال پیدا نشد یا در دسترس شما نیست.</p> : (
             <DataView query={q} loading="در حال دریافت ارسال…" errorTitle="ارسال دریافت نشد">
               {(x) => (
                 <>
                   <dl className="meta meta--rows">
-                    <div><dt>وضعیت</dt><dd><StatusChip {...toneLabel(SHIPMENT_STATE, x.state)} testId="shipment-state" /></dd></div>
+                    <div><dt>وضعیت</dt><dd><StatusChip {...(documentStopped(x) ? DOCUMENT_STOPPED : toneLabel(SHIPMENT_STATE, x.state))} testId="shipment-state" /></dd></div>
                     <div><dt>مشتری</dt><dd><CustomerRef id={x.customer_id} /></dd></div>
                     <div><dt>تاریخ برنامه</dt><dd data-testid="shipment-date">{x.planned_date ? formatJalaliDate(x.planned_date) : "ثبت نشده"}</dd></div>
                   </dl>
@@ -397,13 +405,14 @@ export function ShipmentDialog({ id, commands, onClose }: { id: string; commands
                             <td data-label="ردیف">{toFaDigits(l.line_no)}</td>
                             <td data-label="سریال"><Num value={l.serial_number} /></td>
                             <td data-label="مقدار">{toFaDigits(l.qty)}</td>
-                            <td data-label="حواله">{numberOf(l.document_line_id)}</td>
+                            <td data-label="حواله">{numberOf(l.document_line_id)}{documentStopped(x) && l.document_state ? <small> ({DOCUMENT_STATE[l.document_state].label})</small> : null}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </TableWrap>
                   <NotAvailable names={x.lines[0]?.not_available ?? []} testId="lines-not-available" />
+                  {documentStopped(x) ? <p className="notice notice--warning" data-testid="shipment-stopped">حواله این ارسال بعد از تطبیق متوقف شده است و این ارسال نباید انجام شود. ارسال را به پیش‌نویس برگردانید، حواله را در فهرست حواله‌ها لغو کنید و حواله درست را ثبت و تطبیق کنید.</p> : null}
                   {x.state === "DRAFT" ? (
                     <div className="actions6" role="group" aria-label="اقدام‌های پیش‌نویس">
                       {action("تطبیق حواله", PERM9.matchDocument, "match", "تطبیق حواله (کارشناس انبار)", true)}

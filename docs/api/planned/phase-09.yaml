@@ -4220,6 +4220,7 @@ components:
       - serial_number
       - order_line_id
       - document_line_id
+      - document_state
       - qty
       oneOf:
       - required:
@@ -4253,6 +4254,11 @@ components:
           - string
           - 'null'
           format: uuid
+        document_state:
+          description: State of the linked sales document, null without a link. CONFLICT = stopped after the match (DEC-148).
+          oneOf:
+          - $ref: '#/components/schemas/SalesDocumentState'
+          - type: 'null'
         actual_grades:
           type: array
           maxItems: 20

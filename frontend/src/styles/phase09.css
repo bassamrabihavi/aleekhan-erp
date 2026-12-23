@@ -51,6 +51,14 @@
   background: var(--color-info-tint);
   color: var(--color-info);
 }
+.p9rail__step--stopped .p9rail__dot {
+  border: 2px solid var(--color-danger);
+  background: var(--color-danger-tint);
+  color: var(--color-danger);
+}
+.p9rail__step--stopped .p9rail__note {
+  color: var(--color-danger);
+}
 .p9rail__label {
   font-weight: var(--font-weight-bold);
 }
@@ -176,10 +184,21 @@
   gap: 4px;
   justify-content: center;
 }
+.p9count {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+.p6alerts__more {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  list-style: none;
+}
 .p9lower {
   align-items: start;
 }
-@media (min-width: 641px) and (max-width: 1200px) {
+/* five columns in half the page: the texts wrap, so that the buttons of the last column stay in sight */
+@media (min-width: 641px) {
   .p9lower .p3table th,
   .p9lower .p3table td {
     padding-inline: 5px;

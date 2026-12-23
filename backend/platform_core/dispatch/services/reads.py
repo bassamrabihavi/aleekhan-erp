@@ -177,8 +177,11 @@ def shipment_views(shipments: Iterable[DispatchShipment]) -> list[dict[str, Any]
     given = list(shipments)
     lines: dict[uuid.UUID, list[dict[str, Any]]] = defaultdict(list)
     for sl in (
-        DispatchShipmentLine.objects.filter(shipment__in=given).select_related("serial").order_by("line_no")
+        DispatchShipmentLine.objects.filter(shipment__in=given)
+        .select_related("serial", "document_line__sales_document")
+        .order_by("line_no")
     ):
+        dl = sl.document_line
         lines[sl.shipment_id].append(
             {
                 "shipment_line_id": sl.pk,
@@ -187,6 +190,8 @@ def shipment_views(shipments: Iterable[DispatchShipment]) -> list[dict[str, Any]
                 "serial_number": sl.serial.serial_number,
                 "order_line_id": sl.order_line_id,
                 "document_line_id": sl.document_line_id,
+                # a matched document can be stopped later (DEC-148): the shipment has to show it
+                "document_state": dl.sales_document.state if dl else None,
                 "qty": sl.qty,
                 "not_available": list(SHIPMENT_LINE_NOT_AVAILABLE),
             }

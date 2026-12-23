@@ -174,6 +174,18 @@ def test_one_number_entered_twice_at_the_same_time(w: World, qty: int) -> None:
     assert OutboxEvent.objects.filter(event_type="dispatch.sales_document.entered").count() == 1
 
 
+@pytest.mark.parametrize("qty", [10, 9])
+def test_a_number_entered_again_while_it_is_cancelled(w: World, qty: int) -> None:
+    """REV-0963: after the wait the first document is CANCELLED, so the number is free for any content."""
+    (ln,) = f9.order_lines()
+    doc = DispatchSalesDocument.objects.get(pk=_enter(w, w.co, ln)().id)
+    cancel = documents.cancel_sales_document
+    result = _race(lambda: w.call(cancel, w.co, doc, reason=NOTE), _enter(w, w.co2, ln, qty))
+    assert isinstance(result, Outcome) and not result.unchanged and result.refusal is None, result
+    assert result.id != doc.pk and result.warnings == ("NUMBER_OF_CANCELLED_DOCUMENT",)
+    assert (_state(doc), result.state) == ("CANCELLED", "ENTERED")
+
+
 def test_a_document_written_by_another_module_at_the_same_time(w: World) -> None:
     """The import of PHASE_12 will write rows as well. The unique number decides, the content is compared."""
     (ln,) = f9.order_lines()

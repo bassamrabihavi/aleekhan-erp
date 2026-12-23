@@ -260,4 +260,17 @@ Part B connects `production/ports.py` `FinishedGoodsPort` with `ReceiptRights(re
 4. `planned_date` can be changed but not cleared, because the API cannot clear it. The form says so.
 5. Customer names need `identity.customer.read`. The warehouse officer of the planned roles does not have it and sees a short id. To decide with the matrix.
 6. After an answer was lost, planning exactly the same lines again repeats the first plan (same key) and does not make a second one.
-7. Still open with the employer (§14.1): the same number with other content. The page says what happens today: nothing is written, the first one stays.
+7. The same number with other content (DEC-148, provisional, §14.1): nothing is entered and the first document is stopped. The page says so.
+
+## 25. After the review of 09.5 part A (REV-0960 – 0966)
+- 0960: customer, serials and their owner are checked **before** a known number is judged. Content that could never be entered stops nothing.
+- 0961: contract change: a shipment line has `document_state` (state of its document now, null without a link). A matched shipment whose document is
+  stopped shows «حواله متوقف است» in the list, step, pre-check and dialog. The alerts put that finding first and count what they leave out.
+- 0962: an answer with `Idempotent-Replayed` is shown as "nothing new was written". The key is dropped then, so the next attempt is a real one.
+- 0963: when the first document was cancelled during the wait for its lock, the number is searched again.
+- 0964: the line number of a document is never suggested. The conflict refusal has its own heading.
+- 0965: «لغو» is in sight at 1440. The search takes Persian digits and says what it searches. At 390 the shipment list still scrolls inside its box,
+  because the box has the height of the mockup; the heading now gives the number of rows.
+- Still open for part B or the permission matrix: the page does not show who stopped a document and what was different (only the audit log has it), and further
+  different entries for a stopped document leave no content there.
+- Shared, harmless: the `$` in the shared body check lets a newline at the end of `fiscal_year` pass; the engine checks it again.

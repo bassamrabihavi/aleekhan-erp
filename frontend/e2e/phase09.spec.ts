@@ -60,6 +60,7 @@ async function fillDocument(page: Page, no: string, serial: string, qty: string)
   await d.getByTestId("document-year").fill(seed.year);
   await d.getByTestId("document-no").fill(no);
   await addLine(d, serial, qty);
+  await d.getByTestId("line-no").fill("1");
   return d;
 }
 async function match(page: Page, no: string, document: string): Promise<Locator> {
@@ -221,6 +222,15 @@ test("the same number: other content is refused, the identical one adds nothing,
   await expect(co.getByTestId("document-stopped")).toBeVisible();
   await co.getByTestId("document-close").click();
   await expect(docRow(co, DOC)).toContainText("متعارض");
+  // both matched shipments of this document stop looking ready (REV-0961)
+  for (const no of [first, second]) {
+    await expect(row(co, no)).toContainText("حواله متوقف است");
+    await expect(row(co, no)).not.toContainText("تطبیق شد");
+  }
+  // the way out, «لغو», is in sight without scrolling sideways (REV-0965)
+  const hidden = await co.getByTestId("documents").evaluate((t) => { const box = t.parentElement; return box ? box.scrollWidth - box.clientWidth : -1; });
+  expect(hidden).toBe(0);
+  await shots9(co, "document-stopped-list", async () => { await expect(row(co, first)).toBeVisible(); });
   await expect(co.getByTestId("document-row")).toHaveCount(count);
   await expect(docRow(co, DOC)).toContainText("۱۰ از ۱۰");
   d = await fillDocument(co, `00${DOC}`, other, "4");
@@ -316,7 +326,7 @@ test("[simulated failure] the answer is lost after the server has written: the r
   await d.getByTestId("plan-submit").click();
   await expect(d.getByTestId("action-error")).toBeVisible();
   await d.getByTestId("plan-submit").click();
-  await expect(co.getByTestId("shipment-dialog")).toBeVisible();
+  await expect(co.getByTestId("shipment-dialog").getByTestId("replayed")).toContainText("چیز تازه‌ای ثبت نشد");
   await co.unroute("**/api/v1/dispatch/shipments");
   await co.getByTestId("shipment-close").click();
   await expect(co.getByTestId("shipment-row")).toHaveCount(before + 1);

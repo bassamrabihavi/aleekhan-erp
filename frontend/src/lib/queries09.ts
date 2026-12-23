@@ -11,6 +11,8 @@ import { fetchAllOptions } from "./paging";
 import type { Action } from "./useAction";
 
 export interface Command9 extends Action {
+  /** The last answer was the stored one of an earlier attempt: nothing was written this time. */
+  replayed: boolean;
   /** Sends one write. `ifMatch` = the version of the record that the user has in front of him. */
   send: <T>(w: Write9, guard: (v: unknown) => v is T, ifMatch?: number) => Promise<ApiResponse<T> | undefined>;
 }
@@ -25,6 +27,7 @@ export function useCommand9(): Command9 {
   const qc = useQueryClient();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [replayed, setReplayed] = useState(false);
   const keys = useRef(new Map<string, string>());
   const busy = useRef(false);
 
@@ -47,6 +50,7 @@ export function useCommand9(): Command9 {
       busy.current = true;
       setPending(true);
       setError(null);
+      setReplayed(false);
       try {
         let out: T;
         try {
@@ -75,9 +79,14 @@ export function useCommand9(): Command9 {
   return {
     pending,
     error,
-    reset: useCallback(() => { setError(null); }, []),
+    replayed,
+    reset: useCallback(() => { setError(null); setReplayed(false); }, []),
     run: (fn) => run(fn, "action"),
-    send: (w, guard, ifMatch) => run((key) => send9(w.method, w.path, guard, w.body, key, ifMatch), fingerprint(w)),
+    send: async (w, guard, ifMatch) => {
+      const r = await run((key) => send9(w.method, w.path, guard, w.body, key, ifMatch), fingerprint(w));
+      if (r?.replayed) setReplayed(true);
+      return r;
+    },
   };
 }
 

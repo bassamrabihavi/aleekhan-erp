@@ -97,15 +97,19 @@ def _content(customer_id: uuid.UUID, lines: Sequence[tuple[int, uuid.UUID, int]]
 
 
 def _repeat(cmd: Command, key: DocumentKey, content: DocumentContent) -> Outcome | None:
-    """The answer when this number exists already, else None."""
-    pk = (
-        DispatchSalesDocument.objects.filter(_LIVE, fiscal_year=key.fiscal_year, document_no=key.document_no)
-        .values_list("pk", flat=True)
-        .first()
+    """The answer when this number exists already, else None. The new content has to be checked before: only
+    what could have been entered may stop the first document."""
+    same_number = DispatchSalesDocument.objects.filter(
+        _LIVE, fiscal_year=key.fiscal_year, document_no=key.document_no
     )
-    if pk is None:
-        return None
-    doc = cmd.lock_all(DispatchSalesDocument, [pk])[pk]
+    while True:
+        pk = same_number.values_list("pk", flat=True).first()
+        if pk is None:
+            return None
+        doc = cmd.lock_all(DispatchSalesDocument, [pk])[pk]
+        if doc.state != SalesDocumentState.CANCELLED:
+            break
+        # cancelled while this command waited for the lock: its number is free or has a new owner
     stored = DispatchSalesDocumentLine.objects.filter(sales_document=doc).values_list(
         "line_no", "serial_id", "qty"
     )
@@ -146,9 +150,6 @@ def enter_sales_document(
         customer = inputs.uid(customer_id, field="customer_id")
         given = _lines(lines)
         content = _content(customer, given)
-        known = _repeat(cmd, key, content)
-        if known is not None:
-            return known
         if not Customer.objects.filter(pk=customer).exists():
             raise NotFound()
         owner = dict(
@@ -159,6 +160,9 @@ def enter_sales_document(
                 raise NotFound()
             if owner[serial] != customer:
                 refuse(R9.DOCUMENT_SERIAL_MISMATCH, field="lines", detail="a serial of another customer")
+        known = _repeat(cmd, key, content)
+        if known is not None:
+            return known
         try:
             doc = cmd.create(
                 DispatchSalesDocument,

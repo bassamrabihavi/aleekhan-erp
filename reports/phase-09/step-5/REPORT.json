@@ -59,6 +59,36 @@
     {
       "command": "full suite, PHASE_06 E2E, full fidelity gate",
       "outcome": "SKIPPED"
+    },
+    {
+      "command": "after review: vitest (216 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5/logs/12_fix_vitest.log"
+    },
+    {
+      "command": "after review: Playwright (11 + 1 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5/logs/14_fix_e2e_phase09.log"
+    },
+    {
+      "command": "after review: pytest engine (152 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5/logs/15_fix_pytest_engine.log"
+    },
+    {
+      "command": "after review: pytest API (60 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5/logs/16_fix_pytest_api.log"
+    },
+    {
+      "command": "after review: pytest races (30 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5/logs/17_fix_pytest_races.log"
+    },
+    {
+      "command": "after review: fidelity page 27",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5/logs/18_fix_fidelity_27.log"
     }
   ],
   "security_evidence": [

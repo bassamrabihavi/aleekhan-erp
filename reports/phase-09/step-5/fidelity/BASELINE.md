@@ -1,8 +1,8 @@
 # UI fidelity baseline (DEC-061) — PHASE_02/03/04 pages
 
 Measured by `frontend/e2e/fidelity/fidelity.spec.ts` (method: `frontend/e2e/fidelity/README.md`).
-Commit `088e46804a88` · 2026-12-23 · browser channel chromium · threshold 95.0% at every width.
-Working tree: modified (frontend/e2e/fidelity/config.ts, frontend/e2e/fidelity/fidelity.spec.ts, frontend/src/App.tsx, frontend/src/components/ActionError.tsx, frontend/src/components/AppShell.tsx, frontend/src/lib/nav.ts, frontend/src/main.tsx, frontend/src/pages/phase06Shared.tsx, frontend/vite.config.ts).
+Commit `5e75743600da` · 2026-12-23 · browser channel chromium · threshold 95.0% at every width.
+Working tree: modified (backend/platform_core/dispatch/services/documents.py, backend/platform_core/dispatch/services/reads.py, backend/platform_core/tests/test_api_contract_planned_phase09.py, backend/platform_core/tests/test_phase09_engine_races.py, backend/platform_core/tests/test_phase09_engine_services.py, docs/api/planned/phase-09.yaml, frontend/e2e/phase09.spec.ts, frontend/src/api/phase09.ts, frontend/src/components/ActionError.tsx, frontend/src/lib/labels09.ts, frontend/src/lib/queries09.ts, frontend/src/pages/DispatchPage.tsx, frontend/src/pages/dispatchDialogs.tsx, frontend/src/pages/engTemplate.tsx, frontend/src/phase09.test.tsx, frontend/src/styles/phase09.css).
 Environment: node v24.24.0, browser 159.0.8154.112, reduced motion, Vazirmatn loaded.
 
 Score per width = 0.3 × presence + 0.25 × layout (IoU ≥ 0.5) + 0.2 × form checks + 0.1 × structure (blurred SSIM) + 0.15 × style. Colours are checked against the approved brand tokens, not the mockup colours.
@@ -10,55 +10,16 @@ Each extra (non-mockup) section above or between the mockup regions (`extra_abov
 
 | Page | 1440 | 1180 | 768 | 390 | min | ≥ 95%? |
 |---|---|---|---|---|---|---|
-| 24 تضمین کیفیت مواد و قرنطینه (QA) (hand spec) | 95.9% | 95.5% | 95.8% | 95.1% | 95.1% | yes |
-| 27 ارسال، حواله و تحویل مشتری (hand spec) | 96.4% | 95.7% | 96.1% | 95.3% | 95.3% | yes |
-
-## Page 24 — تضمین کیفیت مواد و قرنطینه (QA)
-
-| Width | score | presence | layout | in place | extra_above | form checks | structure | style |
-|---|---|---|---|---|---|---|---|---|
-| 1440 | 95.9% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 59.1% | 100.0% |
-| 1180 | 95.5% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 54.7% | 100.0% |
-| 768 | 95.8% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 57.8% | 100.0% |
-| 390 | 95.1% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 51.0% | 100.0% |
-
-To-do for the restyle (regions at 1440; widths where a region differs are listed after it):
-
-| Region | state | IoU | missing labels / note |
-|---|---|---|---|
-| side-menu (منوی کناری (آیکون‌دار)) | ok | 0.98 |  |
-| topbar (نوار بالا) | ok | 0.96 |  |
-| topbar-search (جستجوی سراسری) | ok | 0.72 |  |
-| topbar-date (تاریخ امروز) | ok | 0.56 |  |
-| topbar-user (کاربر) | ok | 0.82 |  |
-| page-header (سربرگ و عنوان صفحه) | ok | 0.85 |  |
-| header-actions (دکمه‌های اقدام صفحه) | ok | 0.72 |  |
-| page-chips (نوار صفحات ۲۱ تا ۲۸) | ok | 0.93 |  |
-| kpis (کارت‌های شاخص (KPI)) | ok | 0.82 |  |
-| flow (چرخه و جریان عملیاتی) | ok | 0.88 |  |
-| table (بازرسی محموله‌ها) | ok | 0.89 |  |
-| standard (استاندارد بازرسی) | ok | 0.92 |  |
-| alerts (هشدارها و تصمیم‌های لازم) | ok | 0.80 |  |
-| tasks (تسک‌ها و رویدادهای اخیر) | ok | 0.75 |  |
-| rules (قواعد تخصیصی این صفحه) | ok | 0.75 |  |
-
-Form failures per width (region: failed checks; ssim when below full):
-
-- 1440: side-menu: form ok; ssim 0.42 · topbar: form ok; ssim 0.10 · topbar-search: form ok; ssim -0.07 · topbar-date: form ok; ssim 0.14 · topbar-user: form ok; ssim 0.47 · page-header: form ok; ssim 0.51 · header-actions: form ok; ssim 0.44 · kpis: form ok; ssim 0.38 · flow: form ok; ssim 0.19 · table: form ok; ssim 0.13 · standard: form ok; ssim 0.30 · alerts: form ok; ssim 0.50 · tasks: form ok; ssim 0.60 · rules: form ok; ssim 0.53
-- 1180: side-menu: form ok; ssim 0.42 · topbar: form ok; ssim 0.12 · topbar-search: form ok; ssim 0.05 · topbar-date: form ok; ssim 0.02 · topbar-user: form ok; ssim 0.44 · header-actions: form ok; ssim 0.44 · kpis: form ok; ssim 0.23 · flow: form ok; ssim 0.20 · table: form ok; ssim 0.08 · standard: form ok; ssim 0.32 · alerts: form ok; ssim 0.52 · tasks: form ok; ssim 0.53 · rules: form ok; ssim 0.34
-- 768: topbar: form ok; ssim 0.30 · topbar-search: form ok; ssim 0.08 · topbar-user: form ok; ssim 0.49 · page-header: form ok; ssim 0.37 · header-actions: form ok; ssim 0.34 · page-chips: form ok; ssim 0.54 · kpis: form ok; ssim 0.37 · flow: form ok; ssim 0.50 · table: form ok; ssim -0.06 · standard: form ok; ssim 0.40 · alerts: form ok; ssim -0.08 · rules: form ok; ssim 0.54
-- 390: topbar: form ok; ssim 0.28 · topbar-search: form ok; ssim 0.07 · topbar-user: form ok; ssim 0.45 · header-actions: form ok; ssim 0.60 · page-chips: form ok; ssim 0.37 · kpis: form ok; ssim -0.12 · flow: form ok; ssim 0.39 · table: form ok; ssim 0.12 · standard: form ok; ssim 0.36 · alerts: form ok; ssim 0.23 · tasks: form ok; ssim 0.42 · rules: form ok; ssim 0.08
-
-Style checks at 1440: side-menu-icons ok (menu visible, 39 icons); panel-radius ok (built 12px vs mockup 12px (±4)); panel-border ok (7/7 built panels with border or shadow); font-family ok (Vazirmatn (approved token)); heading-size ok (built 20px vs mockup 24px (±25%)); content-padding ok (built 24px vs mockup 24px (±8)); brand-colours ok (page bg = --color-bg, primary button = --color-primary)
+| 27 ارسال، حواله و تحویل مشتری (hand spec) | 96.4% | 95.8% | 96.1% | 95.3% | 95.3% | yes |
 
 ## Page 27 — ارسال، حواله و تحویل مشتری
 
 | Width | score | presence | layout | in place | extra_above | form checks | structure | style |
 |---|---|---|---|---|---|---|---|---|
-| 1440 | 96.4% | 97.9% | 100.0% | 100.0% | 0 | 100.0% | 69.7% | 100.0% |
-| 1180 | 95.7% | 97.9% | 100.0% | 100.0% | 0 | 100.0% | 63.7% | 100.0% |
-| 768 | 96.1% | 97.8% | 100.0% | 100.0% | 0 | 100.0% | 67.9% | 100.0% |
-| 390 | 95.3% | 97.8% | 100.0% | 100.0% | 0 | 100.0% | 59.8% | 100.0% |
+| 1440 | 96.4% | 97.9% | 100.0% | 100.0% | 0 | 100.0% | 69.8% | 100.0% |
+| 1180 | 95.8% | 97.9% | 100.0% | 100.0% | 0 | 100.0% | 63.7% | 100.0% |
+| 768 | 96.1% | 97.8% | 100.0% | 100.0% | 0 | 100.0% | 68.0% | 100.0% |
+| 390 | 95.3% | 97.8% | 100.0% | 100.0% | 0 | 100.0% | 59.7% | 100.0% |
 
 Extra sections below all mockup regions at 1440 (free): `div.p6qa__bottom «حواله‌های فروش راهکاران»`
 Extra sections below all mockup regions at 1180 (free): `div.p6qa__bottom «حواله‌های فروش راهکاران»`
@@ -87,10 +48,10 @@ To-do for the restyle (regions at 1440; widths where a region differs are listed
 
 Form failures per width (region: failed checks; ssim when below full):
 
-- 1440: side-menu: form ok; ssim 0.48 · topbar: form ok; ssim 0.08 · topbar-search: form ok; ssim -0.08 · topbar-date: form ok; ssim 0.14 · topbar-user: form ok; ssim 0.49 · page-header: form ok; ssim 0.48 · flow: form ok; ssim 0.31 · table: form ok; ssim 0.45 · precheck: form ok; ssim 0.28 · alerts: form ok; ssim 0.57
-- 1180: side-menu: form ok; ssim 0.47 · topbar: form ok; ssim 0.10 · topbar-search: form ok; ssim 0.11 · topbar-date: form ok; ssim -0.02 · topbar-user: form ok; ssim 0.46 · header-actions: form ok; ssim 0.57 · page-chips: form ok; ssim 0.59 · flow: form ok; ssim 0.28 · table: form ok; ssim 0.38 · precheck: form ok; ssim 0.24 · alerts: form ok; ssim 0.42 · tasks: form ok; ssim 0.46 · rules: form ok; ssim 0.45
-- 768: topbar: form ok; ssim 0.30 · topbar-search: form ok; ssim 0.14 · topbar-user: form ok; ssim 0.50 · page-header: form ok; ssim 0.41 · header-actions: form ok; ssim 0.33 · page-chips: form ok; ssim 0.43 · kpis: form ok; ssim -0.13 · flow: form ok; ssim 0.53 · table: form ok; ssim 0.42 · precheck: form ok; ssim 0.51 · alerts: form ok; ssim 0.60 · tasks: form ok; ssim 0.55
-- 390: topbar: form ok; ssim 0.31 · topbar-search: form ok; ssim 0.15 · topbar-user: form ok; ssim 0.47 · page-header: form ok; ssim 0.56 · header-actions: form ok; ssim 0.56 · page-chips: form ok; ssim 0.36 · kpis: form ok; ssim 0.31 · flow: form ok; ssim 0.46 · table: form ok; ssim -0.06 · precheck: form ok; ssim 0.51 · tasks: form ok; ssim 0.27 · rules: form ok; ssim 0.11
+- 1440: side-menu: form ok; ssim 0.48 · topbar: form ok; ssim 0.08 · topbar-search: form ok; ssim -0.08 · topbar-date: form ok; ssim 0.14 · topbar-user: form ok; ssim 0.49 · page-header: form ok; ssim 0.48 · flow: form ok; ssim 0.31 · table: form ok; ssim 0.46 · precheck: form ok; ssim 0.28 · alerts: form ok; ssim 0.57
+- 1180: side-menu: form ok; ssim 0.47 · topbar: form ok; ssim 0.10 · topbar-search: form ok; ssim 0.11 · topbar-date: form ok; ssim -0.02 · topbar-user: form ok; ssim 0.46 · header-actions: form ok; ssim 0.57 · page-chips: form ok; ssim 0.59 · flow: form ok; ssim 0.28 · table: form ok; ssim 0.39 · precheck: form ok; ssim 0.24 · alerts: form ok; ssim 0.42 · tasks: form ok; ssim 0.46 · rules: form ok; ssim 0.45
+- 768: topbar: form ok; ssim 0.30 · topbar-search: form ok; ssim 0.14 · topbar-user: form ok; ssim 0.50 · page-header: form ok; ssim 0.41 · header-actions: form ok; ssim 0.33 · page-chips: form ok; ssim 0.43 · kpis: form ok; ssim -0.13 · flow: form ok; ssim 0.53 · table: form ok; ssim 0.42 · precheck: form ok; ssim 0.51 · alerts: form ok; ssim 0.60 · tasks: form ok; ssim 0.54
+- 390: topbar: form ok; ssim 0.31 · topbar-search: form ok; ssim 0.15 · topbar-user: form ok; ssim 0.47 · page-header: form ok; ssim 0.56 · header-actions: form ok; ssim 0.56 · page-chips: form ok; ssim 0.36 · kpis: form ok; ssim 0.31 · flow: form ok; ssim 0.46 · table: form ok; ssim -0.05 · precheck: form ok; ssim 0.51 · tasks: form ok; ssim 0.27 · rules: form ok; ssim 0.11
 
 Style checks at 1440: side-menu-icons ok (menu visible, 39 icons); panel-radius ok (built 12px vs mockup 12px (±4)); panel-border ok (7/7 built panels with border or shadow); font-family ok (Vazirmatn (approved token)); heading-size ok (built 20px vs mockup 24px (±25%)); content-padding ok (built 24px vs mockup 24px (±8)); brand-colours ok (page bg = --color-bg, primary button = --color-primary)
 

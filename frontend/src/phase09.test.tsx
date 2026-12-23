@@ -23,7 +23,7 @@ const CHECKS = ["QC_RELEASE", "GRADE", "STOCK", "LOCATION", "NET_SHIPPED", "RAHK
 
 const ship = (i: number, more: Partial<Shipment> = {}): Shipment => ({
   shipment_id: uid("51", i), shipment_no: `SH-1300-${String(i).padStart(4, "0")}`, customer_id: CUST, state: "DRAFT", planned_date: null, row_version: 1,
-  lines: [{ shipment_line_id: uid("52", i), line_no: 1, serial_id: uid("5e", 1), serial_number: "900001", order_line_id: uid("01", 1), document_line_id: null, qty: 3, not_available: LINE_NA }],
+  lines: [{ shipment_line_id: uid("52", i), line_no: 1, serial_id: uid("5e", 1), serial_number: "900001", order_line_id: uid("01", 1), document_line_id: null, document_state: null, qty: 3, not_available: LINE_NA }],
   ...more,
 });
 const doc = (i: number, more: Partial<SalesDocument> = {}): SalesDocument => ({
@@ -153,7 +153,7 @@ describe("list", () => {
     await waitFor(() => { expect(within(panel).getAllByTestId("shipment-row")).toHaveLength(20); });
     await userEvent.click(within(panel).getByTestId("pager-next"));
     await waitFor(() => { expect(within(panel).getAllByTestId("shipment-row")).toHaveLength(3); });
-    await userEvent.type(within(panel).getByTestId("table-search"), "0022");
+    await userEvent.type(within(panel).getByTestId("table-search"), "۰۰۲۲");
     expect(within(panel).getAllByTestId("shipment-row")).toHaveLength(1);
     await userEvent.selectOptions(within(panel).getByTestId("state-filter"), "CANCELLED");
     expect(await within(panel).findByTestId("state-empty")).toHaveTextContent("ارسالی با این فیلتر نیست");
@@ -254,6 +254,61 @@ describe("plan", () => {
 });
 
 describe("sales issue and match", () => {
+  it("a matched shipment whose document was stopped is not green anywhere, and no finding is dropped in silence", async () => {
+    const s = { now: ship(1, { state: "DOCUMENT_MATCHED" }) };
+    s.now.lines = s.now.lines.map((l) => ({ ...l, document_line_id: uid("d1", 1), document_state: "CONFLICT" }));
+    const reasons = ["SERIAL_NOT_SHIPPABLE", "ORDER_ON_HOLD", "SALES_DOCUMENT_NOT_VALID"];
+    serve(ALL, one(s, { [`GET /dispatch/shipments/${s.now.shipment_id}/eligibility`]: () => eligibility(s.now, reasons.map((reason) => ({ shipment_line_id: uid("52", 1), reason }))) }));
+    open();
+    const row = await screen.findByTestId("shipment-row");
+    expect(row).toHaveTextContent("متوقف");
+    expect(row).not.toHaveTextContent("تطبیق شد");
+    const flow = screen.getByTestId("flow");
+    expect(within(flow).getAllByRole("listitem").map((x) => x.dataset.step)).toEqual(["done", "later", "stopped", "later", "later", "later"]);
+    expect(flow).not.toHaveTextContent("تطبیق شد");
+    expect(screen.getByTestId("precheck")).toHaveTextContent("حواله رسمیحواله متوقف است");
+    const alerts = await screen.findAllByTestId("alert-finding");
+    expect(alerts.map((a) => a.dataset.code)).toEqual(["SALES_DOCUMENT_NOT_VALID", "SERIAL_NOT_SHIPPABLE"]);
+    expect(screen.getByTestId("alerts-more")).toHaveTextContent("۱ مورد دیگر");
+    await userEvent.click(screen.getByTestId("shipment-open"));
+    expect(await screen.findByTestId("shipment-state")).toHaveTextContent("حواله متوقف است");
+    expect(screen.getByTestId("shipment-stopped")).toHaveTextContent("به پیش‌نویس برگردانید");
+  });
+  it("the stored answer of an earlier attempt is not shown as a new entry; the next one gets a new key", async () => {
+    let turn = 0;
+    const calls = serve(ALL, {
+      "GET /dispatch/commitments": () => page([commit(1)]),
+      "POST /dispatch/sales-documents": () => {
+        turn += 1;
+        if (turn === 1) return lost();
+        const r = json(doc(1), 201);
+        if (turn === 2) r.headers.set("Idempotent-Replayed", "true");
+        return r;
+      },
+    });
+    open();
+    for (const text of [null, "چیز تازه‌ای ثبت نشد", "حواله ثبت شد"]) {
+      await userEvent.click(await screen.findByTestId("document-new"));
+      const d = await screen.findByTestId("document-dialog");
+      await userEvent.type(within(d).getByTestId("document-year"), "1300");
+      await userEvent.type(within(d).getByTestId("document-no"), "SYN-1");
+      await userEvent.click(await within(d).findByTestId("commitment-add"));
+      await userEvent.type(within(d).getByTestId("line-no"), "1");
+      await userEvent.type(within(d).getByTestId("line-qty"), "10");
+      await userEvent.click(within(d).getByTestId("document-submit"));
+      if (text === null) {
+        await within(d).findByTestId("action-error");
+        await userEvent.keyboard("{Escape}");
+        continue;
+      }
+      expect(await screen.findByTestId("document-result")).toHaveTextContent(text);
+      expect(screen.queryAllByTestId("replayed")).toHaveLength(turn === 2 ? 1 : 0);
+      await userEvent.click(screen.getByTestId("document-close"));
+    }
+    const keys = writes(calls).map((c) => c.key);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
   it("shows the warnings of the answer with the similar documents, and an identical repeat as «nothing was added»", async () => {
     let known = false;
     serve(ALL, {
@@ -269,6 +324,9 @@ describe("sales issue and match", () => {
       await userEvent.type(within(d).getByTestId("document-no"), "SYN-1");
       await userEvent.click(await within(d).findByTestId("commitment-add"));
       await userEvent.type(within(d).getByTestId("line-qty"), "10");
+      expect(within(d).getByTestId("line-no")).toHaveValue(""); // copied from the paper, never suggested
+      expect(within(d).getByTestId("document-submit")).toBeDisabled();
+      await userEvent.type(within(d).getByTestId("line-no"), "۱");
       await userEvent.click(within(d).getByTestId("document-submit"));
       expect(await screen.findByTestId("document-result")).toHaveTextContent(text);
       const w = screen.getByTestId("document-warnings");
@@ -291,11 +349,13 @@ describe("sales issue and match", () => {
     await userEvent.type(within(d).getByTestId("document-year"), "1300");
     await userEvent.type(within(d).getByTestId("document-no"), "SYN-1");
     await userEvent.click(await within(d).findByTestId("commitment-add"));
+    await userEvent.type(within(d).getByTestId("line-no"), "1");
     await userEvent.type(within(d).getByTestId("line-qty"), "9");
     const reads = () => calls.filter((c) => c.method === "GET" && c.path.startsWith("/dispatch/sales-documents")).length;
     const before = reads();
     await userEvent.click(within(d).getByTestId("document-submit"));
     expect(await within(d).findByTestId("action-error")).toHaveTextContent("حواله اول هم تا رفع اختلاف متوقف است");
+    expect(within(d).getByTestId("action-error")).toHaveTextContent(/^این شماره حواله قبلاً با محتوای دیگری ثبت شده است/);
     await waitFor(() => { expect(reads()).toBeGreaterThan(before); });
     await userEvent.click(within(d).getByTestId("document-submit"));
     expect(await screen.findByTestId("document-stopped")).toHaveTextContent("متوقف");

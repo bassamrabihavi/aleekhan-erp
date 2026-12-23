@@ -80,7 +80,7 @@ def test_what_is_not_known_is_named_and_never_filled() -> None:
     line: dict[str, Any] = dict.fromkeys(
         ("shipment_line_id", "serial_id", "order_line_id", "document_line_id"), some_id
     )
-    line |= {"line_no": 1, "serial_number": "1", "qty": 3}
+    line |= {"line_no": 1, "serial_number": "1", "qty": 3, "document_state": "CONFLICT"}
     known = {"actual_grades": ["SYN"], "picks": [], "received_qty": 1, "refused_qty": 1, "lost_qty": 1}
     order: dict[str, Any] = dict.fromkeys(("serial_id", "order_id", "order_line_id", "customer_id"), some_id)
     order |= {"serial_number": "1", "required_grade": None, "requested_due_date": None}

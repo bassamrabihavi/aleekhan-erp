@@ -11,8 +11,9 @@ import { REASON4 } from "../lib/labels04";
 import { DECISION_FA, REASON6 } from "../lib/labels06";
 import { REASON9 } from "../lib/labels09";
 
-/** `reasons`: texts of the calling page that replace the shared text of the same reason code. */
-export function ActionError({ error, reasons = {} }: { error: unknown; reasons?: Readonly<Record<string, string>> }) {
+/** `reasons`: texts of the calling page that replace the shared text of the same reason code; `title` replaces the general
+ * message of the server where the page knows the case better. */
+export function ActionError({ error, reasons = {}, title }: { error: unknown; reasons?: Readonly<Record<string, string>>; title?: string | undefined }) {
   if (!error) return null;
   const e = error instanceof ApiError ? error : new ApiError({ kind: "network", status: null });
   if (e.code === "RULE_NOT_APPROVED") {
@@ -29,7 +30,7 @@ export function ActionError({ error, reasons = {} }: { error: unknown; reasons?:
   if (e.code === "VERSION_CONFLICT") return <VersionConflict e={e} />;
   return (
     <div className="notice notice--error" role="alert" data-testid="action-error">
-      <strong>{e.messageFa}</strong>
+      <strong>{title ?? e.messageFa}</strong>
       <FieldList e={e} reasons={reasons} />
       <RequestRef e={e} />
     </div>

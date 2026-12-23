@@ -12,6 +12,7 @@ export const SHIPMENT_STATE: Readonly<Record<ShipmentState, ToneLabel>> = {
   RECONCILED: { label: "تسویه شد", tone: "success" },
   CANCELLED: { label: "لغو شد", tone: "danger" },
 };
+export const DOCUMENT_STOPPED: ToneLabel = { label: "حواله متوقف است", tone: "danger" };
 /** States that a shipment can reach today; the others belong to part B. */
 export const REACHABLE_STATES: readonly ShipmentState[] = ["DRAFT", "DOCUMENT_MATCHED", "CANCELLED"];
 
@@ -89,6 +90,9 @@ export const DOCUMENT_WARNING: Readonly<Record<string, string>> = {
   SIMILAR_NUMBER: "حواله دیگری از همین مشتری شماره‌ای بسیار شبیه دارد (صفر اول یا سال متفاوت). مطمئن شوید این همان حواله نیست.",
   NUMBER_OF_CANCELLED_DOCUMENT: "حواله‌ای با همین شماره قبلاً لغو شده است.",
 };
+
+export const REPLAYED9 = "این درخواست قبلاً در سرور ثبت شده بود و این بار چیز تازه‌ای ثبت نشد. وضعیت فعلی را در فهرست ببینید؛ اگر باید دوباره ثبت شود، یک بار دیگر انجام دهید.";
+export const CONFLICT_TITLE9 = "این شماره حواله قبلاً با محتوای دیگری ثبت شده است.";
 
 export const LATER9 = {
   summary: "شمارش ارسال‌ها به خلاصه ارسال (getDispatchSummary) نیاز دارد که هنوز ساخته نشده است.",

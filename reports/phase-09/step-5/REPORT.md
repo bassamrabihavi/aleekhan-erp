@@ -48,8 +48,23 @@ Not run: full suite, PHASE_06 E2E, the full 31-page fidelity gate, real phones, 
 ## 5. Open points
 - The employer has not answered the card behind DEC-148. Known cost of (a): a typing error stops a right document until it is cancelled and entered again.
 - The planned role of the matcher (warehouse officer) cannot read customer names, so that person sees a short id. For the permission matrix.
-- The heading of the conflict refusal speaks of a state change (shared text of the code); the reason below it is right.
 - The mockup of page 27 is a DRAFT, not signed off by the employer.
 
 ## 6. Rollback
 Revert the two commits. Documents already in CONFLICT stay blocked until they are cancelled.
+
+## 7. After the review (R1 PASS, advisory): REV-0960 – 0966
+All seven points are answered; details in the notes §25. One contract change: `ShipmentLine.document_state`. REV-0965 (b) is only eased: at 390 the
+shipment list keeps the height of the mockup and scrolls inside; the heading gives the number of rows. DEC-148 is in the decision log of the PHASE_06 branch.
+These fixes are checked by the orchestrator, not by a second independent review.
+
+| # | Command | Outcome | Log |
+|---|---|---|---|
+| 11 | frontend lint, typecheck, build | PASS | `11_fix_static_frontend.log` |
+| 12 | vitest, whole frontend | PASS, 216 passed | `12_fix_vitest.log` |
+| 13 | backend ruff, format, mypy; secret scan | PASS | `13_fix_static_backend.log` |
+| 14 | Playwright `phase09.spec.ts`; backend-down pass | PASS, 11 + 1 passed | `14_fix_e2e_phase09.log` |
+| 15 | pytest engine pure, services | PASS, 152 passed | `15_fix_pytest_engine.log` |
+| 16 | pytest API contract, flows, planned contract | PASS, 60 passed | `16_fix_pytest_api.log` |
+| 17 | pytest engine races | PASS, 30 passed | `17_fix_pytest_races.log` |
+| 18 | fidelity page 27, enforced at 95% | PASS: 96.4 / 95.8 / 96.1 / 95.3% | `18_fix_fidelity_27.log` |
