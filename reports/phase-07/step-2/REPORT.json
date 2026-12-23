@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_07",
   "step": "07.2",
-  "commit_sha": "PENDING",
+  "commit_sha": "3b38bf9",
   "status": "PARTIAL",
   "scope": [
     "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
@@ -9,11 +9,12 @@
     "No service, API or UI"
   ],
   "changes": [
-    "NEW backend/platform_core/production/models.py (42 tables)",
+    "NEW backend/platform_core/production/models.py (43 tables)",
     "NEW devtools/phase07_factories.py, tests test_phase07_{schema,guards,guards_flows,db_equivalence,db_races,matrix,migrations}.py, phase07_mirror.py",
     "NEW docs/db/PHASE_07_ERD.md",
     "CHANGED (additive) platform_core/models.py, ruff.toml, engine/events.py, event_catalogue.golden.json, devtools/engine_fixtures.py, 13 earlier test files, scripts/db_roundtrip.sh, ops/db/grants.sql, ops/db/roles_check.sh",
-    "Engine unchanged; the database work found no engine error"
+    "Engine unchanged; the database work found no engine error",
+    "INTEGRATION (not committed yet): engine 0abc11f merged in 2bfe7d2; production_work_order_kit and the kit rule of the route in 0700/0701; guard and equivalence tests"
   ],
   "migrations": [
     "0700_phase07_schema (temporary number)",
@@ -88,7 +89,7 @@
       "log_path": "reports/phase-07/step-2/logs/12_pytest_backend_no_db.log"
     },
     {
-      "command": "ops/db/roles_check.sh (339 passed, 0 failed)",
+      "command": "ops/db/roles_check.sh (341 passed, 0 failed (rerun, section 12))",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-2/logs/30_roles_check.log"
     },
@@ -105,6 +106,36 @@
     {
       "command": "full CI (DEC-083), UI, golden tests with factory figures",
       "outcome": "SKIPPED"
+    },
+    {
+      "command": "integration: equivalence (64 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/50_integration_equivalence.log"
+    },
+    {
+      "command": "integration: equivalence, further seeds (184 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/51_integration_equivalence_more.log"
+    },
+    {
+      "command": "integration: guards (41 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/50_integration_guards.log"
+    },
+    {
+      "command": "integration: races, schema, matrix, table list, events (45 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/50_integration_races_schema_matrix.log"
+    },
+    {
+      "command": "integration: PHASE_07 migrations (2 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/50_integration_migrations.log"
+    },
+    {
+      "command": "integration: ruff, format, mypy, makemigrations, check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/50_integration_static.log"
     }
   ],
   "security_evidence": [
@@ -118,13 +149,15 @@
     "DEC-112 (N7-1) APPROVED (a)",
     "DEC-116 (N7-5) APPROVED (a)",
     "DEC-115 (N7-4) PROVISIONAL (a): production.replacement.request is granted",
-    "Open: DEC-018, DEC-113, DEC-114, DEC-117, DEC-119 to DEC-124"
+    "Open: DEC-018, DEC-113, DEC-117, DEC-119 to DEC-124",
+    "DEC-114 PROVISIONAL (a) since 2026-12-23 02:38 UTC (DEC-068)"
   ],
   "risks": [
     "Order quantity against the serial, multiplier against the BOM and derived statuses are not checked by the database",
     "Services must keep the write order of the ERD, section 4",
-    "Migration tests of early phases are slower with 42 more tables",
-    "Postings of one work order run one after another; not measured under load"
+    "Migration tests of early phases are slower with 43 more tables",
+    "Postings of one work order run one after another; not measured under load",
+    "The database does not check that every derived kit was confirmed; the service must"
   ],
   "evidence_paths": [
     "reports/phase-07/step-2/REPORT.md",

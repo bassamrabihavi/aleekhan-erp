@@ -1,7 +1,7 @@
 # PHASE_07 / 07.1 — Decision inputs (DRAFT): DEC-018 and proposals DEC-112 … DEC-124 (N7-1 … N7-13)
 
 Written 2026-12-22 on `cloud-vm` (no private files). **PHASE_07 is not formally started**; only DEC-112 and DEC-116
-are decided: APPROVED (a) by the employer (sections 1 and 5). DEC-115 (a) is PROVISIONAL (section 4).
+are decided: APPROVED (a) by the employer (sections 1 and 5). DEC-114 (a) and DEC-115 (a) are PROVISIONAL (sections 3 and 4).
 Recommendations are «فقط پیشنهاد». Ids are reserved: N7-k = DEC-(111+k). The orchestrator asks the
 employer one question at a time (`PHASE_07_DECISION_PACKET_DRAFT.md`). Conflict numbers: `PHASE_07_DISCOVERY.md`
 section 3. "Safe as PROVISIONAL" = may be applied after 2 h without an answer (DEC-068) because it is reversible and
@@ -24,6 +24,7 @@ PROPOSED and are not asked here.
 - **Blocks:** nothing any more; the rights are seeded in 07.4.
 
 ## 2. DEC-113 (P0) — SWU scale and credit for rework and setup (open remainder of DEC-012)
+- **Status.** OPEN, asked 2026-12-23 02:39 UTC.
 - **Question.** What is one SWU, does rework or setup earn any, and how is work of two people shared?
 - **Facts.** DEC-012 is APPROVED as (b): the value is not fixed, 60 person-minutes stays a proposal, and scale plus
   rework / setup policy were moved before phase 7 (`DEC-084_PHASE05_PACKET.md` l.109–118). The packet settles no rework
@@ -42,6 +43,7 @@ PROPOSED and are not asked here.
 - **Blocks:** `reviseShiftTarget`, `getOperatorPerformance`; the percent on page 48.
 
 ## 3. DEC-114 (P0) — one order on two lines at the same time
+- **Status.** PROVISIONAL (a) since 2026-12-23 02:38 UTC (DEC-068: asked 00:33, no answer in 2 h). Not APPROVED.
 - **Question.** Who allows it?
 - **Facts.** WIP-02 demands permission and trace. DOMAIN gives approval of a line split to Planning. DEC-092
   (PROVISIONAL (a)) moved the subject to phase 7.
@@ -198,7 +200,7 @@ PROPOSED and are not asked here.
 | DEC-112 | P0 | APPROVED (a) | — | matrix |
 | DEC-116 (skill record, committed plan) | P0 | APPROVED (a) | — | WIP-01, TC10 |
 | DEC-115 | P0 | PROVISIONAL (a); APPROVED before the Gate | (a) | WIP-01 |
-| DEC-114 | P0 | 07.3 | (a) | WIP-02 |
+| DEC-114 | P0 | PROVISIONAL (a); APPROVED before the Gate | (a) | WIP-02 |
 | DEC-113 | P0 | 07.3 | "no SWU, no rework credit" | WIP-03 |
 | DEC-117 | P0 | 07.3 | (a) | undo |
 | DEC-118 | P0 | 07.3 | (a) | handover |

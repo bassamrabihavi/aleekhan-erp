@@ -6,7 +6,8 @@ Decision ids: DEC-112 to DEC-124 are the PHASE_07 proposals N7-1 to N7-13
 the engine.
 
 * :data:`APPROVED`: decided by the employer.
-* :data:`IN_FORCE`: with DEC-115 (a), PROVISIONAL since 2026-12-23 00:33 UTC (DEC-068: no answer in 2 hours).
+* :data:`IN_FORCE`: with DEC-115 (a) and DEC-114 (a), PROVISIONAL since 2026-12-23 00:33 and 02:38 UTC
+  (DEC-068: no answer in 2 hours).
   A later answer of the employer replaces it.
 * :data:`RECOMMENDED`: with the options that are only *recommended*. **Not** an approval; for tests and
   simulations.
@@ -49,7 +50,9 @@ class Policy:
 
 NOTHING_DECIDED: Final = Policy()
 APPROVED: Final = Policy(MappingProxyType({"DEC-116": "a"}))  # by the employer, 2026-12-22
-IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options, "DEC-115": "a"}))  # DEC-115 PROVISIONAL
+IN_FORCE: Final = Policy(
+    MappingProxyType({**APPROVED.options, "DEC-114": "a", "DEC-115": "a"})
+)  # DEC-114 and DEC-115 PROVISIONAL
 RECOMMENDED: Final = Policy(
-    MappingProxyType({**IN_FORCE.options, "DEC-114": "a", "DEC-117": "a", "DEC-018": "b"})
-)  # DEC-114, DEC-117 and DEC-018 recommended only, NOT approved
+    MappingProxyType({**IN_FORCE.options, "DEC-117": "a", "DEC-018": "b"})
+)  # DEC-117 and DEC-018 recommended only, NOT approved

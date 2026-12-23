@@ -7,7 +7,7 @@ from __future__ import annotations
 import os
 import random
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -18,7 +18,14 @@ from platform_core.production import route as route_mod
 from platform_core.production.book import OrderBook
 from platform_core.production.policy import RECOMMENDED
 from platform_core.production.refusals import R7
-from platform_core.production.route import Decision, UnitKind, Warning7, build_route, check_release
+from platform_core.production.route import (
+    Decision,
+    UnitKind,
+    Warning7,
+    build_route,
+    check_release,
+    check_release_confirmed,
+)
 
 from .phase07_shop import (
     FAMILIES,
@@ -37,6 +44,7 @@ from .phase07_shop import (
 SCALE = int(os.environ.get("PHASE07_PROPERTY_SCALE", "1"))
 RUNS = range(15 * SCALE)
 UNCLEAR, PIECES = f"REFUSED:{R7.OPERATION_UNIT_UNCLEAR}", f"REFUSED:{R7.OPERATION_ON_BUILT_IN_PART}"
+NO_KIT = f"REFUSED:{R7.KIT_NOT_CONFIRMED}"
 # route number -> (as the reviewer wrote it, with a BOM that lists only parts an operation works on)
 OTHER_THAN_RIGHT = {
     **dict.fromkeys(("01", "05", "08", "11", "21", "30", "32", "33"), (UNCLEAR, "RIGHT")),
@@ -48,6 +56,8 @@ OTHER_THAN_RIGHT = {
     "26": (PIECES, PIECES),
     "35": (PIECES, PIECES),
     "23 corrected": (UNCLEAR, "RIGHT"),
+    "41": (NO_KIT, NO_KIT),  # the start cuts the body: nobody can confirm it as a kit
+    "42": (NO_KIT, NO_KIT),
 }
 
 
@@ -71,6 +81,8 @@ def test_every_bom_is_one_that_engineering_accepts() -> None:
 @pytest.mark.parametrize("name", ROUTES)
 def test_the_reviewers_routes(name: str) -> None:
     f = ROUTES[name]
+    if name[:2] in ("41", "42"):
+        assert judge(f.named(cb="body"), RUNS) == "RIGHT"  # what engineering writes
     if name[:2] not in ("41", "42"):  # there the body is in the BOM and nobody names it: that is the case
         assert judge(f.only_used_parts(), RUNS) == expected(name)[1]
     assert judge(f, RUNS) == expected(name)[0]
@@ -95,9 +107,9 @@ def test_the_family_routes_of_tc_01_are_released_and_counted_right(name: str) ->
     assert judge(full, RUNS) == judge(short, RUNS) == "RIGHT"
 
 
-def spoil_at(f: Shopfloor, one: str, two: str) -> Shop:
+def spoil_at(f: Shopfloor, one: str, two: str, kits: Sequence[str] | None = None) -> Shop:
     """10 products up to two parallel operations; a different unit is spoiled at each."""
-    shop = Shop(f, 10, random.Random(1))  # noqa: S311 - synthetic
+    shop = Shop(f, 10, random.Random(1), kits)  # noqa: S311 - synthetic
     for o in shop.order:
         if o in (one, two):
             break
@@ -123,7 +135,8 @@ def spoil_at(f: Shopfloor, one: str, two: str) -> Shop:
 def test_ten_bags_one_spoiled_at_each_of_two_parallel_operations_are_eight(
     name: str, one: str, two: str
 ) -> None:
-    shop = spoil_at(next(x for n, x in ROUTES.items() if n.startswith(name)), one, two)
+    f = by_number(name)
+    shop = spoil_at(f.named(cb="body") if name in ("41", "42") else f, one, two)
     shop.drain()
     assert shop.done == shop.b.finished == shop.b.attainable == 8
 
@@ -136,7 +149,8 @@ def test_two_handles_of_two_bags_are_two_bags() -> None:
         check_release(f.facts, uom="PIECE")
     assert [e.field for e in exc.value.errors] == ["operation:eh", "operation:fix"]
     assert "name the assembly" in str(exc.value.detail)
-    book = OrderBook(10, RECOMMENDED)
+    book = OrderBook(10, RECOMMENDED)  # no kit in this route
+
     b = book.create_batch(10, ROUTES["26 corrected, the assembly is named"].facts)
     for o, n in (("cb", 10), ("ch", 20), ("fix", 10)):
         book.output(b, o, n, key=o)
@@ -160,13 +174,12 @@ def test_rev_0944_a_low_count_names_the_parallel_operations_and_the_parts() -> N
     assert set(seen[Warning7.PART_WITHOUT_OPERATION]) == {"lining", "handle"}
 
 
-def test_the_known_limit_a_cutting_step_that_names_no_part() -> None:
+def test_a_cutting_step_that_names_no_part_is_not_released_as_a_kit() -> None:
     """``mat`` cuts the zip and nobody writes it; the body is fixed to that zip while the zip is worked on.
-    The graph is the one of an ordinary kit, so losses are counted apart: 9 instead of 8. No rule on the graph
-    can find it; the release therefore always lists ``mat`` as a KIT to be confirmed. Named, it is right."""
-    bom = {"body": ("root", 1), "zip": ("root", 1)}
+    The graph is the one of an ordinary kit. Whoever confirms it says something untrue and gets 9 instead of
+    8; whoever does not is told which operation needs its part."""
     f = floor(
-        bom,
+        {"body": ("root", 1), "zip": ("root", 1)},
         Op("mat", None, gives={"zip": 1}),
         Op("on", "body", "mat", "zip"),
         Op("end", "zip", "mat", "zip"),
@@ -174,11 +187,39 @@ def test_the_known_limit_a_cutting_step_that_names_no_part() -> None:
         *tail("asm", "bag"),
     )
     found = check_release(f.facts, uom="PIECE")
-    assert found.units["mat"] == UnitKind.KIT
+    assert found.kits == ("mat",) and f.material_steps == ()
     assert "mat" in dict(found.warnings)[Warning7.OPERATION_WITHOUT_PART]
-    shop = spoil_at(f, "on", "end")
-    assert (shop.b.attainable, shop.possible()) == (9, 8)
-    assert judge(f.named(mat="zip"), RUNS) == "RIGHT"
+    with pytest.raises(AleekhanError) as exc:
+        check_release_confirmed(f.facts, uom="PIECE", confirmed_kits=[])
+    assert [(e.field, e.code) for e in exc.value.errors] == [("operation:mat", R7.KIT_NOT_CONFIRMED)]
+    assert judge(f, RUNS) == NO_KIT and judge(f.named(mat="zip"), RUNS) == "RIGHT"
+    shop = spoil_at(f, "on", "end", kits=["mat"])
+    assert (shop.b.attainable, shop.possible()) == (9, 8)  # the price of a false statement
+
+
+def test_the_confirmed_kits_are_exactly_the_derived_ones() -> None:
+    f = FAMILIES["BAG parallel"][0]
+    kits = ("BAG-010", "BAG-020")
+
+    def differs(*confirmed: str) -> list[str]:
+        with pytest.raises(AleekhanError) as exc:
+            check_release_confirmed(f.facts, uom=f.uom, confirmed_kits=confirmed)
+        assert {e.code for e in exc.value.errors} == {R7.KIT_NOT_CONFIRMED}
+        return [e.field for e in exc.value.errors]
+
+    assert check_release_confirmed(f.facts, uom=f.uom, confirmed_kits=kits[::-1]).kits == kits
+    assert differs() == ["operation:BAG-010", "operation:BAG-020"]
+    assert differs("BAG-010") == ["operation:BAG-020"]
+    assert differs(*kits, "BAG-070", "unknown") == ["operation:BAG-070", "operation:unknown"]
+    # a batch is checked as well: more choices can exist than the release tried
+    book = OrderBook(4, RECOMMENDED, ["BAG-010"])
+    with pytest.raises(AleekhanError) as exc:
+        book.create_batch(4, f.facts)
+    assert exc.value.errors[0].field == "operation:BAG-020"
+    b = book.create_batch(4, f.facts, {"BAG-020": Decision.SKIP})
+    with pytest.raises(AleekhanError) as exc:
+        book.decide_route(b, "BAG-020", Decision.EXECUTE)
+    assert exc.value.errors[0].code == R7.KIT_NOT_CONFIRMED
 
 
 # ------------------------------------------------------------------------------- random physical processes
@@ -195,7 +236,10 @@ def test_random_processes_are_never_counted_too_high(part: int) -> None:
     seen = play_random(range(part * n, part * n + n))
     assert seen["RIGHT"] > n / 2, seen  # it is no promise about an empty set
     assert seen["LOW"] < n / 20, seen
-    assert set(seen) <= {"RIGHT", "LOW", UNCLEAR, f"REFUSED:{R7.SHARED_UNIT_ROUTE_NOT_SUPPORTED}"}, seen
+    assert seen[NO_KIT] > n / 100, seen
+    assert set(seen) <= {"RIGHT", "LOW", UNCLEAR, NO_KIT, f"REFUSED:{R7.SHARED_UNIT_ROUTE_NOT_SUPPORTED}"}, (
+        seen
+    )
 
 
 # ------------------------------------------------------------------------------- mutations
@@ -243,14 +287,14 @@ def by_number(number: str) -> Shopfloor:
 MUTATIONS: list[tuple[Callable[[pytest.MonkeyPatch], None], Shopfloor]] = [
     *((siblings_are_forgotten, by_number(n)) for n in ("02", "36", "38")),  # REV-0941, 0942, 0943
     (unnamed_work_makes_nothing, by_number("26").named(fix=None)),
-    (missing_parts_are_not_noticed, by_number("41")),
+    (missing_parts_are_not_noticed, by_number("41")),  # helps when a person confirmed too much
     (pieces_of_a_unit_are_accepted, by_number("26")),
 ]
 
 
 @pytest.mark.parametrize(("mutation", "f"), MUTATIONS)
 def test_a_switched_off_rule_is_noticed(mutation: Any, f: Shopfloor, monkeypatch: pytest.MonkeyPatch) -> None:
-    assert judge(f, RUNS) in ("RIGHT", PIECES)
+    assert judge(f, RUNS, careless=True) in ("RIGHT", PIECES)
     mutation(monkeypatch)
     with pytest.raises(AssertionError):
-        judge(f, RUNS)
+        judge(f, RUNS, careless=True)

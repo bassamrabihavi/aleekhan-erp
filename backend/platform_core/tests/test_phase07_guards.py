@@ -22,7 +22,14 @@ from platform_core.maintenance.models import Downtime
 from platform_core.production import models as m
 from platform_core.production.book import Line, OrderBook, Outcome, Source, SourceKind
 from platform_core.production.policy import RECOMMENDED
-from platform_core.production.route import Decision, NodeFacts, OpFacts, RouteFacts, build_route
+from platform_core.production.route import (
+    Decision,
+    NodeFacts,
+    OpFacts,
+    RouteFacts,
+    build_route,
+    check_release,
+)
 
 from .phase07_mirror import Mirror, check_now
 
@@ -62,7 +69,7 @@ class Shop:
     """An engine book and its rows, side by side."""
 
     def __init__(self, quantity: int = 6, *batches: int) -> None:
-        self.book = OrderBook(quantity, RECOMMENDED)
+        self.book = OrderBook(quantity, RECOMMENDED, check_release(LINE, uom="PIECE").kits)
         for n in batches or (quantity,):
             self.book.create_batch(n, LINE)
         self.m = Mirror(self.book, LINE)
@@ -572,10 +579,85 @@ def test_the_route_is_that_of_the_opc_and_frozen() -> None:
     refused("only the direct ones", rewrite(lambda: m.BatchRouteEdge.objects.create(**extra)))
     refused("NOT_OPTIONAL", rewrite(change(s.row("close"), state="SKIPPED")))
     refused("SHARED_UNIT", rewrite(change(paint, section_branch=1), change(s.row("stamp"), section_branch=1)))
-    refused("SHARED_UNIT", rewrite(change(paint, units_per_output=2)))
+    refused("KIT_NOT_CONFIRMED", rewrite(change(paint, units_per_output=2)))
+    more = [change(s.row(o), units_per_output=2) for o in ("cut", "stamp")]
+    refused("SHARED_UNIT", rewrite(*more))
     s.make("cut")
     s.save()
     refused("unused", rewrite(change(cut, units_per_output=2)))
+
+
+# one strip of material > two pieces of one part > joined > gate
+KITTED = RouteFacts(
+    (
+        OpFacts("lay"),
+        OpFacts("piece", node="piece"),
+        OpFacts("join", node="root"),
+        OpFacts("gate", "QC", node="root", gate=True),
+    ),
+    (("lay", "piece"), ("piece", "join"), ("join", "gate")),
+    (ROOT, NodeFacts("piece", "root", Decimal(2))),
+)
+
+
+def test_kits_are_confirmed_with_the_release_by_who_releases() -> None:
+    order, pkg, _ = f7.draft_order(4)
+    ops = f7.opc_of(pkg, KITTED)
+    other = f4.operation(f7.draft_order(4)[1].released_opc_revision, "syn-other")
+    boss, clerk = user(), user()
+
+    def confirm(op: Any, by: Any = boss) -> m.WorkOrderKit:
+        return m.WorkOrderKit.objects.create(work_order=order, opc_operation=op, confirmed_by=by)
+
+    def released(op: Any, by: Any = boss) -> Callable[[], Any]:
+        def act() -> None:
+            confirm(op, by)
+            f7.release(order, pkg, boss)
+
+        return act
+
+    refused("kit_content", lambda: confirm(ops["lay"]))  # a confirmation without a release
+    refused("kit_content", released(ops["lay"], clerk))  # another person than the releasing one
+    refused("kit_content", released(ops["gate"]))
+    refused("kit_content", released(other))
+    named = f4.operation(
+        pkg.released_opc_revision,
+        "syn-named",
+        bom_node=f4.root(
+            f4.bom_revision(
+                pkg.released_opc_revision.style_revision, boss, revision_no=2, change_reason="synthetic"
+            )
+        ),
+    )
+    refused("kit_content", released(named))
+    with transaction.atomic():
+        released(ops["lay"])()
+        check_now()
+    row = m.WorkOrderKit.objects.get(work_order=order)
+    assert (row.opc_operation_id, row.confirmed_by_id) == (ops["lay"].pk, boss.pk)
+    refused("kit_open_only", lambda: confirm(ops["piece"]))  # pinned: nothing is added later
+    refused("append", change(row, confirmed_by=clerk))
+    refused("append", erase(row))
+
+
+def test_only_a_confirmed_kit_is_divided_into_pieces() -> None:
+    route = build_route(KITTED)
+    assert route.kits == ("lay",) and route.m["piece"] == 2
+    for confirmed in (False, True):
+        order, pkg, _ = f7.draft_order(4)
+        ops = f7.opc_of(pkg, KITTED)
+        with transaction.atomic():
+            f7.release(order, pkg, kits=[ops["lay"]] if confirmed else [])
+            check_now()
+
+        def write(order: Any = order, ops: Any = ops) -> None:
+            f7.batch(order, 4, route, ops)
+
+        if confirmed:
+            write()
+            check_now()
+        else:
+            refused("KIT_NOT_CONFIRMED", write)
 
 
 def test_a_route_decision_before_the_first_unit() -> None:

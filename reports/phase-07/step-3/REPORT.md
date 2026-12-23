@@ -157,11 +157,7 @@ fixed (26), one check per part instead of one for the set (35). For 16 and 17: t
 **Fixtures.** Every BOM in the engine tests has cut parts as leaves; a test checks this for the hand-written routes, the families
 and 500 random ones. `PartsView`, `made_from` and the arbitrary graphs are removed: they shared the definition of the engine.
 
-**Known limit, too high.** An operation that really cuts a part but names none looks like a kit. If a later operation of its own
-names that part while another part is fixed to it in parallel, losses are counted apart (9 instead of 8 in the test
-`test_the_known_limit_…`). The random processes leave this case out. The graph cannot show it; refusing it would refuse every kit
-start, which REV-0931 asked to accept. The release always lists each kit for confirmation. Closing it needs a statement by
-engineering: `OpcOperation.output_uom` exists, but no unit "set" is in the catalogue and nothing uses it so. Proposed, not built.
+**Known limit, too high** (an unnamed cutting step taken for a kit): closed in section 14.
 
 **Found on the way.** A box that only joins at packing made a route with a kit start refused ("two starts on one unit"); the
 product now leaves out parts worked on beside it.
@@ -169,3 +165,26 @@ product now leaves out parts worked on beside it.
 **Changed outputs for part B.** Policy keys are DEC ids; `IN_FORCE` = approved + provisional; `decision_id` is filled and
 `ProposalNotApproved` is gone; two new warnings and `Route.assumed` / `Route.unnamed`; units and multipliers of operations
 without a part can differ from ebb2820; more routes are refused. Do not keep multipliers computed with ebb2820.
+
+## 14. Integration with the database part (after merge 2bfe7d2)
+Commits: 3b38bf9 (07.2 part A), 0abc11f (engine Rework 2), 2bfe7d2 (merge). This section is not committed yet.
+
+- **Kits are confirmed.** `releaseWorkOrder` carries `confirmed_kit_operation_ids`, exactly the derived ones; otherwise
+  `KIT_NOT_CONFIRMED` names the difference. `getWorkOrderRouteCheck` answers refusal, warnings, derived units, refused choices and
+  `kits_to_confirm`. Who confirmed is stored in `production_work_order_kit` (report 07.2, section 12). An honest person does not
+  confirm a cutting step, so the case that gave 9 instead of 8 is not released; a false confirmation still gives 9 (tested).
+  Routes 41 and 42 are refused as written and right once the cut names its part. The random processes no longer leave the case out.
+- **DEC-114 is PROVISIONAL (a)** in `IN_FORCE`, contract and documents. DEC-113, DEC-117 and DEC-018 stay open. The contract
+  test reads decisions as `N7-k` or `DEC-nnn`, from the work-ahead register or the decision log.
+- **Contract:** 102 operations, 93 paths, 87 refusal reasons, 16 operations wait for open proposals.
+- **Limit.** The 64 combinations of optional operations stay; a batch that leads to another kit is checked again.
+- **For decision, not done.** Now that kits are confirmed, "every cut part has its own operation" only protects against a careless
+  confirmation. Without it the eight routes refused with `OPERATION_UNIT_UNCLEAR` would probably be accepted; not tested.
+
+| Check | Result | Log |
+|---|---|---|
+| engine (pure, properties, routes) | 215 passed | `pytest-engine-phase07.txt` |
+| planned contract / static contract | 29 / 115 passed | `pytest-contract-planned-phase07.txt`, `pytest-contract-static-all.txt` |
+| backend without database | 975 passed, 6 skipped | `pytest-backend-no-db.txt` |
+| campaign, scale 20, with the new rule | 58 passed | `pytest-properties-campaign.txt` |
+| ruff, format, mypy (524 files), secret scan | pass, 0 findings | `ruff.txt`, `mypy.txt`, `secret_scan.txt` |

@@ -1,13 +1,13 @@
 {
   "phase": "PHASE_07",
   "step": "07.3",
-  "commit_sha": "ebb2820",
+  "commit_sha": "0abc11f",
   "status": "PARTIAL",
   "scope": [
     "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
     "Part A only: pure domain rules, no database, service, API or UI",
     "WIP-01..WIP-04, engine half; REV-0915, REV-0916 (lock order), REV-0918, REV-0920",
-    "Rework 1: REV-0931 .. REV-0937 (ebb2820). Rework 2: REV-0941 .. REV-0945, not committed yet"
+    "Rework 1: ebb2820. Rework 2: 0abc11f, merged in 2bfe7d2 with 3b38bf9. Integration (section 14): not committed yet"
   ],
   "changes": [
     "NEW backend/platform_core/production/ (refusals, policy, route, book, status, start, offline, calibration, locks, machines)",
@@ -15,22 +15,23 @@
     "CHANGED docs/discovery/PHASE_07_DISCOVERY.md (sections 3, 6, 7, 8, 15, 17, 18)",
     "CHANGED docs/api/planned/phase-07.yaml (12 refusal reasons, shared_unit_rule, closed_order_rule, passed_operation_ids, withdrawn_qty, parallel_operation_ids, calibration tie) and its test",
     "REWORK 1: route.py (unit of operations without a part, skips at release), book.py (route choice), offline.py (passed_operation_ids), policy.py and start.py (N7-5 (a) APPROVED), tests, discovery, decision inputs, packet, planned contract",
-    "REWORK 2: route.py (one-unit rule, warnings), policy.py and refusals.py (DEC ids), new tests/phase07_shop.py and test_phase07_engine_routes.py, valid BOMs in all fixtures, discovery, decision inputs, packet, planned contract and its test"
+    "REWORK 2: route.py (one-unit rule, warnings), policy.py and refusals.py (DEC ids), new tests/phase07_shop.py and test_phase07_engine_routes.py, valid BOMs in all fixtures, discovery, decision inputs, packet, planned contract and its test",
+    "INTEGRATION: confirmed kits at release (refusals, route, book), DEC-114 PROVISIONAL (policy), contract releaseWorkOrder / getWorkOrderRouteCheck, discovery, tests"
   ],
   "migrations": [],
   "test_evidence": [
     {
-      "command": "ruff check . && ruff format --check . (806 files)",
+      "command": "ruff check . && ruff format --check . (825 files)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/ruff.txt"
     },
     {
-      "command": "mypy . (backend, 510 files)",
+      "command": "mypy . (backend, 524 files)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/mypy.txt"
     },
     {
-      "command": "pytest test_phase07_engine_pure.py test_phase07_engine_properties.py test_phase07_engine_routes.py (214 passed)",
+      "command": "pytest test_phase07_engine_pure.py test_phase07_engine_properties.py test_phase07_engine_routes.py (215 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/pytest-engine-phase07.txt"
     },
@@ -40,17 +41,17 @@
       "log_path": "reports/phase-07/step-3/logs/pytest-properties-campaign.txt"
     },
     {
-      "command": "pytest test_api_contract_planned_phase07.py (28 passed)",
+      "command": "pytest test_api_contract_planned_phase07.py (29 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/pytest-contract-planned-phase07.txt"
     },
     {
-      "command": "pytest contract files -m 'not django_db' (114 passed, 1111 deselected)",
+      "command": "pytest contract files -m 'not django_db' (115 passed, 1111 deselected)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/pytest-contract-static-all.txt"
     },
     {
-      "command": "pytest backend -m 'not django_db and not perf' (969 passed, 6 skipped, 7160 deselected)",
+      "command": "pytest backend -m 'not django_db and not perf' (975 passed, 6 skipped, 7286 deselected)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/pytest-backend-no-db.txt"
     },
@@ -60,7 +61,7 @@
       "log_path": "reports/phase-07/step-3/logs/secret_scan.txt"
     },
     {
-      "command": "DB tests, migrations, concurrency, UI, golden tests with factory figures (not part of A / no fixture)",
+      "command": "UI, services, golden tests with factory figures (not part of A / no fixture); database tests: report 07.2",
       "outcome": "SKIPPED"
     }
   ],
@@ -75,13 +76,13 @@
     "DEC-112 APPROVED (a), employer, 2026-12-22",
     "DEC-116 APPROVED (a), employer, 2026-12-22; (b) and (c) not built",
     "DEC-115 PROVISIONAL (a) since 2026-12-23 00:33 UTC (DEC-068), reversible",
-    "Open: DEC-113, DEC-114, DEC-117, DEC-018"
+    "DEC-114 PROVISIONAL (a) since 2026-12-23 02:38 UTC (DEC-068), reversible",
+    "Open: DEC-113, DEC-117, DEC-018"
   ],
   "risks": [
     "The release check may refuse real routes with unclear operations without a part or several ends; to be counted on real packages",
     "Inside a section the join can record units that are not ready; a count cannot see it",
-    "Concurrency and DB triggers unproven until part B",
-    "Known limit: a cutting operation that names no part is taken as a kit and can give a count that is too high; listed at release, needs a statement by engineering"
+    "A false confirmation of a kit gives a count that is too high; the confirming person is recorded"
   ],
   "evidence_paths": [
     "reports/phase-07/step-3/REPORT.md",

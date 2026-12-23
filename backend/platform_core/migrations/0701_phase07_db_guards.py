@@ -28,6 +28,7 @@ from django.db import migrations
 _p04 = import_module("platform_core.migrations.0040_phase04_db_guards")
 
 APPEND_ONLY = (
+    "production_work_order_kit",
     "production_posting",
     "production_batch_link",
     "production_quantity_ledger",
@@ -80,6 +81,8 @@ PHASE07_TABLES = (*APPEND_ONLY, *TOUCH, *BUMP, *CLOSE_ONCE, *LISTS, "production_
 
 # child -> (parent, FK column, open parent states, events)
 OPEN_CHILDREN = {
+    # before the release in the same transaction; the deferred check refuses a DRAFT order with such rows
+    "production_work_order_kit": ("production_work_order", "work_order_id", "DRAFT", "INSERT"),
     "production_line_split_request_share": (
         "production_line_split_request",
         "line_split_request_id",
@@ -893,6 +896,14 @@ BEGIN
         PERFORM public.phase07_refuse(rule, 'PART_RATIO_NOT_WHOLE', 'one quantity is a whole multiple of the other');
     END IF;
     IF EXISTS (
+        SELECT 1 FROM public.production_batch_route_edge e
+          JOIN public.phase07_figures(p_batch) p ON p.op = e.predecessor_id
+          JOIN public.phase07_figures(p_batch) s ON s.op = e.successor_id
+         WHERE s.m > p.m AND NOT EXISTS (SELECT 1 FROM public.production_work_order_kit k
+                                          WHERE k.work_order_id = b.work_order_id AND k.opc_operation_id = p.opc)) THEN
+        PERFORM public.phase07_refuse(rule, 'KIT_NOT_CONFIRMED', 'only a confirmed kit is divided into several pieces');
+    END IF;
+    IF EXISTS (
         WITH RECURSIVE
         f AS MATERIALIZED (SELECT * FROM public.phase07_figures(p_batch)),
         dep AS MATERIALIZED (SELECT predecessor_id AS a, successor_id AS z FROM public.engineering_opc_dependency
@@ -984,6 +995,24 @@ CREATE CONSTRAINT TRIGGER trg_production_work_order_z_check AFTER UPDATE ON publ
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
     WHEN (NEW.status IS DISTINCT FROM OLD.status AND NEW.status = 'CLOSED')
     EXECUTE FUNCTION phase07_order_deferred();
+
+-- an operation confirmed as a kit: nothing is cut or joined there, says the person who releases the order
+CREATE FUNCTION phase07_kit_deferred() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.production_work_order o JOIN public.engineering_opc_operation p ON p.id = NEW.opc_operation_id
+         WHERE o.id = NEW.work_order_id AND o.released_by_id = NEW.confirmed_by_id
+           AND p.opc_revision_id = o.opc_revision_id
+           AND p.bom_node_id IS NULL AND NOT p.quality_gate AND p.op_kind <> 'SETUP') THEN
+        PERFORM public.phase07_refuse('ck_production_work_order_kit_content', 'KIT_NOT_CONFIRMED',
+            'confirmed with the release and by who releases, an operation of the pinned OPC that names no part');
+    END IF;
+    RETURN NULL;
+END;
+$fn$;
+CREATE CONSTRAINT TRIGGER trg_production_work_order_kit_z_check AFTER INSERT ON public.production_work_order_kit
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION phase07_kit_deferred();
 
 -- --------------------------------------------------------------------------------------------- posting
 CREATE FUNCTION phase07_posting_guard() RETURNS trigger

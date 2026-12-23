@@ -1,0 +1,4 @@
+$ pytest -q -p no:cacheprovider platform_core/tests/test_phase07_db_races.py platform_core/tests/test_phase07_schema.py platform_core/tests/test_phase07_matrix.py platform_core/tests/test_schema.py platform_core/tests/test_integration_events.py
+.............................................                            [100%]
+45 passed in 82.17s (0:01:22)
+exit=0

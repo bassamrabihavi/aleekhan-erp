@@ -1,0 +1,5 @@
+$ pytest -q -p no:cacheprovider -s platform_core/tests/test_phase07_db_equivalence.py
+............................................................{'ck_production_wip_balance_qty_nonneg': 62, 'refused': 868, 'accepted': 1301, 'ck_production_quantity_ledger_edge': 685, 'ck_production_quantity_ledger_ceiling': 103, 'ck_production_fg_receipt_finished': 12, 'ck_production_work_batch_sent_back': 3, 'ck_production_work_batch_lifecycle': 3}
+....
+64 passed in 103.18s (0:01:43)
+exit=0

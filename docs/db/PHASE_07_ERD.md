@@ -8,9 +8,9 @@ Source: `backend/platform_core/production/models.py` and the four migrations. Sp
 
 | File | Content | Reverse |
 |---|---|---|
-| `0700_phase07_schema` | 42 tables, CHECK, UNIQUE, indexes | drops the tables |
+| `0700_phase07_schema` | 43 tables, CHECK, UNIQUE, indexes | drops the tables |
 | `0701_phase07_db_guards` | trigger functions `phase07_*`, triggers, composite foreign keys, conventional names | drops them; names go back |
-| `0702_phase07_rollback_guard` | seeds nothing | **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 42 tables has a row |
+| `0702_phase07_rollback_guard` | seeds nothing | **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 43 tables has a row |
 | `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 33 of them granted, eleven roles to 7.0 | removes them; roles back to their version |
 
 **The numbers are temporary.** To renumber: rename the four files, change the one dependency name in each, the first
@@ -24,6 +24,7 @@ name after the number.
 erDiagram
     identity_serial ||--o{ production_work_order : "one live order per serial"
     engineering_technical_package ||--o{ production_work_order : "pinned at release, with BOM and OPC"
+    production_work_order ||--o{ production_work_order_kit : "operations confirmed as kits"
     production_work_order ||--o{ production_posting : "every quantity change"
     production_work_order ||--o{ production_work_batch : ""
     production_work_batch ||--o{ production_batch_operation : "frozen copy of the route"
@@ -54,7 +55,7 @@ erDiagram
 
 | Group | Tables | Change after insert |
 |---|---|---|
-| Order | `production_work_order` | pins, quantity, serial fixed after DRAFT; status along its lifecycle |
+| Order | `production_work_order`, `production_work_order_kit` | pins, quantity, serial fixed after DRAFT; status along its lifecycle. Kits: none |
 | Ledger | `production_posting`, `production_quantity_ledger`, `..._withdrawal` | none |
 | Balance | `production_wip_balance` | by the ledger trigger only |
 | Batch | `production_work_batch`, `production_batch_operation`, `production_batch_route_edge`, `production_batch_link` (none) | route rows only while `route_frozen` is false, used operations keep their multiplier |
@@ -104,6 +105,10 @@ Errors: SQLSTATE 23514 for a broken rule, 23001 for a change of history. Text: `
 | scrap on a branch names the place on the others | `..._ledger_withdrawn` |
 | pins, lifecycles (`machines.EDGES`), closed and cancelled orders | `*_frozen`, `*_lifecycle`, `*_order_open` |
 
+**Confirmed kits** (`production_work_order_kit`) are written while the order is DRAFT, in the transaction that releases it, by
+the person who releases it (`..._kit_open_only`, `..._kit_content`): operations of the pinned OPC that name no part and are no
+quality gate. A route step into more pieces than before needs a confirmed kit in front of it (`..._operation_route`).
+
 **Unit and section of an operation are inputs.** `units_per_output`, `section_fork`, `section_branch` and the route steps are stored
 per batch as the engine gives them. The database checks their form and that the steps agree with the pinned OPC, not how
 they follow from the BOM. A corrected derivation needs no schema change.
@@ -111,7 +116,7 @@ they follow from the BOM. A corrected derivation needs no schema change.
 ## 6. Not checked by the database (the service must)
 
 Order quantity against the serial and order line; multiplier against the BOM; a section that the route should have
-but does not state; whether a batch or order status is the one its quantities give (only the lifecycle and closing are checked);
+but does not state; whether every kit the engine derives was confirmed (only steps into several pieces are checked); whether a batch or order status is the one its quantities give (only the lifecycle and closing are checked);
 bundle quantities against the batch; a serial cancelled before release; `recorded_by` of an entry against its posting;
 rights, line scope and separation of duties beyond the CHECKs "not the same person".
 

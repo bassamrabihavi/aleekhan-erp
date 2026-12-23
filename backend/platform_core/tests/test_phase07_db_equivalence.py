@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import copy
 import os
+import random
 from collections import Counter
 from itertools import product
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -20,8 +22,10 @@ from platform_core.engine.errors import AleekhanError
 from platform_core.production import book as book_mod
 from platform_core.production import machines, status
 from platform_core.production.book import MOVES, REVERSIBLE, Bucket, Kind
+from platform_core.production.route import check_release
 
 from .phase07_mirror import Mirror
+from .phase07_shop import bom_is_valid, random_floor
 from .phase07_world import Player, random_route, rng
 
 pytestmark = pytest.mark.django_db
@@ -30,6 +34,7 @@ STEPS = 70
 SCALE = int(os.environ.get("PHASE07_PROPERTY_SCALE", "1"))
 FIRST = int(os.environ.get("PHASE07_FIRST_SEED", "0"))  # to run several parts at the same time
 SEEDS = range(FIRST, FIRST + 40 * SCALE)
+FLOORS = range(FIRST, FIRST + 20 * SCALE)
 TOTAL: Counter[str] = Counter()
 
 
@@ -52,10 +57,44 @@ def without_rules(before: Player, monkeypatch: pytest.MonkeyPatch) -> Player | N
         return before if before.step() else None
 
 
+def valid_route(r: Any) -> Any:
+    """A route as the generator of the world writes it. In its BOM only the product has parts below it, as
+    engineering allows it (never a cut part)."""
+    made = random_route(r, small=True)
+    assert {n.parent for n in made.nodes.values()} == {None, "root"}
+    return made
+
+
+def floor_route(r: random.Random) -> Any:
+    """A route written about a random process (``phase07_shop``) that an honest person can release: parts,
+    assemblies and unnamed operations as an engineer mixes them, with sections of the new unit rule."""
+    while True:
+        floor = random_floor(r)
+        assert bom_is_valid(floor)
+        try:
+            kits = check_release(floor.facts, uom="PIECE").kits
+        except AleekhanError:
+            continue
+        if set(kits) <= set(floor.material_steps) and len(floor.ops) <= 12:
+            return SimpleNamespace(facts=floor.facts, kits=kits)
+
+
 @pytest.mark.parametrize("seed", SEEDS)
 def test_random_runs_give_the_same_figures_and_refusals(seed: int, monkeypatch: pytest.MonkeyPatch) -> None:
     r = rng(seed)
-    p = Player(random_route(r, small=True), r.randint(2, 8), r)
+    run(valid_route(r), r, monkeypatch)
+
+
+@pytest.mark.parametrize("seed", FLOORS)
+def test_random_processes_give_the_same_figures_and_refusals(
+    seed: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = rng(10_000 + seed)
+    run(floor_route(r), r, monkeypatch)
+
+
+def run(made: Any, r: random.Random, monkeypatch: pytest.MonkeyPatch) -> None:
+    p = Player(made, r.randint(2, 8), r)
     m = Mirror(p.book, p.made.facts)
     m.attempt(p.book)
     m.compare(p.book)
@@ -183,7 +222,7 @@ def test_the_lifecycles_are_the_machines_of_the_engine() -> None:
 
 def test_nothing_is_left_in_a_refused_step() -> None:
     r = rng(3)
-    p = Player(random_route(r, small=True), 4, r)
+    p = Player(valid_route(r), 4, r)
     m = Mirror(p.book, p.made.facts)
     m.attempt(p.book)
     with pytest.raises(DatabaseError), transaction.atomic():

@@ -12,7 +12,7 @@ from __future__ import annotations
 import pkgutil
 import secrets
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from importlib import import_module
 from typing import Any
@@ -32,8 +32,9 @@ from platform_core.production.models import (
     ProductionReasonCode,
     WorkBatch,
     WorkOrder,
+    WorkOrderKit,
 )
-from platform_core.production.route import Route, RouteFacts
+from platform_core.production.route import Route, RouteFacts, check_release
 
 from . import phase04_factories as f4
 from . import phase06_factories as f6
@@ -115,13 +116,19 @@ def draft_order(quantity: int = 10, **over: Any) -> tuple[WorkOrder, TechnicalPa
     return WorkOrder.objects.create(**data), pkg, ser
 
 
-def release(order: WorkOrder, pkg: TechnicalPackage, by: User | None = None) -> WorkOrder:
+def release(
+    order: WorkOrder, pkg: TechnicalPackage, by: User | None = None, kits: Iterable[OpcOperation] = ()
+) -> WorkOrder:
+    """``kits``: the operations the releasing person confirms as kits."""
+    by = by or user()
+    for op in kits:
+        WorkOrderKit.objects.create(work_order=order, opc_operation=op, confirmed_by=by)
     WorkOrder.objects.filter(pk=order.pk).update(
         status="RELEASED",
         technical_package=pkg,
         bom_revision_id=pkg.released_bom_revision_id,
         opc_revision_id=pkg.released_opc_revision_id,
-        released_by=by or user(),
+        released_by=by,
         released_at=Now(),
     )
     order.refresh_from_db()
@@ -146,7 +153,8 @@ def opc_of(pkg: TechnicalPackage, facts: RouteFacts) -> dict[Any, OpcOperation]:
 def released_order(facts: RouteFacts, quantity: int = 10) -> tuple[WorkOrder, dict[Any, OpcOperation]]:
     order, pkg, _ = draft_order(quantity)
     ops = opc_of(pkg, facts)
-    return release(order, pkg), ops
+    kits = check_release(facts, uom="PIECE").kits
+    return release(order, pkg, kits=[ops[o] for o in kits]), ops
 
 
 def posting(order: WorkOrder, by: User | None = None, **over: Any) -> ProductionPosting:

@@ -233,6 +233,29 @@ class WorkOrder(AuditColumns):
         return self.order_no
 
 
+class WorkOrderKit(models.Model):
+    """An operation the engine takes for a kit, with the person who states that nothing is cut or joined
+    there (``route.check_release_confirmed``). Part of the pinned route: written in the transaction that
+    releases the order, by the person who releases it, and never changed. Which operations need it is derived
+    from the route and the BOM by the engine, not by the database."""
+
+    id = _pk()
+    work_order = _fk("platform_core.WorkOrder")
+    opc_operation = _fk("platform_core.OpcOperation")
+    confirmed_by = _user_fk(null=False)
+    confirmed_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "production_work_order_kit"
+        constraints = [
+            UniqueConstraint(fields=["work_order", "opc_operation"], name="uq_production_work_order_kit"),
+        ]
+        indexes = _ix("pwok", "opc_operation", "confirmed_by")
+
+    def __str__(self) -> str:
+        return str(self.opc_operation_id)
+
+
 class ProductionPosting(models.Model):
     """Header of one command on a work order, whatever it wrote: its id is the ``transaction_id`` of its rows.
     ``posting_key`` is unique for ever (P07-INV-05): the same key with another ``content_hash`` is another
@@ -722,8 +745,8 @@ def _decision(stem: str, undecided: list[str], decided: list[str]) -> list[Check
 
 
 class LineSplitRequest(AuditColumns):
-    """DEC-114 is open: the service refuses it until it is decided; without an APPROVED one no operation of an
-    order runs on two lines (P07-INV-07)."""
+    """DEC-114 (a), PROVISIONAL: another person approves (planning manager, MFA). Without an APPROVED one no
+    operation of an order runs on two lines (P07-INV-07)."""
 
     id = _pk()
     work_order = _fk("platform_core.WorkOrder")

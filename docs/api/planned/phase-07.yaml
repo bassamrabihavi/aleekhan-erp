@@ -174,6 +174,43 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /production/work-orders/{work_order_id}/route-check:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/WorkOrderId'
+    get:
+      tags:
+      - production-order
+      operationId: getWorkOrderRouteCheck
+      summary: Route check before release, with the kits to confirm
+      description: Requires permission `production.order.read` (deny by default; no role holds it before the PHASE_07 permission
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
+        Reads the released package of a DRAFT order, afterwards the pinned one. Answers 200 also when the route is refused
+        (refusal); nothing is stored.
+      x-aleekhan-permission: production.order.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrderRouteCheck'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /production/work-orders/{work_order_id}/release:
     x-aleekhan-status: planned
     x-aleekhan-step: '07.4'
@@ -187,12 +224,20 @@ paths:
       description: 'Requires permission `production.order.release` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource. DEC-116 (a) APPROVED:
-        no skill record stops a start, no committed plan only warns.'
+        no skill record stops a start, no committed plan only warns.
+        confirmed_kit_operation_ids are exactly the kits_to_confirm of getWorkOrderRouteCheck, otherwise KIT_NOT_CONFIRMED
+        names the difference; the confirming person is the releasing one.'
       x-aleekhan-permission: production.order.release
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkOrderReleaseRequest'
       responses:
         '200':
           description: Success
@@ -892,11 +937,9 @@ paths:
       operationId: requestLineSplit
       summary: Request to run the same operation of a serial on parallel lines (WIP-02)
       description: 'Requires permission `production.line_split.request` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
-        DEC-114: 409 RULE_NOT_APPROVED until the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-114 (a) PROVISIONAL
+        since 2026-12-23 (DEC-068 default): a later answer of the employer replaces it.'
       x-aleekhan-permission: production.line_split.request
-      x-aleekhan-pending-proposal:
-      - DEC-114
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -948,12 +991,10 @@ paths:
       summary: Approve and execute the line split
       description: 'Requires permission `production.line_split.approve` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Approver is never
-        the requester (SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource. PENDING DECISION
-        DEC-114: 409 RULE_NOT_APPROVED until the employer decides it.'
+        the requester (SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource. DEC-114 (a) PROVISIONAL
+        since 2026-12-23 (DEC-068 default): a later answer of the employer replaces it.'
       x-aleekhan-permission: production.line_split.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - DEC-114
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5859,6 +5900,27 @@ components:
       maxLength: 40
       description: Reference to a code of the Quality defect master (PHASE_08). Production stores the code only; it never
         sets a quality result.
+    DerivedOperationUnit:
+      type: object
+      additionalProperties: false
+      description: Unit of an operation that names no part, from its place in the route (shared_unit_rule).
+      required:
+      - operation_id
+      - unit
+      - units_per_output
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+        unit:
+          type: string
+          enum:
+          - KIT
+          - PART
+          - SET
+          - PRODUCT
+        units_per_output:
+          $ref: '#/components/schemas/PieceCount'
     ErrorCode:
       type: string
       description: Stable machine error codes (HTTP mapping in x-aleekhan-conventions.error_codes).
@@ -6037,6 +6099,23 @@ components:
           type: string
           maxLength: 200
           minLength: 1
+    KitConfirmation:
+      type: object
+      additionalProperties: false
+      description: One operation that names no part, and who stated that nothing is cut or joined there.
+      required:
+      - operation_id
+      - confirmed_by
+      - confirmed_at
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+        confirmed_by:
+          type: string
+          format: uuid
+        confirmed_at:
+          $ref: '#/components/schemas/UtcTimestamp'
     LabelLookup:
       type: object
       additionalProperties: false
@@ -7820,6 +7899,38 @@ components:
         note:
           type: string
           maxLength: 500
+    RefusedRouteChoice:
+      type: object
+      additionalProperties: false
+      description: Optional or alternative operations that a batch may not choose together. The order can be released.
+      required:
+      - executed_operation_ids
+      - skipped_operation_ids
+      - reason
+      - operation_ids
+      properties:
+        executed_operation_ids:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+        skipped_operation_ids:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+        reason:
+          type: string
+          maxLength: 40
+          pattern: ^[A-Z][A-Z0-9_-]{1,39}$
+        operation_ids:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
     ReplacementAllowance:
       type: object
       additionalProperties: false
@@ -8066,6 +8177,59 @@ components:
       - DONE
       - CANCELLED
       description: Rework execution of failed units.
+    RouteCheckRefusal:
+      type: object
+      additionalProperties: false
+      description: Why the route cannot be released, as releaseWorkOrder would answer.
+      required:
+      - reason
+      - operation_ids
+      - bom_node_ids
+      properties:
+        reason:
+          type: string
+          maxLength: 40
+          pattern: ^[A-Z][A-Z0-9_-]{1,39}$
+        operation_ids:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+        bom_node_ids:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+    RouteCheckWarning:
+      type: object
+      additionalProperties: false
+      description: Shown before the release; never a refusal. Operations or BOM nodes, as the code needs.
+      required:
+      - code
+      - operation_ids
+      - bom_node_ids
+      properties:
+        code:
+          type: string
+          enum:
+          - LEFT_RIGHT_NOT_SEPARATE
+          - COUNTED_AS_ONE_UNIT
+          - PART_WITHOUT_OPERATION
+          - OPERATION_WITHOUT_PART
+        operation_ids:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+        bom_node_ids:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
     RouteDecisionRequest:
       type: object
       additionalProperties: false
@@ -8821,6 +8985,7 @@ components:
       - warnings
       - released_by
       - released_at
+      - confirmed_kits
       - row_version
       properties:
         work_order_id:
@@ -8870,6 +9035,13 @@ components:
           oneOf:
           - $ref: '#/components/schemas/UtcTimestamp'
           - type: 'null'
+        confirmed_kits:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/KitConfirmation'
+          description: Operations confirmed at release as material only - nothing is cut or joined there. Pinned with the
+            route; empty before the release.
         row_version:
           type: integer
           minimum: 1
@@ -8963,6 +9135,76 @@ components:
             $ref: '#/components/schemas/OperationProgress'
         as_of:
           $ref: '#/components/schemas/UtcTimestamp'
+    WorkOrderReleaseRequest:
+      type: object
+      additionalProperties: false
+      description: The release is also the statement of the releasing person that nothing is cut or joined at the listed operations.
+      required:
+      - confirmed_kit_operation_ids
+      properties:
+        confirmed_kit_operation_ids:
+          type: array
+          maxItems: 500
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+    WorkOrderRouteCheck:
+      type: object
+      additionalProperties: false
+      description: Result of the release checks of the route. all_choices_tried false = more combinations of optional operations than
+        were tried; a batch is checked again. technical_package_id null = the serial has no released package.
+      required:
+      - work_order_id
+      - technical_package_id
+      - opc_revision_id
+      - refusal
+      - warnings
+      - derived_units
+      - refused_choices
+      - all_choices_tried
+      - kits_to_confirm
+      properties:
+        work_order_id:
+          type: string
+          format: uuid
+        technical_package_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        opc_revision_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        refusal:
+          oneOf:
+          - $ref: '#/components/schemas/RouteCheckRefusal'
+          - type: 'null'
+        warnings:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/RouteCheckWarning'
+        derived_units:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/DerivedOperationUnit'
+        refused_choices:
+          type: array
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/RefusedRouteChoice'
+        all_choices_tried:
+          type: boolean
+        kits_to_confirm:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
     WorkOrderStatus:
       type: string
       enum:
@@ -9065,10 +9307,6 @@ x-aleekhan-conventions:
     pending_new_decisions:
       cancelWorkOrder:
       - DEC-123
-      requestLineSplit:
-      - DEC-114
-      approveLineSplit:
-      - DEC-114
       reverseProductionEntry:
       - DEC-117
       acceptIssuedMaterial:
@@ -9123,7 +9361,8 @@ x-aleekhan-conventions:
       or joined something work on one unit. An operation without a part and before any work on parts is a kit - its
       pieces are different units when every part of the BOM has an operation of its own. What is not stated counts as
       one unit, the lower reading, and the release answer warns and names the operations (COUNTED_AS_ONE_UNIT). A kit is
-      taken at its word and always listed for confirmation (OPERATION_WITHOUT_PART). A WAIT
+      a statement of a person that nothing was cut or joined there - releaseWorkOrder carries exactly the derived kits,
+      otherwise KIT_NOT_CONFIRMED; a batch whose choices lead to another kit is refused the same way. A WAIT
       keeps the unit of the operation before it. Skipping optional operations is tried at release too; a skip that leaves no countable route
       is refused for the batch.
     closed_order_rule: A CLOSED work order takes no quantity change on its STANDARD batches - output, scrap, rework, submission,
@@ -9162,6 +9401,7 @@ x-aleekhan-conventions:
     refusal_reasons:
       OUTPUT_EXCEEDS_INPUT: STATE_TRANSITION_NOT_ALLOWED
       BATCH_QTY_EXCEEDS_ORDER: STATE_TRANSITION_NOT_ALLOWED
+      KIT_NOT_CONFIRMED: STATE_TRANSITION_NOT_ALLOWED
       NODE_QUANTITY_NOT_COUNTABLE: STATE_TRANSITION_NOT_ALLOWED
       CUT_QTY_MISMATCH: STATE_TRANSITION_NOT_ALLOWED
       PACKAGE_NOT_RELEASED: STATE_TRANSITION_NOT_ALLOWED

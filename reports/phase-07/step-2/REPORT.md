@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_07
 STEP: 07.2 part A (tables without warehouse links)
-COMMIT SHA: PENDING (WIP state in 37b8783; the orchestrator commits)
+COMMIT SHA: 3b38bf9 (section 12, integration: not committed yet)
 BRANCH/PR: claude/project-thread-w4pp16
 STATUS: PARTIAL - WORK AHEAD, phase NOT formally started, PHASE_06 not accepted; part B not begun
 TIME OF REPORT (UTC): 2026-12-23
@@ -18,7 +18,7 @@ The database half of discovery sections 6 to 8 and 15: tables, constraints and g
 matrix v7.0 (DEC-112). No service, API or screen; no acceptance case is closed by this step.
 
 ## 2. Actual changes
-**New:** `production/models.py` (42 tables), migrations `0700_phase07_schema`, `0701_phase07_db_guards`,
+**New:** `production/models.py` (43 tables), migrations `0700_phase07_schema`, `0701_phase07_db_guards`,
 `0702_phase07_rollback_guard`, `0703_phase07_matrix_v70`, `devtools/phase07_factories.py`, tests `test_phase07_schema`,
 `_guards`, `_guards_flows`, `_db_equivalence` (with `phase07_mirror.py`), `_db_races`, `_matrix`, `_migrations`,
 `docs/db/PHASE_07_ERD.md` (tables, write order, rules, what the database does not check, how to renumber).
@@ -58,7 +58,7 @@ time grows with the number of tables, not with its square.
 | PHASE_05 / 06 migrations, schema, matrix, privacy, races | 85 passed | `10_pytest_phase05_06.log` |
 | PHASE_06 schema, races, engine; PHASE_01 concurrency | 31 + 140 + 35 passed | `13_pytest_*.log` |
 | Backend tests without a database | 909 passed, 6 skipped (private or scanner fixtures) | `12_pytest_backend_no_db.log` |
-| Roles and grants of the runtime user | 339 passed, 0 failed | `30_roles_check.log` |
+| Roles and grants of the runtime user | 341 passed, 0 failed (rerun, section 12) | `30_roles_check.log` |
 | Whole chain up, to zero, up; partial rollbacks | ROUNDTRIP OK, schema difference empty | `31_db_roundtrip.log` |
 
 - **Equivalence.** 8 552 accepted steps were written and every figure compared. 6 042 steps the engine refused were made by an
@@ -109,3 +109,29 @@ check, final migration numbers, ERD text into `ERD.md`.
 
 ## 11. Review request
 PASS of part A as work ahead. Check first: the deferred rules in 0701, the mirror that writes engine actions, and section 5.
+
+## 12. Integration with engine Rework 2 (0abc11f, merge 2bfe7d2)
+- **Unchanged tables passed:** units, sections and route steps stay inputs. No difference between engine and database was found.
+- **New table `production_work_order_kit`** (43 tables; 0700 and 0701 edited in place): the operations the releasing person confirmed
+  as kits. Written in the transaction of the release by the same person, of the pinned OPC, without a part and no gate; append-only.
+- **Found by the roles check:** the runtime role could still change and delete rows of the new table by privilege (the trigger refused
+  it). `ops/db/grants.sql` and `roles_check.sh` now name it.
+- **New route rule:** a step into more pieces than before is refused unless a confirmed kit stands in front of it. The database
+  does not know every derived kit; the service must call `check_release_confirmed` (ERD section 6).
+- **Matrix 0703:** only text. The `production.line_split.*` rights were already granted; DEC-114 is PROVISIONAL (a) now.
+- **Equivalence test:** checks that its BOMs are valid and also runs 20 routes written about random processes, with the new unit
+  rule and unnamed operations.
+- The run "94 rules switched off" (section 4) was not repeated; the two new rules have refusal tests of their own.
+
+| Check | Result | Log |
+|---|---|---|
+| equivalence, 40 routes and 20 processes: 1 301 steps equal, 868 refused by both | 64 passed | `50_integration_equivalence.log` |
+| equivalence, further seeds | 184 passed | `51_integration_equivalence_more.log` |
+| guards | 41 passed | `50_integration_guards.log` |
+| races, schema, matrix, table list, events | 45 passed | `50_integration_races_schema_matrix.log` |
+| PHASE_07 migrations | 2 passed | `50_integration_migrations.log` |
+| roles check | 341 passed, 0 failed | `30_roles_check.log` |
+| roundtrip of all migrations | ROUNDTRIP OK, schema difference empty | `31_db_roundtrip.log` |
+| ruff, format, mypy, makemigrations, check | pass | `50_integration_static.log` |
+
+Other tests of older phases were not repeated: their tables and code did not change.

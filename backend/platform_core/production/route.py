@@ -16,11 +16,12 @@ operation stays in its unit, whatever part the operation names. So:
   been made in the "kit" already, with the others fixed to it;
 * no common operation: different units.
 
-A kit is taken at its word. An operation that names no part although it *cut* one looks the same in the graph;
-if a part it cut is named by a later operation of its own, the losses are then counted apart and too high. The
-release therefore always lists the kits for confirmation (``OPERATION_WITHOUT_PART``, unit ``KIT``).
+**A kit is confirmed by a person.** An operation that names no part although it *cut* one looks the same in
+the graph, and its losses would be counted apart and too high. So the releasing person states for every
+derived kit that nothing was cut or joined there. Without exactly these operation ids the release is refused
+(:func:`check_release_confirmed`, ``KIT_NOT_CONFIRMED``); so is a batch whose choices lead to another kit.
 
-What is not certain in any other way counts as one unit. That is the lower reading, so no unit is counted
+What is not certain counts as one unit. That is the lower reading, so no unit is counted
 that does not exist; the release warns and names the operations (``COUNTED_AS_ONE_UNIT``).
 
 One unit in parallel must be a **section**: one fork, two or more plain chains with the same multiplier, one
@@ -136,6 +137,11 @@ class Route:
     units: Mapping[OpId, UnitKind] = field(default_factory=dict)  # operations that name no part
     assumed: tuple[OpId, ...] = ()  # operations of sections that count as one unit without a statement
     unnamed: tuple[NodeId, ...] = ()  # BOM parts whose naming would settle it
+
+    @property
+    def kits(self) -> tuple[OpId, ...]:
+        """Operations taken for a kit; only a person can say that nothing was cut or joined there."""
+        return tuple(o for o in self.order if self.units.get(o) == UnitKind.KIT)
 
     def edges(self) -> Iterable[Edge]:
         return ((p, s) for s in self.order for p in self.pred[s])
@@ -594,6 +600,7 @@ class ReleaseCheck:
     units: Mapping[OpId, UnitKind] = field(default_factory=dict)  # derived units, to be confirmed
     refused_choices: tuple[RefusedChoice, ...] = ()  # a batch may not choose these
     all_choices_tried: bool = True  # False: more combinations than ``MAX_CHOICES``
+    kits: tuple[OpId, ...] = ()  # to be confirmed at release, over all choices tried
 
 
 def _choices(facts: RouteFacts) -> list[dict[OpId, Decision]]:
@@ -678,7 +685,31 @@ def check_release(facts: RouteFacts, *, uom: str) -> ReleaseCheck:
         warnings.append((Warning7.COUNTED_AS_ONE_UNIT, tuple(assumed)))
     if unnamed := dict.fromkeys(n for r in routes for n in r.unnamed):
         warnings.append((Warning7.PART_WITHOUT_OPERATION, tuple(unnamed)))
-    return ReleaseCheck(multipliers, routes[0].sections, tuple(warnings), units, tuple(failed), complete)
+    kits = tuple(dict.fromkeys(o for r in routes for o in r.kits))
+    return ReleaseCheck(
+        multipliers, routes[0].sections, tuple(warnings), units, tuple(failed), complete, kits
+    )
+
+
+_KIT: Final = (
+    "confirm exactly the operations that only handle material: nothing is cut or joined there. If something "
+    "is, name the part or the assembly on the operation instead"
+)
+
+
+def check_release_confirmed(facts: RouteFacts, *, uom: str, confirmed_kits: Collection[OpId]) -> ReleaseCheck:
+    """:func:`check_release` for the release command itself: ``confirmed_kits`` are exactly the derived ones.
+    Every operation that is missing or too many is named."""
+    found = check_release(facts, uom=uom)
+    confirmed = tuple(dict.fromkeys(confirmed_kits))
+    missing = [o for o in found.kits if o not in confirmed]
+    _stop(R7.KIT_NOT_CONFIRMED, [*missing, *(o for o in confirmed if o not in found.kits)], _KIT)
+    return found
+
+
+def require_confirmed_kits(route: Route, confirmed_kits: Collection[OpId]) -> None:
+    """For the route a batch chose: more choices can exist than the release tried."""
+    _stop(R7.KIT_NOT_CONFIRMED, [o for o in route.kits if o not in confirmed_kits], _KIT)
 
 
 def single_gate_route(gate: OpId) -> Route:

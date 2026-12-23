@@ -110,7 +110,7 @@ class Floor:
     """A book with one batch and short commands."""
 
     def __init__(self, facts: RouteFacts, planned: int = 10, policy: Policy = RECOMMENDED) -> None:
-        self.book, self.n = OrderBook(planned, policy), 0
+        self.book, self.n = OrderBook(planned, policy, check_release(facts, uom="PIECE").kits), 0
         self.b = self.book.create_batch(planned, facts)
 
     def key(self) -> str:
@@ -178,7 +178,7 @@ def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None
     )
     assert "DEC-113" not in RECOMMENDED.options  # no credit figure exists
     assert dict(APPROVED.options) == {"DEC-116": "a"}
-    assert dict(IN_FORCE.options) == {"DEC-116": "a", "DEC-115": "a"}  # DEC-115 is only PROVISIONAL
+    assert dict(IN_FORCE.options) == {"DEC-116": "a", "DEC-114": "a", "DEC-115": "a"}  # 114, 115 PROVISIONAL
     for item, reason in GATE_REASON.items():  # every gate tells which decision is missing
         assert refused(partial(NOTHING_DECIDED.require, item), reason).decision_id == item
 

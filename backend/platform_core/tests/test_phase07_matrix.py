@@ -32,8 +32,8 @@ SHORT = {
     "MV": ("management_viewer",),
     "IT": ("it_ops",),
 }
-# N7-1 and N7-5 are APPROVED, N7-4 is PROVISIONAL (control/decisions, 2026-12-23)
-DECIDED = {"DEC-112", "DEC-116", "DEC-115"}
+# DEC-112 and DEC-116 are APPROVED, DEC-114 and DEC-115 PROVISIONAL (control/decisions, 2026-12-23)
+DECIDED = {"DEC-112", "DEC-114", "DEC-115", "DEC-116"}
 
 
 def _section_9() -> dict[str, tuple[str, str, set[str]]]:

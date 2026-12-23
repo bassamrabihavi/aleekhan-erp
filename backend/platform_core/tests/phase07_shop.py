@@ -13,14 +13,21 @@ from __future__ import annotations
 
 import copy
 import random
-from collections.abc import Mapping, Sequence
+from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
 from platform_core.engine.errors import AleekhanError
 from platform_core.production.book import Batch, Bucket, Line, OrderBook, Outcome, Source
 from platform_core.production.policy import RECOMMENDED
-from platform_core.production.route import NodeFacts, OpFacts, RouteFacts, Warning7, check_release
+from platform_core.production.route import (
+    NodeFacts,
+    OpFacts,
+    RouteFacts,
+    Warning7,
+    check_release,
+    check_release_confirmed,
+)
 
 type Bom = Mapping[str, tuple[str, int]]  # node -> (parent, quantity per product); assemblies have children
 
@@ -38,6 +45,12 @@ class Op:
     uses: Mapping[str, int] = field(default_factory=dict)
     gives: Mapping[str, int] = field(default_factory=dict)
     flags: str = ""
+
+
+def is_material(spec: str) -> bool:
+    """Raw material, or nothing in hand yet. Raw objects are called ``k``, ``kit``, ``raw-..``, ``m?``."""
+    kind = spec.partition(":")[0]
+    return kind in ("", "k", "kit") or kind.startswith("raw-") or (len(kind) == 2 and kind[0] == "m")
 
 
 @dataclass(frozen=True)
@@ -58,6 +71,15 @@ class Shopfloor:
             *(NodeFacts(n, p, Decimal(q)) for n, (p, q) in self.bom.items()),
         )
         return RouteFacts(ops, tuple((p, o.id) for o in self.ops for p in o.preds.split()), nodes)
+
+    @property
+    def material_steps(self) -> tuple[str, ...]:
+        """Where nothing is cut or joined: what an honest person confirms as a kit. Seen from the objects."""
+        return tuple(
+            o.id
+            for o in self.ops
+            if not o.uses and is_material(o.hand) and all(is_material(kind) for kind in o.gives)
+        )
 
     def named(self, **parts: str | None) -> Shopfloor:
         """The same process, but engineering writes other parts."""
@@ -117,17 +139,16 @@ def parse(spec: str) -> tuple[str, set[str]]:
     return kind, {x for x in marks.split(",") if x}
 
 
-class Refused(Exception):
-    """The engine refused something the shop floor can do: it counts too low."""
-
-
 class Shop:
     """One batch, piece by piece."""
 
-    def __init__(self, floor: Shopfloor, plan: int, r: random.Random) -> None:
+    def __init__(
+        self, floor: Shopfloor, plan: int, r: random.Random, kits: Sequence[Hashable] | None = None
+    ) -> None:
+        kits = floor.material_steps if kits is None else kits
         self.ops = {o.id: o for o in floor.ops}
         self.r, self.plan = r, plan
-        self.book = OrderBook(plan, RECOMMENDED)
+        self.book = OrderBook(plan, RECOMMENDED, kits)
         self.id = self.book.create_batch(plan, floor.facts)
         self.things: list[Thing] = []
         self.keys = self.done = 0
@@ -256,17 +277,20 @@ class Shop:
         return not self.low
 
 
-def judge(floor: Shopfloor, seeds: Sequence[int]) -> str:
-    """REFUSED:<reason>, RIGHT, or LOW (allowed only when the release named the operations)."""
+def judge(floor: Shopfloor, seeds: Sequence[int], *, careless: bool = False) -> str:
+    """REFUSED:<reason>, RIGHT, or LOW (allowed only when the release named the operations). The kits are
+    confirmed by an honest person, who confirms only what is true, or by a careless one, who confirms all."""
     try:
         found = check_release(floor.facts, uom=floor.uom)
+        kits = found.kits if careless else [o for o in found.kits if o in floor.material_steps]
+        check_release_confirmed(floor.facts, uom=floor.uom, confirmed_kits=kits)
     except AleekhanError as exc:
         return f"REFUSED:{exc.errors[0].code}"
     warned = Warning7.COUNTED_AS_ONE_UNIT in dict(found.warnings)
     right = True
     for seed in seeds:
         r = random.Random(seed)  # noqa: S311 - reproducible synthetic runs, not crypto
-        right &= Shop(floor, r.randint(2, 6), r).play()
+        right &= Shop(floor, r.randint(2, 6), r, kits).play()
     assert right or warned, "too low without a warning"
     return "RIGHT" if right else "LOW"
 
@@ -361,9 +385,9 @@ ROUTES: dict[str, Shopfloor] = {
         uom="PAIR",
     ),
     "10 left and right shoe": floor(
-        {"L": ("root", 1), "R": ("root", 1)}, Op("ctl", None, gives={"l0": 1, "r0": 1}),
-        cut("l", "L", "ctl", "l0"),
-        cut("r", "R", "ctl", "r0"), Op("pair", None, "l r", "L", {"R": 1}, {"pair": 1}),
+        {"L": ("root", 1), "R": ("root", 1)}, Op("ctl", None, gives={"ml": 1, "mr": 1}),
+        cut("l", "L", "ctl", "ml"),
+        cut("r", "R", "ctl", "mr"), Op("pair", None, "l r", "L", {"R": 1}, {"pair": 1}),
         *tail("pair", "pair"),
         uom="PAIR",
     ),
@@ -745,16 +769,17 @@ def random_floor(r: random.Random) -> Shopfloor:
     for n in [x for x in todo if x not in late]:
         o = new(n, (), gives={f"c-{n}": 1})
         lines.append(_Line(f"c-{n}", qty[n], frozenset({n}), (o,), known=n))
-    # An operation that makes a part and does not say so: nobody names that part later either. (If somebody
-    # does, the engine takes the first operation for a preparation; see the test of that limit.)
-    hidden = {names[0]} if start >= 0.5 and names[0] not in todo else set()
+    # An operation that makes a part and does not say so. Either nobody names that part later, or somebody
+    # does and the engine takes the operation for a kit, which an honest person does not confirm.
+    secret = r.random() < 0.5
+    hidden = {names[0]} if secret and start >= 0.5 and names[0] not in todo else set()
     for i, line in enumerate(lines):
         if line.raw:
             (n,) = line.parts
             o = new(
                 n if qty[n] > 1 or r.random() >= silent else None, line.ends, line.kind, gives={f"c-{n}": 1}
             )
-            hidden |= {n} if ops[-1].part is None else set()
+            hidden |= {n} if secret and ops[-1].part is None else set()
             lines[i] = _Line(f"c-{n}", qty[n], line.parts, (o,), known=ops[-1].part)
 
     def work(line: _Line) -> _Line:

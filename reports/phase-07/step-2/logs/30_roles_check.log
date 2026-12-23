@@ -1,5 +1,6 @@
+$ ops/db/roles_check.sh reports/phase-07/step-2/logs/roles_check
 == server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
-== throw-away database aleekhan_roles_check, roles owner/app/ro with suffix 1d386af0 (NOLOGIN, no password)
+== throw-away database aleekhan_roles_check, roles owner/app/ro with suffix 3817e360 (NOLOGIN, no password)
 NOTICE:  database "aleekhan_roles_check" does not exist, skipping
 == migrate as the owner role
 PASS all tables owned by the owner role
@@ -310,6 +311,8 @@ PASS app: UPDATE production_offline_event (append-only)  (ERROR:  permission den
 PASS app: DELETE production_offline_event (append-only)  (ERROR:  permission denied for table production_offline_event)
 PASS app: UPDATE production_posting (append-only)  (ERROR:  permission denied for table production_posting)
 PASS app: DELETE production_posting (append-only)  (ERROR:  permission denied for table production_posting)
+PASS app: UPDATE production_work_order_kit (append-only)  (ERROR:  permission denied for table production_work_order_kit)
+PASS app: DELETE production_work_order_kit (append-only)  (ERROR:  permission denied for table production_work_order_kit)
 PASS app: UPDATE production_qc_disposition_entry (append-only)  (ERROR:  permission denied for table production_qc_disposition_entry)
 PASS app: DELETE production_qc_disposition_entry (append-only)  (ERROR:  permission denied for table production_qc_disposition_entry)
 PASS app: UPDATE production_qc_disposition_reversal (append-only)  (ERROR:  permission denied for table production_qc_disposition_reversal)
@@ -330,7 +333,7 @@ PASS app: SELECT PHASE_07 tables
 PASS app: TRUNCATE quantity ledger  (ERROR:  permission denied for table production_quantity_ledger)
 PASS app: DISABLE balance guard  (ERROR:  must be owner of table production_wip_balance)
 PASS PHASE_07 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role
-PASS PHASE_07 guarded tables = the probed lists (39)
+PASS PHASE_07 guarded tables = the probed lists (40)
 PASS app: grant the withheld v7.0 order cancel (ACTIVE role: new matrix version only)  (ck_role_permission_draft_only)
 PASS matrix v7.0: 44 permissions
 == app role: PHASE_05 objects of 0049-0050 and the PHASE_05 runtime (05.7)
@@ -354,6 +357,6 @@ PASS ro: UPDATE user  (ERROR:  permission denied for table platform_user)
 PASS all platform triggers enabled
 PASS audit triggers enabled  (trg_audit_event_append_only=O,trg_audit_event_no_truncate=O)
 PASS audit rows written by app are intact (2)
-== roles check: passed=339 failed=0
-== cleanup: drop aleekhan_roles_check and roles *_1d386af0
+== roles check: passed=341 failed=0
+== cleanup: drop aleekhan_roles_check and roles *_3817e360
 exit 0

@@ -11,8 +11,9 @@ THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = re
 * BA permissions are maker != checker with fresh MFA; ``production.terminal_device.manage`` needs MFA only.
 * ``WITHHELD``: permissions whose every planned operation waits for an undecided item exist without a grant. A
   granted permission may still have waiting operations: the service refuses those (``RULE_NOT_APPROVED``). DEC-115 (N7-4,
-  replacement of scrap) is PROVISIONAL (a) since 2026-12-23, therefore ``production.replacement.request`` is granted;
-  another answer of the employer is a new matrix version.
+  replacement of scrap) and DEC-114 (N7-3, two lines) are PROVISIONAL (a) since 2026-12-23, therefore
+  ``production.replacement.request`` and the ``production.line_split.*`` rights are granted; another answer of the
+  employer is a new matrix version.
 
 Reverse: removes grants and permissions and puts each role back to its earlier version. No role is new, so nobody can lose
 a role by it. Frozen data: this file must not import application code.

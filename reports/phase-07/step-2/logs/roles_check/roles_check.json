@@ -1,6 +1,6 @@
 {
   "server_version": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
-  "passed": 339,
+  "passed": 341,
   "failed": 0,
   "checks": [
     {"check": "all tables owned by the owner role", "result": "PASS"},
@@ -301,6 +301,8 @@
     {"check": "app: DELETE production_offline_event (append-only)", "result": "PASS"},
     {"check": "app: UPDATE production_posting (append-only)", "result": "PASS"},
     {"check": "app: DELETE production_posting (append-only)", "result": "PASS"},
+    {"check": "app: UPDATE production_work_order_kit (append-only)", "result": "PASS"},
+    {"check": "app: DELETE production_work_order_kit (append-only)", "result": "PASS"},
     {"check": "app: UPDATE production_qc_disposition_entry (append-only)", "result": "PASS"},
     {"check": "app: DELETE production_qc_disposition_entry (append-only)", "result": "PASS"},
     {"check": "app: UPDATE production_qc_disposition_reversal (append-only)", "result": "PASS"},
@@ -321,7 +323,7 @@
     {"check": "app: TRUNCATE quantity ledger", "result": "PASS"},
     {"check": "app: DISABLE balance guard", "result": "PASS"},
     {"check": "PHASE_07 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role", "result": "PASS"},
-    {"check": "PHASE_07 guarded tables = the probed lists (39)", "result": "PASS"},
+    {"check": "PHASE_07 guarded tables = the probed lists (40)", "result": "PASS"},
     {"check": "app: grant the withheld v7.0 order cancel (ACTIVE role: new matrix version only)", "result": "PASS"},
     {"check": "matrix v7.0: 44 permissions", "result": "PASS"},
     {"check": "app: grant the v5.0 schedule apply to management_viewer (ACTIVE role: new matrix version only)", "result": "PASS"},

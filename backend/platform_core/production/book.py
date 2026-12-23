@@ -31,7 +31,17 @@ from typing import Any, Final
 
 from .policy import Policy
 from .refusals import R7, refuse
-from .route import Decision, Edge, OpId, Route, RouteFacts, build_route, ceil_div, single_gate_route
+from .route import (
+    Decision,
+    Edge,
+    OpId,
+    Route,
+    RouteFacts,
+    build_route,
+    ceil_div,
+    require_confirmed_kits,
+    single_gate_route,
+)
 
 
 class Bucket(StrEnum):
@@ -391,9 +401,11 @@ def pieces(value: object, *, field: str = "qty", minimum: int = 1) -> int:
 class OrderBook:
     """All batches of one work order. Ids are numbers of the book; the services map them to their keys."""
 
-    def __init__(self, quantity: int, policy: Policy) -> None:
+    def __init__(self, quantity: int, policy: Policy, confirmed_kits: Collection[OpId] = ()) -> None:
+        """``confirmed_kits``: stored with the work order at its release; none is assumed."""
         self.quantity = pieces(quantity)
         self.policy = policy
+        self.confirmed_kits = frozenset(confirmed_kits)
         self.closed = False  # work order CLOSED: its shortage was accepted
         self.batches: list[Batch] = []
         self.entries: list[Entry] = []
@@ -527,7 +539,9 @@ class OrderBook:
             refuse(R7.WORK_ORDER_CLOSED)
         if self.batched + n > self.quantity:
             refuse(R7.BATCH_QTY_EXCEEDS_ORDER, field="planned_qty")
-        return self._add(BatchKind.STANDARD, n, build_route(facts, decisions), facts, dict(decisions or {}))
+        route = build_route(facts, decisions)
+        require_confirmed_kits(route, self.confirmed_kits)
+        return self._add(BatchKind.STANDARD, n, route, facts, dict(decisions or {}))
 
     @property
     def batched(self) -> int:
@@ -550,6 +564,7 @@ class OrderBook:
             others = [o.id for o in b.facts.ops if o.group == group and o.id != op]
             decisions = {o: d for o, d in decisions.items() if o not in others}
         route = build_route(b.facts, decisions)
+        require_confirmed_kits(route, self.confirmed_kits)
         changed = set(route.m) ^ set(b.route.m)
         changed |= {o for o in set(route.m) & set(b.route.m) if route.m[o] != b.route.m[o]}
         for section in set(route.sections) ^ set(b.route.sections):

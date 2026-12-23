@@ -58,6 +58,17 @@ class Made:
     def facts(self) -> RouteFacts:
         return RouteFacts(tuple(self.ops), tuple(self.deps), tuple(self.nodes.values()))
 
+    @property
+    def kits(self) -> list[str]:
+        """What a person confirms: the generator uses an operation without a part and without anything before
+        it, or only such ones before it, for material alone."""
+        out: list[str] = []
+        for o in self.ops:
+            before = [p for p, s in self.deps if s == o.id]
+            if o.node is None and not o.gate and all(p in out for p in before):
+                out.append(str(o.id))
+        return out if any(o.node for o in self.ops) else []
+
     def part(self, parent: str, m: int) -> str:
         name = f"part{len(self.nodes)}"
         self.nodes[name] = NodeFacts(name, parent, Decimal(m))
@@ -283,7 +294,7 @@ class World:
 
     def __init__(self, made: Made, planned: int, r: random.Random) -> None:
         self.r, self.made, self.planned = r, made, planned
-        self.book = OrderBook(planned, RECOMMENDED)
+        self.book = OrderBook(planned, RECOMMENDED, made.kits)
         self.id = self.book.create_batch(planned, made.facts)
         self.n = 0
         ids = [o.id for o in made.ops]
@@ -540,7 +551,7 @@ class Player:
 
     def __init__(self, made: Made, quantity: int, r: random.Random) -> None:
         self.r, self.made = r, made
-        self.book = OrderBook(quantity, RECOMMENDED)
+        self.book = OrderBook(quantity, RECOMMENDED, made.kits)
         self.n = 0
         self.accepted: Counter[str] = Counter()
         self.refused: Counter[str] = Counter()

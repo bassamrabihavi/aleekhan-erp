@@ -25,7 +25,7 @@ Short names: `DOMAIN`, `STATE_EVENT` = the files in `handoff/02_DOMAIN_CONTRACTS
 
 Companions: decisions `PHASE_07_DECISION_INPUTS.md` (DEC-018, DEC-112 … DEC-124; the decision register and older reports
 call them N7-1 … N7-13, N7-k = DEC-(111+k)), Persian packet
-`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (101 operations on 92 paths, 12 tags, 44
+`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (102 operations on 93 paths, 12 tags, 44
 permissions), test `backend/platform_core/tests/test_api_contract_planned_phase07.py`.
 
 ## 1. Acceptance cases and Gate trace
@@ -81,7 +81,7 @@ cost (10); AI actions (11); import of old progress records (12).
 | P07-C-03 | BOM quantities are decimals, pieces are whole | `qty_per_parent` Decimal | PROPOSED: a node used by an operation must have a whole path quantity (`NODE_QUANTITY_NOT_COUNTABLE`); metres of leather are material, not pieces |
 | P07-C-04 | "8 single shoes are not 4 pairs" (TC/10 E): with one BOM node of quantity 2 per pair, 2 left shoes would count as a set | TC/10; `UnitOfMeasure` PAIR | PROPOSED: count alone cannot prove a pair. A product counted in PAIR needs separate left / right nodes, or a pairing operation with whole pairs as output; else the work-order release warns `LEFT_RIGHT_NOT_SEPARATE` (07.3: the data does not show a pairing operation, so every PAIR product with an even part quantity is warned). Engineering question F-6 |
 | P07-C-05 | The committed schedule has one row per serial and operation, so it cannot show one operation on two lines | `planning/models.py` unique (schedule_version, serial, opc_operation) | PROPOSED: production runs its approved split; Planning keeps one planned row and reads progress. A planning extension is a separate change (section 18) |
-| P07-C-06 | "Approval of line split" is a Planning right (DOMAIN l.12) while Production executes it | DOMAIN l.12, l.15 | OPEN → DEC-114; recommendation keeps the approval with Planning |
+| P07-C-06 | "Approval of line split" is a Planning right (DOMAIN l.12) while Production executes it | DOMAIN l.12, l.15 | PROVISIONAL → DEC-114 (a): the approval stays with Planning |
 | P07-C-07 | A split could be bypassed by opening two batches and sending each to another line | own analysis | PROPOSED: the approval is checked at `assignBatchLine`, for every live batch of the work order |
 | P07-C-08 | Page 51 and `maintenance_downtime` already record machine stops; pages 22 / 23 want `StartDowntime` / `RegisterDowntime` | PHASE_05 services | PROPOSED: machine stop = existing `recordDowntime`; `production_downtime` covers stops without a machine and only references the machine stop. Minutes of one stop are counted in one table |
 | P07-C-09 | The `Idempotency-Key` record lives 24 h (`engine/idempotency.py`), an offline device may come back after a weekend | code | PROPOSED: permanent unique `device_event_id` and `posting_key` in the domain tables |
@@ -117,7 +117,7 @@ operator accounts), DEC-082 (release pins BOM and OPC), DEC-095 (c); the shift f
 |---|---|---|---|
 | ~~DEC-112~~ permissions: APPROVED (a), 2026-12-22 | P0 | nothing more; no role has a right until 07.4 seeds section 9 | — |
 | DEC-113 SWU and rework credit | P0 | `reviseShiftTarget`, `getOperatorPerformance` | quantities, rework |
-| DEC-114 line split | P0 | `requestLineSplit`, `approveLineSplit` | split on the same line |
+| DEC-114 line split: PROVISIONAL (a) since 2026-12-23 02:38 UTC (DEC-068) | P0 | nothing for now; a later answer of the employer replaces it, and a Gate needs APPROVED | split on the same line |
 | DEC-115 scrap, replacement: PROVISIONAL (a) since 2026-12-23 00:33 UTC (DEC-068) | P0 | nothing for now; a later answer of the employer replaces it, and a Gate needs APPROVED | output, returned rework |
 | ~~DEC-116~~ start conditions: APPROVED (a), 2026-12-22 | P0 | nothing more: no skill record stops, no committed plan warns | — |
 | DEC-117 undo | P0 | `reverseProductionEntry` | — |
@@ -154,6 +154,7 @@ this branch ends at 0056 and other branches also add migrations.
 | Table | Main columns | Keys and checks |
 |---|---|---|
 | `production_work_order` | order_no, serial_id, technical_package_id, bom_revision_id, opc_revision_id, quantity, uom, schedule_version_id?, status, released_by / at | FK all; partial UNIQUE(serial_id) while live; quantity > 0; pins NOT NULL once released and immutable (trigger) |
+| `production_work_order_kit` | work_order_id, opc_operation_id, confirmed_by, confirmed_at | UNIQUE(work_order, opc_operation); written with the release by the releasing person, append-only; the operation is of the pinned OPC and names no part |
 | `production_work_batch` | batch_no, batch_kind (STANDARD, RETURNED_GOODS), work_order_id, serial_id, opc_revision_id, planned_qty, status, source_kind (ORDER, CUSTOMER_RETURN, STORE_BLOCKED), source_id?, returned_qty?, source_work_batch_id?, opening_key? | serial and OPC equal to the work order (composite FK); planned_qty ≥ 0; source_kind ORDER exactly for STANDARD; the four optional columns NOT NULL exactly for RETURNED_GOODS; UNIQUE(opening_key); source ≠ itself, same serial |
 | `production_batch_operation` | work_batch_id, opc_operation_id, units_per_output, line_id?, station_id?, route_decision, state, is_final_gate, replacement_qty (= allowance, 7.3) | UNIQUE(work_batch, opc_operation); exactly one final gate per batch (partial UNIQUE + check at release), never changed afterwards; units_per_output ≥ 1; replacement ≥ 0 |
 | `production_quantity_ledger`, `…_withdrawal` | transaction_id, batch_operation_id, kind, pass_kind, qty, uom, from_bucket?, to_bucket?, activity_id?, rework_order_id?, qc_submission_id?, reason_code_id?, defect_code?, reverses_entry_id?, posting_key, occurred_at, recorded_at, captured_offline; withdrawal: scrap entry, predecessor and successor operation (one row per parallel branch, 7.2.1) | qty integer > 0; allowed (kind, from, to) combinations by CHECK; UNIQUE(posting_key); UNIQUE(reverses_entry_id); UPDATE / DELETE refused by trigger; index (batch_operation, recorded_at) |
@@ -238,11 +239,16 @@ warns: `COUNTED_AS_ONE_UNIT` names the parallel operations, `PART_WITHOUT_OPERAT
 it. There is no warning when the statement is complete: all operations name one part, or the operation before the fork
 names the assembly they belong to. Where one unit in parallel has no countable shape (below), the route is refused.
 
-**Known limit.** A kit is taken at its word. If an operation really *cuts* a part, names none, and a later operation of its own
-names that part while another part is fixed to it in parallel, the graph is the one of an ordinary kit. The losses are then
-counted apart, which is **too high**. No rule on the graph can find this, so the release always lists every kit
-(`OPERATION_WITHOUT_PART`, unit `KIT`) for confirmation. Proposed to Engineering (section 18): a stated unit "set" on the
-operation; then an operation without a part and without that statement can be refused.
+**A kit is confirmed by a person.** If an operation really *cuts* a part and names none, the graph is the one of an ordinary
+kit. Counted as a kit, its losses would be too high. No rule on the graph can find this, so it is not guessed:
+- `getWorkOrderRouteCheck` answers the derived kits (`kits_to_confirm`), with refusal, warnings, derived units and refused choices.
+- `releaseWorkOrder` carries `confirmed_kit_operation_ids`: the releasing person states that nothing is cut or joined there. The
+  list must be **exactly** the derived one, over all choices tried; otherwise `KIT_NOT_CONFIRMED` names every operation that is
+  missing or too many. Where something *is* cut or joined, engineering names the part or the assembly instead.
+- Who confirmed what is stored with the order (`production_work_order_kit`) and pinned with the route.
+- A batch whose choice of optional operations leads to a kit nobody confirmed is refused the same way (more than 64 combinations).
+
+A false confirmation still gives a wrong count; then a named person made a false statement, it is no assumption of the system.
 
 **Operations that name no part.** Their unit follows from the place in the route, in this order:
 
@@ -283,6 +289,7 @@ more.
 |---|---|
 | surely the same unit in parallel, but not a section: a branch forks again, a gate inside, different multipliers, crossed joins | `SHARED_UNIT_ROUTE_NOT_SUPPORTED` |
 | not stated whether it is the same unit, and not a section either; two starts on the same part or without a part | `OPERATION_UNIT_UNCLEAR`; names the operations and the BOM parts without an operation. To do: name the part, or the assembly, on every operation, and give every BOM part an operation before the parts are put together |
+| an operation taken for a kit without the confirmation, or a confirmed operation that is none | `KIT_NOT_CONFIRMED` |
 | work on one of **several** pieces of a unit after something was made (one of 2 handles already fixed on the body): losing one handle of bag A and one of B is 1 or 2 bags, the count cannot tell. Also a cutting step that names a strip as its part | `OPERATION_ON_BUILT_IN_PART`. To do: name the assembly when the pieces are fixed to it; when the earlier operation is only material, it names no part |
 | neither multiplier is a whole multiple of the other (2 plates, then 3 clips) | `PART_RATIO_NOT_WHOLE` |
 | more than one last operation. Even without any loss, 5 packed and 5 tagged may be ten different bags; one last operation shows which bags are whole | `LAST_OPERATION_UNCLEAR` |
@@ -457,7 +464,8 @@ to the queue (`UNIT_POSITION_UNCLEAR`) (REV-0934).
   reviewer's routes of round 2, the families of TC/01 and random processes with random (also wrong or missing) part names,
   every BOM as `engineering/bom.py` accepts it. A count above what the shop floor can still finish fails the test; a
   count below it is only accepted when the release warned.
-  The known limit of 7.2.1 is outside the random processes and has its own test.
+  Its releasing person is honest and confirms only operations where nothing is cut or joined; the processes include cutting
+  steps that name no part, and these are not released.
 - **Switched-off rules** are noticed, the counting before REV-0915 and before REV-0941 to 0943 among them.
 
 Not proven here: concurrency, the DB triggers, transfers between lines.
@@ -560,7 +568,7 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 
 | Permission | Holders | Operations |
 |---|---|---|
-| `production.order.read` | LSUP line, PM, PLM, PO, MV | `listWorkOrders`, `getWorkOrder`, `getWorkOrderProgress` |
+| `production.order.read` | LSUP line, PM, PLM, PO, MV | `listWorkOrders`, `getWorkOrder`, `getWorkOrderProgress`, `getWorkOrderRouteCheck` |
 | `production.order.manage` | PO, PM | `createWorkOrder`, `holdWorkOrder`, `resumeWorkOrder`, `closeWorkOrder` |
 | `production.order.release` | PM | `releaseWorkOrder` |
 | `production.order.cancel` **BA MFA** | PM (≠ releaser) | `cancelWorkOrder` |
@@ -646,7 +654,7 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 18 wait for open proposals (DEC-113 … DEC-124), 86 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 16 wait for open proposals (DEC-113, DEC-117 … DEC-124), 87 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
 
@@ -916,5 +924,5 @@ Tests that count planned paths of the shared contract will need the PHASE_07 pat
 7. Engineering: check BOM multipliers and left / right nodes of the pilot packages (P07-C-02 … 04), and whether their routes
    pass the release check of 7.2.1; unclear operations without a part are the likely reason for a refusal (P07-R-02, P07-R-03).
 8. Engineering: name on every operation its part, or the assembly once parts are joined, and give every cut part an operation.
-   A stated unit for material steps: `OpcOperation.output_uom` exists, but the unit catalogue has no "set" and nothing uses
-   the field this way. With it the known limit of 7.2.1 can be closed.
+   A stated unit "set" on material steps would spare the confirmation at each release (`OpcOperation.output_uom` exists, the
+   unit catalogue has no "set").

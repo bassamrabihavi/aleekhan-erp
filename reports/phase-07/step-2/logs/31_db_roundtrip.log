@@ -1,5 +1,7 @@
+$ backend/scripts/db_roundtrip.sh reports/phase-07/step-2/logs/roundtrip
 == server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
 == drop/create throw-away database aleekhan_roundtrip
+NOTICE:  database "aleekhan_roundtrip" does not exist, skipping
 tables in empty DB: 0
 == [1] migrate up from empty DB
 Operations to perform:
@@ -319,6 +321,7 @@ production_terminal_device
 production_wip_balance
 production_work_batch
 production_work_order
+production_work_order_kit
 resource_calendar
 resource_calendar_break
 resource_calendar_exception
@@ -829,6 +832,7 @@ Running migrations:
   Applying platform_core.0702_phase07_rollback_guard... OK
   Applying platform_core.0703_phase07_matrix_v70... OK
 == [5] schema diff (up #1 vs up #2)
-schema diff: EMPTY (45969 lines compared)
+schema diff: EMPTY (46108 lines compared)
 == dropped aleekhan_roundtrip
 ROUNDTRIP OK
+exit 0

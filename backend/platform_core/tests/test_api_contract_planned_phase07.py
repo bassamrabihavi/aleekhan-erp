@@ -23,6 +23,8 @@ from typing import Any
 import yaml
 from openapi_spec_validator import validate
 
+from platform_core.production.route import UnitKind, Warning7
+
 from . import openapi_contract as oc
 
 PART_PATH = oc.REPO_ROOT / "docs" / "api" / "planned" / "phase-07.yaml"
@@ -43,8 +45,6 @@ REQUIRED_BLOCKS = {
 }
 REQUIRED_PENDING = {
     "cancelWorkOrder": {"DEC-123"},
-    "requestLineSplit": {"DEC-114"},
-    "approveLineSplit": {"DEC-114"},
     "reverseProductionEntry": {"DEC-117"},
     "submitShiftHandover": {"DEC-118"},
     "acceptShiftHandover": {"DEC-118"},
@@ -193,7 +193,7 @@ def test_part_is_valid_openapi_and_marked_as_planned_work_ahead() -> None:
     assert part()["servers"] == oc.spec()["servers"]
     assert _conv()["formally_started"] is False and _conv()["step"] == STEP
     assert "not formally started" in part()["info"]["summary"]
-    assert (len(list(_ops())), len(part()["paths"])) == (101, 92)
+    assert (len(list(_ops())), len(part()["paths"])) == (102, 93)
     for path, item in part()["paths"].items():
         assert item[oc.PLANNED_MARKER] == oc.PLANNED_VALUE and item["x-aleekhan-step"] == STEP, path
         assert path.startswith(PREFIXES), path
@@ -317,28 +317,61 @@ def test_pending_operations_name_a_documented_proposal() -> None:
         assert "409" in op["responses"] and "RULE_NOT_APPROVED" in op["description"], op_id
 
 
-def test_approved_proposals_are_no_longer_pending() -> None:
-    register = oc.REPO_ROOT / "control" / "decisions" / "PHASE_07_WORKAHEAD_DECISIONS.md"
-    rows = [line.split("|") for line in register.read_text(encoding="utf-8").splitlines()]
-    decided = {
-        f"DEC-{111 + int(r[1].strip().removeprefix('N7-'))}": (r[4], r[5].strip())
-        for r in rows
-        if len(r) > 6 and r[1].strip().startswith("N7-")
+def _decided() -> dict[str, str]:
+    """DEC id -> its row, wherever and however the register writes it: ``N7-k`` or ``DEC-(111+k)`` in the
+    first cell of the temporary register, or a row of the decision log. The newest file wins."""
+    control = oc.REPO_ROOT / "control" / "decisions"
+    out: dict[str, str] = {}
+    for name in ("PHASE_07_WORKAHEAD_DECISIONS.md", "DECISION_LOG.md"):
+        path = control / name
+        for line in path.read_text(encoding="utf-8").splitlines() if path.exists() else []:
+            if not line.startswith("|"):
+                continue
+            first = line.split("|")[1]
+            if m := re.search(r"\bDEC-(\d+)\b", first):
+                out[f"DEC-{int(m[1])}"] = line
+            elif m := re.search(r"\bN7-(\d+)\b", first):
+                out[f"DEC-{111 + int(m[1])}"] = line
+    return out
+
+
+def test_decided_proposals_are_no_longer_pending() -> None:
+    decided = _decided()
+    for item in ("DEC-112", "DEC-116"):
+        assert "APPROVED" in decided[item] and "(a)" in decided[item], item
+    assert not {"DEC-112", "DEC-114", "DEC-115", "DEC-116"} & {
+        p for v in REQUIRED_PENDING.values() for p in v
     }
-    approved = {d: option for d, (state, option) in decided.items() if "**APPROVED**" in state}
-    assert {"DEC-112": "(a)", "DEC-116": "(a)"}.items() <= approved.items()
-    assert not set(approved) & {p for v in REQUIRED_PENDING.values() for p in v}
     assert _conv()["permission_matrix"].startswith("APPROVED v7.0")
     for op_id in ("releaseWorkOrder", "startOperation", "startReworkActivity"):
         text = " ".join(_by_id()[op_id]["description"].split())
         assert "DEC-116 (a) APPROVED" in text and "RULE_NOT_APPROVED" not in text, op_id
     # in force by DEC-068, reversible, and said so: not the same as approved
-    state, option = decided["DEC-115"]
-    assert "PROVISIONAL" in state or "APPROVED" in state
-    assert option == "(a)"
-    for op_id in ("recordScrap", "requestReplacement", "approveReplacement", "completeReworkOrder"):
-        text = " ".join(_by_id()[op_id]["description"].split())
-        assert "DEC-115 (a)" in text and "PROVISIONAL" in text and "409 RULE" not in text, op_id
+    provisional = {
+        "DEC-114": ("requestLineSplit", "approveLineSplit"),
+        "DEC-115": ("recordScrap", "requestReplacement", "approveReplacement", "completeReworkOrder"),
+    }
+    for item, op_ids in provisional.items():
+        assert re.search("PROVISIONAL|APPROVED", decided[item]) and "(a)" in decided[item], item
+        for op_id in op_ids:
+            text = " ".join(_by_id()[op_id]["description"].split())
+            assert f"{item} (a)" in text and "PROVISIONAL" in text and "409 RULE" not in text, op_id
+
+
+def test_a_release_carries_the_confirmed_kits() -> None:
+    body = _by_id()["releaseWorkOrder"]["requestBody"]
+    assert body["required"] is True and "WorkOrderReleaseRequest" in str(body)
+    ids = _schema("WorkOrderReleaseRequest")["properties"]["confirmed_kit_operation_ids"]
+    assert _schema("WorkOrderReleaseRequest")["required"] == ["confirmed_kit_operation_ids"]
+    assert ids["uniqueItems"] is True and "minItems" not in ids  # none is a valid statement
+    check = _schema("WorkOrderRouteCheck")
+    assert {"warnings", "derived_units", "refused_choices", "kits_to_confirm"} <= set(check["required"])
+    assert "confirmed_kits" in _schema("WorkOrder")["required"]
+    assert {"confirmed_by", "confirmed_at"} <= set(_schema("KitConfirmation")["required"])
+    assert "KIT_NOT_CONFIRMED" in _conv()["refusal_reasons"]
+    codes = _schema("RouteCheckWarning")["properties"]["code"]["enum"]
+    assert set(codes) == {w.value for w in Warning7}
+    assert set(_schema("DerivedOperationUnit")["properties"]["unit"]["enum"]) == {u.value for u in UnitKind}
 
 
 def test_mfa_belongs_to_the_permission() -> None:

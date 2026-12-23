@@ -985,6 +985,55 @@ class Migration(migrations.Migration):
             },
         ),
         migrations.CreateModel(
+            name="WorkOrderKit",
+            fields=[
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                ("confirmed_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                (
+                    "confirmed_by",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "opc_operation",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.opcoperation",
+                    ),
+                ),
+                (
+                    "work_order",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.workorder",
+                    ),
+                ),
+            ],
+            options={
+                "db_table": "production_work_order_kit",
+                "indexes": [
+                    models.Index(fields=["opc_operation"], name="ix_pwok_opc_operation"),
+                    models.Index(fields=["confirmed_by"], name="ix_pwok_confirmed_by"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("work_order", "opc_operation"), name="uq_production_work_order_kit"
+                    )
+                ],
+            },
+        ),
+        migrations.CreateModel(
             name="LineSplitOperation",
             fields=[
                 (

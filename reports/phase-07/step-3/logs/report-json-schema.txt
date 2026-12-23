@@ -1,3 +1,4 @@
 $ (.) validate REPORT.json against handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json
-REPORT.json valid against REPORT_SCHEMA.json
+step-2/REPORT.json valid against REPORT_SCHEMA.json
+step-3/REPORT.json valid against REPORT_SCHEMA.json
 exit=0
