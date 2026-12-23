@@ -1,0 +1,314 @@
+// PHASE_10 operations (docs/api/phase10-planned.yaml, step 10.4) used by the UI of step 10.5: rate cards, material
+// prices, estimates and quotes (page 34), the metric dictionary, stored metric values and their lineage (page 35),
+// skills, certificates, training, pay change requests and the two logged reads of pay (page 38). Page 37 has no
+// operation: `/hr/performance-summary` is not routed before PHASE_07.
+// Money and quantities are decimal TEXT end to end (never a JSON number). A figure the reader may not see is ABSENT
+// from the answer (the key is missing), an unknown one is null: the pages show two different texts, never 0.
+import { apiRequest, type ApiResponse, type Query } from "./http";
+import { pageOf, shape, type Page } from "./phase01";
+
+export type { Page };
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+
+// ------------------------------------------------------------------------------------------------ costing (34)
+export type RateKind = "LABOUR" | "MACHINE" | "OVERHEAD";
+export interface RateCard {
+  id: string;
+  row_version: number;
+  code: string;
+  name_fa: string;
+  kind: RateKind;
+  resource_class_id: string | null;
+  rate_unit: "PER_PERSON_MINUTE" | "PER_MACHINE_MINUTE" | "PER_OVERHEAD_DRIVER_UNIT";
+  overhead_driver: string | null;
+}
+export type PeriodStatus = "PROPOSED" | "APPROVED" | "REJECTED" | "SUPERSEDED";
+export interface RateRevision {
+  id: string;
+  row_version: number;
+  card_id: string;
+  revision_no: number;
+  /** Absent when the group is small and the reader may not read pay. */
+  amount_rial?: string;
+  effective_from: string;
+  effective_to: string | null;
+  status: PeriodStatus;
+  reason: string;
+  proposed_by: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  labour_rate_run_id: string | null;
+  small_group: boolean;
+}
+export type PriceBasis = "LAST_PURCHASE" | "SUPPLIER_QUOTATION" | "AGREED_STANDARD";
+export interface MaterialPrice {
+  id: string;
+  row_version: number;
+  material_id: string;
+  uom_id: string;
+  basis: PriceBasis;
+  amount_rial: string;
+  effective_from: string;
+  effective_to: string | null;
+  valid_until: string | null;
+  supplier_id: string | null;
+  status: PeriodStatus;
+  reason: string;
+  proposed_by: string;
+  decided_by: string | null;
+  decided_at: string | null;
+}
+export const COMPONENTS = ["MATERIAL", "LABOUR", "MACHINE", "SETUP_LABOUR", "SETUP_MACHINE", "TOOLING", "PACKAGING", "FIXED_ORDER", "OVERHEAD", "WAITING"] as const;
+export type CostComponent = (typeof COMPONENTS)[number];
+export interface EstimateLine {
+  component: CostComponent;
+  source_kind: string;
+  source_id: string | null;
+  source_revision_no: number | null;
+  opc_operation_id: string | null;
+  input_qty: string | null;
+  input_unit: string;
+  price_revision_id: string | null;
+  rate_revision_id: string | null;
+  /** For the whole quantity, not per unit; null = could not be calculated (see `problem`). */
+  amount_rial: string | null;
+  problem: string | null;
+}
+export interface Estimate {
+  id: string;
+  row_version: number;
+  estimate_no: string;
+  style_revision_id: string;
+  bom_revision_id: string;
+  opc_revision_id: string;
+  quantity: string;
+  as_of: string;
+  status: "DRAFT" | "CALCULATED" | "REVIEWED" | "SUPERSEDED";
+  completeness: "COMPLETE" | "INCOMPLETE";
+  input_hash: string | null;
+  rule_version: string | null;
+  problem_count: number;
+  total_amount_rial?: string | null;
+  unit_cost_rial?: string | null;
+  lines?: EstimateLine[];
+}
+export type QuoteStatus = "DRAFT" | "REVIEWED" | "ISSUED" | "EXPIRED" | "REVISED" | "WITHDRAWN";
+export interface QuoteRevision {
+  id: string;
+  row_version: number;
+  quote_id: string;
+  revision_no: number;
+  estimate_id: string;
+  unit_price_rial: string;
+  valid_until: string | null;
+  status: QuoteStatus;
+  created_by: string;
+  issued_by: string | null;
+  issued_at: string | null;
+  margin_amount_rial?: string | null;
+  margin_basis?: string;
+}
+export interface Quote {
+  id: string;
+  row_version: number;
+  quote_no: string;
+  customer_id: string;
+  revisions: QuoteRevision[];
+}
+
+// ------------------------------------------------------------------------------------------------ HR (38)
+export interface SkillAssessment {
+  id: string;
+  row_version: number;
+  member_id: string;
+  skill_validity_id: string;
+  level: number;
+  assessed_on: string;
+  review_due: string | null;
+  status: PeriodStatus;
+  proposed_by: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  schedulable: boolean;
+}
+export interface Certificate {
+  id: string;
+  row_version: number;
+  member_id: string;
+  resource_class_id: string;
+  title: string;
+  issued_on: string;
+  valid_until: string | null;
+  document_id: string | null;
+  status: "VALID" | "EXPIRED" | "REVOKED";
+}
+export interface TrainingRecord {
+  id: string;
+  row_version: number;
+  member_id: string;
+  title: string;
+  started_on: string;
+  ended_on: string | null;
+  result: "IN_PROGRESS" | "PASSED" | "NOT_PASSED";
+  document_id: string | null;
+}
+export type PayStage = "DRAFT" | "PERFORMANCE_REVIEW" | "HR_REVIEW" | "MANAGEMENT_APPROVAL" | "APPROVED" | "EFFECTIVE" | "REJECTED" | "WITHDRAWN";
+/** The list row: no value and no reason. */
+export interface PayRequestSummary {
+  id: string;
+  row_version: number;
+  request_no: string;
+  member_id: string;
+  stage: PayStage;
+  effective_from: string;
+}
+/** Pay data: only ever held in the state of the pay box (lib/payReveal.ts), never in the query cache. */
+export interface PayRequestDetail extends PayRequestSummary {
+  proposed_salary_value: string;
+  reason: string;
+  requested_by: string;
+  decisions: { stage: PayStage; decision: "APPROVE" | "REJECT"; decided_by: string; decided_at: string; note: string }[];
+  access_log_id: string;
+}
+export interface MemberPay {
+  member_id: string;
+  records: { id: string; member_id: string; salary_value: string; effective_from: string; effective_to: string | null; source_request_id: string }[];
+  access_log_id: string;
+}
+
+// ------------------------------------------------------------------------------------------------ metrics (35)
+export type MetricState = "OK" | "STALE" | "UNAVAILABLE" | "NOT_APPROVED";
+export interface MetricRevision {
+  id: string;
+  row_version: number;
+  metric_code: string;
+  name_fa: string;
+  revision_no: number;
+  formula_key: string;
+  formula_text: string;
+  unit: string;
+  required_sources: string[];
+  allowed_dimensions: string[];
+  owner_unit: string;
+  status: "PROPOSED" | "APPROVED" | "REJECTED" | "PUBLISHED" | "RETIRED";
+  proposed_by: string;
+  decided_by: string | null;
+  decided_at: string | null;
+}
+export interface MetricValue {
+  computed_at: string;
+  snapshot_id: string;
+  metric_code: string;
+  revision_no: number;
+  period_from: string;
+  period_to: string;
+  state: MetricState;
+  coverage_known: number;
+  coverage_total: number;
+  source_watermarks: { source: string; as_of: string | null; stale: boolean }[];
+  input_hash: string;
+  points: { dimension_values: string[]; value: string | null }[];
+}
+export interface MetricLineage {
+  snapshot_id: string;
+  rows: { source_type: string; source_id: string; contribution: string }[];
+  hidden_row_count: number;
+  page: { page_size: number; next_cursor: string | null };
+}
+
+const rateCard = shape<RateCard>("id", "row_version", "code", "name_fa", "kind", "rate_unit");
+const rateRevision = shape<RateRevision>("id", "row_version", "card_id", "revision_no", "effective_from", "status", "small_group");
+const materialPrice = shape<MaterialPrice>("id", "row_version", "material_id", "uom_id", "basis", "amount_rial", "status");
+const estimate = shape<Estimate>("id", "row_version", "estimate_no", "style_revision_id", "bom_revision_id", "opc_revision_id", "quantity", "as_of", "status", "completeness", "problem_count");
+const quoteRevision = shape<QuoteRevision>("id", "row_version", "quote_id", "revision_no", "estimate_id", "unit_price_rial", "status");
+const quote = (v: unknown): v is Quote => shape<Quote>("id", "row_version", "quote_no", "customer_id", "revisions")(v) && Array.isArray(v.revisions) && v.revisions.every(quoteRevision);
+const assessment = shape<SkillAssessment>("id", "row_version", "member_id", "skill_validity_id", "level", "status", "schedulable");
+const certificate = shape<Certificate>("id", "row_version", "member_id", "resource_class_id", "title", "status");
+const training = shape<TrainingRecord>("id", "row_version", "member_id", "title", "started_on", "result");
+const paySummary = shape<PayRequestSummary>("id", "row_version", "request_no", "member_id", "stage", "effective_from");
+const metric = shape<MetricRevision>("id", "row_version", "metric_code", "name_fa", "revision_no", "status", "allowed_dimensions", "required_sources");
+const metricValue = shape<MetricValue>("snapshot_id", "metric_code", "state", "coverage_known", "coverage_total", "computed_at", "points", "source_watermarks");
+
+export const g10 = {
+  rateCard,
+  rateCardPage: pageOf(rateCard),
+  rateRevision,
+  rateRevisionPage: pageOf(rateRevision),
+  materialPrice,
+  materialPricePage: pageOf(materialPrice),
+  estimate,
+  estimatePage: pageOf(estimate),
+  quote,
+  quotePage: pageOf(quote),
+  quoteRevision,
+  assessment,
+  assessmentPage: pageOf(assessment),
+  certificate,
+  certificatePage: pageOf(certificate),
+  training,
+  trainingPage: pageOf(training),
+  paySummary,
+  payPage: pageOf(paySummary),
+  payDetail: (v: unknown): v is PayRequestDetail => paySummary(v) && typeof (v as unknown as Obj).proposed_salary_value === "string" && Array.isArray((v as unknown as Obj).decisions),
+  memberPay: (v: unknown): v is MemberPay => isObj(v) && typeof v.member_id === "string" && Array.isArray(v.records) && v.records.every((r) => isObj(r) && typeof r.salary_value === "string"),
+  metric,
+  metricPage: pageOf(metric),
+  metricValues: (v: unknown): v is { items: MetricValue[] } => isObj(v) && Array.isArray(v.items) && v.items.every(metricValue),
+  lineage: (v: unknown): v is MetricLineage => isObj(v) && Array.isArray(v.rows) && typeof v.hidden_row_count === "number" && isObj(v.page),
+};
+
+export function get10<T>(path: string, guard: (v: unknown) => v is T, query?: Query, signal?: AbortSignal): Promise<ApiResponse<T>> {
+  return apiRequest(path, guard, { query, signal });
+}
+/** POST mutation: Idempotency-Key always; If-Match when a row version is given. */
+export function send10<T>(path: string, guard: (v: unknown) => v is T, body: unknown, key: string, ifMatch?: number | null): Promise<ApiResponse<T>> {
+  return apiRequest(path, guard, { method: "POST", body, idempotencyKey: key, ifMatch });
+}
+/** A POST that only reads (metric query, the two pay views): no Idempotency-Key, every call is its own read. */
+export function read10<T>(path: string, guard: (v: unknown) => v is T, body: unknown, signal?: AbortSignal): Promise<ApiResponse<T>> {
+  return apiRequest(path, guard, { method: "POST", body, signal });
+}
+
+/** Query keys (all under "p10"). There is deliberately NO key for pay: a pay value never enters the query cache. */
+export const K10 = {
+  all: ["p10"] as const,
+  rates: ["p10", "rates"] as const,
+  prices: ["p10", "prices"] as const,
+  estimates: ["p10", "estimates"] as const,
+  quotes: ["p10", "quotes"] as const,
+  metrics: ["p10", "metrics"] as const,
+  hr: ["p10", "hr"] as const,
+  ref: ["p10", "ref"] as const,
+};
+
+/** Matrix v10.0 actions (migration 1004). Cosmetic in the UI: the server re-checks every call. */
+export const PERM10 = {
+  rateRead: "costing.rate.read",
+  ratePropose: "costing.rate.propose",
+  rateApprove: "costing.rate.approve",
+  priceRead: "costing.material_price.read",
+  pricePropose: "costing.material_price.propose",
+  priceApprove: "costing.material_price.approve",
+  estimateRead: "costing.estimate.read",
+  estimateManage: "costing.estimate.manage",
+  estimateReview: "costing.estimate.review",
+  breakdownRead: "costing.breakdown.read",
+  marginRead: "costing.margin.read",
+  quoteRead: "costing.quote.read",
+  quoteManage: "costing.quote.manage",
+  quoteIssue: "costing.quote.issue",
+  skillRead: "hr.skill.read",
+  skillManage: "hr.skill.manage",
+  skillApprove: "hr.skill.approve",
+  payRead: "hr.payroll.read",
+  payRequestRead: "hr.payroll_request.read",
+  payRequestCreate: "hr.payroll_request.create",
+  payRequestDecide: "hr.payroll_request.decide",
+  payHrDecide: "hr.payroll_hr.decide",
+  payPerformanceDecide: "hr.payroll_performance.decide",
+  payManagementDecide: "hr.payroll_management.decide",
+  performanceRead: "hr.performance.read",
+  metricRead: "analytics.metric.read",
+} as const;

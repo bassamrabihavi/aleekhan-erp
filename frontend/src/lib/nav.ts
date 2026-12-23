@@ -7,6 +7,7 @@ import { PERM3 } from "../api/phase03";
 import { PERM4 } from "../api/phase04";
 import { PERM5 } from "../api/phase05";
 import { PERM6 } from "../api/phase06";
+import { PERM10 } from "../api/phase10";
 import type { IconName } from "../components/Icon";
 import { fetchVersion } from "../api/platform";
 
@@ -68,6 +69,11 @@ export const NAV: readonly NavItem[] = [
   { path: "/qa/materials", label: "QA مواد و قرنطینه", icon: "quality", page: 24, anyOf: [PERM6.holdRead] },
   { path: "/integration/imports", label: "ورود اطلاعات راهکاران", icon: "source", page: 43, anyOf: [PERM6.importRead] },
   { path: "/integration/reconciliation", label: "مغایرت و تطبیق", icon: "check", page: 44, anyOf: [PERM6.reconRead] },
+  // PHASE_10 (10.5)
+  { path: "/pricing", label: "بهای تمام‌شده و قیمت", icon: "order", page: 34, anyOf: [PERM10.estimateRead, PERM10.quoteRead, PERM10.rateRead, PERM10.priceRead] },
+  { path: "/reports/management", label: "گزارش مدیریتی", icon: "chart", page: 35, anyOf: [PERM10.metricRead] },
+  { path: "/hr/performance", label: "عملکرد کارکنان", icon: "history", page: 37, anyOf: [PERM10.performanceRead, PERM10.skillRead] },
+  { path: "/hr/skills", label: "مهارت، آموزش و حقوق", icon: "user", page: 38, anyOf: [PERM10.skillRead, PERM10.payRead] },
   { path: "/documents", label: "اسناد", icon: "documents", page: 40, anyOf: ["platform.document.read"] },
   { path: "/org", label: "درخت سازمانی", icon: "org", anyOf: ["platform.org.read"] },
   {

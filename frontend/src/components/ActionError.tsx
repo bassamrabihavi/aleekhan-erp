@@ -9,15 +9,21 @@ import { FIELD_ERROR_LABELS } from "../lib/labels";
 import { REASON_LABELS } from "../lib/labels02";
 import { REASON4 } from "../lib/labels04";
 import { DECISION_FA, REASON6 } from "../lib/labels06";
+import { OPEN10, REASON10 } from "../lib/labels10";
+
+/** The server sends DEC-000 for an open rule that has no DEC number yet (PHASE_10): never shown as a decision. */
+const UNNUMBERED = "DEC-000";
 
 export function ActionError({ error }: { error: unknown }) {
   if (!error) return null;
   const e = error instanceof ApiError ? error : new ApiError({ kind: "network", status: null });
   if (e.code === "RULE_NOT_APPROVED") {
+    const decision = e.decisionId === UNNUMBERED ? null : e.decisionId;
+    const topic = decision ? (DECISION_FA[decision] ?? (decision === OPEN10.costing.id ? OPEN10.costing.text : undefined)) : undefined;
     return (
       <div className="notice notice--blocked" role="alert" data-testid="rule-blocked">
-        <strong>این قاعده هنوز تصویب نشده است{e.decisionId ? ` (${e.decisionId})` : ""}.</strong>{" "}
-        {e.decisionId && DECISION_FA[e.decisionId] ? <span data-testid="rule-blocked-topic">موضوع تصمیم: {DECISION_FA[e.decisionId]}. </span> : null}
+        <strong>این قاعده هنوز تصویب نشده است{decision ? ` (${decision})` : ""}.</strong>{" "}
+        {topic ? <span data-testid="rule-blocked-topic">موضوع تصمیم: {topic}. </span> : null}
         <span>اقدام تا تصمیم کارفرما مسدود است؛ سامانه آن را حدس نمی‌زند.</span>
         <FieldList e={e} />
         <RequestRef e={e} />
@@ -62,7 +68,7 @@ function FieldList({ e }: { e: ApiError }) {
       {e.fieldErrors.map((f) => (
         <li key={`${f.field}:${f.code}`}>
           <code dir="ltr">{f.field || "—"}</code>:{" "}
-          {FIELD_ERROR_LABELS[f.code] ?? REASON_LABELS[f.code] ?? REASON4[f.code] ?? REASON6[f.code] ?? <code dir="ltr">{f.code}</code>}
+          {FIELD_ERROR_LABELS[f.code] ?? REASON_LABELS[f.code] ?? REASON4[f.code] ?? REASON6[f.code] ?? REASON10[f.code] ?? <code dir="ltr">{f.code}</code>}
         </li>
       ))}
     </ul>

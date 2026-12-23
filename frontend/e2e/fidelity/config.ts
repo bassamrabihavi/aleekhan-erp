@@ -706,6 +706,88 @@ export const MOCKUPS_P06: MockupDef[] = [
 ];
 MOCKUPS.push(...MOCKUPS_P06);
 
+// ------------------------------------------------------------------------------------------------ PHASE_10 (10.5)
+// Pages 34, 35 (29_36 catalogue) and 37, 38 (37_44 catalogue): the same shell markup and helpers as above
+// (PHASE_10_DISCOVERY §9). Not regions: the catalogue captions / page chips / demo badges, the demo rows and numbers
+// of every table, chart and KPI card (only headings and labels are required), and the prototype-only demo actions.
+export const MOCKUPS_P10: MockupDef[] = [
+  {
+    page: "34",
+    title_fa: "بهای تمام‌شده و پیشنهاد قیمت",
+    route: "/pricing",
+    ready_testid: "versions-table",
+    html: `${CATALOG}/29_36_commercial_planning_admin/index.html`,
+    query: "?page=34",
+    files: [...P29_36_FILES, ...pv("34")],
+    content_selector: "main.content",
+    excluded: [...P29_36_EXCLUDED, "demo amounts / quantities / dates of the KPI cards, the cost table, the chart and the version table", "the demo button «محاسبه نمایشی» (prototype label; the real button is «محاسبه»)"],
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "calculator", label_fa: "محاسبه و منحنی مقدار سفارش", kind: "panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(1)", children: [".panelhead h2", "label.field > span", ".parttitle", "th"], data_rows: true },
+      { id: "curve", label_fa: "مقایسه هزینه واحد بر اساس تیراژ", kind: "chart", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(2)", children: [".panelhead h2", ".parttitle", ".bullet strong"], data_rows: true },
+      { id: "versions", label_fa: "مقایسه نسخه هزینه و قیمت پیشنهادی", kind: "table", frame: "content", selector: "#dashboard > section.panel", children: [".panelhead h2", "th"] },
+    ],
+  },
+  {
+    page: "35",
+    title_fa: "گزارش‌ها و داشبورد مدیریتی",
+    route: "/reports/management",
+    ready_testid: "metric-dictionary",
+    html: `${CATALOG}/29_36_commercial_planning_admin/index.html`,
+    query: "?page=35",
+    files: [...P29_36_FILES, ...pv("35")],
+    content_selector: "main.content",
+    excluded: [...P29_36_EXCLUDED, "demo figures of the KPI cards, the trend chart and the progress rows"],
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "trend", label_fa: "روند خروجی استاندارد و برنامه", kind: "chart", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(1)", children: [".panelhead h2", ".togglebar button", ".linekey span"], data_rows: true },
+      { id: "quality", label_fa: "کیفیت / تحویل / منابع", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(2)", children: [".panelhead h2", ".minirow label", ".parttitle", ".bullet strong"] },
+      { id: "reports", label_fa: "گزارش‌های قابل انتخاب", kind: "panel", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(1)", children: [".panelhead h2", "button"] },
+      { id: "definitions", label_fa: "شفافیت تعریف شاخص‌ها", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(2)", children: [".panelhead h2", ".bullet strong"] },
+    ],
+  },
+  {
+    page: "37",
+    title_fa: "عملکرد کارکنان و خطوط",
+    route: "/hr/performance",
+    ready_testid: "performance-table",
+    html: `${P37_44}/index.html`,
+    query: "?page=37",
+    files: [...P37_44_FILES, ...pv6(P37_44, "37")],
+    content_selector: "main.content",
+    excluded: P6_EXCLUDED,
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "individual", label_fa: "عملکرد فردی و هدف نسخه‌دار", kind: "table", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(1)", children: [".panelhead h2", ".togglebar button", "th"], later_phase: "PHASE_07" },
+      { id: "time-quality", label_fa: "توزیع زمان و کیفیت کار", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(2)", children: [".panelhead h2", ".minirow label"], later_phase: "PHASE_07" },
+      { id: "deviation", label_fa: "دلیل انحراف از برنامه", kind: "panel", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(1)", children: [".panelhead h2", ".bullet strong"], later_phase: "PHASE_07" },
+      { id: "line-trend", label_fa: "روند خروجی خطوط", kind: "chart", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(2)", children: [".panelhead h2", ".linekey span"], data_rows: true, later_phase: "PHASE_07" },
+    ],
+  },
+  {
+    page: "38",
+    title_fa: "مهارت‌ها، آموزش و درخواست تغییر حقوق",
+    route: "/hr/skills",
+    ready_testid: "skills-table",
+    html: `${P37_44}/index.html`,
+    query: "?page=38",
+    files: [...P37_44_FILES, ...pv6(P37_44, "38")],
+    content_selector: "main.content",
+    excluded: P6_EXCLUDED,
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "skill-file", label_fa: "پرونده مهارت و صلاحیت فرد", kind: "panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(1)", children: [".panelhead h2", "label.field > span", ".parttitle", "th"] },
+      { id: "pay-effect", label_fa: "عملکرد، آموزش و تأثیر بر حقوق", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(2)", children: [".panelhead h2", ".bullet strong"] },
+      { id: "requests", label_fa: "درخواست‌های تأیید و تغییرات نسخه‌دار", kind: "table", frame: "content", selector: "#dashboard > section.panel", children: [".panelhead h2", "th"] },
+    ],
+  },
+];
+MOCKUPS.push(...MOCKUPS_P10);
+
 /** Hand-authored pages (concept PNGs / contact sheets only). Their spec files are never overwritten by the extractor. */
 export const HAND_PAGES = [
   { page: "01", title_fa: "مرکز کنترل سریال — نمای خلاصه", route: "/serials/{serial_id}", ready_testid: "serial-summary" },

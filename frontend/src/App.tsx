@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import { AuthProvider } from "./auth/AuthContext";
+import { PERM10 } from "./api/phase10";
 import { useAuth } from "./auth/context";
 import { BootErrorScreen, LoginScreen, MfaEnrolmentScreen, MfaScreen, PasswordChangeScreen } from "./auth/AuthScreens";
 import { AppShell } from "./components/AppShell";
@@ -31,6 +32,12 @@ import { SchedulePage } from "./pages/SchedulePage";
 import { GapPage } from "./pages/GapPage";
 import { ImportsPage } from "./pages/ImportsPage";
 import { MaterialQaPage } from "./pages/MaterialQaPage";
+import { HrSkillsPage } from "./pages/HrSkillsPage";
+import { ManagementReportPage } from "./pages/ManagementReportPage";
+import { MaterialPricesPage } from "./pages/MaterialPricesPage";
+import { PerformancePage } from "./pages/PerformancePage";
+import { PricingPage } from "./pages/PricingPage";
+import { RatesPage } from "./pages/RatesPage";
 import { ReconciliationPage } from "./pages/ReconciliationPage";
 import { RequirementsPage } from "./pages/RequirementsPage";
 import { SeparationPage } from "./pages/SeparationPage";
@@ -82,6 +89,13 @@ const TITLES: Record<string, string> = {
   "/integration": "یکپارچگی داده راهکاران",
   "/integration/imports": "ورود اطلاعات راهکاران",
   "/integration/reconciliation": "مغایرت و تطبیق",
+  "/pricing": "بهای تمام‌شده و پیشنهاد قیمت",
+  "/pricing/rates": "نرخ دستمزد، ماشین و سربار",
+  "/pricing/material-prices": "قیمت مواد",
+  "/reports": "گزارش‌ها و داشبورد مدیریتی",
+  "/hr": "منابع انسانی",
+  "/hr/performance": "عملکرد کارکنان و خطوط",
+  "/hr/skills": "مهارت‌ها، آموزش و درخواست تغییر حقوق",
 };
 
 /** PHASE_05 pages under /planning, /resources and /maintenance. */
@@ -127,6 +141,33 @@ function Phase06Route({ route }: { route: string }) {
   );
 }
 
+/** PHASE_10 pages under /pricing, /reports and /hr. */
+function Phase10Route({ route }: { route: string }) {
+  const { can, canAny } = useAuth();
+  if (route === "/pricing" || route === "/pricing/") {
+    // the first page of the group the role may read (supply has only the material prices)
+    if (!canAny([PERM10.estimateRead, PERM10.quoteRead])) {
+      if (can(PERM10.rateRead)) return <RatesPage cardId={null} />;
+      if (can(PERM10.priceRead)) return <MaterialPricesPage />;
+    }
+    return <PricingPage estimateId={null} />;
+  }
+  if (route.startsWith("/pricing/estimates")) return <PricingPage estimateId={idAfter(route, "/pricing/estimates")} />;
+  if (route.startsWith("/pricing/rates")) return <RatesPage cardId={idAfter(route, "/pricing/rates")} />;
+  if (route.startsWith("/pricing/material-prices")) return <MaterialPricesPage />;
+  if (route === "/reports" || route.startsWith("/reports/management")) return <ManagementReportPage />;
+  if (route.startsWith("/hr/performance")) return <PerformancePage />;
+  if (route === "/hr" || route.startsWith("/hr/skills")) return <HrSkillsPage />;
+  return (
+    <div className="page" data-testid="page-not-found">
+      <h1>صفحه پیدا نشد</h1>
+      <p>
+        <a href="#/">بازگشت به پیشخوان</a>
+      </p>
+    </div>
+  );
+}
+
 function Page({ route }: { route: string }) {
   const base = `/${route.split("/")[1] ?? ""}`;
   if (route === "/me/sessions") return <MySessionsPage />;
@@ -167,6 +208,10 @@ function Page({ route }: { route: string }) {
     case "/qa":
     case "/integration":
       return <Phase06Route route={route} />;
+    case "/pricing":
+    case "/reports":
+    case "/hr":
+      return <Phase10Route route={route} />;
     case "/":
       return <HomePage />;
     default:

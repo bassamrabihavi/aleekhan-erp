@@ -1,0 +1,160 @@
+// Persian labels of the PHASE_10 pages (PHASE_10_DISCOVERY §9) and the texts of its refusals. Machine values stay in
+// the API. Money is rial and always labelled; an unknown figure is a named text, a figure the reader may not see is
+// «دسترسی محدود» - never 0 and never a sample number.
+import { toFaDigits } from "./format";
+import type { ToneLabel } from "./labels";
+import type { CostComponent, MetricState, PayStage, PriceBasis, RateKind } from "../api/phase10";
+
+export const RESTRICTED = "دسترسی محدود";
+
+/** What is still open and closes a part of the pages. The ids are the packet's temporary ones where no DEC exists. */
+export const OPEN10 = {
+  costing: { id: "DEC-021", text: "روش محاسبه بهای استاندارد (سربار، راه‌اندازی، ابزار، بسته‌بندی، هزینه ثابت و انتظار)" },
+  payApprovers: { id: "DEC-022", text: "تأییدکنندگان مرحله‌های تغییر حقوق" },
+  currency: { id: "P10-D2", text: "نمایش تومان" },
+  skillLevels: { id: "P10-D6", text: "مقیاس سطح مهارت" },
+  metrics: { id: "P10-D7", text: "شاخص‌های اول داشبورد و منبع آن‌ها" },
+  performance: { id: "P10-D5", text: "نمایش عملکرد فردی" },
+} as const;
+
+/** Persian text of the PHASE_10 refusal reasons (errors[].code; costing, hr and analytics refusals.py). */
+export const REASON10: Readonly<Record<string, string>> = {
+  REQUIRED: "این مقدار لازم است.",
+  INVALID: "مقدار پذیرفته نشد (قالب، بازه یا شناسه نادرست است).",
+  RATE_PERIOD_OVERLAP: "شروع این نرخ با یک نسخه تصمیم‌گرفته هم‌پوشانی دارد؛ تاریخ شروع بعدی را وارد کنید.",
+  PRICE_PERIOD_OVERLAP: "شروع این قیمت با یک نسخه تصمیم‌گرفته هم‌پوشانی دارد؛ تاریخ شروع بعدی را وارد کنید.",
+  RATE_CLASS_MISMATCH: "گروه منبع با نوع کارت (دستمزد / ماشین) یکی نیست.",
+  CERTIFICATE_DATES_INVALID: "تاریخ صدور یا پایان اعتبار گواهی درست نیست.",
+  PAY_START_NOT_AFTER_LATEST: "تاریخ شروع باید بعد از آخرین سابقه و درخواست باز همین فرد باشد.",
+  METRIC_DIMENSION_NOT_ALLOWED: "این تفکیک برای شاخص تعریف نشده است.",
+  METRIC_SOURCE_NOT_ALLOWED: "این منبع برای شاخص مجاز نیست.",
+  CARD_ALREADY_EXISTS: "برای این کد یا گروه منبع کارت نرخ وجود دارد؛ نسخه تازه همان کارت را پیشنهاد دهید.",
+  PERIOD_ALREADY_USED: "یک برآورد پس از تاریخ شروع از نسخه قبلی استفاده کرده است؛ تاریخ شروع دیرتری وارد کنید.",
+  ESTIMATE_INCOMPLETE: "برآورد ناقص است؛ تا همه ورودی‌ها کامل نشود بازبینی و صدور ممکن نیست.",
+  ESTIMATE_NOT_REVIEWED: "برآورد این پیشنهاد هنوز بازبینی مالی نشده است.",
+  QUOTE_EXPIRED: "اعتبار پیشنهاد پایان یافته است؛ برآورد تازه با تاریخ بعدی لازم است.",
+  QUOTE_ISSUED_IMMUTABLE: "پیشنهاد صادرشده تغییر نمی‌کند؛ نسخه تازه بسازید.",
+  PAY_REQUEST_STAGE_ORDER: "درخواست در مرحله‌ای نیست که این اقدام را بپذیرد.",
+  METRIC_NOT_PUBLISHED: "این شاخص تعریف منتشرشده ندارد.",
+  COSTING_METHOD_NOT_APPROVED: "روش محاسبه بها هنوز تصویب نشده است (DEC-021).",
+  SKILL_LEVEL_NOT_APPROVED: "مقیاس سطح مهارت هنوز تصویب نشده است (P10-D6).",
+  METRIC_DIMENSION_NOT_LISTED: "فهرست تفکیک‌های مجاز شاخص‌ها هنوز تصویب نشده است (P10-D5).",
+  METRIC_SOURCE_NOT_LISTED: "فهرست منبع‌های مجاز شاخص‌ها هنوز تصویب نشده است (P10-D7).",
+  PAY_STAGE_ALREADY_DECIDED: "شما در یک مرحله همین درخواست تصمیم گرفته‌اید؛ مرحله بعد با شخص دیگری است.",
+  OWN_RECORD: "هیچ‌کس پرونده خودش را ثبت یا تأیید نمی‌کند.",
+};
+
+export const COMPONENT_FA: Record<CostComponent, { label: string; basis: string }> = {
+  MATERIAL: { label: "مواد اولیه", basis: "BOM × قیمت معتبر" },
+  LABOUR: { label: "دستمزد", basis: "زمان OPC × نرخ گروه مهارت" },
+  MACHINE: { label: "ماشین و انرژی", basis: "زمان ماشین × نرخ" },
+  SETUP_LABOUR: { label: "راه‌اندازی — نفر", basis: "زمان راه‌اندازی × نرخ" },
+  SETUP_MACHINE: { label: "راه‌اندازی — ماشین", basis: "زمان راه‌اندازی × نرخ" },
+  TOOLING: { label: "ابزار", basis: "قاعده مصوب ندارد" },
+  PACKAGING: { label: "بسته‌بندی", basis: "قاعده مصوب ندارد" },
+  FIXED_ORDER: { label: "هزینه ثابت سفارش", basis: "قاعده مصوب ندارد" },
+  OVERHEAD: { label: "سربار", basis: "محرک سربار مصوب ندارد" },
+  WAITING: { label: "انتظار", basis: "قاعده مصوب ندارد" },
+};
+
+/** Why a line has no amount: the short name shown in place of the number, the reason and who can fix it. */
+export const PROBLEM_FA: Readonly<Record<string, { name: string; why: string }>> = {
+  MATERIAL_PRICE_MISSING: { name: "قیمت ماده ثبت نشده", why: "برای یک یا چند ماده BOM قیمت تأییدشده وجود ندارد؛ تأمین باید قیمت را ثبت و مدیر تأمین تأیید کند." },
+  MATERIAL_PRICE_EXPIRED: { name: "قیمت ماده منقضی", why: "اعتبار قیمت یک یا چند ماده گذشته است؛ تأمین باید قیمت تازه ثبت کند." },
+  RATE_MISSING: { name: "نرخ ثبت نشده", why: "برای گروه نفر یا ماشین این عملیات نرخ تأییدشده نیست. نرخ ماشین در صفحه نرخ‌ها ثبت می‌شود؛ نرخ دستمزد تا تکمیل قاعده DEC-021 بسته است." },
+  UOM_CONVERSION_MISSING: { name: "تبدیل واحد ندارد", why: "واحد BOM و واحد قیمت یکی نیست و تبدیل تأییدشده‌ای ثبت نشده است." },
+  TIME_STANDARD_MISSING: { name: "زمان استاندارد ندارد", why: "عملیات OPC زمان استاندارد منتشرشده ندارد؛ زمان از فایل یا حدس گرفته نمی‌شود." },
+  BOM_INCOMPLETE: { name: "BOM ناقص", why: "ردیف حل‌نشده یا مقدار نامعلوم در BOM هست؛ مهندسی باید آن را کامل کند." },
+  COMPONENT_POLICY_MISSING: { name: "قاعده مصوب ندارد", why: "کارفرما هنوز تصمیم نگرفته این بخش چگونه حساب شود (DEC-021)؛ تا آن زمان هر برآورد ناقص می‌ماند." },
+};
+export const problemName = (code: string | null | undefined): string => (code ? (PROBLEM_FA[code]?.name ?? code) : "نامشخص");
+
+export const ESTIMATE_STATUS: Record<string, ToneLabel> = {
+  DRAFT: { label: "پیش‌نویس", tone: "neutral" },
+  CALCULATED: { label: "محاسبه‌شده", tone: "info" },
+  REVIEWED: { label: "بازبینی‌شده", tone: "success" },
+  SUPERSEDED: { label: "جایگزین‌شده", tone: "neutral" },
+};
+export const COMPLETENESS: Record<string, ToneLabel> = {
+  COMPLETE: { label: "کامل", tone: "success" },
+  INCOMPLETE: { label: "ناقص", tone: "warning" },
+};
+export const QUOTE_STATUS: Record<string, ToneLabel> = {
+  DRAFT: { label: "پیش‌نویس", tone: "info" },
+  REVIEWED: { label: "بازبینی‌شده", tone: "info" },
+  ISSUED: { label: "صادرشده — ثابت", tone: "success" },
+  EXPIRED: { label: "اعتبار تمام‌شده", tone: "warning" },
+  REVISED: { label: "نسخه تازه دارد", tone: "neutral" },
+  WITHDRAWN: { label: "پس‌گرفته‌شده", tone: "danger" },
+};
+export const PERIOD_STATUS: Record<string, ToneLabel> = {
+  PROPOSED: { label: "منتظر تأیید", tone: "warning" },
+  APPROVED: { label: "تأییدشده", tone: "success" },
+  REJECTED: { label: "ردشده", tone: "danger" },
+  SUPERSEDED: { label: "جایگزین‌شده", tone: "neutral" },
+};
+export const RATE_KIND: Record<RateKind, string> = { LABOUR: "دستمزد", MACHINE: "ماشین", OVERHEAD: "سربار" };
+export const RATE_UNIT: Record<string, string> = {
+  PER_PERSON_MINUTE: "ریال / نفر-دقیقه",
+  PER_MACHINE_MINUTE: "ریال / ماشین-دقیقه",
+  PER_OVERHEAD_DRIVER_UNIT: "ریال / واحد محرک سربار",
+};
+export const PRICE_BASIS: Record<PriceBasis, string> = {
+  LAST_PURCHASE: "آخرین خرید",
+  SUPPLIER_QUOTATION: "پیش‌فاکتور تأمین‌کننده",
+  AGREED_STANDARD: "قیمت استاندارد توافقی",
+};
+export const CERTIFICATE_STATUS: Record<string, ToneLabel> = {
+  VALID: { label: "معتبر", tone: "success" },
+  EXPIRED: { label: "منقضی", tone: "danger" },
+  REVOKED: { label: "باطل‌شده", tone: "neutral" },
+};
+export const TRAINING_RESULT: Record<string, ToneLabel> = {
+  IN_PROGRESS: { label: "در حال آموزش", tone: "info" },
+  PASSED: { label: "گذرانده", tone: "success" },
+  NOT_PASSED: { label: "نگذرانده", tone: "danger" },
+};
+export const PAY_STAGE: Record<PayStage, ToneLabel> = {
+  DRAFT: { label: "پیش‌نویس", tone: "neutral" },
+  PERFORMANCE_REVIEW: { label: "بررسی عملکرد", tone: "info" },
+  HR_REVIEW: { label: "بررسی منابع انسانی", tone: "warning" },
+  MANAGEMENT_APPROVAL: { label: "تأیید مدیریت", tone: "warning" },
+  APPROVED: { label: "تأییدشده", tone: "success" },
+  EFFECTIVE: { label: "اجراشده", tone: "success" },
+  REJECTED: { label: "ردشده", tone: "danger" },
+  WITHDRAWN: { label: "پس‌گرفته‌شده", tone: "neutral" },
+};
+export const METRIC_STATE: Record<MetricState, ToneLabel> = {
+  OK: { label: "به‌روز و کامل", tone: "success" },
+  STALE: { label: "کهنه", tone: "warning" },
+  UNAVAILABLE: { label: "داده در دسترس نیست", tone: "neutral" },
+  NOT_APPROVED: { label: "تعریف مصوب ندارد", tone: "neutral" },
+};
+export const METRIC_STATUS: Record<string, ToneLabel> = {
+  PROPOSED: { label: "پیشنهادی", tone: "warning" },
+  APPROVED: { label: "تأییدشده، منتشرنشده", tone: "info" },
+  REJECTED: { label: "ردشده", tone: "danger" },
+  PUBLISHED: { label: "منتشرشده", tone: "success" },
+  RETIRED: { label: "بازنشسته", tone: "neutral" },
+};
+
+/** What the reader can do after a refusal, by HTTP status / code (shown under the server's own message). */
+export function nextStep(status: number | null, code: string | null): string | null {
+  if (code === "MFA_REQUIRED") return "برای این اقدام کد دومرحله‌ای تازه لازم است؛ دوباره بزنید و کد را وارد کنید.";
+  if (code === "RULE_NOT_APPROVED") return null;
+  if (code === "IDEMPOTENCY_IN_PROGRESS") return "همین درخواست هنوز در حال انجام است؛ چند ثانیه بعد دوباره بزنید. دوباره‌زدن مورد تکراری نمی‌سازد.";
+  if (code === "IDEMPOTENCY_KEY_REUSED") return "فرم پس از ارسال قبلی تغییر کرده است؛ یک بار دیگر ثبت کنید.";
+  if (code === "VERSION_CONFLICT") return null;
+  if (status === null || status >= 500) return "نتیجه معلوم نیست. دوباره بزنید: همان درخواست فرستاده می‌شود و مورد تکراری ساخته نمی‌شود.";
+  if (status === 409) return "وضعیت این مورد این اقدام را نمی‌پذیرد؛ داده تازه را ببینید و دوباره تصمیم بگیرید.";
+  if (status === 412) return "مورد در این فاصله تغییر کرده است؛ داده تازه را ببینید و دوباره ثبت کنید.";
+  if (status === 422 || status === 400) return "ورودی‌ها را اصلاح کنید و دوباره بفرستید؛ چیزی ثبت نشده است.";
+  if (status === 429) return "تعداد درخواست‌ها از حد گذشته است؛ حدود یک دقیقه صبر کنید و دوباره بزنید. چیزی از فرم پاک نمی‌شود.";
+  if (status === 404) return "این مورد پیدا نشد یا برای نقش شما قابل دیدن نیست.";
+  return null;
+}
+
+export const faCount = (n: number | null | undefined, loading = false): string => (n === null || n === undefined ? (loading ? "…" : "—") : toFaDigits(n));
+
+/** A record id typed by hand (the form the API takes). */
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

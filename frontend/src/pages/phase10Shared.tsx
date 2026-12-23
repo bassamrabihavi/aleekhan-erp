@@ -1,0 +1,191 @@
+// Shared PHASE_10 presentation (PHASE_10_DISCOVERY §9): page strips, money with its unit and its two honest gaps
+// (unknown / not visible), a reference field that asks another module only when the caller may read it, the refusal
+// box with the next step, and the approve / reject and reason dialogs with a key that survives a retry.
+import { useState, type ReactNode } from "react";
+
+import { ApiError } from "../api/client";
+import type { ApiResponse } from "../api/http";
+import type { QueryKey } from "@tanstack/react-query";
+import { PERM10 } from "../api/phase10";
+import { useAuth } from "../auth/context";
+import { ActionError } from "../components/ActionError";
+import { Dialog } from "../components/Dialog";
+import { Field } from "../components/Form";
+import { SearchPicker, type FetchPick, type PickOption } from "../components/SearchPicker";
+import { useAction10, useOnConflict, type Action10 } from "../lib/action10";
+import { shortId } from "../lib/labels06";
+import { nextStep, problemName, RESTRICTED, UUID } from "../lib/labels10";
+import { faNumber } from "../lib/money10";
+
+
+/** «دسترسی محدود»: the figure exists or may exist, the reader may not see it. Nothing else is said about it. */
+export function Restricted({ testId = "restricted" }: { testId?: string }) {
+  return <span className="p10restricted" data-testid={testId}>{RESTRICTED}</span>;
+}
+
+/** Rial, always labelled. `undefined` = absent from the answer (not visible), null = could not be calculated. */
+export function Money({ value, problem, testId, unit = true }: { value: string | null | undefined; problem?: string | null; testId?: string; unit?: boolean }) {
+  if (value === undefined) return <Restricted {...(testId ? { testId } : {})} />;
+  if (value === null) return <span className="p10missing" data-testid={testId}>{problem ? problemName(problem) : "ناقص — محاسبه نشد"}</span>;
+  return <span className="p10money" data-testid={testId}><bdi>{faNumber(value)}</bdi>{unit ? " ریال" : ""}</span>;
+}
+
+/** The refusal of an action and what to do next (409 / 412 / 422 / 429 / no answer). */
+export function ActionError10({ error }: { error: unknown }) {
+  if (!error) return null;
+  const e = error instanceof ApiError ? error : null;
+  const hint = nextStep(e?.status ?? null, e?.code ?? null);
+  return (
+    <div className="p10error">
+      <ActionError error={error} />
+      {hint ? <p className="p10error__next" data-testid="action-next">{hint}</p> : null}
+    </div>
+  );
+}
+
+const PRICING_TABS: readonly (readonly [string, string, string, readonly string[]])[] = [
+  ["pricing", "#/pricing", "برآورد و پیشنهاد قیمت (۳۴)", [PERM10.estimateRead, PERM10.quoteRead]],
+  ["rates", "#/pricing/rates", "نرخ‌ها", [PERM10.rateRead]],
+  ["prices", "#/pricing/material-prices", "قیمت مواد", [PERM10.priceRead]],
+];
+const HR_TABS: readonly (readonly [string, string, string, readonly string[]])[] = [
+  ["performance", "#/hr/performance", "عملکرد کارکنان و خطوط (۳۷)", [PERM10.performanceRead, PERM10.skillRead]],
+  ["skills", "#/hr/skills", "مهارت، آموزش و حقوق (۳۸)", [PERM10.skillRead, PERM10.payRead]],
+];
+
+export function P10Tabs({ group, current }: { group: "pricing" | "hr"; current: string }) {
+  const { canAny } = useAuth();
+  const tabs = group === "pricing" ? PRICING_TABS : HR_TABS;
+  return (
+    <nav className="pagetabs" aria-label={group === "pricing" ? "صفحه‌های بهای تمام‌شده و قیمت" : "صفحه‌های منابع انسانی"} data-testid="p10-tabs">
+      {tabs.filter(([key, , , perms]) => key === current || canAny(perms)).map(([key, href, label]) =>
+        key === current ? <span key={key} className="pagetabs__item" aria-current="page">{label}</span> : <a key={key} href={href} className="pagetabs__item">{label}</a>,
+      )}
+    </nav>
+  );
+}
+
+export interface RefFieldProps {
+  label: string;
+  /** What is being named, for the text of the fallback («مشتری», «فرد», …). */
+  noun: string;
+  testId: string;
+  value: string;
+  onChange: (id: string) => void;
+  /** Read permission of the list's own module. */
+  permission: string;
+  queryKey: readonly unknown[];
+  fetchPage: FetchPick;
+  searchable?: boolean;
+  /** Rows the PHASE_10 answers already name; offered when the list is not readable. */
+  known?: readonly PickOption[];
+  /** The typed form the API takes (default: the record's id). */
+  pattern?: RegExp;
+  patternHint?: string;
+}
+
+/** A reference to a record of another module. With the permission: the normal picker. Without it, or when the list
+ * answers 403: a clear text with the permission's name, the records already known here, and the id typed by hand. */
+export function RefField({ label, noun, testId, value, onChange, permission, queryKey, fetchPage, searchable = true, known = [], pattern = UUID, patternHint }: RefFieldProps) {
+  const { can } = useAuth();
+  const [refused, setRefused] = useState(false);
+  if (can(permission) && !refused) {
+    const guarded: FetchPick = async (q, cursor, signal) => {
+      try {
+        return await fetchPage(q, cursor, signal);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 403) setRefused(true);
+        throw e;
+      }
+    };
+    return <SearchPicker label={label} testId={testId} value={value} onChange={onChange} queryKey={queryKey} fetchPage={guarded} searchable={searchable} emptyLabel="— انتخاب —" noneHint={`${noun}ی ثبت نشده است.`} />;
+  }
+  const bad = value !== "" && !pattern.test(value);
+  const listed = known.some((k) => k.id === value);
+  return (
+    <div className="p10ref" data-testid={`${testId}-fallback`}>
+      {known.length > 0 ? (
+        <Field label={`${label} — موارد شناخته‌شده در همین صفحه`}>
+          {(id) => (
+            <select id={id} className="input" value={listed ? value : ""} onChange={(e) => { onChange(e.target.value); }} data-testid={`${testId}-known`}>
+              <option value="">— انتخاب یا وارد کردن شناسه —</option>
+              {known.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+            </select>
+          )}
+        </Field>
+      ) : null}
+      <Field label={known.length > 0 ? `یا شناسه ${noun}` : label} hint={`فهرست ${noun} برای نقش شما باز نیست (${permission}). ${patternHint ?? `شناسه ${noun} را از دارنده آن بگیرید و اینجا وارد کنید.`}`}>
+        {(id, hintId) => <input id={id} className="input" dir="ltr" autoComplete="off" value={value} aria-invalid={bad} aria-describedby={hintId} onChange={(e) => { onChange(e.target.value.trim()); }} data-testid={`${testId}-id`} />}
+      </Field>
+      {bad ? <p className="field__error" role="alert">قالب شناسه درست نیست.</p> : null}
+    </div>
+  );
+}
+
+export function FormButtons({ action, label, disabled = false, onClose, testId, primary = true }: { action: Action10; label: string; disabled?: boolean; onClose: () => void; testId: string; primary?: boolean }) {
+  return (
+    <div className="form__actions">
+      <button type="submit" className={primary ? "btn btn--primary" : "btn btn--danger"} disabled={action.pending || disabled} data-testid={testId}>{action.pending ? "در حال ثبت…" : label}</button>
+      <button type="button" className="btn btn--secondary" onClick={onClose}>انصراف</button>
+    </div>
+  );
+}
+
+/** Approve / reject with a mandatory note (rates, material prices, skill levels, pay stages). */
+export function DecisionDialog({ title, summary, send, invalidate, onClose, onDone, onConflict, testId = "decision-dialog" }: { title: string; summary?: ReactNode; send: (body: { decision: "APPROVE" | "REJECT"; note: string }, key: string) => Promise<ApiResponse<unknown>>; invalidate: QueryKey[]; onClose: () => void; onDone?: () => void; onConflict?: () => void; testId?: string }) {
+  const action = useAction10();
+  useOnConflict(action.error, onConflict);
+  const [decision, setDecision] = useState<"APPROVE" | "REJECT">("APPROVE");
+  const [note, setNote] = useState("");
+  const body = { decision, note: note.trim() };
+  return (
+    <Dialog title={title} onClose={onClose} testId={testId}>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); void action.run((key) => send(body, key), invalidate, JSON.stringify(body)).then((r) => { if (r) { onDone?.(); onClose(); } }); }}>
+        {summary ? <div className="lead">{summary}</div> : null}
+        <fieldset className="pickset pickset--inline">
+          <legend>تصمیم</legend>
+          <label className="check"><input type="radio" name="decision" checked={decision === "APPROVE"} onChange={() => { setDecision("APPROVE"); }} data-testid="decision-approve" /> تأیید</label>
+          <label className="check"><input type="radio" name="decision" checked={decision === "REJECT"} onChange={() => { setDecision("REJECT"); }} data-testid="decision-reject" /> رد</label>
+        </fieldset>
+        <Field label="یادداشت (در ممیزی ثبت می‌شود)">{(id) => <textarea id={id} className="input" rows={3} maxLength={2000} value={note} onChange={(e) => { setNote(e.target.value); }} data-testid="decision-note" />}</Field>
+        <ActionError10 error={action.error} />
+        <FormButtons action={action} label="ثبت تصمیم" disabled={body.note.length < 3} onClose={onClose} testId="decision-submit" />
+      </form>
+    </Dialog>
+  );
+}
+
+/** One mandatory text (reason or note) before an audited action. */
+export function TextDialog({ title, summary, label, submit, danger = false, send, invalidate, onClose, testId }: { title: string; summary?: ReactNode; label: string; submit: string; danger?: boolean; send: (text: string, key: string) => Promise<ApiResponse<unknown>>; invalidate: QueryKey[]; onClose: () => void; testId: string }) {
+  const action = useAction10();
+  const [text, setText] = useState("");
+  const t = text.trim();
+  return (
+    <Dialog title={title} onClose={onClose} testId={testId}>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); void action.run((key) => send(t, key), invalidate, t).then((r) => { if (r) onClose(); }); }}>
+        {summary ? <div className="lead">{summary}</div> : null}
+        <Field label={label}>{(id) => <textarea id={id} className="input" rows={3} maxLength={2000} value={text} onChange={(e) => { setText(e.target.value); }} data-testid={`${testId}-text`} />}</Field>
+        <ActionError10 error={action.error} />
+        <FormButtons action={action} label={submit} disabled={t.length < 3} onClose={onClose} testId={`${testId}-submit`} primary={!danger} />
+      </form>
+    </Dialog>
+  );
+}
+
+/** A page the caller has no permission for (the route guard of the page itself; the server refuses as well). */
+export function DeniedPage({ page, title, text, testId }: { page: string; title: string; text: string; testId: string }) {
+  return (
+    <div className="page" data-testid={testId}>
+      <div className="page__head"><div className="page__intro"><p className="eyebrow">{page}</p><h1>{title}</h1></div></div>
+      <p className="state" role="status" data-testid={`${testId}-denied`}>{text}</p>
+    </div>
+  );
+}
+
+/** «تصمیم» of a proposed row: the button, or the reason why it is not this person's. */
+export function DecideCell({ open, may, own, who, by, onDecide, testId }: { open: boolean; may: boolean; own: boolean; who: string; by: string | null; onDecide: () => void; testId: string }) {
+  if (!open) return by ? <span>تصمیم: <code dir="ltr">{shortId(by)}</code></span> : <span>—</span>;
+  if (!may) return <span className="p10hint">منتظر {who}</span>;
+  if (own) return <span className="p10hint">پیشنهاددهنده تأیید نمی‌کند</span>;
+  return <button type="button" className="btn btn--outline btn--small" onClick={onDecide} data-testid={testId}>تصمیم (MFA)</button>;
+}
