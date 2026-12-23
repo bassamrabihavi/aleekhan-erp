@@ -25,7 +25,12 @@ from platform_core.devtools import phase02_factories as f
 from platform_core.devtools.phase02_engine import holder
 from platform_core.devtools.planning_workbook import SYN, base_sheets, sha, write_workbook
 from platform_core.engine.context import Actor, RequestContext
-from platform_core.engine.errors import PayloadTooLarge, RuleNotApproved, ValidationFailed
+from platform_core.engine.errors import (
+    EngineContractError,
+    PayloadTooLarge,
+    RuleNotApproved,
+    ValidationFailed,
+)
 from platform_core.integration import imports as im
 from platform_core.integration.models import (
     BatchStatus,
@@ -500,14 +505,21 @@ def test_a_permanent_failure_is_not_retried() -> None:
 
 def test_other_sources_stay_rule_not_approved() -> None:
     ctx = RequestContext(Actor.system(), request_id=uuid.uuid4())
-    for code, decision in (("legacy_planning_xlsm", "DEC-025"), ("rahkaran_excel", "DEC-016")):
+    # 06.8: DEC-016 (c) is APPROVED, but the Rahkaran stock export is applied by the warehouse snapshot
+    # (account_snapshot), never by the generic apply: no applier is registered, so the generic apply stays
+    # refused (programming-contract error, nothing written; no API route reaches it)
+    for code, decision in (("legacy_planning_xlsm", "DEC-025"), ("rahkaran_excel", None)):
         content = b"SYNTHETIC " + uuid.uuid4().bytes
         b = im.receive_file(ctx, source_code=code, content=content, original_name="s").batch
         im.stage_rows(ctx, b.id, [im.StagingInput(1, {"k": "v"}, "SYN")])
         im.validate_batch(ctx, b.id)
-        with pytest.raises(RuleNotApproved) as exc:
-            im.apply_batch(ctx, b.id, applier=lambda uow, batch: im.ApplyOutcome(0, 0, {}))
-        assert exc.value.decision_id == decision
+        if decision is None:
+            with pytest.raises(EngineContractError, match="no apply implementation is registered"):
+                im.apply_batch(ctx, b.id, applier=lambda uow, batch: im.ApplyOutcome(0, 0, {}))
+        else:
+            with pytest.raises(RuleNotApproved) as exc:
+                im.apply_batch(ctx, b.id, applier=lambda uow, batch: im.ApplyOutcome(0, 0, {}))
+            assert exc.value.decision_id == decision
         b.refresh_from_db()
         assert b.status == BatchStatus.VALIDATED
     # 03.6 registered the two engineering legacy sources (DEC-007 / DEC-009), 04.6 the Rahkaran item list

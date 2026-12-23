@@ -738,7 +738,7 @@ def _transient() -> OperationalError:
     return exc
 
 
-def test_import_raises_snapshot_conflicts_once_and_the_gates_stay_closed(p: People) -> None:
+def test_import_raises_snapshot_conflicts_once_and_never_accounts_the_snapshot(p: People) -> None:
     known, unit = w.stock_material()
     prof = _approved_profile(p, unit.code)
     content = _workbook(known)
@@ -770,12 +770,16 @@ def test_import_raises_snapshot_conflicts_once_and_the_gates_stay_closed(p: Peop
     assert q["staged_snapshots"] == 1 and q["open_conflicts"] == 2
     assert q["attention"] == ["SNAPSHOT_NOT_ACCOUNTED", "SNAPSHOT_STAGED_NOT_ACCOUNTED", "CONFLICTS_OPEN"]
     assert q["import"]["freshness"] == "fresh" and q["import"]["threshold_basis"] == "TECHNICAL_DEFAULT"
-    # no gate is opened by the integration: accounting stays 409 RULE_NOT_APPROVED (DEC-016)
+    # the integration never accounts: the snapshot stays STAGED until the warehouse manager accepts it after
+    # checking its totals (06.8: DEC-016 (c) APPROVED - the rule gate is open; this file's control totals do
+    # not balance, so the manager's acceptance is refused for that reason, never RULE_NOT_APPROVED)
     assert run.result.snapshot_id is not None
     snap = SourceSnapshot.objects.get(pk=run.result.snapshot_id)
+    assert snap.status == "STAGED"
     with pytest.raises(AleekhanError) as exc:
         snapshots.account_snapshot(p.whm.caller, snap.pk, expected_version=snap.row_version)
-    assert exc.value.code.value == "RULE_NOT_APPROVED" and exc.value.decision_id == "DEC-016"
+    assert exc.value.code.value == "STATE_TRANSITION_NOT_ALLOWED"
+    assert "SNAPSHOT_CONTROL_TOTALS_FAILED" in {e.code for e in exc.value.errors}
     assert SourceSnapshot.objects.get(pk=snap.pk).status == "STAGED"
 
 

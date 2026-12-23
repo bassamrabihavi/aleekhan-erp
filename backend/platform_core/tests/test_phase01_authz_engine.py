@@ -124,6 +124,8 @@ def test_dec056_exception_counts_only_for_the_owner_ba_grants() -> None:
             "integration.reconciliation.signoff",
             "warehouse.count.approve",
             "supply.requisition.approve",
+            # DEC-015 (a) APPROVED (matrix v6.1, 0060): the opening balance (section-14 OA cell)
+            "warehouse.opening.post",
         }
     )
     for action in P.OWNER_BA_ACTIONS:

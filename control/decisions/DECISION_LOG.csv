@@ -215,3 +215,5 @@ DEC-146,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-14 (a)"
 DEC-119,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-8 (a)"
 DEC-016,APPROVED,Bassam (employer),2026-12-23,card in PHASE_06 thread 11:30 UTC 2026-12-23 option (c): warehouse manager accepts each export after checking totals; same-date files flagged; missing items only counted; age limit = technical default 24h (labelled)
 DEC-016,APPROVED,APPROVED (employer card PHASE_06),2026-12-23,"(c) warehouse manager accepts; 24h technical default"
+DEC-097,APPROVED,Bassam (employer),2026-12-23,card in PHASE_06 thread 11:46 UTC 2026-12-23 option (a): warehouse reserves specific rolls/lots per serial (system suggests nearest expiry then oldest); missing = shortage; order of two serials as warehouse confirms; release needs a reason
+DEC-097,APPROVED,APPROVED (employer card PHASE_06),2026-12-23,"N6-4 (a)"

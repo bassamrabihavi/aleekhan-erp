@@ -314,9 +314,14 @@ def test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned() ->
     versions = dict(
         Role.objects.filter(code__in=list(V50.PREVIOUS_VERSIONS)).values_list("code", "matrix_version")
     )
-    # 0054 (DEC-094 = N6-1 (a) APPROVED) moved every PHASE_05 re-used role on to 6.0
+    # 0054 (DEC-094 = N6-1 (a) APPROVED) moved every PHASE_05 re-used role on to 6.0, 0060 (DEC-015 (a)
+    # APPROVED, matrix v6.1) the owner on to 6.1
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
-    assert versions == {c: "6.0" if c in v60.PREVIOUS_VERSIONS else "5.0" for c in V50.PREVIOUS_VERSIONS}
+    v61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
+    assert versions == {
+        c: "6.1" if c in v61.ROLES else "6.0" if c in v60.PREVIOUS_VERSIONS else "5.0"
+        for c in V50.PREVIOUS_VERSIONS
+    }
     # nobody else holds a PHASE_05 permission (employee, it_ops, security_auditor, other business roles)
     holders = set().union(*grants.values())
     assert holders == set(V50.ROLES) | set(V50.PREVIOUS_VERSIONS)

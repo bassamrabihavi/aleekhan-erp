@@ -1,0 +1,15 @@
+# command: .venv/bin/python /tmp/w068/probe_inv.py ops/backup/drill_verify_phase06.py test_068w_f
+# cwd: ~/aleekhan-erp
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-23T16:05:58Z
+# ---- output
+at head (0060 applied): (True,)
+negative probe, one v6.1 grant removed (rolled back): (False,)
+after rollback: (True,)
+# exit code: 0
+# finished (UTC): 2026-12-23T16:05:59Z

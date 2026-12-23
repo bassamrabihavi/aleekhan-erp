@@ -536,9 +536,12 @@ class SourceApplyPolicy:
 
 
 # In-code registry, edited only in reviewed commits (like ``engine.rules``): no setting, environment variable
-# or DB row can unlock the apply of another source. Every other source stays RULE_NOT_APPROVED (Rahkaran:
-# DEC-016; legacy order/serial migration: DEC-025 / DEC-035, PHASE_12). Supersede and compensate stay gated
-# for every source.
+# or DB row can unlock the apply of another source. Every other source stays RULE_NOT_APPROVED (legacy
+# order/serial migration: DEC-025 / DEC-035, PHASE_12). Rahkaran stock (``rahkaran_excel``, DEC-016 (c)
+# APPROVED in 06.8) is applied by the warehouse snapshot (``warehouse.snapshots.account_snapshot``), never by
+# this generic apply: with no policy registered its apply / supersede / compensate end in the "no
+# implementation" contract error (nothing written; no API route calls them). Supersede and compensate stay
+# gated for every source.
 _SOURCE_APPLY_POLICIES: Final[dict[str, SourceApplyPolicy]] = {
     "planning_catalogue_xlsm": SourceApplyPolicy(
         decisions=frozenset({"DEC-005"}),
