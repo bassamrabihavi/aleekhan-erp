@@ -1,0 +1,227 @@
+"""PHASE_11 / 11.3 part A: the same use cases from two connections (synthetic data, removed by the flush).
+
+The second session is proven to wait for the first (``pg_blocking_pids``) and then decides on its result."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+
+from platform_core.devtools import phase02_factories as f2
+from platform_core.devtools import phase11_factories as f
+from platform_core.engine import idempotency as idem
+from platform_core.engine.errors import AleekhanError
+from platform_core.params import field_values, fields, layouts
+from platform_core.rules import registry, simulation
+from platform_core.rules.models import RuleDefinition, RuleRevision, RuleSimulation
+from platform_core.rules.refusals import R11
+from platform_core.tests.test_phase05_db_races import _second_session_waits_for_first
+
+from . import phase11_world as w
+from .test_phase11_fields import act as act_layout
+from .test_phase11_fields import in_force, layout_of, put, step
+from .test_phase11_rules import act, plus
+
+pytestmark = pytest.mark.django_db(transaction=True)
+
+
+@pytest.fixture
+def p(audit_cleanup: None, monkeypatch: pytest.MonkeyPatch) -> w.People:
+    w.world(monkeypatch)
+    w.open_gates(monkeypatch, *w.ALL)
+    w.grant(w.AUTHOR, "identity.customer.read", "identity.customer.manage")
+    w.grant(w.CHECKER, "identity.customer.read")
+    return w.people()
+
+
+def race(first: Callable[[], Any], second: Callable[[], Any]) -> Any:
+    return _second_session_waits_for_first(second, first)
+
+
+def lost(result: Any, code: str) -> None:
+    assert isinstance(result, AleekhanError), result
+    assert code in [str(result.code), *(e.code for e in result.errors)], (result.code, result.errors)
+
+
+def one_published(rule: RuleDefinition) -> RuleRevision:
+    return RuleRevision.objects.get(rule=rule, status="PUBLISHED")
+
+
+def test_one_revision_published_twice(p: w.People) -> None:
+    rule = w.new_rule(p.author)
+    rev = w.approved(p, rule)
+    result = race(
+        lambda: act(registry.publish_revision, p.checker, rule, rev),
+        lambda: act(registry.publish_revision, p.checker2, rule, rev),
+    )
+    lost(result, "VERSION_CONFLICT")
+    assert one_published(rule).published_by_id == p.checker.pk
+
+
+def test_two_revisions_published_together(p: w.People) -> None:
+    rule = w.new_rule(p.author)
+    one = w.approved(p, rule)
+    two = w.approved(p, rule, expression=plus("5"), cases=[w.case(expected="6")])
+    result = race(
+        lambda: act(registry.publish_revision, p.checker, rule, two),
+        lambda: act(registry.publish_revision, p.checker2, rule, one),
+    )
+    lost(result, R11.REVISION_OUTDATED)  # an older draft does not replace the later one
+    assert one_published(rule).pk == two.pk
+
+
+def _with_history(p: w.People) -> tuple[RuleDefinition, RuleRevision, RuleRevision]:
+    rule = w.new_rule(p.author)
+    one = w.published(p, rule)
+    w.published(p, rule)
+    three = w.approved(p, rule, expression=plus("7"), cases=[w.case(expected="8")])
+    rule.refresh_from_db()
+    return rule, one, three
+
+
+def _back(p: w.People, rule: RuleDefinition, target: RuleRevision) -> Any:
+    return registry.rollback_rule(
+        p.checker2.caller,
+        rule.pk,
+        target_revision_id=target.pk,
+        expected_version=rule.row_version,
+        reason="synthetic",
+    )
+
+
+def test_a_rollback_loses_against_a_publication(p: w.People) -> None:
+    rule, one, three = _with_history(p)
+    result = race(lambda: act(registry.publish_revision, p.checker, rule, three), lambda: _back(p, rule, one))
+    lost(result, "VERSION_CONFLICT")
+    assert one_published(rule).pk == three.pk
+
+
+def test_a_publication_loses_against_a_rollback(p: w.People) -> None:
+    rule, one, three = _with_history(p)
+    result = race(lambda: _back(p, rule, one), lambda: act(registry.publish_revision, p.checker, rule, three))
+    lost(result, R11.REVISION_OUTDATED)
+    assert one_published(rule).restored_from_id == one.pk
+
+
+def test_an_edit_next_to_the_submission(p: w.People) -> None:
+    rule = w.new_rule(p.author)
+    rev = w.draft(p.author, rule)
+    rev = registry.add_golden_cases(
+        p.author.caller, rule.pk, rev.pk, expected_version=rev.row_version, cases=[w.case()]
+    )
+    v = rev.row_version
+    result = race(
+        lambda: registry.submit_revision(p.author.caller, rule.pk, rev.pk, expected_version=v),
+        lambda: registry.update_revision(
+            p.author2.caller, rule.pk, rev.pk, expected_version=v, reason="late", expression=plus("9")
+        ),
+    )
+    lost(result, "VERSION_CONFLICT")
+    rev.refresh_from_db()
+    assert rev.status == "IN_REVIEW" and rev.author_ids == [str(p.author.pk)]
+
+
+def test_two_rules_cannot_close_a_circle_together(p: w.People) -> None:
+    a, b = w.new_rule(p.author), w.new_rule(p.author)
+
+    def uses(rule: RuleDefinition, other: RuleDefinition) -> RuleRevision:
+        return w.approved(
+            p,
+            rule,
+            inputs=[f.inp(other.rule_key)],
+            expression={"op": "ADD", "args": [f.var(other.rule_key), f.lit("1")]},
+            cases=[w.case(inputs={other.rule_key: "1"})],
+        )
+
+    ra, rb = uses(a, b), uses(b, a)
+    result = race(
+        lambda: act(registry.publish_revision, p.checker, a, ra),
+        lambda: act(registry.publish_revision, p.checker2, b, rb),
+    )
+    lost(result, R11.RULE_EXPRESSION_CYCLE)
+
+
+def test_the_same_request_twice_makes_one_draft(p: w.People) -> None:
+    rule = w.new_rule(p.author)
+    key, ctx = uuid.uuid4(), p.author.caller.context()
+
+    def send() -> idem.IdempotentResult:
+        def handler(_uow: Any) -> idem.StoredResponse:
+            return idem.StoredResponse(201, {"revision_id": str(w.draft(p.author, rule).pk)})
+
+        return idem.run_idempotent(ctx, key=key, method="POST", endpoint="/x", body={"a": 1}, handler=handler)
+
+    first, second = send(), send()
+    assert second.replayed and second.response.body == first.response.body
+    assert RuleRevision.objects.filter(rule=rule).count() == 1
+
+
+def test_a_simulation_runs_read_only_in_its_own_transaction(p: w.People) -> None:
+    rule = w.new_rule(p.author)
+    rev = w.submitted(p.author, rule)
+    s = simulation.request_simulation(p.author.caller, rule.pk, rev.pk, expected_version=rev.row_version)
+    simulation.run_simulation(s.pk)
+    s.refresh_from_db()
+    assert (s.state, s.golden_passed) == ("SUCCEEDED", True) and len(s.impacts) == 6
+
+
+def test_a_simulation_starts_once(p: w.People) -> None:
+    rule = w.new_rule(p.author)
+    rev = w.draft(p.author, rule)
+    s = simulation.request_simulation(p.author.caller, rule.pk, rev.pk, expected_version=rev.row_version)
+    result = race(lambda: simulation.run_simulation(s.pk), lambda: simulation.run_simulation(s.pk))
+    lost(result, R11.STATE_NOT_ALLOWED)
+    assert RuleSimulation.objects.get(pk=s.pk).state == "SUCCEEDED"
+
+
+def test_two_writers_of_one_record(p: w.People) -> None:
+    d = f.dynamic_field()
+    in_force(p, layout_of(p.author), f.entry(d.field_key, 2))
+    c = f2.customer()
+
+    def write(who: Any, text: str) -> Any:
+        return field_values.update_values(
+            who.caller,
+            "customer",
+            c.pk,
+            expected_version=1,  # both saw the record without values
+            values=[{"field_key": d.field_key, "value": text}],
+        )
+
+    lost(race(lambda: write(p.author, "one"), lambda: write(p.author2, "two")), "VERSION_CONFLICT")
+    got = field_values.get_values(p.author.caller, "customer", c.pk)
+    assert got["values"] == [{"field_key": d.field_key, "value": "one"}]
+
+
+def test_a_value_next_to_the_retirement_of_its_field(p: w.People) -> None:
+    d = f.dynamic_field()
+    in_force(p, layout_of(p.author), f.entry(d.field_key, 2))
+    c = f2.customer()
+    d.refresh_from_db()
+    result = race(
+        lambda: step(fields.retire_field, p.checker, d), lambda: put(p.author, c, {d.field_key: "late"})
+    )
+    lost(result, R11.FIELD_NOT_EDITABLE)
+
+
+def test_a_layout_next_to_the_retirement_of_its_field(p: w.People) -> None:
+    d = f.dynamic_field()
+    lay = layout_of(p.author)
+    rev = layouts.draft_revision(
+        p.author.caller,
+        lay.pk,
+        fields=[f.entry("display_name_fa", 1), f.entry(d.field_key, 2, required=True)],
+        effective_from=f.later(),
+        reason="synthetic",
+    )
+    rev = layouts.submit_revision(p.author.caller, lay.pk, rev.pk, expected_version=rev.row_version)
+    rev = act_layout(layouts.approve_revision, p.checker, lay, rev)
+    d.refresh_from_db()
+    result = race(
+        lambda: step(fields.retire_field, p.checker, d),
+        lambda: act_layout(layouts.publish_revision, p.checker2, lay, rev),
+    )
+    lost(result, R11.LAYOUT_FIELD_NOT_PUBLISHED)

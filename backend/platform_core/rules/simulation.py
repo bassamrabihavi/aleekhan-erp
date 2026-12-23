@@ -1,0 +1,206 @@
+"""Impact of a rule revision on orders and plan before it is published (PHASE_11 / 11.3 part A, D11).
+
+``request_simulation`` stores the request (QUEUED); ``run_simulation`` computes and closes it. The API answers
+202 after the first; what calls the second (queue runner or request) is decided in 11.4 / part B. The rule is
+not changed and no business record is written.
+
+**What the figure means.** Every record in the scope of the revision is judged twice: by this revision and by
+the one in force now for the **same scope** (nothing in force: no result). ``affected_count`` = orders or
+serials with a different outcome. A refusal such as a division by zero is an outcome too. If a needed value is
+missing in the record, the rule says nothing about it and it does not count.
+
+**Deterministic.** The run is a read-only REPEATABLE READ transaction, so all figures describe one state of
+the data, and it fails when the draft changed after the request. Same data, same revision: same figures.
+
+**Never estimated.** ``NOT_AVAILABLE`` with a code: the domain needs a later phase, it cannot supply an input
+(``INPUT_NOT_PROVIDED``), a quantity has another unit (``UNIT_NOT_COMPARABLE``), the scope is a line or unit,
+or a used rule cannot be resolved. ``DENIED``: the person who asked may not read that domain.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from typing import Any, Final
+
+from django.db import connection, transaction
+from django.db.models.functions import Now
+
+from platform_core.authz.policy import Caller, RecordScope, can
+from platform_core.engine.context import Actor, RequestContext, db_now
+from platform_core.engine.errors import AleekhanError, NotFound
+from platform_core.engine.uow import unit_of_work
+
+from . import adapters, golden, lifecycle
+from . import effective as E
+from . import expression as X
+from .models import RuleRevision, RuleSimulation, SimulationState
+from .p11common import authorize, db_guard, lock, record11
+from .refusals import R11, refuse
+from .registry import _own
+
+SIMULATE: Final = "platform.rule.simulate"
+RESOURCE: Final = "platform.rule_simulation"
+Q = SimulationState
+
+
+class NotAvailable(Exception):
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def _payload(s: RuleSimulation) -> dict[str, Any]:
+    return {"id": str(s.pk), "revision_id": str(s.revision_id), "state": str(s.state)}
+
+
+def view(s: RuleSimulation) -> dict[str, Any]:
+    keys = ("domain", "availability", "unavailable_reason", "affected_count", "as_of")
+    return {
+        "simulation_id": str(s.pk),
+        "revision_id": str(s.revision_id),
+        "state": s.state,
+        "started_by": str(s.started_by_id),
+        "golden_passed": s.golden_passed,
+        "impacts": [{k: i.get(k) for k in keys} for i in s.impacts],
+        "error_code": s.error_code or None,
+        "row_version": s.row_version,
+    }
+
+
+def request_simulation(
+    caller: Caller,
+    rule_id: uuid.UUID,
+    revision_id: uuid.UUID,
+    *,
+    expected_version: int,
+    request_id: uuid.UUID | None = None,
+) -> RuleSimulation:
+    authorize(caller, SIMULATE)
+    _own(rule_id)
+    with unit_of_work(caller.context(request_id)) as uow:
+        _rule, rev = lifecycle.lock_pair(E.RULES, rule_id, revision_id, expected_version)
+        s = RuleSimulation.objects.create(revision=rev, started_by_id=caller.user_id)
+        s.refresh_from_db()
+        record11(uow, RESOURCE, "request", "requested", s, _payload(s))
+    return s
+
+
+def get_simulation(caller: Caller, simulation_id: uuid.UUID) -> dict[str, Any]:
+    authorize(caller, SIMULATE)
+    s = RuleSimulation.objects.filter(pk=simulation_id).first()
+    if s is None:
+        raise NotFound()
+    return view(s)
+
+
+def run_simulation(simulation_id: uuid.UUID) -> RuleSimulation:
+    """Called by the system. The rights that count are those of the person who asked, at this moment."""
+    ctx = RequestContext(Actor.system())
+    with unit_of_work(ctx) as uow:
+        s = lock(RuleSimulation, simulation_id)
+        if s.state != Q.QUEUED:
+            refuse(R11.STATE_NOT_ALLOWED, field="state", detail="the simulation already started")
+        RuleSimulation.objects.filter(pk=s.pk).update(state=Q.RUNNING)
+        s.refresh_from_db()
+        record11(uow, RESOURCE, "start", "started", s, _payload(s))
+    values: dict[str, Any]
+    try:
+        passed, impacts = _compute(s)
+        values = {"state": Q.SUCCEEDED, "golden_passed": passed, "impacts": impacts}
+    except AleekhanError as exc:
+        values = {"state": Q.FAILED, "error_code": exc.errors[0].code if exc.errors else str(exc.code)}
+    except Exception:
+        _finish(ctx, s, {"state": Q.FAILED, "error_code": "INTERNAL_ERROR"})
+        raise
+    return _finish(ctx, s, values)
+
+
+def _finish(ctx: RequestContext, s: RuleSimulation, values: Mapping[str, Any]) -> RuleSimulation:
+    with unit_of_work(ctx) as uow:
+        with db_guard():
+            RuleSimulation.objects.filter(pk=s.pk).update(finished_at=Now(), **values)
+        s.refresh_from_db()
+        after = {**_payload(s), "impacts": s.impacts, "error_code": s.error_code}
+        record11(uow, RESOURCE, "finish", "finished", s, _payload(s), after=after)
+    return s
+
+
+def _compute(s: RuleSimulation) -> tuple[bool, list[dict[str, Any]]]:
+    own_transaction = not connection.in_atomic_block  # a test may already be inside one
+    with transaction.atomic():
+        if own_transaction:
+            with connection.cursor() as cur:
+                cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        rev = RuleRevision.objects.get(pk=s.revision_id)
+        if rev.row_version != s.revision_version:
+            refuse(R11.STATE_NOT_ALLOWED, field="revision_id", detail="the draft changed after the request")
+        at = db_now()
+        total, failed = golden.failures(rev, E.compiled(rev))
+        user = Caller(user_id=s.started_by_id)
+        return total > 0 and not failed, [_impact(a, rev, at, user) for a in adapters.ADAPTERS] + [
+            _row(domain, "NOT_AVAILABLE", reason=code) for domain, code in adapters.NOT_AVAILABLE.items()
+        ]
+
+
+def _row(domain: str, availability: str, *, reason: str | None = None, **figure: Any) -> dict[str, Any]:
+    return {"domain": domain, "availability": availability, "unavailable_reason": reason, **figure}
+
+
+def _impact(a: adapters.Adapter, rev: RuleRevision, at: datetime, user: Caller) -> dict[str, Any]:
+    if not can(user, a.permission, RecordScope()):
+        return _row(a.domain, "DENIED", reason="ACCESS_DENIED")
+    try:
+        count = _count(a, rev, at)
+    except NotAvailable as exc:
+        return _row(a.domain, "NOT_AVAILABLE", reason=exc.code)
+    as_of = at.astimezone(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
+    return _row(a.domain, "COMPUTED", affected_count=count, as_of=as_of)
+
+
+def _in_scope(rev: RuleRevision, f: adapters.Fact) -> bool:
+    level = rev.scope_level
+    return level == "FACTORY" or E.scope_entity(rev) == (f.style_id if level == "STYLE" else f.product_id)
+
+
+def _count(a: adapters.Adapter, rev: RuleRevision, at: datetime) -> int:
+    if rev.scope_level not in adapters.SCOPE_LEVELS:
+        raise NotAvailable("SCOPE_NOT_PROVIDED")
+    book = E.RuleBook(at)
+    others = lifecycle.same_scope(E.RULES, rev).exclude(pk=rev.pk)
+    current: RuleRevision | None = lifecycle.in_force(E.RULES, others, at)
+    if rev.status in ("PUBLISHED", "SUPERSEDED"):  # compared with what is in force, also when that is itself
+        current = lifecycle.in_force(E.RULES, lifecycle.same_scope(E.RULES, rev), at)
+    affected: set[uuid.UUID] = set()
+    for f in a.facts():
+        if _in_scope(rev, f) and _outcome(book, a, rev, f) != _outcome(book, a, current, f):
+            affected.add(f.counted_as)
+    return len(affected)
+
+
+def _outcome(book: E.RuleBook, a: adapters.Adapter, rev: RuleRevision | None, f: adapters.Fact) -> str | None:
+    """The result as text, a refusal as its code, ``None`` = the rule says nothing about this record."""
+    if rev is None:
+        return None
+    place = E.Place(style_id=f.style_id, product_id=f.product_id)
+    try:
+        needed = book.external(rev, place, (rev.rule.rule_key,))
+    except AleekhanError as exc:  # a used rule is not in force, not approved, or has two scopes here
+        raise NotAvailable("USED_RULE_NOT_RESOLVED") from exc
+    values: dict[str, X.Value] = {}
+    for key, ty in needed.items():
+        kind = a.inputs.get(key)
+        if kind is None or X.CLASS_OF[kind] is not ty.cls or (kind, ty.kind) == ("DECIMAL", "INTEGER"):
+            raise NotAvailable("INPUT_NOT_PROVIDED")
+        if ty.uom != f.units.get(key):
+            raise NotAvailable("UNIT_NOT_COMPARABLE")
+        value = f.values[key]
+        if value is None:
+            return None
+        values[key] = value
+    try:
+        out = book.run(rev, values, place, None, (rev.rule.rule_key,))
+    except AleekhanError as exc:
+        return f"!{exc.errors[0].code}"
+    return f"={X.format_value(out, rev.result_type)}"

@@ -36,6 +36,7 @@ platform_ai_tool_permission (PROPOSED > ACTIVE | REJECTED, ACTIVE > REVOKED) -> 
 Revision life (rules and layouts): `DRAFT > IN_REVIEW > APPROVED | REJECTED`, `APPROVED > PUBLISHED > SUPERSEDED`.
 A rollback is a **new** revision that names `restored_from` and has the same content.
 It may start as `PUBLISHED` (N11-3 (a)) or as `IN_REVIEW` (N11-3 (b)); DEC-111 does not settle that part.
+If it waited in review, its start moves to the publication (1102, added in 11.3).
 
 **Which revision applies at time t:** of the revisions of one scope with status PUBLISHED or SUPERSEDED and `effective_from
 <= t`, the one published last. The old revision therefore stays in effect until the new one starts.

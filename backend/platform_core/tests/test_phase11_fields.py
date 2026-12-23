@@ -1,0 +1,562 @@
+"""PHASE_11 / 11.3 part A: dynamic fields, form layouts and values (synthetic data only)."""
+
+from __future__ import annotations
+
+import uuid
+from functools import partial
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from platform_core.devtools import phase02_factories as f2
+from platform_core.devtools import phase11_factories as f
+from platform_core.devtools.phase02_engine import Who, confirmed_order, draft_order, holder
+from platform_core.models import AuditEvent
+from platform_core.params import field_values, fields, form_fields, layouts, service
+from platform_core.params.layout_models import FormLayoutRevision
+from platform_core.params.models import DynamicFieldDefinition
+from platform_core.product_identity.models import Customer
+from platform_core.rules.expression import CLASS_OF
+from platform_core.rules.refusals import R11
+
+from . import phase11_world as w
+from .test_phase11_rules import refused
+
+pytestmark = pytest.mark.django_db
+INPUT, STATE = "VALIDATION_FAILED", "STATE_TRANSITION_NOT_ALLOWED"
+MUST = "display_name_fa"  # the mandatory field of the customer form
+
+
+@pytest.fixture
+def p(monkeypatch: pytest.MonkeyPatch) -> w.People:
+    w.world(monkeypatch)
+    w.open_gates(monkeypatch, *w.ALL)
+    w.grant(w.AUTHOR, "identity.customer.read", "identity.customer.manage", "platform.config.field.define")
+    w.grant(w.CHECKER, "identity.customer.read")
+    return w.people()
+
+
+def layout_of(who: Who, scope: str = "customer") -> Any:
+    return layouts.create_layout(who.caller, entity_scope=scope, label_fa="فرم ساختگی", reason="synthetic")
+
+
+def entries(*own: dict[str, Any]) -> list[dict[str, Any]]:
+    return [f.entry(MUST, 1), *own]
+
+
+def draft(who: Who, lay: Any, *own: dict[str, Any], hours: int = 1) -> FormLayoutRevision:
+    return layouts.draft_revision(
+        who.caller, lay.pk, fields=entries(*own), effective_from=f.later(hours), reason="synthetic"
+    )
+
+
+def act(fn: Any, who: Who, lay: Any, rev: Any) -> Any:
+    return fn(who.caller, lay.pk, rev.pk, expected_version=rev.row_version, reason="synthetic")
+
+
+def published(p: w.People, lay: Any, *own: dict[str, Any], hours: int = 1) -> FormLayoutRevision:
+    rev = draft(p.author, lay, *own, hours=hours)
+    rev = layouts.submit_revision(p.author.caller, lay.pk, rev.pk, expected_version=rev.row_version)
+    rev = act(layouts.approve_revision, p.checker, lay, rev)
+    done: FormLayoutRevision = act(layouts.publish_revision, p.checker, lay, rev)
+    return done
+
+
+def in_force(p: w.People, lay: Any, *own: dict[str, Any]) -> FormLayoutRevision:
+    """Through a rollback, the only way to make a layout start at once."""
+    one = published(p, lay, *own)
+    published(p, lay, *own)
+    lay.refresh_from_db()
+    return layouts.rollback_layout(
+        p.checker.caller, lay.pk, target_revision_id=one.pk, expected_version=lay.row_version, reason="now"
+    )
+
+
+def values_of(who: Who, c: Any, scope: str = "customer") -> dict[str, Any]:
+    got = field_values.get_values(who.caller, scope, c.pk)
+    return {v["field_key"]: v["value"] for v in got["values"]}
+
+
+def put(who: Who, c: Any, values: dict[str, Any], scope: str = "customer") -> dict[str, Any]:
+    v = field_values.get_values(who.caller, scope, c.pk)["row_version"]
+    rows = [{"field_key": k, "value": x} for k, x in values.items()]
+    return field_values.update_values(who.caller, scope, c.pk, expected_version=v, values=rows, reason="syn")
+
+
+# --------------------------------------------------------------------------------- built-in fields = contract
+REQUESTS = {
+    "customer": ("CustomerCreateRequest", "CustomerUpdateRequest", "Customer"),
+    "product": ("ProductCreateRequest", "ProductUpdateRequest", "Product"),
+    "style": ("StyleCreateRequest", "StyleUpdateRequest", "Style"),
+    "order": ("CustomerOrderCreateRequest", "CustomerOrderUpdateRequest", "CustomerOrder"),
+    "serial": (None, None, "Serial"),
+}
+NOT_A_FIELD = {
+    "reason",
+    "acknowledge_possible_duplicate",
+    "initial_attributes",
+}  # of the request, not the form
+
+
+def test_builtin_fields_follow_the_contract_of_their_module() -> None:
+    path = Path(__file__).resolve().parents[3] / "docs/api/openapi-draft.yaml"
+    schemas = yaml.safe_load(path.read_text(encoding="utf-8"))["components"]["schemas"]
+    for scope, (create, update, full) in REQUESTS.items():
+        own = form_fields.FORMS[scope].fields
+        taken = {k for n in (create, update) if n for k in schemas[n]["properties"]} - NOT_A_FIELD
+        assert {k for k, x in own.items() if x.editable} == taken, scope
+        must = set(schemas[create]["required"]) if create else set()
+        assert {k for k, x in own.items() if x.mandatory} == must, scope
+        assert set(own) <= set(schemas[full]["properties"]), scope
+        assert all(x.kind in CLASS_OF for x in own.values())
+
+
+# ------------------------------------------------------------------------------------------------ field life
+def _define(who: Who, **over: Any) -> DynamicFieldDefinition:
+    values = {
+        "field_key": f.key("syn_field"),
+        "entity_scope": "customer",
+        "label_fa": "فیلد ساختگی",
+        "datatype": "STRING",
+        "security_class": "S1",
+    }
+    return service.create_dynamic_field(who.caller, **{**values, **over})
+
+
+def step(fn: Any, who: Who, d: Any, **more: Any) -> Any:
+    return fn(who.caller, d.field_key, expected_version=d.row_version, reason="synthetic", **more)
+
+
+def test_life_of_a_field(p: w.People) -> None:
+    d = _define(p.author)
+    refused(partial(step, fields.publish_field, p.stranger, d), "ACCESS_DENIED")
+    d = step(fields.publish_field, p.checker, d)
+    assert d.status == "PUBLISHED" and str(p.author.pk) in d.author_ids
+    refused(
+        lambda: service.update_dynamic_field(
+            p.author.caller, d.field_key, expected_version=d.row_version, label_fa="نام دیگر"
+        ),
+        STATE,
+    )
+    d = step(fields.retire_field, p.checker, d)
+    assert d.status == "RETIRED"
+    refused(partial(step, fields.publish_field, p.checker, d), STATE, R11.STATE_NOT_ALLOWED)
+
+
+def test_what_a_field_needs_before_it_is_published(p: w.People) -> None:
+    mine = _define(p.owner)
+    refused(
+        partial(step, fields.publish_field, p.owner, mine), "SELF_APPROVAL_FORBIDDEN", R11.PUBLISHER_IS_AUTHOR
+    )
+    for over, reason in (
+        ({"security_class": "S3"}, R11.FIELD_CLASS_NOT_ALLOWED),
+        ({"field_key": "legal_name_fa"}, R11.FIELD_KEY_IS_BUILTIN),
+        ({"entity_scope": "warehouse"}, R11.FORM_NOT_SUPPORTED),
+        ({"datatype": "ENUM"}, R11.FIELD_OPTIONS_INVALID),
+        ({"datatype": "REFERENCE"}, R11.FIELD_OPTIONS_INVALID),
+    ):
+        refused(partial(step, fields.publish_field, p.checker, _define(p.author, **over)), INPUT, reason)
+    d = _define(p.author, datatype="ENUM")
+    refused(partial(step, fields.set_field_options, p.author, d, allowed_values=["a", "a"]), INPUT)
+    refused(partial(step, fields.set_field_options, p.author, d, reference_scope="style"), INPUT)
+    d = step(fields.set_field_options, p.author, d, allowed_values=["a", "b"])
+    assert step(fields.publish_field, p.checker, d).status == "PUBLISHED"
+
+
+def test_field_and_layout_gates_are_closed_as_delivered(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
+    d = _define(p.author)
+    lay = layout_of(p.author)
+    rev = draft(p.author, lay)
+    w.open_gates(monkeypatch, "DEC-111", "N11-1", "N11-2", "N11-3")
+    c = f2.customer()
+    calls = [
+        partial(step, fields.publish_field, p.checker, d),
+        partial(step, fields.retire_field, p.checker, d),
+        partial(act, layouts.approve_revision, p.checker, lay, rev),
+        partial(act, layouts.reject_revision, p.checker, lay, rev),
+        partial(act, layouts.publish_revision, p.checker, lay, rev),
+        lambda: layouts.rollback_layout(
+            p.checker.caller, lay.pk, target_revision_id=rev.pk, expected_version=1, reason="xxx"
+        ),
+        partial(put, p.author, c, {"syn_x": "1"}),
+    ]
+    for call in calls:
+        err = refused(call, "RULE_NOT_APPROVED", R11.PROPOSAL_NOT_DECIDED)
+        assert err.errors[1].code == "N11-4"
+    # drafting, submitting and looking are open
+    layouts.submit_revision(p.author.caller, lay.pk, rev.pk, expected_version=rev.row_version)
+    assert values_of(p.author, c) == {}
+
+
+# ------------------------------------------------------------------------------------------------ layout
+def test_layout_problems_are_all_named(p: w.People) -> None:
+    lay = layout_of(p.author)
+    d = f.dynamic_field()
+    unpublished = f.dynamic_field(published=False)
+    flag = {"op": "EQ", "args": [f.var("nowhere"), f.lit("x")]}
+    rev = layouts.draft_revision(
+        p.author.caller,
+        lay.pk,
+        fields=[
+            f.entry("customer_no", 1),  # read-only in the module
+            f.entry(unpublished.field_key, 2),
+            f.entry(d.field_key, 3, access="HIDDEN", required=True),
+            f.entry("legal_name_fa", 4, required_if=flag),
+        ],
+        effective_from=f.later(),
+        reason="synthetic",
+    )
+    got = layouts.validation(p.author.caller, lay.pk, rev.pk)
+    assert got["valid"] is False and got["history_affected_count"] == 0
+    assert [(x["field_key"], x["code"]) for x in got["problems"]] == [
+        ("customer_no", "LAYOUT_ACCESS_WIDENED"),
+        (unpublished.field_key, "LAYOUT_FIELD_NOT_PUBLISHED"),
+        (d.field_key, "LAYOUT_REQUIRED_HIDDEN"),
+        ("legal_name_fa", "LAYOUT_CONDITION_INVALID"),
+        (MUST, "LAYOUT_MANDATORY_MISSING"),
+    ]
+    refused(
+        lambda: layouts.submit_revision(p.author.caller, lay.pk, rev.pk, expected_version=rev.row_version),
+        INPUT,
+        R11.LAYOUT_ACCESS_WIDENED,
+    )
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        [{"field_key": "syn_x"}],
+        [f.entry("syn_x", 0)],
+        [f.entry("syn_x", 1, access="ADMIN")],
+        [f.entry("syn_x", 1), f.entry("syn_x", 2)],
+        [f.entry("syn_x", 1, required_if={"op": "EVAL", "args": []})],
+        [f.entry("Bad Key", 1)],
+    ],
+)
+def test_a_malformed_layout_is_not_saved(p: w.People, bad: Any) -> None:
+    lay = layout_of(p.author)
+    refused(
+        lambda: layouts.draft_revision(
+            p.author.caller, lay.pk, fields=bad, effective_from=f.later(), reason="synthetic"
+        ),
+        INPUT,
+        R11.INVALID,
+    )
+
+
+def test_only_the_system_fills_a_mandatory_read_only_field(p: w.People) -> None:
+    own, d = form_fields.FORMS["customer"], f.dynamic_field()
+    filled = f.entry("customer_no", 2, access="READ_ONLY", required=True)
+    assert layouts.problems(own, entries(filled)) == []
+    stuck = f.entry(d.field_key, 2, access="READ_ONLY", required=True)
+    assert layouts.problems(own, entries(stuck)) == [(d.field_key, R11.LAYOUT_REQUIRED_HIDDEN)]
+
+
+def test_layout_life_diff_and_rollback(p: w.People) -> None:
+    lay = layout_of(p.author)
+    refused(lambda: layout_of(p.author), INPUT, R11.ALREADY_EXISTS)
+    a, b = f.dynamic_field(), f.dynamic_field()
+    one = published(p, lay, f.entry(a.field_key, 2))
+    two = published(p, lay, f.entry(b.field_key, 2), f.entry(a.field_key, 3), hours=2)
+    d = layouts.diff(p.author.caller, lay.pk, two.pk, base_revision_id=one.pk)
+    assert {c["path"] for c in d["changes"]} >= {f"fields.{b.field_key}"}
+    lay.refresh_from_db()
+    back = layouts.rollback_layout(
+        p.checker.caller, lay.pk, target_revision_id=one.pk, expected_version=lay.row_version, reason="back"
+    )
+    assert back.fields == one.fields and back.revision_no == 3 and back.status == "PUBLISHED"
+    assert layouts.get_layout(p.author.caller, lay.pk)["published_revision_id"] == str(back.pk)
+    assert layouts.effective_layout(p.author.caller, "customer")["revision_id"] == str(back.pk)
+
+
+def test_the_approver_of_a_layout_is_a_second_person(p: w.People) -> None:
+    lay = layout_of(p.owner)
+    rev = draft(p.owner, lay)
+    rev = layouts.submit_revision(p.owner.caller, lay.pk, rev.pk, expected_version=rev.row_version)
+    refused(partial(act, layouts.approve_revision, p.owner, lay, rev), "SELF_APPROVAL_FORBIDDEN")
+    refused(partial(act, layouts.approve_revision, p.author, lay, rev), "ACCESS_DENIED")
+    rev = act(layouts.approve_revision, p.checker, lay, rev)
+    refused(
+        lambda: layouts.publish_revision(
+            p.checker.caller, lay.pk, rev.pk, expected_version=1, reason="synthetic"
+        ),
+        "VERSION_CONFLICT",
+    )
+
+
+def test_a_rollback_to_a_retired_field_is_refused(p: w.People) -> None:
+    lay = layout_of(p.author)
+    d = f.dynamic_field()
+    one = published(p, lay, f.entry(d.field_key, 2))
+    published(p, lay)
+    d.refresh_from_db()
+    step(fields.retire_field, p.checker, d)
+    lay.refresh_from_db()
+    refused(
+        lambda: layouts.rollback_layout(
+            p.checker.caller,
+            lay.pk,
+            target_revision_id=one.pk,
+            expected_version=lay.row_version,
+            reason="xxx",
+        ),
+        INPUT,
+        R11.LAYOUT_FIELD_NOT_PUBLISHED,
+    )
+
+
+def test_a_mandatory_field_in_use_is_not_retired(p: w.People) -> None:
+    lay = layout_of(p.author)
+    d = f.dynamic_field()
+    in_force(p, lay, f.entry(d.field_key, 2, required=True))
+    d.refresh_from_db()
+    refused(partial(step, fields.retire_field, p.checker, d), STATE, R11.FIELD_MANDATORY_IN_USE)
+
+
+# --------------------------------------------------------------------------------------------- who sees what
+def test_each_person_gets_the_form_narrowed_to_his_rights(p: w.People) -> None:
+    lay = layout_of(p.author)
+    s1, s2, gone = f.dynamic_field(), f.dynamic_field(security_class="S2"), f.dynamic_field()
+    tells = {"op": "EQ", "args": [f.var(s2.field_key), f.lit("x")]}
+    in_force(
+        p,
+        lay,
+        f.entry(s1.field_key, 2, required_if=tells),
+        f.entry(s2.field_key, 3),
+        f.entry("legal_name_fa", 4, access="HIDDEN"),
+        f.entry(gone.field_key, 5),
+    )
+    gone.refresh_from_db()
+    step(fields.retire_field, p.checker, gone)
+    w.grant(w.OWNER, "identity.customer.read")
+
+    def form(who: Who) -> dict[str, Any]:
+        return {e["field_key"]: e for e in layouts.effective_layout(who.caller, "customer")["fields"]}
+
+    mine = form(p.author)
+    assert {k: e["access"] for k, e in mine.items()} == {MUST: "EDITABLE", s1.field_key: "EDITABLE"}
+    assert mine[s1.field_key]["required_if"] is None  # it would name a field he may not know
+    assert {e["access"] for e in form(p.owner).values()} == {
+        "READ_ONLY"
+    }  # reads customers, does not edit them
+    w.grant(w.AUTHOR, layouts.VALUE_READ, max_sensitivity="S2")
+    assert form(p.author)[s2.field_key]["access"] == "READ_ONLY"
+    assert form(p.author)[s1.field_key]["required_if"] == tells
+    refused(lambda: layouts.effective_layout(p.stranger.caller, "customer"), "ACCESS_DENIED")
+    refused(lambda: layouts.effective_layout(p.author.caller, "warehouse"), INPUT, R11.FORM_NOT_SUPPORTED)
+
+
+def test_without_a_layout_the_form_stays_as_it_is(p: w.People) -> None:
+    got = layouts.effective_layout(p.author.caller, "customer")
+    assert got == {"entity_scope": "customer", "revision_id": None, "fields": []}
+
+
+def test_preview_shows_what_would_be_demanded(p: w.People) -> None:
+    lay = layout_of(p.author)
+    d = f.dynamic_field()
+    when = {"op": "EQ", "args": [f.var("status"), f.lit("INACTIVE")]}
+    rev = draft(p.author, lay, f.entry("status", 2), f.entry(d.field_key, 3, required_if=when))
+
+    def need(**values: str) -> bool:
+        got = layouts.preview(p.author.caller, lay.pk, rev.pk, values=values)
+        return bool({e["field_key"]: e for e in got["fields"]}[d.field_key]["required_now"])
+
+    assert need(status="INACTIVE") and not need(status="ACTIVE") and not need()
+    refused(lambda: need(nowhere="1"), INPUT, R11.FIELD_NOT_EDITABLE)
+
+
+# ------------------------------------------------------------------------------------------------ values
+@pytest.mark.parametrize(
+    ("datatype", "good", "bad"),
+    [
+        ("STRING", "متن ساختگی", " "),
+        ("STRING", "x" * 2000, "x" * 2001),
+        ("STRING", "a", "a\x00"),
+        ("INTEGER", "-12", "012"),
+        ("DECIMAL", "1.5", "1.1234567"),
+        ("DECIMAL", "0", "1e3"),
+        ("BOOLEAN", "true", "True"),
+        ("DATE", "2030-02-28", "2030-02-30"),
+        ("ENUM", "a", "c"),
+        ("STRING", "a", 5),
+    ],
+)
+def test_values_are_typed(p: w.People, datatype: str, good: str, bad: Any) -> None:
+    over: dict[str, Any] = {"allowed_values": ["a", "b"]} if datatype == "ENUM" else {}
+    d = f.dynamic_field(datatype=datatype, **over)
+    in_force(p, layout_of(p.author), f.entry(d.field_key, 2))
+    c = f2.customer()
+    refused(partial(put, p.author, c, {d.field_key: bad}), INPUT, R11.FIELD_VALUE_INVALID)
+    put(p.author, c, {d.field_key: good})
+    assert values_of(p.author, c) == {d.field_key: good}
+
+
+def test_a_reference_names_a_record_the_writer_may_read(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
+    d = f.dynamic_field(datatype="REFERENCE", reference_scope="customer")
+    in_force(p, layout_of(p.author), f.entry(d.field_key, 2))
+    c, other = f2.customer(), f2.customer()
+    for bad in (str(uuid.uuid4()), "x", str(other.pk).upper()):
+        refused(partial(put, p.author, c, {d.field_key: bad}), INPUT, R11.FIELD_VALUE_INVALID)
+    put(p.author, c, {d.field_key: str(other.pk)})
+
+
+def test_write_answers_and_versions(p: w.People) -> None:
+    a, ro, hidden = f.dynamic_field(), f.dynamic_field(), f.dynamic_field()
+    in_force(
+        p,
+        layout_of(p.author),
+        f.entry(a.field_key, 2),
+        f.entry(ro.field_key, 3, access="READ_ONLY"),
+        f.entry(hidden.field_key, 4, access="HIDDEN"),
+    )
+    c = f2.customer()
+    answers = {
+        str(refused(partial(put, p.author, c, {k: "x"}), INPUT, R11.FIELD_NOT_EDITABLE).detail)
+        for k in (ro.field_key, hidden.field_key, "syn_unknown", MUST)
+    }
+    assert len(answers) == 1  # unknown and invisible look the same
+    first = field_values.get_values(p.author.caller, "customer", c.pk)["row_version"]
+    done = put(p.author, c, {a.field_key: "x"})
+    assert first == 1 and done["row_version"] > 1
+    refused(partial(put, p.author, c, {a.field_key: "x"}), INPUT, R11.NO_CHANGE)
+    refused(
+        lambda: field_values.update_values(
+            p.author.caller,
+            "customer",
+            c.pk,
+            expected_version=first,
+            values=[{"field_key": a.field_key, "value": "y"}],
+        ),
+        "VERSION_CONFLICT",
+    )
+    put(p.author, c, {a.field_key: None})
+    assert values_of(p.author, c) == {a.field_key: None}
+
+
+def test_values_need_both_permissions(p: w.People) -> None:
+    d = f.dynamic_field()
+    in_force(p, layout_of(p.author), f.entry(d.field_key, 2))
+    c = f2.customer()
+    refused(lambda: values_of(p.stranger, c), "ACCESS_DENIED")
+    refused(lambda: values_of(p.checker, c), "ACCESS_DENIED")  # reads customers, not dynamic values
+    w.grant("employee", layouts.VALUE_READ)
+    refused(lambda: values_of(p.stranger, c), "NOT_FOUND")  # reads dynamic values, not customers
+    assert values_of(p.owner, c) == {}
+    refused(partial(put, p.owner, c, {d.field_key: "x"}), "ACCESS_DENIED")
+    refused(lambda: field_values.get_values(p.author.caller, "customer", uuid.uuid4()), "NOT_FOUND")
+
+
+def test_a_higher_class_is_hidden_and_redacted(p: w.People) -> None:
+    d = f.dynamic_field(security_class="S2")
+    in_force(p, layout_of(p.author), f.entry(d.field_key, 2))
+    c = f2.customer()
+    refused(partial(put, p.author, c, {d.field_key: "hush-hush"}), INPUT, R11.FIELD_NOT_EDITABLE)
+    w.grant(w.AUTHOR, layouts.VALUE_READ, layouts.VALUE_UPDATE, max_sensitivity="S2")
+    put(p.author, c, {d.field_key: "hush-hush"})
+    assert values_of(p.author, c) == {d.field_key: "hush-hush"}
+    row = AuditEvent.objects.filter(action="platform.dynamic_field_values.change").get()
+    assert "hush-hush" not in str((row.before, row.after)) and "[REDACTED]" in str(row.after)
+    w.grant(w.AUTHOR, layouts.VALUE_READ, max_sensitivity="S1")
+    assert values_of(p.author, c) == {}
+
+
+def test_a_retired_field_stays_readable(p: w.People) -> None:
+    d = f.dynamic_field()
+    in_force(p, layout_of(p.author), f.entry(d.field_key, 2))
+    c = f2.customer()
+    put(p.author, c, {d.field_key: "old"})
+    d.refresh_from_db()
+    step(fields.retire_field, p.checker, d)
+    assert values_of(p.author, c) == {d.field_key: "old"}
+    refused(partial(put, p.author, c, {d.field_key: "new"}), INPUT, R11.FIELD_NOT_EDITABLE)
+
+
+def test_a_new_mandatory_field_never_breaks_an_old_record(p: w.People) -> None:
+    old = f2.customer()
+    old_row = Customer.objects.get(pk=old.pk)
+    a, must = f.dynamic_field(), f.dynamic_field()
+    in_force(p, layout_of(p.author), f.entry(a.field_key, 2), f.entry(must.field_key, 3, required=True))
+    put(p.author, old, {a.field_key: "x"})  # the old record lacks the new field and stays usable
+    assert Customer.objects.get(pk=old.pk).row_version == old_row.row_version
+    new = f2.customer()
+    if new.created_at <= FormLayoutRevision.objects.get(status="PUBLISHED").effective_from:
+        # one transaction = one clock in PostgreSQL's now(); move the record behind the layout
+        Customer.objects.filter(pk=new.pk).update(created_at=f.later(0))
+    err = refused(partial(put, p.author, new, {a.field_key: "x"}), INPUT, R11.FIELD_REQUIRED)
+    assert err.errors[0].field == must.field_key
+    put(p.author, new, {a.field_key: "x", must.field_key: "y"})
+    refused(partial(put, p.author, new, {must.field_key: None}), INPUT, R11.FIELD_REQUIRED)
+
+
+def test_required_if_looks_at_the_record(p: w.People) -> None:
+    a, must = f.dynamic_field(datatype="INTEGER"), f.dynamic_field()
+    when = {"op": "GT", "args": [f.var(a.field_key), f.lit("5")]}
+    in_force(p, layout_of(p.author), f.entry(a.field_key, 2), f.entry(must.field_key, 3, required_if=when))
+    c = f2.customer()
+    Customer.objects.filter(pk=c.pk).update(created_at=f.later(0))
+    put(p.author, c, {a.field_key: "5"})
+    refused(partial(put, p.author, c, {a.field_key: "6"}), INPUT, R11.FIELD_REQUIRED)
+    put(p.author, c, {a.field_key: "6", must.field_key: "y"})
+
+
+def test_order_values_change_only_while_the_order_is_a_draft(p: w.People) -> None:
+    w.grant(w.AUTHOR, "commercial.order.read", "commercial.order.manage")
+    d = f.dynamic_field(entity_scope="order")
+    lay = layout_of(p.author, "order")
+    own = [f.entry(k, i) for i, k in enumerate(("customer_id", "order_type", "order_date", d.field_key), 1)]
+
+    def make() -> FormLayoutRevision:
+        rev = layouts.draft_revision(
+            p.author.caller, lay.pk, fields=own, effective_from=f.later(), reason="synthetic"
+        )
+        rev = layouts.submit_revision(p.author.caller, lay.pk, rev.pk, expected_version=rev.row_version)
+        rev = act(layouts.approve_revision, p.checker, lay, rev)
+        out: FormLayoutRevision = act(layouts.publish_revision, p.checker, lay, rev)
+        return out
+
+    one = make()
+    make()
+    lay.refresh_from_db()
+    layouts.rollback_layout(
+        p.checker.caller, lay.pk, target_revision_id=one.pk, expected_version=lay.row_version, reason="now"
+    )
+    co, po = holder("commercial_officer"), holder("planning_officer")
+    o = draft_order(co)
+    put(p.author, o, {d.field_key: "x"}, "order")
+    done = confirmed_order(co, po)
+    refused(partial(put, p.author, done, {d.field_key: "x"}, "order"), STATE, R11.RECORD_NOT_EDITABLE)
+
+
+def test_serial_values_wait_for_a_permission(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
+    from platform_core.devtools.phase02_engine import released_order
+    from platform_core.product_identity.models import Serial
+
+    released_order(holder("commercial_officer"), holder("planning_officer"))
+    s = Serial.objects.first()
+    w.grant(w.AUTHOR, "identity.serial.read")
+    w.open_gates(monkeypatch, "N11-4")
+    err = refused(
+        partial(put, p.author, s, {"syn_x": "1"}, "serial"), "RULE_NOT_APPROVED", R11.PROPOSAL_NOT_DECIDED
+    )
+    assert err.errors[1].code == "N11-1"
+    w.open_gates(monkeypatch, "N11-4", "N11-1")
+    refused(partial(put, p.author, s, {"syn_x": "1"}, "serial"), STATE, R11.RECORD_NOT_EDITABLE)
+
+
+def test_planned_views_match_the_contract(p: w.People) -> None:
+    path = Path(__file__).resolve().parents[3] / "docs/api/planned/phase-11.yaml"
+    schemas = yaml.safe_load(path.read_text(encoding="utf-8"))["components"]["schemas"]
+    lay = layout_of(p.author)
+    rev = draft(p.author, lay)
+    c = p.author.caller
+    for name, view in (
+        ("FormLayout", layouts.get_layout(c, lay.pk)),
+        ("FormLayoutRevision", layouts.get_revision(c, lay.pk, rev.pk)),
+        ("LayoutValidation", layouts.validation(c, lay.pk, rev.pk)),
+        ("EffectiveFormLayout", layouts.effective_layout(c, "customer")),
+        ("DynamicFieldValueSet", field_values.get_values(c, "customer", f2.customer().pk)),
+        ("PublishedDynamicField", fields.view(f.dynamic_field())),
+    ):
+        assert set(view) == set(schemas[name]["properties"]), name

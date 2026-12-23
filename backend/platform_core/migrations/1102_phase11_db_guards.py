@@ -570,6 +570,10 @@ BEGIN
     END IF;
     IF NEW.status = 'PUBLISHED' AND (TG_OP = 'INSERT' OR OLD.status <> 'PUBLISHED') THEN
         NEW.published_at := statement_timestamp();
+        -- a rollback starts when it is published; its time in review must not make it a start in the past (11.3)
+        IF NEW.restored_from_id IS NOT NULL AND NEW.effective_from < NEW.published_at THEN
+            NEW.effective_from := NEW.published_at;
+        END IF;
     END IF;
     RETURN NEW;
 END;

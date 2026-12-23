@@ -1527,7 +1527,75 @@ _PHASE06: tuple[EventSpec, ...] = (
 )
 
 
-CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06))
+# ------------------------------------------------------------------------------------------------ PHASE_11
+# rule registry, form layouts, dynamic fields (11.3 part A). S1: ids / keys / codes / counts only - never an
+# expression, an input, a golden case, a field value or a reason.
+RUL: Final = "platform_core.rules"
+_RREV = {"id": U, "rule_id": U, "revision_no": N, "status": CODE}
+_RSIM = {"id": U, "revision_id": U, "state": CODE}
+_LREV = {"id": U, "layout_id": U, "revision_no": N, "status": CODE}
+_REV_VERBS = (
+    "drafted",
+    "updated",
+    "submitted",
+    "approved",
+    "rejected",
+    "published",
+    "superseded",
+    "restored",
+)
+
+_PHASE11: tuple[EventSpec, ...] = (
+    _spec(
+        "platform.rule.created",
+        RUL,
+        "platform.rule",
+        "rule added to the registry, without content",
+        {"id": U, "rule_key": KEY, "group": CODE},
+    ),
+    *(
+        _spec(f"platform.rule_revision.{v}", RUL, "platform.rule_revision", f"rule revision {v}", _RREV)
+        for v in _REV_VERBS
+    ),
+    _spec(
+        "platform.rule_revision.golden_changed",
+        RUL,
+        "platform.rule_revision",
+        "golden cases of a draft added or replaced",
+        {**_RREV, "case_count": N},
+    ),
+    *(
+        _spec(f"platform.rule_simulation.{v}", RUL, "platform.rule_simulation", f"rule simulation {v}", _RSIM)
+        for v in ("requested", "started", "finished")
+    ),
+    _spec(
+        "platform.form_layout.created",
+        CFG,
+        "platform.form_layout",
+        "form layout added, without content",
+        {"id": U, "entity_scope": KEY},
+    ),
+    *(
+        _spec(
+            f"platform.form_layout_revision.{v}",
+            CFG,
+            "platform.form_layout_revision",
+            f"form layout revision {v}",
+            _LREV,
+        )
+        for v in _REV_VERBS
+    ),
+    _spec(
+        "platform.dynamic_field_values.changed",
+        CFG,
+        "platform.dynamic_field_values",
+        "dynamic field values of one record changed (never the values)",
+        {"id": U, "entity_scope": KEY, "entity_id": U, "changed_count": N},
+    ),
+)
+
+
+CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06, *_PHASE11))
 
 
 def _synthetic_allowed(event_type: str) -> bool:
