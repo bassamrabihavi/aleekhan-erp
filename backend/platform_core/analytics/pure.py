@@ -5,8 +5,9 @@ value IS their exact sum, so the lineage always adds up. Nothing is rounded; a c
 decimals is an error of the calculation. The same row counts once.
 
 **State**, first match: a needed rule is not approved -> NOT_APPROVED; a required source was never read (no
-watermark, or one without a time) -> UNAVAILABLE; a required source is stale -> STALE; else OK. Only OK has a
-value and lineage.
+watermark, or one without a time), or nothing of a known scope is covered (0 of n) -> UNAVAILABLE; a required
+source is stale -> STALE; else OK. Only OK has a value and lineage. A watermark of the future is an
+error of the calculation.
 
 **True zero.** No contribution while every source was read is a zero only if it can be opened like any other
 value: the calculation names at least one ``evidence`` row that it read (the line, the order, the import that
@@ -21,28 +22,23 @@ import hashlib
 import json
 import re
 import uuid
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final
+from typing import Any, Final
 
 from platform_core.costing.pure import LIMIT, QTY_STEP, ZERO, exact
 
 from .models import MetricState
 
 # = the guards ``phase10_metric_revision_guard`` / ``phase10_metric_lineage_guard`` of 1002 (asserted by the
-# pure tests). A labour rate may be one person's pay (P10-D8), and estimates and quotes are made from it.
+# pure tests). A labour rate may be one person's pay, and estimates and quotes are made from it. This is the
+# second lock: only the tables of ``policy.SOURCES`` are accepted at all.
 RESTRICTED_SOURCE: Final = r"(hr_(pay|labour_rate)|costing_(rate_revision|estimate|quote))"
-# P10-D5 is open: no figure per person. A list of names, so a reviewer of the definition still has to look.
-PERSON_DIMENSION: Final = r"(member|person|employee|worker|operator|user)"
 
 
 def restricted_source(name: str) -> bool:
     return re.search(RESTRICTED_SOURCE, name.lower()) is not None
-
-
-def person_dimension(name: str) -> bool:
-    return re.search(PERSON_DIMENSION, name.lower()) is not None
 
 
 @dataclass(frozen=True)
@@ -81,14 +77,15 @@ def _state(c: Computation, required: Collection[str]) -> MetricState:
     read = {w.source: w for w in c.watermarks if w.as_of is not None}
     if c.rule_missing:
         return MetricState.NOT_APPROVED
-    if any(s not in read for s in required):
+    known, total = c.coverage
+    if any(s not in read for s in required) or (known == 0 and total > 0):
         return MetricState.UNAVAILABLE
     if any(w.stale for w in read.values()):
         return MetricState.STALE
     return MetricState.OK if c.rows or c.evidence else MetricState.UNAVAILABLE
 
 
-def resolve(c: Computation, required: Collection[str]) -> Resolved:
+def resolve(c: Computation, required: Collection[str], *, now: dt.datetime) -> Resolved:
     """``ValueError`` = an error of the calculation, never something to store."""
     known, total = c.coverage
     if not 0 <= known <= total:
@@ -100,6 +97,8 @@ def resolve(c: Computation, required: Collection[str]) -> Resolved:
     for w in c.watermarks:
         if w.as_of is not None and w.as_of.utcoffset() is None:
             raise ValueError("a watermark time has a time zone")
+        if w.as_of is not None and w.as_of > now:
+            raise ValueError("a watermark time is not in the future")
     for group in (c.rows, c.evidence):
         if len({(r.table, r.id) for r in group}) != len(group):
             raise ValueError("a source row counts once")
@@ -122,6 +121,17 @@ def resolve(c: Computation, required: Collection[str]) -> Resolved:
     if abs(value) >= LIMIT:
         raise ValueError("a value has at most 18 integer digits")
     return Resolved(state, value, lineage)
+
+
+def is_older(c: Computation, stored: Iterable[Sequence[Mapping[str, Any]]]) -> bool:
+    """Did ``c`` read a source at an earlier time than a snapshot that is already ``stored`` (a list of
+    ``source_watermarks``)? A slow job must not replace a newer value (REV-1067)."""
+    mine = {w.source: w.as_of for w in c.watermarks if w.as_of is not None}
+    times = ((w["source"], w["as_of"]) for rows in stored for w in rows)
+    return any(
+        source in mine and as_of is not None and mine[source] < dt.datetime.fromisoformat(as_of)
+        for source, as_of in times
+    )
 
 
 def watermark_rows(c: Computation) -> list[dict[str, str | bool | None]]:

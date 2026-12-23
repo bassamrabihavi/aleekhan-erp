@@ -1,8 +1,9 @@
 """Labour rate of a skill group from real pay (DEC-021 (c), P10-D9 (a)): the calculation only.
 
 WHICH minutes a member's pay is divided by is not decided, so they are a parameter and no service calls this
-module; ``costing.rates.create_labour_rate_run`` refuses. Whether LEARNER members count and from which size a
-group is small (P10-D8) are open too, so neither is answered here.
+module; ``costing.rates.create_labour_rate_run`` refuses. Whether LEARNER members count is open
+too. From which size a group is small is P10-D8 (PROVISIONAL, ``costing.policy.SMALL_GROUP_BELOW``) and is
+decided where the rate is shown, not here.
 """
 
 from __future__ import annotations

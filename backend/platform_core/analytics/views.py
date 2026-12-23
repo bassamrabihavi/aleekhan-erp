@@ -40,6 +40,7 @@ def metric_value(r: MetricRevision, s: MetricSnapshot, dimensions: Sequence[str]
         "coverage_known": s.coverage_known,
         "coverage_total": s.coverage_total,
         "source_watermarks": s.source_watermarks,
+        "computed_at": _iso(s.computed_at),
         "input_hash": s.input_hash,
         "points": [{"dimension_values": [s.dimensions[d] for d in dimensions], "value": dec(s.value)}],
     }

@@ -48,11 +48,22 @@ def encrypt(plaintext: bytes, *, aad: bytes) -> tuple[str, bytes]:
     return ref, MAGIC + nonce + AESGCM(_keys()[ref]).encrypt(nonce, plaintext, aad)
 
 
-def keyed_digest(data: bytes, *, purpose: bytes) -> str:
-    """``<key_ref>:<HMAC-SHA-256 hex>`` of ``data`` under a subkey of the current key (PHASE_10 / 10.3). For a
-    value that must be compared but is so short that a plain hash of it could be reversed by trying."""
-    ref = current_key_ref()
-    subkey = hmac.digest(_keys()[ref], b"AKD1:" + purpose, hashlib.sha256)
+def key_refs() -> tuple[str, ...]:
+    """The names of the configured keys, the current one first."""
+    current = current_key_ref()
+    return (current, *sorted(_keys().keys() - {current}))
+
+
+def keyed_digest(data: bytes, *, purpose: bytes, key_ref: str | None = None) -> str:
+    """``<key_ref>:<HMAC-SHA-256 hex>`` of ``data`` under a subkey of the current key, or of ``key_ref``
+    (PHASE_10 / 10.3). For a value that must be compared but is so short that a plain hash of it could be
+    reversed by trying. The server computes it for anybody who may send ``data``: the caller must put into
+    ``data`` who asks and for what, or equal digests tell one person the value of another."""
+    ref = key_ref or current_key_ref()
+    key = _keys().get(ref)
+    if key is None:
+        raise DependencyUnavailable("the data key of this digest is not configured")
+    subkey = hmac.digest(key, b"AKD1:" + purpose, hashlib.sha256)
     return f"{ref}:{hmac.new(subkey, data, hashlib.sha256).hexdigest()}"
 
 

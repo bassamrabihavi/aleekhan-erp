@@ -19,7 +19,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from platform_core.analytics import commands, metrics, pure, refusals
+from platform_core.analytics import commands, metrics, policy, pure, refusals
 from platform_core.analytics.models import Metric, MetricLineage, MetricRevision, MetricSnapshot
 from platform_core.analytics.pure import Computation, SourceRow, Watermark
 from platform_core.analytics.refusals import M10
@@ -45,6 +45,11 @@ BODY: dict[str, Any] = {
 }  # fmt: skip
 
 
+@pytest.fixture(autouse=True)
+def names(monkeypatch: pytest.MonkeyPatch) -> None:
+    w.approve_metric_names(monkeypatch)
+
+
 def uid(n: int) -> uuid.UUID:
     return uuid.UUID(int=n)
 
@@ -67,6 +72,9 @@ def computed(*rows: SourceRow, **over: Any) -> Computation:
 
 
 # ------------------------------------------------------------------------------------------------ pure
+resolve = functools.partial(pure.resolve, now=NOW + dt.timedelta(days=1))
+
+
 REQUIRED = (CLASS, MEMBER)
 
 
@@ -74,21 +82,27 @@ REQUIRED = (CLASS, MEMBER)
 def test_the_value_is_the_exact_sum_of_its_lineage_in_any_order(parts: list[Decimal]) -> None:
     rows = [SourceRow(CLASS, uid(n), p) for n, p in enumerate(parts)]
     one, two = computed(*rows), computed(*reversed(rows))
-    a, b = pure.resolve(one, REQUIRED), pure.resolve(two, REQUIRED)
+    a, b = resolve(one, REQUIRED), resolve(two, REQUIRED)
     assert a == b and a.state == "OK" and a.value == sum(parts) == sum(r.contribution for r in a.lineage)
     keys: dict[str, Any] = {"revision_id": uid(1), "dimensions": {}, "period": (NOW.date(), NOW.date())}
     assert pure.input_hash(one, a, **keys) == pure.input_hash(two, b, **keys)
 
 
 def test_a_true_zero_needs_a_row_that_was_read() -> None:
-    nothing = pure.resolve(computed(), REQUIRED)
+    nothing = resolve(computed(), REQUIRED)
     assert (nothing.state, nothing.value, nothing.lineage) == ("UNAVAILABLE", None, ())
-    proven = pure.resolve(computed(evidence=(SourceRow(CLASS, uid(1)),)), REQUIRED)
+    proven = resolve(computed(evidence=(SourceRow(CLASS, uid(1)),)), REQUIRED)
     assert (proven.state, proven.value, len(proven.lineage)) == ("OK", D(0), 1)
-    cancelled = pure.resolve(
-        computed(SourceRow(CLASS, uid(1), D(2)), SourceRow(CLASS, uid(2), D(-2))), REQUIRED
-    )
+    cancelled = resolve(computed(SourceRow(CLASS, uid(1), D(2)), SourceRow(CLASS, uid(2), D(-2))), REQUIRED)
     assert (cancelled.state, cancelled.value, len(cancelled.lineage)) == ("OK", D(0), 2)
+
+
+def test_nothing_known_is_never_a_zero() -> None:
+    """REV-1067: evidence of an empty part does not prove a zero for a scope that is not covered at all."""
+    proof = (SourceRow(CLASS, uid(1)),)
+    for coverage, state in (((0, 10), "UNAVAILABLE"), ((1, 10), "OK"), ((0, 0), "OK")):
+        assert resolve(computed(evidence=proof, coverage=coverage), REQUIRED).state == state
+    assert resolve(computed(SourceRow(CLASS, uid(1), D(3)), coverage=(0, 10)), REQUIRED).value is None
 
 
 def test_the_state_never_hides_a_missing_rule_or_source() -> None:
@@ -103,7 +117,7 @@ def test_the_state_never_hides_a_missing_rule_or_source() -> None:
         ("OK", {}),
     ]
     for state, over in cases:
-        got = pure.resolve(computed(row, **over), REQUIRED)
+        got = resolve(computed(row, **over), REQUIRED)
         assert got.state == state and (got.value is None) is (state != "OK") is (not got.lineage), state
 
 
@@ -124,10 +138,10 @@ def test_an_error_of_the_calculation_is_never_a_value() -> None:
     ]
     for c in bad:
         with pytest.raises(ValueError, match=r"^(a|coverage|evidence) "):
-            pure.resolve(c, REQUIRED)
+            resolve(c, REQUIRED)
     for table in ("costing_rate_revision", "hr_pay_record"):  # even if a definition required it
         with pytest.raises(ValueError, match="unrestricted"):
-            pure.resolve(
+            resolve(
                 Computation((Watermark(table, NOW),), (1, 1), (SourceRow(table, uid(1), D(1)),)), (table,)
             )
 
@@ -136,7 +150,7 @@ def test_the_hash_names_every_input() -> None:
     keys: dict[str, Any] = {"revision_id": uid(1), "dimensions": {}, "period": (NOW.date(), NOW.date())}
 
     def digest(c: Computation, **over: Any) -> str:
-        return pure.input_hash(c, pure.resolve(c, REQUIRED), **{**keys, **over})
+        return pure.input_hash(c, resolve(c, REQUIRED), **{**keys, **over})
 
     row = SourceRow(CLASS, uid(1), D(1))
     later = (Watermark(CLASS, NOW + dt.timedelta(hours=1)), Watermark(MEMBER, NOW))
@@ -243,7 +257,7 @@ def test_the_life_of_a_metric_definition(maker: Who, checker: Who) -> None:
 
 
 @db
-def test_no_pay_rate_estimate_or_quote_table_and_no_person_in_a_definition(maker: Who) -> None:
+def test_no_pay_rate_estimate_or_quote_table_in_a_definition(maker: Who) -> None:
     for table in (
         "hr_pay_record", "hr_pay_change_request", "hr_labour_rate_run", "hr_labour_rate_run_input",
         "costing_rate_revision", "costing_estimate", "costing_estimate_line", "costing_quote_revision",
@@ -252,14 +266,55 @@ def test_no_pay_rate_estimate_or_quote_table_and_no_person_in_a_definition(maker
         refused(M10.METRIC_SOURCE_NOT_ALLOWED, propose, maker, required_sources=[CLASS, table])
     for hidden in ("Costing_Rate_Revision", "public.costing_rate_revision", " hr_pay_record", 5):
         refused(R10.INVALID, propose, maker, required_sources=[CLASS, hidden])
-    for name in ("member_id", "employee", "operator", "user_id"):
-        exc = refused(M10.METRIC_PERSON_NOT_APPROVED, propose, maker, allowed_dimensions=[name])
-        assert exc.code == ErrorCode.RULE_NOT_APPROVED
     refused(R10.REQUIRED, propose, maker, required_sources=[])
     refused(R10.INVALID, propose, maker, required_sources=[CLASS, CLASS])
     refused(R10.INVALID, propose, maker, required_sources=CLASS)
     refused(R10.INVALID, propose, maker, metric_code="Not A Key")
     assert not Metric.objects.exists()
+
+
+def test_the_shipped_lists_are_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.undo()
+    assert policy.DIMENSIONS == policy.SOURCES == frozenset()
+
+
+@db
+def test_only_a_listed_dimension_is_accepted(maker: Who) -> None:
+    """REV-1062: a word that nobody thought of is refused as well."""
+    for name in (
+        "staff", "staff_no", "badge_no", "full_name", "national_code", "sewer", "supervisor", "nafar",
+        "skill_validity_id", "member_id", "never_heard_of",
+    ):  # fmt: skip
+        exc = refused(M10.METRIC_DIMENSION_NOT_LISTED, propose, maker, allowed_dimensions=["line", name])
+        assert exc.code == ErrorCode.RULE_NOT_APPROVED
+    assert propose(maker, allowed_dimensions=["line"]).allowed_dimensions == ["line"]
+
+
+@db
+def test_only_a_listed_source_is_accepted(maker: Who) -> None:
+    """REV-1071: none of these is pay, but each shows what its own permission protects."""
+    for table in (
+        "costing_material_price_revision", "hr_skill_assessment", "hr_certificate", "hr_training_record",
+        "platform_audit_event", "platform_idempotency_record", "no_such_table",
+    ):  # fmt: skip
+        exc = refused(M10.METRIC_SOURCE_NOT_LISTED, propose, maker, required_sources=[CLASS, table])
+        assert exc.code == ErrorCode.RULE_NOT_APPROVED
+
+
+@db
+@pytest.mark.parametrize("name", ["DIMENSIONS", "SOURCES"])
+def test_a_name_taken_off_the_list_closes_what_was_made_with_it(
+    maker: Who, checker: Who, published: MetricRevision, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    store(published, computed(*rows("1")))
+    waiting, approved = propose(maker), decide(checker, propose(maker))
+    code = M10.METRIC_DIMENSION_NOT_LISTED if name == "DIMENSIONS" else M10.METRIC_SOURCE_NOT_LISTED
+    monkeypatch.setattr(policy, name, frozenset())
+    refused(code, decide, checker, waiting)
+    refused(code, publish, checker, approved)
+    refused(code, store, published, computed(*rows("2")))
+    refused(code, metrics.query_metric, maker.caller, metric_code="syn_metric", **PERIOD)
+    assert decide(checker, waiting, "REJECT").status == "REJECTED"
 
 
 # ------------------------------------------------------------------------------------------------ snapshots
@@ -301,6 +356,38 @@ def test_a_zero_is_stored_only_with_evidence(maker: Who, published: MetricRevisi
     assert (shown["state"], shown["points"][0]["value"]) == ("OK", "0")
     matches("MetricValue", shown)
     f.flush_deferred()
+
+
+@db
+def test_a_slow_job_with_older_sources_does_not_replace_a_newer_value(
+    maker: Who, published: MetricRevision
+) -> None:
+    def read_at(days: int, value: str | None) -> tuple[MetricSnapshot, bool]:
+        at = NOW + dt.timedelta(days=days)
+        marks = (Watermark(CLASS, at if value else None), Watermark(MEMBER, NOW))
+        return store(published, computed(*rows(value or "0"), watermarks=marks))
+
+    ask = functools.partial(metrics.query_metric, maker.caller, metric_code="syn_metric", **PERIOD)
+    newer, _ = read_at(2, "5")
+    assert read_at(0, "3") == (newer, False)
+    (shown,) = ask()
+    assert shown["points"][0]["value"] == "5" and shown["snapshot_id"] == str(newer.pk)
+    # the answer shows how old it is, because no maximum age is decided
+    assert dt.datetime.fromisoformat(shown["computed_at"]) == newer.computed_at
+    assert (NOW + dt.timedelta(days=2)).isoformat() in {m["as_of"] for m in shown["source_watermarks"]}
+    # a source that cannot be read now is news, but it does not open the door for the older reading
+    gone, stored = read_at(3, None)
+    assert stored and gone.state == "UNAVAILABLE"
+    assert read_at(1, "3") == (gone, False)
+    assert read_at(3, "7")[1] is True
+
+
+@db
+def test_a_watermark_of_the_future_stores_nothing(published: MetricRevision) -> None:
+    marks = (Watermark(CLASS, dt.datetime(2099, 1, 1, tzinfo=dt.UTC)), Watermark(MEMBER, NOW))
+    with pytest.raises(ValueError, match="not in the future"):
+        store(published, computed(*rows("1"), watermarks=marks))
+    assert not MetricSnapshot.objects.exists()
 
 
 @db

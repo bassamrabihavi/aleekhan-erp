@@ -41,8 +41,9 @@ STAGES = tuple(pay.STAGE_PERMISSION.values())
 
 
 @pytest.fixture(autouse=True)
-def catalogue(audit_cleanup: None) -> None:
+def catalogue(audit_cleanup: None, monkeypatch: pytest.MonkeyPatch) -> None:
     phase06_world.catalogue()
+    w.approve_metric_names(monkeypatch)
 
 
 def requester() -> Who:

@@ -36,6 +36,7 @@ from platform_core.engine.errors import AccessDenied, AleekhanError, ErrorCode, 
 from platform_core.engine.events import CATALOGUE
 from platform_core.engine.redaction import REDACTED
 from platform_core.engineering.bom_models import BomRevision
+from platform_core.engineering.opc_models import OpcResourceRequirement
 from platform_core.engineering.time_models import TimeStandard
 from platform_core.hr.models import LabourRateRun, PayAccessLog
 from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
@@ -390,6 +391,18 @@ def test_an_estimate_names_decided_revisions_of_one_style(maker: Who) -> None:
     for quantity in ("0", "-1", 1.5, "1e3", None):
         with pytest.raises(AleekhanError):
             estimated(maker, a, quantity=quantity)
+
+
+def test_a_huge_resource_requirement_needs_no_memory() -> None:
+    """The calculation asks for "one or more"; the number of the requirement is never written out."""
+    opc = f4.opc_revision(f2.styled()[4], user())
+    op = f4.operation(opc, "10", "MACHINE")
+    for kind, quantity in (("MACHINE_CLASS", 2_147_483_647), ("SKILL", 1)):
+        OpcResourceRequirement.objects.create(
+            opc_revision=opc, operation=op, resource_class=f5.resource_class(kind), quantity=quantity
+        )
+    (got,) = estimates._operations(opc, w.AS_OF)
+    assert (len(got.machine_classes), len(set(got.machine_classes)), len(got.skill_classes)) == (2, 1, 1)
 
 
 # ------------------------------------------------------------------------------------------------ filtering

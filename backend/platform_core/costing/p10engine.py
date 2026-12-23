@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import inspect
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final, NoReturn
 
 from platform_core.authz.policy import Caller
@@ -22,9 +22,11 @@ from platform_core.engine.idempotency import (
     IdempotentResult,
     StoredResponse,
     canonical_request,
+    request_hash,
     run_idempotent,
 )
 from platform_core.engine.uow import UnitOfWork
+from platform_core.models import IdempotencyRecord
 
 # P10-D* have no DEC number yet, but the error contract demands one: a placeholder that is no decision. The
 # ``detail`` names the open question. Replace it when the numbers are assigned.
@@ -49,6 +51,10 @@ def refuse_as(code: ErrorCode, reason: str, *, field: str = "", detail: str = ""
     raise exc
 
 
+def _plain(body: Mapping[str, Any]) -> Sequence[Any]:
+    return (dict(body),)
+
+
 def run_command(
     commands: Mapping[str, Command],
     prefix: str,
@@ -61,11 +67,12 @@ def run_command(
     expected_version: int | None,
     request_id: uuid.UUID | None,
     require_event: bool = True,
-    seal: Callable[[Mapping[str, Any]], Any] = dict,
+    seal: Callable[[Mapping[str, Any]], Sequence[Any]] = _plain,
 ) -> IdempotentResult:
     """The result keeps the HTTP status, because a replayed refusal comes back as a stored problem and not as
-    an exception; ``seal`` turns the body into what may be hashed into the idempotency record. A body without
-    a canonical form (a lone surrogate, an integer of thousands of digits) is INVALID."""
+    an exception; ``seal`` turns the body into what may be hashed into the idempotency record, first the form
+    for a new record, then other forms an existing record of this key may have. A body without a canonical
+    form (a lone surrogate, an integer of thousands of digits) is INVALID."""
     service, view = commands[operation]
     versioned = "expected_version" in inspect.signature(service).parameters
     extra: dict[str, Any] = {"expected_version": expected_version} if versioned else {}
@@ -76,10 +83,18 @@ def run_command(
 
     endpoint = f"command:{prefix}.{operation}"
     try:
-        request = {"target": str(target) if target else None, "version": expected_version, "body": seal(body)}
-        canonical_request("POST", endpoint, request)
+        requests = [
+            {"target": str(target) if target else None, "version": expected_version, "body": form}
+            for form in seal(body)
+        ]
+        canonical_request("POST", endpoint, requests[0])
     except ValueError:  # UnicodeEncodeError is one
         refuse_as(ErrorCode.VALIDATION_FAILED, "INVALID", field="body", detail="a value cannot be stored")
+    request = requests[0]
+    if len(requests) > 1 and key is not None:
+        stored = IdempotencyRecord.objects.filter(actor_id=caller.user_id, key=key)
+        known = stored.values_list("request_hash", flat=True).first()
+        request = next((r for r in requests if request_hash("POST", endpoint, r) == known), request)
     return run_idempotent(
         caller.context(request_id),
         key=key,

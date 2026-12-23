@@ -55,8 +55,17 @@ def unseal(blob: bytes | memoryview, *, key_ref: str, request_id: uuid.UUID) -> 
 
 
 @sensitive_variables()
-def fingerprint(body: Mapping[str, Any]) -> str:
+def fingerprints(body: Mapping[str, Any], *, actor_id: uuid.UUID, key: uuid.UUID | None) -> tuple[str, ...]:
     """What the idempotency record may hash instead of a request with a pay value: from a plain hash the value
-    could be found by trying, because everything else in the request is known."""
-    data = json.dumps(body, sort_keys=True, ensure_ascii=False, default=str)
-    return crypto.keyed_digest(data.encode("utf-8"), purpose=b"hr_pay_request")
+    could be found by trying, because everything else in the request is known.
+
+    The person and the idempotency key are part of the keyed data (REV-1061): otherwise somebody else could
+    send guesses and compare the stored hashes. One fingerprint per configured key, that of the current key
+    first, so a retry after a key change is still recognised (REV-1069). When the old key is taken out of the
+    configuration within the 24 hours of an idempotency record, the retry is answered with 422."""
+    data = json.dumps(
+        {"actor": str(actor_id), "key": str(key), "body": body}, sort_keys=True, default=str
+    ).encode("ascii")
+    return tuple(
+        crypto.keyed_digest(data, purpose=b"hr_pay_request", key_ref=ref) for ref in crypto.key_refs()
+    )

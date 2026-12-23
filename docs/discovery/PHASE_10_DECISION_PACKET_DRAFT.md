@@ -62,6 +62,9 @@ Follow-up: who sets targets.
 - (a) Start with what accepted phases already hold (open orders, commitments, capacity load); add output after PHASE_07,
   quality after PHASE_08, on-time delivery after PHASE_09. Sales collection stays "unavailable". **Recommended.**
 - (b) Wait and publish everything together.
+Until decided the lists of approved sources and dimensions (`analytics/policy.py`) are empty and every definition is refused.
+Follow-up, not asked yet: from which age of its source a stored value is no longer shown as OK. No duration is proposed here;
+every answer shows the time of calculation and of the sources.
 
 ## P10-D8 (P0) — hiding the rate of a small skill group
 Asked by card 2026-12-22 20:13 UTC with the group size as options: fewer than 3 people (recommended), fewer than 5, or no
@@ -90,6 +93,19 @@ The question: after the last valid day of an offer, must a new offer to the same
 - (c) No; whoever issues the offer decides.
 Consequence of (a): the estimate is calculated and reviewed again, also when no price has changed. Another customer or
 another style is not affected. Changing it later is one condition in `costing/quotes.py`; no stored offer changes.
+
+## P10-D11 (P1) — cancelling an approved pay change before it starts
+Not asked yet. **Today: not possible.** An approved change with a later start date takes effect on that day; a mistake can only
+be corrected by another change with a later start date.
+- (a) Allow it until the start date, with a reason and the approval of management. **Recommended (reviewer).**
+- (b) Keep it as it is.
+Consequence of (a): a new end state of the request and a place for the reason, so a migration of the pay tables.
+
+## P10-D12 (P2) — pay change of an inactive person
+Not asked yet. **Today: allowed without any notice.**
+- (a) Allow it, but show the approvers a warning that the person is inactive (settlement or correction of the past).
+  **Recommended (reviewer).**
+- (b) Refuse it. A settlement after the person has left is then impossible in the system. (c) Keep it as it is.
 
 ## Owned elsewhere
 SWU scale and rework credit: DEC-012 follow-up, decided in PHASE_07. Time-study method sheet: DEC-011.

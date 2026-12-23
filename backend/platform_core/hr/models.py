@@ -16,8 +16,8 @@ A pay record is strictly append-only, so it has no ``effective_to``: a period en
 record starts (view ``hr_pay_record_period_v``) and periods cannot overlap by construction.
 
 A labour rate run (DEC-021 (c), INV-10-16) names the pay records a group rate was computed from. It stores no
-value. Pay is the full cost to the employer (P10-D9 (a)). OPEN: the minutes it is divided by, the size of a
-small group (P10-D8).
+value. Pay is the full cost to the employer (P10-D9 (a)). OPEN: the minutes it is divided by. The size of a
+small group is P10-D8 (PROVISIONAL: fewer than 3 members, ``costing.policy.SMALL_GROUP_BELOW``).
 """
 
 from __future__ import annotations

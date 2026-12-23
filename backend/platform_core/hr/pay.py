@@ -3,8 +3,9 @@ INV-10-07, -08). Pay is the full cost to the employer (P10-D9 (a)).
 
 * **Values** exist only encrypted (``vault``) and in the answers of :func:`get_member_pay` and
   :func:`get_pay_request`. Those two need ``hr.payroll.read`` with a fresh MFA and write
-  ``hr_pay_access_log`` in the transaction of the read: without the row there is no answer. A refused attempt
-  is audited. ``reason``, ``note`` and ``purpose`` may quote a value: they stay in their own column.
+  ``hr_pay_access_log`` in the transaction of the read: without the row there is no answer. This transaction
+  is the outermost one, so nothing can undo the row after the answer. A refused attempt is audited.
+  ``reason``, ``note`` and ``purpose`` may quote a value: they stay in their own column.
 * **Stages.** Each stage is decided by one person who is neither the requester nor the writer, nor an earlier
   decider, nor the member. WHO decides a stage is open (names, DEC-022), so it is a permission:
   ``hr.payroll_request.decide`` of the contract plus the one of the stage (:data:`STAGE_PERMISSION`). With the
@@ -19,6 +20,7 @@ INV-10-07, -08). Pay is the full cost to the employer (P10-D9 (a)).
 from __future__ import annotations
 
 import datetime as dt
+import logging
 import re
 import uuid
 from collections.abc import Iterator
@@ -47,7 +49,14 @@ from platform_core.costing.read import _page
 from platform_core.costing.refusals import R10
 from platform_core.costing.refusals import refuse as refuse10
 from platform_core.engine.context import Actor, RequestContext
-from platform_core.engine.errors import AccessDenied, EngineContractError, MfaRequired, NotFound
+from platform_core.engine.errors import (
+    AccessDenied,
+    AleekhanError,
+    EngineContractError,
+    MfaRequired,
+    NotFound,
+    SelfApprovalForbidden,
+)
 from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work, unit_of_work_or_nothing
 from platform_core.models import AuditOutcome
 from platform_core.product_identity.usecase import GLOBAL_RECORD
@@ -80,27 +89,59 @@ _NEXT: Final = {
     PayStage.HR_REVIEW: PayStage.MANAGEMENT_APPROVAL,
     PayStage.MANAGEMENT_APPROVAL: PayStage.APPROVED,
 }
+logger = logging.getLogger(__name__)
 REQUEST: Final = "hr.pay_change_request"
 RECORD: Final = "hr.pay_record"
 
 
 # ---------------------------------------------------------------------------------------------- helpers
+def _outermost() -> None:
+    """Inside an outer transaction the log or audit row could still disappear after the answer was given
+    (REV-1068)."""
+    try:
+        with transaction.atomic(durable=True):
+            pass
+    except RuntimeError:
+        raise EngineContractError("pay is not read or refused inside an outer transaction") from None
+
+
+def _to_audit(exc: AleekhanError) -> bool:
+    """Every refusal for who the caller is, and the one that tells a pay fact: the start date of the newest
+    pay of a person can be found by trying dates (REV-1070)."""
+    return isinstance(exc, (AccessDenied, MfaRequired, NotFound, SelfApprovalForbidden)) or any(
+        e.code == H10.PAY_START_NOT_AFTER_LATEST for e in exc.errors
+    )
+
+
 @contextmanager
 def refusal_audited(
-    caller: Caller, action: str, resource: str, target: uuid.UUID | None, request_id: uuid.UUID | None
+    caller: Caller,
+    action: str,
+    resource: str,
+    target: uuid.UUID | None,
+    request_id: uuid.UUID | None,
+    *,
+    member_id: str | None = None,
 ) -> Iterator[None]:
-    """INV-10-08, TC20: a refused attempt on pay leaves an audit row of its own transaction. Use it outside a
-    unit of work: inside one the row would be rolled back with the refusal."""
+    """INV-10-08, TC20: a refused attempt on pay leaves an audit row of its own transaction. ``member_id`` =
+    the person named in the request."""
+    _outermost()
     try:
         yield
-    except (AccessDenied, MfaRequired, NotFound) as exc:
+    except AleekhanError as exc:
+        if not _to_audit(exc):
+            raise
         with unit_of_work(caller.context(request_id), require_event=False) as uow:
             uow.audit(
                 action=action,
                 resource_type=resource,
                 resource_id=str(target or ""),
                 outcome=AuditOutcome.DENIED,
-                after={"code": exc.code.value},
+                after={
+                    "code": exc.code.value,
+                    "reasons": [e.code for e in exc.errors],
+                    **({"member_id": member_id} if member_id else {}),
+                },
             )
         raise
 
@@ -201,6 +242,7 @@ def _leave_draft(
         check_version(req, expected_version)
         edge(machines.PAY, req.stage, target)
         if target == PayStage.PERFORMANCE_REVIEW:
+            not_own(caller, WorkforceMember.objects.get(pk=req.member_id))  # linked after the draft
             _can_take_effect(req.member_id, req.effective_from)
         PayChangeRequest.objects.filter(pk=req.pk).update(stage=target, updated_by_id=caller.user_id)
         req.refresh_from_db()
@@ -311,21 +353,40 @@ def _apply_due(uow: UnitOfWork, member_id: uuid.UUID, on: dt.date) -> int:
     return done
 
 
+class PaySweepIncomplete(EngineContractError):
+    """Some persons could not be processed; everybody else was. Ids and counts only."""
+
+    def __init__(self, written: int, failed: tuple[uuid.UUID, ...]) -> None:
+        super().__init__(f"{written} pay records written, {len(failed)} persons failed")
+        self.written = written
+        self.failed = failed
+
+
 def apply_due_pay(*, limit: int = 500, request_id: uuid.UUID | None = None) -> int:
     """Sweep (system actor): pay records of approved requests whose start date has come, for at most ``limit``
-    persons, one transaction each. Not scheduled yet (10.6)."""
+    persons, one transaction each. A failure of one person does not stop the others: it is reported at the
+    end by :class:`PaySweepIncomplete`, so the run counts as failed. Not scheduled yet (10.6)."""
     on = today()
     members = (
         PayChangeRequest.objects.filter(_due(on)).order_by("member_id").values_list("member_id", flat=True)
     )
     done = 0
+    failed: list[uuid.UUID] = []
     for member_id in list(members.distinct()[:limit]):
         ctx = RequestContext(Actor.system(), request_id=request_id)
-        with unit_of_work_or_nothing(ctx, require_event=False) as uow:
-            written = _apply_due(uow, member_id, on)
-            if not written:  # another run was first
-                raise NothingToDo
+        written = 0
+        try:
+            with unit_of_work_or_nothing(ctx, require_event=False) as uow:
+                written = _apply_due(uow, member_id, on)
+                if not written:  # another run was first
+                    raise NothingToDo
+        except Exception as exc:  # the type only: a database message may quote the row
+            logger.error("pay of member %s could not take effect: %s", member_id, type(exc).__name__)
+            failed.append(member_id)
+        else:
             done += written
+    if failed:
+        raise PaySweepIncomplete(done, tuple(failed))
     return done
 
 

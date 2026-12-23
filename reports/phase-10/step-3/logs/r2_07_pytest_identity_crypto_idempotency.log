@@ -1,0 +1,6 @@
+$ /tmp/venv/bin/pytest -q platform_core/tests/test_phase01_auth_engine.py platform_core/tests/test_phase01_identity.py platform_core/tests/test_phase01_step7_privacy.py platform_core/tests/test_engine_idempotency.py platform_core/tests/test_idempotency_record.py platform_core/tests/test_log_redaction.py platform_core/tests/test_redaction_persian.py platform_core/tests/test_audit_event.py
+........................................................................ [ 33%]
+........................................................................ [ 67%]
+....................................................................     [100%]
+212 passed in 119.19s (0:01:59)
+exit=0

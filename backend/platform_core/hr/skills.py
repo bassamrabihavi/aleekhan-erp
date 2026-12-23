@@ -4,6 +4,8 @@
   ``policy.SKILL_LEVELS``): until it is approved a level is neither proposed nor approved; an old proposal can
   be rejected. Approving ends the approved level of the same validity in the same transaction.
 * Nobody writes or decides a record about oneself. A roster entry without a linked user cannot be compared.
+* What is said to have happened has happened: an assessment, the issue of a certificate and the end of a
+  training are not of a day after today (Tehran). A level of the future would block the skill for good.
 * Completing a training has a table but no operation in the planned contract (10.4).
 """
 
@@ -80,8 +82,15 @@ def _level_approved(level: Any) -> int:
     return level
 
 
+def _past(value: dt.date, *, field: str) -> dt.date:
+    if value > today():
+        refuse10(R10.INVALID, field=field, detail="the day has not come yet")
+    return value
+
+
 def _usable(validity: SkillValidity) -> None:
-    if validity.status in _DEAD:
+    ended = validity.valid_to is not None and validity.valid_to <= today()  # half-open, PHASE_05
+    if validity.status in _DEAD or ended:
         refuse10(R10.INVALID, field="skill_validity_id", detail="the skill validity is rejected or has ended")
 
 
@@ -96,7 +105,7 @@ def propose_assessment(
 ) -> SkillAssessment:
     authorize(caller, MANAGE)
     level = _level_approved(level)
-    on = day(assessed_on, field="assessed_on")
+    on = _past(day(assessed_on, field="assessed_on"), field="assessed_on")
     due = None if review_due is None else day(review_due, field="review_due")
     if due is not None and due < on:
         refuse10(R10.INVALID, field="review_due", detail="the review is before the assessment")
@@ -142,6 +151,7 @@ def decide_assessment(
         edge(machines.ASSESSMENT, row.status, target)
         if target == AssessmentStatus.APPROVED:
             _level_approved(row.level)
+            _past(row.assessed_on, field="assessed_on")
             _usable(validity)
             old = (
                 SkillAssessment.objects.select_for_update()
@@ -196,6 +206,8 @@ def create_certificate(
     authorize(caller, MANAGE)
     name = text(title, field="title", max_len=TITLE_MAX)
     issued = day(issued_on, field="issued_on")
+    if issued > today():
+        refuse(H10.CERTIFICATE_DATES_INVALID, field="issued_on", detail="the day has not come yet")
     last = None if valid_until is None else day(valid_until, field="valid_until")
     if last is not None and last < issued:
         refuse(H10.CERTIFICATE_DATES_INVALID, field="valid_until")
@@ -286,6 +298,8 @@ def create_training(
     end = None if ended_on is None else _end(ended_on, start)
     if end is not None and result == TrainingResult.IN_PROGRESS:
         refuse10(R10.INVALID, field="ended_on", detail="a training in progress has not ended")
+    if result != TrainingResult.IN_PROGRESS:
+        _past(start, field="started_on")
     with unit_of_work(caller.context(request_id)) as uow:
         member = one(WorkforceMember.objects.all(), member_id, field="member_id")
         not_own(caller, member)
@@ -307,7 +321,7 @@ def _end(value: Any, start: dt.date) -> dt.date:
     end = day(value, field="ended_on")
     if end < start:
         refuse10(R10.INVALID, field="ended_on", detail="the end is before the start")
-    return end
+    return _past(end, field="ended_on")
 
 
 def complete_training(

@@ -16,7 +16,8 @@ class M10(StrEnum):
     # 10.3 additions to the planned list
     METRIC_SOURCE_NOT_ALLOWED = "METRIC_SOURCE_NOT_ALLOWED"  # a pay, rate, estimate or quote table
     METRIC_NOT_PUBLISHED = "METRIC_NOT_PUBLISHED"
-    METRIC_PERSON_NOT_APPROVED = "METRIC_PERSON_NOT_APPROVED"  # P10-D5: figures of single persons
+    METRIC_DIMENSION_NOT_LISTED = "METRIC_DIMENSION_NOT_LISTED"  # P10-D5: it might single out a person
+    METRIC_SOURCE_NOT_LISTED = "METRIC_SOURCE_NOT_LISTED"  # P10-D7: not known to be harmless
 
 
 REASON_CODE: Final[Mapping[M10, ErrorCode]] = MappingProxyType(
@@ -24,7 +25,8 @@ REASON_CODE: Final[Mapping[M10, ErrorCode]] = MappingProxyType(
         M10.METRIC_DIMENSION_NOT_ALLOWED: ErrorCode.VALIDATION_FAILED,
         M10.METRIC_SOURCE_NOT_ALLOWED: ErrorCode.VALIDATION_FAILED,
         M10.METRIC_NOT_PUBLISHED: ErrorCode.STATE_TRANSITION_NOT_ALLOWED,
-        M10.METRIC_PERSON_NOT_APPROVED: ErrorCode.RULE_NOT_APPROVED,
+        M10.METRIC_DIMENSION_NOT_LISTED: ErrorCode.RULE_NOT_APPROVED,
+        M10.METRIC_SOURCE_NOT_LISTED: ErrorCode.RULE_NOT_APPROVED,
     }
 )
 

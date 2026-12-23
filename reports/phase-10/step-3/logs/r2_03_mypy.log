@@ -1,0 +1,3 @@
+$ /tmp/venv/bin/mypy .
+Success: no issues found in 541 source files
+exit=0

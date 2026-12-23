@@ -125,7 +125,8 @@ def _operations(opc: OpcRevision, as_of: dt.date) -> list[OperationIn]:
             published[s.opc_operation_id].append(s)
     classes: dict[tuple[uuid.UUID, str], list[uuid.UUID]] = defaultdict(list)
     for r in OpcResourceRequirement.objects.filter(opc_revision=opc).select_related("resource_class"):
-        classes[r.operation_id, r.resource_class.kind].extend([r.resource_class_id] * r.quantity)
+        # the calculation only asks whether it is one or more: two stand for any larger number
+        classes[r.operation_id, r.resource_class.kind].extend([r.resource_class_id] * min(r.quantity, 2))
 
     def standard(op_id: uuid.UUID) -> StandardIn | None:
         found = published.get(op_id, [])

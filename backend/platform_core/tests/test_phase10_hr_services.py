@@ -14,7 +14,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
-from django.db import connection
+from django.db import connection, transaction
 
 from platform_core.costing import p10common
 from platform_core.costing.refusals import R10
@@ -163,7 +163,7 @@ def test_operations_and_permissions_are_those_of_the_contract() -> None:
 
 
 # ---------------------------------------------------------------------------------------------- skill levels
-def _propose(who: Who, sv: SkillValidity, level: Any = 3, on: str = "2020-01-01", **kw: Any) -> Any:
+def _propose(who: Who, sv: SkillValidity, level: Any = 3, on: Any = "2020-01-01", **kw: Any) -> Any:
     return skills.propose_assessment(who.caller, skill_validity_id=sv.pk, level=level, assessed_on=on, **kw)
 
 
@@ -262,6 +262,47 @@ def test_the_life_of_a_certificate(maker: Who, checker: Who) -> None:
     )  # fmt: skip
     for c in skills.list_certificates(maker.caller, member_id=past.member_id):
         matches("Certificate", c)
+
+
+def test_nothing_is_recorded_that_has_not_happened_yet(maker: Who, checker: Who, scale: None) -> None:
+    """REV-1063: a level of the future would block the skill for good."""
+    today = p10common.today()
+    tomorrow = today + dt.timedelta(days=1)
+    sv = validity()
+    refused(R10.INVALID, _propose, maker, sv, on=tomorrow)
+    old = f.assessment(skill_validity=sv, assessed_on=tomorrow, created_by=user())  # of before the rule
+    old.refresh_from_db()
+    refused(R10.INVALID, _decide, checker, old)
+    assert _decide(checker, old, "REJECT").status == "REJECTED"
+    assert _decide(checker, _propose(maker, sv, on=today)).status == "APPROVED"
+
+    refused(H10.CERTIFICATE_DATES_INVALID, _certificate, maker, issued_on=tomorrow)
+    assert _certificate(maker, issued_on=today).status == "VALID"
+
+    new = functools.partial(
+        skills.create_training, maker.caller, member_id=f5.member().pk, title="x", started_on="2020-01-01"
+    )
+    refused(R10.INVALID, new, result="PASSED", ended_on=tomorrow)
+    refused(R10.INVALID, new, result="PASSED", started_on=tomorrow)
+    assert new(result="PASSED", ended_on=today).ended_on == today
+    row = new(result="IN_PROGRESS")
+    done = functools.partial(
+        skills.complete_training, maker.caller, row.pk, result="PASSED", expected_version=1
+    )
+    refused(R10.INVALID, done, ended_on=tomorrow)
+    assert done(ended_on=today).result == "PASSED"
+
+
+def test_a_level_needs_a_validity_that_has_not_ended(maker: Who, checker: Who, scale: None) -> None:
+    """REV-1066: whether or not somebody has marked it EXPIRED. ``valid_to`` is the first day after it."""
+    today = p10common.today()
+    for ended in (today, today - dt.timedelta(days=1)):
+        sv = validity(valid_to=ended)
+        refused(R10.INVALID, _propose, maker, sv)
+        old = f.assessment(skill_validity=sv, created_by=user())
+        old.refresh_from_db()
+        refused(R10.INVALID, _decide, checker, old)
+    assert _propose(maker, validity(valid_to=today + dt.timedelta(days=1))).status == "PROPOSED"
 
 
 # ------------------------------------------------------------------------------------------------ training
@@ -415,6 +456,32 @@ def test_a_pay_value_is_decimal_text(maker: Who) -> None:
     refused(R10.REQUIRED, propose_pay, maker, None, "2020-01-01", None)
 
 
+def test_one_failing_person_does_not_stop_the_sweep(
+    maker: Who, deciders: list[Who], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """REV-1065. The first member in the order of the sweep fails, the other two get their record."""
+    today = p10common.today()
+    monkeypatch.setattr(pay, "today", lambda: today - dt.timedelta(days=30))
+    reqs = [approve(maker, deciders, propose_pay(maker, None, today)) for _ in range(3)]
+    monkeypatch.setattr(pay, "today", lambda: today)
+    first = min(r.member_id for r in reqs)
+    create = PayRecord.objects.create
+
+    def failing(**kw: Any) -> PayRecord:
+        if kw["member_id"] == first:
+            raise RuntimeError(f"synthetic failure {VALUE}")
+        return create(**kw)
+
+    monkeypatch.setattr(PayRecord.objects, "create", failing)
+    for written in (2, 0):  # the next run fails again only for this person
+        with pytest.raises(pay.PaySweepIncomplete) as info:
+            pay.apply_due_pay()
+        assert (info.value.written, info.value.failed) == (written, (first,))
+        assert VALUE not in str(info.value) and VALUE not in caplog.text and str(first) in caplog.text
+    monkeypatch.setattr(PayRecord.objects, "create", create)
+    assert (pay.apply_due_pay(), PayRecord.objects.count()) == (1, 3)
+
+
 # ------------------------------------------------------------------------------------------------ pay reads
 def test_a_request_is_read_with_both_permissions_and_logged(
     maker: Who, deciders: list[Who], reader: Who
@@ -462,6 +529,24 @@ def test_without_the_log_row_there_is_no_answer(
         pay.get_member_pay(reader.caller, req.member_id, purpose="x")
     with pytest.raises(RuntimeError):
         pay.get_pay_request(reader.caller, req.pk, purpose="x")
+
+
+def test_pay_is_not_read_inside_an_outer_transaction(
+    maker: Who, deciders: list[Who], reader: Who, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REV-1068: a rollback of the caller would take the access log with it."""
+    req = approve(maker, deciders, propose_pay(maker))
+    opened: list[int] = []
+    monkeypatch.setattr(vault, "unseal", lambda *_a, **_k: opened.append(1))
+    calls: list[Callable[[], Any]] = [
+        lambda: pay.get_member_pay(reader.caller, req.member_id, purpose="x"),
+        lambda: pay.get_pay_request(reader.caller, req.pk, purpose="x"),
+        lambda: pay.get_pay_request(maker.caller, req.pk, purpose="x"),  # a refusal would vanish too
+    ]
+    for call in calls:
+        with pytest.raises(EngineContractError, match="outer transaction"), transaction.atomic():
+            call()
+    assert opened == [] and not PayAccessLog.objects.exists()
 
 
 def test_a_value_that_cannot_be_decrypted_is_an_error_not_a_guess(
@@ -593,6 +678,145 @@ def test_a_pay_value_leaves_no_trace_in_the_database_or_the_logs(
     assert row.endpoint == endpoint
     assert row.request_hash != idempotency.request_hash("POST", endpoint, plain)
     assert VALUE not in repr(PayChangeRequest.objects.get(pk=pk)) + repr(PayRecord.objects.get())
+
+
+def _body(member: WorkforceMember, value: str = "300", start: str = "2020-01-01") -> dict[str, Any]:
+    return {
+        "member_id": str(member.pk), "proposed_salary_value": value, "effective_from": start, "reason": "x",
+    }  # fmt: skip
+
+
+@pytest.fixture
+def committed(audit_cleanup: None) -> None:
+    from platform_core.tests import phase06_world
+
+    phase06_world.catalogue()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_guess_of_somebody_else_cannot_be_compared(committed: None) -> None:
+    """REV-1061: equal bodies of two persons, or of two sends of one person, leave different hashes, and who
+    has no permission leaves none at all."""
+    victim, rival, outsider = w.holder(*REQUEST), w.holder(*REQUEST), w.holder()
+    member = f5.member()
+
+    def send(who: Who, value: str = "300", key: uuid.UUID | None = None) -> Any:
+        return commands.run(
+            who.caller, key=key or uuid.uuid4(), operation="createPayChangeRequest", body=_body(member, value)
+        )
+
+    key = uuid.uuid4()
+    made = send(victim, key=key)
+    for value in ("100", "200", "300", "400"):
+        with pytest.raises(AccessDenied):
+            send(outsider, value)
+        with pytest.raises(AccessDenied):
+            send(outsider, value, key)
+    assert not IdempotencyRecord.objects.filter(actor_id=outsider.pk).exists()
+    assert AuditEvent.objects.filter(outcome="DENIED", actor_id=outsider.pk).count() == 8
+    send(victim)
+    send(rival)
+    send(rival, key=key)  # even with the key of the victim
+    hashes = list(IdempotencyRecord.objects.values_list("request_hash", flat=True))
+    assert len(hashes) == 4 == len(set(hashes))
+    again = send(victim, key=key)
+    assert again.replayed and again.response.body == made.response.body
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_other_pay_writes_store_nothing_without_the_permission(committed: None) -> None:
+    outsider = w.holder("hr.payroll.read")
+    bodies = {
+        "submitPayChangeRequest": {"reason": "x"}, "withdrawPayChangeRequest": {"reason": "x"},
+        "decidePayChangeRequest": {"decision": "APPROVE", "note": "x"},
+    }  # fmt: skip
+    for operation, body in bodies.items():
+        with pytest.raises(AccessDenied):
+            commands.run(
+                outsider.caller, key=uuid.uuid4(), operation=operation, body=body, target=uuid.uuid4(),
+                expected_version=1,
+            )  # fmt: skip
+    assert {*bodies, "createPayChangeRequest"} == set(commands._PAY_PERMISSION)
+    assert not IdempotencyRecord.objects.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_retry_after_a_key_change_gets_its_answer(committed: None, settings: Any) -> None:
+    """REV-1069."""
+    maker, body, key = w.holder(*REQUEST), _body(f5.member()), uuid.uuid4()
+    send = functools.partial(commands.run, maker.caller, key=key, operation="createPayChangeRequest")
+    made = send(body=body)
+    old = dict(settings.ALEEKHAN_DATA_KEYS)
+    settings.ALEEKHAN_DATA_KEYS = {**old, "test-key-2": b"n" * 32}
+    settings.ALEEKHAN_DATA_KEY_CURRENT = "test-key-2"
+    again = send(body=body)
+    assert again.replayed and again.response.body == made.response.body
+    settings.ALEEKHAN_DATA_KEYS = {"test-key-2": b"n" * 32}  # documented: the old key is gone
+    for sent in (body, {**body, "proposed_salary_value": "5"}):
+        exc = refused_with(ErrorCode.IDEMPOTENCY_KEY_REUSED, send, body=sent)
+        assert "300" not in str(exc)
+    assert PayChangeRequest.objects.count() == 1
+
+
+def refused_with(code: ErrorCode, fn: Callable[..., Any], /, *args: Any, **kw: Any) -> AleekhanError:
+    with pytest.raises(AleekhanError) as info:
+        fn(*args, **kw)
+    assert info.value.code == code
+    return info.value
+
+
+@pytest.mark.django_db(transaction=True)
+def test_every_refusal_that_tells_or_tries_something_is_audited(committed: None) -> None:
+    """REV-1064 (own pay, own request, second stage) and REV-1070 (trying dates)."""
+    both = w.holder(*REQUEST, "hr.payroll_request.decide", *STAGES)
+    maker = w.holder(*REQUEST)
+
+    def send(who: Who, operation: str, body: dict[str, Any], req: PayChangeRequest | None = None) -> Any:
+        if req is not None:
+            req.refresh_from_db()
+        return commands.run(
+            who.caller, key=uuid.uuid4(), operation=operation, body=body, target=req.pk if req else None,
+            expected_version=req.row_version if req else None,
+        )  # fmt: skip
+
+    def denied(who: Who, reason: str) -> list[dict[str, Any]]:
+        rows = AuditEvent.objects.filter(outcome="DENIED", actor_id=who.pk)
+        return [dict(r.after or {}) for r in rows if reason in (r.after or {})["reasons"]]
+
+    yes = {"decision": "APPROVE", "note": "x"}
+    me = own_member(both)
+    refused(H10.OWN_RECORD, send, both, "createPayChangeRequest", _body(me))
+    assert denied(both, "OWN_RECORD") == [
+        {"code": "SELF_APPROVAL_FORBIDDEN", "reasons": ["OWN_RECORD"], "member_id": str(me.pk)}
+    ]
+    own = submit(both, propose_pay(both))
+    refused(R10.APPROVER_IS_MAKER, send, both, "decidePayChangeRequest", yes, own)
+    assert len(denied(both, "APPROVER_IS_MAKER")) == 1
+    req = submit(maker, propose_pay(maker, None, "2020-05-05"))
+    send(both, "decidePayChangeRequest", yes, req)
+    refused(H10.PAY_STAGE_ALREADY_DECIDED, send, both, "decidePayChangeRequest", yes, req)
+    assert len(denied(both, "PAY_STAGE_ALREADY_DECIDED")) == 1
+
+    for p in STAGES[1:]:
+        judge(w.holder("hr.payroll_request.decide", p), req)
+    member = WorkforceMember.objects.get(pk=req.member_id)
+    refused(
+        H10.PAY_START_NOT_AFTER_LATEST, send, maker, "createPayChangeRequest",
+        _body(member, start="2020-05-05"),
+    )  # fmt: skip
+    assert [r["member_id"] for r in denied(maker, "PAY_START_NOT_AFTER_LATEST")] == [str(member.pk)]
+    send(maker, "createPayChangeRequest", _body(member, start="2020-05-06"))
+    # an ordinary mistake is no attempt
+    refused(R10.INVALID, send, maker, "createPayChangeRequest", {**_body(member), "reason": "a\x00b"})
+    refused(R10.INVALID, send, maker, "createPayChangeRequest", {**_body(member), "reason": "\ud800"})
+    assert AuditEvent.objects.filter(outcome="DENIED", actor_id=maker.pk).count() == 1
+
+
+def test_a_link_made_after_the_draft_is_seen_when_it_is_submitted(maker: Who) -> None:
+    member = f5.member()
+    req = propose_pay(maker, member)
+    WorkforceMember.objects.filter(pk=member.pk).update(user=maker.user)
+    refused(H10.OWN_RECORD, submit, maker, req)
 
 
 def test_the_search_for_leaks_finds_one(maker: Who) -> None:

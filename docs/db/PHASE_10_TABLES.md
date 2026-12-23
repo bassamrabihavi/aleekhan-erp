@@ -126,7 +126,8 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
 - Author unknown: with `created_by` NULL the "not the writer" rules pass, and `updated_by` is not compared. The engine
   always sets `created_by` and `proposed_by` to the acting person.
 - Business dates (`as_of`, `effective_from`, `assessed_on`, `issued_on`, `started_on`) are entered, not checked
-  against the clock; only a quote refuses an estimate of a future day (engine). A pay record and a labour rate run are never of a future date.
+  against the clock by the database. The engine refuses a future day for the estimate of a quote, `assessed_on`,
+  `issued_on` and the end of a training. A pay record and a labour rate run are never of a future date.
 - A metric that is truly zero because no source row exists cannot be OK (no lineage row to name). Decided in 10.3
   (`analytics/pure.py`): the calculation names a row it read as evidence, which becomes lineage with the contribution 0;
   without evidence the snapshot is UNAVAILABLE, never zero.
@@ -134,8 +135,13 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
 - The person who gave the last approval is the `created_by` of the pay record, also when the sweep writes it (10.3).
 - The `reason` of submitting or withdrawing a pay request and of publishing or retiring a metric: the planned contract asks
   for it, but no column takes it. The engine checks it and does not store it (contract fix in 10.4).
-- The request hash of the idempotency record: for pay operations it is made from a keyed fingerprint, because a pay value
-  could be found by trying from a plain hash (`hr/vault.py`).
+- The request hash of the idempotency record: for pay operations it is made from a keyed fingerprint that includes the
+  person and the idempotency key, because a pay value could be found by trying from a plain hash or by sending guesses
+  (`hr/vault.py`). Key rotation: keep the old key configured (stored pay needs it anyway); without it a retry of a request
+  from before the change is answered with 422, and nothing is executed twice.
+- The order of metric snapshots by the time of their sources, and dimensions and sources outside the lists of
+  `analytics/policy.py` (both empty while P10-D5 and P10-D7 are open): engine. The database refuses only pay, rate, estimate
+  and quote tables. A maximum age of a source is an open rule.
 - That a labour rate equals the result of its run, the minutes, and which members belong to a group
   (all of them, LEARNER included?): engine, after the minutes basis is decided. Pay is the full cost to the
   employer (P10-D9 (a)).

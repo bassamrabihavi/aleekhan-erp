@@ -1,0 +1,5 @@
+$ /tmp/venv/bin/pytest -q platform_core/tests/test_phase10_engine_pure.py platform_core/tests/test_phase10_engine_services.py platform_core/tests/test_phase10_engine_races.py
+........................................................................ [ 93%]
+.....                                                                    [100%]
+77 passed in 116.30s (0:01:56)
+exit=0

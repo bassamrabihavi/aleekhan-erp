@@ -24,6 +24,7 @@ from django.conf import settings
 from django.db import connection
 from django.db.models.functions import Now
 
+from platform_core.analytics import policy as metric_policy
 from platform_core.costing import policy
 from platform_core.costing.models import (
     MaterialPriceRevision,
@@ -96,6 +97,14 @@ POLICY = policy.CostPolicy(
 
 def close_policy(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(policy, "CURRENT", POLICY)
+
+
+def approve_metric_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    """TEST-ONLY: names on the two lists of the metrics policy, which are empty while P10-D5 / D7 are open."""
+    monkeypatch.setattr(
+        metric_policy, "SOURCES", frozenset({"engineering_resource_class", "workforce_member"})
+    )
+    monkeypatch.setattr(metric_policy, "DIMENSIONS", frozenset({"line", "shift"}))
 
 
 def holder(*permissions: str, mfa: bool = True) -> Who:

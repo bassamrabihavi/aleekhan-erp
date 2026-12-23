@@ -1,0 +1,5 @@
+$ /tmp/venv/bin/pytest -q platform_core/tests/test_api_contract_planned_phase10.py platform_core/tests/test_api_contract_planned.py platform_core/tests/test_integration_events.py platform_core/tests/test_engine_outbox.py platform_core/tests/test_outbox_event.py platform_core/tests/test_phase10_schema.py
+........................................................................ [ 59%]
+..................................................                       [100%]
+122 passed in 148.05s (0:02:28)
+exit=0

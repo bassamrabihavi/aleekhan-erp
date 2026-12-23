@@ -3099,7 +3099,8 @@ components:
       - UNAVAILABLE
       - NOT_APPROVED
     MetricValue:
-      description: Always carries revision, state, coverage and source times (INV-10-12).
+      description: Always carries revision, state, coverage, source times and the time of calculation (INV-10-12). The
+        state is that of the time of calculation; from which age it is no longer OK is not decided.
       type: object
       additionalProperties: false
       required:
@@ -3112,9 +3113,13 @@ components:
       - coverage_known
       - coverage_total
       - source_watermarks
+      - computed_at
       - input_hash
       - points
       properties:
+        computed_at:
+          type: string
+          format: date-time
         snapshot_id:
           type: string
           format: uuid

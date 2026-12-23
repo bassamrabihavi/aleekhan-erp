@@ -58,18 +58,29 @@ def test_no_key_or_a_key_name_the_table_refuses_stores_nothing(settings: Any) ->
     with pytest.raises(DependencyUnavailable):
         vault.seal(D(5), uid(1))
     settings.ALEEKHAN_DATA_KEYS = {}
-    for call in (lambda: vault.seal(D(5), uid(1)), lambda: vault.fingerprint({"a": 1})):
+    for call in (lambda: vault.seal(D(5), uid(1)), lambda: _prints({"a": 1})):
         with pytest.raises(DependencyUnavailable):
             call()
 
 
-def test_the_fingerprint_needs_the_key(settings: Any) -> None:
+def _prints(body: dict[str, Any], actor: int = 1, key: int = 2) -> tuple[str, ...]:
+    return vault.fingerprints(body, actor_id=uid(actor), key=uid(key))
+
+
+def test_a_fingerprint_belongs_to_the_key_the_person_and_the_request(settings: Any) -> None:
     body = {"proposed_salary_value": "5", "reason": "x"}
-    first = vault.fingerprint(body)
-    assert vault.fingerprint(dict(reversed(body.items()))) == first
-    assert vault.fingerprint({**body, "proposed_salary_value": "6"}) != first
-    settings.ALEEKHAN_DATA_KEYS = {"test-key-1": b"k" * 32}
-    assert vault.fingerprint(body) != first
+    (first,) = _prints(body)
+    assert _prints(dict(reversed(body.items()))) == (first,)
+    others = {_prints({**body, "proposed_salary_value": "6"}), _prints(body, actor=9), _prints(body, key=9)}
+    assert len(others) == 3 and (first,) not in others
+    assert _prints({"reason": "\ud800"})  # refused later by its own field, not here
+    old = dict(settings.ALEEKHAN_DATA_KEYS)
+    settings.ALEEKHAN_DATA_KEYS = {**old, "test-key-2": b"k" * 32}
+    settings.ALEEKHAN_DATA_KEY_CURRENT = "test-key-2"
+    newer, older = _prints(body)
+    assert older == first and newer.startswith("test-key-2:")
+    with pytest.raises(DependencyUnavailable):
+        crypto.keyed_digest(b"x", purpose=b"x", key_ref="gone")
 
 
 # ------------------------------------------------------------------------------------------------ labour rate

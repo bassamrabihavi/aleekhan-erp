@@ -5,8 +5,10 @@
   formula is a new revision and a snapshot keeps the one it was computed with.
 * No metric and no target is shipped (P10-D7), and there is no calculation yet: :func:`store_snapshot` is what
   the job of a metric calls (10.6). It takes source rows, never a value, and is no operation of the API.
-* No pay, labour rate, estimate or quote table is a source: refused when the definition is proposed, again
-  before a snapshot is stored and by the database. No dimension per person while P10-D5 is open.
+* Only the dimensions and sources of ``policy`` are accepted (both lists are empty: P10-D5, P10-D7). A pay,
+  labour rate, estimate or quote table is refused besides, also by the database.
+* The newest snapshot is the one with the newest sources: a computation that read a source earlier than a
+  stored one stores nothing. How old a source may become is not decided (``policy``).
 * Lineage shows only rows of tables whose read permission is in :data:`SOURCE_READ`. It is empty until the
   first metrics are chosen: every row is counted as hidden.
 """
@@ -16,7 +18,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 from typing import Any, Final
 
@@ -37,7 +39,7 @@ from platform_core.costing.p10common import (
 from platform_core.costing.read import MAX_PAGE, _page
 from platform_core.costing.refusals import R10
 from platform_core.costing.refusals import refuse as refuse10
-from platform_core.engine.context import Actor, RequestContext
+from platform_core.engine.context import Actor, RequestContext, db_now
 from platform_core.engine.errors import AccessDenied, NotFound
 from platform_core.engine.state import StateMachine
 from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work, unit_of_work_or_nothing
@@ -45,7 +47,7 @@ from platform_core.product_identity.usecase import GLOBAL_RECORD
 from platform_core.schema_common import ENTITY_TYPE_PATTERN, SYSTEM_KEY_PATTERN
 from platform_core.warehouse.machines import _machine
 
-from . import pure, views
+from . import policy, pure, views
 from .models import Metric, MetricLineage, MetricRevision, MetricSnapshot, MetricStatus
 from .refusals import M10, refuse
 
@@ -65,7 +67,9 @@ MACHINE: Final[StateMachine] = _machine("analytics_metric_revision", EDGES)
 MAX_NAMES: Final = 32
 MAX_QUERY_DIMENSIONS: Final = 3  # contract MetricQueryRequest
 VALUE_MAX: Final = 128
-# source table -> permission that shows its rows to anybody who holds it without a scope
+# source table -> permission that shows its rows to anybody who holds it without a scope. With one hidden row
+# its contribution is the value minus the visible rows: give the sources of one metric one permission, or
+# none.
 SOURCE_READ: Mapping[str, str] = MappingProxyType({})
 
 
@@ -85,6 +89,23 @@ def _names(value: Any, *, field: str) -> list[str]:
     if len(set(value)) != len(value):
         refuse10(R10.INVALID, field=field, detail="a name is listed twice")
     return list(value)
+
+
+def _listed(sources: Iterable[str], dimensions: Iterable[str]) -> None:
+    if any(pure.restricted_source(s) for s in sources):
+        refuse(M10.METRIC_SOURCE_NOT_ALLOWED, field="required_sources")
+    if not set(sources) <= policy.SOURCES:
+        refuse(
+            M10.METRIC_SOURCE_NOT_LISTED,
+            field="required_sources",
+            detail="P10-D7: a source is not on the list of approved sources",
+        )
+    if not set(dimensions) <= policy.DIMENSIONS:
+        refuse(
+            M10.METRIC_DIMENSION_NOT_LISTED,
+            field="allowed_dimensions",
+            detail="P10-D5: a dimension is not on the list of those that name no person",
+        )
 
 
 def _write(uow: UnitOfWork, verb: str, event: str, rev: MetricRevision, before: str | None = None) -> None:
@@ -114,15 +135,8 @@ def propose_metric(
     sources = _names(required_sources, field="required_sources")
     if not sources:
         refuse10(R10.REQUIRED, field="required_sources")
-    if any(pure.restricted_source(s) for s in sources):
-        refuse(M10.METRIC_SOURCE_NOT_ALLOWED, field="required_sources")
     dimensions = _names(allowed_dimensions, field="allowed_dimensions")
-    if any(pure.person_dimension(d) for d in dimensions):
-        refuse(
-            M10.METRIC_PERSON_NOT_APPROVED,
-            field="allowed_dimensions",
-            detail="P10-D5: figures of single persons are not approved",
-        )
+    _listed(sources, dimensions)
     values = {
         "name_fa": text(name_fa, field="name_fa", max_len=128),
         "formula_key": _key(formula_key, field="formula_key"),
@@ -169,6 +183,8 @@ def decide_metric(
         check_version(rev, expected_version)
         not_maker(caller, rev.proposed_by_id, rev.created_by_id)
         edge(MACHINE, rev.status, target)
+        if target == MetricStatus.APPROVED:
+            _listed(rev.required_sources, rev.allowed_dimensions)
         MetricRevision.objects.filter(pk=rev.pk).update(
             status=target,
             decided_by_id=caller.user_id,
@@ -208,6 +224,7 @@ def publish_metric(
         rev = lock(MetricRevision, revision_id)
         check_version(rev, expected_version)
         edge(MACHINE, rev.status, MetricStatus.PUBLISHED)
+        _listed(rev.required_sources, rev.allowed_dimensions)
         old = (
             MetricRevision.objects.select_for_update()
             .filter(metric_id=rev.metric_id, status=MetricStatus.PUBLISHED)
@@ -272,7 +289,8 @@ def store_snapshot(
     request_id: uuid.UUID | None = None,
 ) -> tuple[MetricSnapshot, bool]:
     """``(snapshot, stored)``: value, state and lineage of ``computation`` (system actor). The same inputs as
-    in the newest snapshot of this revision, period and dimensions store nothing and return that one."""
+    in the newest snapshot of this revision, period and dimensions, or an older source than in any of them,
+    store nothing and return the newest one."""
     period = _period(period_from, period_to)
     ctx = RequestContext(Actor.system(), request_id=request_id)
     found: MetricSnapshot | None = None
@@ -280,19 +298,20 @@ def store_snapshot(
         rev = lock(MetricRevision, revision_id)
         if rev.status != MetricStatus.PUBLISHED:
             refuse(M10.METRIC_NOT_PUBLISHED, field="metric_revision_id")
+        _listed(rev.required_sources, rev.allowed_dimensions)
         if not set(dimensions) <= set(rev.allowed_dimensions):
             refuse(M10.METRIC_DIMENSION_NOT_ALLOWED, field="dimensions")
         dims = {k: text(v, field="dimensions", max_len=VALUE_MAX) for k, v in dimensions.items()}
-        resolved = pure.resolve(computation, rev.required_sources)
+        resolved = pure.resolve(computation, rev.required_sources, now=db_now())
         digest = pure.input_hash(computation, resolved, revision_id=rev.pk, dimensions=dims, period=period)
-        found = (
-            MetricSnapshot.objects.filter(
-                metric_revision=rev, dimensions=dims, period_from=period[0], period_to=period[1]
-            )
-            .order_by("-computed_at", "-pk")
-            .first()
+        series = MetricSnapshot.objects.filter(
+            metric_revision=rev, dimensions=dims, period_from=period[0], period_to=period[1]
         )
-        if found is not None and found.input_hash == digest:
+        found = series.order_by("-computed_at", "-pk").first()
+        if found is not None and (
+            found.input_hash == digest
+            or pure.is_older(computation, series.values_list("source_watermarks", flat=True))
+        ):
             raise NothingToDo
         snap = MetricSnapshot.objects.create(
             metric_revision=rev,
@@ -341,6 +360,7 @@ def query_metric(
     )
     if rev is None:
         refuse(M10.METRIC_NOT_PUBLISHED, field="metric_code")
+    _listed(rev.required_sources, rev.allowed_dimensions)
     if not set(names) <= set(rev.allowed_dimensions):
         refuse(M10.METRIC_DIMENSION_NOT_ALLOWED, field="dimensions")
     newest = (
