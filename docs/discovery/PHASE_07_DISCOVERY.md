@@ -55,7 +55,7 @@ matrix, real screens.
 | Work order → `production_work_order` | linked to serial and approved OPC revision (DOMAIN l.15) | one live order per serial; package, BOM and OPC pinned at release | start conditions DEC-116; cancelling DEC-123 |
 | Batch → `production_work_batch` | STATE_EVENT states; `(work_batch_id, serial_id, opc_revision_id)` agreed with PHASE_08 | states SCRAPPED, MERGED and CANCELLED added; quantity in output units | — |
 | Batch operation → `production_batch_operation` | output never above input | one row per OPC operation at release, multiplier frozen | — |
-| Quantity ledger → `production_quantity_ledger`, `production_wip_balance` | atomic moves, no negative (DOMAIN l.15) | append-only integer entries between buckets | undo rights DEC-117 |
+| Quantity ledger → `production_quantity_ledger`, `production_wip_balance` | atomic moves, no negative (DOMAIN l.15) | append-only integer entries between buckets | undo rights DEC-117 (a) |
 | Split / merge → `production_batch_link`, `production_line_split_request` | split needs permission and trace (DEC-092 PROVISIONAL (a): comes in phase 7) | approval at work-order level | DEC-114 (a) APPROVED: planning manager |
 | Bundle, label → `production_bundle`, `production_bundle_label` | — | group only, holds no quantity; opaque label | QR policy DEC-018 |
 | Activity → `production_activity`, `…_participant` | real time of people and machines separate from standard (TC/03) | several persons allowed up to `max_persons` | by their minutes, DEC-113 (a) APPROVED |
@@ -120,8 +120,8 @@ operator accounts), DEC-082 (release pins BOM and OPC), DEC-095 (c); the shift f
 | ~~DEC-114~~ line split: APPROVED (a), 2026-12-23 | P0 | nothing more | split on the same line |
 | ~~DEC-115~~ scrap, replacement: APPROVED (a), 2026-12-23 | P0 | nothing more | output, returned rework |
 | ~~DEC-116~~ start conditions: APPROVED (a), 2026-12-22 | P0 | nothing more: no skill record stops, no committed plan warns | — |
-| DEC-117 undo | P0 | `reverseProductionEntry` | — |
-| DEC-118 handover | P0 | `submitShiftHandover`, `acceptShiftHandover`, `disputeShiftHandover` | shift opening |
+| ~~DEC-117~~ undo: APPROVED (a), 2026-12-23 | P0 | nothing more: operator, then supervisor, then production manager (7.3.2) | — |
+| DEC-118 handover (asked 2026-12-23 06:30 UTC) | P0 | `submitShiftHandover`, `acceptShiftHandover`, `disputeShiftHandover` | shift opening |
 | DEC-119 stops | P1 | `startProductionDowntime`, `approveReasonCode` | machine stops (PHASE_05) |
 | DEC-120 personal data | P1 | `getOperatorPerformance`, `recordShiftPresence` | recording work |
 | DEC-121 hall board | P1 | `getPublicLineBoard` | `getLineBoard` |
@@ -393,6 +393,14 @@ is refused by the ceiling rule. Nothing of a MERGED batch is reversed or cancell
 | REWORK_RETURN at a gate, all QC_* | no, `QUALITY_ENTRY_NOT_REVERSIBLE`; decisions only through Quality |
 | SPLIT_*, MERGE_*, RETURN_IN, REVERSAL | no, `ENTRY_NOT_REVERSIBLE`: one side alone would change units without `planned` or the partner. A wrong split is corrected by a merge |
 
+**Who, and until when: DEC-117 (a), APPROVED 2026-12-23 06:06 UTC.** Always with a reason (`REQUIRED`).
+1. The operator: his own entry, while the shift is open and the next operation has not used the pieces.
+2. Then the supervisor of the line. 3. After the shift is closed: the production manager.
+
+The **service** checks this; engine and database know neither the person's right nor the shift. A holder whose time is over gets
+`REVERSAL_WINDOW_CLOSED`; an entry outside the record scope answers 404. The table above holds for all three: when the next
+operation needs the units, nobody reverses the entry (`REVERSAL_BREAKS_NEXT_OPERATION`); its own entry is reversed first.
+
 An undo or scrap that would push the finished quantity (8) below what the store has received or what is **settled** (15)
 answers `GOODS_ALREADY_RECEIVED`.
 
@@ -606,7 +614,7 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.line_split.approve` **BA MFA** | PLM (≠ requester) | `approveLineSplit`, `rejectLineSplit` |
 | `production.label.issue` | LSUP line | `issueBundleLabel` |
 | `production.ledger.read` | LSUP line, PM, QA | `listBatchLedgerEntries` |
-| `production.ledger.reverse` | OPT own, LSUP line, PM (limits DEC-117) | `reverseProductionEntry` |
+| `production.ledger.reverse` | OPT own, LSUP line, PM (who until when: DEC-117 (a), 7.3.2) | `reverseProductionEntry` |
 | `production.activity.read` | OPT own, LSUP line, PM | `listProductionActivities`, `getMyTerminalWork`, `lookUpBundleLabel` |
 | `production.activity.record` | OPT own, LSUP line | `startOperation`, `pauseActivity`, `resumeActivity`, `closeActivity`, `recordOperationOutput`, `recordScrap`, `sendToStationRework`, `startReworkActivity`, `syncOfflineEvents` |
 | `production.qc.submit` | LSUP line | `submitToQuality` |
@@ -682,7 +690,7 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 15 wait for open proposals (DEC-117 … DEC-124), 87 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 14 wait for open proposals (DEC-118 … DEC-124), 87 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
 
@@ -900,7 +908,7 @@ outcome: REWORK | SCRAP
 - `idempotency_key` is stored for ever as `opening_key`: one source may need several calls, so its id alone cannot
   recognise a repetition, and the general key record lives 24 h only.
 
-**Settled units of a reversed receipt (`RECEIPT_REVERSED`; proposed to PHASE_08 and PHASE_09, not confirmed yet).** A wrong
+**Settled units of a reversed receipt (`RECEIPT_REVERSED`; confirmed by PHASE_08 and PHASE_09, 2026-12-23).** A wrong
 receipt is reversed, the goods go through quarantine, recount and QC. Good ones are received again under the old release.
 Those Quality sends to rework or scrap leave it here, because `reverse_quality_disposition` stays whole and is refused
 while other units of the release are received.
@@ -917,7 +925,15 @@ while other units of the release are received.
   close again when the rest is received or settled. On a CLOSED order a settlement is possible only from a
   RETURNED_GOODS source batch: a STANDARD batch has nothing receivable there.
 - `attainable` and `short_qty` do not change, as for STORE_BLOCKED: settled scrap is no shortage in the figures of the
-  order and is not replaced.
+  order and is not replaced. **Open point:** an order can therefore close as complete although settled scrap was never
+  delivered. `fg_settled_qty` of the batch makes it visible; whether it should count as short is not decided.
+- One disposition id of Quality may name several reversed receipts; there is no limit to one.
+- **Good part.** It is received again by a second receipt with a new release record (`qc_release_id`) of Quality. That record
+  must carry the `disposition_id` of the original RELEASED disposition and the original `qc_submission_id`, otherwise
+  `apply_fg_receipt` answers `QC_RELEASE_UNKNOWN`. *Asked of PHASE_08, not confirmed yet.* Settling first or receiving first
+  gives the same final figures.
+- **Grade wrong, count right** (`GRADE_ERROR`, agreed): the receipt is not reversed. The goods were received, so the return is a
+  STORE_BLOCKED source with PHASE_08's disposition id.
 - Locks: work order, source batch, then `(source_kind, source_id)`. The receipt row needs none: it belongs to one batch
   for ever, and receiving, reversing, settling and reversing the disposition all lock that batch first.
 
@@ -941,7 +957,7 @@ order completion and closing); reversal of a disposition per outcome, twice, wit
 next operation, after rework started, after a later decision on held units, on a closed order; returned goods of both
 kinds: partial calls up to the returned quantity and one above, repeated call after 24 h, scrap outcome, second
 failure, order closed, no credit, STANDARD sums unchanged; settled units of a reversed receipt: the example of section
-15, both orders of settling and receiving again, two receipts of one release, a release taken back, two sessions; final gate missing, optional or followed by another gate;
+15, both orders of settling and receiving again (same final figures), a second release record of one disposition, two receipts of one release, a release taken back, two sessions; final gate missing, optional or followed by another gate;
 start-blocker tests for every row of 8.1; finished-goods receipt twice, above the released quantity, and reversed;
 calibration state for every order of PASS / FAIL and dates; concurrency (last unit, double tap, split during output,
 disposition twice, receipt against disposition reversal in both orders, receipt against undo of packing); an operation

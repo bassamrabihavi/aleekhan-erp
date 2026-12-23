@@ -19,7 +19,8 @@
     "INTEGRATION: confirmed kits at release (refusals, route, book), DEC-114 PROVISIONAL (policy), contract releaseWorkOrder / getWorkOrderRouteCheck, discovery, tests",
     "REWORK 3: NEW production/separate.py; separate pieces confirmed instead of kits (route, book, refusals), PART_WITHOUT_OPERATION only warns, refusal texts, contract, discovery, tests",
     "INTEGRATION 2: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy, contract, discovery and decision documents; no counting rule changed",
-    "SETTLEMENT (section 17, not committed yet): settled units of a reversed receipt in book.py, status.py, locks.py; tests, contract, discovery"
+    "SETTLEMENT (section 17, not committed yet): settled units of a reversed receipt in book.py, status.py, locks.py; tests, contract, discovery",
+    "DEC-117 (section 18, not committed yet): policy, contract (reversal_rule, fg_settled_qty, source_receipt_id), discovery, decision documents, tests"
   ],
   "migrations": [],
   "test_evidence": [
@@ -86,6 +87,11 @@
       "command": "section 17: engine and planned contract (463 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/70_settle_engine_contract.log"
+    },
+    {
+      "command": "section 18: engine and planned contract (465 passed), static contract (119 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/80_dec117_engine_contract.log"
     }
   ],
   "security_evidence": [
@@ -98,15 +104,15 @@
     "Explicit Policy input; nothing decided by default",
     "DEC-112 APPROVED (a), employer, 2026-12-22",
     "DEC-116 APPROVED (a), employer, 2026-12-22; (b) and (c) not built",
-    "DEC-113, DEC-114, DEC-115 APPROVED (a), employer, 2026-12-23",
-    "Open: the SWU number (no SWU figure is shown), DEC-117, DEC-018"
+    "DEC-113, DEC-114, DEC-115, DEC-117 APPROVED (a), employer, 2026-12-23",
+    "Open: the SWU number (no SWU figure is shown), DEC-018"
   ],
   "risks": [
     "The release check may refuse real routes with unclear operations without a part or several ends; to be counted on real packages",
     "Inside a section the join can record units that are not ready; a count cannot see it",
     "A false confirmation of separate pieces gives a count that is too high; the confirming person is recorded",
     "attainable can be too high while the branches of a section worked on different units; finished never is",
-    "RECEIPT_REVERSED is proposed to PHASE_08 and PHASE_09 and not confirmed; short_qty does not show settled scrap"
+    "PHASE_08 must confirm that the new release record names the original disposition and submission; short_qty does not show settled scrap"
   ],
   "evidence_paths": [
     "reports/phase-07/step-3/REPORT.md",

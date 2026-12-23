@@ -11,7 +11,7 @@ Source: `backend/platform_core/production/models.py` and the four migrations. Sp
 | `0700_phase07_schema` | 43 tables, CHECK, UNIQUE, indexes | drops the tables |
 | `0701_phase07_db_guards` | trigger functions `phase07_*`, triggers, composite foreign keys, conventional names | drops them; names go back |
 | `0702_phase07_rollback_guard` | seeds nothing | **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 43 tables has a row |
-| `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 34 of them granted, eleven roles to 7.0 | removes them; roles back to their version |
+| `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 35 of them granted, eleven roles to 7.0 | removes them; roles back to their version |
 
 **The numbers are temporary.** To renumber: rename the four files, change the one dependency name in each, the first
 dependency (now `0057`), `SCHEMA_MIGRATION_HEAD` in `engine/events.py`, the head in `event_catalogue.golden.json`, `BEFORE` in

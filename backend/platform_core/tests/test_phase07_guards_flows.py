@@ -516,6 +516,28 @@ def test_settled_units_are_gone_for_their_old_release() -> None:
         check_now()
 
 
+@pytest.mark.parametrize("settle_first", [True, False])
+def test_a_new_release_record_of_the_same_disposition_is_received(settle_first: bool) -> None:
+    """Quality writes a new release for the recounted good part: another ``qc_release_id``, the original
+    disposition and submission. The end is the same in both orders."""
+    s, wrong, d = wrong_receipt()
+    if settle_first:
+        settle(s, wrong, 1)
+    s.book.receive("good", 0, d.submission, d.id, "syn-release-2", 2)
+    s.save()
+    if not settle_first:
+        settle(s, wrong, 1)
+    rows = m.FgReceiptMirror.objects.filter(work_batch=s.m.batches[0])
+    again = rows.get(qc_release_id=as_uuid("syn-release-2"))
+    first = rows.get(receipt_id=as_uuid((str(s.order.pk), wrong)))
+    assert first.qc_release_id != again.qc_release_id
+    assert (first.disposition_id, first.qc_submission_id) == (again.disposition_id, again.qc_submission_id)
+    assert (s.book.net_received(0), s.book.settled(0), s.book.receivable(0)) == (5, 1, 0)
+    batch, back = (m.WorkBatch.objects.get(pk=b.pk) for b in s.m.batches)
+    assert (batch.status, back.status, back.planned_qty) == ("FG_RECEIVED", "REWORK", 1)
+    refused("settled_released", settled_row(s, wrong))
+
+
 def test_a_release_with_nothing_but_settled_units_is_not_taken_back() -> None:
     s, wrong, d = wrong_receipt(right=1)
     one = next(r.id for r in s.book.receipts.values() if r.reversal is None)

@@ -236,3 +236,18 @@ The settled part of the merge guard is not tested alone: a batch with a receipt 
 lines); "up 2" is the same because the script found no difference; "zero" is the value of the earlier run, not measured again.
 
 Not repeated: PHASE_01 to 05 tests, roles check (no table, grant or role changed), load, full CI (DEC-083).
+
+## 15. DEC-117 (a) in the matrix; second release record
+Commit: not committed yet.
+- `0703`: `production.ledger.reverse` is granted (operator OWN, supervisor and production manager SCOPE): 35 granted, 9 withheld.
+- Tables, guards and engine rules are unchanged. A second receipt with a new `qc_release_id` under the same disposition and submission was already
+  accepted; `test_a_new_release_record_of_the_same_disposition_is_received` shows it, with the rework settled before and after it.
+- PHASE_08 and PHASE_09 confirmed RECEIPT_REVERSED (section 14) on 2026-12-23.
+
+| Check | Result | Log |
+|---|---|---|
+| guard flows | 21 passed | `80_dec117_guards_flows.log` |
+| matrix, PHASE_07 migrations, roles, route parity | 4 502 passed | `80_dec117_matrix_migrations.log` |
+| ruff, format, mypy (525 files), makemigrations, check | pass | `81_dec117_static.log` |
+
+Not repeated: equivalence and races (engine rules and guards unchanged), round trip of all migrations and roles check (only seeded rows changed).

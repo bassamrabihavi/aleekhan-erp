@@ -176,9 +176,13 @@ def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None
     assert refused(lambda: NOTHING_DECIDED.require("DEC-018"), R7.OFFLINE_RULE_NOT_APPROVED).decision_id == (
         "DEC-018"
     )
-    assert dict(APPROVED.options) == dict.fromkeys(("DEC-113", "DEC-114", "DEC-115", "DEC-116"), "a")
+    assert dict(APPROVED.options) == dict.fromkeys(
+        ("DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117"), "a"
+    )
     assert dict(IN_FORCE.options) == dict(APPROVED.options)  # nothing is PROVISIONAL now
-    assert not {"DEC-117", "DEC-018"} & set(IN_FORCE.options)  # still open
+    assert "DEC-018" not in IN_FORCE.options  # still open
+    g = Floor(CHAIN, policy=APPROVED)
+    g.undo(g.out("cut", 2))  # DEC-117 (a): the engine reverses; who and until when is checked by the service
     for item, reason in GATE_REASON.items():  # every gate tells which decision is missing
         assert refused(partial(NOTHING_DECIDED.require, item), reason).decision_id == item
 
@@ -937,6 +941,41 @@ def test_all_units_can_be_received_again_first_or_settled_first() -> None:
     f, sub, d = wrong_receipt()
     settle(f, 40)
     refused(lambda: f.receive("again", sub, d, 1), R7.RECEIPT_EXCEEDS_RELEASED)
+
+
+def test_the_order_of_settling_and_receiving_again_does_not_matter() -> None:
+    """40 recounted: 5 to rework, 35 good. The good ones come with a NEW release record of Quality, which
+    names the original disposition and submission."""
+
+    def end(settle_first: bool) -> tuple[Any, ...]:
+        f, sub, d = wrong_receipt()
+        book = f.book
+        if settle_first:
+            settle(f, 5)
+        refused(
+            lambda: book.receive("good", f.b, sub, "new-disposition", "new-release", 35),
+            R7.QC_RELEASE_UNKNOWN,
+        )
+        book.receive("good", f.b, sub, d, "new-release", 35)
+        if not settle_first:
+            settle(f, 5)
+        assert book.receipts["good"].release != book.receipts["r40"].release
+        refused(lambda: settle(f, 1, "more"), R7.GOODS_ALREADY_RECEIVED)
+        refused(lambda: f.receive("more", sub, d, 1), R7.RECEIPT_EXCEEDS_RELEASED)
+        check_ledger(book)
+        figures = [
+            (b.kind, b.planned, b.finished, b.attainable, +b.stock,
+             book.net_received(b.id), book.settled(b.id),
+             book.receivable(b.id), book.sent_back(b.id), status.batch_state(book, b.id))
+            for b in book.batches
+        ]  # fmt: skip
+        return figures, status.short_qty(book), status.order_state(book, OrderState.IN_PROGRESS)
+
+    first = end(settle_first=True)
+    assert first == end(settle_first=False)
+    _, _, finished, _, _, received, settled, receivable, back, state = first[0][0]
+    assert (finished, received, settled, receivable, back) == (100, 95, 5, 0, 0)
+    assert state == BatchState.FG_RECEIVED
 
 
 def test_what_a_settlement_names() -> None:

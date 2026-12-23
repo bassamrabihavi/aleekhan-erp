@@ -885,8 +885,8 @@ class OrderBook:
         return sum(n for q in self.replacements if q.live for e, n in q.takes if e == entry)
 
     def reverse_entry(self, entry: int, *, key: Hashable) -> int:
-        """``reverseProductionEntry`` (discovery 7.3.2). Who may do it and until when is DEC-117 and is
-        checked by the service."""
+        """``reverseProductionEntry`` (discovery 7.3.2). Who may do it and until when is DEC-117 (a) and
+        is checked by the service: it knows the person, the shift and the reason."""
 
         def act() -> int:
             self.policy.require("DEC-117")

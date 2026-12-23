@@ -47,7 +47,6 @@ REQUIRED_BLOCKS = {
 }
 REQUIRED_PENDING = {
     "cancelWorkOrder": {"DEC-123"},
-    "reverseProductionEntry": {"DEC-117"},
     "submitShiftHandover": {"DEC-118"},
     "acceptShiftHandover": {"DEC-118"},
     "disputeShiftHandover": {"DEC-118"},
@@ -338,7 +337,7 @@ def _decided() -> dict[str, str]:
 
 def test_decided_proposals_are_no_longer_pending() -> None:
     decided = _decided()
-    approved = {f"DEC-{n}" for n in range(112, 117)}
+    approved = {f"DEC-{n}" for n in range(112, 118)}
     for item in approved:
         assert "APPROVED" in decided[item] and "(a)" in decided[item], item
     assert not approved & {p for v in REQUIRED_PENDING.values() for p in v}
@@ -350,6 +349,7 @@ def test_decided_proposals_are_no_longer_pending() -> None:
         "DEC-113": ("reviseShiftTarget",),
         "DEC-114": ("requestLineSplit", "approveLineSplit"),
         "DEC-115": ("recordScrap", "requestReplacement", "approveReplacement", "completeReworkOrder"),
+        "DEC-117": ("reverseProductionEntry",),
     }
     for item, op_ids in said.items():
         for op_id in op_ids:
@@ -495,7 +495,9 @@ def test_quality_interface_with_reversal_final_gate_and_customer_returns() -> No
         o for _p, m, o in _ops() if m in MUTATING
     ):  # nobody opens a return batch or sets a gate by HTTP
         body = _properties(_reachable(op.get("requestBody", {})))
-        assert not body & {"batch_kind", "source_id", "is_final_gate", "reversal_id"}, op["operationId"]
+        assert not body & {"batch_kind", "source_id", "is_final_gate", "reversal_id", "source_receipt_id"}, (
+            op["operationId"]
+        )
     assert "fg.receipt.confirmed" in _conv()["finished_goods_rule"]
     assert "fg.receipt.reversed" in _conv()["finished_goods_rule"]
 
@@ -531,6 +533,20 @@ def test_finished_goods_follow_the_last_operation_and_units_with_quality_do_not_
     assert all(f"`{k}`" in discovery or k in discovery for k in kinds)
 
 
+def test_a_wrong_entry_is_corrected_as_decided() -> None:
+    """DEC-117 (a), APPROVED 2026-12-23: who and until when is a check of the service."""
+    op, rule = _by_id()["reverseProductionEntry"], _conv()["reversal_rule"]
+    text = " ".join(op["description"].split())
+    assert "DEC-117 (a) APPROVED" in text and "PENDING" not in text
+    assert "REVERSAL_WINDOW_CLOSED" in text and "REVERSAL_BREAKS_NEXT_OPERATION" in text
+    assert "The service checks who and until when" in rule and "DEC-117 (a) APPROVED" in rule
+    section = DISCOVERY.read_text(encoding="utf-8").split("### 7.3.2")[1].split("### 7.3.3")[0]
+    for reason in ("REVERSAL_WINDOW_CLOSED", "REVERSAL_BREAKS_NEXT_OPERATION"):
+        assert reason in rule and f"`{reason}`" in section and reason in _conv()["refusal_reasons"], reason
+    body = op["requestBody"]["content"]["application/json"]["schema"]
+    assert body["$ref"].endswith("/ReasonRequest") and op["requestBody"]["required"]
+
+
 def test_units_of_a_reversed_receipt_are_settled() -> None:
     conv, discovery = _conv(), DISCOVERY.read_text(encoding="utf-8")
     assert "source_receipt_id" in discovery.split("open_returned_goods_rework(caller, *,")[1].split("```")[0]
@@ -544,7 +560,11 @@ def test_units_of_a_reversed_receipt_are_settled() -> None:
     ):
         assert reason in returned, reason
     assert "net received + settled" in conv["finished_goods_rule"]
-    assert "- fg_received_qty - settled units" in _schema("WorkBatch")["description"]
+    batch = _schema("WorkBatch")
+    assert "- fg_received_qty - fg_settled_qty" in batch["description"]
+    assert {"fg_settled_qty", "source_receipt_id"} <= set(batch["required"])
+    assert batch["properties"]["fg_settled_qty"] == batch["properties"]["fg_received_qty"]
+    assert batch["properties"]["source_receipt_id"] == {"type": ["string", "null"], "format": "uuid"}
 
 
 def test_a_failed_calibration_is_its_own_state() -> None:

@@ -13,6 +13,8 @@ THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = re
   granted permission may still have waiting operations: the service refuses those (``RULE_NOT_APPROVED``). DEC-113 (N7-2,
   credit), DEC-114 (N7-3, two lines) and DEC-115 (N7-4, replacement of scrap) are APPROVED (a) since 2026-12-23 04:32 UTC,
   therefore ``production.shift_target.manage``, ``production.line_split.*`` and ``production.replacement.request`` are granted.
+  DEC-117 (N7-6, correcting a wrong entry) is APPROVED (a) since 2026-12-23 06:06 UTC, therefore ``production.ledger.reverse``
+  is granted; until when each holder may use it is checked by the service.
   ``production.performance.read`` still waits for DEC-120.
 
 Reverse: removes grants and permissions and puts each role back to its earlier version. No role is new, so nobody can lose
@@ -168,7 +170,6 @@ SENSITIVITY = {"production.performance.read": "S3"}  # working times of a person
 WITHHELD: dict[str, tuple[str, ...]] = {
     "production.order.cancel": ("DEC-123",),
     "production.label.issue": ("DEC-018",),
-    "production.ledger.reverse": ("DEC-117",),
     "production.material.consume": ("DEC-122",),
     "production.performance.read": ("DEC-120",),
     "production.reason_code.approve": ("DEC-119",),

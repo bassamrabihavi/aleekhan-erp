@@ -18,7 +18,8 @@
     "INTEGRATION (5267ec3): engine 0abc11f merged in 2bfe7d2; production_work_order_kit and the kit rule of the route in 0700/0701; guard and equivalence tests",
     "REWORK 1 (568c0c6 and not committed yet): REV-0961 to 0971; production_work_order_separate_pair instead of production_work_order_kit; 0700, 0701, 0703 edited in place; start in a COMPLETED order allowed",
     "DECISIONS: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy.py, 0703, contract, discovery, decision inputs and packet",
-    "SETTLEMENT (section 14, not committed yet): RECEIPT_REVERSED and source_receipt_id in models, 0700, 0701; factories, mirror, equivalence, guards, races, ERD"
+    "SETTLEMENT (section 14, not committed yet): RECEIPT_REVERSED and source_receipt_id in models, 0700, 0701; factories, mirror, equivalence, guards, races, ERD",
+    "DEC-117 (section 15, not committed yet): 0703 grants production.ledger.reverse; tests"
   ],
   "migrations": [
     "0700_phase07_schema (temporary number)",
@@ -260,18 +261,33 @@
       "command": "settlement: secret scan",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-2/logs/78_settle_secret_scan.log"
+    },
+    {
+      "command": "DEC-117: guard flows (21 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/80_dec117_guards_flows.log"
+    },
+    {
+      "command": "DEC-117: matrix, PHASE_07 migrations, roles, route parity (4502 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/80_dec117_matrix_migrations.log"
+    },
+    {
+      "command": "DEC-117: ruff, format, mypy, makemigrations, check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/81_dec117_static.log"
     }
   ],
   "security_evidence": [
     "DELETE, and UPDATE on append-only tables, revoked from the runtime user (roles check)",
     "Trigger functions with a fixed search_path",
-    "Matrix v7.0: 44 permissions, 10 withheld, no user assigned, owner_admin gets none",
+    "Matrix v7.0: 44 permissions, 9 withheld, no user assigned, owner_admin gets none",
     "No personal or factory data; nothing seeded; label codes only as hash; no device secret",
     "Secret scan"
   ],
   "decisions": [
-    "DEC-112, DEC-113, DEC-114, DEC-115, DEC-116 APPROVED (a)",
-    "Open: the SWU number (no SWU figure is shown), DEC-018, DEC-117 to DEC-124"
+    "DEC-112, DEC-113, DEC-114, DEC-115, DEC-116, DEC-117 APPROVED (a)",
+    "Open: the SWU number (no SWU figure is shown), DEC-018, DEC-118 to DEC-124"
   ],
   "risks": [
     "Order quantity against the serial, multiplier against the BOM and derived statuses are not checked by the database",
@@ -280,7 +296,7 @@
     "Postings of one work order run one after another: about 200 to 320 per second, fsync=off",
     "The database does not check that the confirmed separate pairs are complete; the engine does, called by the service",
     "Commands without a posting must lock the work order first (ERD section 4)",
-    "RECEIPT_REVERSED is proposed to PHASE_08 and PHASE_09 and not confirmed; short_qty does not show settled scrap"
+    "PHASE_08 must confirm that the new release record names the original disposition and submission; short_qty does not show settled scrap"
   ],
   "evidence_paths": [
     "reports/phase-07/step-2/REPORT.md",

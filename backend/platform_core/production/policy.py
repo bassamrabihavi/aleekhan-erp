@@ -7,7 +7,7 @@ the engine.
 
 * :data:`APPROVED`: decided by the employer.
 * :data:`IN_FORCE`: with the options that are PROVISIONAL by DEC-068. None at the moment: DEC-113, DEC-114 and
-  DEC-115 were APPROVED (a) on 2026-12-23 04:32 UTC.
+  DEC-115 were APPROVED (a) on 2026-12-23 04:32 UTC, DEC-117 (a) at 06:06 UTC.
 * :data:`RECOMMENDED`: with the options that are only *recommended*. **Not** an approval; for tests and
   simulations.
 
@@ -52,9 +52,9 @@ class Policy:
 
 NOTHING_DECIDED: Final = Policy()
 APPROVED: Final = Policy(  # by the employer, 2026-12-22 and 2026-12-23
-    MappingProxyType({"DEC-113": "a", "DEC-114": "a", "DEC-115": "a", "DEC-116": "a"})
+    MappingProxyType({"DEC-113": "a", "DEC-114": "a", "DEC-115": "a", "DEC-116": "a", "DEC-117": "a"})
 )
 IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options}))  # nothing is PROVISIONAL now
 RECOMMENDED: Final = Policy(
-    MappingProxyType({**IN_FORCE.options, "DEC-117": "a", "DEC-018": "b"})
-)  # DEC-117 and DEC-018 recommended only, NOT approved
+    MappingProxyType({**IN_FORCE.options, "DEC-018": "b"})
+)  # DEC-018 recommended only, NOT approved

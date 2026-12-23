@@ -1,7 +1,7 @@
 # PHASE_07 / 07.1 — Decision inputs (DRAFT): DEC-018 and proposals DEC-112 … DEC-124 (N7-1 … N7-13)
 
 Written 2026-12-22 on `cloud-vm` (no private files). **PHASE_07 is not formally started**; DEC-112 to
-DEC-116 are decided: APPROVED (a) by the employer (sections 1 to 5). The SWU number itself stays open (section 2).
+DEC-117 are decided: APPROVED (a) by the employer (sections 1 to 6). The SWU number itself stays open (section 2).
 Recommendations are «فقط پیشنهاد». Ids are reserved: N7-k = DEC-(111+k). The orchestrator asks the
 employer one question at a time (`PHASE_07_DECISION_PACKET_DRAFT.md`). Conflict numbers: `PHASE_07_DISCOVERY.md`
 section 3. "Safe as PROVISIONAL" = may be applied after 2 h without an answer (DEC-068) because it is reversible and
@@ -95,16 +95,17 @@ PROPOSED and are not asked here.
 - **Blocks:** nothing any more. The skills of the pilot line must be recorded before day one.
 
 ## 6. DEC-117 (P0) — correcting a wrong entry
-- **Status.** OPEN, asked 2026-12-23 05:35 UTC.
+- **Status.** APPROVED (a) by the employer, 2026-12-23 06:06 UTC (asked 05:35).
 - **Question.** Who may undo, and until when?
 - **Facts.** Gate: undo is audited. A wrong entry stays visible; a counter-entry corrects it.
 - **Options.** (a) Operator: own entry, while the shift is open and the next operation has not used the pieces; after
   that the supervisor of the line, after the shift is closed the production manager; always with a reason. (b) Only the
   supervisor. (c) Operator any time.
 - **Consequences.** (b) many calls for typing errors; (c) figures of closed shifts move.
-- **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes. **Blocks:** `reverseProductionEntry`.
+- **Recommendation «فقط پیشنهاد»:** (a). **Blocks:** nothing any more. The service checks who and until when (discovery 7.3.2).
 
 ## 7. DEC-118 (P0) — handover with one shift a day
+- **Status.** OPEN, asked 2026-12-23 06:30 UTC.
 - **Question.** To whom is the shift handed over?
 - **Facts.** One shift 07:50–17:30, Sunday to Thursday. Page 28 and the Gate require a handover.
 - **Options.** (a) End-of-day closing by the supervisor (open pieces, running work, stops, notes); the supervisor of the
@@ -205,7 +206,7 @@ PROPOSED and are not asked here.
 | DEC-115 | P0 | APPROVED (a) | — | WIP-01 |
 | DEC-114 | P0 | APPROVED (a) | — | WIP-02 |
 | DEC-113 | P0 | APPROVED (a); the SWU number before any SWU is shown | no number | WIP-03 |
-| DEC-117 | P0 | 07.3 | (a) | undo |
+| DEC-117 | P0 | APPROVED (a) | — | undo |
 | DEC-118 | P0 | 07.3 | (a) | handover |
 | DEC-018 | P1 | 07.4 | (a); (b) as direction | WIP-04 |
 | DEC-122 | P1 | 07.4 | (a) | material trace |

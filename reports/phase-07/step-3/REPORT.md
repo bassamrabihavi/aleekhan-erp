@@ -263,3 +263,16 @@ Commit: not committed yet. Design proposed to PHASE_08 and PHASE_09, not confirm
 | engine (pure, properties, routes) and planned contract; example 100 / 60 + 40 included | 463 passed | `70_settle_engine_contract.log` |
 | settlement rules switched off: 3 in the random runs, 3 in the unit tests | all noticed (in the same run) | same |
 | database against engine | step 2, section 14 | `reports/phase-07/step-2/logs/72_settle_equivalence_*.log` |
+
+## 18. DEC-117 (a) APPROVED; contract fields
+Commit: not committed yet.
+- `policy.APPROVED` holds DEC-117 (a), 2026-12-23 06:06 UTC; only DEC-018 is still "recommended". The engine reverses; **the service checks who and
+  until when** (discovery 7.3.2, contract `reversal_rule`, reason `REVERSAL_WINDOW_CLOSED`). 14 operations still wait for a proposal. DEC-118 is open.
+- `WorkBatch` has `fg_settled_qty` and `source_receipt_id`.
+- Discovery section 15: confirmation of both phases, GRADE_ERROR through STORE_BLOCKED, the release record of the good part (asked of PHASE_08, not
+  confirmed), and the open point that an order can close as complete although settled scrap was never delivered.
+- Test: the final figures are the same whether the rework is settled before or after the good pieces are received again.
+
+| Check | Result | Log |
+|---|---|---|
+| engine and planned contract; static contract | 465 passed; 119 passed | `80_dec117_engine_contract.log` |
