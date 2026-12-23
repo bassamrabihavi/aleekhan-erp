@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_06",
   "step": "06.5",
-  "commit_sha": "pending-orchestrator",
+  "commit_sha": "b19b437",
   "status": "COMPLETE",
   "scope": [
     "UI pages 18, 19, 20, 24 (PHASE_06 part: quarantine / hold / release / reject / lot grade), 43, 44, 49 (MOCK_UI_BINDING §11, openapi 0.17.0-draft)",

@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_06
 STEP: 06.5
-COMMIT SHA: pending-orchestrator (first round committed as b7b5cf2; rework R1 is in the working tree, not committed by the implementer)
+COMMIT SHA: b19b437 (first round committed as b7b5cf2; rework R1 is in the working tree, not committed by the implementer)
 BRANCH/PR: claude/project-thread-gezt1z
 STATUS: COMPLETE (pending orchestrator verification + review)
 TIME OF REPORT (UTC): 2026-12-23
@@ -169,7 +169,7 @@ strip, where chips 18 / 19 / 20 are now links instead of disabled buttons. No ea
 Revert the 06.5 commit. It touches the frontend, `scripts/e2e.sh` and reports only.
 
 ## 8. Rework R1 (REVIEW.md: REV-0651..0654)
-Status: COMPLETE in the working tree (not committed by the implementer; commit_sha "pending-orchestrator").
+Status: COMPLETE in the working tree (not committed by the implementer; commit_sha "b19b437").
 
 **REV-0651 [P1] — no first-page-only reads**
 - New hooks in `lib/queries06.ts`: `useAllPages` (follows `next_cursor` with `fetchAllOptions`; refuses past the cap
