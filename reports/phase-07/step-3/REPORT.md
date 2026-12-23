@@ -4,10 +4,10 @@
 PROJECT: Aleekhan
 PHASE: PHASE_07
 STEP: 07.3 part A (rules without a database)
-COMMIT SHA: 2c03b17 (reviewed, PASS); Rework 1 on top of it: not committed yet, the orchestrator commits
+COMMIT SHA: 2c03b17 (part A), ebb2820 (Rework 1, reviewed: REWORK); Rework 2 on top of 21130b0: not committed yet
 BRANCH/PR: claude/project-thread-w4pp16 (based on ba99835)
 STATUS: PARTIAL — WORK AHEAD, phase NOT formally started, PHASE_06 not accepted; part B (tables, services) not begun
-TIME OF REPORT (UTC): 2026-12-22
+TIME OF REPORT (UTC): 2026-12-23
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 MACHINE: cloud-vm, ALEEKHAN_PRIVATE_DIR not set, no PostgreSQL used
 SOURCE BASELINE: handoff v1.0 (repo copy without 09_PRIVATE)
@@ -29,7 +29,7 @@ changed by the implementer; commit 2c03b17 also contains the decision register o
 ## 3. REV-0915: the rule
 Parallel operations on the same physical unit are counted only inside a **section** (one fork, plain chains, one join). A
 unit scrapped on one branch is **withdrawn** on every other branch, at the place where it stood; the scrap entry carries
-that place. Finished, attainable and allowance are then exact. Whether two operations share a unit follows from the BOM.
+that place. Finished, attainable and allowance then follow the pieces. Which operations share a unit: section 13 (Rework 2).
 Other shapes are refused at release, naming the operations (discovery 7.2.1).
 
 Two points differ from the preferred solution or go further:
@@ -39,22 +39,22 @@ Two points differ from the preferred solution or go further:
 - **Several last operations are refused** (`LAST_OPERATION_UNCLEAR`), so the reviewer's literal route needs a closing step.
   Without any loss, 5 packed and 5 tagged may be ten different bags; no count can tell the finished quantity.
 
-## 4. Test evidence (`logs/`, state after Rework 1)
+## 4. Test evidence (`logs/`, state after Rework 2)
 | Command | Result | Log |
 |---|---|---|
-| `ruff check .`, `ruff format --check .` | PASS, 804 files | `ruff.txt` |
-| `mypy .` (backend) | PASS, 508 files | `mypy.txt` |
-| both engine test files | 150 passed, 25.84 s | `pytest-engine-phase07.txt` |
-| property tests with 20 times the runs: 1 200 oracle routes, 5 000 orders, 8 000 graphs, plus 2 fixed-seed coverage tests | 5 passed, 373 s | `pytest-properties-campaign.txt` |
+| `ruff check .`, `ruff format --check .` | PASS, 806 files | `ruff.txt` |
+| `mypy .` (backend) | PASS, 510 files | `mypy.txt` |
+| the three engine test files | 214 passed, 40.38 s | `pytest-engine-phase07.txt` |
+| campaign, 20 times the runs, on 4 cores: 1 200 oracle routes, 5 000 orders, 12 000 random processes, 300 runs per hand-written route | 2 + 2 + 45 + 9 passed, longest core 200 s | `pytest-properties-campaign.txt` |
 | planned contract of PHASE_07 | 28 passed | `pytest-contract-planned-phase07.txt` |
 | contract files `-m "not django_db"` | 114 passed, 1111 deselected | `pytest-contract-static-all.txt` |
-| all backend tests without a database | 905 passed, 6 skipped (private or scanner fixtures), 7160 deselected | `pytest-backend-no-db.txt` |
+| all backend tests without a database | 969 passed, 6 skipped (private or scanner fixtures), 7160 deselected | `pytest-backend-no-db.txt` |
 | `tools/secret_scan.py` | PASS, 0 findings | `secret_scan.txt` |
 | REPORT.json against the schema | valid | `report-json-schema.txt` |
 
 - **Unit-level oracle:** follows each physical piece and compares finished quantity, waiting units per edge, room per
   operation, attainable quantity and allowance. The allowance is also shown to be minimal: one less, and the plan is missed.
-- **Mutation checks:** 14 switched-off rules are each noticed, and the same run is clean with all rules on. Two checks
+- **Mutation checks:** 13 switched-off rules (properties) and 6 cases of the route rule are each noticed, and the same run is clean with all rules on. Two checks
   (`NEGATIVE`, `REPLACED`) cannot be noticed alone because another check refuses first; they are second nets.
 - Not run: DB tests, migrations, concurrency, UI, golden tests with factory figures (none approved).
 
@@ -69,21 +69,21 @@ Two points differ from the preferred solution or go further:
 7. The lock order did not name the work order, although its state depends on all batches.
 
 ## 6. Data integrity and security
-Every command is atomic in the book and has a permanent key. No personal data, no credit figure (N7-2 open:
+Every command is atomic in the book and has a permanent key. No personal data, no credit figure (DEC-113 open:
 `creditable_first_pass` is a quantity). All test values are synthetic. No secret.
 
 ## 7. Decisions
-Open items are an explicit `Policy`; without one the engine answers RULE_NOT_APPROVED. `RECOMMENDED` is labelled "not
-approved" and used by tests only. N7-1 and N7-5 are APPROVED (a) by the employer (2026-12-22); (b) and (c) of N7-5 are not
-built. N7-2, N7-3, N7-4, N7-6, DEC-018 open. N7 ids are not `DEC-###`, so such a refusal carries the id in `detail`, `decision_id` stays null.
+N7-k = DEC-(111+k). Open items are an explicit `Policy`; without one the engine answers RULE_NOT_APPROVED with the
+`decision_id`. DEC-112 and DEC-116 are APPROVED (a) by the employer (2026-12-22). DEC-115 (a) is PROVISIONAL since 2026-12-23
+00:33 UTC (DEC-068), reversible. DEC-113, 114, 117 and DEC-018 are open; `RECOMMENDED` is for tests only.
 
 ## 8. Risks
 - **The release check may refuse real routes.** Unclear operations without a part, and routes with several ends, are refused
-  rather than guessed; Rework 1 makes this much rarer. How many real packages are affected is unknown here; to be counted before the pilot (P07-R-02, P07-R-03).
+  rather than guessed; Rework 2 refuses more than Rework 1 did. How many real packages are affected is unknown here; to be counted before the pilot (P07-R-02, P07-R-03).
 - In the middle of a section the join may record units that are not ready; a count cannot see it (discovery 7.2.1).
 
 ## 9. Rollback
-Delete the new files and revert three changed ones. No data, no migration.
+Delete the new files and revert the changed ones. No data, no migration.
 
 ## 10. What part B and 07.2 need
 Listed in discovery 6, 7.3.2, 15; in short: a withdrawal row per scrap entry and branch, the sum rule for scrap in
@@ -94,9 +94,12 @@ lock and a cross-order sum per returned-goods source id, and DB triggers that re
 PASS of part A as work ahead. Check first: 7.2.1 and its oracle, the refused route shapes, section 5 of this report.
 
 ## 12. Rework 1 (REV-0931 to 0937)
+**Corrected by Rework 2 (REV-0945):** the statements below about "counted" routes held only for the implementer's own definition
+and for BOMs that engineering does not accept. The unit rules, `PartsView` and the figures of this section are replaced.
+
 | Issue | What was done | Regression test |
 |---|---|---|
-| REV-0931, 0932 | The unit of an operation without a part follows from its place (discovery 7.2.1): kit, part of the operation before, set, or product. Pieces out of one kit are different units. The reviewer's case (10 kits, 1 body and 1 lining spoiled) now allows 9 | the two cases, two waiting steps, all four families of TC/01 as one line and with parallel part work |
+| REV-0931, 0932 | The unit of an operation without a part follows from its place (discovery 7.2.1): kit, part of the operation before, set, or product. Pieces out of one kit are different units. The reviewer's case (10 kits, 1 body and 1 lining spoiled) now allows 9 | the two cases, two waiting steps, the families of TC/01 (then with a BOM that engineering does not accept) |
 | REV-0933 | A branch is not switched on or off once an operation of its section has a quantity; also refused when the choice would change the multiplier of a used operation | `test_rev_0933_…`, `test_a_choice_that_changes_the_unit_…` |
 | REV-0934 | Offline scrap carries `passed_operation_ids` (engine and contract), part of the content hash | `test_rev_0934_…` |
 | REV-0935 | Release tries every combination of alternatives and skips, at most 64; failing ones are reported in `refused_choices`, not refused | `test_rev_0935_…`, `test_the_skips_tried_…` |
@@ -122,3 +125,47 @@ count, not a stored log).
 **Limits.** Warnings, derived units and refused choices of the release check have no field in the planned contract yet: part B
 needs one in the answer of `releaseWorkOrder`. The 64 combinations take about 2.5 to 3.5 s on a synthetic route of 280 operations
 and should run before the locks are taken. The TC/01 quantities and parts are synthetic; no real package was tried.
+
+## 13. Rework 2 (REV-0941 to 0945)
+**Rule (discovery 7.2.1).** What flows into an operation stays in its unit, whatever part it names. Parallel operations after a
+common operation that made or joined something work on one unit. Only a common kit (an operation without a part, before any
+work on parts) leads to different units, and only when every cut part of the BOM has an operation of its own. What is not
+stated counts as one unit, with a warning that names the operations; where that has no countable shape it is refused.
+After something was made, work on one of several pieces of a unit is refused.
+
+| Issue | What was done | Regression test |
+|---|---|---|
+| REV-0941 | the rule above; `m` may only rise after a kit | routes 02, 13, 20, 39, 40: 10 bags, one spoiled at each of two operations = 8; two handles of two bags |
+| REV-0942 | "an operation without a part after a single part is that part" is removed (kept for WAIT) | route 36 = 8 |
+| REV-0943 | two parts named behind a made part are one unit; a kit stays accepted | routes 38, 41, 42 = 8; the strip as a kit (23 corrected) |
+| REV-0944 | warning `COUNTED_AS_ONE_UNIT` names the parallel operations, `PART_WITHOUT_OPERATION` the BOM parts | routes 16 and 03 |
+| REV-0945 | corrected in discovery 7.2.1, 7.3, 7.7 and in section 12 | - |
+
+**Reviewer's routes** (`phase07_shop.py`, written from the physical process; 04 left out, its BOM is not valid; none too high):
+
+| Result | As written | BOM lists only parts with an operation |
+|---|---|---|
+| right in every run | 24: 02, 06, 07, 09, 10, 12 to 15, 18 to 20, 22, 24, 25, 27, 28, 31, 34, 36 to 40 | 34 |
+| too low, with warning | 4: 03, 16, 17, 29 | 2: 16, 17 |
+| refused, `OPERATION_UNIT_UNCLEAR` | 8: 01, 05, 08, 11, 21, 30, 32, 33 | 0 |
+| refused, `OPERATION_ON_BUILT_IN_PART` | 3: 23, 26, 35 | 3; right once corrected |
+
+Route 07 was given a valid BOM (a pocket assembly with front and zip). What engineering writes for the refused ordinary ones:
+an operation for every cut part (the eight), no part on a strip that is only material (23), the assembly once pieces are
+fixed (26), one check per part instead of one for the set (35). For 16 and 17: the part on each parallel operation.
+
+**Fixtures.** Every BOM in the engine tests has cut parts as leaves; a test checks this for the hand-written routes, the families
+and 500 random ones. `PartsView`, `made_from` and the arbitrary graphs are removed: they shared the definition of the engine.
+
+**Known limit, too high.** An operation that really cuts a part but names none looks like a kit. If a later operation of its own
+names that part while another part is fixed to it in parallel, losses are counted apart (9 instead of 8 in the test
+`test_the_known_limit_…`). The random processes leave this case out. The graph cannot show it; refusing it would refuse every kit
+start, which REV-0931 asked to accept. The release always lists each kit for confirmation. Closing it needs a statement by
+engineering: `OpcOperation.output_uom` exists, but no unit "set" is in the catalogue and nothing uses it so. Proposed, not built.
+
+**Found on the way.** A box that only joins at packing made a route with a kit start refused ("two starts on one unit"); the
+product now leaves out parts worked on beside it.
+
+**Changed outputs for part B.** Policy keys are DEC ids; `IN_FORCE` = approved + provisional; `decision_id` is filled and
+`ProposalNotApproved` is gone; two new warnings and `Route.assumed` / `Route.unnamed`; units and multipliers of operations
+without a part can differ from ebb2820; more routes are refused. Do not keep multipliers computed with ebb2820.

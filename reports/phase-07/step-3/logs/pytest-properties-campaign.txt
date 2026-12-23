@@ -1,4 +1,16 @@
-$ (backend) PHASE07_PROPERTY_SCALE=20 pytest -q platform_core/tests/test_phase07_engine_properties.py -k 'physical_units or every_step or accepted_graph or really_does or reach_every'
-.....                                                                    [100%]
-5 passed, 14 deselected in 373.08s (0:06:13)
+$ (backend, core 1) PHASE07_PROPERTY_SCALE=20 pytest -q platform_core/tests/test_phase07_engine_properties.py::test_engine_agrees_with_individual_physical_units platform_core/tests/test_phase07_engine_routes.py::test_random_processes_are_never_counted_too_high[0]
+..                                                                       [100%]
+2 passed in 196.89s (0:03:16)
+exit=0
+$ (backend, core 2) PHASE07_PROPERTY_SCALE=20 pytest -q platform_core/tests/test_phase07_engine_properties.py::test_all_invariants_hold_after_every_step_and_the_order_can_close platform_core/tests/test_phase07_engine_routes.py::test_random_processes_are_never_counted_too_high[1]
+..                                                                       [100%]
+2 passed in 174.54s (0:02:54)
+exit=0
+$ (backend, core 3) PHASE07_PROPERTY_SCALE=20 pytest -q platform_core/tests/test_phase07_engine_routes.py::test_the_reviewers_routes platform_core/tests/test_phase07_engine_routes.py::test_random_processes_are_never_counted_too_high[2]
+.............................................                            [100%]
+45 passed in 200.62s (0:03:20)
+exit=0
+$ (backend, core 4) PHASE07_PROPERTY_SCALE=20 pytest -q platform_core/tests/test_phase07_engine_routes.py::test_the_family_routes_of_tc_01_are_released_and_counted_right platform_core/tests/test_phase07_engine_routes.py::test_random_processes_are_never_counted_too_high[3]
+.........                                                                [100%]
+9 passed in 121.71s (0:02:01)
 exit=0

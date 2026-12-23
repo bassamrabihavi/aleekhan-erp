@@ -5,27 +5,35 @@ operation per output unit (BOM path quantity of its part; 1 for a kit, a set and
 x m(s)`` builds ``n`` pieces into one, ``m(s) = n x m(p)`` cuts one unit into ``n`` pieces. Any other ratio
 is refused.
 
-**Two operations after one another's common predecessor** (REV-0915) either work on *different* pieces (body
-and handle cut from one strip) or on *the same* physical unit (edge paint and stamping of one body, in any
-order):
+**When do two parallel operations work on one physical unit?** (REV-0915, REV-0941 to 0943) What flows into an
+operation stays in its unit, whatever part the operation names. So:
 
-* different pieces: a loss on one branch leaves the pieces of the other branch usable; min / max are exact;
-* same unit: a unit lost on one branch is lost for all of them. Such a place must be a **section**: one
-  fork, two or more plain chains with the same multiplier, one join. A loss inside it names where the unit
-  stood on every other branch; it is *withdrawn* there (:meth:`Route.allowance`, ``book``). Everything else of
-  this kind is refused.
+* a common earlier operation that made or joined something: **one unit**. A loss on one branch is a loss for
+  all of them;
+* only a common *kit* before them (material: an operation that names no part, before any work on a part):
+  **different units** when they hold different parts and every part of the BOM is accounted for: an operation
+  that does not lie behind both names it, or names an assembly it belongs to. A part nobody names may have
+  been made in the "kit" already, with the others fixed to it;
+* no common operation: different units.
 
-The BOM tree decides: same part, or one part inside the other, or both inside something that was already put
-together. An operation that names no part gets its unit from its place in the route (:class:`UnitKind`,
-REV-0931 / 0932): before any work on parts it prepares a *kit*, and pieces that come out of one kit are
-different units; it works on the finished product only where that exists.
+A kit is taken at its word. An operation that names no part although it *cut* one looks the same in the graph;
+if a part it cut is named by a later operation of its own, the losses are then counted apart and too high. The
+release therefore always lists the kits for confirmation (``OPERATION_WITHOUT_PART``, unit ``KIT``).
+
+What is not certain in any other way counts as one unit. That is the lower reading, so no unit is counted
+that does not exist; the release warns and names the operations (``COUNTED_AS_ONE_UNIT``).
+
+One unit in parallel must be a **section**: one fork, two or more plain chains with the same multiplier, one
+join. A loss inside it names where the unit stood on every other branch; it is *withdrawn* there
+(:meth:`Route.allowance`, ``book``). Everything else of this kind is refused, and so is work on one of several
+pieces of a unit (``m`` rises after something was made): losing two pieces is one or two units.
 
 A route ends in exactly one operation: with several, counts cannot tell how many units passed *all*.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import StrEnum
@@ -54,6 +62,8 @@ class Warning7(StrEnum):
     """Shown for confirmation when a work order is released; never a refusal."""
 
     LEFT_RIGHT_NOT_SEPARATE = "LEFT_RIGHT_NOT_SEPARATE"  # a pair counted over one part with an even quantity
+    COUNTED_AS_ONE_UNIT = "COUNTED_AS_ONE_UNIT"  # parallel operations; right or too low, never too high
+    PART_WITHOUT_OPERATION = "PART_WITHOUT_OPERATION"  # BOM parts whose naming would settle the line above
     OPERATION_WITHOUT_PART = "OPERATION_WITHOUT_PART"  # the unit was derived (``units``): is that so?
 
 
@@ -124,6 +134,8 @@ class Route:
     sections: tuple[Section, ...] = ()
     place: Mapping[OpId, tuple[Section, int]] = field(default_factory=dict)
     units: Mapping[OpId, UnitKind] = field(default_factory=dict)  # operations that name no part
+    assumed: tuple[OpId, ...] = ()  # operations of sections that count as one unit without a statement
+    unnamed: tuple[NodeId, ...] = ()  # BOM parts whose naming would settle it
 
     def edges(self) -> Iterable[Edge]:
         return ((p, s) for s in self.order for p in self.pred[s])
@@ -310,49 +322,63 @@ def build_route(facts: RouteFacts, decisions: Mapping[OpId, Decision] | None = N
         for s in succ[p]:
             if m[p] % m[s] and m[s] % m[p]:
                 _stop(R7.PART_RATIO_NOT_WHOLE, [p, s], "one quantity is a whole multiple of the other")
-        for s in order:
-            if not after(p, s) or m[s] == m[p] or u[s].node is None:
-                continue
-            if u[p].open and m[s] != 1:
-                _stop(
-                    R7.OPERATION_UNIT_UNCLEAR, [p, s], f"the first operation works on several pieces? {_FIX}"
-                )
-            if u[p].node is not None and u[s].node != u[p].node and parts.contains(u[p].node, u[s].node):
-                _stop(
-                    R7.OPERATION_ON_BUILT_IN_PART,
-                    [s, p],
-                    "one of several parts already built in; a preparation names no part",
-                )
-
+    _stop(R7.OPERATION_ON_BUILT_IN_PART, _work_on_pieces(u, succ), _PIECES)
     shared = _shared_pairs(order, u, behind, parts)
     gates = frozenset(o.id for o in ops if o.gate)
     sections = _sections(order, m, pred, succ, gates, shared, after)
     place = {o: (sec, i) for sec in sections for i, br in enumerate(sec.branches) for o in br}
-    for a, b in shared:
-        same = a in place and b in place and place[a][0] is place[b][0] and place[a][1] != place[b][1]
-        if not same:
+    for (a, b), missing in shared.items():
+        if a in place and b in place and place[a][0] is place[b][0] and place[a][1] != place[b][1]:
+            continue
+        if missing is None:
             _stop(R7.SHARED_UNIT_ROUTE_NOT_SUPPORTED, [a, b], "parallel work on the same unit")
+        refuse(
+            R7.OPERATION_UNIT_UNCLEAR,
+            field=f"operation:{a}",
+            detail=_JOIN,
+            extra=tuple(
+                FieldError(f, R7.OPERATION_UNIT_UNCLEAR.value)
+                for f in (f"operation:{b}", *(f"node:{n}" for n in missing or ()))
+            ),
+        )
+    assumed: dict[OpId, None] = {}
+    unnamed: dict[NodeId, None] = {}
+    for sec in sections:
+        inner = [o for br in sec.branches for o in br]
+        nodes = {u[o].node for o in inner}
+        over = u[sec.fork].node
+        inside = over is not None and all(parts.contains(over, n) for n in nodes)
+        stated = None not in nodes and (len(nodes) == 1 or inside)
+        if not stated:
+            assumed.update(dict.fromkeys(inner))
+            for a, b in combinations(inner, 2):
+                unnamed |= dict.fromkeys(shared.get((a, b)) or shared.get((b, a)) or ())
     units = {o: k for o in order if (k := u[o].kind) is not None}
-    return Route(order, m, pred, succ, gates, final, sinks[0], sections, place, units)
+    return Route(
+        order, m, pred, succ, gates, final, sinks[0], sections, place, units, tuple(assumed), tuple(unnamed)
+    )
 
 
-_FIX: Final = "name the part, split the operation per part, or name the whole product"
-_ORDER: Final = "name the parts, or put the operations in order"
+_PIECES: Final = (
+    "several pieces of one unit: name the assembly when they are already fixed to it; when the earlier "
+    "operation is only material that is cut into them, it names no part"
+)
+_JOIN: Final = (
+    "one unit or separate pieces? Name the part, or the assembly, on every operation, and give every part of "
+    "the BOM an operation before the parts are put together"
+)
 
 
 @dataclass(frozen=True)
 class _Unit:
-    """What one operation works on. ``node``: the part named by engineering or taken from the operation
-    before; ``None`` = a kit or a set. ``holds``: the parts that are in it at this moment, as a bit set (0 for
-    a kit): a pocket holds its zip only after an operation brought the zip in."""
+    """What one operation works on. ``node``: the part named by engineering, or kept by a WAIT; ``None``: a
+    kit or what was made so far. ``holds``: every part that came into it, as a bit set (for a kit 0;
+    everything when it is not known; the product without what is worked on beside it)."""
 
     node: NodeId | None
     m: int
     holds: int
     kind: UnitKind | None = None  # None: engineering named the part
-    open: bool = False  # parts are worked on before and after: put together or only a set, nobody knows
-    kits: int = 0  # kits that feed it without a named part in between, as a bit set of operations
-    whole: bool = False  # everything it holds is certainly one unit: the product, or put together so far
 
 
 def _units(
@@ -370,46 +396,52 @@ def _units(
        output unit;
     2. a WAIT takes the unit of the operations before it when they all work on one part;
     3. no work on a part before it, but after it (and before the final gate): a kit;
-    4. work on parts before and after it: that part when it is the only one so far and there is one of it per
-       output unit; otherwise a set of which nobody knows whether it was put together (``open``);
-    5. work on parts before it only: what has been made so far; the output unit when nothing is missing."""
+    4. what was made so far for one output unit; the output unit when no part is missing."""
     bit = {o: 1 << i for i, o in enumerate(order)}
     # work on parts that lead to the final gate; a box used at packing says nothing about the product
     named = sum(bit[o] for o in order if by_id[o].node not in (None, parts.root) and behind[o] & bit[final])
-    whole = _Unit(parts.root, 1, parts.all, UnitKind.PRODUCT, whole=True)
     exists = [final, *(o for o in order if by_id[o].node == parts.root and parts.root is not None)]
     out: dict[OpId, _Unit] = {}
     for o in order:
-        op = by_id[o]
+        op, first = by_id[o], [out[p] for p in pred[o]]
+        came = 0
+        for x in first:
+            came |= x.holds
+        material = not first or any(x.kind == UnitKind.KIT for x in first)
         if op.node is not None:
-            came = parts.bit[op.node] if op.node != parts.root else parts.all
-            for p in pred[o]:
-                came |= out[p].holds & parts.inside(op.node)
-            out[o] = _Unit(op.node, stated[o], came, whole=op.node == parts.root)
+            own = parts.inside(op.node) if material else parts.bit[op.node]  # an assembly out of a kit
+            out[o] = _Unit(op.node, stated[o], came | own)
             continue
         if o == final or any(behind[e] & bit[o] for e in exists):
-            out[o] = whole
+            past = sum(bit[p] for p in order if behind[p] & bit[o])
+            aside = 0  # parts that only come in later, for example a box at packing
+            for other in order:
+                if by_id[other].node not in (None, parts.root) and not (past | behind[o]) & bit[other]:
+                    aside |= parts.inside(by_id[other].node)
+            out[o] = _Unit(parts.root, 1, parts.all & ~(aside & ~came), UnitKind.PRODUCT)
             continue
-        first = [out[p] for p in pred[o]]
-        one = first[0] if first and first[0].node is not None else None
-        if one is not None and any(x.node != one.node for x in first):
-            one = None
         before = sum(bit[p] for p in order if behind[p] & bit[o]) & named
         later = behind[o] & named
-        if one is not None and (op.kind == "WAIT" or (before and later and one.m == 1)):
-            out[o] = _Unit(one.node, one.m, one.holds, UnitKind.PART)
-            continue
         if later and not before:
             out[o] = _Unit(None, 1, 0, UnitKind.KIT)
-            continue
-        holds = kits = 0
-        for p, x in zip(pred[o], first, strict=True):
-            holds |= x.holds
-            kits |= x.kits | (bit[p] if x.kind == UnitKind.KIT else 0)
-        missing = named & ~before & ~later & ~bit[o]
-        kind = UnitKind.SET if missing or later else UnitKind.PRODUCT
-        out[o] = _Unit(None, 1, holds if before else parts.all, kind, bool(later), kits, not later)
+        elif op.kind == "WAIT" and first and len({x.node for x in first}) == 1 and first[0].node is not None:
+            out[o] = _Unit(first[0].node, first[0].m, came, UnitKind.PART)
+        else:
+            missing = later or named & ~before
+            kind = UnitKind.SET if missing else UnitKind.PRODUCT
+            out[o] = _Unit(None, 1, parts.all if material else came, kind)
     return out
+
+
+def _work_on_pieces(
+    units: Mapping[OpId, _Unit], succ: Mapping[OpId, tuple[OpId, ...]]
+) -> tuple[OpId, OpId] | tuple[()]:
+    """The first operation that works on one of several pieces of a unit, and the one that made the unit."""
+    for p, targets in succ.items():
+        for s in targets:
+            if units[s].m > units[p].m and units[p].kind != UnitKind.KIT:
+                return s, p
+    return ()
 
 
 def _final_gate(
@@ -431,60 +463,63 @@ def _final_gate(
 
 
 def _shared_pairs(
-    order: Sequence[OpId], units: Mapping[OpId, _Unit], behind: Mapping[OpId, int], parts: _Parts
-) -> list[tuple[OpId, OpId]]:
-    """Pairs of parallel operations that work on the same physical unit (operations as bit sets)."""
-    before = {a: sum(1 << j for j, c in enumerate(order) if behind[c] >> i & 1) for i, a in enumerate(order)}
+    order: Sequence[OpId],
+    units: Mapping[OpId, _Unit],
+    behind: Mapping[OpId, int],
+    parts: _Parts,
+) -> dict[tuple[OpId, OpId], tuple[NodeId, ...] | None]:
+    """Pairs of parallel operations that count as one physical unit. The value is ``None`` when they certainly
+    share something made before; otherwise it is not stated, and the value names the BOM parts that no
+    operation of their own names."""
     u = [units[o] for o in order]
-    inside = [0 if x.node is None else parts.inside(x.node) for x in u]
-    # an earlier operation after which the parts held are one unit, by those parts:
-    joined = {  # (certain, certain when one of the two names a part, uncertain)
-        h: (
-            sum(1 << j for j, c in enumerate(u) if c.whole and c.holds & h),
-            sum(1 << j for j, room in enumerate(inside) if room & h == h),
-            sum(1 << j for j, c in enumerate(u) if c.open and c.holds & h),
+    before = [sum(1 << j for j, c in enumerate(order) if behind[c] >> i & 1) for i in range(len(order))]
+    made = sum(1 << j for j, x in enumerate(u) if x.kind != UnitKind.KIT)
+    leaves = [
+        n for n in parts.by_id if n != parts.root and not any(x.parent == n for x in parts.by_id.values())
+    ]
+    named = {  # by the part itself or by an assembly it belongs to, the product excepted
+        n: sum(
+            1 << j for j, x in enumerate(u) if x.node not in (None, parts.root) and parts.contains(x.node, n)
         )
-        for h in {x.holds for x in u}
+        for n in leaves
     }
 
-    def made_of(i: int, other: int) -> int:
-        """The parts operation i works on or leads to, as far as ``other`` does not lead to them too."""
+    def holds(i: int, other: int) -> int:
+        """The parts of operation i; for a kit those named after it, but not after ``other``."""
+        if u[i].kind != UnitKind.KIT:
+            return u[i].holds
         own = behind[order[i]] & ~behind[order[other]]
-        out = u[i].holds
+        out = 0
         for j, x in enumerate(u):
-            if own >> j & 1 and x.node is not None:
+            if own >> j & 1 and x.node not in (None, parts.root):
                 out |= x.holds
         return out
 
-    out: list[tuple[OpId, OpId]] = []
+    out: dict[tuple[OpId, OpId], tuple[NodeId, ...] | None] = {}
     for i, a in enumerate(order):
         for j in range(i + 1, len(order)):
-            b, x, y = order[j], u[i], u[j]
+            b = order[j]
             if behind[a] >> j & 1:  # topological order: b is never before a
                 continue
-            common = before[a] & before[b]
-            loose = x.node is None and y.node is None  # neither names a part
-            if UnitKind.KIT in (x.kind, y.kind):
-                one, two = made_of(i, j), made_of(j, i)
-                if (common or loose) and (not one or not two or one & two):
-                    _stop(R7.OPERATION_UNIT_UNCLEAR, [a, b], f"preparation of the same material? {_ORDER}")
-                continue  # material of different parts
-            related = x.holds & y.holds
-            if not common:  # they never were one unit before
-                if related and (loose or x.holds == y.holds):
-                    _stop(R7.OPERATION_UNIT_UNCLEAR, [a, b], f"two starts on one unit? {_ORDER}")
+            common = before[i] & before[j]
+            if common & made:
+                out[(a, b)] = None
                 continue
-            sure, by_part, unsure = (p & q for p, q in zip(joined[x.holds], joined[y.holds], strict=True))
-            if common & (sure if loose else sure | by_part):
-                out.append((a, b))
-            elif common & unsure and (not related or x.node is None or y.node is None):
-                _stop(R7.OPERATION_UNIT_UNCLEAR, [a, b], f"were the parts put together before? {_FIX}")
-            elif common & (x.kits | y.kits):
-                _stop(R7.OPERATION_UNIT_UNCLEAR, [a, b], f"which material of the kit is it? {_FIX}")
-            elif related and loose:
-                _stop(R7.OPERATION_UNIT_UNCLEAR, [a, b], f"two parallel operations without a part: {_FIX}")
-            elif related:
-                out.append((a, b))
+            one, two = holds(i, j), holds(j, i)
+            apart = one and two and not one & two
+            if not common:  # they never were one unit before
+                if one & two or not (one or two):
+                    _stop(
+                        R7.OPERATION_UNIT_UNCLEAR,
+                        [a, b],
+                        "two starts on one unit? Name the parts or put in order",
+                    )
+                continue
+            both = behind[a] & behind[b]
+            missing = tuple(n for n in leaves if not named[n] & ~both)
+            if not apart or missing:
+                same_part = u[i].node is not None and u[i].node == u[j].node
+                out[(a, b)] = None if same_part else missing
     return out
 
 
@@ -494,7 +529,7 @@ def _sections(
     pred: Mapping[OpId, tuple[OpId, ...]],
     succ: Mapping[OpId, tuple[OpId, ...]],
     gates: frozenset[OpId],
-    shared: Sequence[tuple[OpId, OpId]],
+    shared: Collection[tuple[OpId, OpId]],
     after: After,
 ) -> tuple[Section, ...]:
     """Every fork whose branches share a unit and have the countable shape. What is left out is refused
@@ -639,6 +674,10 @@ def check_release(facts: RouteFacts, *, uom: str) -> ReleaseCheck:
     }
     if loose:
         warnings.append((Warning7.OPERATION_WITHOUT_PART, tuple(loose)))
+    if assumed := dict.fromkeys(o for r in routes for o in r.assumed):
+        warnings.append((Warning7.COUNTED_AS_ONE_UNIT, tuple(assumed)))
+    if unnamed := dict.fromkeys(n for r in routes for n in r.unnamed):
+        warnings.append((Warning7.PART_WITHOUT_OPERATION, tuple(unnamed)))
     return ReleaseCheck(multipliers, routes[0].sections, tuple(warnings), units, tuple(failed), complete)
 
 

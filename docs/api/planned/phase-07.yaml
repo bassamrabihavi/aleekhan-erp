@@ -56,7 +56,7 @@ paths:
       operationId: listWorkOrders
       summary: List work orders
       description: Requires permission `production.order.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.order.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -97,7 +97,7 @@ paths:
       operationId: createWorkOrder
       summary: Open a DRAFT work order for one released serial
       description: Requires permission `production.order.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). One live work order
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). One live work order
         per serial.
       x-aleekhan-permission: production.order.manage
       parameters:
@@ -148,7 +148,7 @@ paths:
       operationId: getWorkOrder
       summary: Get a work order
       description: Requires permission `production.order.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.order.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -185,8 +185,8 @@ paths:
       operationId: releaseWorkOrder
       summary: Release to the floor and pin package, BOM and OPC revision
       description: 'Requires permission `production.order.release` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. N7-5 (a) APPROVED:
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
+        version (ETag) of the resource. DEC-116 (a) APPROVED:
         no skill record stops a start, no committed plan only warns.'
       x-aleekhan-permission: production.order.release
       parameters:
@@ -236,7 +236,7 @@ paths:
       operationId: holdWorkOrder
       summary: Stop new starts; running quantities stay
       description: Requires permission `production.order.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.order.manage
       parameters:
@@ -292,7 +292,7 @@ paths:
       operationId: resumeWorkOrder
       summary: Return from ON_HOLD to the earlier state
       description: Requires permission `production.order.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.order.manage
       parameters:
@@ -348,13 +348,13 @@ paths:
       operationId: cancelWorkOrder
       summary: Cancel after every open quantity is disposed
       description: 'Requires permission `production.order.cancel` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). Never by the person
-        who released it. If-Match = the row version (ETag) of the resource. PENDING NEW DECISION N7-12: 409 RULE_NOT_APPROVED
-        until the orchestrator registers and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Never by the person
+        who released it. If-Match = the row version (ETag) of the resource. PENDING DECISION DEC-123: 409 RULE_NOT_APPROVED
+        until the employer decides it.'
       x-aleekhan-permission: production.order.cancel
       x-aleekhan-mfa-step-up: true
       x-aleekhan-pending-proposal:
-      - N7-12
+      - DEC-123
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -408,7 +408,7 @@ paths:
       operationId: closeWorkOrder
       summary: Close a COMPLETED work order (accepts a remaining short quantity)
       description: Requires permission `production.order.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). COMPLETED only,
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). COMPLETED only,
         every finished unit received as finished goods, no open replacement or material return request (WORK_ORDER_NOT_SETTLED).
         If-Match = the row version (ETag) of the resource.
       x-aleekhan-permission: production.order.manage
@@ -465,7 +465,7 @@ paths:
       operationId: getWorkOrderProgress
       summary: Quantity per operation from the ledger
       description: Requires permission `production.order.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.order.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -500,7 +500,7 @@ paths:
       operationId: getWorkOrderGenealogy
       summary: Batches, splits, merges and issued material lots of a work order (WIP-02)
       description: Requires permission `production.batch.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.batch.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -533,7 +533,7 @@ paths:
       operationId: listWorkBatches
       summary: List batches
       description: Requires permission `production.batch.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.batch.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -591,7 +591,7 @@ paths:
       operationId: createWorkBatch
       summary: Create a batch out of the unbatched quantity
       description: Requires permission `production.batch.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.batch.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -643,7 +643,7 @@ paths:
       operationId: getWorkBatch
       summary: Get a batch
       description: Requires permission `production.batch.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.batch.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -680,7 +680,7 @@ paths:
       operationId: assignBatchLine
       summary: Assign operations of a batch to a line
       description: Requires permission `production.batch.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.batch.manage
       parameters:
@@ -736,7 +736,7 @@ paths:
       operationId: splitWorkBatch
       summary: Split a batch on the same line (genealogy recorded)
       description: Requires permission `production.batch.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). The answer is the
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). The answer is the
         new batch. For parallel lines use requestLineSplit. If-Match = the row version (ETag) of the resource.
       x-aleekhan-permission: production.batch.manage
       parameters:
@@ -792,7 +792,7 @@ paths:
       operationId: mergeWorkBatches
       summary: Merge batches of one work order (genealogy recorded)
       description: Requires permission `production.batch.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.batch.manage
       parameters:
@@ -846,7 +846,7 @@ paths:
       operationId: listLineSplitRequests
       summary: List requests to run one serial on parallel lines
       description: Requires permission `production.batch.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.batch.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -892,11 +892,11 @@ paths:
       operationId: requestLineSplit
       summary: Request to run the same operation of a serial on parallel lines (WIP-02)
       description: 'Requires permission `production.line_split.request` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). PENDING NEW DECISION
-        N7-3: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
+        DEC-114: 409 RULE_NOT_APPROVED until the employer decides it.'
       x-aleekhan-permission: production.line_split.request
       x-aleekhan-pending-proposal:
-      - N7-3
+      - DEC-114
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -947,13 +947,13 @@ paths:
       operationId: approveLineSplit
       summary: Approve and execute the line split
       description: 'Requires permission `production.line_split.approve` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). Approver is never
-        the requester (SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource. PENDING NEW DECISION
-        N7-3: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Approver is never
+        the requester (SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource. PENDING DECISION
+        DEC-114: 409 RULE_NOT_APPROVED until the employer decides it.'
       x-aleekhan-permission: production.line_split.approve
       x-aleekhan-mfa-step-up: true
       x-aleekhan-pending-proposal:
-      - N7-3
+      - DEC-114
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1007,7 +1007,7 @@ paths:
       operationId: rejectLineSplit
       summary: Reject the line split
       description: Requires permission `production.line_split.approve` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.line_split.approve
       x-aleekhan-mfa-step-up: true
@@ -1064,7 +1064,7 @@ paths:
       operationId: withdrawLineSplit
       summary: Withdraw an undecided request (requester only)
       description: Requires permission `production.line_split.request` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.line_split.request
       parameters:
@@ -1120,7 +1120,7 @@ paths:
       operationId: listBundles
       summary: List bundles of a batch
       description: Requires permission `production.batch.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.batch.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1152,7 +1152,7 @@ paths:
       operationId: createBundle
       summary: Create a bundle
       description: Requires permission `production.batch.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.batch.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1204,7 +1204,7 @@ paths:
       operationId: voidBundle
       summary: Void a bundle and its label
       description: Requires permission `production.batch.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.batch.manage
       parameters:
@@ -1260,7 +1260,7 @@ paths:
       operationId: issueBundleLabel
       summary: Issue a label (a new print voids the earlier one)
       description: 'Requires permission `production.label.issue` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). BLOCKED: 409 RULE_NOT_APPROVED
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). BLOCKED: 409 RULE_NOT_APPROVED
         (decision_id DEC-018) until the decision is approved.'
       x-aleekhan-permission: production.label.issue
       x-aleekhan-blocked-by:
@@ -1307,7 +1307,7 @@ paths:
       operationId: lookUpBundleLabel
       summary: Find the bundle of a scanned or typed label
       description: 'Requires permission `production.activity.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). Read only; a scan
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Read only; a scan
         never posts anything. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-018) until the decision is approved.'
       x-aleekhan-permission: production.activity.read
       x-aleekhan-blocked-by:
@@ -1347,7 +1347,7 @@ paths:
       operationId: listBatchLedgerEntries
       summary: Append-only quantity ledger of a batch
       description: Requires permission `production.ledger.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.ledger.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1384,7 +1384,7 @@ paths:
       operationId: listBatchOperations
       summary: Operations of a batch with input limit, intake and output
       description: Requires permission `production.batch.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.batch.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1419,7 +1419,7 @@ paths:
       operationId: decideBatchOperationRoute
       summary: Execute or skip an optional / alternative operation
       description: Requires permission `production.batch.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.batch.manage
       parameters:
@@ -1475,9 +1475,9 @@ paths:
       operationId: startOperation
       summary: Start work on an operation
       description: 'Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). The fixed start
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). The fixed start
         blockers apply (start_blocker_rule): tool, quality hold of the batch or its lots, machine, material, package, earlier
-        operation, order on hold. N7-5 (a) APPROVED:
+        operation, order on hold. DEC-116 (a) APPROVED:
         no skill record stops a start, no committed plan only warns.'
       x-aleekhan-permission: production.activity.record
       parameters:
@@ -1528,7 +1528,7 @@ paths:
       operationId: listProductionActivities
       summary: List activities in scope (an operator sees his own)
       description: Requires permission `production.activity.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.activity.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1569,7 +1569,7 @@ paths:
       operationId: pauseActivity
       summary: Pause
       description: Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.activity.record
       parameters:
@@ -1625,7 +1625,7 @@ paths:
       operationId: resumeActivity
       summary: Resume
       description: 'Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). The fixed start
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). The fixed start
         blockers apply (start_blocker_rule): tool, quality hold of the batch or its lots, machine, material, package, earlier
         operation, order on hold. If-Match = the row version (ETag) of the resource.'
       x-aleekhan-permission: production.activity.record
@@ -1676,7 +1676,7 @@ paths:
       operationId: closeActivity
       summary: Close
       description: Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.activity.record
       parameters:
@@ -1726,7 +1726,7 @@ paths:
       operationId: recordOperationOutput
       summary: 'Record good output (WIP-01: never above the input limit)'
       description: Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.activity.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1776,11 +1776,9 @@ paths:
       operationId: recordScrap
       summary: Record scrap with a reason
       description: 'Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). PENDING NEW DECISION
-        N7-4: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-115 (a) PROVISIONAL
+        since 2026-12-23 (DEC-068 default): a later answer of the employer replaces it.'
       x-aleekhan-permission: production.activity.record
-      x-aleekhan-pending-proposal:
-      - N7-4
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1829,7 +1827,7 @@ paths:
       operationId: sendToStationRework
       summary: Set faulty units aside for rework before they count as good
       description: Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.activity.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1881,16 +1879,16 @@ paths:
       operationId: reverseProductionEntry
       summary: Undo one posting by a compensating entry
       description: 'Requires permission `production.ledger.reverse` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match carries
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match carries
         the version of the batch operation; refused when a later operation already used the units. QC_* entries are never
         reversed here; an entry that carries a disposition answers QUALITY_ENTRY_NOT_REVERSIBLE and is taken back only by
         Quality (reverse_quality_disposition). SPLIT_*, MERGE_*, RETURN_IN and REVERSAL entries answer ENTRY_NOT_REVERSIBLE;
         a CLOSED work order answers WORK_ORDER_CLOSED (closed_order_rule).
-        If-Match = the row version (ETag) of the resource. PENDING NEW DECISION N7-6: 409 RULE_NOT_APPROVED until the orchestrator
-        registers and the employer decides it.'
+        If-Match = the row version (ETag) of the resource. PENDING DECISION DEC-117: 409 RULE_NOT_APPROVED until
+        the employer decides it.'
       x-aleekhan-permission: production.ledger.reverse
       x-aleekhan-pending-proposal:
-      - N7-6
+      - DEC-117
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1940,7 +1938,7 @@ paths:
       operationId: getMyTerminalWork
       summary: Work list of the signed-in operator (page 23)
       description: Requires permission `production.activity.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.activity.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1971,7 +1969,7 @@ paths:
       operationId: getLineBoard
       summary: Lines and running operations (page 22)
       description: Requires permission `production.batch.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.batch.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2005,7 +2003,7 @@ paths:
       operationId: submitToQuality
       summary: Submit finished units at a quality gate
       description: Requires permission `production.qc.submit` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.qc.submit
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2055,7 +2053,7 @@ paths:
       operationId: listQcSubmissions
       summary: List submissions with their quantity balance
       description: Requires permission `production.qc.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.qc.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2096,7 +2094,7 @@ paths:
       operationId: getQcSubmission
       summary: Get a submission
       description: Requires permission `production.qc.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.qc.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2131,7 +2129,7 @@ paths:
       operationId: listReworkOrders
       summary: List rework orders
       description: Requires permission `production.rework.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.rework.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2177,7 +2175,7 @@ paths:
       operationId: getReworkOrder
       summary: Get a rework order
       description: Requires permission `production.rework.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.rework.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2214,7 +2212,7 @@ paths:
       operationId: planRework
       summary: Name the operations to repeat
       description: Requires permission `production.rework.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.rework.manage
       parameters:
@@ -2270,9 +2268,9 @@ paths:
       operationId: startReworkActivity
       summary: Start rework (real time kept apart, pass REWORK)
       description: 'Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). The fixed start
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). The fixed start
         blockers apply (start_blocker_rule): tool, quality hold of the batch or its lots, machine, material, package, earlier
-        operation, order on hold. N7-5 (a) APPROVED:
+        operation, order on hold. DEC-116 (a) APPROVED:
         no skill record stops a start, no committed plan only warns.'
       x-aleekhan-permission: production.activity.record
       parameters:
@@ -2325,8 +2323,8 @@ paths:
       operationId: completeReworkOrder
       summary: Return or scrap reworked units (no new output, WIP-03)
       description: Requires permission `production.rework.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). While N7-4 is open
-        a scrapped_qty above 0 answers 409 RULE_NOT_APPROVED, as recordScrap does. If-Match = the row version (ETag) of
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). A scrapped_qty above 0 follows DEC-115
+        (a), PROVISIONAL since 2026-12-23, as recordScrap does. If-Match = the row version (ETag) of
         the resource.
       x-aleekhan-permission: production.rework.manage
       parameters:
@@ -2380,7 +2378,7 @@ paths:
       operationId: listReplacementRequests
       summary: List requests to make scrapped units again
       description: Requires permission `production.rework.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.rework.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2415,11 +2413,9 @@ paths:
       operationId: requestReplacement
       summary: Ask to make scrapped units again (page 21 extra material)
       description: 'Requires permission `production.replacement.request` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). PENDING NEW DECISION
-        N7-4: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-115 (a) PROVISIONAL
+        since 2026-12-23 (DEC-068 default): a later answer of the employer replaces it.'
       x-aleekhan-permission: production.replacement.request
-      x-aleekhan-pending-proposal:
-      - N7-4
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2470,13 +2466,11 @@ paths:
       operationId: approveReplacement
       summary: Approve the replacement quantity
       description: 'Requires permission `production.replacement.approve` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). Approver is never
-        the requester. If-Match = the row version (ETag) of the resource. PENDING NEW DECISION N7-4: 409 RULE_NOT_APPROVED
-        until the orchestrator registers and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Approver is never
+        the requester. If-Match = the row version (ETag) of the resource. DEC-115 (a) PROVISIONAL
+        since 2026-12-23 (DEC-068 default): a later answer of the employer replaces it.'
       x-aleekhan-permission: production.replacement.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N7-4
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2530,7 +2524,7 @@ paths:
       operationId: cancelReplacement
       summary: Take back an approved replacement that is not used yet
       description: Requires permission `production.replacement.approve` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). Refused with REPLACEMENT_ALREADY_USED
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Refused with REPLACEMENT_ALREADY_USED
         when any operation already took in more than it may without the replacement. If-Match = the row version (ETag) of
         the resource.
       x-aleekhan-permission: production.replacement.approve
@@ -2588,7 +2582,7 @@ paths:
       operationId: rejectReplacement
       summary: Reject
       description: Requires permission `production.replacement.approve` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.replacement.approve
       x-aleekhan-mfa-step-up: true
@@ -2643,7 +2637,7 @@ paths:
       operationId: listProductionMaterialReceipts
       summary: 'Material issued to Production: waiting, accepted, disputed'
       description: Requires permission `production.material.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.material.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2699,12 +2693,12 @@ paths:
       operationId: acceptIssuedMaterial
       summary: Confirm the material of one warehouse ISSUE entry (no stock posting)
       description: 'Requires permission `production.material.accept` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING NEW DECISION N7-11: 409 RULE_NOT_APPROVED until the orchestrator registers
-        and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
+        version (ETag) of the resource. PENDING DECISION DEC-122: 409 RULE_NOT_APPROVED until
+        the employer decides it.'
       x-aleekhan-permission: production.material.accept
       x-aleekhan-pending-proposal:
-      - N7-11
+      - DEC-122
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2758,11 +2752,11 @@ paths:
       operationId: recordMaterialConsumption
       summary: Record used or wasted material
       description: 'Requires permission `production.material.consume` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). PENDING NEW DECISION
-        N7-11: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
+        DEC-122: 409 RULE_NOT_APPROVED until the employer decides it.'
       x-aleekhan-permission: production.material.consume
       x-aleekhan-pending-proposal:
-      - N7-11
+      - DEC-122
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2813,7 +2807,7 @@ paths:
       operationId: requestMaterialReturn
       summary: Ask Warehouse to take material back (Warehouse posts it)
       description: Requires permission `production.material.accept` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.material.accept
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2863,7 +2857,7 @@ paths:
       operationId: listMaterialReturnRequests
       summary: List return requests (Warehouse work list)
       description: Requires permission `production.material.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.material.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2898,7 +2892,7 @@ paths:
       operationId: cancelMaterialReturnRequest
       summary: Cancel an open return request
       description: Requires permission `production.material.accept` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.material.accept
       parameters:
@@ -2952,7 +2946,7 @@ paths:
       operationId: getCuttingBoard
       summary: Cutting queue with complete sets per batch (page 21)
       description: Requires permission `production.batch.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.batch.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2986,7 +2980,7 @@ paths:
       operationId: listBatchTransfers
       summary: List handovers between lines
       description: Requires permission `production.batch.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.batch.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3027,7 +3021,7 @@ paths:
       operationId: proposeBatchTransfer
       summary: Hand complete sets over to the next line
       description: Requires permission `production.transfer.propose` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.transfer.propose
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3079,7 +3073,7 @@ paths:
       operationId: receiveBatchTransfer
       summary: Count and accept (receiver, never the sender)
       description: Requires permission `production.transfer.receive` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.transfer.receive
       parameters:
@@ -3135,7 +3129,7 @@ paths:
       operationId: withdrawBatchTransfer
       summary: Withdraw before it is received
       description: Requires permission `production.transfer.propose` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.transfer.propose
       parameters:
@@ -3189,7 +3183,7 @@ paths:
       operationId: listShiftInstances
       summary: List shifts of lines
       description: Requires permission `production.shift.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.shift.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3226,7 +3220,7 @@ paths:
       operationId: openShift
       summary: Open the shift of a line for a business date
       description: Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.shift.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3276,7 +3270,7 @@ paths:
       operationId: getShiftInstance
       summary: Get a shift with first and adjusted targets
       description: Requires permission `production.shift.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.shift.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3313,11 +3307,11 @@ paths:
       operationId: reviseShiftTarget
       summary: Add a target revision (the first one stays)
       description: 'Requires permission `production.shift_target.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). PENDING NEW DECISION
-        N7-2: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
+        DEC-113: 409 RULE_NOT_APPROVED until the employer decides it.'
       x-aleekhan-permission: production.shift_target.manage
       x-aleekhan-pending-proposal:
-      - N7-2
+      - DEC-113
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3368,12 +3362,12 @@ paths:
       operationId: recordShiftPresence
       summary: Record who is present on the line
       description: 'Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING NEW DECISION N7-9: 409 RULE_NOT_APPROVED until the orchestrator registers
-        and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
+        version (ETag) of the resource. PENDING DECISION DEC-120: 409 RULE_NOT_APPROVED until
+        the employer decides it.'
       x-aleekhan-permission: production.shift.manage
       x-aleekhan-pending-proposal:
-      - N7-9
+      - DEC-120
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3425,12 +3419,12 @@ paths:
       operationId: submitShiftHandover
       summary: Freeze the open state and hand the shift over
       description: 'Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING NEW DECISION N7-7: 409 RULE_NOT_APPROVED until the orchestrator registers
-        and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
+        version (ETag) of the resource. PENDING DECISION DEC-118: 409 RULE_NOT_APPROVED until
+        the employer decides it.'
       x-aleekhan-permission: production.shift.manage
       x-aleekhan-pending-proposal:
-      - N7-7
+      - DEC-118
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3484,7 +3478,7 @@ paths:
       operationId: getShiftHandover
       summary: Get a handover
       description: Requires permission `production.shift.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.shift.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3521,12 +3515,12 @@ paths:
       operationId: acceptShiftHandover
       summary: Accept the handover
       description: 'Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING NEW DECISION N7-7: 409 RULE_NOT_APPROVED until the orchestrator registers
-        and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
+        version (ETag) of the resource. PENDING DECISION DEC-118: 409 RULE_NOT_APPROVED until
+        the employer decides it.'
       x-aleekhan-permission: production.shift.manage
       x-aleekhan-pending-proposal:
-      - N7-7
+      - DEC-118
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3580,12 +3574,12 @@ paths:
       operationId: disputeShiftHandover
       summary: Dispute with own counts
       description: 'Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING NEW DECISION N7-7: 409 RULE_NOT_APPROVED until the orchestrator registers
-        and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
+        version (ETag) of the resource. PENDING DECISION DEC-118: 409 RULE_NOT_APPROVED until
+        the employer decides it.'
       x-aleekhan-permission: production.shift.manage
       x-aleekhan-pending-proposal:
-      - N7-7
+      - DEC-118
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3639,12 +3633,12 @@ paths:
       operationId: getOperatorPerformance
       summary: Per person and operation (S3; page 28)
       description: 'Requires permission `production.performance.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). PENDING NEW DECISION
-        N7-2, N7-9: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
+        DEC-113, DEC-120: 409 RULE_NOT_APPROVED until the employer decides it.'
       x-aleekhan-permission: production.performance.read
       x-aleekhan-pending-proposal:
-      - N7-2
-      - N7-9
+      - DEC-113
+      - DEC-120
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -3678,7 +3672,7 @@ paths:
       operationId: listProductionDowntimes
       summary: List line and station stops
       description: Requires permission `production.downtime.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.downtime.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3718,11 +3712,11 @@ paths:
       operationId: startProductionDowntime
       summary: Record a stop of a line, station or activity
       description: 'Requires permission `production.downtime.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). PENDING NEW DECISION
-        N7-8: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
+        DEC-119: 409 RULE_NOT_APPROVED until the employer decides it.'
       x-aleekhan-permission: production.downtime.record
       x-aleekhan-pending-proposal:
-      - N7-8
+      - DEC-119
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3771,7 +3765,7 @@ paths:
       operationId: resolveProductionDowntime
       summary: End a stop
       description: Requires permission `production.downtime.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.downtime.record
       parameters:
@@ -3827,7 +3821,7 @@ paths:
       operationId: cancelProductionDowntime
       summary: Cancel a wrong record (kept, with reason)
       description: Requires permission `production.downtime.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.downtime.record
       parameters:
@@ -3881,7 +3875,7 @@ paths:
       operationId: listReasonCodes
       summary: List reason codes
       description: Requires permission `production.reason_code.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.reason_code.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3916,7 +3910,7 @@ paths:
       operationId: proposeReasonCode
       summary: Propose a reason code
       description: Requires permission `production.reason_code.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.reason_code.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3966,13 +3960,13 @@ paths:
       operationId: approveReasonCode
       summary: Approve (never the proposer)
       description: 'Requires permission `production.reason_code.approve` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING NEW DECISION N7-8: 409 RULE_NOT_APPROVED until the orchestrator registers
-        and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
+        version (ETag) of the resource. PENDING DECISION DEC-119: 409 RULE_NOT_APPROVED until
+        the employer decides it.'
       x-aleekhan-permission: production.reason_code.approve
       x-aleekhan-mfa-step-up: true
       x-aleekhan-pending-proposal:
-      - N7-8
+      - DEC-119
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4020,7 +4014,7 @@ paths:
       operationId: retireReasonCode
       summary: Retire (old records keep it)
       description: Requires permission `production.reason_code.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.reason_code.manage
       parameters:
@@ -4074,7 +4068,7 @@ paths:
       operationId: listProductionStations
       summary: List stations
       description: Requires permission `production.station.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.station.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4105,7 +4099,7 @@ paths:
       operationId: createProductionStation
       summary: Register a station
       description: Requires permission `production.station.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.station.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4155,7 +4149,7 @@ paths:
       operationId: updateProductionStation
       summary: Change a station
       description: Requires permission `production.station.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.station.manage
       parameters:
@@ -4209,7 +4203,7 @@ paths:
       operationId: listTerminalDevices
       summary: List registered devices
       description: Requires permission `production.terminal_device.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.terminal_device.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4239,7 +4233,7 @@ paths:
       operationId: registerTerminalDevice
       summary: Register a factory device
       description: 'Requires permission `production.terminal_device.manage` (deny by default; no role holds it before the
-        PHASE_07 permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). BLOCKED:
+        PHASE_07 permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). BLOCKED:
         409 RULE_NOT_APPROVED (decision_id DEC-018) until the decision is approved.'
       x-aleekhan-permission: production.terminal_device.manage
       x-aleekhan-mfa-step-up: true
@@ -4293,7 +4287,7 @@ paths:
       operationId: revokeTerminalDevice
       summary: Revoke a device
       description: 'Requires permission `production.terminal_device.manage` (deny by default; no role holds it before the
-        PHASE_07 permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match
+        PHASE_07 permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match
         = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-018) until the decision
         is approved.'
       x-aleekhan-permission: production.terminal_device.manage
@@ -4351,7 +4345,7 @@ paths:
       operationId: syncOfflineEvents
       summary: Send events captured offline; one result per event (WIP-04)
       description: 'Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). Every event must
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Every event must
         belong to the signed-in person. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-018) until the decision is approved.'
       x-aleekhan-permission: production.activity.record
       x-aleekhan-blocked-by:
@@ -4400,7 +4394,7 @@ paths:
       operationId: listOfflineConflicts
       summary: List offline events kept for review
       description: Requires permission `production.offline_conflict.read` (deny by default; no role holds it before the
-        PHASE_07 permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        PHASE_07 permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.offline_conflict.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4444,7 +4438,7 @@ paths:
       operationId: resolveOfflineConflict
       summary: Apply or discard a kept event (never its author)
       description: 'Requires permission `production.offline_conflict.resolve` (deny by default; no role holds it before
-        the PHASE_07 permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match
+        the PHASE_07 permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match
         = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-018) until the decision
         is approved.'
       x-aleekhan-permission: production.offline_conflict.resolve
@@ -4501,11 +4495,11 @@ paths:
       operationId: getPublicLineBoard
       summary: Hall board without personal data (page 48)
       description: 'Requires permission `production.public_board.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). PENDING NEW DECISION
-        N7-10: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
+        DEC-121: 409 RULE_NOT_APPROVED until the employer decides it.'
       x-aleekhan-permission: production.public_board.read
       x-aleekhan-pending-proposal:
-      - N7-10
+      - DEC-121
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -4537,7 +4531,7 @@ paths:
       operationId: listMaintenanceOrders
       summary: List maintenance orders
       description: Requires permission `maintenance.order.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: maintenance.order.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4573,11 +4567,11 @@ paths:
       operationId: openMaintenanceOrder
       summary: Open a repair or planned service
       description: 'Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). PENDING NEW DECISION
-        N7-13: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
+        DEC-124: 409 RULE_NOT_APPROVED until the employer decides it.'
       x-aleekhan-permission: maintenance.order.manage
       x-aleekhan-pending-proposal:
-      - N7-13
+      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4626,7 +4620,7 @@ paths:
       operationId: getMaintenanceOrder
       summary: Get a maintenance order
       description: Requires permission `maintenance.order.read` (deny by default; no role holds it before the PHASE_07 permission
-        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: maintenance.order.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4663,7 +4657,7 @@ paths:
       operationId: addSparePartNeed
       summary: Add a spare part need
       description: Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: maintenance.order.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4715,7 +4709,7 @@ paths:
       operationId: completeMaintenanceOrder
       summary: Complete
       description: Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: maintenance.order.manage
       parameters:
@@ -4771,7 +4765,7 @@ paths:
       operationId: cancelMaintenanceOrder
       summary: Cancel
       description: Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). If-Match = the row
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: maintenance.order.manage
       parameters:
@@ -4825,7 +4819,7 @@ paths:
       operationId: listMeasuringInstruments
       summary: List measuring instruments; filter expired or failed for alerts
       description: Requires permission `maintenance.instrument.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
       x-aleekhan-permission: maintenance.instrument.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4860,11 +4854,11 @@ paths:
       operationId: registerMeasuringInstrument
       summary: Register an instrument
       description: 'Requires permission `maintenance.instrument.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). PENDING NEW DECISION
-        N7-13: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
+        DEC-124: 409 RULE_NOT_APPROVED until the employer decides it.'
       x-aleekhan-permission: maintenance.instrument.manage
       x-aleekhan-pending-proposal:
-      - N7-13
+      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4913,11 +4907,11 @@ paths:
       operationId: recordCalibration
       summary: Record a calibration with its certificate
       description: 'Requires permission `maintenance.instrument.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, N7-1 (a) APPROVED). PENDING NEW DECISION
-        N7-13: 409 RULE_NOT_APPROVED until the orchestrator registers and the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
+        DEC-124: 409 RULE_NOT_APPROVED until the employer decides it.'
       x-aleekhan-permission: maintenance.instrument.manage
       x-aleekhan-pending-proposal:
-      - N7-13
+      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -8414,8 +8408,8 @@ components:
       - NO_APPROVED_STANDARD
       - NOT_DECIDED
       description: 'NO_APPROVED_STANDARD: no PUBLISHED time standard; minutes are null, never 0 and never a draft value
-        (TIME-01). NOT_DECIDED: the credit policy N7-2 is open; earned minutes are null even where a standard is PUBLISHED.
-        The server answers NOT_DECIDED for every earned figure until N7-2 is decided.'
+        (TIME-01). NOT_DECIDED: the credit policy DEC-113 is open; earned minutes are null even where a standard is PUBLISHED.
+        The server answers NOT_DECIDED for every earned figure until DEC-113 is decided.'
     StartOperationRequest:
       type: object
       additionalProperties: false
@@ -8811,7 +8805,7 @@ components:
       type: object
       additionalProperties: false
       description: Production of one serial. Package, BOM and OPC revision are pinned at release and never change (a new
-        package needs a new work order). schedule_version_id null = released without a committed plan (N7-5).
+        package needs a new work order). schedule_version_id null = released without a committed plan (DEC-116).
       required:
       - work_order_id
       - work_order_no
@@ -9036,7 +9030,7 @@ x-aleekhan-conventions:
     prefixes:
     - /production/
     - /maintenance/
-    permission_matrix: APPROVED v7.0 - docs/discovery/PHASE_07_DISCOVERY.md section 9 (N7-1 (a), 2026-12-22); not seeded yet
+    permission_matrix: APPROVED v7.0 - docs/discovery/PHASE_07_DISCOVERY.md section 9 (DEC-112 (a), 2026-12-22); not seeded yet
     side_effect_free_operations: []
     sub_collections:
     - activities
@@ -9070,58 +9064,52 @@ x-aleekhan-conventions:
       - DEC-018
     pending_new_decisions:
       cancelWorkOrder:
-      - N7-12
+      - DEC-123
       requestLineSplit:
-      - N7-3
+      - DEC-114
       approveLineSplit:
-      - N7-3
-      recordScrap:
-      - N7-4
+      - DEC-114
       reverseProductionEntry:
-      - N7-6
-      requestReplacement:
-      - N7-4
-      approveReplacement:
-      - N7-4
+      - DEC-117
       acceptIssuedMaterial:
-      - N7-11
+      - DEC-122
       recordMaterialConsumption:
-      - N7-11
+      - DEC-122
       reviseShiftTarget:
-      - N7-2
+      - DEC-113
       recordShiftPresence:
-      - N7-9
+      - DEC-120
       submitShiftHandover:
-      - N7-7
+      - DEC-118
       acceptShiftHandover:
-      - N7-7
+      - DEC-118
       disputeShiftHandover:
-      - N7-7
+      - DEC-118
       getOperatorPerformance:
-      - N7-2
-      - N7-9
+      - DEC-113
+      - DEC-120
       startProductionDowntime:
-      - N7-8
+      - DEC-119
       approveReasonCode:
-      - N7-8
+      - DEC-119
       getPublicLineBoard:
-      - N7-10
+      - DEC-121
       openMaintenanceOrder:
-      - N7-13
+      - DEC-124
       registerMeasuringInstrument:
-      - N7-13
+      - DEC-124
       recordCalibration:
-      - N7-13
+      - DEC-124
     start_blocker_rule: 'Fixed by the handoff (TC/03, TC/06, TC13), never overridden: TOOL_NOT_READY, BATCH_ON_QUALITY_HOLD,
       LOT_ON_QUALITY_HOLD, QUALITY_HOLD_UNKNOWN (the hold read answers UNKNOWN), MACHINE_DOWN, MATERIAL_NOT_ACCEPTED, PACKAGE_NOT_RELEASED,
       OUTPUT_EXCEEDS_INPUT, WORK_ORDER_ON_HOLD, TRANSFER_NOT_RECEIVED. SKILL_NOT_VALID (expired, revoked or learner) blocks
       too. SKILL_NOT_APPROVED (no record) blocks and PLAN_NOT_COMMITTED
-      only warns: N7-5 (a) APPROVED.'
+      only warns: DEC-116 (a) APPROVED.'
     earned_figures_pending:
       getLineBoard:
-      - N7-2
+      - DEC-113
       getOperatorPerformance:
-      - N7-2
+      - DEC-113
     replacement_rule: allowance(o) = approved(o) + the largest of ceil(allowance(s) x units_per_output(o) / units_per_output(s))
       + approved_withdrawn(o, s) over the operations s that directly follow o; computed backwards from the cumulative
       totals of the batch, also after a merge; approved(o) <= scrap(o) at all times. A scrap entry may be used by several
@@ -9130,10 +9118,13 @@ x-aleekhan-conventions:
       chains with one multiplier and without a quality gate, one join. A unit scrapped on one branch is withdrawn on every
       other branch at the place where it stood (passed_operation_ids; UNIT_POSITION_UNCLEAR when it is needed and missing).
       Any other route shape is refused at releaseWorkOrder (SHARED_UNIT_ROUTE_NOT_SUPPORTED, OPERATION_UNIT_UNCLEAR, OPERATION_ON_BUILT_IN_PART,
-      PART_RATIO_NOT_WHOLE), as is a route with more than one last operation (LAST_OPERATION_UNCLEAR). An operation without
-      a part gets its unit from its place in the route - before any work on parts it prepares a kit, a WAIT keeps the
-      unit of the operation before it, and it counts the finished product only where that exists. Pieces out of one kit
-      are different units. Skipping optional operations is tried at release too; a skip that leaves no countable route
+      PART_RATIO_NOT_WHOLE), as is a route with more than one last operation (LAST_OPERATION_UNCLEAR). What flows into
+      an operation stays in its unit, whatever part it names, so parallel operations after a common operation that made
+      or joined something work on one unit. An operation without a part and before any work on parts is a kit - its
+      pieces are different units when every part of the BOM has an operation of its own. What is not stated counts as
+      one unit, the lower reading, and the release answer warns and names the operations (COUNTED_AS_ONE_UNIT). A kit is
+      taken at its word and always listed for confirmation (OPERATION_WITHOUT_PART). A WAIT
+      keeps the unit of the operation before it. Skipping optional operations is tried at release too; a skip that leaves no countable route
       is refused for the batch.
     closed_order_rule: A CLOSED work order takes no quantity change on its STANDARD batches - output, scrap, rework, submission,
       disposition and its reversal, reversal of an entry, replacement, split, merge, new batch (WORK_ORDER_CLOSED). Only
@@ -9167,7 +9158,7 @@ x-aleekhan-conventions:
       them.
     privacy_rule: Per-person figures are S3, one row per person and operation; the public board has no personal field. No
       salary, price or cost field anywhere.
-    swu_rule: 'No SWU field: scale and credit policy are open (DEC-012 option (b) moved them to PHASE_07; proposal N7-2).'
+    swu_rule: 'No SWU field: scale and credit policy are open (DEC-012 option (b) moved them to PHASE_07; proposal DEC-113).'
     refusal_reasons:
       OUTPUT_EXCEEDS_INPUT: STATE_TRANSITION_NOT_ALLOWED
       BATCH_QTY_EXCEEDS_ORDER: STATE_TRANSITION_NOT_ALLOWED

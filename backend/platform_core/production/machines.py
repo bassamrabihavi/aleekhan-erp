@@ -39,7 +39,7 @@ EDGES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
         "production_work_order": (
             ">DRAFT",
             "DRAFT>RELEASED",
-            "DRAFT>CANCELLED",  # a released order: only after N7-12, not built
+            "DRAFT>CANCELLED",  # a released order: only after DEC-123, not built
             "RELEASED>IN_PROGRESS",
             "RELEASED>COMPLETED",  # the first posting scraps the only units there are
             "RELEASED>ON_HOLD",

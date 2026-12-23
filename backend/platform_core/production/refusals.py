@@ -6,10 +6,8 @@ every reason belongs to exactly one top-level code (golden ``tests/golden/phase0
 The reasons of ``docs/api/planned/phase-07.yaml`` keep their name and code; :data:`ENGINE_ONLY` holds the
 generic ones that the contract does not list (as in earlier phases) and the rule gates.
 
-Rule gates (409 ``RULE_NOT_APPROVED``): the PHASE_07 proposals carry temporary ids (N7-x) until they get DEC
-ids at integration. ``Problem.decision_id`` accepts only ``DEC-###``, so a refusal of an N7 proposal names
-the proposal in ``detail`` and leaves ``decision_id`` empty (:class:`ProposalNotApproved`). ``detail`` texts
-are generic: never a person, a customer, a serial or a number of a source.
+Rule gates (409 ``RULE_NOT_APPROVED``) carry their decision in ``decision_id`` (:data:`GATE_REASON`).
+``detail`` texts are generic: never a person, a customer, a serial or a number of a source.
 """
 
 from __future__ import annotations
@@ -22,7 +20,6 @@ from typing import Final, NoReturn
 from platform_core.engine.errors import (
     AccessDenied,
     AleekhanError,
-    ConflictError,
     ErrorCode,
     FieldError,
     IdempotencyKeyReused,
@@ -123,7 +120,7 @@ class R7(StrEnum):
     UNIT_POSITION_UNCLEAR = "UNIT_POSITION_UNCLEAR"
     # exactly one operation of an alternative group
     ALTERNATIVE_NOT_CHOSEN = "ALTERNATIVE_NOT_CHOSEN"
-    # no committed plan: a warning (N7-5 (a))
+    # no committed plan: a warning (DEC-116 (a))
     PLAN_NOT_COMMITTED = "PLAN_NOT_COMMITTED"
     # DEC-018 option (a): nothing is recorded offline
     OFFLINE_NOT_ALLOWED = "OFFLINE_NOT_ALLOWED"
@@ -141,12 +138,12 @@ class R7(StrEnum):
     # --- access (403 ACCESS_DENIED)
     OFFLINE_ACTOR_MISMATCH = "OFFLINE_ACTOR_MISMATCH"
     # --- rule gates (409 RULE_NOT_APPROVED; one decision per reason)
-    CREDIT_RULE_NOT_APPROVED = "CREDIT_RULE_NOT_APPROVED"  # N7-2 SWU scale and rework / setup credit
-    LINE_SPLIT_RULE_NOT_APPROVED = "LINE_SPLIT_RULE_NOT_APPROVED"  # N7-3 one order on two lines
-    SCRAP_RULE_NOT_APPROVED = "SCRAP_RULE_NOT_APPROVED"  # N7-4 scrap and replacement
-    START_RULE_NOT_APPROVED = "START_RULE_NOT_APPROVED"  # N7-5 not in the policy
-    REVERSAL_RULE_NOT_APPROVED = "REVERSAL_RULE_NOT_APPROVED"  # N7-6 undo
-    CANCEL_RULE_NOT_APPROVED = "CANCEL_RULE_NOT_APPROVED"  # N7-12 cancelling a released order
+    CREDIT_RULE_NOT_APPROVED = "CREDIT_RULE_NOT_APPROVED"  # DEC-113 SWU scale and rework / setup credit
+    LINE_SPLIT_RULE_NOT_APPROVED = "LINE_SPLIT_RULE_NOT_APPROVED"  # DEC-114 one order on two lines
+    SCRAP_RULE_NOT_APPROVED = "SCRAP_RULE_NOT_APPROVED"  # DEC-115 scrap and replacement
+    START_RULE_NOT_APPROVED = "START_RULE_NOT_APPROVED"  # DEC-116 not in the policy
+    REVERSAL_RULE_NOT_APPROVED = "REVERSAL_RULE_NOT_APPROVED"  # DEC-117 undo
+    CANCEL_RULE_NOT_APPROVED = "CANCEL_RULE_NOT_APPROVED"  # DEC-123 cancelling a released order
     OFFLINE_RULE_NOT_APPROVED = "OFFLINE_RULE_NOT_APPROVED"  # DEC-018 offline work
     # --- idempotency (422 IDEMPOTENCY_KEY_REUSED)
     IDEMPOTENCY_PAYLOAD_MISMATCH = "IDEMPOTENCY_PAYLOAD_MISMATCH"
@@ -154,12 +151,12 @@ class R7(StrEnum):
 
 GATE_REASON: Final[Mapping[str, R7]] = MappingProxyType(
     {
-        "N7-2": R7.CREDIT_RULE_NOT_APPROVED,
-        "N7-3": R7.LINE_SPLIT_RULE_NOT_APPROVED,
-        "N7-4": R7.SCRAP_RULE_NOT_APPROVED,
-        "N7-5": R7.START_RULE_NOT_APPROVED,
-        "N7-6": R7.REVERSAL_RULE_NOT_APPROVED,
-        "N7-12": R7.CANCEL_RULE_NOT_APPROVED,
+        "DEC-113": R7.CREDIT_RULE_NOT_APPROVED,
+        "DEC-114": R7.LINE_SPLIT_RULE_NOT_APPROVED,
+        "DEC-115": R7.SCRAP_RULE_NOT_APPROVED,
+        "DEC-116": R7.START_RULE_NOT_APPROVED,
+        "DEC-117": R7.REVERSAL_RULE_NOT_APPROVED,
+        "DEC-123": R7.CANCEL_RULE_NOT_APPROVED,
         "DEC-018": R7.OFFLINE_RULE_NOT_APPROVED,
     }
 )
@@ -194,12 +191,6 @@ ENGINE_ONLY: Final = frozenset(
 )
 
 
-class ProposalNotApproved(ConflictError):
-    """RULE_NOT_APPROVED of a proposal that has no DEC id yet (N7-x)."""
-
-    code = ErrorCode.RULE_NOT_APPROVED
-
-
 def error(
     reason: R7, *, field: str = "", detail: str = "", extra: tuple[FieldError, ...] = ()
 ) -> AleekhanError:
@@ -216,8 +207,6 @@ def error(
     if code == ErrorCode.IDEMPOTENCY_KEY_REUSED:
         return IdempotencyKeyReused(detail, errors=errors)
     decision = REASON_DECISION[reason]
-    if not decision.startswith("DEC-"):
-        return ProposalNotApproved(detail or f"waits for proposal {decision}", errors=errors)
     exc = RuleNotApproved(decision, detail)
     exc.errors = errors
     return exc

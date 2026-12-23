@@ -117,6 +117,6 @@ def check_line(
     ``lines_in_use`` = lines of the same operation in the other live STANDARD batches of the order."""
     if set(lines_in_use) <= {line}:
         return
-    policy.require("N7-3")
+    policy.require("DEC-114")
     if not split_approved:
         refuse(R7.PARALLEL_LINE_NEEDS_SPLIT_APPROVAL, field="line_id")

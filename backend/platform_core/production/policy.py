@@ -1,9 +1,16 @@
 """Open PHASE_07 decisions as an explicit input. The engine never assumes an option: a rule that needs a
 decision asks :meth:`Policy.require`, and an item without an option is refused (409 ``RULE_NOT_APPROVED``).
 
-:data:`APPROVED` holds what the employer decided (``control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md``).
-:data:`RECOMMENDED` adds the options that ``PHASE_07_DECISION_INPUTS.md`` only *recommends*. That is **not**
-an approval: it exists for tests and simulations. N7-1 (permissions, APPROVED (a)) is no input of the engine.
+Decision ids: DEC-112 to DEC-124 are the PHASE_07 proposals N7-1 to N7-13
+(``control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md``). DEC-112 (permissions, APPROVED (a)) is no input of
+the engine.
+
+* :data:`APPROVED`: decided by the employer.
+* :data:`IN_FORCE`: with DEC-115 (a), PROVISIONAL since 2026-12-23 00:33 UTC (DEC-068: no answer in 2 hours).
+  A later answer of the employer replaces it.
+* :data:`RECOMMENDED`: with the options that are only *recommended*. **Not** an approval; for tests and
+  simulations.
+
 The services of 07.3 part B build the policy from the approved-rule registry.
 """
 
@@ -19,10 +26,10 @@ from .refusals import GATE_REASON, refuse
 # options with an implementation; every other option is refused like an open decision
 IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
     {
-        "N7-3": frozenset({"a"}),  # approved line split, given to the engine as a flag
-        "N7-4": frozenset({"a"}),  # scrap with replacement only after approval by another person
-        "N7-5": frozenset({"a"}),  # APPROVED (a), 2026-12-22: no skill record stops, no committed plan warns
-        "N7-6": frozenset({"a"}),  # undo; who and until when is checked by the service
+        "DEC-114": frozenset({"a"}),  # approved line split, given to the engine as a flag
+        "DEC-115": frozenset({"a"}),  # scrap with replacement only after approval by another person
+        "DEC-116": frozenset({"a"}),  # no skill record stops the start, no committed plan warns
+        "DEC-117": frozenset({"a"}),  # undo; who and until when is checked by the service
         "DEC-018": frozenset({"a", "b"}),  # (a) nothing offline, (b) limited offline work
     }
 )
@@ -41,7 +48,8 @@ class Policy:
 
 
 NOTHING_DECIDED: Final = Policy()
-APPROVED: Final = Policy(MappingProxyType({"N7-5": "a"}))  # by the employer, 2026-12-22
+APPROVED: Final = Policy(MappingProxyType({"DEC-116": "a"}))  # by the employer, 2026-12-22
+IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options, "DEC-115": "a"}))  # DEC-115 PROVISIONAL
 RECOMMENDED: Final = Policy(
-    MappingProxyType({**APPROVED.options, "N7-3": "a", "N7-4": "a", "N7-6": "a", "DEC-018": "b"})
-)  # all but N7-5 recommended, NOT approved
+    MappingProxyType({**IN_FORCE.options, "DEC-114": "a", "DEC-117": "a", "DEC-018": "b"})
+)  # DEC-114, DEC-117 and DEC-018 recommended only, NOT approved

@@ -501,8 +501,8 @@ class OrderBook:
         faulty, at most what the order plans. A unit that went through rework never counts, although its first
         arrival in GOOD may come after the rework: 8 good at once and 2 after rework are 8. Units moved by
         split or merge, sent back, or made again beyond the plan add nothing. When in doubt it is lower, never
-        higher. This careful reading is part of N7-2 (OPEN): the decision may add the reworked units once. A
-        quantity only; there is no credit figure here."""
+        higher. This careful reading is part of DEC-113 (OPEN): the decision may add the reworked units
+        once. A quantity only; there is no credit figure here."""
         total = planned = 0
         for b in self.batches:
             if b.kind == BatchKind.STANDARD and op in b.route.m:
@@ -626,7 +626,7 @@ class OrderBook:
         """Units spoiled at ``op``; ``from_good``: counted as good before, not yet used by the next step."""
 
         def act() -> int:
-            self.policy.require("N7-4")
+            self.policy.require("DEC-115")
             b = self._live(batch)
             self._station(b, op)
             where = self._where(b, op, pieces(qty), passed)
@@ -688,7 +688,7 @@ class OrderBook:
             if back + lost == 0:
                 refuse(R7.REQUIRED, field="returned_qty")
             if lost:
-                self.policy.require("N7-4")
+                self.policy.require("DEC-115")
                 where = self._where(b, rw.op, lost, passed)
                 self._post(
                     b, rw.op, Kind.REWORK_SCRAP, lost, _B.REWORK, _B.SCRAP, rework=rework, withdrawn=where
@@ -831,11 +831,11 @@ class OrderBook:
         return sum(n for q in self.replacements if q.live for e, n in q.takes if e == entry)
 
     def reverse_entry(self, entry: int, *, key: Hashable) -> int:
-        """``reverseProductionEntry`` (discovery 7.3.2). Who may do it and until when is N7-6 and is checked
-        by the service."""
+        """``reverseProductionEntry`` (discovery 7.3.2). Who may do it and until when is DEC-117 and is
+        checked by the service."""
 
         def act() -> int:
-            self.policy.require("N7-6")
+            self.policy.require("DEC-117")
             if isinstance(entry, bool) or not 0 <= entry < len(self.entries):
                 refuse(R7.INVALID, field="ledger_entry_id")
             e = self.entries[entry]
@@ -874,7 +874,7 @@ class OrderBook:
         replaced in the batch that took its units over."""
 
         def act() -> int:
-            self.policy.require("N7-4")
+            self.policy.require("DEC-115")
             n = pieces(qty)
             ids = sorted(set(scrap_entries))
             if not ids or ids[0] < 0 or ids[-1] >= len(self.entries):
@@ -925,7 +925,7 @@ class OrderBook:
         return self.replacements[replacement]
 
     def decide_replacement(self, replacement: int, approve: bool, *, decided_by: Hashable) -> None:
-        self.policy.require("N7-4")
+        self.policy.require("DEC-115")
         q = self._request(replacement)
         b = self._live(self.current(q.batch).id)
         if q.state != RequestState.REQUESTED:
@@ -971,7 +971,7 @@ class OrderBook:
             if b.kind == BatchKind.RETURNED_GOODS or b.facts is None:
                 refuse(R7.RETURN_BATCH_NOT_ALLOWED)
             if to_other_line:
-                self.policy.require("N7-3")
+                self.policy.require("DEC-114")
                 if not line_split_approved:
                     refuse(R7.PARALLEL_LINE_NEEDS_SPLIT_APPROVAL)
             if n >= b.planned:
