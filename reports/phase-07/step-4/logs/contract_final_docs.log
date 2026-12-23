@@ -1,0 +1,6 @@
+$ pytest -q test_api_contract_planned_phase07.py test_phase07_engine_pure.py test_engine_rules_state.py -m "not django_db" (final documents)
+........................................................................ [ 38%]
+........................................................................ [ 77%]
+...........................................                              [100%]
+187 passed in 7.13s
+exit 0

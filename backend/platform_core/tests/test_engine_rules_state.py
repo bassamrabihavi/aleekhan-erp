@@ -27,14 +27,18 @@ PROVISIONAL_DEC068 = {"DEC-015"}
 # decisions APPROVED by the employer (DECISION_LOG.csv) whose implementation is in the reviewed commit
 APPROVED_BY_EMPLOYER = {
     "DEC-095": "c",  # 06.4: card 2026-12-22 13:33 UTC
-    **dict.fromkeys(("DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117"), "a"),  # 07.3: N7-2 to N7-6
+    **dict.fromkeys(
+        (f"DEC-{n}" for n in (113, 114, 115, 116, 117, 119)), "a"
+    ),  # 07.3 / 07.4: N7-2 to N7-6, N7-8
+    "DEC-120": "c",  # 07.4: N7-9
 }
 
 
 def test_no_business_rule_approved_in_phase_00() -> None:
     """PHASE_00 Gate: code/die/stock and every other business rule stay locked; 06.4 opens only the
     PROVISIONAL (DEC-068 default) DEC-015, labelled as such (not APPROVED), and DEC-095 approved by the
-    employer (option (c)), labelled APPROVED; 07.3 adds DEC-113 to DEC-117."""
+    employer (option (c)), labelled APPROVED; 07.3 adds DEC-113 to DEC-117, 07.4 DEC-119
+    and DEC-120."""
     assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | set(APPROVED_BY_EMPLOYER)
     for decision in PROVISIONAL_DEC068:
         assert rules.APPROVED_RULE_DECISIONS[decision].startswith("PROVISIONAL (DEC-068 default)"), decision

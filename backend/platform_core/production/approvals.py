@@ -41,6 +41,7 @@ from .p7common import (
     record7,
     uuid7,
     uuids7,
+    yes_no,
 )
 from .refusals import R7, refuse
 from .store import Info, Store
@@ -171,6 +172,7 @@ def decide_line_split(
     request_id: uuid.UUID | None = None,
 ) -> LineSplitRequest:
     row, why = _find_split(caller, SPLIT_DECIDE, line_split_request_id), reason7(reason)
+    yes_no(approve, field="approve")
 
     def may() -> None:
         authorize(caller, SPLIT_DECIDE, order_scope(row.work_order_id))
@@ -179,7 +181,7 @@ def decide_line_split(
         policy_in_force().require("DEC-114")
         row.refresh_from_db()
         check_version(row, expected_version)
-        new = "APPROVED" if approve is True else "REJECTED"
+        new = "APPROVED" if approve else "REJECTED"
         edge7("production_line_split_request", row.status, new)
         not_same(caller, row.requested_by_id, R7.APPROVER_IS_REQUESTER)
         if WorkOrder.objects.get(pk=row.work_order_id).status == "CLOSED":
@@ -192,7 +194,7 @@ def decide_line_split(
             updated_by_id=caller.user_id,
             updated_at=Now(),
         )
-        _split_event(uow, row, "approve" if approve is True else "reject", "decided", "REQUESTED", why)
+        _split_event(uow, row, "approve" if approve else "reject", "decided", "REQUESTED", why)
     return row
 
 

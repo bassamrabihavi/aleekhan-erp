@@ -1,0 +1,14 @@
+# ruff check . && ruff format --check .
+# merge of 4407f21 into 6190f9e, uncommitted, 2026-12-23T21:16:47Z
+E501 Line too long (113 > 110)
+ --> backend/platform_core/api/urls.py:8:111
+  |
+6 | PHASE_06 / 06.4: ``api/phase06/urls.py`` (warehouse, Rahkaran snapshot import, reconciliation, QA holds,
+7 | GAP). WORK-AHEAD, phases not started: PHASE_07 / 07.4 ``api/phase07/urls.py`` (production) and PHASE_08 / 08.4
+8 | ``api/phase08/urls.py`` (quality); their contracts are still the planned files ``docs/api/planned/phase-07.yaml``
+  |                                                                                                               ^^^
+9 | and ``phase-08.yaml``."""
+  |
+
+Found 1 error.
+# exit 1

@@ -10,6 +10,7 @@ Source: `backend/platform_core/production/models.py` and the four migrations. Sp
 |---|---|---|
 | `0700_phase07_schema` | 43 tables, CHECK, UNIQUE, indexes | drops the tables |
 | `0701_phase07_db_guards` | trigger functions `phase07_*`, triggers, composite foreign keys, conventional names | drops them; names go back |
+| `0701` and the serial guard of 0020 | `identity_serial_guard` keeps every rule and gets one more step: ALLOCATED → IN_PRODUCTION, only when an activity exists on a batch of the serial | the exact text of 0020 comes back |
 | `0702_phase07_rollback_guard` | seeds nothing | **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 43 tables has a row |
 | `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 35 of them granted, eleven roles to 7.0 | removes them; roles back to their version |
 
@@ -120,7 +121,9 @@ Errors: SQLSTATE 23514 for a broken rule, 23001 for a change of history. Text: `
 | receipts and settled units not above the finished and released ones; sent-back units (INV-16, 17) | `production_fg_receipt_*`, `..._work_batch_sent_back`, `..._returned` |
 | settled units: a reversed receipt of the source batch, not above it, its release in force and not received again | `..._work_batch_source_receipt`, `..._work_batch_settled_*` |
 | scrap on a branch names the place on the others | `..._ledger_withdrawn` |
-| one handover per line and shift; decided by the supervisor of the next shift of the line; same person only with the marker | `uq_..._shift_handover_one`, `..._shift_handover_receiver`, `..._shift_handover_same_person` |
+| a shift is opened on its own calendar day (Asia/Tehran), once per line, day and shift; a WITHDRAWN one does not count (partial unique) | `ck_..._shift_instance_today`, `uq_production_shift_instance` |
+| a shift is withdrawn on its day, by who opened it, while no target, presence or handover hangs on it and no handover of the line was decided since (REV-1001) | `phase07_shift_withdraw_guard` |
+| one handover per line and shift; decided by the supervisor of the first shift opened on the line for a **later day**, never on the day of the shift itself; same person only with the marker | `uq_..._shift_handover_one`, `..._shift_handover_receiver`, `..._shift_handover_same_person` |
 | pins, lifecycles (`machines.EDGES`), closed and cancelled orders | `*_frozen`, `*_lifecycle`, `*_order_open` |
 
 **Separate pairs** (`production_work_order_separate_pair`): "from these two operations on, the two sides never work on the same physical
@@ -166,12 +169,14 @@ rights, line scope and separation of duties beyond the CHECKs "not the same pers
 
 | Table | Columns | Who may read (07.4) |
 |---|---|---|
-| `production_activity_participant` | `member_id`, `from_at`, `to_at` | operator his own, supervisor his own line, production manager: the holders of `production.activity.read`, who are also those of `production.performance.read`. Nobody else, no totals per person |
-| `production_shift_presence` | `member_id`, `present` | the same people; no operation before DEC-120 |
+| `production_activity_participant` | `member_id`, `from_at`, `to_at` | operator his own, supervisor his own line, production manager: the holders of `production.activity.read`; in the figures of `production.performance.read` also management. Nobody else, no totals per person |
+| `production_shift_presence` | `member_id`, `present` | supervisor his own line, production manager (`production.shift.manage`): the answer of `recordShiftPresence`. The event names nobody, the audit names the people and never the answer |
 
-These are the raw data behind `production.performance.read` (S3, not granted while DEC-120 is open). 07.4 must treat both tables as
-S3 at field level, although `production.activity.read` itself carries no mark. DEC-120 settles the figures per person and the retention;
-its answer may narrow this table. **The read-only database role sees both tables**: it is for technical staff, not for reports about people.
+These are the raw data behind `production.performance.read` (S3; DEC-120 (c) APPROVED, 2026-12-23: the person, the supervisor of the line,
+the production manager and management; no ranking, no export, no link to pay). `production.activity.read` carries no mark, so the people
+of an activity are shown only to the holder of the line and to the person himself. **How long both tables are kept is not
+decided**; nothing is deleted, and the append-only audit therefore holds no presence. **The read-only database role sees both
+tables**: it is for technical staff, not for reports about people.
 
 ## 8. Part B (needs accepted PHASE_06)
 

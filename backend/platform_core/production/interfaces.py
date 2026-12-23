@@ -4,8 +4,11 @@ PHASE_08 (Quality) and PHASE_09 (finished goods) call these inside their **own**
 lock their release or stock rows: the lock order is work order, its batches, QC release, stock balance. A call
 outside a transaction is a defect of the caller. If that transaction fails, the booking goes with it.
 
-Who may give a disposition or book a receipt is a right of the calling phase and is checked there. Here the
-caller must see the batch (``production.batch.read``): out of scope or unknown is "not found".
+Who may give a disposition or book a receipt is a right of the calling phase, with its own record scope and
+checks. So that a caller that forgets them fails closed (REV-1005), every write here needs both: the caller
+sees the batch (``production.batch.read``; out of scope or unknown is "not found") and holds the right that
+the connected phase names in its port (403). Nobody decides units that he submitted himself
+(``DECIDER_IS_SUBMITTER``).
 
 Dispositions, their reversals, receipts and theirs are idempotent for ever on their own id, whatever the key;
 returned goods on the key (``opening_key``), because one source may need several calls.
@@ -14,12 +17,12 @@ returned goods on the key (``opening_key``), because one source may need several
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, NoReturn
 
 from django.db import connection
-from django.db.models import Sum
+from django.db.models import QuerySet, Sum
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.errors import EngineContractError, NotFound
@@ -36,9 +39,10 @@ from .models import (
     ReworkOrder,
     WorkBatch,
 )
-from .p7common import authorize, batch_scope, once, reason7, record7, text7, uuid7
+from .p7common import authorize, batch_scope, has_action, once, reason7, record7, text7, uuid7
 from .refusals import R7, refuse
 from .store import Info, Store
+from .transfers import keeps_handed
 
 READ = "production.batch.read"
 
@@ -91,6 +95,21 @@ def _batch(caller: Caller, work_batch_id: Any, *, field: str = "work_batch_id") 
     return row
 
 
+def _may(caller: Caller, batch: WorkBatch, right: str) -> Callable[[], None]:
+    """``right`` of the deciding phase; its record scope is checked there."""
+
+    def check() -> None:
+        has_action(caller, right)
+        authorize(caller, READ, batch_scope(batch.pk))
+
+    return check
+
+
+def _not_the_submitter(caller: Caller, submissions: QuerySet[QcSubmission]) -> None:
+    if submissions.filter(transaction__recorded_by_id=caller.user_id).exists():
+        refuse(R7.DECIDER_IS_SUBMITTER, detail="who submitted the units does not decide them")
+
+
 def _unknown(caller: Caller) -> NoReturn:
     authorize(caller, READ)
     raise NotFound()
@@ -139,6 +158,8 @@ def apply_quality_disposition(
 ) -> DispositionResult:
     """Quality decided units of a submission: released, rework, scrap or hold, each from undecided or held."""
     _inside()
+    right = ports.quality_rights().decide
+    has_action(caller, right)
     decision, wanted = uuid7(disposition_id, field="disposition_id"), _lines(lines)
     sub = QcSubmission.objects.filter(pk=uuid7(qc_submission_id, field="qc_submission_id")).first()
     if sub is None:
@@ -158,6 +179,7 @@ def apply_quality_disposition(
         return _disposition_result(decision)
 
     def act(uow: UnitOfWork, posting: ProductionPosting) -> DispositionResult:
+        _not_the_submitter(caller, QcSubmission.objects.filter(pk=sub.pk))
         s = store[0]
         s.book.apply_disposition(s.submissions.index(sub.pk), decision, wanted)
         s.save(posting)
@@ -190,7 +212,7 @@ def apply_quality_disposition(
             "disposition_id": str(decision),
             "lines": [[x.outcome, x.source, x.qty, x.defect_code] for x in wanted],
         },
-        may=lambda: authorize(caller, READ, batch_scope(batch.pk)),
+        may=_may(caller, batch, right),
         known=known,
         act=act,
         again=lambda posting: _disposition_result(decision),
@@ -221,6 +243,8 @@ def reverse_quality_disposition(
 ) -> DispositionReversalResult:
     """Quality takes a whole disposition back; every unit goes back to where it came from."""
     _inside()
+    right = ports.quality_rights().reverse
+    has_action(caller, right)
     decision, reversal = (
         uuid7(disposition_id, field="disposition_id"),
         uuid7(reversal_id, field="reversal_id"),
@@ -242,8 +266,11 @@ def reverse_quality_disposition(
         return result(decision, reversal, batch.pk, row.transaction_id)
 
     def act(uow: UnitOfWork, posting: ProductionPosting) -> DispositionReversalResult:
+        _not_the_submitter(caller, QcSubmission.objects.filter(pk=line.qc_submission_id))
         s = Store(batch.work_order_id)
-        s.book.reverse_disposition(decision, reversal, why)
+        i, o = s.place(line.qc_submission.batch_operation_id)
+        with keeps_handed(s, i, o):
+            s.book.reverse_disposition(decision, reversal, why)
         s.save(posting)
         of = QcDispositionEntry.objects.select_related("ledger_entry").get(ledger_entry_id=first)
         reversed_event(uow, posting, of.ledger_entry.transaction_id, batch.pk, why)
@@ -255,7 +282,7 @@ def reverse_quality_disposition(
         order_id=batch.work_order_id,
         key=idempotency_key,
         content={"disposition_id": str(decision), "reversal_id": str(reversal), "reason": why},
-        may=lambda: authorize(caller, READ, batch_scope(batch.pk)),
+        may=_may(caller, batch, right),
         known=known,
         act=act,
         again=lambda posting: result(decision, reversal, batch.pk, posting.pk),
@@ -295,6 +322,8 @@ def apply_fg_receipt(
 ) -> ReceiptResult:
     """Finished goods received units of a release. The disposition behind the release is read from Quality."""
     _inside()
+    right = ports.receipt_rights().receive
+    has_action(caller, right)
     receipt = uuid7(receipt_id, field="receipt_id")
     submission = uuid7(qc_submission_id, field="qc_submission_id")
     release = uuid7(qc_release_id, field="qc_release_id")
@@ -341,7 +370,7 @@ def apply_fg_receipt(
             "qc_release_id": str(release),
             "qty": qty,
         },
-        may=lambda: authorize(caller, READ, batch_scope(batch.pk)),
+        may=_may(caller, batch, right),
         known=known,
         act=act,
         again=lambda posting: _receipt_result(FgReceiptMirror.objects.get(transaction=posting)),
@@ -360,6 +389,8 @@ def reverse_fg_receipt(
 ) -> ReceiptResult:
     """A receipt is taken back whole. The transaction in the answer is that of the reversal."""
     _inside()
+    right = ports.receipt_rights().reverse
+    has_action(caller, right)
     receipt, reversal = uuid7(receipt_id, field="receipt_id"), uuid7(reversal_id, field="reversal_id")
     why = reason7(reason)
     row = FgReceiptMirror.objects.filter(receipt_id=receipt).first()
@@ -393,7 +424,7 @@ def reverse_fg_receipt(
         order_id=batch.work_order_id,
         key=idempotency_key,
         content={"receipt_id": str(receipt), "reversal_id": str(reversal), "reason": why},
-        may=lambda: authorize(caller, READ, batch_scope(batch.pk)),
+        may=_may(caller, batch, right),
         known=known,
         act=act,
         again=lambda posting: result(posting.pk),
@@ -434,6 +465,8 @@ def open_returned_goods_rework(
     ``scrap_confirmed``: SCRAP cannot be taken back by any command, so the caller states that the person
     was asked; without it the call is refused (``SCRAP_NOT_CONFIRMED``)."""
     _inside()
+    right = ports.quality_rights().decide
+    has_action(caller, right)
     if source_kind not in SourceKind.__members__ or source_kind == SourceKind.ORDER:
         refuse(R7.INVALID, field="source_kind")
     if outcome not in (Outcome.REWORK, Outcome.SCRAP):
@@ -458,6 +491,7 @@ def open_returned_goods_rework(
                 refuse(R7.INVALID, field="source_id", detail="no such customer return of this serial")
             if case.returned_qty != returned_qty:
                 refuse(R7.RETURN_EXCEEDS_RETURNED_QTY, field="returned_qty")
+        _not_the_submitter(caller, QcSubmission.objects.filter(work_batch=batch))
         s = Store(batch.work_order_id)
         s.book.open_returned_goods(
             kind,
@@ -503,7 +537,7 @@ def open_returned_goods_rework(
             "qty": qty,
             "source_receipt_id": None if receipt is None else str(receipt),
         },
-        may=lambda: authorize(caller, READ, batch_scope(batch.pk)),
+        may=_may(caller, batch, right),
         act=act,
         again=result,
         request_id=request_id,

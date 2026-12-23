@@ -1,0 +1,8 @@
+$ pytest -q test_phase02_migration_0029.py
+.                                                                        [100%]
+============================= slowest 3 durations ==============================
+216.89s call     platform_core/tests/test_phase02_migration_0029.py::test_0029_reverse_and_forward_with_open_requests
+1.59s setup    platform_core/tests/test_phase02_migration_0029.py::test_0029_reverse_and_forward_with_open_requests
+0.45s teardown platform_core/tests/test_phase02_migration_0029.py::test_0029_reverse_and_forward_with_open_requests
+1 passed in 219.11s (0:03:39)
+exit 0

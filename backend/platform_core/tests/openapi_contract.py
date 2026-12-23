@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import functools
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -18,10 +19,6 @@ from openapi_schema_validator import OAS31Validator, oas31_format_checker
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENAPI_PATH = REPO_ROOT / "docs" / "api" / "openapi-draft.yaml"
-# WORK-AHEAD (08.4): operations routed before their phase starts are described in a file of their own;
-# only its path items with this marker count as a second source (the file is merged when the phase starts).
-WORK_AHEAD_PATH = REPO_ROOT / "docs" / "api" / "planned" / "phase-08.yaml"
-WORK_AHEAD_VALUE = "implemented-work-ahead"
 BASE_PATH = "/api/v1"
 HTTP_METHODS = ("get", "put", "post", "patch", "delete", "head", "options")
 # Statuses any endpoint may produce via the framework (unknown method, payload, rate limit, crash).
@@ -35,20 +32,58 @@ def spec() -> dict[str, Any]:
     return doc
 
 
+@dataclass(frozen=True)
+class WorkAhead:
+    """A phase that is served before it starts: its contract is still a planned file of its own. Only path
+    items with ``marker: value`` are routed, all others are planned. ``prefixes``: what it may serve."""
+
+    file: str
+    marker: str
+    value: str
+    prefixes: tuple[str, ...]
+
+
+# The file of a phase is merged into ``openapi-draft.yaml`` when the phase starts; its line here goes then.
+WORK_AHEAD: dict[str, WorkAhead] = {
+    "07": WorkAhead(
+        "phase-07.yaml", "x-aleekhan-served", "work-ahead", ("/production/", "/maintenance/")
+    ),  # 07.4
+    "08": WorkAhead("phase-08.yaml", "x-aleekhan-status", "implemented-work-ahead", ("/quality/",)),  # 08.4
+}
+
+
 @functools.cache
-def work_ahead_spec() -> dict[str, Any]:
-    with WORK_AHEAD_PATH.open(encoding="utf-8") as fh:
+def ahead_spec(phase: str) -> dict[str, Any]:
+    path = REPO_ROOT / "docs" / "api" / "planned" / WORK_AHEAD[phase].file
+    with path.open(encoding="utf-8") as fh:
         doc: dict[str, Any] = yaml.load(fh, Loader=yaml.CSafeLoader)
     return doc
 
 
-def work_ahead_paths() -> set[str]:
-    """Routed paths that are not in ``openapi-draft.yaml`` yet."""
-    return {p for p, item in work_ahead_spec()["paths"].items() if item[PLANNED_MARKER] == WORK_AHEAD_VALUE}
+def spec07() -> dict[str, Any]:
+    return ahead_spec("07")
+
+
+def spec08() -> dict[str, Any]:
+    return ahead_spec("08")
+
+
+@functools.cache
+def work_ahead_paths(phase: str | None = None) -> frozenset[str]:
+    """Routed paths that are not in ``openapi-draft.yaml`` yet: of one phase, or of all."""
+    if phase is None:
+        return frozenset().union(*(work_ahead_paths(p) for p in WORK_AHEAD))
+    way = WORK_AHEAD[phase]
+    return frozenset(p for p, item in ahead_spec(phase)["paths"].items() if item.get(way.marker) == way.value)
 
 
 def _document_of(path: str) -> dict[str, Any]:
-    return work_ahead_spec() if path not in spec()["paths"] and path in work_ahead_paths() else spec()
+    """The contract that describes ``path``: the shared one, or the file of the phase that serves it ahead."""
+    if path not in spec()["paths"]:
+        for phase in WORK_AHEAD:
+            if path in work_ahead_paths(phase):
+                return ahead_spec(phase)
+    return spec()
 
 
 def _resolve(node: dict[str, Any], doc: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -64,9 +99,8 @@ def _resolve(node: dict[str, Any], doc: dict[str, Any] | None = None) -> dict[st
 
 def validator(schema: dict[str, Any], doc: dict[str, Any] | None = None) -> OAS31Validator:
     # format checking on (uuid, date-time, uri): a malformed X-Request-ID or timestamp fails the contract
-    return OAS31Validator(
-        {**schema, "components": (doc or spec())["components"]}, format_checker=oas31_format_checker
-    )
+    components = (doc or spec())["components"]
+    return OAS31Validator({**schema, "components": components}, format_checker=oas31_format_checker)
 
 
 # 0.5.0-draft (01.1): path items marked ``x-aleekhan-status: planned`` are contract drafts for a later step
@@ -105,14 +139,15 @@ def operation(path: str, method: str) -> dict[str, Any]:
     return op
 
 
-def validate_response(path: str, method: str, response: Any) -> None:
-    """``response`` is a Django test-client response for ``BASE_PATH + path``."""
-    op = operation(path, method)
-    doc = _document_of(path)
+def validate_response(path: str, method: str, response: Any, doc: dict[str, Any] | None = None) -> None:
+    """``response`` is a Django test-client response for ``BASE_PATH + path``; ``doc``: this contract and no
+    other, otherwise the one that describes the path."""
+    doc = doc or _document_of(path)
+    op = doc["paths"][path][method.lower()]
     status = str(response.status_code)
     if response.status_code == 204:  # 01.4: no content (logout, password change)
         assert status in op["responses"], f"{method} {path}: undeclared 204"
-        assert "content" not in _resolve(op["responses"][status])
+        assert "content" not in _resolve(op["responses"][status], doc)
         assert not response.content
         validator({"type": "string", "format": "uuid"}).validate(response.get("X-Request-ID"))
         return
@@ -128,7 +163,7 @@ def validate_response(path: str, method: str, response: Any) -> None:
     if declared is None:
         assert response.status_code in GENERIC_PROBLEM_STATUSES, f"{method} {path}: undeclared {status}"
         assert content_type == "application/problem+json", content_type
-        validator({"$ref": "#/components/schemas/Problem"}).validate(body)
+        validator({"$ref": "#/components/schemas/Problem"}, doc).validate(body)
         return
     declared = _resolve(declared, doc)
     content = declared.get("content", {})
@@ -143,9 +178,9 @@ def validate_response(path: str, method: str, response: Any) -> None:
         schema = dict(_resolve(header, doc)["schema"])
         if schema.get("type") == "integer":
             assert value.isdigit(), (name, value)
-            validator(schema).validate(int(value))
+            validator(schema, doc).validate(int(value))
         else:
-            validator(schema).validate(value)
+            validator(schema, doc).validate(value)
     if content_type == "application/problem+json":
         assert body is not None
         assert body["request_id"] == response["X-Request-ID"] or response.get("Idempotent-Replayed")

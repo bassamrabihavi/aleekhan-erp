@@ -14,8 +14,10 @@ from django.db import transaction
 
 from platform_core.authz.policy import Caller
 from platform_core.devtools import phase07_factories as f7
-from platform_core.devtools.engine_fixtures import with_role
+from platform_core.devtools.engine_fixtures import caller as as_caller
+from platform_core.devtools.engine_fixtures import give_role, with_role
 from platform_core.engine.errors import AccessDenied, AleekhanError, EngineContractError, NotFound
+from platform_core.identity.models import User
 from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.production import interfaces as api
 from platform_core.production import models as m
@@ -184,6 +186,53 @@ def test_a_disposition_is_idempotent_for_ever_on_its_id(case: Case) -> None:
     assert counts() == before
 
 
+def test_the_right_of_the_deciding_phase_is_needed_too(case: Case) -> None:
+    """REV-1005: who only sees the batch decides, receives and reverses nothing."""
+    rel = case.release(2)
+    got = case.receive(rel, 1)
+    d = case.doubles.releases[rel].disposition_id
+    calls: list[tuple[Callable[[Caller], Any], Caller]] = [
+        (lambda c: case.decide(released(1), caller=c), case.qa),
+        (lambda c: case.undo(d, caller=c), case.qa),
+        (lambda c: case.back("STORE_BLOCKED", "REWORK", 1, 1, caller=c), case.qa),
+        (lambda c: case.receive(rel, 1, caller=c), case.wh),
+        (lambda c: case.unreceive(got.receipt_id, caller=c), case.wh),
+    ]
+    readers = [with_role(r)[1] for r in ("management_viewer", "planning_officer", "production_manager")]
+    readers += [supervisor(case.f.line), case.qa, case.wh]
+    before = counts()
+    for call, holder in calls:
+        for reader in readers:
+            if reader is not holder:
+                with pytest.raises(AccessDenied):
+                    call(reader)
+    with ports.connected(ports.Ports()):  # nothing names the right: nothing is written
+        for call, holder in calls:
+            with refuses(R7.INTERFACE_NOT_CONNECTED):
+                call(holder)
+    assert counts() == before
+
+
+def test_nobody_decides_the_units_he_submitted(case: Case) -> None:
+    """REV-1005."""
+    rel = case.release(2)
+    case.receive(rel, 2)
+    d = case.decide(lines(("HOLD", "UNDECIDED", 1))).disposition_id
+    maker = case.sub.transaction.recorded_by
+    User.objects.filter(pk=maker.pk).update(status="ACTIVE")
+    give_role(maker, "qa_inspector")
+    me = as_caller(maker)
+    before = counts()
+    for call in (
+        lambda: case.decide(released(1), caller=me),
+        lambda: case.undo(d, caller=me),
+        lambda: case.back("STORE_BLOCKED", "REWORK", 1, 1, caller=me),
+    ):
+        with refuses(R7.DECIDER_IS_SUBMITTER):
+            call()
+    assert counts() == before
+
+
 def test_a_disposition_id_of_another_order_is_refused(case: Case, doubles: Doubles) -> None:
     d = case.decide(released(1)).disposition_id
     other = Case(doubles, 2)
@@ -257,7 +306,7 @@ def test_a_receipt_is_booked_once(case: Case) -> None:
     before = counts()
     assert case.receive(rel, 2, receipt_id=r, idempotency_key="k") == out
     assert case.receive(rel, 2, receipt_id=r) == out
-    with ports.connected(ports.Ports()):  # a repetition needs nothing from Quality
+    with ports.connected(ports.Ports(finished_goods=case.doubles)):  # a repetition needs nothing from Quality
         assert case.receive(rel, 2, receipt_id=r) == out
     for release, n, over in ((rel, 1, {}), (uid(), 2, {}), (rel, 2, {"qc_submission_id": uid()})):
         with refuses(R7.RECEIPT_CONTENT_DIFFERS):
@@ -436,7 +485,9 @@ def test_who_may_not_see_the_batch_gets_nothing(case: Case) -> None:
 
 
 def test_the_batch_of_another_line_does_not_exist(case: Case) -> None:
-    other = supervisor(new_line())
+    scope: dict[str, Any] = {"scope_kind": "ORG_UNIT", "scope_unit": new_line().org_unit}
+    who, other = with_role("qa_inspector", **scope)  # every right, but for another line only
+    give_role(who, "warehouse_officer", **scope)
     calls = writes(case, other)
     before = counts()
     for call in calls:

@@ -192,6 +192,7 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `identity.product_code.reserved` | 1 | `platform_core.product_identity` | `identity.product_code` | `id`:uuid, `style_id`:uuid, `rule_revision_id`:uuid, `status`:code, `erp_status`:code | 14-digit code issued RESERVED / ERP_PENDING under the ACTIVE rule (DEC-005 B1) |
 | `identity.serial.allocated` | 1 | `platform_core.product_identity` | `identity.serial` | `id`:uuid, `snapshot_version`:count, `status`:code | serial allocated at order confirm with its snapshot v1 (gapless counter, DEC-006) |
 | `identity.serial.cancelled` | 1 | `platform_core.product_identity` | `identity.serial` | `id`:uuid, `status`:code | serial cancelled with its line; the number is never re-used (DEC-059) |
+| `identity.serial.in_production` | 1 | `platform_core.product_identity` | `identity.serial` | `id`:uuid, `status`:code | production began on the serial (07.4, first start) |
 | `identity.serial.snapshot_added` | 1 | `platform_core.product_identity` | `identity.serial` | `id`:uuid, `snapshot_version`:count, `order_version`:count | next serial snapshot written by an applied change request (DEC-059) |
 | `identity.style.created` | 1 | `platform_core.product_identity` | `identity.style` | `id`:uuid, `product_id`:uuid, `category_id`:uuid, `status`:code | style created; number = count of the product and category + 1 (DEC-005) |
 | `identity.style.status_changed` | 1 | `platform_core.product_identity` | `identity.style` | `id`:uuid, `status`:code | style DRAFT/ACTIVE/RETIRED |
@@ -328,6 +329,11 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `production.batch.route_decided` | 1 | `platform_core.production` | `production.batch` | `work_batch_id`:uuid, `serial_id`:uuid | work batch of a work order: route decided |
 | `production.batch.split` | 1 | `platform_core.production` | `production.batch` | `source_work_batch_id`:uuid, `target_work_batch_id`:uuid, `line_split_request_id`:uuid? | units of a batch went into a new batch |
 | `production.batch.started` | 1 | `platform_core.production` | `production.batch` | `work_batch_id`:uuid, `serial_id`:uuid | work batch of a work order: started |
+| `production.bundle.created` | 1 | `platform_core.production` | `production.bundle` | `bundle_id`:uuid, `work_batch_id`:uuid | units of a batch that move together: created |
+| `production.bundle.voided` | 1 | `platform_core.production` | `production.bundle` | `bundle_id`:uuid, `work_batch_id`:uuid | units of a batch that move together: voided |
+| `production.downtime.cancelled` | 1 | `platform_core.production` | `production.downtime` | `production_downtime_id`:uuid, `line_id`:uuid | stop of a line or station: cancelled |
+| `production.downtime.resolved` | 1 | `platform_core.production` | `production.downtime` | `production_downtime_id`:uuid, `line_id`:uuid | stop of a line or station: resolved |
+| `production.downtime.started` | 1 | `platform_core.production` | `production.downtime` | `production_downtime_id`:uuid, `line_id`:uuid | stop of a line or station: started |
 | `production.fg_receipt.booked` | 1 | `platform_core.production` | `production.fg_receipt` | `receipt_id`:uuid, `work_batch_id`:uuid, `transaction_id`:uuid | receipt of finished goods booked in Production (the receipt itself belongs to PHASE_09) |
 | `production.fg_receipt.reversed` | 1 | `platform_core.production` | `production.fg_receipt` | `receipt_id`:uuid, `work_batch_id`:uuid, `transaction_id`:uuid | receipt of finished goods reversed in Production (the receipt itself belongs to PHASE_09) |
 | `production.line_split.decided` | 1 | `platform_core.production` | `production.line_split` | `line_split_request_id`:uuid, `work_order_id`:uuid, `status`:code | request to run operations of one order on several lines: decided |
@@ -337,6 +343,7 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `production.qc_submission.disposed` | 1 | `platform_core.production` | `production.qc_submission` | `qc_submission_id`:uuid, `work_batch_id`:uuid, `disposition_id`:uuid, `transaction_id`:uuid | a disposition of Quality was booked on the units of a submission |
 | `production.qc_submission.submitted` | 1 | `platform_core.production` | `production.qc_submission` | `qc_submission_id`:uuid, `work_batch_id`:uuid, `submission_no`:count | units were given to Quality (ProductionQcSubmitted) |
 | `production.quantity_ledger.reversed` | 1 | `platform_core.production` | `production.quantity_ledger` | `transaction_id`:uuid, `reversed_transaction_id`:uuid, `work_batch_id`:uuid | ledger entries were taken back by a new posting (QuantityLedgerReversed) |
+| `production.reason_code.approved` | 1 | `platform_core.production` | `production.reason_code` | `reason_code_id`:uuid, `kind`:code | reason in the list of the factory: approved |
 | `production.reason_code.proposed` | 1 | `platform_core.production` | `production.reason_code` | `reason_code_id`:uuid, `kind`:code | reason in the list of the factory: proposed |
 | `production.reason_code.retired` | 1 | `platform_core.production` | `production.reason_code` | `reason_code_id`:uuid, `kind`:code | reason in the list of the factory: retired |
 | `production.replacement.approved` | 1 | `platform_core.production` | `production.replacement` | `replacement_request_id`:uuid, `serial_id`:uuid | request to make scrapped units again: approved |
@@ -351,7 +358,9 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `production.shift.handed_over` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `handover_id`:uuid, `status`:code, `same_person`:bool | end of a shift: handed over |
 | `production.shift.handover_submitted` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `handover_id`:uuid, `status`:code, `same_person`:bool | end of a shift: handover submitted |
 | `production.shift.opened` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: opened |
+| `production.shift.presence_recorded` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: presence recorded |
 | `production.shift.target_revised` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: target revised |
+| `production.shift.withdrawn` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: withdrawn |
 | `production.station.created` | 1 | `platform_core.production` | `production.station` | `station_id`:uuid, `line_id`:uuid | station of a line: created |
 | `production.station.updated` | 1 | `platform_core.production` | `production.station` | `station_id`:uuid, `line_id`:uuid | station of a line: updated |
 | `production.transfer.proposed` | 1 | `platform_core.production` | `production.transfer` | `batch_transfer_id`:uuid, `work_batch_id`:uuid, `status`:code | handover of a batch between lines: proposed |
@@ -430,6 +439,6 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `workforce.skill.rejected` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity rejected (approver != proposer, DEC-086 (a)) |
 | `workforce.skill.revoked` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity revoked (approver != proposer, DEC-086 (a)) |
 
-406 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
+415 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
 table + reviewed commit; a payload change that is not additive-compatible needs a new version with an upcaster from
 the previous one (consumers keep accepting N-1 for one release).

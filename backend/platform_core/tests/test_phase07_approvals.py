@@ -5,17 +5,18 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from django.db import transaction
 
 from platform_core.devtools.engine_fixtures import give_role, with_role
 from platform_core.engine.errors import AccessDenied, NotFound, VersionConflict
-from platform_core.production import approvals, batches, transfers
+from platform_core.production import approvals, batches, floor, interfaces, transfers
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
 from platform_core.production.start import Hold
 
 from .phase07_floor import Doubles, doubles, key, new_line, refuses, supervisor
 from .phase07_plant import Plant
-from .test_phase07_floor_services import CHAIN, begin, count, fix, spoil
+from .test_phase07_floor_services import CHAIN, begin, count, fix, hand_in, spoil, undo
 from .test_phase07_guards import LINE
 from .test_phase07_orders import WHY, rows, sent, uid
 
@@ -311,6 +312,11 @@ def test_withdrawing_and_holding_a_handover(two: Two, doubles: Doubles) -> None:
     with refuses(R7.QUALITY_HOLD_UNKNOWN):
         two.give(3)
     doubles.hold = Hold.CLEAR
+    for hold, reason in ((Hold.ON_HOLD, R7.LOT_ON_QUALITY_HOLD), (Hold.UNKNOWN, R7.QUALITY_HOLD_UNKNOWN)):
+        doubles.lot_holds = {uid(): hold}  # REV-1004
+        with refuses(reason):
+            two.give(3)
+    doubles.lot_holds = {}
     with refuses(R7.INVALID):  # nothing leads to this line
         two.give(1, to_line_id=two.p.line.pk)
     with refuses(R7.INVALID):
@@ -319,6 +325,148 @@ def test_withdrawing_and_holding_a_handover(two: Two, doubles: Doubles) -> None:
         two.give(1, caller=supervisor(new_line()))
     with pytest.raises(NotFound):  # the receiver does not propose for the sender
         two.give(1, caller=two.taker)
+
+
+def _move(p: Plant, names: Any, line: Any) -> None:
+    batch = p.batch()
+    batches.assign_batch_line(
+        p.pm,
+        batch.pk,
+        line_id=line.pk,
+        batch_operation_ids=p.op_ids(names),
+        expected_version=batch.row_version,
+        reason=WHY,
+    )
+
+
+def test_what_was_accepted_stays_with_the_receiver(two: Two) -> None:
+    """REV-1003 (a): the sender neither takes it back nor scraps it, used already or not."""
+    p = two.p
+    count(p, begin(p, "cut"), 5)
+    paint = begin(p, "paint")
+    painted, more = count(p, paint, 3), count(p, paint, 1)
+    two.take(two.give(3), 3)
+    before = rows()
+    with refuses(R7.UNITS_HANDED_OVER):
+        undo(p, painted, caller=p.pm)
+    with refuses(R7.UNITS_HANDED_OVER):
+        spoil(p, paint, 2, from_good=True, passed_operation_ids=[])
+    assert rows() == before
+    undo(p, more, caller=p.pm)  # the fourth never left
+    count(p, paint, 1)
+    spoil(p, paint, 1, from_good=True, passed_operation_ids=[])
+    with refuses(R7.UNITS_HANDED_OVER):
+        spoil(p, paint, 1, from_good=True, passed_operation_ids=[])
+    stamp = begin(p, "stamp", caller=two.worker)
+    count(p, stamp, 3, caller=two.worker)
+    with refuses(R7.TRANSFER_NOT_RECEIVED):
+        count(p, stamp, 1, caller=two.worker)
+
+
+def test_a_handover_is_checked_again_when_it_is_received(two: Two) -> None:
+    """REV-1003 (b)."""
+    p = two.p
+    count(p, begin(p, "cut"), 3)
+    painted = count(p, begin(p, "paint"), 3)
+    t = two.give(3)
+    undo(p, painted, caller=p.pm)
+    before = rows()
+    with refuses(R7.COMPLETE_SETS_EXCEEDED):
+        two.take(t, 3)
+    assert rows() == before
+    count(p, m.ProductionActivity.objects.get(batch_operation=p.op("paint")), 3)
+    assert two.take(t, 3).status == "ACCEPTED"  # the same number is there again
+
+
+def test_an_open_handover_keeps_the_line_and_the_batch(two: Two) -> None:
+    """REV-1003 (c)."""
+    p, third = two.p, new_line()
+    for name in ("cut", "paint"):
+        a = begin(p, name)
+        count(p, a, 4)
+        a.refresh_from_db()
+        floor.close_activity(p.operator, a.pk, expected_version=a.row_version)
+    whole = p.batch()
+    part = batches.split_batch(
+        p.sup,
+        whole.pk,
+        qty=2,
+        completed_operation_ids=p.op_ids(["cut", "paint"]),
+        reason=WHY,
+        expected_version=whole.row_version,
+        idempotency_key=key(),
+    )
+    t = two.give(2)
+    names = ("stamp", "close", "polish", "gate", "pack")
+
+    def merge() -> Any:
+        target = m.WorkBatch.objects.get(pk=part.pk)
+        return batches.merge_batches(
+            _both(p.line, two.far),
+            target.pk,
+            other_batch_ids=[whole.pk],
+            reason=WHY,
+            expected_version=target.row_version,
+            idempotency_key=key(),
+        )
+
+    before = rows()
+    with refuses(R7.STATE_NOT_ALLOWED):
+        _move(p, names, third)
+    with refuses(R7.STATE_NOT_ALLOWED):
+        merge()
+    assert rows() == before
+    t.refresh_from_db()
+    transfers.withdraw_transfer(p.sup, t.pk, reason=WHY, expected_version=t.row_version)
+    merge()
+
+
+def test_units_of_the_receiver_can_be_made_again_and_follow(two: Two, doubles: Doubles) -> None:
+    """The receiving line spoils a set in a shared section; the approved replacement comes over as well."""
+    p = two.p
+    cut = begin(p, "cut")
+    count(p, cut, 6)
+    paint = begin(p, "paint")
+    count(p, paint, 6)
+    two.take(two.give(6), 6)
+    stamp = begin(p, "stamp", caller=two.worker)
+    lost = spoil(p, stamp, 1, caller=two.worker, passed_operation_ids=p.op_ids(["paint"]))
+    ask = approvals.request_replacement(
+        p.sup,
+        p.batch().pk,
+        scrap_entry_ids=[lost.pk],
+        qty=1,
+        needs_material=False,
+        reason=WHY,
+        idempotency_key=key(),
+    )
+    approvals.approve_replacement(p.pm, ask.pk, reason=WHY, expected_version=ask.row_version)
+    count(p, cut, 1)
+    count(p, paint, 1)
+    two.take(two.give(1), 1)
+    count(p, stamp, 6, caller=two.worker)
+
+
+def test_quality_does_not_take_back_what_another_line_received(doubles: Doubles) -> None:
+    """The gate stands on the sending line: released, handed over and counted there."""
+    p, far = Plant(CHAIN).running(4), new_line()
+    _move(p, ["pack"], far)
+    count(p, begin(p), 4)
+    qa, sub, d = with_role("qa_inspector")[1], hand_in(p, 4), uid()
+    with transaction.atomic():
+        interfaces.apply_quality_disposition(
+            qa,
+            qc_submission_id=sub.pk,
+            disposition_id=d,
+            lines=[{"outcome": "RELEASED", "source": "UNDECIDED", "qty": 4}],
+            idempotency_key=key(),
+        )
+    t = transfers.propose_transfer(p.sup, p.batch().pk, to_line_id=far.pk, qty=4, idempotency_key=key())
+    transfers.receive_transfer(supervisor(far), t.pk, received_qty=4, expected_version=t.row_version)
+    with refuses(R7.UNITS_HANDED_OVER), transaction.atomic():
+        interfaces.reverse_quality_disposition(
+            qa, disposition_id=d, reversal_id=uid(), reason=WHY, idempotency_key=key()
+        )
 
 
 def test_the_sender_never_receives(two: Two) -> None:

@@ -1514,6 +1514,7 @@ class Migration(migrations.Migration):
                             ("OPEN", "OPEN"),
                             ("HANDOVER_PENDING", "HANDOVER_PENDING"),
                             ("CLOSED", "CLOSED"),
+                            ("WITHDRAWN", "WITHDRAWN"),
                         ],
                         db_default="OPEN",
                         max_length=20,
@@ -1532,6 +1533,7 @@ class Migration(migrations.Migration):
             options={
                 "db_table": "production_shift_instance",
                 "indexes": [
+                    models.Index(fields=["line"], name="ix_psi_line"),
                     models.Index(fields=["calendar_revision"], name="ix_psi_calendar_revision"),
                     models.Index(fields=["shift"], name="ix_psi_shift"),
                     models.Index(fields=["supervisor"], name="ix_psi_supervisor"),
@@ -1540,10 +1542,14 @@ class Migration(migrations.Migration):
                 ],
                 "constraints": [
                     models.UniqueConstraint(
-                        fields=("line", "business_date", "shift"), name="uq_production_shift_instance"
+                        fields=("line", "business_date", "shift"),
+                        condition=models.Q(("status", "WITHDRAWN"), _negated=True),
+                        name="uq_production_shift_instance",
                     ),
                     models.CheckConstraint(
-                        condition=models.Q(("status__in", ["OPEN", "HANDOVER_PENDING", "CLOSED"])),
+                        condition=models.Q(
+                            ("status__in", ["OPEN", "HANDOVER_PENDING", "CLOSED", "WITHDRAWN"])
+                        ),
                         name="ck_production_shift_instance_status",
                     ),
                     models.CheckConstraint(

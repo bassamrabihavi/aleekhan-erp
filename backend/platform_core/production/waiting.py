@@ -14,12 +14,6 @@ from .p7common import has_action, undecided
 #: command -> (permission, open decision)
 WAITING: Final[Mapping[str, tuple[str, str]]] = MappingProxyType(
     {
-        "startProductionDowntime": ("production.downtime.record", "DEC-119"),
-        "resolveProductionDowntime": ("production.downtime.record", "DEC-119"),
-        "cancelProductionDowntime": ("production.downtime.record", "DEC-119"),
-        "approveReasonCode": ("production.reason_code.approve", "DEC-119"),
-        "recordShiftPresence": ("production.shift.manage", "DEC-120"),
-        "getOperatorPerformance": ("production.performance.read", "DEC-120"),
         "getPublicLineBoard": ("production.public_board.read", "DEC-121"),
         "acceptIssuedMaterial": ("production.material.accept", "DEC-122"),
         "requestMaterialReturn": ("production.material.accept", "DEC-122"),
@@ -28,10 +22,14 @@ WAITING: Final[Mapping[str, tuple[str, str]]] = MappingProxyType(
         "openMaintenanceOrder": ("maintenance.order.manage", "DEC-124"),
         "registerMeasuringInstrument": ("maintenance.instrument.manage", "DEC-124"),
         "recordCalibration": ("maintenance.instrument.manage", "DEC-124"),
+        "addSparePartNeed": ("maintenance.order.manage", "DEC-124"),
+        "completeMaintenanceOrder": ("maintenance.order.manage", "DEC-124"),
+        "cancelMaintenanceOrder": ("maintenance.order.manage", "DEC-124"),
         "issueBundleLabel": ("production.label.issue", "DEC-018"),
         "lookUpBundleLabel": ("production.activity.read", "DEC-018"),
         "registerTerminalDevice": ("production.terminal_device.manage", "DEC-018"),
         "revokeTerminalDevice": ("production.terminal_device.manage", "DEC-018"),
+        "resolveOfflineConflict": ("production.offline_conflict.resolve", "DEC-018"),
     }
 )
 

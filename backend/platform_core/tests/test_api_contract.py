@@ -95,7 +95,15 @@ def _as_template(route: str) -> str:
 
 def test_route_parity_with_openapi() -> None:
     routes = {_as_template(path) for path, _ in _production_routes()}
-    spec_paths = {"api/v1" + p for p in oc.implemented_paths() | oc.work_ahead_paths()}  # + 08.4 work-ahead
+    # work-ahead phases (07.4, 08.4): their served paths are marked in a planned file of their own
+    known = set(oc.spec()["paths"])
+    for phase, way in oc.WORK_AHEAD.items():
+        ahead, every = oc.work_ahead_paths(phase), set(oc.ahead_spec(phase)["paths"])
+        assert ahead and not every & known, phase  # neither the shared contract nor another phase has them
+        assert all(p.startswith(way.prefixes) for p in ahead), phase
+        assert not routes & {"api/v1" + p for p in every - ahead}, phase
+        known |= every
+    spec_paths = {"api/v1" + p for p in oc.implemented_paths() | oc.work_ahead_paths()}
     assert routes == spec_paths
     # planned paths (0.5.0-draft) must not be served before their step implements them
     assert not routes & {"api/v1" + p for p in oc.planned_paths()}

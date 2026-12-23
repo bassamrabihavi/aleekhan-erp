@@ -4,8 +4,10 @@ Nothing is connected in this step. A read that decides about goods then refuses
 (``INTERFACE_NOT_CONNECTED``); a fact of the start check is answered with "not known", which blocks the start
 (discovery 8.1). The owning phase connects its port when it is integrated; test doubles exist only in tests.
 
-* :class:`QualityPort` (PHASE_08): the release record behind a receipt, and the hold state of a batch or lot.
-* :class:`FinishedGoodsPort` (PHASE_09): the case of a customer return.
+* :class:`QualityPort` (PHASE_08): the release record behind a receipt, the hold state of a batch or lot, and
+  the names of its rights to decide.
+* :class:`FinishedGoodsPort` (PHASE_09): the case of a customer return, and the names of its rights
+  to receive.
 * :class:`MaterialPort` (07.6, needs the accepted PHASE_06): is the material of a batch accepted, which lots.
 """
 
@@ -40,7 +42,26 @@ class CustomerReturn:
     returned_qty: int
 
 
+@dataclass(frozen=True)
+class QualityRights:
+    """Permissions of PHASE_08 that its calls into Production need as well (REV-1005)."""
+
+    decide: str  # apply_quality_disposition, open_returned_goods_rework
+    reverse: str  # reverse_quality_disposition
+
+
+@dataclass(frozen=True)
+class ReceiptRights:
+    """Permissions of PHASE_09 that its calls into Production need as well (REV-1005)."""
+
+    receive: str  # apply_fg_receipt
+    reverse: str  # reverse_fg_receipt
+
+
 class QualityPort(Protocol):
+    @property
+    def rights(self) -> QualityRights: ...
+
     def qc_release(self, qc_release_id: uuid.UUID) -> QcRelease | None: ...
 
     def quality_hold_state(
@@ -53,6 +74,9 @@ class QualityPort(Protocol):
 
 
 class FinishedGoodsPort(Protocol):
+    @property
+    def receipt_rights(self) -> ReceiptRights: ...
+
     def customer_return(self, return_id: uuid.UUID) -> CustomerReturn | None: ...
 
 
@@ -95,6 +119,18 @@ def connected(ports: Ports) -> Iterator[None]:
         yield
     finally:
         _connected = before
+
+
+def quality_rights() -> QualityRights:
+    if _connected.quality is None:
+        refuse(R7.INTERFACE_NOT_CONNECTED, detail="Quality is not connected")
+    return _connected.quality.rights
+
+
+def receipt_rights() -> ReceiptRights:
+    if _connected.finished_goods is None:
+        refuse(R7.INTERFACE_NOT_CONNECTED, detail="finished goods (PHASE_09) is not connected")
+    return _connected.finished_goods.receipt_rights
 
 
 def qc_release(qc_release_id: uuid.UUID) -> QcRelease | None:

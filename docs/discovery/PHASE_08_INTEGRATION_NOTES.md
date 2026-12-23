@@ -237,13 +237,13 @@ Material standard: customer NULL, one per material. For `control/decisions`: ans
 ## 14. How the contract tests see the routes
 `test_api_contract.py::test_route_parity_with_openapi` compares every routed url with the implemented paths of `openapi-draft.yaml`, and
 `validate_response` looks an operation up there. `openapi-draft.yaml` and `CONTRACT_VERSION` were not edited, so the smallest change was:
-- `tests/openapi_contract.py`: `docs/api/planned/phase-08.yaml` is a second source, only for its path items marked
-  `x-aleekhan-status: implemented-work-ahead` that are not in the main file. `$ref` is resolved in the file of the operation.
-- `tests/test_api_contract.py`: one line, the parity set includes these paths. A path that stays `planned` still fails when it is routed.
+- `tests/openapi_contract.py`: the table `WORK_AHEAD` has one line per phase that is served ahead (07 and 08, one mechanism since the merge of 4407f21): its planned file, the marker of a
+  routed path (`x-aleekhan-served: work-ahead` in phase-07.yaml, `x-aleekhan-status: implemented-work-ahead` in phase-08.yaml) and the addresses it may serve. `$ref` is resolved in the file of the operation.
+- `tests/test_api_contract.py`: for every line: at least one path is served, none is in the main file or in the file of another phase, every address has an allowed beginning, and a path
+  without the marker fails when it is routed. The routes equal the implemented paths of the main file plus the marked ones.
 
-**At the merge into `openapi-draft.yaml`:** move the 43 path items and their components, remove their `x-aleekhan-status`, raise the contract
-version, delete `WORK_AHEAD_*`, `work_ahead_*` and `_document_of` from `openapi_contract.py` and the addition in `test_api_contract.py`, and
-let `test_api_phase08_contract.py` read `oc.spec()`.
+**When a phase is merged into `openapi-draft.yaml`:** move its path items and components, remove the markers, raise the contract version, delete its line in `WORK_AHEAD`, and let its contract
+test read `oc.spec()`. After the last one `WORK_AHEAD`, `ahead_spec`, `work_ahead_paths` and `_document_of` go.
 
 ## 15. Independent operations that are not routed
 | Operation | Reason |

@@ -147,6 +147,13 @@ def text7(value: Any, *, field: str, max_len: int = 500, required: bool = False,
     return out
 
 
+def yes_no(value: Any, *, field: str) -> bool:
+    """A decision is a boolean; anything else is refused, never read as "no" (REV-1007)."""
+    if not isinstance(value, bool):
+        refuse(R7.INVALID, field=field, detail="true or false")
+    return value
+
+
 def reason7(value: Any, *, field: str = "reason", max_len: int = 500) -> str:
     return text7(value, field=field, max_len=max_len, required=True, min_len=3)
 

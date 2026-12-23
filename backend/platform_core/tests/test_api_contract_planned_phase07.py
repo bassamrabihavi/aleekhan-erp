@@ -35,7 +35,7 @@ INPUTS = oc.REPO_ROOT / "docs" / "discovery" / "PHASE_07_DECISION_INPUTS.md"
 STEP = "07.4"
 PREFIXES = ("/production/", "/maintenance/")
 PERMISSION = re.compile(r"^(production|maintenance)\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
-PROPOSAL = re.compile(r"^DEC-1(1[2-9]|2[0-4])$")  # N7-k = DEC-(111+k)
+PROPOSAL = re.compile(r"^DEC-12[1-4]$")  # N7-k = DEC-(111+k)
 MUTATING = {"post", "put", "patch", "delete"}
 REQUIRED_BLOCKS = {
     "issueBundleLabel": {"DEC-018"},
@@ -47,16 +47,16 @@ REQUIRED_BLOCKS = {
 }
 REQUIRED_PENDING = {
     "cancelWorkOrder": {"DEC-123"},
-    "getOperatorPerformance": {"DEC-120"},
-    "recordShiftPresence": {"DEC-120"},
-    "startProductionDowntime": {"DEC-119"},
-    "approveReasonCode": {"DEC-119"},
     "getPublicLineBoard": {"DEC-121"},
     "acceptIssuedMaterial": {"DEC-122"},
     "recordMaterialConsumption": {"DEC-122"},
     "openMaintenanceOrder": {"DEC-124"},
     "registerMeasuringInstrument": {"DEC-124"},
     "recordCalibration": {"DEC-124"},
+    # 07.4: nobody can open a maintenance order, so these wait with it
+    "addSparePartNeed": {"DEC-124"},
+    "completeMaintenanceOrder": {"DEC-124"},
+    "cancelMaintenanceOrder": {"DEC-124"},
 }
 MFA_PERMISSIONS = {
     "production.line_split.approve",
@@ -190,7 +190,7 @@ def test_part_is_valid_openapi_and_marked_as_planned_work_ahead() -> None:
     assert part()["servers"] == oc.spec()["servers"]
     assert _conv()["formally_started"] is False and _conv()["step"] == STEP
     assert "not formally started" in part()["info"]["summary"]
-    assert (len(list(_ops())), len(part()["paths"])) == (102, 93)
+    assert (len(list(_ops())), len(part()["paths"])) == (103, 94)
     for path, item in part()["paths"].items():
         assert item[oc.PLANNED_MARKER] == oc.PLANNED_VALUE and item["x-aleekhan-step"] == STEP, path
         assert path.startswith(PREFIXES), path
@@ -334,9 +334,10 @@ def _decided() -> dict[str, str]:
 
 def test_decided_proposals_are_no_longer_pending() -> None:
     decided = _decided()
-    approved = {f"DEC-{n}" for n in range(112, 119)}
+    approved = {f"DEC-{n}" for n in range(112, 121)}
     for item in approved:
-        assert "APPROVED" in decided[item] and "(a)" in decided[item], item
+        option = "(c)" if item == "DEC-120" else "(a)"
+        assert "APPROVED" in decided[item] and option in decided[item], item
     assert not approved & {p for v in REQUIRED_PENDING.values() for p in v}
     assert _conv()["permission_matrix"].startswith("APPROVED v7.0")
     for op_id in ("releaseWorkOrder", "startOperation", "startReworkActivity"):
@@ -348,7 +349,17 @@ def test_decided_proposals_are_no_longer_pending() -> None:
         "DEC-115": ("recordScrap", "requestReplacement", "approveReplacement", "completeReworkOrder"),
         "DEC-117": ("reverseProductionEntry",),
         "DEC-118": ("submitShiftHandover", "acceptShiftHandover", "disputeShiftHandover"),
+        "DEC-119": ("startProductionDowntime", "approveReasonCode"),
     }
+    for op_id in ("getOperatorPerformance", "recordShiftPresence"):  # N7-9
+        text = " ".join(_by_id()[op_id]["description"].split())
+        assert "DEC-120 (c) APPROVED" in text and "409 RULE" not in text, op_id
+    row = _schema("OperatorPerformanceRow")
+    assert not [f for f in row["properties"] if re.search("rank|score|swu|pay|salary|price", f)]
+    assert "retention" in " ".join(
+        INPUTS.read_text(encoding="utf-8").split("## 9.")[1].split("## 10.")[0].split()
+    )
+    assert "NOT decided" in _conv()["performance_rule"]
     for item, op_ids in said.items():
         for op_id in op_ids:
             text = " ".join(_by_id()[op_id]["description"].split())
@@ -548,11 +559,17 @@ def test_a_wrong_entry_is_corrected_as_decided() -> None:
 def test_the_day_is_handed_to_the_next_supervisor() -> None:
     """DEC-118 (a), APPROVED 2026-12-23."""
     rule = _conv()["handover_rule"]
-    for said in ("DEC-118 (a) APPROVED", "next working day", "same_person", "production manager"):
+    for said in (
+        "DEC-118 (a) APPROVED",
+        "next working day",
+        "same_person",
+        "production manager",
+        "SHIFT_NOT_TODAY",
+    ):
         assert said in rule, said
     assert "same_person" in _schema("ShiftHandover")["required"]
     assert "same_person" in _schema("ShiftHandover")["description"]
-    for op_id in ("submitShiftHandover", "acceptShiftHandover", "disputeShiftHandover"):
+    for op_id in ("submitShiftHandover", "acceptShiftHandover", "disputeShiftHandover", "withdrawShift"):
         assert _by_id()[op_id]["x-aleekhan-permission"] == "production.shift.manage"
         body = _properties(_reachable(_by_id()[op_id]["requestBody"]))
         assert not body & {"same_person", "given_by", "received_by"}, op_id  # the server sets them
@@ -705,7 +722,8 @@ def test_public_board_and_terminal_show_no_personal_data() -> None:
 def test_performance_never_adds_raw_counts_of_different_operations() -> None:
     row = _schema("OperatorPerformanceRow")
     assert {"member_id", "opc_operation_id", "standard_state"} <= set(row["required"])
-    assert set(_schema("OperatorPerformance")["properties"]) == {"shift_instance_id", "rows", "as_of"}
+    whole = {"shift_instance_id", "rows", "as_of", "truncated"}  # no total anywhere
+    assert set(_schema("OperatorPerformance")["properties"]) == whole
     users = {i for i, op in _by_id().items() if "OperatorPerformanceRow" in _reachable(op["responses"])}
     assert users == {"getOperatorPerformance"}
 

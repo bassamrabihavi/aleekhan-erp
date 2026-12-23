@@ -1,0 +1,8 @@
+$ pytest -q test_phase05_migrations.py
+.....                                                                    [100%]
+============================= slowest 3 durations ==============================
+142.19s call     platform_core/tests/test_phase05_migrations.py::test_0046_0049_reverse_to_0045_and_forward_restore_the_same_schema_and_catalogue
+99.52s call     platform_core/tests/test_phase05_migrations.py::test_0050_reverse_is_refused_while_a_planning_signal_exists
+91.69s call     platform_core/tests/test_phase05_migrations.py::test_0050_reverse_to_0049_and_forward_restore_the_same_schema_and_catalogue
+5 passed in 509.92s (0:08:29)
+exit 0

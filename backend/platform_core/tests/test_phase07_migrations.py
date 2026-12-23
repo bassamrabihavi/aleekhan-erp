@@ -49,6 +49,13 @@ def test_reverse_leaves_nothing_and_forward_restores_everything() -> None:
         took = time.monotonic() - began
         assert not {SCHEMA, GUARD_FILE, ROLLBACK, MATRIX} & _applied()
         left = _snapshot()
+        # the serial guard of 0020 has its own text again (0701 adds one step to it)
+        serial = [r for r in left["functions"] if r[0] == "identity_serial_guard"]
+        assert len(serial) == 1 and serial[0] not in schema["functions"]
+        with connection.cursor() as cur:
+            cur.execute("SELECT prosrc FROM pg_proc WHERE proname = 'identity_serial_guard'")
+            assert cur.fetchone()[0] in f7.migration("phase07_db_guards")._p02.GUARDS_SQL
+        left["functions"] = [r for r in left["functions"] if r not in serial]
         for part, rows in left.items():  # everything else is untouched, byte by byte
             assert set(rows) <= set(schema[part]), part
         gone = {r[0] for r in schema["columns"]} - {r[0] for r in left["columns"]}

@@ -1,0 +1,8 @@
+$ pytest -q test_phase06_migrations.py
+.........                                                                [100%]
+============================= slowest 3 durations ==============================
+115.77s call     platform_core/tests/test_phase06_migrations.py::test_0051_0054_reverse_to_0050_and_forward_restore_the_same_schema_and_catalogue
+62.83s call     platform_core/tests/test_phase06_migrations.py::test_reverse_is_refused_while_a_phase06_row_exists_and_the_database_stays_at_the_head
+58.05s call     platform_core/tests/test_phase06_migrations.py::test_0058_reverse_drops_the_integration_tables_and_forward_restores_the_same_schema
+9 passed in 518.75s (0:08:38)
+exit 0

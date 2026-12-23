@@ -1,0 +1,8 @@
+$ pytest -q test_phase04_migrations.py
+.........                                                                [100%]
+============================= slowest 3 durations ==============================
+166.14s call     platform_core/tests/test_phase04_migrations.py::test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema
+151.72s call     platform_core/tests/test_phase04_migrations.py::test_0044_reverse_to_0043_and_forward_restore_the_same_schema
+143.16s call     platform_core/tests/test_phase04_migrations.py::test_0042_reverse_is_refused_while_a_user_holds_a_v40_role
+9 passed in 1193.82s (0:19:53)
+exit 0

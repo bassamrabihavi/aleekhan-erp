@@ -1,6 +1,6 @@
 """The factory's own lists: reasons and stations (07.3 part B). Both start empty; nothing is proposed here.
 
-A reason is used only after its approval, and who approves is part of DEC-119 (:mod:`.waiting`)."""
+A supervisor proposes a reason, the production manager approves it - another person (DEC-119 (a))."""
 
 from __future__ import annotations
 
@@ -25,6 +25,9 @@ from .p7common import (
     has_action,
     ids,
     line_scope,
+    not_same,
+    policy_in_force,
+    reason7,
     record7,
     text7,
     uuid7,
@@ -33,6 +36,7 @@ from .p7common import (
 from .refusals import R7, refuse
 
 REASONS: Final = "production.reason_code.manage"
+APPROVE: Final = "production.reason_code.approve"
 STATIONS: Final = "production.station.manage"
 _CODE: Final = re.compile(r"[A-Z][A-Z0-9_-]{1,39}")
 
@@ -48,7 +52,9 @@ def _title(value: Any) -> str:
 
 
 # ------------------------------------------------------------------------------------------- reasons
-def _reason_event(uow: UnitOfWork, r: ProductionReasonCode, verb: str, event: str, before: str = "") -> None:
+def _reason_event(
+    uow: UnitOfWork, r: ProductionReasonCode, verb: str, event: str, before: str = "", reason: str = ""
+) -> None:
     r.refresh_from_db()
     record7(
         uow,
@@ -59,6 +65,7 @@ def _reason_event(uow: UnitOfWork, r: ProductionReasonCode, verb: str, event: st
         {"reason_code_id": r.pk, "kind": r.kind},
         before={"status": before} if before else None,
         after={"status": r.status, "code": r.code},
+        reason=reason,
     )
 
 
@@ -101,11 +108,41 @@ def propose_reason_code(
     return row
 
 
-def retire_reason_code(
+def approve_reason_code(
     caller: Caller, reason_code_id: Any, *, expected_version: int, request_id: uuid.UUID | None = None
+) -> ProductionReasonCode:
+    authorize(caller, APPROVE)  # factory-wide, with fresh MFA
+    row = ProductionReasonCode.objects.filter(pk=uuid7(reason_code_id, field="reason_code_id")).first()
+    if row is None:
+        raise NotFound()
+    with changing(caller, None, lambda: authorize(caller, APPROVE), request_id) as uow:
+        policy_in_force().require("DEC-119")
+        row.refresh_from_db()
+        check_version(row, expected_version)
+        edge7("production_reason_code", row.status, "ACTIVE")
+        not_same(caller, row.proposed_by_id, R7.APPROVER_IS_REQUESTER)
+        ProductionReasonCode.objects.filter(pk=row.pk).update(
+            status="ACTIVE",
+            approved_by_id=caller.user_id,
+            approved_at=Now(),
+            updated_by_id=caller.user_id,
+            updated_at=Now(),
+        )
+        _reason_event(uow, row, "approve", "approved", "PROPOSED")
+    return row
+
+
+def retire_reason_code(
+    caller: Caller,
+    reason_code_id: Any,
+    *,
+    reason: Any,
+    expected_version: int,
+    request_id: uuid.UUID | None = None,
 ) -> ProductionReasonCode:
     """No new record uses it; the old ones keep it."""
     has_action(caller, REASONS)
+    why = reason7(reason)
     row = ProductionReasonCode.objects.filter(pk=uuid7(reason_code_id, field="reason_code_id")).first()
     if row is None:
         raise NotFound()
@@ -117,7 +154,7 @@ def retire_reason_code(
         ProductionReasonCode.objects.filter(pk=row.pk).update(
             status="RETIRED", updated_by_id=caller.user_id, updated_at=Now()
         )
-        _reason_event(uow, row, "retire", "retired", before)
+        _reason_event(uow, row, "retire", "retired", before, why)
     return row
 
 

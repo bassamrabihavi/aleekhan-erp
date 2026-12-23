@@ -1369,6 +1369,7 @@ class ShiftState(StrEnum):
     OPEN = "OPEN"
     HANDOVER_PENDING = "HANDOVER_PENDING"
     CLOSED = "CLOSED"
+    WITHDRAWN = "WITHDRAWN"  # opened by mistake; it counts as never opened
 
 
 class ShiftInstance(AuditColumns):
@@ -1385,13 +1386,17 @@ class ShiftInstance(AuditColumns):
     class Meta:
         db_table = "production_shift_instance"
         constraints = [
-            UniqueConstraint(fields=["line", "business_date", "shift"], name="uq_production_shift_instance"),
+            UniqueConstraint(
+                fields=["line", "business_date", "shift"],
+                condition=~Q(status="WITHDRAWN"),
+                name="uq_production_shift_instance",
+            ),
             _in("production_shift_instance", "status", ShiftState),
             _ck("production_shift_instance_interval", Q(planned_start_at__lt=F("planned_end_at"))),
             _row_version("production_shift_instance"),
         ]
         indexes = [
-            *_ix("psi", "calendar_revision", "shift", "supervisor"),
+            *_ix("psi", "line", "calendar_revision", "shift", "supervisor"),
             *_audit_indexes("psi"),
         ]
 

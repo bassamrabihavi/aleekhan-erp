@@ -20,6 +20,7 @@ from platform_core.resources.models import LineInstance
 
 from .models import (
     BatchOperation,
+    BatchTransfer,
     LineSplitRequest,
     ProductionActivity,
     ProductionPosting,
@@ -75,6 +76,14 @@ def active_line(line_id: Any, *, field: str = "line_id") -> LineInstance:
     if row is None:
         refuse(R7.INVALID, field=field, detail="no such active line")
     return row
+
+
+def no_open_handover(work_batch_ids: Iterable[uuid.UUID]) -> None:
+    """The line of a batch does not change, and it is not merged, while a handover waits for its receiver."""
+    if BatchTransfer.objects.filter(work_batch_id__in=list(work_batch_ids), status="PROPOSED").exists():
+        refuse(
+            R7.STATE_NOT_ALLOWED, detail="a handover of the batch is open; it is received or withdrawn first"
+        )
 
 
 def batch_event(
@@ -190,6 +199,7 @@ def assign_batch_line(
         s = Store(batch.work_order_id)
         i = s.batch_no(batch.pk)
         s.book._live(i)
+        no_open_handover([batch.pk])
         moved = [o for o in wanted if s.rows[i][s.place(o)[1]].line_id != line.pk]
         if not moved:
             refuse(R7.INVALID, field="line_id", detail="the operations stand on this line already")
@@ -362,6 +372,7 @@ def merge_batches(
         check_version(target, expected_version)
         s = Store(target.work_order_id)
         t, numbers = s.batch_no(target.pk), [s.batch_no(b.pk) for b in sources]
+        no_open_handover([target.pk, *(b.pk for b in sources)])
         busy = ProductionActivity.objects.filter(batch_operation__work_batch__in=[target, *sources])
         running = {
             s.batch_no(b)

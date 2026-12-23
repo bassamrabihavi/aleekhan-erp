@@ -6617,6 +6617,37 @@
     }
    }
   },
+  "identity.serial.in_production": {
+   "event_type": "identity.serial.in_production",
+   "producer": "platform_core.product_identity",
+   "aggregate_type": "identity.serial",
+   "description": "production began on the serial (07.4, first start)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
   "identity.serial.snapshot_added": {
    "event_type": "identity.serial.snapshot_added",
    "producer": "platform_core.product_identity",
@@ -11828,6 +11859,161 @@
     }
    }
   },
+  "production.bundle.created": {
+   "event_type": "production.bundle.created",
+   "producer": "platform_core.production",
+   "aggregate_type": "production.bundle",
+   "description": "units of a batch that move together: created",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "bundle_id",
+      "work_batch_id"
+     ],
+     "properties": {
+      "bundle_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "work_batch_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
+  "production.bundle.voided": {
+   "event_type": "production.bundle.voided",
+   "producer": "platform_core.production",
+   "aggregate_type": "production.bundle",
+   "description": "units of a batch that move together: voided",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "bundle_id",
+      "work_batch_id"
+     ],
+     "properties": {
+      "bundle_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "work_batch_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
+  "production.downtime.cancelled": {
+   "event_type": "production.downtime.cancelled",
+   "producer": "platform_core.production",
+   "aggregate_type": "production.downtime",
+   "description": "stop of a line or station: cancelled",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "line_id",
+      "production_downtime_id"
+     ],
+     "properties": {
+      "line_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "production_downtime_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
+  "production.downtime.resolved": {
+   "event_type": "production.downtime.resolved",
+   "producer": "platform_core.production",
+   "aggregate_type": "production.downtime",
+   "description": "stop of a line or station: resolved",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "line_id",
+      "production_downtime_id"
+     ],
+     "properties": {
+      "line_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "production_downtime_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
+  "production.downtime.started": {
+   "event_type": "production.downtime.started",
+   "producer": "platform_core.production",
+   "aggregate_type": "production.downtime",
+   "description": "stop of a line or station: started",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "line_id",
+      "production_downtime_id"
+     ],
+     "properties": {
+      "line_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "production_downtime_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
   "production.fg_receipt.booked": {
    "event_type": "production.fg_receipt.booked",
    "producer": "platform_core.production",
@@ -12150,6 +12336,37 @@
        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
       },
       "work_batch_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
+  "production.reason_code.approved": {
+   "event_type": "production.reason_code.approved",
+   "producer": "platform_core.production",
+   "aggregate_type": "production.reason_code",
+   "description": "reason in the list of the factory: approved",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "kind",
+      "reason_code_id"
+     ],
+     "properties": {
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "reason_code_id": {
        "type": "string",
        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
       }
@@ -12657,11 +12874,73 @@
     }
    }
   },
+  "production.shift.presence_recorded": {
+   "event_type": "production.shift.presence_recorded",
+   "producer": "platform_core.production",
+   "aggregate_type": "production.shift",
+   "description": "shift of a line: presence recorded",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "line_id",
+      "shift_instance_id"
+     ],
+     "properties": {
+      "line_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "shift_instance_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
   "production.shift.target_revised": {
    "event_type": "production.shift.target_revised",
    "producer": "platform_core.production",
    "aggregate_type": "production.shift",
    "description": "shift of a line: target revised",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "line_id",
+      "shift_instance_id"
+     ],
+     "properties": {
+      "line_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "shift_instance_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
+  "production.shift.withdrawn": {
+   "event_type": "production.shift.withdrawn",
+   "producer": "platform_core.production",
+   "aggregate_type": "production.shift",
+   "description": "shift of a line: withdrawn",
    "sensitivity": "S1",
    "current_version": 1,
    "accepted_versions": [

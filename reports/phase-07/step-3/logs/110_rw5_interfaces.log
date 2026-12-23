@@ -1,0 +1,5 @@
+$ pytest -q --reuse-db phase07_interfaces phase07_service_races phase07_store
+........................................................................ [ 98%]
+.                                                                        [100%]
+73 passed in 148.30s (0:02:28)
+exit 0
