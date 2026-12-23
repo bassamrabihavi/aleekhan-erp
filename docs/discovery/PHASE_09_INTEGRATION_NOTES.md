@@ -291,3 +291,5 @@ Part B connects `production/ports.py` `FinishedGoodsPort` with `ReceiptRights(re
   that branch.
 - Not in this merge: PHASE_07 at 3167dac (its HTTP API reviewed, PHASE_06 up to 0060 merged, 0700 depends on 0060; test databases must be created again). It comes
   with the next merge, together with the corrected release table of PHASE_08.
+- REV-0956 is fixed by PHASE_06 at 7a48187 in the shared code (`api/parsers.py`, `decode_cursor`; PHASE_06, 2026-12-23 23:18 UTC). After the merge that brings
+  it, our own `_refuse_unstorable_text` can go, once our API tests for those inputs pass without it (400 `VALIDATION_FAILED`, `INVALID_CURSOR`).
