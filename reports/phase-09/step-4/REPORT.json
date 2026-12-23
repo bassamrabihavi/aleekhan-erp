@@ -1,0 +1,70 @@
+{
+  "phase": "PHASE_09",
+  "step": "09.4",
+  "commit_sha": "b705da7",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK-AHEAD: PHASE_09 not formally started",
+    "Part A only: 16 operations on 12 paths",
+    "Part B operations not routed",
+    "Private sources NOT read"
+  ],
+  "changes": [
+    "NEW backend/platform_core/api/phase09/",
+    "NEW tests phase09_api.py, test_api_phase09_contract.py, test_api_phase09_flows.py",
+    "CHANGED api/urls.py, docs/api/planned/phase-09.yaml, openapi_contract.py, test_api_contract.py, PHASE_09 tests, PHASE_09_INTEGRATION_NOTES.md"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "ruff, format, mypy, secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-4/logs/01_static.log"
+    },
+    {
+      "command": "makemigrations --check; check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-4/logs/02_makemigrations_check.log"
+    },
+    {
+      "command": "pytest PHASE_09 API and contract tests (86 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-4/logs/03_pytest_api_phase09.log"
+    },
+    {
+      "command": "pytest PHASE_09 engine and rules (177 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-4/logs/04_pytest_engine.log"
+    },
+    {
+      "command": "pytest route parity (4633 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-4/logs/05_pytest_route_parity.log"
+    },
+    {
+      "command": "pytest PHASE_06 API contract (116 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-4/logs/06_pytest_api_phase06.log"
+    },
+    {
+      "command": "full suite, frontend, Playwright",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "No permission seeded: all 16 operations 403 in the product, tested",
+    "401, CSRF, scope, rate limit tests: reports/phase-09/step-4/logs/03_pytest_api_phase09.log"
+  ],
+  "decisions": [
+    "No decision taken. Strict readings: PHASE_09_INTEGRATION_NOTES.md section 18"
+  ],
+  "risks": [
+    "ShipmentLine schema is looser until part B requires the fields again",
+    "Lone surrogate gives 500 in other modules (existing)"
+  ],
+  "evidence_paths": [
+    "reports/phase-09/step-4/logs/"
+  ],
+  "rollback": "revert the commit",
+  "review_request": "PASS"
+}
