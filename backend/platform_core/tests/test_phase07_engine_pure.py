@@ -110,7 +110,7 @@ class Floor:
     """A book with one batch and short commands."""
 
     def __init__(self, facts: RouteFacts, planned: int = 10, policy: Policy = RECOMMENDED) -> None:
-        self.book, self.n = OrderBook(planned, policy, check_release(facts, uom="PIECE").kits), 0
+        self.book, self.n = OrderBook(planned, policy, check_release(facts, uom="PIECE").pairs), 0
         self.b = self.book.create_batch(planned, facts)
 
     def key(self) -> str:
@@ -442,7 +442,7 @@ def test_a_choice_that_changes_the_unit_of_a_used_operation_is_refused() -> None
     f = optional_ops(
         replace(f, ops=tuple(replace(o, kind="WAIT") if o.id == "dry" else o for o in f.ops)), "p"
     )
-    book = OrderBook(4, RECOMMENDED)
+    book = OrderBook(4, RECOMMENDED, check_release(f, uom="PIECE").pairs)
     b = book.create_batch(4, f, {"p": Decision.SKIP})
     assert book.batches[b].route.m["dry"] == 2
     book.output(b, "h", 8, key=1)

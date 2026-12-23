@@ -154,7 +154,7 @@ this branch ends at 0056 and other branches also add migrations.
 | Table | Main columns | Keys and checks |
 |---|---|---|
 | `production_work_order` | order_no, serial_id, technical_package_id, bom_revision_id, opc_revision_id, quantity, uom, schedule_version_id?, status, released_by / at | FK all; partial UNIQUE(serial_id) while live; quantity > 0; pins NOT NULL once released and immutable (trigger) |
-| `production_work_order_kit` | work_order_id, opc_operation_id, confirmed_by, confirmed_at | UNIQUE(work_order, opc_operation); written with the release by the releasing person, append-only; the operation is of the pinned OPC and names no part |
+| `production_work_order_separate_pair` | work_order_id, first_operation_id, second_operation_id, confirmed_by, confirmed_at | UNIQUE(work_order, first, second); first < second by id; written with the release by the releasing person, append-only; both operations are of the pinned OPC. The pair is parallel (`PARALLEL`) or one operation lies behind the other (`PIECES`), 7.2.1 |
 | `production_work_batch` | batch_no, batch_kind (STANDARD, RETURNED_GOODS), work_order_id, serial_id, opc_revision_id, planned_qty, status, source_kind (ORDER, CUSTOMER_RETURN, STORE_BLOCKED), source_id?, returned_qty?, source_work_batch_id?, opening_key? | serial and OPC equal to the work order (composite FK); planned_qty ≥ 0; source_kind ORDER exactly for STANDARD; the four optional columns NOT NULL exactly for RETURNED_GOODS; UNIQUE(opening_key); source ≠ itself, same serial |
 | `production_batch_operation` | work_batch_id, opc_operation_id, units_per_output, line_id?, station_id?, route_decision, state, is_final_gate, replacement_qty (= allowance, 7.3) | UNIQUE(work_batch, opc_operation); exactly one final gate per batch (partial UNIQUE + check at release), never changed afterwards; units_per_output ≥ 1; replacement ≥ 0 |
 | `production_quantity_ledger`, `…_withdrawal` | transaction_id, batch_operation_id, kind, pass_kind, qty, uom, from_bucket?, to_bucket?, activity_id?, rework_order_id?, qc_submission_id?, reason_code_id?, defect_code?, reverses_entry_id?, posting_key, occurred_at, recorded_at, captured_offline; withdrawal: scrap entry, predecessor and successor operation (one row per parallel branch, 7.2.1) | qty integer > 0; allowed (kind, from, to) combinations by CHECK; UNIQUE(posting_key); UNIQUE(reverses_entry_id); UPDATE / DELETE refused by trigger; index (batch_operation, recorded_at) |
@@ -228,27 +228,46 @@ cut parts are always leaves, so body, zip and lining are siblings, joined or not
 | Before both operations there is | Counted as |
 |---|---|
 | a common operation that made or joined something | **one unit** |
-| only a common **kit** | **different units**, when they hold different parts and every cut part of the BOM is accounted for: an operation that does not lie behind both names it, or names an assembly it belongs to. Otherwise one unit: a part nobody names may have been made in the "kit" already |
-| no common operation | different units; refused when both hold the same part or name none |
+| only a common **kit** | **separate pieces** when they hold different parts, confirmed by a person (below); otherwise one unit |
+| no common operation | separate pieces, confirmed by a person; refused when both hold the same part or name none |
 
 A **kit** is material: an operation that names no part, before any work on parts (material check, lamination, common cutting,
 a strip). Nothing is made of it yet.
 
 **What is not certain counts as one unit.** That is the lower reading: no unit is counted that does not exist. The release then
-warns: `COUNTED_AS_ONE_UNIT` names the parallel operations, `PART_WITHOUT_OPERATION` the BOM parts whose naming would settle
-it. There is no warning when the statement is complete: all operations name one part, or the operation before the fork
+warns: `COUNTED_AS_ONE_UNIT` names the parallel operations. There is no warning when the statement is complete: all operations name one part, or the operation before the fork
 names the assembly they belong to. Where one unit in parallel has no countable shape (below), the route is refused.
 
-**A kit is confirmed by a person.** If an operation really *cuts* a part and names none, the graph is the one of an ordinary
-kit. Counted as a kit, its losses would be too high. No rule on the graph can find this, so it is not guessed:
-- `getWorkOrderRouteCheck` answers the derived kits (`kits_to_confirm`), with refusal, warnings, derived units and refused choices.
-- `releaseWorkOrder` carries `confirmed_kit_operation_ids`: the releasing person states that nothing is cut or joined there. The
-  list must be **exactly** the derived one, over all choices tried; otherwise `KIT_NOT_CONFIRMED` names every operation that is
-  missing or too many. Where something *is* cut or joined, engineering names the part or the assembly instead.
-- Who confirmed what is stored with the order (`production_work_order_kit`) and pinned with the route.
-- A batch whose choice of optional operations leads to a kit nobody confirmed is refused the same way (more than 64 combinations).
+**Separate pieces are confirmed by a person (REV-0951).** Two parallel operations can share a piece only if it existed before both.
+When an operation before them made it, the route shows it. When the piece came in **ready made** (a cut body in the kit, a
+bought bag), or when an operation cut it and does not say so, the graph is the same as for two pieces, and the losses would be
+counted apart: 9 bags where 8 bodies are left. No rule on the graph can find this, so it is asked, exactly where the count uses it:
 
-A false confirmation still gives a wrong count; then a named person made a false statement, it is no assumption of the system.
+> *From these two operations on, until both come together: the two sides never work on the same physical piece.*
+
+- **One line per pair of branches**, not per pair of operations. `getWorkOrderRouteCheck` answers them in
+  `separate_pairs_to_confirm`: the first operation of each side (this pair is stored), all operations of both sides, and the pairs
+  among them that are counted as one unit anyway. Pairs behind two starts with nothing before them are included.
+- **Several pieces of one product** at one operation (2 handles) are a separation too: spoiling one handle of bag A and one of
+  bag B is one bag less only when the handles are loose. Kind `PIECES`: the first such operation, and the operation that puts
+  the pieces together. These two are not parallel; everything else is the same.
+- **Complete and as short as possible.** The parallel pairs are visited in route order; one that no earlier line covers becomes
+  a line. So every separation is covered, and since a line only covers pairs behind it on both sides, no line can be left
+  out. Both statements are tested on arbitrary graphs. The lines are built on the full OPC with every choice of
+  optional operations, so one confirmation serves all batches.
+- `releaseWorkOrder` carries exactly these pairs, otherwise `SEPARATE_PIECES_NOT_CONFIRMED` names each one that is missing or too
+  many. They are stored with the order (`production_work_order_separate_pair`) and pinned with the route. A batch whose choices need
+  another pair is refused the same way (possible with more than 64 combinations).
+- **Common cutting and a strip can be confirmed:** something is cut there, but the pieces that leave are separate.
+
+**When a pair is not true, the order is not released, and engineering writes what is so.** Both work on one piece: the same part
+(or the assembly) on both operations, or on the common operation before them; they then count as **one unit**. Two starts: one common operation
+first (for example the check of that part) that names the part, or one after the other. Handles that are already on the bag: no
+part, or the assembly. A false confirmation still gives a wrong count; then a named person made a false statement, it is no
+assumption of the system.
+
+**A BOM part without an operation is a warning** (`PART_WITHOUT_OPERATION`, REV-0952): it is bought in, cut elsewhere, or forgotten. It says
+nothing about the operations that are named, so it no longer stops the release.
 
 **Operations that name no part.** Their unit follows from the place in the route, in this order:
 
@@ -287,9 +306,9 @@ more.
 
 | Route | Reason |
 |---|---|
-| surely the same unit in parallel, but not a section: a branch forks again, a gate inside, different multipliers, crossed joins | `SHARED_UNIT_ROUTE_NOT_SUPPORTED` |
-| not stated whether it is the same unit, and not a section either; two starts on the same part or without a part | `OPERATION_UNIT_UNCLEAR`; names the operations and the BOM parts without an operation. To do: name the part, or the assembly, on every operation, and give every BOM part an operation before the parts are put together |
-| an operation taken for a kit without the confirmation, or a confirmed operation that is none | `KIT_NOT_CONFIRMED` |
+| surely the same unit in parallel, but not a section: a branch forks again, a gate inside, different multipliers, crossed joins, two parallel groups directly after one another | `SHARED_UNIT_ROUTE_NOT_SUPPORTED`. To do for two groups: a joining step (for example a check) between them |
+| not stated whether it is the same unit, and not a section either; two starts on the same part or without a part | `OPERATION_UNIT_UNCLEAR`; names the operations. To do: name the part, or the assembly, on every operation; two starts on one piece need one common operation before them |
+| separate pieces that nobody confirmed, or a confirmed pair that is not asked | `SEPARATE_PIECES_NOT_CONFIRMED` |
 | work on one of **several** pieces of a unit after something was made (one of 2 handles already fixed on the body): losing one handle of bag A and one of B is 1 or 2 bags, the count cannot tell. Also a cutting step that names a strip as its part | `OPERATION_ON_BUILT_IN_PART`. To do: name the assembly when the pieces are fixed to it; when the earlier operation is only material, it names no part |
 | neither multiplier is a whole multiple of the other (2 plates, then 3 clips) | `PART_RATIO_NOT_WHOLE` |
 | more than one last operation. Even without any loss, 5 packed and 5 tagged may be ten different bags; one last operation shows which bags are whole | `LAST_OPERATION_UNCLEAR` |
@@ -297,15 +316,18 @@ more.
 Engineering corrects such a route by naming the part, putting two operations in order, or adding a closing operation. The
 four families of TC/01 (BAG, PCK, BLT, SHOE) are release cases of the tests, as one line and with parallel work on parts, with
 and without their optional steps: all are accepted, and in every run the count equalled the pieces of the shop-floor oracle (7.7).
-That holds for these routes with every BOM part named, not for every route. Quantities and parts there are synthetic.
+That holds for these routes and true confirmations, not for every route. Quantities and parts there are synthetic.
 
 Other ways that were looked at: refusing every parallel route on one unit (stops real work without need); counting the
 branches in a fixed order (forbids tagging before packing); summing losses without their place (exact only when all
 branches are finished, wrong in between and for the allowance of single operations).
 
-**What a count cannot see:** in the middle of a section, 5 painted and 5 stamped bodies may be different ones. The join may
-then record up to 5 although none is ready. That is a false statement by the person, like any invented output; the total
-stays right, and finished quantities come only from the last operation.
+**What a count cannot see:** in the middle of a section, 5 painted and 5 stamped bodies may be different ones.
+- The join may record up to 5 although none is ready. That is a false statement by the person, like any invented output.
+- **`attainable` can then be too high for a while (REV-0953).** Zip and handles go on one body in parallel, 5 bodies and 4 sets of
+  each: if the zips go on bodies 1 to 4 and the handles on 2 to 5, only 3 bags can be made, but attainable says 4. The order stays
+  open until the half-finished bodies are changed or scrapped. `finished` is never too high: it comes only from the last operation.
+- The terminal therefore offers units first that already passed the other branch; whoever works in this order has no such mix.
 
 ### 7.3 Scrap and replacement
 Scrap uses up intake, so scrapped units cannot be made again by themselves. Let `K(o)` = units of operation o whose
@@ -464,8 +486,9 @@ to the queue (`UNIT_POSITION_UNCLEAR`) (REV-0934).
   reviewer's routes of round 2, the families of TC/01 and random processes with random (also wrong or missing) part names,
   every BOM as `engineering/bom.py` accepts it. A count above what the shop floor can still finish fails the test; a
   count below it is only accepted when the release warned.
-  Its releasing person is honest and confirms only operations where nothing is cut or joined; the processes include cutting
-  steps that name no part, and these are not released.
+  Its releasing person answers from the objects: a pair is true when no object is handled on both sides. Three kinds of
+  the reviewer's random processes are played, with separate pieces, with a ready-made part out of the kit, and with one that several starts take.
+  A person who confirms everything gets counts that are too high on the last two kinds, so the question is needed.
 - **Switched-off rules** are noticed, the counting before REV-0915 and before REV-0941 to 0943 among them.
 
 Not proven here: concurrency, the DB triggers, transfers between lines.
@@ -924,5 +947,5 @@ Tests that count planned paths of the shared contract will need the PHASE_07 pat
 7. Engineering: check BOM multipliers and left / right nodes of the pilot packages (P07-C-02 … 04), and whether their routes
    pass the release check of 7.2.1; unclear operations without a part are the likely reason for a refusal (P07-R-02, P07-R-03).
 8. Engineering: name on every operation its part, or the assembly once parts are joined, and give every cut part an operation.
-   A stated unit "set" on material steps would spare the confirmation at each release (`OpcOperation.output_uom` exists, the
-   unit catalogue has no "set").
+   A statement "comes in ready made" on the BOM part would answer most questions of separate pieces at each release (7.2.1); no such
+   field exists.

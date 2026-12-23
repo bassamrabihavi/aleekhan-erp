@@ -39,9 +39,10 @@ from .route import (
     RouteFacts,
     build_route,
     ceil_div,
-    require_confirmed_kits,
+    require_separate_pieces,
     single_gate_route,
 )
+from .separate import Pair, in_id_order
 
 
 class Bucket(StrEnum):
@@ -401,11 +402,12 @@ def pieces(value: object, *, field: str = "qty", minimum: int = 1) -> int:
 class OrderBook:
     """All batches of one work order. Ids are numbers of the book; the services map them to their keys."""
 
-    def __init__(self, quantity: int, policy: Policy, confirmed_kits: Collection[OpId] = ()) -> None:
-        """``confirmed_kits``: stored with the work order at its release; none is assumed."""
+    def __init__(self, quantity: int, policy: Policy, confirmed_pairs: Iterable[Pair] = ()) -> None:
+        """``confirmed_pairs``: separate pieces (``separate``), stored with the work order at its release;
+        none is assumed."""
         self.quantity = pieces(quantity)
         self.policy = policy
-        self.confirmed_kits = frozenset(confirmed_kits)
+        self.confirmed_pairs = frozenset(in_id_order(*p) for p in confirmed_pairs)
         self.closed = False  # work order CLOSED: its shortage was accepted
         self.batches: list[Batch] = []
         self.entries: list[Entry] = []
@@ -540,7 +542,7 @@ class OrderBook:
         if self.batched + n > self.quantity:
             refuse(R7.BATCH_QTY_EXCEEDS_ORDER, field="planned_qty")
         route = build_route(facts, decisions)
-        require_confirmed_kits(route, self.confirmed_kits)
+        require_separate_pieces(facts, route, self.confirmed_pairs)
         return self._add(BatchKind.STANDARD, n, route, facts, dict(decisions or {}))
 
     @property
@@ -564,7 +566,7 @@ class OrderBook:
             others = [o.id for o in b.facts.ops if o.group == group and o.id != op]
             decisions = {o: d for o, d in decisions.items() if o not in others}
         route = build_route(b.facts, decisions)
-        require_confirmed_kits(route, self.confirmed_kits)
+        require_separate_pieces(b.facts, route, self.confirmed_pairs)
         changed = set(route.m) ^ set(b.route.m)
         changed |= {o for o in set(route.m) & set(b.route.m) if route.m[o] != b.route.m[o]}
         for section in set(route.sections) ^ set(b.route.sections):

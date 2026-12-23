@@ -183,7 +183,7 @@ paths:
       tags:
       - production-order
       operationId: getWorkOrderRouteCheck
-      summary: Route check before release, with the kits to confirm
+      summary: Route check before release, with the separate pieces to confirm
       description: Requires permission `production.order.read` (deny by default; no role holds it before the PHASE_07 permission
         matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
         Reads the released package of a DRAFT order, afterwards the pinned one. Answers 200 also when the route is refused
@@ -225,8 +225,9 @@ paths:
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource. DEC-116 (a) APPROVED:
         no skill record stops a start, no committed plan only warns.
-        confirmed_kit_operation_ids are exactly the kits_to_confirm of getWorkOrderRouteCheck, otherwise KIT_NOT_CONFIRMED
-        names the difference; the confirming person is the releasing one.'
+        confirmed_separate_pairs are exactly the pairs in separate_pairs_to_confirm of getWorkOrderRouteCheck, otherwise
+        SEPARATE_PIECES_NOT_CONFIRMED names every missing and every extra pair (field pair:<first id>:<second id>); who cannot
+        confirm a pair lets engineering name the same part or the assembly on both sides. The confirming person is the releasing one.'
       x-aleekhan-permission: production.order.release
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -6099,23 +6100,6 @@ components:
           type: string
           maxLength: 200
           minLength: 1
-    KitConfirmation:
-      type: object
-      additionalProperties: false
-      description: One operation that names no part, and who stated that nothing is cut or joined there.
-      required:
-      - operation_id
-      - confirmed_by
-      - confirmed_at
-      properties:
-        operation_id:
-          type: string
-          format: uuid
-        confirmed_by:
-          type: string
-          format: uuid
-        confirmed_at:
-          $ref: '#/components/schemas/UtcTimestamp'
     LabelLookup:
       type: object
       additionalProperties: false
@@ -8247,6 +8231,84 @@ components:
           type: string
           maxLength: 500
           minLength: 3
+    SeparatePieceConfirmation:
+      type: object
+      additionalProperties: false
+      description: A confirmed pair, and who confirmed it. The smaller id first.
+      required:
+      - first_operation_id
+      - second_operation_id
+      - confirmed_by
+      - confirmed_at
+      properties:
+        first_operation_id:
+          type: string
+          format: uuid
+        second_operation_id:
+          type: string
+          format: uuid
+        confirmed_by:
+          type: string
+          format: uuid
+        confirmed_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+    SeparatePiecePair:
+      type: object
+      additionalProperties: false
+      description: Two operations; the order does not matter in a request, answers give the smaller id first.
+      required:
+      - first_operation_id
+      - second_operation_id
+      properties:
+        first_operation_id:
+          type: string
+          format: uuid
+        second_operation_id:
+          type: string
+          format: uuid
+    SeparatePieceQuestion:
+      type: object
+      additionalProperties: false
+      description: What the releasing person confirms. PARALLEL - no operation of the first side ever works on the same
+        physical piece as an operation of the second side, except the pairs in counted_as_one_unit. PIECES - the operations of
+        one side work on several pieces of one product, and these are loose pieces until the one operation of the other side
+        puts them together. The pair is the first operation of each side.
+      required:
+      - kind
+      - first_operation_id
+      - second_operation_id
+      - first_side_operation_ids
+      - second_side_operation_ids
+      - counted_as_one_unit
+      properties:
+        kind:
+          type: string
+          enum:
+          - PARALLEL
+          - PIECES
+        first_operation_id:
+          type: string
+          format: uuid
+        second_operation_id:
+          type: string
+          format: uuid
+        first_side_operation_ids:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+        second_side_operation_ids:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+        counted_as_one_unit:
+          type: array
+          maxItems: 2000
+          items:
+            $ref: '#/components/schemas/SeparatePiecePair'
     ShiftHandover:
       type: object
       additionalProperties: false
@@ -8913,6 +8975,8 @@ components:
           $ref: '#/components/schemas/PieceBalance'
         attainable_qty:
           $ref: '#/components/schemas/PieceBalance'
+          description: Can be too high while units are inside a parallel section, when its branches worked on different units
+            (a count does not show which). finished_qty never is.
         finished_qty:
           $ref: '#/components/schemas/PieceBalance'
         fg_received_qty:
@@ -8985,7 +9049,7 @@ components:
       - warnings
       - released_by
       - released_at
-      - confirmed_kits
+      - confirmed_separate_pairs
       - row_version
       properties:
         work_order_id:
@@ -9035,13 +9099,13 @@ components:
           oneOf:
           - $ref: '#/components/schemas/UtcTimestamp'
           - type: 'null'
-        confirmed_kits:
+        confirmed_separate_pairs:
           type: array
-          maxItems: 500
+          maxItems: 2000
           items:
-            $ref: '#/components/schemas/KitConfirmation'
-          description: Operations confirmed at release as material only - nothing is cut or joined there. Pinned with the
-            route; empty before the release.
+            $ref: '#/components/schemas/SeparatePieceConfirmation'
+          description: Pairs of operations confirmed at release as never working on the same physical piece. Pinned with
+            the route; empty before the release.
         row_version:
           type: integer
           minimum: 1
@@ -9126,6 +9190,8 @@ components:
           $ref: '#/components/schemas/PieceBalance'
         attainable_qty:
           $ref: '#/components/schemas/PieceBalance'
+          description: Can be too high while units are inside a parallel section, when its branches worked on different units
+            (a count does not show which). finished_qty never is.
         short_qty:
           $ref: '#/components/schemas/PieceBalance'
         operations:
@@ -9138,17 +9204,17 @@ components:
     WorkOrderReleaseRequest:
       type: object
       additionalProperties: false
-      description: The release is also the statement of the releasing person that nothing is cut or joined at the listed operations.
+      description: The release is also the statement of the releasing person that the two operations of every pair never work on
+        the same physical piece (SeparatePieceQuestion). An empty list is valid when nothing is asked.
       required:
-      - confirmed_kit_operation_ids
+      - confirmed_separate_pairs
       properties:
-        confirmed_kit_operation_ids:
+        confirmed_separate_pairs:
           type: array
-          maxItems: 500
+          maxItems: 2000
           uniqueItems: true
           items:
-            type: string
-            format: uuid
+            $ref: '#/components/schemas/SeparatePiecePair'
     WorkOrderRouteCheck:
       type: object
       additionalProperties: false
@@ -9163,7 +9229,7 @@ components:
       - derived_units
       - refused_choices
       - all_choices_tried
-      - kits_to_confirm
+      - separate_pairs_to_confirm
       properties:
         work_order_id:
           type: string
@@ -9199,12 +9265,11 @@ components:
             $ref: '#/components/schemas/RefusedRouteChoice'
         all_choices_tried:
           type: boolean
-        kits_to_confirm:
+        separate_pairs_to_confirm:
           type: array
-          maxItems: 500
+          maxItems: 2000
           items:
-            type: string
-            format: uuid
+            $ref: '#/components/schemas/SeparatePieceQuestion'
     WorkOrderStatus:
       type: string
       enum:
@@ -9358,11 +9423,13 @@ x-aleekhan-conventions:
       Any other route shape is refused at releaseWorkOrder (SHARED_UNIT_ROUTE_NOT_SUPPORTED, OPERATION_UNIT_UNCLEAR, OPERATION_ON_BUILT_IN_PART,
       PART_RATIO_NOT_WHOLE), as is a route with more than one last operation (LAST_OPERATION_UNCLEAR). What flows into
       an operation stays in its unit, whatever part it names, so parallel operations after a common operation that made
-      or joined something work on one unit. An operation without a part and before any work on parts is a kit - its
-      pieces are different units when every part of the BOM has an operation of its own. What is not stated counts as
-      one unit, the lower reading, and the release answer warns and names the operations (COUNTED_AS_ONE_UNIT). A kit is
-      a statement of a person that nothing was cut or joined there - releaseWorkOrder carries exactly the derived kits,
-      otherwise KIT_NOT_CONFIRMED; a batch whose choices lead to another kit is refused the same way. A WAIT
+      or joined something work on one unit. An operation without a part and before any work on parts is a kit. Behind
+      a kit only, or behind two starts, operations that hold different parts are counted as working on separate pieces, and a
+      person confirms every such place (SeparatePieceQuestion) - one pair stands for two whole branches; together the
+      pairs state every separation the count uses. releaseWorkOrder carries exactly these pairs, otherwise SEPARATE_PIECES_NOT_CONFIRMED;
+      a batch whose choices need another one is refused the same way. What is not stated counts as one unit, the lower
+      reading, and the release answer warns and names the operations (COUNTED_AS_ONE_UNIT). PART_WITHOUT_OPERATION only
+      warns - the part is bought in or was forgotten. A WAIT
       keeps the unit of the operation before it. Skipping optional operations is tried at release too; a skip that leaves no countable route
       is refused for the batch.
     closed_order_rule: A CLOSED work order takes no quantity change on its STANDARD batches - output, scrap, rework, submission,
@@ -9401,7 +9468,7 @@ x-aleekhan-conventions:
     refusal_reasons:
       OUTPUT_EXCEEDS_INPUT: STATE_TRANSITION_NOT_ALLOWED
       BATCH_QTY_EXCEEDS_ORDER: STATE_TRANSITION_NOT_ALLOWED
-      KIT_NOT_CONFIRMED: STATE_TRANSITION_NOT_ALLOWED
+      SEPARATE_PIECES_NOT_CONFIRMED: STATE_TRANSITION_NOT_ALLOWED
       NODE_QUANTITY_NOT_COUNTABLE: STATE_TRANSITION_NOT_ALLOWED
       CUT_QTY_MISMATCH: STATE_TRANSITION_NOT_ALLOWED
       PACKAGE_NOT_RELEASED: STATE_TRANSITION_NOT_ALLOWED
