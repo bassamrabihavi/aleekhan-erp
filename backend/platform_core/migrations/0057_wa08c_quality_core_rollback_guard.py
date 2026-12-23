@@ -4,7 +4,7 @@ TEMPORARY NAME, see ``0057_wa08a_quality_core``.
 * Grades: A+ > A > B > C are decided for products (DEC-019 Q2), but the codes are typed in and approved by a second
   person in the system. A migration would record an approval nobody gave, so no row is written.
 * Defect codes (N8-2), sampling numbers (N8-3), criteria and limits (DEC-019 Q3), the material grade list (rest of
-  Q2): factory data, never defaulted. Permissions, roles and grants: N8-1 (open), so every action stays denied.
+  Q2): factory data, never defaulted. Permissions, roles and grants: part d.
 
 Reverse: **refused** (``PHASE08_ROLLBACK_REFUSED``) while any row exists; the reverse of part a would drop it.
 Frozen data: this file must not import application code.

@@ -2,8 +2,8 @@
 the earlier phases.
 
 * Permission per operation = ``x-aleekhan-permission`` of ``docs/api/planned/phase-08.yaml``, with fresh MFA
-  where the permission is flagged. **No migration seeds a quality permission (N8-1 is open), so outside tests
-  every operation answers 403.** Rule gates, maker-checker and state rules live in the engine
+  where the permission is flagged. Who holds it: the matrix migration of the quality core (N8-1; version
+  and decision id are temporary labels). Rule gates, maker-checker and state rules live in the engine
   (``quality/``) and come back as problem+json with the reason in ``errors[0].code``.
 * Reads go through ``quality.services.reads``: 403 without the permission, 404 for a record outside the
   scope, and a list shows exactly the records that the object read would return.

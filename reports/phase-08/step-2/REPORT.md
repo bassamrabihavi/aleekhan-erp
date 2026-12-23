@@ -166,3 +166,69 @@ Results: `reports/phase-08/step-4/REPORT.md` §5; the logs of this step stay as 
 - **DEC-019 Q6** (employer card, 2026-12-23 04:34 UTC): a permit for a lower grade becomes APPROVED only with the consent file and with approvals QA and
   COMMERCIAL of two different people; a second approval by the same person is refused. This closes the question of §9 about two capacities for this kind.
 - Now 21 `phase08_*` functions and one trigger more than in §11 (106).
+
+## 13. Permission matrix of the routed operations (N8-1; uncommitted, base 5dc53cc)
+**Decision:** N8-1, employer card, 2026-12-23 06:06 UTC: inspectors of materials and of products inspect, the quality manager decides, nobody decides on his own
+inspection. This replaces "nothing is seeded, nobody can use it" of §1, §6 and §7 for the 58 routed operations.
+
+**Built:** `0057_wa08d_quality_matrix` after `0057_wa08c`. Name, matrix version 8.0 and `DEC-999` are temporary labels.
+- 28 permissions (10 with MFA, business approval and second person), 59 grants, new roles `qc_inspector` and `quality_manager`, no user assigned. The 13 permissions that only
+  operations without a route use are listed as `LATER` in the file and are not seeded.
+- Moved on to 8.0: `owner_admin`, `qa_inspector`, `commercial_manager` (from 6.0), `operator_terminal` (from 1.0). Earlier grants are unchanged.
+- The reverse is refused (`PHASE08_MATRIX_ROLLBACK_REFUSED`) while one of the two new roles has an assignment, also an ended one. With 0 assignments it restores the exact
+  rows of 0057. When a quality row exists, the matrix is reversed first and then file c refuses, as in PHASE_06.
+- The six rule gates are unchanged. The owner's list of approvals is unchanged.
+
+| Permission `quality.…` | Roles (own = own records only) |
+|---|---|
+| grade.read | owner_admin, qa_inspector, qc_inspector, quality_manager, commercial_manager |
+| spec / sample_plan / defect / ncr `.read` | owner_admin, qa_inspector, qc_inspector, quality_manager |
+| grade / spec / sample_plan `.manage` | qa_inspector |
+| defect.manage; ncr.create, ncr.manage, capa.manage; capa.complete (own) | qa_inspector, qc_inspector |
+| grade / spec / sample_plan / defect `.approve` (MFA) | quality_manager |
+| defect_report.read | owner_admin, qa_inspector, qc_inspector, quality_manager, operator_terminal (own) |
+| defect_report.create | qa_inspector, qc_inspector, operator_terminal (own) |
+| defect_report.triage | quality_manager |
+| ncr.approve_action, .verify, .close; capa.verify_effectiveness (MFA) | quality_manager |
+| deviation.read | owner_admin, qc_inspector, quality_manager, commercial_manager |
+| deviation.request | qc_inspector |
+| deviation.approve (MFA) | quality_manager, commercial_manager |
+| deviation.revoke (MFA) | quality_manager |
+
+**Not settled by the answer or the handoff; the narrower right was taken** (11 cells, `PHASE_08_DISCOVERY.md` §10): who drafts standards (only the inspector of materials); no drafting by the
+manager; triage only by the manager; no reads for engineering, production, planning and management; nothing for the line supervisor; no standards and no permit request for
+commercial; no permit rights for the inspector of materials; no engineering or planning capacity; no completion of an action by an owner outside quality; the operator reads his own reports; the
+owner reads everything in the matrix.
+
+**To settle with PHASE_06, not changed:** v6.0 gives `qa.material_grade.set`, a business approval, to `qa_inspector` and plans `qa.material_hold.release` for him. After N8-1 the quality
+manager decides on material.
+
+**Other changes**
+- Documents and planned contract only, nothing of it is built: source_kind RECEIPT_REVERSED, the notice of PHASE_09, return origin GRADE_ERROR with a third reference
+  `graded_release_record_id`, permit quantity returned with our decision, the good part received with the original submission and disposition. All findings of DISCOVERY §4.2c are closed;
+  two points stay open there (source_kind for the rework of a GRADE_ERROR; its pieces not received yet). Marked PROPOSED, because the agreement does not name it: a GRADE_ERROR gives permit quantity back
+  like the other wrong entries.
+- N8-3 recorded as ASKED (2026-12-23, about 06:25 UTC).
+- `phase08_world.py`: the engine and API tests use a test-only role `syn_quality_all` on top of the product matrix. The matrix itself is tested in `test_phase08_matrix.py` with the product
+  roles only.
+- Version and role pins in 14 test files of PHASE_01 – 06 follow the new matrix; the golden event catalogue has the new migration head.
+- `ops/db/roles_check.sh`: five probes for the matrix.
+
+**Verification** (`reports/phase-08/step-2/logs/matrix/`)
+| Check | Result | Log |
+|---|---|---|
+| ruff check and format, repository root | PASS (845 files) | 01_ruff.log |
+| mypy | PASS (536 files) | 02_mypy.log |
+| makemigrations --check, manage.py check | no changes, no issues | 03_makemigrations_check.log |
+| all PHASE_08 tests, matrix, planned contract, event catalogue | 257 passed | 04_pytest_phase08.log |
+| schema, migration, matrix and privacy tests of PHASE_01 – 06 | 472 passed | 05_pytest_earlier_phases.log |
+| contract, route parity, IDOR, PHASE_06 flows, three race files | 6136 passed | 06_pytest_contracts.log |
+| head → `0057_phase06_count_entry_mark` → head | 0 lines of schema difference; roles, permissions and grants equal to a fresh 0057, 0 lines | 07_migrate_roundtrip.log |
+| roles_check.sh (runtime role) | 312 passed, 0 failed | 08_roles_check.log |
+| mutation of the matrix and its guard | 12 of 12 detected | 09_mutation.log |
+| secret scan | 0 findings | 10_secret_scan.log |
+
+Not run: full suite (DEC-083), frontend, Playwright, backup drill and rollback rehearsal.
+
+**At integration:** `PHASE_08_INTEGRATION_NOTES.md` §2 (labels and the places that name them) and §19 (texts for the registers).
+**Open:** the 11 cells; who decides when the quality manager himself worked on a case; the PHASE_06 grants above; the two points of §4.2c.

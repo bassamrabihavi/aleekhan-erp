@@ -39,6 +39,7 @@ from platform_core.tests.migration_helpers import (
     drop_all_added_kind_counters as _drop_synthetic_new_kind_counters,
 )
 from platform_core.tests.phase08_names import HEAD as P08_HEAD
+from platform_core.tests.phase08_names import versions as versions_on_top
 from platform_core.tests.test_phase04_migrations import _applied, _catalogue, _leaf, _migrate, _snapshot
 from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx  # pytest fixture
 
@@ -190,14 +191,16 @@ def test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants() -> None:
     ) == {("SCOPE", "")}
     new = {r.code: r for r in Role.objects.filter(code__in=list(V60.ROLES))}
     assert set(new) == set(V60.ROLES) and len(new) == 5
-    assert {(r.kind, r.status, r.matrix_version, r.decision_id, r.provenance) for r in new.values()} == {
-        ("BUSINESS", "ACTIVE", "6.0", "DEC-094", "MIGRATION_SEED")
+    assert {(r.kind, r.status, r.decision_id, r.provenance) for r in new.values()} == {
+        ("BUSINESS", "ACTIVE", "DEC-094", "MIGRATION_SEED")
     }
+    # the PHASE_08 matrix moved qa_inspector, owner_admin and commercial_manager on; the v6.0 grants stay
+    assert {c: r.matrix_version for c, r in new.items()} == versions_on_top(dict.fromkeys(V60.ROLES, "6.0"))
     assert not RoleAssignment.objects.filter(role__code__in=list(V60.ROLES)).exists()  # DEC-003
     versions = dict(
         Role.objects.filter(code__in=list(V60.PREVIOUS_VERSIONS)).values_list("code", "matrix_version")
     )
-    assert versions == dict.fromkeys(V60.PREVIOUS_VERSIONS, "6.0")
+    assert versions == versions_on_top(dict.fromkeys(V60.PREVIOUS_VERSIONS, "6.0"))
     # nobody else holds a PHASE_06 permission (employee, it_ops, security_auditor, toolroom_keeper, ...)
     assert set().union(*grants.values()) == set(V60.ROLES) | set(V60.PREVIOUS_VERSIONS)
     for role in ("employee", "it_ops", "security_auditor", "toolroom_keeper"):

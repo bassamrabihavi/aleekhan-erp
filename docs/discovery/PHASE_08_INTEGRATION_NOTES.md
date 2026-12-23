@@ -5,21 +5,25 @@ Work-ahead: PHASE_08 is not formally started. Built 2026-12-22 / 23 on `cloud-vm
 orchestrator when PHASE_06 is accepted and PHASE_08 is started. Evidence: `reports/phase-08/step-2/REPORT.md`.
 
 ## 1. What exists
-19 `quality_*` tables, 21 `phase08_*` functions, no seed, no permission, no API, no audit / outbox event type.
-Left out on purpose: inspections, QC submissions, dispositions, release record, product holds, returns, permission
-seed (N8-1), and the use ledger of a deviation permit (§6).
+19 `quality_*` tables, 21 `phase08_*` functions, no quality record, and the permission matrix of the routed operations (file d, §19).
+Left out on purpose: inspections, QC submissions, dispositions, release record, product holds, returns and the use ledger of a deviation permit (§6).
 
 ## 2. Renumbering (one pass, after PHASE_06 is accepted)
-1. Rename the three files `0057_wa08a_quality_core`, `0057_wa08b_quality_core_guards`,
-   `0057_wa08c_quality_core_rollback_guard` in `backend/platform_core/migrations/` to the next free numbers.
-2. `dependencies`: file a → the then current PHASE_06 (or PHASE_07) head; b → a; c → b. If PHASE_06 adds a migration
+1. Rename the four files `0057_wa08a_quality_core`, `0057_wa08b_quality_core_guards`,
+   `0057_wa08c_quality_core_rollback_guard`, `0057_wa08d_quality_matrix` in `backend/platform_core/migrations/` to the next free numbers.
+2. `dependencies`: file a → the then current PHASE_06 (or PHASE_07) head; b → a; c → b; d → c. If PHASE_06 adds a migration
    before that, Django reports two leaves until a is re-pointed.
-3. `backend/platform_core/tests/phase08_names.py`: `BEFORE`, `CORE`, `GUARDS`, `ROLLBACK_GUARD` (all tests read these).
+3. `backend/platform_core/tests/phase08_names.py`: `BEFORE`, `CORE`, `GUARDS`, `ROLLBACK_GUARD`, `MATRIX` (all tests read these).
 4. `backend/platform_core/engine/events.py` `SCHEMA_MIGRATION_HEAD` and
-   `backend/platform_core/tests/golden/event_catalogue.golden.json`: the new name of file c.
+   `backend/platform_core/tests/golden/event_catalogue.golden.json`: the new name of file d.
+   `devtools/phase08_factories.py` `ensure_phase08_catalogue` imports file d by name.
 5. `backend/scripts/db_roundtrip.sh`: the literal `0057_phase06_count_entry_mark` is the migration before file a;
    change it only if file a gets another dependency.
-6. Docstrings of the three files (remove "TEMPORARY NAME").
+6. Docstrings of the four files (remove "TEMPORARY NAME").
+   **Matrix labels in file d:** `MATRIX_VERSION` "8.0" → the next version after PHASE_07; `DECISION` "DEC-999" → the DEC id of N8-1;
+   `PREVIOUS_VERSIONS` → the versions that the PHASE_07 matrix leaves. Places that name "8.0" or `DEC-999` literally: `ops/db/roles_check.sh`,
+   `test_phase08_matrix.py`, `test_phase01_schema.py`, `test_phase01_step5_backend.py`, `test_phase01_step7_dec056_v13.py`, `test_phase02_schema.py`,
+   `test_api_phase02_integration_access.py`, the operation texts "matrix 8.0" of the planned contract and its test.
 7. A database that already applied the temporary names: reverse to the migration before a, then migrate again.
 
 The name must keep the form `NNNN_name`: `ck_outbox_event_schema_migration_fmt` refuses an outbox row that names
@@ -63,7 +67,7 @@ another form, so `0057p08a_...` as head would make every outbox insert fail. `00
 >   `backend/scripts/db_roundtrip.sh`.
 > - Changed: migration head in `engine/events.py`, the event catalogue golden file and the PHASE_03 – 06 migration tests.
 > - Not included: inspections, submissions, dispositions, release record, product holds, returns, permit use ledger,
->   permission seed.
+>   permissions of operations that are not routed.
 
 ## 5. Text for the ops documents
 - `docs/ops/ROLLBACK.md`: "`<c>` refuses its reverse (`PHASE08_ROLLBACK_REFUSED`) while any `quality_*` row exists: the
@@ -211,30 +215,29 @@ A product grade code other than A+ / A / B / C, or with another rank, is refused
 > - Added: use cases for grade codes, customer standards, sampling plans, defect codes, defect reports, NCR, CAPA and deviation permits; pure
 >   rules for the grade comparison (DEC-019 Q1), the permit match, what is left of a permit and lot eligibility; the hold state read for
 >   PHASE_07; 49 event types; refusal reasons (golden).
-> - Closed until decided: five of the six rule gates (section 8); DEC-019 Q6 is decided. No permission is seeded, so no command is usable in the product.
+> - Closed until decided: five of the six rule gates (section 8); DEC-019 Q6 is decided. Who may use them: 08.4 matrix.
 > - Not included: inspections, submissions, dispositions, release records, product holds, returns, API, UI.
 
 ## 12. For the later steps and other phases
 - **08.4 API**: map `If-Match` to `expected_version`. The service stores its own idempotency record under a derived key, so the API layer can keep the
   same HTTP key. Reads (`services/reads.py`) use `limit` / `offset`; the contract uses a cursor.
-- **Permission seed (N8-1)**: `quality.*` permissions, roles `quality_manager` / `qc_inspector`, MFA flags as in the contract; `permits.CAPACITY_ROLES` maps QA to
-  `quality_manager` and COMMERCIAL to `commercial_manager` (DEC-019 Q6); the seed must create `quality_manager` (N8-1: ASKED). `quality.capa.complete`, `quality.defect_report.create` / `.read` work with the grant mode OWN.
+- **Permissions**: §19. `permits.CAPACITY_ROLES` maps QA to `quality_manager` and COMMERCIAL to `commercial_manager` (DEC-019 Q6). `quality.capa.complete`, `quality.defect_report.create` / `.read` work with the grant mode OWN.
 - **Expiry job**: `permits.expire_due` needs a job definition (seed). Validity never depends on it.
 - **PHASE_06**: `pure.eligible(lot, line)` answers exactly as `warehouse.pure.lot_refusal` (tested over all combinations). Not wired. PHASE_06 has no
   service-level read of one lot (only its API view); `holds.quality_hold_state` therefore checks `warehouse.stock.read` and reads
   `MaterialLot.quality_status`. A small read in PHASE_06 should replace that.
 - **PHASE_07**: `quality_hold_state(work_batch_id=...)` answers UNKNOWN, which blocks, until product holds exist. The caller needs
   `warehouse.stock.read` for the lot part; operators may not have it.
-- **Wrong dispatch or receipt** (employer card, 2026-12-23 04:33 UTC): DISCOVERY §4.2c. Six points are open with PHASE_09 and PHASE_07; nos. 4 and 5 are contradictions
-  between their texts and must be settled before the return step.
+- **Wrong dispatch or receipt** (employer card, 2026-12-23 04:33 UTC): DISCOVERY §4.2c, all findings closed with PHASE_09 and PHASE_07. The return step must build: the notice (blocks
+  withdrawal, correction and reversal), the request at the count, rework and scrap with RECEIPT_REVERSED and the receipt id, the original disposition on the new release of
+  the good part, and origin GRADE_ERROR (release ON_HOLD). Open: the source_kind of a GRADE_ERROR, and its pieces that were not received yet.
 - **Lock order**, agreed by PHASE_08 and PHASE_09 (2026-12-23): work batch, QC release record, deviation permit, stock balance. Permit booking: §6.
 
 ---
 
 # PHASE_08 / 08.4 (independent part) — integration notes
 
-The API: `backend/platform_core/api/phase08/`, 43 paths with 58 operations. No permission is seeded (N8-1), so outside tests every operation
-answers 403. Evidence: `reports/phase-08/step-4/REPORT.md`.
+The API: `backend/platform_core/api/phase08/`, 43 paths with 58 operations. Who may use them: §19. Evidence: `reports/phase-08/step-4/REPORT.md`.
 
 ## 13. One factory standard per material
 **DECIDED (employer card, 2026-12-23 04:32 UTC):** one factory standard per material, the same for all customers. Product standard: customer compulsory (DEC-019 Q3).
@@ -273,12 +276,11 @@ let `test_api_phase08_contract.py` read `oc.spec()`.
 >   a permit for a lower grade is approved by quality and commercial, two people, with consent (DEC-019 Q6, employer 2026-12-23);
 >   broken text and times outside 2000 – 2199 answer 400; `retireQualitySpecRevision` takes a later `effective_to`, so a customer changes the level of
 >   his standards without a gap.
-> - Not included: every operation that needs inspections, submissions, dispositions, release records, product holds or returns; UI; permission seed.
+> - Not included: every operation that needs inspections, submissions, dispositions, release records, product holds or returns; UI.
 
 Two new refusal reasons (`GRADE_IS_DECIDED`, `GRADE_IN_USE`, §9), no new top-level code and no new event type.
 
 ## 18. For the later steps
-- **Permission seed (N8-1)** makes the routes usable; `test_the_product_gives_no_role_any_quality_operation` must then become the role grid.
 - **Permit figures**: `reserved_quantity` and `dispatched_quantity` are 0 in `api/phase08/serializers.py` because no release record exists; replace
   them when it does. `missing_capacities` follows DEC-019 Q6 for a lower grade and the proposal N8-8 for other kinds.
 - **PHASE_07 fields**: remove them from `later=` in `case_views.py` when their tables exist.
@@ -286,3 +288,22 @@ Two new refusal reasons (`GRADE_IS_DECIDED`, `GRADE_IN_USE`, §9), no new top-le
 - There is no read of the approved standard of a material yet (`approved_standard` asks for a customer); the incoming inspection needs one.
 - **Other phases (proposal, not changed here):** the shared idempotency hash of the request body cannot encode a lone surrogate, so such a text ends as
   500 in the APIs of other phases. PHASE_08 refuses it first (`api/phase08/common.py`); one check in the shared body handling would serve all.
+
+---
+
+# PHASE_08 — permission matrix (N8-1)
+
+## 19. Text for `docs/security/PERMISSION_MATRIX_DRAFT.md` (new section, after the one of PHASE_07)
+> **Matrix v8.0 (temporary label), N8-1: employer card, 2026-12-23 06:06 UTC.** Migration `<d>`: 28 permissions `quality.*` of the 58 routed operations,
+> two new BUSINESS roles `qc_inspector` «بازرس محصول» and `quality_manager` «مدیر کیفیت», no user assigned. Moved on to the version: `owner_admin`,
+> `qa_inspector`, `commercial_manager` (6.0), `operator_terminal` (1.0). Grants of earlier versions do not change. The table and the 11 cells where the narrower
+> right was taken: `PHASE_08_DISCOVERY.md` §10. The owner reads and decides nothing (DEC-003); the exception list of the owner is unchanged.
+
+For the other registers:
+- `control/decisions`: N8-1 DECIDED 2026-12-23 06:06 UTC (needs a DEC id); N8-3 ASKED 2026-12-23 about 06:25 UTC. Open rest of N8-1: who decides when the quality manager himself worked on
+  the case, and the cells of §10.
+- `docs/ops/ROLLBACK.md`: "`<d>` refuses its reverse (`PHASE08_MATRIX_ROLLBACK_REFUSED`) while `qc_inspector` or `quality_manager` has an assignment, also an ended one.
+  Reversing it takes the quality rights away from all roles and puts the four re-used roles back on their previous version."
+- `CHANGELOG.md`: "Added: permission matrix of the routed quality operations (N8-1); tests `test_phase08_matrix.py`; a PHASE_08 matrix block in `ops/db/roles_check.sh`."
+- PHASE_06: `qa.material_grade.set` (granted) and `qa.material_hold.release` (WITHHELD) name `qa_inspector`; after N8-1 the quality manager decides on material. To settle there.
+- Every matrix migration above this one must restore its versions in the same way; the migration tests of PHASE_03 – 06 read `phase08_names.V80`.

@@ -271,6 +271,7 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         "supply_manager",
         "data_integration_officer",
     }
+    phase08_roles = {"qc_inspector", "quality_manager"}
     assert (
         set(roles)
         == set(ROLE_COLUMNS.values())
@@ -279,6 +280,7 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         | phase04_roles
         | phase05_roles
         | phase06_roles
+        | phase08_roles
     )
     assert {r.status for r in roles.values()} == {"ACTIVE"}
     # DEC-056 (+ extensions): owner_admin moved v1.1 -> v1.2 -> v1.3; DEC-057 (matrix v2.0, 0022) moved
@@ -296,7 +298,9 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
     # added three BUSINESS roles at 5.0 and moved owner_admin, management_viewer, planning_officer,
     # production_manager and commercial_manager to 5.0 (PHASE_05 section 13); matrix v6.0 (0054, DEC-094 =
     # N6-1 (a) APPROVED) added five BUSINESS roles at 6.0 and moved owner_admin, management_viewer,
-    # planning_officer, production_manager, commercial_manager and supply_officer to 6.0 (PHASE_06 section 14)
+    # planning_officer, production_manager, commercial_manager and supply_officer to 6.0 (PHASE_06, section
+    # 14); the PHASE_08 matrix (N8-1, temporary label 8.0) added two BUSINESS roles and moved owner_admin,
+    # commercial_manager, qa_inspector and operator_terminal on
     changed = {c: r.matrix_version for c, r in roles.items() if r.matrix_version != "1.0"}
     assert changed == {
         **{code: "2.0" for code in PHASE02_ROLE_COLUMNS.values()},
@@ -304,15 +308,18 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         **{code: "4.0" for code in phase04_roles},
         **{code: "5.0" for code in phase05_roles},
         **{code: "6.0" for code in phase06_roles},
+        **{code: "8.0" for code in phase08_roles},
+        "qa_inspector": "8.0",
+        "operator_terminal": "8.0",
         "engineering_officer": "4.0",
         "engineering_approver": "4.0",
         "supply_officer": "6.0",
         "planning_officer": "6.0",
-        "owner_admin": "6.0",
+        "owner_admin": "8.0",
         "management_viewer": "6.0",
         "product_data_steward": "4.0",
         "production_manager": "6.0",
-        "commercial_manager": "6.0",
+        "commercial_manager": "8.0",
     }
     technical = {c for c, r in roles.items() if r.kind == "TECHNICAL"}
     assert technical == {"owner_admin", "it_ops", "security_auditor"}

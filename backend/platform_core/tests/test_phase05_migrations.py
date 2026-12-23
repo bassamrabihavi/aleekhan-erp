@@ -20,6 +20,7 @@ from platform_core.tests.migration_helpers import (
     drop_all_added_kind_counters as _drop_synthetic_new_kind_counters,
 )
 from platform_core.tests.phase08_names import HEAD as P08_HEAD
+from platform_core.tests.phase08_names import without_v80
 from platform_core.tests.test_phase04_migrations import (
     APP,
     _applied,
@@ -80,15 +81,16 @@ def test_0046_0049_reverse_to_0045_and_forward_restore_the_same_schema_and_catal
         )
         assert not _rows("SELECT 1 FROM platform_job_definition WHERE job_type = %s", [SEED05.JOB_TYPE])
         after = _catalogue()
+        catalogue_before_p08 = without_v80(catalogue_before)  # the PHASE_08 matrix reverses first
         assert after["permissions"] == [
             p
-            for p in catalogue_before["permissions"]
+            for p in catalogue_before_p08["permissions"]
             if p[0] not in V50.PERMISSIONS and p[0] not in V60.PERMISSIONS
         ]
         # 0054 (v6.0) reverses first, then 0049 (v5.0)
         assert after["roles"] == [
             (code, kind, status, V50.PREVIOUS_VERSIONS.get(code, V60.PREVIOUS_VERSIONS.get(code, version)))
-            for code, kind, status, version in catalogue_before["roles"]
+            for code, kind, status, version in catalogue_before_p08["roles"]
             if code not in V50.ROLES and code not in V60.ROLES
         ]
         assert after["sources"] == catalogue_before["sources"]
@@ -142,7 +144,8 @@ def test_0049_reverse_is_refused_while_a_user_holds_a_v50_role() -> None:
 
 def without_v60(catalogue: dict[str, list[tuple[Any, ...]]]) -> dict[str, list[tuple[Any, ...]]]:
     """The catalogue as the reverse of 0054 (matrix v6.0, DEC-094) leaves it: no v6.0 permission or role, the
-    re-used roles back on their previous version."""
+    re-used roles back on their previous version. The PHASE_08 matrix is on top and reverses first."""
+    catalogue = without_v80(catalogue)
     return {
         "sources": catalogue["sources"],
         "permissions": [p for p in catalogue["permissions"] if p[0] not in V60.PERMISSIONS],

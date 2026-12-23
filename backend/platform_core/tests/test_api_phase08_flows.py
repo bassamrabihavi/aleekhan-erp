@@ -1,7 +1,7 @@
 """08.4 HTTP flows of the routed PHASE_08 operations against PostgreSQL (real sessions, committed rows).
 
 SYNTHETIC data only («محیط آزمایشی — داده ساختگی»); the quality permissions exist only in this throw-away
-database (``phase08_world.seed_permissions``, N8-1 is open) and a gate is open only where a test opens it.
+database (``phase08_world.seed_permissions``) and a gate is open only where a test opens it.
 Every response is validated against ``docs/api/planned/phase-08.yaml``.
 
 Covers: life cycles through HTTP, second person, ETag / If-Match 412 on real records, idempotent replay and a
@@ -564,7 +564,7 @@ def test_a_foreign_record_and_an_unknown_one_look_the_same(w: World) -> None:
 
 def test_a_unit_scope_reaches_no_quality_record(w: World) -> None:
     """Quality records name no unit, so a grant limited to a unit reaches none of them (fail closed)."""
-    c = Api(with_roles("quality_manager", scope_kind="ORG_UNIT", scope_unit=org_unit()))
+    c = Api(with_roles("syn_quality_all", scope_kind="ORG_UNIT", scope_unit=org_unit()))
     ser = f8.a_serial()
     draft = f8.spec_revision()
     plan = f8.sample_plan_revision()

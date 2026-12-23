@@ -13,12 +13,13 @@ import hashlib
 import secrets
 import time
 from datetime import UTC, datetime, timedelta
+from importlib import import_module
 from typing import Any
 
 from django.db.models.functions import Now
 
 from platform_core.documents.models import DocumentRevision
-from platform_core.identity.models import User
+from platform_core.identity.models import Permission, User
 from platform_core.product_identity.models import Serial
 from platform_core.quality.models import (
     QualityCapaAction,
@@ -51,6 +52,16 @@ NOTE = f"یادداشت ساختگی {SYN}"
 
 def _n() -> str:
     return secrets.token_hex(4)
+
+
+def ensure_phase08_catalogue() -> None:
+    """After a transactional flush: the permission matrix of the quality core, part d (frozen values). Call
+    after ``ensure_phase06_catalogue`` (re-used roles move on from 6.0)."""
+    from .phase03_factories import _ensure_matrix_v30
+
+    matrix = import_module("platform_core.migrations.0057_wa08d_quality_matrix")
+    if not Permission.objects.filter(action__in=list(matrix.PERMISSIONS)).exists():
+        _ensure_matrix_v30(matrix)
 
 
 def step(obj: Any, by: User, state: str, **cols: Any) -> Any:

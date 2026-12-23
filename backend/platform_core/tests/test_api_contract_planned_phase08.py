@@ -18,6 +18,7 @@ Static tests only (no database). They pin what 08.4 may not weaken:
 from __future__ import annotations
 
 import functools
+import itertools
 import re
 from pathlib import Path
 from typing import Any
@@ -282,7 +283,10 @@ def test_every_operation_needs_the_session_and_a_proposed_permission() -> None:
         assert "security" not in op, op_id  # never public
         assert PERMISSION.match(op["x-aleekhan-permission"]), op_id
         used.add(op["x-aleekhan-permission"])
-        assert "N8-1" in op["description"], op_id  # deny by default until the matrix is decided
+        # N8-1 is decided: the routed ones are in the matrix; the others have none before their step
+        routed = op["description"].startswith("ROUTED")
+        marks = ("matrix 8.0" in op["description"], "not granted before its step" in op["description"])
+        assert marks == (routed, not routed) and "N8-1 decided" in op["description"], op_id
         assert {"401", "403", "429"} <= set(op["responses"]), op_id
         if "{" in path:
             assert "404" in op["responses"], op_id  # out of scope = 404 (BOLA/IDOR)
@@ -677,8 +681,8 @@ def test_customer_returns_are_inspected_again_into_a_new_marked_release() -> Non
     } <= set(request["required"])
     assert not {p for p in request["properties"] if re.search(r"customer|contact|name", p)}
     errors = ["DISPATCH_ENTRY_ERROR", "RECEIPT_ENTRY_ERROR"]
-    assert schemas["ReturnOrigin"]["enum"] == ["REFUSED", "AFTER_ACCEPTANCE", *errors]
-    # exactly one of shipment line and receipt is named, by origin (employer card, 2026-12-23 04:33 UTC)
+    assert schemas["ReturnOrigin"]["enum"] == ["REFUSED", "AFTER_ACCEPTANCE", *errors, "GRADE_ERROR"]
+    # one of shipment line, receipt and wrongly graded release is named, by origin (PHASE_09 INV-09-14)
     body: dict[str, Any] = {
         "return_reinspection_id": UUID_A,
         "return_id": UUID_A,
@@ -694,15 +698,16 @@ def test_customer_returns_are_inspected_again_into_a_new_marked_release() -> Non
         "created_at": NOW,
         "row_version": 1,
     }
-    line_, receipt = (
-        {"shipment_line_id": UUID_A, "receipt_id": None},
-        {"shipment_line_id": None, "receipt_id": UUID_A},
-    )
+    ids = ("shipment_line_id", "receipt_id", "graded_release_record_id")
+    assert set(ids) <= set(request["required"])
     for origin in schemas["ReturnOrigin"]["enum"]:
-        right, wrong = (receipt, line_) if origin == "RECEIPT_ENTRY_ERROR" else (line_, receipt)
-        assert _valid("ReturnReinspection", {**body, "origin": origin, **right}), origin
-        for bad_ids in (wrong, {**line_, **{"receipt_id": UUID_A}}, {**receipt, "receipt_id": None}):
-            assert not _valid("ReturnReinspection", {**body, "origin": origin, **bad_ids}), origin
+        named = {"RECEIPT_ENTRY_ERROR": ids[1], "GRADE_ERROR": ids[2]}.get(origin, ids[0])
+        for combination in itertools.product((None, UUID_A), repeat=3):
+            given = dict(zip(ids, combination, strict=True))
+            right = {k for k, v in given.items() if v} == {named}
+            assert _valid("ReturnReinspection", {**body, "origin": origin, **given}) is right, (origin, given)
+        many = {**dict.fromkeys(ids), named: UUID_A, "original_release_record_ids": [UUID_A, UUID_B]}
+        assert _valid("ReturnReinspection", {**body, "origin": origin, **many}) is (named == ids[0]), origin
     assert schemas["ReinspectionOutcome"]["enum"] == ["RELEASED", "REWORK", "SCRAP"]
     assert "sum exactly to the counted quantity" in schemas["ReturnDisposition"]["description"]
     assert "customer_return_id" in schemas["ReleaseRecord"]["required"]
@@ -817,7 +822,12 @@ def test_every_release_has_a_work_batch_and_a_submission_names_its_source() -> N
     assert "work_batch_id" in record["required"]
     assert record["properties"]["work_batch_id"]["type"] == "string"  # never null
     submission = _schemas()["InspectionSubmission"]
-    assert submission["properties"]["source_kind"]["enum"] == ["ORDER", "CUSTOMER_RETURN", "STORE_BLOCKED"]
+    assert submission["properties"]["source_kind"]["enum"] == [
+        "ORDER",
+        "CUSTOMER_RETURN",
+        "STORE_BLOCKED",
+        "RECEIPT_REVERSED",
+    ]
     assert {"source_kind", "source_id"} <= set(submission["required"])
     assert "customer_return_id" not in submission["properties"]
     body: dict[str, Any] = dict.fromkeys(submission["properties"], UUID_A)
@@ -826,7 +836,7 @@ def test_every_release_has_a_work_batch_and_a_submission_names_its_source() -> N
     body |= {"submitted_quantity": {"quantity": 1, "unit": "PIECE"}, "parent_submission_id": None}
     assert _valid("InspectionSubmission", {**body, "source_kind": "ORDER", "source_id": None})
     assert not _valid("InspectionSubmission", {**body, "source_kind": "ORDER", "source_id": UUID_A})
-    for kind in ("CUSTOMER_RETURN", "STORE_BLOCKED"):
+    for kind in ("CUSTOMER_RETURN", "STORE_BLOCKED", "RECEIPT_REVERSED"):
         assert _valid("InspectionSubmission", {**body, "source_kind": kind, "source_id": UUID_A})
         assert not _valid("InspectionSubmission", {**body, "source_kind": kind, "source_id": None})
 
@@ -866,7 +876,26 @@ def test_a_disposition_is_taken_back_only_as_a_whole() -> None:
     }
     assert "withdrawn_release_record_ids" in _schemas()["DispositionReversal"]["required"]
     for op_id in ("withdrawReleaseRecord", "correctReleaseRecord"):
-        assert "RECEIPT_ENTRY_ERROR" in _ops()[op_id]["description"], op_id
+        assert "neither a notice nor a return of a wrong receipt" in _ops()[op_id]["description"], op_id
+
+
+def test_goods_of_a_wrong_receipt_or_a_wrong_grade_follow_the_agreed_way() -> None:
+    """Agreed with PHASE_07 and PHASE_09 on 2026-12-23 (discovery 4.2c)."""
+    conv = _conv()
+    notice = conv["return_notice_rule"]
+    for part in ("return id, receipt id", "release record ids, received quantity", "a count of 0 sends none",
+                 "RELEASE_RECORD_IN_USE, DISPOSITION_IN_USE"):  # fmt: skip
+        assert part in notice, part
+    for op_id in ("reverseQcDisposition", "withdrawReleaseRecord", "correctReleaseRecord"):
+        assert "return_notice_rule" in _ops()[op_id]["description"], op_id
+    wrong = conv["wrong_receipt_rule"]
+    assert "the original qc_submission_id and the original disposition_id" in wrong
+    assert "RECEIPT_REVERSED, source_id = our return disposition id" in wrong
+    assert "source_receipt_id is set exactly for RECEIPT_REVERSED" in conv["production_rule"]
+    assert "RECEIPT_REVERSED" in _ops()["decideReturnDisposition"]["description"]
+    grade = conv["grade_error_rule"]
+    assert "the receipt is not taken back" in grade and "ON_HOLD" in grade
+    assert len(conv["wrong_receipt_open_points"]) == 2  # the only points still open
 
 
 def test_blocked_goods_leave_the_store_only_on_a_quality_disposition() -> None:
@@ -889,7 +918,7 @@ def test_reworked_returns_come_back_as_a_first_submission_without_the_return_mar
     mark = _schemas()["InspectionSubmission"]["properties"]["source_id"]
     assert "Submission 1" in mark["description"] and "does not carry the return mark" in mark["description"]
     assert (
-        "open_returned_goods_rework(caller, *, source_kind CUSTOMER_RETURN | STORE_BLOCKED"
+        "open_returned_goods_rework(caller, *, source_kind CUSTOMER_RETURN | STORE_BLOCKED | RECEIPT_REVERSED"
         in (_conv()["production_rule"])
     )
     assert "counted quantity as returned_qty" in _ops()["decideReturnDisposition"]["description"]

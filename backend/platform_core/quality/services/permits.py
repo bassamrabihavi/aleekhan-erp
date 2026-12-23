@@ -42,8 +42,8 @@ from ..refusals import R8, refuse
 
 RES: Final = "quality.deviation_permit"
 UNITS: Final = ("PIECE", "PAIR")
-# In which capacity a role approves. QA and COMMERCIAL: DEC-019 Q6; the others are a proposal (N8-8). The role
-# ``quality_manager`` does not exist yet (N8-1, asked).
+# In which capacity a role approves. QA and COMMERCIAL: DEC-019 Q6; the others are a proposal (N8-8). The
+# first two hold the approval permission (matrix migration, N8-1); the other two do not.
 CAPACITY_ROLES: Final[Mapping[str, frozenset[str]]] = {
     DeviationCapacity.QA: frozenset({"quality_manager"}),
     DeviationCapacity.COMMERCIAL: frozenset({"commercial_manager"}),

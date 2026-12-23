@@ -190,9 +190,9 @@ def test_the_gate_of_a_grade_permit_still_works_when_the_decision_is_taken_back(
     )
 
 
-def test_nobody_holds_a_quality_permission_in_the_product() -> None:
-    """Without the test seed every command and every read ends with 403 (N8-1 is open)."""
-    who = holder("qa_inspector", "commercial_manager", "engineering_approver", "planning_manager")
+def test_roles_outside_the_quality_matrix_reach_nothing_in_the_product() -> None:
+    """Without the test seed: 403 on every command and read; the owner reads and decides nothing (DEC-003)."""
+    who = holder("engineering_approver", "planning_manager", "production_manager", "management_viewer")
     out = World.__new__(World)
     g = f8.grade("A")
     refused(lambda: out.call(grades.approve_grade, who, g, note=NOTE), code="ACCESS_DENIED")

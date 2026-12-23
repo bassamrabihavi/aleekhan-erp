@@ -1,0 +1,5 @@
+# ruff check . && ruff format --check .
+# base 5dc53cc + uncommitted matrix, 2026-12-23T08:22:53Z
+All checks passed!
+845 files already formatted
+# exit 0

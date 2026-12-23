@@ -60,6 +60,7 @@ from platform_core.resources.models import (
     CalendarRotationDay,
     CalendarShift,
 )
+from platform_core.tests.phase08_names import versions as versions_on_top
 from platform_core.workforce.models import PlannedAbsence, ShiftAssignment, SkillValidity
 
 from . import openapi_contract as oc
@@ -316,7 +317,9 @@ def test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned() ->
     )
     # 0054 (DEC-094 = N6-1 (a) APPROVED) moved every PHASE_05 re-used role on to 6.0
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
-    assert versions == {c: "6.0" if c in v60.PREVIOUS_VERSIONS else "5.0" for c in V50.PREVIOUS_VERSIONS}
+    assert versions == versions_on_top(  # PHASE_08 matrix
+        {c: "6.0" if c in v60.PREVIOUS_VERSIONS else "5.0" for c in V50.PREVIOUS_VERSIONS}
+    )
     # nobody else holds a PHASE_05 permission (employee, it_ops, security_auditor, other business roles)
     holders = set().union(*grants.values())
     assert holders == set(V50.ROLES) | set(V50.PREVIOUS_VERSIONS)

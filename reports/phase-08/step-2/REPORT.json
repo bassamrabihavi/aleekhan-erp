@@ -9,7 +9,8 @@
     "Not built: inspections, submissions, dispositions, release record, product holds, returns, permission seed, permit use ledger",
     "08.1 documents and planned contract updated: DEC-019 Q3, REV-1208, REV-1209, source_kind/source_id, new production only",
     "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set",
-    "REWORK after REVIEW.md (REV-1220..1226) and gap-free standard periods: uncommitted on b5bf1a5, REPORT.md section 11"
+    "REWORK after REVIEW.md (REV-1220..1226) and gap-free standard periods: uncommitted on b5bf1a5, REPORT.md section 11",
+    "PERMISSION MATRIX (N8-1, employer card 2026-12-23 06:06 UTC): 28 permissions of the 58 routed operations, two roles; uncommitted on 5dc53cc, REPORT.md section 13"
   ],
   "changes": [
     "NEW backend/platform_core/quality/ (common.py, models.py)",
@@ -17,12 +18,14 @@
     "CHANGED models.py, engine/events.py, event_catalogue.golden.json, test_schema.py, test_phase03/04/05/06_migrations.py, test_phase06_matrix.py, ops/db/grants.sql, ops/db/roles_check.sh, backend/scripts/db_roundtrip.sh, ruff.toml",
     "CHANGED docs/discovery/PHASE_08_DISCOVERY.md (revision 7), PHASE_08_DECISION_INPUTS.md, PHASE_08_DECISION_PACKET_DRAFT.md, docs/api/planned/phase-08.yaml (0.7.0-planned), test_api_contract_planned_phase08.py",
     "NEW docs/discovery/PHASE_08_INTEGRATION_NOTES.md",
-    "REWORK: quality/models.py, 0057_wa08a, 0057_wa08b, phase08_factories.py, test_phase08_schema.py, test_phase08_db_races.py (content_editors, effective_to, 2 exclusion constraints)"
+    "REWORK: quality/models.py, 0057_wa08a, 0057_wa08b, phase08_factories.py, test_phase08_schema.py, test_phase08_db_races.py (content_editors, effective_to, 2 exclusion constraints)",
+    "MATRIX: 0057_wa08d_quality_matrix.py, test_phase08_matrix.py, phase08_names.py, phase08_world.py, version and role pins of 14 PHASE_01-06 test files, roles_check.sh; discovery revision 9 and planned contract (agreement with PHASE_07 / 09, documents only)"
   ],
   "migrations": [
     "0057_wa08a_quality_core",
     "0057_wa08b_quality_core_guards",
-    "0057_wa08c_quality_core_rollback_guard"
+    "0057_wa08c_quality_core_rollback_guard",
+    "0057_wa08d_quality_matrix"
   ],
   "test_evidence": [
     {
@@ -91,6 +94,56 @@
       "log_path": "reports/phase-08/step-2/logs/13_openapi_validate.log"
     },
     {
+      "command": "matrix: ruff check and format, repository root",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/matrix/01_ruff.log"
+    },
+    {
+      "command": "matrix: mypy",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/matrix/02_mypy.log"
+    },
+    {
+      "command": "matrix: makemigrations --check; manage.py check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/matrix/03_makemigrations_check.log"
+    },
+    {
+      "command": "matrix: pytest PHASE_08, planned contract, event catalogue (257 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/matrix/04_pytest_phase08.log"
+    },
+    {
+      "command": "matrix: pytest schema, migration, matrix and privacy tests of PHASE_01-06 (472 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/matrix/05_pytest_earlier_phases.log"
+    },
+    {
+      "command": "matrix: pytest contracts, route parity, IDOR, PHASE_06 flows, race files (6136 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/matrix/06_pytest_contracts.log"
+    },
+    {
+      "command": "matrix: head -> 0057_phase06_count_entry_mark -> head, schema and matrix rows diff 0 lines",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/matrix/07_migrate_roundtrip.log"
+    },
+    {
+      "command": "matrix: ops/db/roles_check.sh (312 passed, 0 failed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/matrix/08_roles_check.log"
+    },
+    {
+      "command": "matrix: mutation of the matrix and its guard (12 of 12 detected)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/matrix/09_mutation.log"
+    },
+    {
+      "command": "matrix: secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/matrix/10_secret_scan.log"
+    },
+    {
       "command": "full suite, frontend, Playwright, golden tests from factory files",
       "outcome": "SKIPPED"
     }
@@ -103,7 +156,8 @@
   "decisions": [
     "DEC-019 Q1, Q2 (products) and Q3 (per customer only, employer card 2026-12-22 19:55 UTC) applied",
     "Open: DEC-019 Q4-Q7 and the material list, N8-1..N8-9; guards resting on proposals are listed in PHASE_08_INTEGRATION_NOTES.md section 7",
-    "Proposal: a customer standard may be narrowed by product type, never as a fallback"
+    "Proposal: a customer standard may be narrowed by product type, never as a fallback",
+    "N8-1 decided (temporary labels: matrix 8.0, DEC-999); 11 cells not settled, narrower right taken: PHASE_08_DISCOVERY.md section 10. N8-3 asked"
   ],
   "risks": [
     "A customer without approved criteria cannot have products released",

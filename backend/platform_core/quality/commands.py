@@ -1,8 +1,8 @@
 """How every PHASE_08 command runs (08.3). A service function collects its own arguments and hands the work
 to :func:`run`, which always does the same steps in the same order:
 
-1. permission through the existing policy (403 / 404, 401 without fresh MFA). No quality permission is seeded
-   (N8-1 is open), so outside tests every command ends here with 403;
+1. permission through the existing policy (403 / 404, 401 without fresh MFA). Who holds which
+   permission: the matrix migration (N8-1);
 2. rule gate of the operation (409 ``RULE_NOT_APPROVED`` naming the decision);
 3. one unit of work: audit chain lock first, then row locks, audit rows, outbox events, all or nothing;
 4. idempotency on the **full** argument list: ``run`` receives ``locals()`` of the service function, so no

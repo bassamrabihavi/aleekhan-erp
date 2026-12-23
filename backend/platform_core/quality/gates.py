@@ -10,7 +10,8 @@ Open because decided by the employer (DEC-019, no gate): Q1 (same or higher grad
 products (A+ > A > B > C), Q3 (a standard belongs to one customer, no fallback). Q6 (who approves a permit for
 a lower grade) had a gate and is decided too: see :data:`APPROVED_GATES`. Still open, not gated here
 because no operation of this step applies them: Q4 (where the required grade is set), Q5 (which revision a
-running order uses), Q7, N8-4, N8-5, N8-7, N8-9. N8-1 (roles) has no gate: nobody holds a quality permission.
+running order uses), Q7, N8-4, N8-5, N8-7, N8-9. N8-1 (roles) is decided and has no gate:
+the matrix migration gives the rights, and a right opens no gate.
 
 :data:`IMPLEMENTED` says what the code behind a closed gate does. These are recommended options that the
 employer has NOT approved; nothing there is a decision.

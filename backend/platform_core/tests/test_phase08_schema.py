@@ -64,6 +64,7 @@ def _catalogue() -> None:
     f4.ensure_phase04_catalogue()
     f5.ensure_phase05_catalogue()
     f6.ensure_phase06_catalogue()
+    f.ensure_phase08_catalogue()
 
 
 @contextmanager
@@ -186,10 +187,11 @@ def test_every_fk_is_indexed_and_protect_no_float_and_stamps_are_utc() -> None:
     assert not [c for c in cols if money.search(c[1])]
 
 
-def test_nothing_is_seeded_and_no_quality_permission_exists() -> None:
+def test_no_quality_record_is_seeded_and_only_the_matrix_permissions_exist() -> None:
     for t in TABLES:
         assert _rows(f"SELECT count(*) FROM public.{t}") == [(0,)], t  # noqa: S608 - fixed table names
-    assert not Permission.objects.filter(action__startswith="quality.").exists()  # N8-1 open
+    seeded = Permission.objects.filter(action__startswith="quality.").values_list("action", flat=True)
+    assert set(seeded) == set(names.V80.PERMISSIONS)  # N8-1; test_phase08_matrix.py has the details
 
 
 def test_history_is_evidence_no_delete_and_append_only() -> None:

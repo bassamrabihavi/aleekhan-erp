@@ -5,8 +5,9 @@ info:
   version: 0.7.0-planned
   summary: PLANNED and work-ahead operations of PHASE_08 (QA / QC / NCR / CAPA).
   description: 'Work-ahead draft of step 08.1 (2026-12-22). PHASE_08 is NOT formally started. Every operation is a proposal
-    for step 08.4. Paths with x-aleekhan-status implemented-work-ahead are routed (58 operations); without a seeded permission
-    (N8-1) they answer 403. The other paths are not routed. No grade criterion, defect code, sample size, AQL figure, tolerance or severity threshold is contained
+    for step 08.4. Paths with x-aleekhan-status implemented-work-ahead are routed (58 operations); who may use them says
+    the permission matrix of the quality core (N8-1; version and decision id are temporary labels). The other paths are
+    not routed. No grade criterion, defect code, sample size, AQL figure, tolerance or severity threshold is contained
     in this file. Sources and open questions: docs/discovery/PHASE_08_DISCOVERY.md and PHASE_08_DECISION_INPUTS.md.'
   contact:
     name: Aleekhan project (internal)
@@ -42,8 +43,8 @@ paths:
       - quality-standard
       operationId: listQualityGrades
       summary: List grade codes
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.grade.read` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.grade.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.grade.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -78,8 +79,8 @@ paths:
       - quality-standard
       operationId: proposeQualityGrade
       summary: Propose a grade code and, for a product, its rank
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.grade.manage` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.grade.manage` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.grade.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -129,8 +130,9 @@ paths:
       - quality-standard
       operationId: approveQualityGrade
       summary: Approve a grade code and its rank (second person)
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.grade.approve` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.grade.approve` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+        the
         maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). Approving
         a grade of the material list answers 409 RULE_NOT_APPROVED until DEC-019 is decided. The four product codes and their
         order are decided (decided_product_grades); the approval by a second person stays. Another product code or order needs
@@ -194,8 +196,9 @@ paths:
       - quality-standard
       operationId: retireQualityGrade
       summary: Retire a grade code (history kept)
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.grade.approve` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.grade.approve` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+        the
         maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         The four decided product grades are never retired (GRADE_IS_DECIDED), another grade not while an approved standard uses
         it (GRADE_IN_USE).'
@@ -250,8 +253,8 @@ paths:
       - quality-standard
       operationId: listQualitySpecs
       summary: List quality standards
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.read` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.spec.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -295,8 +298,8 @@ paths:
       - quality-standard
       operationId: createQualitySpec
       summary: Create the header of a quality standard
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.manage` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.manage` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.spec.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -346,8 +349,8 @@ paths:
       - quality-standard
       operationId: getQualitySpec
       summary: Get a quality standard
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.read` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.spec.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -384,8 +387,8 @@ paths:
       - quality-standard
       operationId: listQualitySpecRevisions
       summary: List the revisions of a quality standard
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.read` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.spec.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -417,8 +420,8 @@ paths:
       - quality-standard
       operationId: createQualitySpecRevision
       summary: Draft a new revision
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.manage` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.manage` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.spec.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -468,8 +471,8 @@ paths:
       - quality-standard
       operationId: getQualitySpecRevision
       summary: Get a revision with characteristics and grade criteria
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.read` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.spec.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -501,8 +504,8 @@ paths:
       - quality-standard
       operationId: updateQualitySpecRevision
       summary: Edit a DRAFT revision
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.manage` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.manage` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the
         resource (412 on a stale version).'
       x-aleekhan-permission: quality.spec.manage
       parameters:
@@ -556,8 +559,8 @@ paths:
       - quality-standard
       operationId: submitQualitySpecRevision
       summary: Submit a revision for approval
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.manage` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.manage` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the
         resource (412 on a stale version).'
       x-aleekhan-permission: quality.spec.manage
       parameters:
@@ -611,8 +614,9 @@ paths:
       - quality-standard
       operationId: approveQualitySpecRevision
       summary: Approve a revision (second person); the previous one stays in force until this one starts
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.approve` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.approve` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+        the
         maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). The
         criteria are those of the customer the standard belongs to (DEC-019 Q3); they come from the factory and are never
         supplied by the system. Refused (409, SPEC_LEVEL_CONFLICT) while the same customer has an approved standard on the
@@ -674,8 +678,9 @@ paths:
       - quality-standard
       operationId: rejectQualitySpecRevision
       summary: Reject a submitted revision
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.approve` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.approve` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+        the
         maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).'
       x-aleekhan-permission: quality.spec.approve
       x-aleekhan-mfa-step-up: true
@@ -730,8 +735,9 @@ paths:
       - quality-standard
       operationId: retireQualitySpecRevision
       summary: Retire an approved revision (existing inspections keep it)
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.approve` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.spec.approve` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+        the
         maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         With a later effective_to the revision stays in force until then: to move a customer between one standard for all products
         and standards per product type without a gap, set this end first, then approve the new revisions with the same time as
@@ -788,8 +794,9 @@ paths:
       - quality-standard
       operationId: getEffectiveQualitySpec
       summary: Resolve the approved revision for a serial or a material
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.spec.read` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404). Rule gate: 409 RULE_NOT_APPROVED until DEC-019-Q5
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.spec.read` (N8-1 decided,
+        but not granted before its step; a record outside the caller''s scope answers 404). Rule gate: 409
+        RULE_NOT_APPROVED until DEC-019-Q5
         is decided; nothing is written. The choice between several standards is DEC-019 question 5. Candidates are only the
         standards of the customer of the serial (DEC-019 Q3); none approved = NO_APPROVED_SPEC, never a general or family
         standard.'
@@ -852,8 +859,8 @@ paths:
       - quality-standard
       operationId: listSamplePlans
       summary: List sampling plans
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.sample_plan.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -883,8 +890,8 @@ paths:
       - quality-standard
       operationId: createSamplePlan
       summary: Create a sampling plan header
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.manage` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.manage`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.sample_plan.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -934,8 +941,8 @@ paths:
       - quality-standard
       operationId: listSamplePlanRevisions
       summary: List the revisions of a sampling plan
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.sample_plan.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -967,8 +974,8 @@ paths:
       - quality-standard
       operationId: createSamplePlanRevision
       summary: Draft a revision from the factory table
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.manage` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.manage`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.sample_plan.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1018,8 +1025,8 @@ paths:
       - quality-standard
       operationId: getSamplePlanRevision
       summary: Get a sampling revision with its rules
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.sample_plan.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1051,8 +1058,8 @@ paths:
       - quality-standard
       operationId: updateSamplePlanRevision
       summary: Edit a DRAFT sampling revision
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.manage` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.manage`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
         the resource (412 on a stale version).'
       x-aleekhan-permission: quality.sample_plan.manage
       parameters:
@@ -1106,8 +1113,8 @@ paths:
       - quality-standard
       operationId: submitSamplePlanRevision
       summary: Submit a sampling revision for approval
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.manage` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.manage`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
         the resource (412 on a stale version).'
       x-aleekhan-permission: quality.sample_plan.manage
       parameters:
@@ -1161,8 +1168,9 @@ paths:
       - quality-standard
       operationId: approveSamplePlanRevision
       summary: Approve a sampling revision (second person)
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.approve` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.approve`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is
+        never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Rule gate: 409 RULE_NOT_APPROVED until N8-3 is decided; nothing is written.'
       x-aleekhan-permission: quality.sample_plan.approve
@@ -1220,8 +1228,9 @@ paths:
       - quality-standard
       operationId: rejectSamplePlanRevision
       summary: Reject a sampling revision
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.approve` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.sample_plan.approve`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is
+        never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).'
       x-aleekhan-permission: quality.sample_plan.approve
       x-aleekhan-mfa-step-up: true
@@ -1274,8 +1283,8 @@ paths:
       - quality-defect
       operationId: listDefectCodes
       summary: List the defect master
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.defect.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1315,8 +1324,8 @@ paths:
       - quality-defect
       operationId: proposeDefectCode
       summary: Propose a defect code
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect.manage` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect.manage` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.defect.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1366,8 +1375,8 @@ paths:
       - quality-defect
       operationId: getDefectCode
       summary: Get a defect code
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.defect.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1399,8 +1408,8 @@ paths:
       - quality-defect
       operationId: updateDefectCode
       summary: Edit a PROPOSED defect code
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect.manage` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect.manage` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the
         resource (412 on a stale version).'
       x-aleekhan-permission: quality.defect.manage
       parameters:
@@ -1454,8 +1463,9 @@ paths:
       - quality-defect
       operationId: approveDefectCode
       summary: Approve a defect code and its severity (second person)
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect.approve` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect.approve` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+        the
         maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule
         gate: 409 RULE_NOT_APPROVED until N8-2 is decided; nothing is written.'
       x-aleekhan-permission: quality.defect.approve
@@ -1513,8 +1523,9 @@ paths:
       - quality-defect
       operationId: retireDefectCode
       summary: Retire a defect code (history kept)
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect.approve` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect.approve` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+        the
         maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).'
       x-aleekhan-permission: quality.defect.approve
       x-aleekhan-mfa-step-up: true
@@ -1567,8 +1578,9 @@ paths:
       - quality-defect
       operationId: listDefectReports
       summary: List shop-floor defect reports
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect_report.read` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). An operator sees only his own reports.'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect_report.read`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). An operator sees only his own
+        reports.'
       x-aleekhan-permission: quality.defect_report.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1603,8 +1615,9 @@ paths:
       - quality-defect
       operationId: createDefectReport
       summary: Report a suspected defect (operator / supervisor)
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect_report.create` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). work_batch_id is accepted once PHASE_07
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect_report.create`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). work_batch_id is accepted once
+        PHASE_07
         exists.'
       x-aleekhan-permission: quality.defect_report.create
       parameters:
@@ -1655,8 +1668,8 @@ paths:
       - quality-defect
       operationId: triageDefectReport
       summary: Link a report to a non-conformity case or dismiss it with a reason
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect_report.triage` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect_report.triage`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
         the resource (412 on a stale version).'
       x-aleekhan-permission: quality.defect_report.triage
       parameters:
@@ -1708,8 +1721,8 @@ paths:
       - quality-inspection
       operationId: listInspections
       summary: 'List inspections (page 24: INCOMING, page 25: PRODUCT, RETURN)'
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1764,8 +1777,8 @@ paths:
       - quality-inspection
       operationId: startIncomingInspection
       summary: Start the inspection of a material lot
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.inspection.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1813,8 +1826,9 @@ paths:
       - quality-inspection
       operationId: startProductInspection
       summary: Start the inspection of the undecided and held units of a QC submission
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Rule gate: 409 RULE_NOT_APPROVED until
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Rule gate: 409
+        RULE_NOT_APPROVED until
         N8-5 is decided; nothing is written. Cannot be served before PHASE_07 exists.'
       x-aleekhan-permission: quality.inspection.record
       parameters:
@@ -1869,8 +1883,8 @@ paths:
       - quality-inspection
       operationId: getInspection
       summary: Get an inspection
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1907,8 +1921,8 @@ paths:
       - quality-inspection
       operationId: listInspectionMeasurements
       summary: List measurements
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1940,8 +1954,9 @@ paths:
       - quality-inspection
       operationId: recordInspectionMeasurement
       summary: Record a measurement (append-only)
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). An instrument with an expired or missing
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). An instrument with
+        an expired or missing
         calibration is refused (INSTRUMENT_NOT_CALIBRATED); until the PHASE_07 register is live the row is NOT_VERIFIED (recommendation
         of N8-7).'
       x-aleekhan-permission: quality.inspection.record
@@ -1993,8 +2008,8 @@ paths:
       - quality-inspection
       operationId: listInspectionDefects
       summary: List the defects found
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2026,8 +2041,8 @@ paths:
       - quality-inspection
       operationId: recordInspectionDefect
       summary: Record a defect found (approved code only)
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.inspection.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2077,8 +2092,9 @@ paths:
       - quality-inspection
       operationId: attachInspectionEvidence
       summary: Attach evidence files
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). If-Match = the row
+        version (ETag) of
         the resource (412 on a stale version).'
       x-aleekhan-permission: quality.inspection.record
       parameters:
@@ -2132,8 +2148,9 @@ paths:
       - quality-inspection
       operationId: submitInspection
       summary: Submit the inspection for a decision
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). If-Match = the row
+        version (ETag) of
         the resource (412 on a stale version).'
       x-aleekhan-permission: quality.inspection.record
       parameters:
@@ -2187,8 +2204,9 @@ paths:
       - quality-inspection
       operationId: cancelInspection
       summary: Cancel an undecided inspection
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). If-Match = the row
+        version (ETag) of
         the resource (412 on a stale version).'
       x-aleekhan-permission: quality.inspection.record
       parameters:
@@ -2242,8 +2260,9 @@ paths:
       - quality-inspection
       operationId: decideIncomingInspection
       summary: Release, keep on hold or reject the lot through the PHASE_06 hold service
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.incoming_inspection.decide` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.incoming_inspection.decide`
+        (N8-1 decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA
+        step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Rule gate: 409 RULE_NOT_APPROVED until N8-4 is decided; nothing is written. The part that records a material grade
         answers 409 RULE_NOT_APPROVED until DEC-096 is decided. Relies on DEC-015 (PROVISIONAL, DEC-068 default; a later employer
@@ -2307,8 +2326,9 @@ paths:
       - quality-inspection
       operationId: getActualGrades
       summary: Get the actual-grade lines
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07 exists.'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
+        before PHASE_07 exists.'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2347,8 +2367,9 @@ paths:
       - quality-inspection
       operationId: proposeActualGrades
       summary: Propose actual grades per quantity (QC only)
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.actual_grade.propose` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.actual_grade.propose` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). If-Match = the row
+        version (ETag) of
         the resource (412 on a stale version). Cannot be served before PHASE_07 exists. Grades are given only by the approved
         standard of the customer of the serial (DEC-019 Q3): until it exists, grading is refused (409, NO_APPROVED_SPEC).
         There is no general or family standard to fall back on.'
@@ -2410,8 +2431,9 @@ paths:
       - quality-inspection
       operationId: decideQcDisposition
       summary: 'Finalise grades and decide undecided or held units: RELEASED / REWORK / SCRAP / HOLD'
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA step-up;
+        the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07 exists.
         Calls production.services.qc.apply_quality_disposition (idempotent by disposition_id) and, at the final quality gate
@@ -2483,14 +2505,16 @@ paths:
       - quality-inspection
       operationId: reverseQcDisposition
       summary: Take back a whole disposition
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.reverse` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.reverse`
+        (N8-1 decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA
+        step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07 exists.
         The only way to take back a QC entry. Calls production.services.qc.reverse_quality_disposition and withdraws the release
         records in the same transaction. Refused (DISPOSITION_IN_USE) while the net received quantity is not zero (checked
-        by PHASE_07 under the batch lock), once a return of origin RECEIPT_ENTRY_ERROR names one of its release records
-        (checked by Quality), once the next operation or packing used the units, once rework from it started,
+        by PHASE_07 under the batch lock), from the notice of PHASE_09 on that a wrong receipt of one of its release
+        records is taken back (return_notice_rule, checked by Quality), once the next operation or packing used the
+        units, once rework from it started,
         and in the other cases PHASE_07 lists (held units decided later, batch split or merged, scrap used by a replacement,
         work order closed).'
       x-aleekhan-permission: quality.qc_disposition.reverse
@@ -2550,8 +2574,9 @@ paths:
       - quality-inspection
       operationId: getQcDisposition
       summary: Get the disposition of a product inspection
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07 exists.'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
+        before PHASE_07 exists.'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2588,8 +2613,9 @@ paths:
       - quality-release
       operationId: listSubmissionsForInspection
       summary: List batches submitted to QC (read model of PHASE_07)
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07 exists.'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
+        before PHASE_07 exists.'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2635,8 +2661,9 @@ paths:
       - quality-release
       operationId: listProductHolds
       summary: List holds on release records
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.product_hold.read` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07 exists.'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.product_hold.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
+        before PHASE_07 exists.'
       x-aleekhan-permission: quality.product_hold.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2685,8 +2712,9 @@ paths:
       - quality-release
       operationId: applyProductHold
       summary: Put a release record ON_HOLD, also after FG receipt (adds a restriction only)
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.product_hold.apply` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07 exists.
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.product_hold.apply` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
+        before PHASE_07 exists.
         Takes the row lock of the release record first; a dispatch that waits on the lock then sees ON_HOLD.'
       x-aleekhan-permission: quality.product_hold.apply
       parameters:
@@ -2739,8 +2767,9 @@ paths:
       - quality-release
       operationId: getProductHold
       summary: Get a hold
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.product_hold.read` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07 exists.'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.product_hold.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
+        before PHASE_07 exists.'
       x-aleekhan-permission: quality.product_hold.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2779,8 +2808,9 @@ paths:
       - quality-release
       operationId: releaseProductHold
       summary: 'Lift a hold: the release record is ACTIVE again (not by the person who applied it)'
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.product_hold.release` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.product_hold.release` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA step-up;
+        the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07 exists.
         Refused while a blocked-goods disposition of the record is OPEN (BLOCKED_GOODS_STILL_OPEN).'
@@ -2839,8 +2869,9 @@ paths:
       - quality-release
       operationId: listReleaseRecords
       summary: List QC release records
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07 exists.'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
+        before PHASE_07 exists.'
       x-aleekhan-permission: quality.release_status.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2900,8 +2931,9 @@ paths:
       - quality-release
       operationId: getReleaseRecord
       summary: Get a QC release record
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07 exists.'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
+        before PHASE_07 exists.'
       x-aleekhan-permission: quality.release_status.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2940,12 +2972,13 @@ paths:
       - quality-release
       operationId: withdrawReleaseRecord
       summary: Withdraw a release record (restriction only, terminal)
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_record.withdraw` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_record.withdraw`
+        (N8-1 decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA
+        step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07 exists.
-        Allowed only while the net received quantity is zero and no return of origin RECEIPT_ENTRY_ERROR names the record,
-        otherwise RELEASE_RECORD_IN_USE. Received by mistake: the goods go through return
+        Allowed only while the net received quantity is zero and neither a notice nor a return of a wrong receipt names
+        the record (return_notice_rule), otherwise RELEASE_RECORD_IN_USE. Received by mistake: the goods go through return
         and QC, which gives them a new release (P08-C-38). After a partial dispatch: hold the rest, and use a customer return
         for the shipped part (P08-C-37).'
       x-aleekhan-permission: quality.release_record.withdraw
@@ -3005,12 +3038,14 @@ paths:
       - quality-release
       operationId: correctReleaseRecord
       summary: 'Correct the grade: withdraw the record and create replacements in one transaction'
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_record.correct` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_record.correct`
+        (N8-1 decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA
+        step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07 exists.
-        Allowed only while the net received quantity is zero and no return of origin RECEIPT_ENTRY_ERROR names the record,
-        otherwise RELEASE_RECORD_IN_USE. So it is a correction before the receipt; after a wrong
+        Allowed only while the net received quantity is zero and neither a notice nor a return of a wrong receipt names
+        the record (return_notice_rule), otherwise RELEASE_RECORD_IN_USE. So it is a correction before the receipt;
+        after a wrong
         receipt the grade is given anew by decideReturnDisposition (P08-C-38).
         Quantity errors are not corrected here (P08-C-34). A lower grade is covered only by a permit that fits permit_match_rule
         and that the user names (deviation_permit_id); its remaining quantity covers the whole release (permit_quantity_rule).
@@ -3076,8 +3111,9 @@ paths:
       - quality-release
       operationId: getReleaseStatus
       summary: Quality release status of a serial
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07 exists.
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
+        before PHASE_07 exists.
         Fail closed: no data, no approved rank or an unmapped required grade never means allowed.'
       x-aleekhan-permission: quality.release_status.read
       parameters:
@@ -3122,8 +3158,9 @@ paths:
       - quality-release
       operationId: getGradeAllowance
       summary: Is this grade allowed for this serial, and for what quantity
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07 exists.
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
+        before PHASE_07 exists.
         Same service function PHASE_09 calls inside its transaction. Fail closed: until the product grades are approved in
         the system every answer is REFUSED. A lower grade is covered only by a permit that fits permit_match_rule. It lists
         the permits that fit; it never chooses one.'
@@ -3176,8 +3213,9 @@ paths:
       - quality-inspection
       operationId: listReturnReinspections
       summary: List re-inspection requests for customer returns
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07, PHASE_09
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
+        before PHASE_07, PHASE_09
         exists.'
       x-aleekhan-permission: quality.inspection.read
       parameters:
@@ -3233,8 +3271,9 @@ paths:
       - quality-inspection
       operationId: getReturnReinspection
       summary: Get a re-inspection request with its result
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07, PHASE_09
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
+        before PHASE_07, PHASE_09
         exists.'
       x-aleekhan-permission: quality.inspection.read
       parameters:
@@ -3273,8 +3312,9 @@ paths:
       - quality-inspection
       operationId: startReturnInspection
       summary: Start the re-inspection of returned goods
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Rule gate: 409 RULE_NOT_APPROVED until
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Rule gate: 409
+        RULE_NOT_APPROVED until
         N8-5 is decided; nothing is written. Cannot be served before PHASE_07, PHASE_09 exists.'
       x-aleekhan-permission: quality.inspection.record
       parameters:
@@ -3330,15 +3370,18 @@ paths:
       - quality-inspection
       operationId: decideReturnDisposition
       summary: 'Decide returned goods: RELEASED / REWORK / SCRAP, summing to the counted quantity'
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA step-up;
+        the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07, PHASE_09
         exists. Each RELEASED part creates a new release record naming the return. Reworked goods come back later as a normal
         new release without that mark. A lower grade needs permit coverage again. A lower grade is covered only by a permit
         that fits permit_match_rule and that the user names (deviation_permit_id); its remaining quantity covers the whole
         release (permit_quantity_rule). REWORK and SCRAP parts call production.services.qc.open_returned_goods_rework in the
-        same transaction with source_kind CUSTOMER_RETURN, always with the counted quantity as returned_qty (the first call
+        same transaction, with source_kind RECEIPT_REVERSED, the id of this decision and the receipt id after a wrong
+        receipt, otherwise with source_kind CUSTOMER_RETURN (GRADE_ERROR: open, wrong_receipt_open_points), always with
+        the counted quantity as returned_qty (the first call
         of a return fixes it). Moves no stock. Grades are given only by the approved standard of the customer of the serial
         (DEC-019 Q3): until it exists, grading is refused (409, NO_APPROVED_SPEC). There is no general or family standard
         to fall back on.'
@@ -3405,8 +3448,9 @@ paths:
       - quality-release
       operationId: listBlockedGoodsDispositions
       summary: List what may leave the FG store although the release is on hold
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07, PHASE_09
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
+        before PHASE_07, PHASE_09
         exists.'
       x-aleekhan-permission: quality.release_status.read
       parameters:
@@ -3442,8 +3486,9 @@ paths:
       - quality-release
       operationId: decideBlockedGoods
       summary: Decide REWORK or SCRAP for goods in the FG store under an ON_HOLD release
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA step-up;
+        the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written.
         Cannot be served before PHASE_07, PHASE_09 exists. Takes the row lock of the release record. The sum of all such dispositions
         never exceeds the released quantity. After PHASE_09 has posted goods out, Quality calls production.services.qc.open_returned_goods_rework
@@ -3503,8 +3548,9 @@ paths:
       - quality-release
       operationId: getBlockedGoodsDisposition
       summary: Get a blocked-goods disposition
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07, PHASE_09
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
+        before PHASE_07, PHASE_09
         exists.'
       x-aleekhan-permission: quality.release_status.read
       parameters:
@@ -3543,8 +3589,8 @@ paths:
       - quality-ncr
       operationId: listNcrs
       summary: List non-conformity cases
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.read` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.ncr.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3596,8 +3642,8 @@ paths:
       - quality-ncr
       operationId: createNcr
       summary: Open a non-conformity case
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.create` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.create` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.ncr.create
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3647,8 +3693,8 @@ paths:
       - quality-ncr
       operationId: getNcr
       summary: Get a case with verification and closure
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.read` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.ncr.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3680,8 +3726,9 @@ paths:
       - quality-ncr
       operationId: updateNcr
       summary: Edit an OPEN case
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.manage` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the resource
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.manage` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the
+        resource
         (412 on a stale version).'
       x-aleekhan-permission: quality.ncr.manage
       parameters:
@@ -3735,8 +3782,9 @@ paths:
       - quality-ncr
       operationId: containNcr
       summary: OPEN -> CONTAINED
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.manage` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the resource
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.manage` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the
+        resource
         (412 on a stale version).'
       x-aleekhan-permission: quality.ncr.manage
       parameters:
@@ -3790,8 +3838,9 @@ paths:
       - quality-ncr
       operationId: investigateNcr
       summary: CONTAINED -> INVESTIGATED (root cause)
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.manage` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the resource
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.manage` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the
+        resource
         (412 on a stale version).'
       x-aleekhan-permission: quality.ncr.manage
       parameters:
@@ -3845,8 +3894,9 @@ paths:
       - quality-ncr
       operationId: approveNcrAction
       summary: INVESTIGATED -> ACTION_APPROVED (planned actions become APPROVED)
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.approve_action` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.approve_action`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is
+        never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Rule gate: 409 RULE_NOT_APPROVED until N8-6 is decided; nothing is written.'
       x-aleekhan-permission: quality.ncr.approve_action
@@ -3904,8 +3954,9 @@ paths:
       - quality-ncr
       operationId: verifyNcr
       summary: ACTION_APPROVED -> VERIFIED (no action left without an effective answer; verifier is not an action owner)
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.verify` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.verify` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+        the
         maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule
         gate: 409 RULE_NOT_APPROVED until N8-6 is decided; nothing is written.'
       x-aleekhan-permission: quality.ncr.verify
@@ -3963,8 +4014,9 @@ paths:
       - quality-ncr
       operationId: closeNcr
       summary: VERIFIED -> CLOSED with evidence
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.close` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.close` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+        the
         maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule
         gate: 409 RULE_NOT_APPROVED until N8-6 is decided; nothing is written.'
       x-aleekhan-permission: quality.ncr.close
@@ -4020,8 +4072,8 @@ paths:
       - quality-ncr
       operationId: listCapaActions
       summary: CAPA queue
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.read` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.ncr.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4072,8 +4124,8 @@ paths:
       - quality-ncr
       operationId: createCapaAction
       summary: Plan a corrective or preventive action
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.capa.manage` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). From INVESTIGATED, or from ACTION_APPROVED
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.capa.manage` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). From INVESTIGATED, or from ACTION_APPROVED
         when an action is NOT_EFFECTIVE or was cancelled after approval: the case then goes back to INVESTIGATED in the same
         transaction and needs a new approve-action. Actions already approved keep running.'
       x-aleekhan-permission: quality.capa.manage
@@ -4125,8 +4177,8 @@ paths:
       - quality-ncr
       operationId: getCapaAction
       summary: Get an action with its effectiveness checks
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.read` (PROPOSED, N8-1: no
-        role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.ncr.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4158,8 +4210,8 @@ paths:
       - quality-ncr
       operationId: updateCapaAction
       summary: Edit a PLANNED action
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.capa.manage` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.capa.manage` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the
         resource (412 on a stale version).'
       x-aleekhan-permission: quality.capa.manage
       parameters:
@@ -4213,8 +4265,8 @@ paths:
       - quality-ncr
       operationId: cancelCapaAction
       summary: Cancel a PLANNED action with a reason
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.capa.manage` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.capa.manage` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the
         resource (412 on a stale version).'
       x-aleekhan-permission: quality.capa.manage
       parameters:
@@ -4268,8 +4320,9 @@ paths:
       - quality-ncr
       operationId: cancelApprovedCapaAction
       summary: Cancel an APPROVED action that can no longer be done (reason; second person)
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.approve_action` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.approve_action`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is
+        never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Rule gate: 409 RULE_NOT_APPROVED until N8-6 is decided; nothing is written. The person who cancels is neither the
         action owner nor the one who planned it.'
@@ -4328,8 +4381,8 @@ paths:
       - quality-ncr
       operationId: completeCapaAction
       summary: APPROVED -> DONE by the action owner, with evidence
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.capa.complete` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.capa.complete` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of the
         resource (412 on a stale version).'
       x-aleekhan-permission: quality.capa.complete
       parameters:
@@ -4383,8 +4436,9 @@ paths:
       - quality-ncr
       operationId: recordCapaEffectiveness
       summary: DONE -> EFFECTIVE / NOT_EFFECTIVE by another person than the owner, with evidence
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.capa.verify_effectiveness` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission
+        `quality.capa.verify_effectiveness` (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers
+        404). Fresh MFA step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Rule gate: 409 RULE_NOT_APPROVED until N8-6 is decided; nothing is written.'
       x-aleekhan-permission: quality.capa.verify_effectiveness
@@ -4440,8 +4494,8 @@ paths:
       - quality-deviation
       operationId: listDeviationPermits
       summary: List deviation permits
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.deviation.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4482,8 +4536,8 @@ paths:
       - quality-deviation
       operationId: createDeviationPermit
       summary: Draft a deviation permit
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.request` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.request`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.deviation.request
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4533,8 +4587,8 @@ paths:
       - quality-deviation
       operationId: getDeviationPermit
       summary: Get a permit with its approvals
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.deviation.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4566,8 +4620,8 @@ paths:
       - quality-deviation
       operationId: updateDeviationPermit
       summary: Edit a DRAFT permit
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.request` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.request`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
         the resource (412 on a stale version).'
       x-aleekhan-permission: quality.deviation.request
       parameters:
@@ -4621,8 +4675,8 @@ paths:
       - quality-deviation
       operationId: submitDeviationPermit
       summary: Submit a permit for approval
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.request` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.request`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
         the resource (412 on a stale version).'
       x-aleekhan-permission: quality.deviation.request
       parameters:
@@ -4676,8 +4730,9 @@ paths:
       - quality-deviation
       operationId: approveDeviationPermit
       summary: Approve in one capacity; APPROVED when no capacity is missing
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.approve` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.approve`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is
+        never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         A permit for a lower grade needs the quality manager (QA) and the commercial manager (COMMERCIAL), two different
         people (403 APPROVER_ALREADY_APPROVED), and the written consent of the customer (409 DEVIATION_CONSENT_MISSING); decided
@@ -4741,8 +4796,9 @@ paths:
       - quality-deviation
       operationId: rejectDeviationPermit
       summary: Reject a submitted permit
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.approve` (PROPOSED,
-        N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.approve`
+        (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is
+        never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).'
       x-aleekhan-permission: quality.deviation.approve
       x-aleekhan-mfa-step-up: true
@@ -4797,8 +4853,9 @@ paths:
       - quality-deviation
       operationId: revokeDeviationPermit
       summary: Revoke the unused rest of an approved permit
-      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.revoke` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never the
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.revoke` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
+        the
         maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).'
       x-aleekhan-permission: quality.deviation.revoke
       x-aleekhan-mfa-step-up: true
@@ -4854,8 +4911,8 @@ paths:
       - quality-deviation
       operationId: listDeviationUses
       summary: List what consumed the permit
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.deviation.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.deviation.read` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.deviation.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4891,8 +4948,8 @@ paths:
       - quality-overview
       operationId: getQualitySummary
       summary: KPI figures of pages 24, 25 and 50
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.summary.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.summary.read` (N8-1 decided,
+        but not granted before its step; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.summary.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4926,8 +4983,8 @@ paths:
       - quality-overview
       operationId: listQualityActivity
       summary: Recent quality events (ids and verbs only)
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.summary.read` (PROPOSED, N8-1:
-        no role holds it yet; a record outside the caller''s scope answers 404).'
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.summary.read` (N8-1 decided,
+        but not granted before its step; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.summary.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -5141,8 +5198,13 @@ components:
       - AFTER_ACCEPTANCE
       - DISPATCH_ENTRY_ERROR
       - RECEIPT_ENTRY_ERROR
-      description: Values of the PHASE_09 return. The two entry errors - a dispatch or a receipt recorded by mistake is not
-        reversed, its goods go through return, quarantine and QC (employer card, 2026-12-23 04:33 UTC).
+      - GRADE_ERROR
+      description: 'Values of the PHASE_09 return. The two entry errors: a dispatch or a receipt recorded by mistake is
+        not
+        reversed, its goods go through return, quarantine and QC (employer card, 2026-12-23 04:33 UTC). GRADE_ERROR: the
+        count
+        of the receipt is right and the grade is wrong; the receipt is not taken back, the goods still in store move to
+        quarantine and are inspected again (agreed with PHASE_09, 2026-12-23).'
     ReturnReinspectionState:
       type: string
       enum:
@@ -7079,13 +7141,15 @@ components:
           - ORDER
           - CUSTOMER_RETURN
           - STORE_BLOCKED
+          - RECEIPT_REVERSED
           description: Where the goods of the batch come from; the same on every submission of the batch (PHASE_07).
         source_id:
           type:
           - string
           - 'null'
           format: uuid
-          description: 'Null for ORDER. CUSTOMER_RETURN: the return id. STORE_BLOCKED: our blocked-goods disposition id. Submission
+          description: 'Null for ORDER. CUSTOMER_RETURN: the return id. STORE_BLOCKED: our blocked-goods disposition id.
+            RECEIPT_REVERSED: our return disposition id. Submission
             1 of such a batch has origin REWORK and no parent. Its release record does not carry the return mark: the goods
             are received like new production.'
         submitted_quantity:
@@ -7384,6 +7448,7 @@ components:
       - state
       - shipment_line_id
       - receipt_id
+      - graded_release_record_id
       - serial_id
       - original_release_record_ids
       - counted_quantity
@@ -7410,13 +7475,20 @@ components:
           - string
           - 'null'
           format: uuid
-          description: Null exactly for origin RECEIPT_ENTRY_ERROR.
+          description: Null exactly for the origins RECEIPT_ENTRY_ERROR and GRADE_ERROR.
         receipt_id:
           type:
           - string
           - 'null'
           format: uuid
           description: The PHASE_09 receipt; set exactly for origin RECEIPT_ENTRY_ERROR.
+        graded_release_record_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The release record whose grade is wrong, also the only original record; set exactly for origin
+            GRADE_ERROR.
         serial_id:
           type: string
           format: uuid
@@ -7460,24 +7532,56 @@ components:
       description: Created only by PHASE_09 through quality.services.returns.request_reinspection, never over HTTP. The same
         return id with the same content returns the first request, with other content it is refused (RETURN_REQUEST_CONTENT_DIFFERS).
         Carries no customer name or contact.
-      if:
-        properties:
-          origin:
-            const: RECEIPT_ENTRY_ERROR
-      then:
-        properties:
-          shipment_line_id:
-            type: 'null'
-          receipt_id:
-            type: string
-          original_release_record_ids:
-            maxItems: 1
-      else:
-        properties:
-          shipment_line_id:
-            type: string
-          receipt_id:
-            type: 'null'
+      allOf:
+      - if:
+          properties:
+            origin:
+              const: RECEIPT_ENTRY_ERROR
+          required:
+          - origin
+        then:
+          properties:
+            shipment_line_id:
+              type: 'null'
+            receipt_id:
+              type: string
+            graded_release_record_id:
+              type: 'null'
+            original_release_record_ids:
+              maxItems: 1
+      - if:
+          properties:
+            origin:
+              const: GRADE_ERROR
+          required:
+          - origin
+        then:
+          properties:
+            shipment_line_id:
+              type: 'null'
+            receipt_id:
+              type: 'null'
+            graded_release_record_id:
+              type: string
+            original_release_record_ids:
+              maxItems: 1
+      - if:
+          properties:
+            origin:
+              enum:
+              - REFUSED
+              - AFTER_ACCEPTANCE
+              - DISPATCH_ENTRY_ERROR
+          required:
+          - origin
+        then:
+          properties:
+            shipment_line_id:
+              type: string
+            receipt_id:
+              type: 'null'
+            graded_release_record_id:
+              type: 'null'
     ReturnReinspectionPage:
       type: object
       additionalProperties: false
@@ -7718,7 +7822,9 @@ components:
           - 'null'
           format: uuid
           description: Disposition the goods come from; a correction keeps it. PHASE_07 needs this link to reverse a disposition.
-            Null only for origin CUSTOMER_RETURN and its corrections.
+            Null only for origin CUSTOMER_RETURN and its corrections, except after a wrong receipt, where it names the
+            original
+            RELEASED disposition, which stays in force, because the good part is received again (wrong_receipt_rule).
         return_disposition_id:
           type:
           - string
@@ -7735,7 +7841,9 @@ components:
           - 'null'
           format: uuid
           description: Set exactly when the goods came back under this PHASE_09 return; a correction keeps it. A marked record
-            is never received as new production.
+            is never received as new production; only the good part of a wrong receipt is received again, against the
+            original
+            submission and disposition (wrong_receipt_rule).
         grade_id:
           type: string
           format: uuid
@@ -9263,7 +9371,8 @@ components:
           enum:
           - USE
           - GIVE_BACK
-          description: GIVE_BACK only when a return of origin DISPATCH_ENTRY_ERROR or RECEIPT_ENTRY_ERROR is decided, for the
+          description: GIVE_BACK only when a return of origin DISPATCH_ENTRY_ERROR, RECEIPT_ENTRY_ERROR or GRADE_ERROR
+            (the last PROPOSED) is decided, for the
             counted quantity (permit_quantity_rule).
         release_record_id:
           type: string
@@ -9273,7 +9382,7 @@ components:
           - string
           - 'null'
           format: uuid
-          description: Null only for a GIVE_BACK of a wrong receipt, whose goods were never dispatched.
+          description: Null only for a GIVE_BACK of a wrong receipt or a wrong grade, whose goods were never dispatched.
         return_id:
           type:
           - string
@@ -10026,8 +10135,12 @@ x-aleekhan-conventions:
       idempotent by disposition_id. A whole disposition is taken back only by production.services.qc.reverse_quality_disposition(caller,
       *, disposition_id, reversal_id, reason, idempotency_key); reverseProductionEntry refuses QC entries. REWORK and SCRAP
       of returned or blocked goods: production.services.qc.open_returned_goods_rework(caller, *, source_kind CUSTOMER_RETURN
-      | STORE_BLOCKED, source_id, serial_id, source_work_batch_id, outcome, returned_qty, qty, idempotency_key); in the PHASE_07
-      text (ebb2820). A submission carries source_kind ORDER | CUSTOMER_RETURN | STORE_BLOCKED and source_id (null for ORDER).
+      | STORE_BLOCKED | RECEIPT_REVERSED, source_id, serial_id, source_work_batch_id, outcome, returned_qty, qty,
+      idempotency_key,
+      source_receipt_id=None, request_id=None); in the PHASE_07 text (2c492b5). source_receipt_id is set exactly for
+      RECEIPT_REVERSED.
+      A submission carries source_kind ORDER | CUSTOMER_RETURN | STORE_BLOCKED | RECEIPT_REVERSED and source_id (null
+      for ORDER).
       All proposed until 07.1 is reviewed.'
     release_record_rule: Grade, quantity, serial and batch of a release record are immutable; correction = withdrawal + new
       record. State ACTIVE / ON_HOLD / WITHDRAWN is changed by Quality and read by PHASE_09 under the same row lock (QC-02
@@ -10035,15 +10148,35 @@ x-aleekhan-conventions:
     return_rule: PHASE_09 calls quality.services.returns.request_reinspection, idempotent on return_id. The result per part
       is RELEASED, REWORK or SCRAP and sums to the counted quantity; RELEASED creates a new release record that names the
       return. Both are in the PHASE_09 text (c578b08, §4 and INV-09-10). A dispatch or receipt recorded by mistake takes the same way
-      (origins DISPATCH_ENTRY_ERROR and RECEIPT_ENTRY_ERROR; for the latter receipt_id replaces shipment_line_id, exactly one
-      is set; employer card, 2026-12-23 04:33 UTC, PHASE_09 text eeca1c2).
+      (origins DISPATCH_ENTRY_ERROR and RECEIPT_ENTRY_ERROR; employer card, 2026-12-23 04:33 UTC), and so do goods with
+      a wrong grade (GRADE_ERROR). Exactly one of shipment_line_id, receipt_id and graded_release_record_id is set, by
+      origin (PHASE_09 text c005ba5).
+    return_notice_rule: 'PHASE_09 tells Quality in the transaction that takes goods back (a wrong receipt or a wrong
+      grade):
+      return id, receipt id if there is one, release record ids, received quantity. From then on Quality refuses
+      withdrawal, correction
+      and reversal of the disposition of these records (RELEASE_RECORD_IN_USE, DISPOSITION_IN_USE), until the request is
+      decided or
+      a count of 0 ends the notice. The request comes in the transaction of the count; a count of 0 sends none. Agreed
+      with PHASE_09,
+      2026-12-23.'
+    wrong_receipt_rule: 'Agreed with PHASE_07 and PHASE_09, 2026-12-23. The original RELEASED disposition and the
+      original release
+      record stay in force for what was received rightly. The good part gets a new release record and is received again
+      with
+      the original qc_submission_id and the original disposition_id. REWORK and SCRAP go through
+      open_returned_goods_rework with source_kind
+      RECEIPT_REVERSED, source_id = our return disposition id and source_receipt_id = the receipt taken back.'
+    grade_error_rule: 'Agreed with PHASE_09, 2026-12-23. Right count, wrong grade: the receipt is not taken back. The
+      release record goes
+      ON_HOLD, the goods still in store move to quarantine and are inspected again; the good part returns under a new
+      release record. The
+      old record stays for the part that was shipped.'
     wrong_receipt_open_points:
-    - PHASE_07 apply_fg_receipt asks for a submission and a disposition; the new release of a return has neither.
-    - PHASE_07 limits returned rework and scrap to the net received quantity, which is 0 once the wrong receipt was taken
-      back.
-    - PHASE_07 allows the reversal of a disposition at net received quantity 0; Quality refuses it itself (P08-INV-23).
-    - Between taking the receipt back and the re-inspection request Quality knows of no return, so both belong in one PHASE_09
-      transaction.
+    - Whether PHASE_07 wants a source_kind of its own for rework and scrap after a GRADE_ERROR; its text uses
+      STORE_BLOCKED with our
+      disposition id.
+    - Pieces of a release with a wrong grade that were not received yet; the hold blocks their receipt.
     permit_match_rule:
       applies_to:
       - release
@@ -10081,8 +10214,9 @@ x-aleekhan-conventions:
       at_dispatch: sum of USE of the release record + dispatched quantity <= quantity of that release record - given back from
         wrong receipts
       dispatch_effect: A dispatch moves use inside the reservation of the release record; remaining does not change.
-      give_back: Only by the decision on a return of origin DISPATCH_ENTRY_ERROR or RECEIPT_ENTRY_ERROR, per original release
-        record, for the counted quantity (goods that did not really leave), whatever the outcome. Written before the new release
+      give_back: Only by our decision on a return of origin DISPATCH_ENTRY_ERROR or RECEIPT_ENTRY_ERROR (GRADE_ERROR the
+        same, PROPOSED), per original release record, for the counted quantity (goods that did not really leave),
+        whatever the outcome. Written before the new release
         of the same transaction asks for room. Pieces that were not found give nothing back.
       assignment: 'EXPLICIT: the user names deviation_permit_id for every release of a lower grade, also when only one permit
         fits. One release record names one permit; a quantity over two permits needs two release records. The name is immutable

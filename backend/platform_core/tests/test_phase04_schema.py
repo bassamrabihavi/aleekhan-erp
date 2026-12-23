@@ -54,6 +54,7 @@ from platform_core.engineering.time_models import (
 from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission, User
 from platform_core.integration.models import IntegrationSource
 from platform_core.material.models import MaterialAlias, MaterialItem, MaterialUom, MaterialUomConversion
+from platform_core.tests.phase08_names import MOVED_ON
 
 pytestmark = pytest.mark.django_db
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
@@ -268,7 +269,7 @@ def test_dec074_matrix_v40_is_seeded_as_approved() -> None:
     # and 0054 (DEC-094 = N6-1 (a) APPROVED) on to 6.0
     v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
-    later = {c: "5.0" for c in v50.PREVIOUS_VERSIONS} | {c: "6.0" for c in v60.PREVIOUS_VERSIONS}
+    later = {c: "5.0" for c in v50.PREVIOUS_VERSIONS} | {c: "6.0" for c in v60.PREVIOUS_VERSIONS} | MOVED_ON
     assert {c: (r.kind, r.status, r.matrix_version, r.decision_id) for c, r in roles.items()} == {
         c: ("BUSINESS", "ACTIVE", later.get(c, "4.0"), "DEC-074") for c in v40.ROLES
     }

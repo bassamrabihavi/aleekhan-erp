@@ -21,6 +21,7 @@ from platform_core.tests.migration_helpers import (
     drop_all_added_kind_counters as _drop_synthetic_new_kind_counters,
 )
 from platform_core.tests.phase08_names import HEAD as P08_HEAD
+from platform_core.tests.phase08_names import V80, without_v80
 
 APP = "platform_core"
 BEFORE = (APP, "0038_dec073_dxf_run_retry")
@@ -136,11 +137,12 @@ def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None
         )
         # the PHASE_03 catalogue (sources, permissions, roles) is exactly what it was
         after = _catalogue()
+        before_p08 = without_v80(catalogue_before)  # the PHASE_08 matrix reverses first
         phase04_sources = {s["code"] for s in SEED.SOURCES}
         v40_roles = set(V40.ROLES) | set(V50.ROLES) | set(V60.ROLES)
         assert after["permissions"] == [
             p
-            for p in catalogue_before["permissions"]
+            for p in before_p08["permissions"]
             if p[0] not in V40.PERMISSIONS and p[0] not in V50.PERMISSIONS and p[0] not in V60.PERMISSIONS
         ]
         assert after["roles"] == [
@@ -152,7 +154,7 @@ def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None
                     code, V50.PREVIOUS_VERSIONS.get(code, V60.PREVIOUS_VERSIONS.get(code, version))
                 ),
             )
-            for code, kind, status, version in catalogue_before["roles"]
+            for code, kind, status, version in before_p08["roles"]
             if code not in v40_roles
         ]
         assert after["sources"] == [s for s in catalogue_before["sources"] if s[0] not in phase04_sources]
@@ -217,7 +219,7 @@ def test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matri
     assert _snapshot() == schema_before
     assert _catalogue() == catalogue_before
     owner = {r[0]: r[3] for r in _catalogue()["roles"]}
-    assert owner["owner_admin"] == V60.MATRIX_VERSION  # v4.0 (0042) moved on by v5.0 (0049) and v6.0 (0054)
+    assert owner["owner_admin"] == V80.MATRIX_VERSION  # v4.0 -> v5.0 -> v6.0 -> PHASE_08
 
 
 def test_0042_reverse_is_refused_while_a_user_holds_a_v40_role() -> None:

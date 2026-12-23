@@ -484,6 +484,16 @@ expect_denied "app: UPDATE v6.0 permission flags (catalogue is migration-only)" 
 nv60="$(admin -d "$DB" -c "SELECT count(*) FROM platform_permission WHERE decision_id = 'DEC-094' AND matrix_version = '6.0'")"
 na60="$(admin -d "$DB" -c "SELECT count(*) FROM platform_role_assignment a JOIN platform_role r ON r.id = a.role_id WHERE r.decision_id = 'DEC-094'")"
 if [ "$nv60" = "37" ] && [ "$na60" = "0" ]; then record "0054 matrix v6.0: 37 permissions, no user assigned to a v6.0 role" PASS; else record "0054 matrix v6.0 catalogue" FAIL "permissions $nv60, assignments $na60"; fi
+# PHASE_08 quality matrix (N8-1, temporary labels 8.0 / DEC-999): the inspector cannot get the decision, the owner no
+# quality approval, and the MFA flag stays; no user is assigned by the migration
+expect_refused "app: grant the quality decision to qc_inspector (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'quality.ncr.close', 'SCOPE', '' FROM platform_role r WHERE r.code = 'qc_inspector'" ck_role_permission_draft_only
+expect_refused "app: grant a quality approval to owner_admin (DEC-003)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'quality.deviation.approve', 'SCOPE', '' FROM platform_role r WHERE r.code = 'owner_admin'" ck_role_permission_draft_only
+expect_denied "app: UPDATE quality permission flags (catalogue is migration-only)" "$APP" "UPDATE platform_permission SET mfa_step_up = false WHERE action = 'quality.deviation.approve'"
+expect_denied "app: DELETE a quality permission" "$APP" "DELETE FROM platform_permission WHERE action = 'quality.deviation.approve'"
+nq80="$(admin -d "$DB" -c "SELECT count(*) || ' ' || count(*) FILTER (WHERE mfa_step_up AND business_approval AND maker_checker) FROM platform_permission WHERE action LIKE 'quality.%' AND matrix_version = '8.0'")"
+nb80="$(admin -d "$DB" -c "SELECT count(*) FROM platform_role_permission g JOIN platform_role r ON r.id = g.role_id JOIN platform_permission p ON p.action = g.permission_action WHERE p.action LIKE 'quality.%' AND p.business_approval AND r.code NOT IN ('quality_manager', 'commercial_manager')")"
+na80="$(admin -d "$DB" -c "SELECT count(*) FROM platform_role_assignment a JOIN platform_role r ON r.id = a.role_id WHERE r.code IN ('qc_inspector', 'quality_manager')")"
+if [ "$nq80" = "28 10" ] && [ "$nb80" = "0" ] && [ "$na80" = "0" ]; then record "quality matrix: 28 permissions, 10 approvals only for the quality and commercial managers, no user assigned" PASS; else record "quality matrix catalogue" FAIL "permissions $nq80, other approvers $nb80, assignments $na80"; fi
 echo "== app role: PHASE_05 objects of 0049-0050 and the PHASE_05 runtime (05.7)"
 # 0049 matrix v5.0 rows are migration-only; 0050 guard triggers are not removable by the app role
 expect_refused "app: grant the v5.0 schedule apply to management_viewer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'planning.schedule.apply', 'GLOBAL', '' FROM platform_role r WHERE r.code = 'management_viewer'" ck_role_permission_draft_only

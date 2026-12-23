@@ -81,15 +81,16 @@ Today it is one free text on the whole order (P08-C-04).
 
 ## 2. New proposals
 
-### N8-1 (P0) — who inspects, who decides **ASKED**
-- **State: ASKED by card on 2026-12-23 (the orchestrator has the exact time). No answer yet.** Recommended option on the card: (a),
-  separate inspectors and a quality manager.
+### N8-1 (P0) — who inspects, who decides **DECIDED: (a)**
+- **Answer of the employer (card, 2026-12-23 06:06 UTC):** inspectors of materials and inspectors of products inspect, the quality manager decides, nobody decides
+  on his own inspection. Do not ask again. Built: matrix of the routed operations (DISCOVERY §10).
+- Not answered: who decides when the quality manager himself worked on the case. Until then such a case waits for a second person with the role.
 - (a) **new roles QC inspector and quality manager next to the existing QA inspector; the inspector never decides on his own inspection; the
   quality manager approves standards, grades, permits and closures (with MFA). Recommended «فقط پیشنهاد»**. (b) one quality role that does
   everything — contradicts "maker-checker … grade" (SEC l.7). (c) the owner decides — admin is not a business approval (DEC-003).
-- Question: how many people work in quality, and who decides when the manager himself inspected?
+- Open question: who decides when the manager himself inspected? Also the 11 cells of DISCOVERY §10, where the narrower right was taken.
 - Also needed: a later matrix version that grants `qa.material_hold.release` (WITHHELD today, migration 0054).
-- Blocks: every PHASE_08 operation. Provisional safe? Yes (nobody is assigned by a migration).
+- Blocks: nothing any more. Nobody is assigned by a migration.
 
 ### N8-2 (P0) — defect list and severity
 - (a) **the factory supplies the list; every defect has one class (critical / major / minor), approved by the quality manager; a critical defect
@@ -98,7 +99,8 @@ Today it is one free text on the whole order (P08-C-04).
 - Factory must supply: the list, and in its own words what critical, major and minor mean.
 - Blocks: `approveDefectCode` (and so recording defects). Provisional safe? Method yes; **list no**.
 
-### N8-3 (P0) — how many pieces are inspected
+### N8-3 (P0) — how many pieces are inspected **ASKED**
+- **State: ASKED by card on 2026-12-23, about 06:25 UTC. No answer yet.** Recommended on the card: (a). The gate stays closed.
 - (a) **every product is inspected until the factory approves a sampling table; for material the inspector writes down how much he inspected.
   Recommended «فقط پیشنهاد»**. (b) a factory table by quantity. (c) a named public standard; the factory names the standard and its limits.
 - Consequence: (a) costs the most QC time and is the strictest. The platform ships no table.
@@ -187,9 +189,9 @@ Today it is one free text on the whole order (P08-C-04).
 | DEC-019 Q5 | P0 | (b) version at release | effective standard | yes | — |
 | DEC-019 Q6 | P0 | **DECIDED: (b) quality + commercial manager, two people, with consent** | — (permits for a lower grade) | — | longest window (open) |
 | DEC-019 Q7 | P0 | (b) hold, case by case | — | yes | — |
-| N8-1 roles | P0 | (a), **ASKED 2026-12-23** | everything | yes | people |
+| N8-1 roles | P0 | **DECIDED: (a) inspectors inspect, the quality manager decides** (2026-12-23 06:06 UTC) | — | — | substitute of the manager |
 | N8-2 defects | P0 | (a) | defect codes | method only | list, meaning of classes |
-| N8-3 sampling | P0 | (a) all pieces first | sampling | (a) yes | table |
+| N8-3 sampling | P0 | (a) all pieces first, **ASKED 2026-12-23** | sampling | (a) yes | table |
 | N8-4 incoming | P1 | (a) compulsory | lot decision | yes | exempt groups |
 | N8-5 hand-over | P0 | (a) exact split | product QC | after the 07.1 review | — |
 | N8-6 cases | P1 | (a) | approve, verify, close | yes | — |

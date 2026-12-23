@@ -5,8 +5,8 @@ The operations are described in ``docs/api/planned/phase-08.yaml`` (``implemente
 
 * every routed operation = one view method with exactly the permission of the contract; nothing else of the
   file is routed; the query parameters of the lists are the ones the views read; bodies == request schemas;
-* the product seeds no quality permission (N8-1 is open): every real role gets 403 on every operation;
-* the grid with TEST-ONLY permissions (``phase08_world.seed_permissions``): without a session, with a role
+* the roles of the product: ``test_phase08_matrix.py``. Here the grid with TEST-ONLY
+  permissions (``phase08_world.seed_permissions``): without a session, with a role
   that lacks the permission, and without fresh MFA; every answer is checked against the contract;
 * writes: Idempotency-Key 428 / 400, If-Match 428 / 412 / 400, unknown record 404 and never 500.
 """
@@ -26,12 +26,11 @@ from platform_core.api.phase01.common import BODIES
 from platform_core.api.phase08 import case_views, standard_views
 from platform_core.api.phase08.bodies import PHASE08_BODIES
 from platform_core.devtools.engine_fixtures import INTERNAL_CIDRS
-from platform_core.identity.models import Permission, Role
 
 from . import openapi_contract as oc
 from . import phase08_world
 from .authz_urls import production_routes
-from .phase01_api import code, idem, if_match, session_client, with_roles
+from .phase01_api import code, idem, if_match, session_client
 from .test_api_phase02_contract import _check_field
 
 SPEC = oc.work_ahead_spec()
@@ -134,19 +133,6 @@ def test_each_view_uses_the_body_of_its_operation() -> None:
 # ------------------------------------------------------------------------------------------- access
 @pytest.mark.django_db
 @pytest.mark.usefixtures("clear_cache")
-def test_the_product_gives_no_role_any_quality_operation() -> None:
-    """N8-1 is open: no permission is seeded, so every ACTIVE role together still gets 403 everywhere."""
-    assert not Permission.objects.filter(action__startswith="quality.").exists()
-    roles = Role.objects.filter(status="ACTIVE").exclude(code="platform_admin").values_list("code", flat=True)
-    c = session_client(with_roles(*roles))
-    for path, method, op in OPS:
-        r = _call(c, path, method, **if_match(1))
-        assert r.status_code == 403 and code(r) == "ACCESS_DENIED", (op["operationId"], r.content)
-        oc.validate_response(path, method, r)
-
-
-@pytest.mark.django_db
-@pytest.mark.usefixtures("clear_cache")
 def test_no_session_no_permission_and_no_mfa(settings: Any) -> None:
     settings.ALEEKHAN_INTERNAL_CIDRS = INTERNAL_CIDRS  # inside the network only the step-up asks for MFA
     w = phase08_world.world()
@@ -173,7 +159,7 @@ def test_a_role_reaches_only_the_operations_of_its_own_permissions() -> None:
     w = phase08_world.world()
     for who, held in (
         (w.op, set(phase08_world.OWN_ONLY)),
-        (w.com, {"quality.deviation.approve"}),
+        (w.com, {"quality.deviation.approve", "quality.deviation.read", "quality.grade.read"}),
         (w.eng, {"quality.deviation.approve"}),
     ):
         c = session_client(who.user)

@@ -1,7 +1,7 @@
 """PHASE_08 / 08.2 (WORK-AHEAD) migrations: reverse to the PHASE_06 head and forward again on the test
-database. The reverse leaves no quality table, function or trigger and changes nothing else; forward
-restores the identical schema; it is refused while a row exists. The migration names live in
-``phase08_names`` only. Synthetic data only."""
+database. The reverse leaves no quality table, function or trigger and changes nothing else but the matrix
+rows of part d; forward restores the identical schema; it is refused while a row exists.
+The migration names live in ``phase08_names`` only. Synthetic data only."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def test_reverse_to_the_phase06_head_and_forward_restore_the_same_schema() -> No
         for part, rows in before.items():  # nothing outside the quality tables changed
             own = [r for r in rows if not str(r[0]).startswith(("quality_", "phase08"))]
             assert rest[part] == own, part
-        assert _catalogue() == catalogue
+        assert _catalogue() == names.without_v80(catalogue)
     finally:
         _migrate(_leaf())
     assert _snapshot() == before
@@ -58,7 +58,8 @@ def test_reverse_is_refused_while_a_quality_row_exists() -> None:
     try:
         with pytest.raises(RuntimeError, match=r"PHASE08_ROLLBACK_REFUSED: .*quality_grade"):
             _migrate(P06_HEAD)
-        assert set(names.MIGRATIONS) <= _applied()
+        # the matrix (nobody holds a new role) reverses first, then the guard refuses: the tables stay
+        assert set(names.MIGRATIONS) - {names.MATRIX} <= _applied()
         assert _rows("SELECT code FROM quality_grade") == [("A+",)]
     finally:
         # TEST-ONLY: the throw-away test DB owner removes the synthetic row (no-delete trigger by design)

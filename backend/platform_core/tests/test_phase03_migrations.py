@@ -17,6 +17,7 @@ from django.db.migrations.executor import MigrationExecutor
 from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.tests.migration_helpers import ALL_ADDED_COUNTER_KINDS, drop_all_added_kind_counters
 from platform_core.tests.phase08_names import HEAD as P08_HEAD
+from platform_core.tests.phase08_names import V80
 
 APP = "platform_core"
 BEFORE = (APP, "0029_dec059_cr_open_expiry")
@@ -307,6 +308,9 @@ def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v50.GRANTS.items() for role in roles}
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")  # 06.2, on top of 0049
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v60.GRANTS.items() for role in roles}
+    v40_grants |= {  # PHASE_08 matrix, on top of 0057
+        (role, a, V80._mode(a, role), "") for a, roles in V80.GRANTS.items() for role in roles
+    }
     try:
         _migrate((APP, "0037_phase03_integration"))
         cons = _run_constraints()

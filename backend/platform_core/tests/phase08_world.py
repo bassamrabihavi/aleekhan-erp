@@ -1,9 +1,10 @@
 """Synthetic PHASE_08 world for the 08.3 engine tests (not a test module). Every value is SYNTHETIC
 («محیط آزمایشی — داده ساختگی»); only the four product grades are decided values (DEC-019 Q2).
 
-* :func:`seed_permissions` - TEST-ONLY: the quality permissions of the planned contract and a role
-  ``quality_manager`` that holds them. The product seeds none (N8-1 is open); nothing here is a proposal for
-  the matrix.
+* :func:`seed_permissions` - TEST-ONLY, on top of the product's matrix (``test_phase08_matrix.py`` tests that
+  one): the permissions of the operations that are not routed yet, a role ``syn_quality_all`` with every
+  quality permission, so that one engine test can take both sides of a case, a role for the own records of a
+  person outside quality, and the engineering capacity. Nothing here is a proposal for the matrix.
 * :func:`open_gates` - TEST-ONLY: the named rule gates open for one test; the product constant is unchanged.
 * :class:`World` - people and :meth:`World.do`, which runs a command and at once proves for this very call:
   audit and event written, the same key replays without a second effect, and **every** changed argument is
@@ -35,9 +36,12 @@ from platform_core.quality.commands import Outcome
 from platform_core.quality.refusals import GATE_REASON, R8, REASON_CODE
 
 from .openapi_contract import REPO_ROOT
+from .phase08_names import V80
 
 CONTRACT = REPO_ROOT / "docs" / "api" / "planned" / "phase-08.yaml"
 OWN_ONLY = ("quality.capa.complete", "quality.defect_report.create", "quality.defect_report.read")
+LATER = V80.LATER
+TEST_ROLES = ("syn_quality_all", "syn_action_owner")
 ALL_GATES = tuple(GATE_REASON)
 NOTE = f8.NOTE
 
@@ -71,7 +75,7 @@ def seed_permissions() -> None:
 
     assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
     block = planned_block()
-    for action in block["permissions"]:
+    for action in LATER:
         Permission.objects.create(
             action=action,
             module="quality",
@@ -82,7 +86,7 @@ def seed_permissions() -> None:
             matrix_version="99.0",
             decision_id="DEC-032",
         )
-    for code in ("quality_manager", "syn_action_owner"):
+    for code in TEST_ROLES:
         Role.objects.create(
             code=code,
             name_fa=f"نقش ساختگی {SYN}",
@@ -91,11 +95,9 @@ def seed_permissions() -> None:
             matrix_version="99.0",
             decision_id="DEC-032",
         )
-    grants = [("quality_manager", a, "SCOPE") for a in block["permissions"]]
+    grants = [("syn_quality_all", a, "SCOPE") for a in block["permissions"]]
     grants += [("syn_action_owner", a, "OWN") for a in OWN_ONLY]
-    grants += [
-        (r, "quality.deviation.approve", "SCOPE") for r in ("commercial_manager", "engineering_approver")
-    ]
+    grants.append(("engineering_approver", "quality.deviation.approve", "SCOPE"))
     with transaction.atomic(), connection.cursor() as cur:
         cur.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER trg_role_permission_guard")
         try:
@@ -107,7 +109,7 @@ def seed_permissions() -> None:
         finally:
             cur.execute("ALTER TABLE platform_role_permission ENABLE TRIGGER trg_role_permission_guard")
             cur.execute("SET CONSTRAINTS ALL DEFERRED")
-    Role.objects.filter(code__in=("quality_manager", "syn_action_owner")).update(status="ACTIVE")
+    Role.objects.filter(code__in=TEST_ROLES).update(status="ACTIVE")
 
 
 def open_gates(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
@@ -141,11 +143,12 @@ def refused(fn: Callable[[], Any], reason: R8 | None = None, *, code: str | None
 
 
 class World:
-    """``m`` writes, ``a`` decides, ``a2`` and ``o`` are further people; all are quality managers. ``op``
+    """``m`` writes, ``a`` decides, ``a2`` and ``o`` are further people; all hold every quality permission
+    and the role ``quality_manager`` (the QA capacity). ``op``
     acts on his own records only, ``com`` and ``eng`` approve permits, ``nobody`` holds another role."""
 
     def __init__(self) -> None:
-        self.m, self.a, self.a2, self.o = (holder("quality_manager") for _ in range(4))
+        self.m, self.a, self.a2, self.o = (holder("syn_quality_all", "quality_manager") for _ in range(4))
         self.op = holder("syn_action_owner")
         self.com, self.eng = holder("commercial_manager"), holder("engineering_approver")
         self.nobody = holder("employee")
@@ -200,4 +203,5 @@ def catalogue() -> None:
     from . import phase06_world
 
     phase06_world.catalogue()
+    f8.ensure_phase08_catalogue()
     ensure_upload_types()
