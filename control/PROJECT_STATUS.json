@@ -3205,13 +3205,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-7 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_07 card 06:31:49 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T08:33:09+00:00"
     },
     {
       "id": "DEC-119",
@@ -3573,6 +3573,34 @@
       "owner": "کارفرما",
       "phase": "PHASE_11",
       "source": "PHASE_11 thread 2026-12-23",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-145",
+      "priority": "P1",
+      "gate": "Phase-8",
+      "domain": "Quality",
+      "issue": "بازرسی نهایی: همه محصول‌ها بازرسی می‌شوند تا جدول نمونه‌برداری کارخانه ثبت و تأیید شود — N8-3",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread 2026-12-23",
+      "resolution": "PHASE_08 card 06:31 UTC 2026-12-23 (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T08:33:09+00:00"
+    },
+    {
+      "id": "DEC-146",
+      "priority": "P1",
+      "gate": "Phase-7",
+      "domain": "Production",
+      "issue": "سفارشی که کالای رسید برگشتی‌اش ضایعات شد، کامل بسته شود یا کسری — N7-14",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread 2026-12-23",
       "resolution": null,
       "decided_by": null,
       "decided_at": null
@@ -7370,7 +7398,35 @@
       "state": "IN_PROGRESS",
       "note": null,
       "commit": null
+    },
+    {
+      "at": "2026-12-23T08:33:08+00:00",
+      "kind": "decision_added",
+      "id": "DEC-145",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T08:33:09+00:00",
+      "kind": "decision_added",
+      "id": "DEC-146",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T08:33:09+00:00",
+      "kind": "decision",
+      "id": "DEC-145",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_08 card 06:31 UTC 2026-12-23 (a)"
+    },
+    {
+      "at": "2026-12-23T08:33:09+00:00",
+      "kind": "decision",
+      "id": "DEC-118",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card 06:31:49 UTC (a)"
     }
   ],
-  "updated_at": "2026-12-23T06:52:37+00:00"
+  "updated_at": "2026-12-23T08:33:09+00:00"
 }
