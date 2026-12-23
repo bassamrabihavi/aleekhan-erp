@@ -1,3 +1,53 @@
+VERDICT: PASS (R2; advisory: work-ahead, PHASE_08 not formally started, DEC-036 open)
+PHASE/STEP: PHASE_08 / 08.1 — Discovery & Contract    COMMIT: 67339e5 (report sha e046faa; reviewed before: 25fd8dd)
+REVIEWER: aleekhan-reviewer (independent, read-only), R2, 2026-12-22, detached worktree at e046faa (ALEEKHAN_PRIVATE_DIR not set)
+
+The P1 is fixed and no P0 / P1 remains. Two new P2 (REV-1208, REV-1209) are faults in the permit design. Both refuse too much, never too little, so nothing wrong can ship. Settle them before the 08.2 permit table and triggers are written.
+
+R1 ISSUES:
+- REV-1201 [P1] FIXED. One match rule for release, pick and dispatch (DISCOVERY §4.2a, P08-INV-12, `permit_match_rule`): kind GRADE_DIFFERENCE, exactly the accepted grade, the order's required grade, serial, unit, revision, window; a missing fact refuses. Grades are compulsory for a grade permit and forbidden for other kinds; a revision is compulsory for every permit; CHECKs in §5. I removed 7 of the 10 conditions one at a time and the create-schema conditions: every edit fails a test. The implementer's script covers the other 3.
+- REV-1202 [P2] FIXED (as part of proposal N8-6). A failed action is answered by an action that names it; an APPROVED action can be cancelled by a second person; P08-INV-26 needs at least one EFFECTIVE action. I walked these paths and found no dead end: fail then answer, fail twice then answer, answer cancelled, only action cancelled. A test pins them; setting `minimum_effective` to 0 fails it.
+- REV-1203 [P3] FIXED. Nine inspection operations are WAITS_PHASE_06; 62 / 11 / 17 / 7 and 52 without an open gate, confirmed by my run.
+- REV-1204 [P3] FIXED. `getSamplePlanRevision` and `updateSamplePlanRevision` exist, the latter with If-Match and Idempotency-Key.
+- REV-1205 [P3] FIXED. `git show 7c98ab2` (origin/claude/project-thread-gezt1z) logs DEC-019 Q1 (16:46 UTC) and Q2 (17:30 UTC). The remote branch of this phase contains that commit too.
+- REV-1206 [P3] FIXED. "AGREED" now cites a place in the other text; the rest says "agreed in messages, not yet in their text". Checked against 1e48a7d and 4c0d715: `is_final_gate`, reversal, FAILED, INV-09-11, -12, -13 are there. PHASE_09 has since written the re-inspection request and `fg.stock.issued_blocked` into its text (d4eea7c).
+- REV-1207 [P3] FIXED. Both scripts are in `logs/`, read the other drafts from git at fixed commits, and ran here with the reported results.
+
+CHECKS:
+- R01 ✔ `git diff --stat 25fd8dd HEAD`: only the PHASE_08 documents, contract, test file, report and logs. No migration, model, view, UI or status change.
+- R02 ✔ The four product grades and their order come from the employer's card of 17:30 UTC (in the decision log, 7c98ab2). The material list stays OPEN and `approveQualityGrade` refuses it; removing that gate or swapping the order fails a test. No criterion, defect code, sample size or tolerance was added. Q3 is marked asked and not applied.
+- R03 ✔ Design only. CHECKs for permit grades and revision, partial UNIQUE for superseding actions, `disposition_id` link on release records (§5). Open points: REV-1208, REV-1209.
+- R04 ✔ (design) Lock order batch → QC release → balance (P08-INV-27) matches PHASE_09 INV-09-13; for PHASE_07 it is honestly marked as not yet in its text.
+- R05 ✔ 7 operations blocked by DEC-019, 1 conditionally, 18 waiting for an N8 proposal, each pinned by a test. Golden fixtures wait for Q3 and N8-3.
+- R06 ✔ OpenAPI 3.1.0 valid; 97 operations / 78 paths / 59 writes, 41 permissions (16 MFA); trial merge valid with 667 operations; no collision with the PHASE_07 / 09 / 11 drafts. The three new operations carry permission, and the two writes If-Match and Idempotency-Key.
+- R07 n/a No UI.
+- R08 ✔ `python3 tools/secret_scan.py`: findings=0, PASS. Cancelling an approved action needs MFA and a person who is neither owner nor planner.
+- R09 ✔ No warehouse table or production ledger write; returned and blocked goods go through the PHASE_07 service.
+- R10 n/a No integration code.
+- R11 n/a No operational change.
+- R12 ✔ Reproduced: ruff pass, format 493 files; mypy 493 files, no issue; new test file 29 passed; static contract set 115 passed, 1111 deselected; the implementer's 12 mutations and my own 11 are all caught. Database tests, migration round trip and Playwright not run: nothing of that kind changed.
+- R13 ✔ Counts and labels agree across discovery, inputs, packet and contract. One leftover in the report: REV-1210.
+- R14 n/a Left to the employer at Gate time.
+
+NEW ISSUES:
+- REV-1208 [P2] docs/discovery/PHASE_08_DISCOVERY.md:357 (§6.8) against §4.2a and P08-C-35 — the match rule needs state APPROVED, and EXHAUSTED is an end state. When a dispatch uses the whole permit it becomes EXHAUSTED; `reverseDispatch` gives the quantity back, but nothing returns the permit to APPROVED, so the same goods cannot be sent again. — repro: permit for 10, dispatch 10, reverse the dispatch, dispatch again: open quantity 10, state EXHAUSTED, refused. — expected fix: add EXHAUSTED → APPROVED on give-back while the permit is neither expired nor revoked, or derive "exhausted" from the open quantity instead of storing it. — regression test required: this path in 08.3; now a contract assertion on the permit transitions.
+- REV-1209 [P2] docs/discovery/PHASE_08_DISCOVERY.md:202 (§4.2a, last condition) against P08-INV-20 (l.306) — at release the open quantity is "quantity − used + given back − already released", so goods that were released and then dispatched are subtracted twice. P08-INV-20 subtracts them once. — repro: permit for 20, release 10, dispatch 10, release 10 more: §4.2a gives 20 − 10 − 10 = 0 and refuses; P08-INV-20 gives 10 + 10 ≤ 20 and allows. — expected fix: one formula. At release: quantity − Σ non-withdrawn releases that rely on the permit; at dispatch: quantity − used + given back. Also say how a release is assigned when several permits match. — regression test required: the example above in the 08.3 rule table.
+- REV-1210 [P3] reports/phase-08/step-1/REPORT.md:7 — the rework sha still reads "PENDING", while REPORT.json has 67339e5. — repro: `grep PENDING reports/phase-08/step-1/REPORT.md`. — expected fix: write 67339e5. — regression test required: none.
+- REV-1211 [P3] phase-08.yaml `decideBlockedGoods`; DISCOVERY P08-C-40 — the refusal for REWORK was removed and the conflict is called CLOSED, although the PHASE_07 text (1e48a7d) still has only `open_customer_return_rework`. The label says so and the operation waits for PHASE_07 and PHASE_09, so nothing can run today. — repro: `git show 1e48a7d:docs/discovery/PHASE_07_DISCOVERY.md`, l.590. — expected fix: before building it, confirm the service is in the reviewed PHASE_07 text; otherwise restore the refusal. — regression test required: contract test against the real service in 08.6.
+
+Open P0 decisions (DEC-019 Q3–Q7 and the material list, N8-1, N8-2, N8-3, N8-5) block use and the Gate, not this document step. This PASS is neither a phase start nor a Gate acceptance.
+
+EMPLOYER ATTENTION:
+- معیار هر گرید چطور دسته‌بندی شود؟ این سؤال پرسیده شده و منتظر پاسخ شماست. خود معیارها را فقط کارخانه می‌دهد.
+- فهرست گرید مواد، فهرست عیب‌ها و تعداد بازرسی هنوز لازم است.
+- باید مشخص شود چند نفر در کیفیت کار می‌کنند و وقتی مدیر کیفیت خودش بازرسی کرده، چه کسی تصمیم می‌گیرد.
+- طرح صفحه‌های ۲۴، ۲۵ و ۵۰ هنوز تأیید نشده است.
+- فعلاً چیزی برای تست شما آماده نیست.
+
+---
+
+# R1 (commit 25fd8dd), kept unchanged
+
 VERDICT: REWORK (advisory: work-ahead, PHASE_08 not formally started, DEC-036 open)
 PHASE/STEP: PHASE_08 / 08.1 — Discovery & Contract    COMMIT: 25fd8dd (report sha 2dc4f0d; base 0277598)
 REVIEWER: aleekhan-reviewer (independent, read-only), R1, 2026-12-22, cloud-vm (ALEEKHAN_PRIVATE_DIR not set)
