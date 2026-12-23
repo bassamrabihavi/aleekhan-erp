@@ -1,5 +1,5 @@
 {
-  "_note": "PHASE_07 / 07.3 part A refusal reasons -> top-level error code (errors[].code under ErrorCode) and the rule gates (decision or N7 proposal -> reason). A change is a reviewed contract change.",
+  "_note": "PHASE_07 / 07.3 part A refusal reasons -> top-level error code (errors[].code under ErrorCode) and the rule gates (decision -> reason). A change is a reviewed contract change.",
   "reasons": {
     "ALREADY_REVERSED": "STATE_TRANSITION_NOT_ALLOWED",
     "ALTERNATIVE_NOT_CHOSEN": "STATE_TRANSITION_NOT_ALLOWED",
@@ -101,11 +101,11 @@
   },
   "gates": {
     "DEC-018": "OFFLINE_RULE_NOT_APPROVED",
-    "N7-12": "CANCEL_RULE_NOT_APPROVED",
-    "N7-2": "CREDIT_RULE_NOT_APPROVED",
-    "N7-3": "LINE_SPLIT_RULE_NOT_APPROVED",
-    "N7-4": "SCRAP_RULE_NOT_APPROVED",
-    "N7-5": "START_RULE_NOT_APPROVED",
-    "N7-6": "REVERSAL_RULE_NOT_APPROVED"
+    "DEC-113": "CREDIT_RULE_NOT_APPROVED",
+    "DEC-114": "LINE_SPLIT_RULE_NOT_APPROVED",
+    "DEC-115": "SCRAP_RULE_NOT_APPROVED",
+    "DEC-116": "START_RULE_NOT_APPROVED",
+    "DEC-117": "REVERSAL_RULE_NOT_APPROVED",
+    "DEC-123": "CANCEL_RULE_NOT_APPROVED"
   }
 }

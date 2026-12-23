@@ -9,7 +9,7 @@ Nothing here is routed. The tests pin what step 07.4 may not weaken, and that th
   every action on an existing resource; no DELETE;
 * blocked operations name registered decisions that are not APPROVED; pending ones name an N7 proposal;
 * Gate rules: piece quantities are integers (WIP-01), production writes no quality result, the public board
-  and the terminal show no personal data, no salary / price / cost field, no SWU field while N7-2 is open.
+  and the terminal show no personal data, no salary / price / cost field, no SWU field while DEC-113 is open.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ INPUTS = oc.REPO_ROOT / "docs" / "discovery" / "PHASE_07_DECISION_INPUTS.md"
 STEP = "07.4"
 PREFIXES = ("/production/", "/maintenance/")
 PERMISSION = re.compile(r"^(production|maintenance)\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
-PROPOSAL = re.compile(r"^N7-[0-9]+$")
+PROPOSAL = re.compile(r"^DEC-1(1[2-9]|2[0-4])$")  # N7-k = DEC-(111+k)
 MUTATING = {"post", "put", "patch", "delete"}
 REQUIRED_BLOCKS = {
     "issueBundleLabel": {"DEC-018"},
@@ -42,27 +42,24 @@ REQUIRED_BLOCKS = {
     "resolveOfflineConflict": {"DEC-018"},
 }
 REQUIRED_PENDING = {
-    "cancelWorkOrder": {"N7-12"},
-    "requestLineSplit": {"N7-3"},
-    "approveLineSplit": {"N7-3"},
-    "recordScrap": {"N7-4"},
-    "requestReplacement": {"N7-4"},
-    "approveReplacement": {"N7-4"},
-    "reverseProductionEntry": {"N7-6"},
-    "submitShiftHandover": {"N7-7"},
-    "acceptShiftHandover": {"N7-7"},
-    "disputeShiftHandover": {"N7-7"},
-    "reviseShiftTarget": {"N7-2"},
-    "getOperatorPerformance": {"N7-2", "N7-9"},
-    "recordShiftPresence": {"N7-9"},
-    "startProductionDowntime": {"N7-8"},
-    "approveReasonCode": {"N7-8"},
-    "getPublicLineBoard": {"N7-10"},
-    "acceptIssuedMaterial": {"N7-11"},
-    "recordMaterialConsumption": {"N7-11"},
-    "openMaintenanceOrder": {"N7-13"},
-    "registerMeasuringInstrument": {"N7-13"},
-    "recordCalibration": {"N7-13"},
+    "cancelWorkOrder": {"DEC-123"},
+    "requestLineSplit": {"DEC-114"},
+    "approveLineSplit": {"DEC-114"},
+    "reverseProductionEntry": {"DEC-117"},
+    "submitShiftHandover": {"DEC-118"},
+    "acceptShiftHandover": {"DEC-118"},
+    "disputeShiftHandover": {"DEC-118"},
+    "reviseShiftTarget": {"DEC-113"},
+    "getOperatorPerformance": {"DEC-113", "DEC-120"},
+    "recordShiftPresence": {"DEC-120"},
+    "startProductionDowntime": {"DEC-119"},
+    "approveReasonCode": {"DEC-119"},
+    "getPublicLineBoard": {"DEC-121"},
+    "acceptIssuedMaterial": {"DEC-122"},
+    "recordMaterialConsumption": {"DEC-122"},
+    "openMaintenanceOrder": {"DEC-124"},
+    "registerMeasuringInstrument": {"DEC-124"},
+    "recordCalibration": {"DEC-124"},
 }
 MFA_PERMISSIONS = {
     "production.line_split.approve",
@@ -254,7 +251,7 @@ def test_every_operation_needs_session_and_a_proposed_permission() -> None:
         assert "security" not in op, op_id  # nothing opts out of the session, the hall board included
         permission = op["x-aleekhan-permission"]
         assert PERMISSION.match(permission) and permission not in existing, op_id
-        assert "N7-1" in op["description"], op_id
+        assert "DEC-112" in op["description"], op_id
         assert {"400", "401", "403", "429"} <= set(op["responses"]), op_id
         assert "RequestId" in _param_refs(path, op), op_id
         if "{" in path:
@@ -313,7 +310,7 @@ def test_pending_operations_name_a_documented_proposal() -> None:
     pending = {i: set(op[key]) for i, op in _by_id().items() if key in op}
     assert pending == REQUIRED_PENDING
     assert {k: set(v) for k, v in _conv()["pending_new_decisions"].items()} == REQUIRED_PENDING
-    documented = set(re.findall(r"^## .*?(N7-[0-9]+)\b", INPUTS.read_text(encoding="utf-8"), re.M))
+    documented = set(re.findall(r"^## .*?(DEC-[0-9]+)\b", INPUTS.read_text(encoding="utf-8"), re.M))
     for op_id, proposals in pending.items():
         op = _by_id()[op_id]
         assert all(PROPOSAL.match(p) for p in proposals) and proposals <= documented, op_id
@@ -323,13 +320,25 @@ def test_pending_operations_name_a_documented_proposal() -> None:
 def test_approved_proposals_are_no_longer_pending() -> None:
     register = oc.REPO_ROOT / "control" / "decisions" / "PHASE_07_WORKAHEAD_DECISIONS.md"
     rows = [line.split("|") for line in register.read_text(encoding="utf-8").splitlines()]
-    approved = {r[1].strip(): r[5].strip() for r in rows if len(r) > 6 and "**APPROVED**" in r[4]}
-    assert {"N7-1": "(a)", "N7-5": "(a)"}.items() <= approved.items()
+    decided = {
+        f"DEC-{111 + int(r[1].strip().removeprefix('N7-'))}": (r[4], r[5].strip())
+        for r in rows
+        if len(r) > 6 and r[1].strip().startswith("N7-")
+    }
+    approved = {d: option for d, (state, option) in decided.items() if "**APPROVED**" in state}
+    assert {"DEC-112": "(a)", "DEC-116": "(a)"}.items() <= approved.items()
     assert not set(approved) & {p for v in REQUIRED_PENDING.values() for p in v}
     assert _conv()["permission_matrix"].startswith("APPROVED v7.0")
     for op_id in ("releaseWorkOrder", "startOperation", "startReworkActivity"):
         text = " ".join(_by_id()[op_id]["description"].split())
-        assert "N7-5 (a) APPROVED" in text and "RULE_NOT_APPROVED" not in text, op_id
+        assert "DEC-116 (a) APPROVED" in text and "RULE_NOT_APPROVED" not in text, op_id
+    # in force by DEC-068, reversible, and said so: not the same as approved
+    state, option = decided["DEC-115"]
+    assert "PROVISIONAL" in state or "APPROVED" in state
+    assert option == "(a)"
+    for op_id in ("recordScrap", "requestReplacement", "approveReplacement", "completeReworkOrder"):
+        text = " ".join(_by_id()[op_id]["description"].split())
+        assert "DEC-115 (a)" in text and "PROVISIONAL" in text and "409 RULE" not in text, op_id
 
 
 def test_mfa_belongs_to_the_permission() -> None:
@@ -360,7 +369,7 @@ FIXED_BLOCKERS = {
 
 
 def test_tool_and_quality_hold_are_fixed_start_blockers() -> None:
-    """REV-0901: TC/03 and TC13 block the start; no option of N7-5 may weaken them."""
+    """REV-0901: TC/03 and TC13 block the start; no option of DEC-116 may weaken them."""
     reasons, rule = _conv()["refusal_reasons"], _conv()["start_blocker_rule"]
     for reason in FIXED_BLOCKERS | {"SKILL_NOT_APPROVED", "SKILL_NOT_VALID"}:
         assert reasons[reason] == "STATE_TRANSITION_NOT_ALLOWED" and reason in rule, reason
@@ -370,10 +379,10 @@ def test_tool_and_quality_hold_are_fixed_start_blockers() -> None:
         assert "start_blocker_rule" in _by_id()[op_id]["description"], op_id
 
 
-def test_no_earned_figure_is_readable_without_a_state_while_n7_2_is_open() -> None:
+def test_no_earned_figure_is_readable_without_a_state_while_dec_113_is_open() -> None:
     """REV-0904: earned minutes are a credit; nobody approved a credit policy yet."""
     assert "NOT_DECIDED" in _schema("StandardState")["enum"]
-    assert "N7-2" in _schema("StandardState")["description"]
+    assert "DEC-113" in _schema("StandardState")["description"]
     earned = set()
     for name, schema in _own_schemas().items():
         for prop, node in schema.get("properties", {}).items():
@@ -383,7 +392,7 @@ def test_no_earned_figure_is_readable_without_a_state_while_n7_2_is_open() -> No
                 earned.add(name)
     readers = {i for i, op in _by_id().items() if earned & _reachable(op["responses"])}
     assert readers == set(_conv()["earned_figures_pending"]) == {"getLineBoard", "getOperatorPerformance"}
-    assert all(v == ["N7-2"] for v in _conv()["earned_figures_pending"].values())
+    assert all(v == ["DEC-113"] for v in _conv()["earned_figures_pending"].values())
 
 
 def test_replacement_and_final_batch_state() -> None:
@@ -503,7 +512,7 @@ def test_numbers_quoted_in_the_documents_match_the_contract() -> None:
     assert f"({len(ops)} operations on {len(part()['paths'])} paths, {len(part()['tags'])} tags, " in text
     assert f"{len(permissions)} permissions)" in text
     assert f"{len(conv['blocked_by_decisions'])} operations blocked by DEC-018" in text
-    assert f"{len(conv['pending_new_decisions'])} wait for N7 proposals" in text
+    assert f"{len(conv['pending_new_decisions'])} wait for open proposals" in text
     assert f"{len(conv['refusal_reasons'])} refusal reasons" in text
 
 

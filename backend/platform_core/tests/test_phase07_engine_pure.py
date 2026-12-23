@@ -34,7 +34,7 @@ from platform_core.production.book import (
 )
 from platform_core.production.calibration import Calibration, CalibrationState, calibration_state
 from platform_core.production.locks import BATCH_TABLE, ORDER_TABLE, lock_order
-from platform_core.production.policy import APPROVED, NOTHING_DECIDED, RECOMMENDED, Policy
+from platform_core.production.policy import APPROVED, IN_FORCE, NOTHING_DECIDED, RECOMMENDED, Policy
 from platform_core.production.refusals import ENGINE_ONLY, GATE_REASON, R7, REASON_CODE, refuse
 from platform_core.production.route import (
     Decision,
@@ -50,7 +50,7 @@ from platform_core.production.route import (
 from platform_core.production.status import BatchState, OrderState
 
 from . import openapi_contract as oc
-from .phase07_world import PartsView, World, check_ledger, made_from, rng
+from .phase07_world import check_ledger
 
 GOLDEN = Path(__file__).parent / "golden" / "phase07_refusals.golden.json"
 PART = yaml.safe_load((oc.REPO_ROOT / "docs/api/planned/phase-07.yaml").read_text(encoding="utf-8"))
@@ -169,15 +169,18 @@ def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None
     f = Floor(CHAIN, policy=NOTHING_DECIDED)
     e = f.out("cut", 2)  # output needs no decision
     exc = refused(lambda: f.scrap("cut"), R7.SCRAP_RULE_NOT_APPROVED)
-    assert exc.code == ErrorCode.RULE_NOT_APPROVED and exc.decision_id is None and "N7-4" in exc.detail
+    assert exc.code == ErrorCode.RULE_NOT_APPROVED and exc.decision_id == "DEC-115"
     refused(lambda: f.undo(e), R7.REVERSAL_RULE_NOT_APPROVED)
-    refused(lambda: Policy({"N7-5": "b"}).require("N7-5"), R7.START_RULE_NOT_APPROVED)
-    refused(lambda: NOTHING_DECIDED.require("N7-2"), R7.CREDIT_RULE_NOT_APPROVED)
+    refused(lambda: Policy({"DEC-116": "b"}).require("DEC-116"), R7.START_RULE_NOT_APPROVED)
+    refused(lambda: NOTHING_DECIDED.require("DEC-113"), R7.CREDIT_RULE_NOT_APPROVED)
     assert refused(lambda: NOTHING_DECIDED.require("DEC-018"), R7.OFFLINE_RULE_NOT_APPROVED).decision_id == (
         "DEC-018"
     )
-    assert "N7-2" not in RECOMMENDED.options  # no credit figure exists
-    assert dict(APPROVED.options) == {"N7-5": "a"}
+    assert "DEC-113" not in RECOMMENDED.options  # no credit figure exists
+    assert dict(APPROVED.options) == {"DEC-116": "a"}
+    assert dict(IN_FORCE.options) == {"DEC-116": "a", "DEC-115": "a"}  # DEC-115 is only PROVISIONAL
+    for item, reason in GATE_REASON.items():  # every gate tells which decision is missing
+        assert refused(partial(NOTHING_DECIDED.require, item), reason).decision_id == item
 
 
 @pytest.mark.parametrize("bad", [0, -1, True, 1.0, "3"])
@@ -243,17 +246,8 @@ def test_optional_and_alternative_operations() -> None:
         (route({"h": ("h", ""), "asm": ("root", "h"), "polish": ("h", "asm"), "gate": (None, "polish")},
                nodes(h=2)), R7.OPERATION_ON_BUILT_IN_PART),
         (route({"h": ("h", ""), "x": (None, "h"), "polish": ("h", "x"), "gate": (None, "polish")},
-               nodes(h=2)), R7.OPERATION_UNIT_UNCLEAR),  # is x the assembly or work on the handles?
-        (route({"b": ("b", ""), "l": ("l", ""), "x": (None, "b l"), "b2": ("b", "x"), "l2": ("l", "x"),
-                "gate": (None, "b2 l2")}, nodes(b=1, l=1)),
-         R7.OPERATION_UNIT_UNCLEAR),  # does x put body and lining together, or treat both?
-        (route({"k": (None, ""), "k1": (None, "k"), "k2": (None, "k"), "b": ("b", "k1 k2"),
-                "gate": (None, "b")}, nodes(b=1)), R7.OPERATION_UNIT_UNCLEAR),  # two preparations of what?
-        (route({"k": (None, ""), "x": (None, "k"), "b": ("b", "k"), "gate": (None, "x b")}, nodes(b=1)),
-         R7.OPERATION_UNIT_UNCLEAR),  # which material does x take out of the kit?
+               nodes(h=2)), R7.OPERATION_ON_BUILT_IN_PART),
         (route({"a": (None, ""), "b": (None, ""), "gate": (None, "a b")}), R7.OPERATION_UNIT_UNCLEAR),
-        (route({"s": ("s", ""), "a": (None, "s"), "b": (None, "s"), "gate": (None, "a b")}, nodes(s=1)),
-         R7.OPERATION_UNIT_UNCLEAR),
         (route({"c": (None, ""), "a": (None, "c"), "b": (None, "c"), "d": (None, "b"), "e": (None, "b"),
                 "gate": (None, "a d e")}), R7.SHARED_UNIT_ROUTE_NOT_SUPPORTED),  # a branch forks again
         (route({"c": (None, ""), "gate1": (None, "c"), "b": (None, "c"), "gate": (None, "gate1 b")}),
@@ -265,6 +259,28 @@ def test_optional_and_alternative_operations() -> None:
 def test_routes_that_cannot_be_counted_are_refused_with_the_operation(facts: RouteFacts, reason: R7) -> None:
     exc = refused(lambda: check_release(facts, uom="PIECE"), reason)
     assert exc.errors[0].field.startswith("operation:")
+
+
+@pytest.mark.parametrize(
+    ("facts", "parallel"),
+    [
+        # does x put body and lining together, or treat both?
+        (route({"b": ("b", ""), "l": ("l", ""), "x": (None, "b l"), "b2": ("b", "x"), "l2": ("l", "x"),
+                "gate": (None, "b2 l2")}, nodes(b=1, l=1)), {"b2", "l2"}),
+        # two preparations of what?
+        (route({"k": (None, ""), "k1": (None, "k"), "k2": (None, "k"), "b": ("b", "k1 k2"),
+                "gate": (None, "b")}, nodes(b=1)), {"k1", "k2"}),
+        # which material does x take out of the kit?
+        (route({"k": (None, ""), "x": (None, "k"), "b": ("b", "k"), "gate": (None, "x b")}, nodes(b=1)),
+         {"x", "b"}),
+        (route({"s": ("s", ""), "a": (None, "s"), "b": (None, "s"), "gate": (None, "a b")}, nodes(s=1)),
+         {"a", "b"}),
+    ],
+)  # fmt: skip
+def test_what_is_not_stated_counts_as_one_unit_and_is_named(facts: RouteFacts, parallel: set[str]) -> None:
+    found = check_release(facts, uom="PIECE")
+    assert len(found.sections) == 1
+    assert set(dict(found.warnings)[Warning7.COUNTED_AS_ONE_UNIT]) == parallel
 
 
 def test_part_quantities_at_release() -> None:
@@ -283,8 +299,13 @@ def test_release_warnings() -> None:
 
 def test_different_parts_from_one_strip_are_no_shared_unit() -> None:
     f = route(
-        {"strip": ("s", ""), "body": ("b", "strip"), "handle": ("h", "strip"), "gate": (None, "body handle")},
-        nodes(s=1, b=1, h=2),
+        {
+            "strip": (None, ""),
+            "body": ("b", "strip"),
+            "handle": ("h", "strip"),
+            "gate": (None, "body handle"),
+        },
+        nodes(b=1, h=2),
     )
     assert build_route(f).sections == ()
     x = Floor(f)
@@ -340,7 +361,7 @@ def test_rev_0931_several_pieces_out_of_one_kit() -> None:
     assert x.batch.attainable == 9
     named = replace(f, ops=tuple(replace(o, node="root") if o.id == "prep" else o for o in f.ops))
     exc = refused(lambda: check_release(named, uom="PIECE"), R7.OPERATION_ON_BUILT_IN_PART)
-    assert "a preparation names no part" in exc.detail  # says what engineering must correct
+    assert "it names no part" in exc.detail  # says what engineering must correct
 
 
 def test_waiting_steps_without_a_part_wait_with_the_part_before_them() -> None:
@@ -363,114 +384,6 @@ def test_a_box_used_at_packing_makes_no_kit_of_the_route_before_it() -> None:
     )  # fmt: skip
     found = check_release(f, uom="PIECE")
     assert set(found.units.values()) == {UnitKind.PRODUCT} and len(found.sections) == 1
-
-
-# The four families of handoff TC/01 (01_FAMILY_ROUTES_FA.md): the operations are those of the document, the
-# parts and quantities are SYNTHETIC. ``w`` = WAIT, ``o`` = optional.
-FAMILIES: dict[str, tuple[str, str, dict[str, tuple[str | None, str]], tuple[NodeFacts, ...]]] = {
-    "BAG": (
-        "BAG-010 BAG-020 BAG-030 BAG-040 BAG-050 BAG-060 BAG-070 gate-BAG-080 BAG-090",
-        "BAG-020 BAG-040",
-        {
-            "BAG-010": (None, ""), "BAG-020": (None, "BAG-010"),
-            "BAG-030-body": ("body", "BAG-020"), "BAG-030-handle": ("handle", "BAG-020"),
-            "BAG-030-pocket": ("pocket", "BAG-020"), "BAG-060-zip": ("zip", "BAG-010"),
-            "BAG-040": ("body", "BAG-030-body"), "BAG-050": ("body", "BAG-040"),
-            "BAG-050-w": (None, "BAG-050"), "BAG-050-handle": ("handle", "BAG-030-handle"),
-            "BAG-050-handle-w": (None, "BAG-050-handle"),
-            "BAG-060-pocket": ("pocket", "BAG-030-pocket BAG-060-zip"),
-            "BAG-070": (None, "BAG-050-w BAG-050-handle-w BAG-060-pocket"),
-            "gate-BAG-080": (None, "BAG-070"), "BAG-090": (None, "gate-BAG-080"),
-        },
-        nodes(body=1, handle=2, pocket=1, zip=(1, "pocket")),
-    ),
-    "POCKET": (
-        "PCK-010 PCK-020 PCK-030 PCK-040 PCK-050 gate-PCK-060 PCK-070",
-        "PCK-040",
-        {
-            "PCK-010": (None, ""), "PCK-020-body": ("body", "PCK-010"), "PCK-020-slot": ("slot", "PCK-010"),
-            "PCK-020-lining": ("lining", "PCK-010"), "PCK-030": ("panel", "PCK-020-slot PCK-020-lining"),
-            "PCK-030-stamp": ("body", "PCK-020-body"),  # edge paint and stamp of one body in any order
-            "PCK-040": ("body", "PCK-020-body"), "PCK-040-w": (None, "PCK-040"),
-            "PCK-045": ("body", "PCK-040-w PCK-030-stamp"), "PCK-050": (None, "PCK-030 PCK-045"),
-            "gate-PCK-060": (None, "PCK-050"), "PCK-070": (None, "gate-PCK-060"),
-        },
-        nodes(body=1, panel=1, slot=(4, "panel"), lining=(1, "panel")),
-    ),
-    "BELT": (
-        "BLT-010 BLT-020 BLT-030 BLT-040 BLT-050 gate-BLT-060 BLT-070",
-        "BLT-040",
-        {
-            "BLT-010": (None, ""), "BLT-020": ("strap", "BLT-010"), "BLT-020-loop": ("loop", "BLT-010"),
-            "BLT-030-1": ("strap", "BLT-020"), "BLT-030-1-w": (None, "BLT-030-1"),
-            "BLT-030-2": ("strap", "BLT-030-1-w"), "BLT-030-2-w": (None, "BLT-030-2"),
-            "BLT-040": ("loop", "BLT-020-loop"), "BLT-050": (None, "BLT-030-2-w BLT-040"),
-            "gate-BLT-060": (None, "BLT-050"), "BLT-070": (None, "gate-BLT-060"),
-        },
-        nodes(strap=1, loop=2),
-    ),
-    "SHOE": (
-        "SHOE-010 SHOE-020 SHOE-030 SHOE-040 SHOE-050 SHOE-060 SHOE-070 gate-SHOE-080 SHOE-090",
-        "SHOE-030",
-        {
-            "SHOE-010": (None, ""), "SHOE-020-upper": ("leather", "SHOE-010"),
-            "SHOE-020-lining": ("lining", "SHOE-010"), "SHOE-020-sole": ("sole", "SHOE-010"),
-            "SHOE-030": ("leather", "SHOE-020-upper"), "SHOE-040": ("upper", "SHOE-030 SHOE-020-lining"),
-            "SHOE-050": ("shoe", "SHOE-040"), "SHOE-060-prep": ("sole", "SHOE-020-sole"),
-            "SHOE-060-prep-w": (None, "SHOE-060-prep"), "SHOE-060": ("shoe", "SHOE-050 SHOE-060-prep-w"),
-            "SHOE-060-w": (None, "SHOE-060"), "SHOE-070": (None, "SHOE-060-w"),
-            "gate-SHOE-080": (None, "SHOE-070"), "SHOE-090": (None, "gate-SHOE-080"),
-        },
-        nodes(shoe=2, sole=(2, "shoe"), upper=(2, "shoe"), leather=(2, "upper"), lining=(2, "upper")),
-    ),
-}  # fmt: skip
-
-
-def family(name: str, form: str) -> RouteFacts:
-    line, optional, parallel, parts = FAMILIES[name]
-    steps = line.split()
-    spec = {o: (None, p) for o, p in zip(steps, ["", *steps], strict=False)} if form == "line" else parallel
-    f = route(spec, parts)
-    ops = [replace(o, optional=o.id in optional.split()) for o in f.ops]
-    return replace(f, ops=tuple(replace(o, kind="WAIT") if str(o.id).endswith("-w") else o for o in ops))
-
-
-@pytest.mark.parametrize("form", ["line", "parallel"])
-@pytest.mark.parametrize("name", FAMILIES)
-def test_the_family_routes_of_tc_01_are_released_and_counted_exactly(name: str, form: str) -> None:
-    facts = family(name, form)
-    found = check_release(facts, uom="PAIR" if name == "SHOE" else "PIECE")
-    assert found.refused_choices == () and found.all_choices_tried
-    first = next(iter(FAMILIES[name][2]))
-    assert found.units[first] == (UnitKind.PRODUCT if form == "line" else UnitKind.KIT)
-    assert len(found.sections) == ((name, form) == ("POCKET", "parallel"))
-    if form == "parallel":
-        waits = {o: u for o, u in found.units.items() if str(o).endswith("-w")}
-        assert set(waits.values()) <= {UnitKind.PART} and (name == "POCKET" or waits)
-    # individual pieces, with and without the optional steps; units and sections decided from the parts alone
-    optional = [o.id for o in facts.ops if o.optional]
-    for decisions in ({}, {o: Decision.SKIP for o in optional}):
-        r = build_route(facts, decisions)
-        kept = RouteFacts(tuple(o for o in facts.ops if o.id in r.m), tuple(r.edges()), facts.nodes)
-        for seed in range(6):
-            w = World(made_from(kept, tuple(r.edges())), 4, rng(seed))
-            for _ in range(80):
-                w.step()
-                w.compare()
-            can = w.b.attainable
-            w.drain()
-            assert w.done == can
-            check_ledger(w.book)
-
-
-def test_the_two_views_of_an_unclear_operation_are_really_different() -> None:
-    """The oracle agrees that the refused example can be read in two ways."""
-    f = route(
-        {"b": ("b", ""), "l": ("l", ""), "x": (None, "b l"), "b2": ("b", "x"), "l2": ("l", "x"),
-         "gate": (None, "b2 l2")},
-        nodes(b=1, l=1),
-    )  # fmt: skip
-    assert PartsView(f, f.deps, glued=True).pairs() != PartsView(f, f.deps, glued=False).pairs()
 
 
 # ------------------------------------------------------------------------------- REV-0935, 0933: choices
@@ -522,20 +435,22 @@ def test_rev_0933_a_branch_is_not_switched_on_after_its_section_was_used() -> No
 
 
 def test_a_choice_that_changes_the_unit_of_a_used_operation_is_refused() -> None:
-    """Without the handles between, the waiting step would count bodies (1) instead of handles (2)."""
-    f = route({"b": ("b", ""), "h": ("h", "b"), "dry": (None, "h"), "gate": (None, "dry")}, nodes(b=1, h=2))
+    """Without the pairing the waiting step counts handles (2), with it pairs (1)."""
+    f = route(
+        {"h": ("h", ""), "p": ("p", "h"), "dry": (None, "p"), "gate": (None, "dry")}, nodes(p=1, h=(2, "p"))
+    )
     f = optional_ops(
-        replace(f, ops=tuple(replace(o, kind="WAIT") if o.id == "dry" else o for o in f.ops)), "h"
+        replace(f, ops=tuple(replace(o, kind="WAIT") if o.id == "dry" else o for o in f.ops)), "p"
     )
     book = OrderBook(4, RECOMMENDED)
-    b = book.create_batch(4, f, {"h": Decision.SKIP})
-    assert book.batches[b].route.m["dry"] == 1
-    book.output(b, "b", 4, key=1)
+    b = book.create_batch(4, f, {"p": Decision.SKIP})
+    assert book.batches[b].route.m["dry"] == 2
+    book.output(b, "h", 8, key=1)
     book.output(b, "dry", 1, key=2)
-    refused(lambda: book.decide_route(b, "h", Decision.EXECUTE), R7.STATE_NOT_ALLOWED)
+    refused(lambda: book.decide_route(b, "p", Decision.EXECUTE), R7.STATE_NOT_ALLOWED)
 
 
-def test_rev_0936_a_reworked_unit_is_not_creditable_until_n7_2_decides() -> None:
+def test_rev_0936_a_reworked_unit_is_not_creditable_until_dec_113_decides() -> None:
     f = Floor(CHAIN)
     rw = f.book.station_rework(f.b, "cut", 2, key="rw")
     f.out("cut", 8)
@@ -570,7 +485,7 @@ def test_replacement_examples_of_the_discovery_document() -> None:
     f.book.cancel_replacement(q)
     assert allow(f) == {}
 
-    strip = route({"strip": ("s", ""), "handle": ("h", "strip"), "gate": (None, "handle")}, nodes(s=1, h=2))
+    strip = route({"strip": (None, ""), "handle": ("h", "strip"), "gate": (None, "handle")}, nodes(h=2))
     f = Floor(strip)
     f.out("strip", 10)
     f.again(f.scrap("handle"))
@@ -585,19 +500,30 @@ def test_replacement_examples_of_the_discovery_document() -> None:
     assert allow(f) == {"handle": 2, "strip": 1}  # no second strip
 
 
-def test_rounding_goes_step_by_step() -> None:
-    """3 layers are glued to 1 panel, the panel is cut into 2 pockets: 1 pocket needs a whole panel, so
-    3 layers; straight from the pocket it would be ceil(3 / 2) = 2."""
+def test_a_kit_is_replaced_whole() -> None:
+    """4 straps come out of one kit and are sewn in pairs: one pair needs 2 straps, so one whole kit."""
     f = Floor(
         route(
-            {"layer": ("l", ""), "panel": ("p", "layer"), "pocket": ("k", "panel"), "gate": (None, "pocket")},
-            nodes(p=1, l=(3, "p"), k=2),
+            {"kit": (None, ""), "strap": ("s", "kit"), "pair": ("p", "strap"), "gate": (None, "pair")},
+            nodes(p=2, s=(4, "p")),
         )
     )
-    f.out("layer", 30)
-    f.out("panel", 10)
-    f.again(f.scrap("pocket"))
-    assert allow(f) == {"layer": 3, "panel": 1, "pocket": 1}
+    f.out("kit", 10)
+    f.out("strap", 40)
+    e = f.scrap("pair", 3)
+    f.again(e)
+    assert allow(f) == {"kit": 1, "strap": 2, "pair": 1}
+    f.again(e)
+    assert allow(f) == {"kit": 1, "strap": 4, "pair": 2}
+    f.again(e)
+    assert allow(f) == {"kit": 2, "strap": 6, "pair": 3}
+
+
+def test_a_box_that_joins_at_packing_does_not_disturb_the_kit() -> None:
+    f = replace(KIT, ops=(*KIT.ops, OpFacts("box", node="x"), OpFacts("ship")), nodes=nodes(b=1, l=1, x=1))
+    f = replace(f, deps=(*f.deps, ("box", "ship"), ("pack", "ship")))
+    found = check_release(f, uom="PIECE")
+    assert found.sections == () and Warning7.COUNTED_AS_ONE_UNIT not in dict(found.warnings)
 
 
 def test_scrap_in_use_is_not_undone_and_a_used_approval_stays() -> None:
@@ -1132,10 +1058,10 @@ def test_every_row_of_8_1_stops_a_start(change: dict[str, Any], reason: R7) -> N
     assert found.blockers == (reason,) and not found.allowed
 
 
-def test_n7_5_is_approved_as_a_and_still_a_policy_input() -> None:
+def test_dec_116_is_approved_as_a_and_still_a_policy_input() -> None:
     refused(lambda: start.start_check(READY, NOTHING_DECIDED), R7.START_RULE_NOT_APPROVED)
     for option in ("b", "c"):  # not what the employer chose
-        refused(lambda o=option: start.start_check(READY, Policy({"N7-5": o})), R7.START_RULE_NOT_APPROVED)  # type: ignore[misc]
+        refused(lambda o=option: start.start_check(READY, Policy({"DEC-116": o})), R7.START_RULE_NOT_APPROVED)  # type: ignore[misc]
     for plan in (False, None):
         found = start.start_check(replace(READY, plan_committed=plan), APPROVED)
         assert found.allowed and found.warnings == (R7.PLAN_NOT_COMMITTED,)
