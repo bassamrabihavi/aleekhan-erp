@@ -12097,7 +12097,7 @@
    "event_type": "quality.deviation_permit.approval_recorded",
    "producer": "platform_core.quality",
    "aggregate_type": "quality.deviation_permit",
-   "description": "one of the needed approvals recorded (gated by DEC-019 Q6)",
+   "description": "one of the needed approvals recorded (lower grade: DEC-019 Q6)",
    "sensitivity": "S1",
    "current_version": 1,
    "accepted_versions": [
@@ -12133,7 +12133,7 @@
    "event_type": "quality.deviation_permit.approved",
    "producer": "platform_core.quality",
    "aggregate_type": "quality.deviation_permit",
-   "description": "deviation permit approved (gated by DEC-019 Q6; other kinds also N8-8)",
+   "description": "deviation permit approved (lower grade: DEC-019 Q6; other kinds gated by N8-8)",
    "sensitivity": "S1",
    "current_version": 1,
    "accepted_versions": [

@@ -4,7 +4,7 @@
 * :func:`seed_permissions` - TEST-ONLY: the quality permissions of the planned contract and a role
   ``quality_manager`` that holds them. The product seeds none (N8-1 is open); nothing here is a proposal for
   the matrix.
-* :func:`open_gates` - TEST-ONLY: the named rule gates open for one test; the product constant stays empty.
+* :func:`open_gates` - TEST-ONLY: the named rule gates open for one test; the product constant is unchanged.
 * :class:`World` - people and :meth:`World.do`, which runs a command and at once proves for this very call:
   audit and event written, the same key replays without a second effect, and **every** changed argument is
   refused with 422.
@@ -113,7 +113,9 @@ def seed_permissions() -> None:
 def open_gates(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
     assert set(names) <= set(GATE_REASON)
     monkeypatch.setattr(
-        gates, "APPROVED_GATES", MappingProxyType({n: "08.3 test (synthetic)" for n in names})
+        gates,
+        "APPROVED_GATES",
+        MappingProxyType({**gates.APPROVED_GATES, **{n: "08.3 test (synthetic)" for n in names}}),
     )
 
 

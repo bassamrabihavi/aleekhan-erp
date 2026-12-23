@@ -106,7 +106,7 @@ def _attempts(w: World, who: Who) -> dict[str, Callable[[], Any]]:
     standard = _standard_of(ser.customer, g["A"])
     low = f8.submit(
         f8.permit(g["A"], g["B"], serial=ser, spec_revision=standard, valid_to=db_now() + DAY,
-                  valid_from=db_now() - DAY)
+                  valid_from=db_now() - DAY, customer_consent_document_revision=None)
     )  # fmt: skip
     other = f8.submit(f8.permit())
     return {
@@ -146,33 +146,48 @@ GATE_OF = {
     "closeNcr": "N8-6",
     "cancelApprovedCapaAction": "N8-6",
     "recordCapaEffectiveness": "N8-6",
-    "approveDeviationPermit": "DEC-019-Q6",
+    "approveDeviationPermit/kind": "N8-8",
 }
+CLOSED_GATES = sorted(set(ALL_GATES) - set(gates.APPROVED_GATES))
 
 
 def test_closed_gates_refuse_with_their_own_decision_and_write_nothing(w: World) -> None:
-    assert set(GATE_OF) == set(gates.OPERATION_GATES) | {op for op, _c in gates.CONDITIONAL_GATES}
+    gated = set(gates.OPERATION_GATES) | {op for op, _c in gates.CONDITIONAL_GATES}
+    assert {name.partition("/")[0] for name in GATE_OF} == gated
+    assert set(GATE_OF.values()) == set(CLOSED_GATES)
     for name, attempt in _attempts(w, w.a).items():
-        gate = GATE_OF[name.partition("/")[0]]
+        if name == "approveDeviationPermit":  # decided (DEC-019 Q6): past the gate, the file is missing
+            refused(attempt, R8.DEVIATION_CONSENT_MISSING)
+            continue
+        gate = GATE_OF[name]
         exc = refused(attempt, GATE_REASON[gate])
         assert gate in exc.detail, name
 
 
-@pytest.mark.parametrize("gate", ALL_GATES)
+@pytest.mark.parametrize("gate", CLOSED_GATES)
 def test_an_open_gate_opens_no_other(w: World, monkeypatch: pytest.MonkeyPatch, gate: str) -> None:
     open_gates(monkeypatch, gate)
     for name, attempt in _attempts(w, w.a).items():
-        needed = GATE_OF[name.partition("/")[0]]
-        if needed != gate:
-            refused(attempt, GATE_REASON[needed])
-        elif name == "approveDeviationPermit/kind":
-            refused(attempt, R8.DEVIATION_KIND_NOT_DECIDED)  # needs N8-8 as well
+        if name == "approveDeviationPermit":
+            refused(attempt, R8.DEVIATION_CONSENT_MISSING)  # its own decision is made (DEC-019 Q6)
+        elif GATE_OF[name] != gate:
+            refused(attempt, GATE_REASON[GATE_OF[name]])
         elif name == "closeNcr":  # verifyNcr ran just before on the same object: past the gate, old version
             refused(attempt, code="VERSION_CONFLICT")
-        elif name == "approveDeviationPermit":
-            refused(attempt, R8.DEVIATION_CONSENT_MISSING)  # past the gate
         else:
             attempt()
+
+
+def test_the_gate_of_a_grade_permit_still_works_when_the_decision_is_taken_back(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gates, "APPROVED_GATES", {})
+    g = f8.product_grades()
+    p = f8.submit(f8.permit(g["A"], g["B"]))
+    refused(
+        lambda: w.call(permits.approve_permit, w.a, p, capacity="QA", note=NOTE),
+        R8.DEVIATION_POLICY_NOT_DECIDED,
+    )
 
 
 def test_nobody_holds_a_quality_permission_in_the_product() -> None:
@@ -281,10 +296,30 @@ def test_material_grade_has_no_rank_and_waits_for_its_list(w: World) -> None:
 
 
 def test_retiring_a_grade(w: World) -> None:
-    g = f8.approve_code(f8.grade("A", maker=w.m.user))
+    g = f8.approve_code(f8.grade("SYN-R", rank=9, maker=w.m.user))
     refused(lambda: w.call(grades.retire_grade, w.m, g, reason=NOTE), R8.APPROVER_IS_MAKER)
     assert w.do(grades.retire_grade, w.a, g, reason=NOTE).state == "RETIRED"
     refused(lambda: w.call(grades.retire_grade, w.a, g, reason=NOTE), R8.STATE_NOT_ALLOWED)
+
+
+def test_rev1241_a_decided_grade_is_never_retired(w: World) -> None:
+    for g in f8.product_grades().values():
+        refused(lambda g=g: w.call(grades.retire_grade, w.a, g, reason=NOTE), R8.GRADE_IS_DECIDED)  # type: ignore[misc]
+        assert QualityGrade.objects.get(pk=g.pk).status == "APPROVED"
+
+
+def test_rev1241_a_grade_that_an_approved_standard_uses_is_not_retired(w: World) -> None:
+    """Also while the standard has not started yet; the material list has the same rule."""
+    product = f8.approve_code(f8.grade("SYN-U", rank=9))
+    material = f8.approve_code(f8.grade("SYN-U", applies_to="MATERIAL"))
+    now = _standard_of(f2.customer(), product)
+    later = f8.spec_revision(f8.spec(subject="MATERIAL", material=f6.material()[0]))
+    f8.criterion(later, material)
+    f8.approve_revision(f8.submit(later), effective_from=db_now() + DAY)
+    for g, r in ((product, now), (material, later)):
+        refused(lambda g=g: w.call(grades.retire_grade, w.a, g, reason=NOTE), R8.GRADE_IN_USE)  # type: ignore[misc]
+        w.do(standards.retire_spec_revision, w.a, r, reason=NOTE)
+        assert w.do(grades.retire_grade, w.a, g, reason=NOTE).state == "RETIRED"
 
 
 # ------------------------------------------------------------------------------------------- standards
@@ -386,6 +421,91 @@ def test_effective_from_never_lies_in_the_past_and_is_respected(w: World) -> Non
     )
 
 
+def test_rev1245_a_customer_changes_the_level_of_his_standard_without_a_gap(w: World) -> None:
+    g = f8.product_grades()["A"]
+    customer, kind = f2.customer(), f2.product_type()
+    whole = _standard_of(customer, g)
+    typed = _submitted(w, g, f8.spec(customer=customer, product_class=kind))
+    start = db_now() + dt.timedelta(seconds=3)
+    approve: dict[str, Any] = {"note": NOTE, "effective_from": start}
+    refused(lambda: w.call(standards.approve_spec_revision, w.a, typed, **approve), R8.SPEC_LEVEL_CONFLICT)
+    retire = standards.retire_spec_revision
+    for wrong in (db_now() - DAY, db_now()):
+        refused(lambda t=wrong: w.call(retire, w.a, whole, reason=NOTE, effective_to=t), R8.INVALID)  # type: ignore[misc]
+    out = w.do(retire, w.a, whole, reason=NOTE, effective_to=start)
+    assert out.state == "APPROVED" and QualitySpecRevision.objects.get(pk=whole.pk).effective_to == start
+    w.do(standards.approve_spec_revision, w.a, typed, **approve)
+    # the end cannot move into the period of the new standard
+    late = db_now() + DAY
+    refused(lambda: w.call(retire, w.a, whole, reason=NOTE, effective_to=late), R8.SPEC_LEVEL_CONFLICT)
+
+    def in_force() -> Any:
+        return standards.approved_standard(w.m.caller, customer_id=customer.pk, product_class_id=kind.pk).pk
+
+    assert in_force() == whole.pk
+    time.sleep(max(0.0, (start - db_now()).total_seconds() + 0.05))
+    assert in_force() == typed.pk
+    refused(lambda: w.call(retire, w.a, whole, reason=NOTE, effective_to=late), R8.STATE_NOT_ALLOWED)
+
+
+def test_rev1243_who_only_submitted_does_not_decide(opened: World) -> None:
+    """The submitter neither wrote nor edited the record here."""
+    w = opened
+    g = f8.product_grades()
+    r = f8.spec_revision()
+    f8.criterion(r, g["A"])
+    f8.submit(r, w.o.user)
+    refused(lambda: w.call(standards.approve_spec_revision, w.o, r, note=NOTE), R8.APPROVER_IS_MAKER)
+    refused(lambda: w.call(standards.reject_spec_revision, w.o, r, reason=NOTE), R8.APPROVER_IS_MAKER)
+    f8.approve_revision(r)
+    refused(lambda: w.call(standards.retire_spec_revision, w.o, r, reason=NOTE), R8.APPROVER_IS_MAKER)
+    p = f8.submit(f8.permit(valid_from=db_now() - DAY, valid_to=db_now() + DAY), w.o.user)
+    refused(lambda: w.call(permits.approve_permit, w.o, p, capacity="QA", note=NOTE), R8.APPROVER_IS_MAKER)
+    refused(lambda: w.call(permits.reject_permit, w.o, p, reason=NOTE), R8.APPROVER_IS_MAKER)
+    f8.approve_permit(p)
+    refused(lambda: w.call(permits.revoke_permit, w.o, p, reason=NOTE), R8.APPROVER_IS_MAKER)
+    s = f8.submit(f8.sample_plan_revision(method="FULL_INSPECTION"), w.o.user)
+    refused(lambda: w.call(sampling.approve_sample_plan_revision, w.o, s, note=NOTE), R8.APPROVER_IS_MAKER)
+    refused(lambda: w.call(sampling.reject_sample_plan_revision, w.o, s, reason=NOTE), R8.APPROVER_IS_MAKER)
+
+
+def test_rev1243_an_older_sampling_revision_is_not_approved_after_a_newer_one(opened: World) -> None:
+    w = opened
+    old = f8.submit(f8.sample_plan_revision(method="FULL_INSPECTION"))
+    new = f8.submit(f8.sample_plan_revision(old.sample_plan, 2, method="FULL_INSPECTION"))
+    w.do(sampling.approve_sample_plan_revision, w.a, new, note=NOTE)
+    refused(
+        lambda: w.call(sampling.approve_sample_plan_revision, w.a, old, note=NOTE),
+        R8.REVISION_OLDER_THAN_APPROVED,
+    )
+
+
+def test_rev1242_text_and_times_that_no_database_takes_are_refused(w: World) -> None:
+    broken = "x\ud800y"
+    refused(
+        lambda: w.call(grades.propose_grade, w.m, code="A", name_fa=broken, applies_to="PRODUCT", rank=2),
+        R8.INVALID,
+    )
+    refused(lambda: w.call(ncr.update_ncr, w.m, f8.ncr(), changes={broken: "x"}), R8.INVALID)
+    g = f8.product_grades()
+    west = dt.datetime(9999, 12, 31, 23, 59, 59, tzinfo=dt.timezone(-dt.timedelta(hours=12)))
+    for name, value in (
+        ("valid_to", "9999-12-31T23:59:59-12:00"),
+        ("valid_to", west),
+        ("valid_to", "2200-01-01T00:00:00Z"),
+        ("valid_from", "0001-01-01T00:00:00+14:00"),
+        ("valid_from", "1999-12-31T23:59:59Z"),
+    ):
+        serial = f8.a_serial()
+        used = _standard_of(serial.customer, g["A"])
+        refused(
+            lambda n=name, v=value, s=serial, u=used: _permit(  # type: ignore[misc]
+                w, g, serial=s, spec_revision_id=u.pk, **{n: v}
+            ),
+            R8.INVALID,
+        )
+
+
 def _submitted(w: World, g: QualityGrade, s: QualitySpec) -> QualitySpecRevision:
     r = _draft(w, g, s)
     w.do(standards.submit_spec_revision, w.m, r, note=NOTE)
@@ -462,12 +582,18 @@ def test_standard_input_and_database_refusals_have_reasons(w: World) -> None:
         }
         return w.call(standards.create_spec, w.m, **{**data, **kw})
 
-    refused(lambda: create(subject="MATERIAL"), R8.SUBJECT_REFERENCE_MISMATCH)
+    refused(lambda: create(subject="MATERIAL", customer_id=None), R8.SUBJECT_REFERENCE_MISMATCH)
     refused(lambda: create(material_id=f6.material()[0].pk), R8.SUBJECT_REFERENCE_MISMATCH)
     refused(lambda: create(customer_id=None), R8.REQUIRED)  # DEC-019 Q3: no general standard
     refused(lambda: create(customer_id=uuid.uuid4()), code="NOT_FOUND")
     create()
     refused(create, R8.SPEC_SCOPE_ALREADY_EXISTS)
+    # DECIDED (employer, 2026-12-23 04:32 UTC): one standard of the factory per material
+    of_material = {"subject": "MATERIAL", "material_id": f6.material()[0].pk}
+    refused(lambda: create(**of_material), R8.SUBJECT_REFERENCE_MISMATCH)
+    made = create(**of_material, customer_id=None)
+    assert QualitySpec.objects.get(pk=made.id).customer_id is None
+    refused(lambda: create(**of_material, customer_id=None), R8.SPEC_SCOPE_ALREADY_EXISTS)
 
     def draft(**kw: Any) -> Any:
         data = {"characteristics": [CHAR], "grade_criteria": [], "change_reason": NOTE}
@@ -777,8 +903,8 @@ def _permit(
     return QualityDeviationPermit.objects.get(pk=w.do(permits.create_permit, w.m, **data).id)
 
 
-def test_permit_needs_quality_and_commercial_by_two_people(opened: World) -> None:
-    w = opened
+def test_permit_needs_quality_and_commercial_by_two_people(w: World) -> None:
+    """DEC-019 Q6 (decided), with the gates as the product ships them."""
     p = _permit(w, f8.product_grades())
     w.do(permits.update_permit, w.o, p, changes={"quantity": 2})
     w.do(permits.submit_permit, w.m, p, note=NOTE)
@@ -801,8 +927,7 @@ def test_permit_needs_quality_and_commercial_by_two_people(opened: World) -> Non
     assert w.do(permits.revoke_permit, w.a, p, reason=NOTE).state == "REVOKED"
 
 
-def test_one_person_never_approves_in_two_capacities(opened: World) -> None:
-    w = opened
+def test_one_person_never_approves_in_two_capacities(w: World) -> None:
     both = holder("quality_manager", "commercial_manager")
     p = _permit(w, f8.product_grades())
     w.do(permits.submit_permit, w.m, p, note=NOTE)
@@ -815,8 +940,7 @@ def test_one_person_never_approves_in_two_capacities(opened: World) -> None:
     assert p.state == "SUBMITTED"
 
 
-def test_a_grade_permit_needs_the_consent_of_the_customer(opened: World) -> None:
-    w = opened
+def test_a_grade_permit_needs_the_consent_of_the_customer(w: World) -> None:
     p = _permit(w, f8.product_grades(), customer_consent_document_revision_id=None)
     w.do(permits.submit_permit, w.m, p, note=NOTE)
     refused(
@@ -861,7 +985,12 @@ def test_permit_content(w: World) -> None:
     bad(R8.VALIDITY_WINDOW_INVALID, valid_to=db_now() - 2 * DAY)
     for quantity in (0, -1, "3", True):
         bad(R8.INVALID, quantity=quantity)
-    over = _permit(w, g, valid_from=db_now() - 3 * DAY, valid_to=db_now() - DAY)
+    serial = f8.a_serial()
+    long_ago = f8.spec_revision(f8.spec(customer=serial.customer))
+    f8.criterion(long_ago, g["A"])
+    f8.approve_revision(f8.submit(long_ago), effective_from=db_now() - 4 * DAY)
+    over = _permit(w, g, serial=serial, spec_revision_id=long_ago.pk, valid_from=db_now() - 3 * DAY,
+                   valid_to=db_now() - DAY)  # fmt: skip
     refused(lambda: w.call(permits.submit_permit, w.m, over, note=NOTE), R8.DEVIATION_NOT_VALID)
 
 
@@ -875,6 +1004,34 @@ def test_rev1222_a_permit_is_not_approved_on_a_standard_that_ended(opened: World
     w.do(standards.retire_spec_revision, w.a, rev, reason=NOTE)
     refused(lambda: w.call(permits.approve_permit, w.a, p, capacity="QA", note=NOTE), R8.NO_APPROVED_SPEC)
     refused(lambda: _permit(w, g, serial=serial, spec_revision_id=rev.pk), R8.NO_APPROVED_SPEC)
+
+
+def test_rev1240_a_permit_fits_the_product_type_and_the_period_of_its_standard(opened: World) -> None:
+    w = opened
+    g = f8.product_grades()
+    serial = f8.a_serial()
+    own = serial.style_revision.style.product.product_type
+
+    def standard(kind: Any, **window: Any) -> QualitySpecRevision:
+        r = f8.spec_revision(f8.spec(customer=serial.customer, product_class=kind))
+        f8.criterion(r, g["A"])
+        return f8.approve_revision(f8.submit(r), **window)  # type: ignore[no-any-return]
+
+    other = standard(f2.product_type())
+    refused(lambda: _permit(w, g, serial=serial, spec_revision_id=other.pk), R8.SUBJECT_REFERENCE_MISMATCH)
+    soon = standard(own, effective_from=db_now() + 2 * DAY)
+    early: dict[str, Any] = {"serial": serial, "spec_revision_id": soon.pk}
+    refused(lambda: _permit(w, g, **early), R8.NO_APPROVED_SPEC)  # the permit ends tomorrow
+    refused(lambda: _permit(w, g, **early, valid_to=soon.effective_from), R8.NO_APPROVED_SPEC)
+    p = _permit(w, g, **early, valid_to=db_now() + 3 * DAY)
+    w.do(permits.submit_permit, w.m, p, note=NOTE)
+    # the standard changes between the submission and the approval: checked again
+    w.do(standards.retire_spec_revision, w.a2, soon, reason=NOTE, effective_to=db_now() + 5 * DAY)
+    w.do(permits.approve_permit, w.a, p, capacity="QA", note=NOTE)
+    assert w.do(permits.approve_permit, w.com, p, capacity="COMMERCIAL", note=NOTE).state == "APPROVED"
+    # a permit that starts only after the end of the standard
+    after = {"valid_from": db_now() + 6 * DAY, "valid_to": db_now() + 7 * DAY}
+    refused(lambda: _permit(w, g, **early, **after), R8.NO_APPROVED_SPEC)
 
 
 def test_expiry_is_written_once_by_the_system(w: World) -> None:
@@ -900,7 +1057,7 @@ def test_every_quality_event_is_emitted_by_a_command(opened: World) -> None:
         pk=w.do(grades.propose_grade, w.m, code="C", name_fa=NOTE, applies_to="PRODUCT", rank=4).id
     )
     w.do(grades.approve_grade, w.a, g, note=NOTE)
-    w.do(grades.retire_grade, w.a, g, reason=NOTE)
+    w.do(grades.retire_grade, w.a, f8.approve_code(f8.grade("SYN-R", rank=9)), reason=NOTE)
     test_sampling_plan(w)
     test_defect_master(w)
     test_defect_reports(w)
@@ -945,7 +1102,7 @@ def _permit_events(w: World, g: dict[str, QualityGrade]) -> None:
         w.do(permits.revoke_permit, w.a, p, reason=NOTE)
     f8.permit_past_its_window(g["A"], g["B"])
     assert permits.expire_due() == 1
-    assert QualityDeviationPermitApproval.objects.count() == 3
+    assert QualityDeviationPermitApproval.objects.count() == 4
 
 
 def test_no_text_grade_or_quantity_leaves_in_an_event(opened: World) -> None:

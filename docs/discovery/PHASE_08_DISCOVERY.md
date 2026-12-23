@@ -21,6 +21,11 @@ Abbreviations: `P08` = PHASE_08.md; `ROLES` = `handoff/05_SECURITY/ROLE_PERMISSI
 `SECURITY_BASELINE_FA.md`; `STATE_EVENT`, `DOMAIN` = the files in `handoff/02_DOMAIN_CONTRACTS/`; `ARCH` =
 `ARCHITECTURE_OVERVIEW_FA.md`; `21_28…`, `45_52…` = the two design-catalogue folders; `WH` = `backend/platform_core/warehouse/`.
 
+**Revision 8 (2026-12-23, with 08.4).** New: one factory standard per material (employer card, 04:32 UTC), the review of 08.3 (REV-1240, -1241, -1245:
+P08-INV-12, §6.1, §6.2), the agreement with PHASE_09 on the permit row in the lock order and the booking of its use (§4.2), DEC-019 **Q6**
+(employer card, 2026-12-23 04:34 UTC: two approvers and consent for a lower grade), and wrong entries that go the way of a return (employer card, 2026-12-23 04:33 UTC, §4.2c with the
+contradictions it leaves). PHASE_09 was read again at **eeca1c2**, PHASE_07 at **5267ec3**.
+
 **Revision 7 (2026-12-23, with 08.2).** New: DEC-019 **Q3** (employer card, 2026-12-22 19:55 UTC: criteria per customer only), new production only
 (employer, 19:54 UTC, PHASE_09 N9-7 b), REV-1208 and REV-1209 (one formula for a permit, "used up" is no state), `source_kind` / `source_id` of a
 submission. PHASE_07 was read again at **ebb2820** and PHASE_09 at **c578b08**: every point of §4.4 is now in their texts.
@@ -59,7 +64,7 @@ Tables are logical names; 08.2 fixes the DDL.
 | Entity → table | Owner | Scope | Decided | Proposed | Open |
 |---|---|---|---|---|---|
 | **Grade code** → `quality_grade` | QA | code, name and (product only) rank | **product: A+ > A > B > C, DECIDED (DEC-019 Q2, employer card 2026-12-22 17:30 UTC)**; material: a separate list | entered, then approved by a second person; unknown or unranked = refuse; material has no rank | content of the material list (rest of Q2) |
-| **QualitySpec + version** → `quality_spec`, `quality_spec_revision`, `…_characteristic`, `…_grade_criterion` | QA | standard of **one customer**, for his products or for a material; characteristics Target / Lower / Upper / UOM; grade criteria as factory text | **per customer only, no general or family standard, no fallback (DEC-019 Q3, employer card 2026-12-22 19:55 UTC)**; versioned (P08 l.15); measurement needs Target / Lower / Upper / UOM (`app.js` l.45) | draft → review → approved, immutable; source document linked; **optional narrowing by product type inside one customer's standard (§5.1)** | the criteria of each customer (factory); which revision applies **Q5** |
+| **QualitySpec + version** → `quality_spec`, `quality_spec_revision`, `…_characteristic`, `…_grade_criterion` | QA | product: standard of **one customer**; material: one standard of the factory, no customer (**DECIDED**, employer card, 2026-12-23 04:32 UTC, §5.1); characteristics Target / Lower / Upper / UOM; grade criteria as factory text | **per customer only, no general or family standard, no fallback (DEC-019 Q3, employer card 2026-12-22 19:55 UTC)**; versioned (P08 l.15); measurement needs Target / Lower / Upper / UOM (`app.js` l.45) | draft → review → approved, immutable; source document linked; **optional narrowing by product type inside one customer's standard (§5.1)** | the criteria of each customer (factory); which revision applies **Q5** |
 | **SamplePlan** → `quality_sample_plan`, `…_revision`, `…_rule` | QA | full inspection or a factory table (quantity range → sample size, accept / reject numbers) | sample size and limits must come from the valid standard (page 24 alert) | versioned, second-person approval | all numbers **N8-3** |
 | **Inspection, incoming** → `quality_inspection` kind INCOMING | QA | one material lot; measurements, defects, evidence, decision through the PHASE_06 service | QA holds, only QA releases (STATE_EVENT l.26) | one open inspection per lot | is it compulsory for release: **N8-4** |
 | **Inspection, product** → `quality_inspection` kind PRODUCT | QC | one QC submission of a batch | QC gives the product grade; planner cannot override (STATE_EVENT l.27) | inspector proposes, second person decides | hand-over **N8-5** |
@@ -76,7 +81,7 @@ Tables are logical names; 08.2 fixes the DDL.
 | **NCR** → `quality_ncr`, `…_defect`, `…_evidence`, `…_transition` | QA | case on a lot, serial, batch or submission | six states, closure needs evidence (STATE_EVENT l.9) | guards of §6.6 | when compulsory, who closes **N8-6** |
 | **CAPA + effectiveness** → `quality_capa_action`, `quality_capa_check` | QA; any unit may own an action | corrective / preventive action, evidence, check | no closure without a passed check (45_52 `QA_TESTS.md` l.45) | checker ≠ owner | is an action compulsory **N8-6** |
 | **Blocked-goods disposition** (post-receipt) → `quality_blocked_goods_disposition` | QC | REWORK or SCRAP quantity of goods in the FG store under an ON_HOLD release | agreed with PHASE_09 (INV-09-12) | needs an active hold; moves no stock; limit for PHASE_09 | **N8-5** |
-| **DeviationPermit** → `quality_deviation_permit`, `…_approval`, `…_use` | QA | serial + quantity + revision + time window | needed for a lower grade (Q1); the limits (45_52 `QA_TESTS.md` l.46) | reserved by the release that names it, **used** at dispatch inside that reservation, use taken back by a dispatch reversal (§4.2b; P08-C-35, agreed) | approvers **DEC-019 Q6**; other kinds **N8-8** |
+| **DeviationPermit** → `quality_deviation_permit`, `…_approval`, `…_use` | QA | serial + quantity + revision + time window | needed for a lower grade (Q1); the limits (45_52 `QA_TESTS.md` l.46) | reserved by the release that names it, **used** at dispatch inside that reservation, given back only when the return of a wrong entry is decided (§4.2b; P08-C-35) | approvers of a lower grade: **DECIDED (DEC-019 Q6)**, quality and commercial manager, two people, with consent; longest window open; other kinds **N8-8** |
 
 Not in PHASE_08: stock, reservations (06); batches, ledgers, rework / scrap execution, instrument register (07); packing, receipt,
 dispatch, returns (09); cost of poor quality (10); AI (11).
@@ -107,7 +112,7 @@ RESOLVED cites a rule; PROPOSED is a technical proposal; OPEN names its decision
 | P08-C-19 | Shoes are counted in pairs; single shoes are not half a pair | `01_FAMILY_ROUTES_FA.md` l.60; `10_SCENARIO_EXAMPLES_FA.md` l.21; DEC-058 | RESOLVED: unit = order unit, integer |
 | P08-C-20 | Calibration has no clear owner: page 51 is mapped to PHASE_05 / PHASE_07; PHASE_07 does not list it in its data scope; PHASE_05 gives records to PHASE_07 and validity to PHASE_08. No instrument table exists | `UI_PAGE_PHASE_MAP.csv` l.52; `PHASE_07.md` l.9; `PHASE_05_DISCOVERY.md` l.97, 117, 256–258; `maintenance/__init__.py` | RESOLVED between the threads: PHASE_07 owns the register and `calibration_state` (page 51) and asks the employer as its N7-13. PHASE_08 only reads it when a measurement is recorded |
 | P08-C-21 | Expired instrument: "Warning/Block" vs "not valid for QC" | `app.js` l.49; 45_52 `QA_TESTS.md` l.56 | OPEN → N8-7 |
-| P08-C-22 | Permit approvals: DEC-019 speaks of the customer; page 50 of QA / Engineering / Planning | register l.20; `app.js` l.46 | OPEN → DEC-019 Q6 |
+| P08-C-22 | Permit approvals: DEC-019 speaks of the customer; page 50 of QA / Engineering / Planning | register l.20; `app.js` l.46 | RESOLVED for a lower grade by DEC-019 Q6 (employer card, 2026-12-23 04:34 UTC): quality manager and commercial manager, two different people, with the customer's written consent. Other kinds OPEN → N8-8 |
 | P08-C-23 | "Deviation is not a substitute approval", yet "material substitution" is the first option in the list | `app.js` l.46 | OPEN → N8-8 |
 | P08-C-24 | Quality spec is an immutable part of the release package (DOMAIN l.30); the package has a `QUALITY_SPEC` item that may only be NOT_AVAILABLE | migration 0030 (item check); `docs/db/ERD.md` l.513 | PROPOSED: pin the revision on the inspection now; opening the package item is a later change with DEC-019 Q5 |
 | P08-C-25 | "Approve packaging" is a QC command; packing has no phase entity | `21_28…/API_CONTRACT.md` l.59 | PROPOSED: = quantity RELEASED; packing and receipt are PHASE_09 |
@@ -119,11 +124,11 @@ RESOLVED cites a rule; PROPOSED is a technical proposal; OPEN names its decision
 | P08-C-31 | ERD names the hold end state SCRAPPED; the code has LOT_REJECTED | `docs/db/ERD.md` l.728; openapi `QualityHoldStatus` | Finding passed on to PHASE_06 (documentation) |
 | P08-C-32 | Customer returns are not in the PHASE_08 text, but PHASE_09 expects a new QC decision for them | DOMAIN l.17; `PHASE_09_DISCOVERY.md` §4, INV-09-10, §7.2 | the result, the return mark and `closeReturn` are AGREED (INV-09-10, §7.2). The **request** is AGREED too (§4 at c578b08). §4.2 request and result; a RELEASED part creates a new release record that names the return |
 | P08-C-33 | One disposition for all undecided units (our revision 2) vs lines that name UNDECIDED or HELD units (PHASE_07) | `PHASE_07_DISCOVERY.md` §15 point 2 | RESOLVED, PHASE_07 form accepted: partial decisions are possible, the rest stays UNDECIDED; held units are decided explicitly; HOLD with source HELD is refused |
-| P08-C-34 | A correction changes the grade only. What happens to a wrong **quantity**? | §5; `PHASE_07` N7-6; `PHASE_09` `fg_receipt_discrepancy` | By moment. **Before a decision:** PHASE_07 reverses the submission entry and submits again; the open inspection is cancelled. **Too few released:** the extra units were never submitted; they come as a new submission. **Too many released, found at FG receipt:** the record stays; PHASE_09 receives only the counted pieces and settles the rest as a discrepancy. **Spoiled in packing after release:** the units stay unreceived, PHASE_09 settles them as SPOILED_AFTER_RELEASE (AGREED, INV-09-13); the release quantity does not change. **Released units that should be rework or scrap, or a wrong split:** the whole disposition is reversed and decided again while the net received quantity is zero (AGREED, PHASE_07 §15); in the FG store: hold and blocked-goods disposition; shipped: customer return. A release record is never edited |
-| P08-C-35 | A permit limits a quantity, so its use must be booked when goods leave; one shipment line may draw on several release records, and a departure may be reversed and repeated | `PHASE_09_DISCOVERY.md` INV-09-11, `dispatch_seq` | **AGREED** (PHASE_09 INV-09-11, INV-09-04). Picking only checks; dispatch books per permit, release record, shipment line, `dispatch_seq`; `reverseDispatch` takes the use back; not covered = refused. What is left of a permit: §4.2b. A return never gives it back |
+| P08-C-34 | A correction changes the grade only. What happens to a wrong **quantity**? | §5; `PHASE_07` N7-6; `PHASE_09` `fg_receipt_discrepancy` | By moment. **Before a decision:** PHASE_07 reverses the submission entry and submits again; the open inspection is cancelled. **Too few released:** the extra units were never submitted; they come as a new submission. **Too many released, found at FG receipt:** the record stays; PHASE_09 receives only the counted pieces and settles the rest as a discrepancy. **Spoiled in packing after release:** the units stay unreceived, PHASE_09 settles them as SPOILED_AFTER_RELEASE (AGREED, INV-09-13); the release quantity does not change. **Released units that should be rework or scrap, or a wrong split:** the whole disposition is reversed and decided again while the net received quantity is zero and no return of a wrong receipt names it (AGREED, PHASE_07 §15; second part ours, §4.2c); in the FG store: hold and blocked-goods disposition; shipped: customer return. A release record is never edited |
+| P08-C-35 | A permit limits a quantity, so its use must be booked when goods leave; one shipment line may draw on several release records, and a departure may be reversed and repeated | `PHASE_09_DISCOVERY.md` INV-09-11, `dispatch_seq` | **AGREED** (PHASE_09 INV-09-11, INV-09-04, at eeca1c2). Picking only checks; dispatch books per permit, release record and shipment line; not covered = refused. A dispatch is never reversed (employer card, 2026-12-23 04:33 UTC): a wrong one comes back as a return, and its counted quantity is given back when that return is decided. Other returns give nothing back. What is left of a permit: §4.2b |
 | P08-C-36 | An OPC may have several quality gates. RELEASED at an intermediate gate feeds the next operation; as a release record it would let the FG warehouse receive half-made goods | `PHASE_07_DISCOVERY.md` §15 point 1 | **AGREED** (PHASE_07 §15 no. 5). `is_final_gate` is a required boolean on the submission, fixed when the work order is released; only true creates a release record |
 | P08-C-37 | Withdrawal after a partial dispatch; goods in the store under a held record | `PHASE_09_DISCOVERY.md` §4, INV-09-12 | **AGREED** (PHASE_09 §4, INV-09-12). Withdrawal is refused; the rest goes ON_HOLD, shipped goods come back as a return. Held goods leave the store only on a blocked-goods disposition |
-| P08-C-38 | A correction after FG receipt creates a new record, but the stock stays under the old one, so the same goods could be received twice | INV-09-02 | **AGREED** (PHASE_09 §4: "a wrong receipt is reversed first"). Withdrawal and correction only while the **net received quantity is zero**. Route: PHASE_09 reverses the whole receipt (goods in store, not picked) → correct here → receive under the new record |
+| P08-C-38 | A correction after FG receipt creates a new record, but the stock stays under the old one, so the same goods could be received twice | INV-09-02 | **CHANGED** by the employer card, 2026-12-23 04:33 UTC: a wrong receipt goes through return, quarantine and QC. Withdrawal and correction only while the **net received quantity is zero and no return of a wrong receipt names the record**. After a receipt the grade is given anew by the re-inspection. The old route (reverse the receipt, correct, receive again) is gone. Open points: §4.2c |
 | P08-C-39 | A calibration record may have result FAIL, but `calibration_state` was only VALID / EXPIRED / NEVER_CALIBRATED | `phase-07.yaml` `CalibrationRecord` | **AGREED** (PHASE_07 l.44, `phase-07.yaml` enum). PHASE_07 adds FAILED. PHASE_08 accepts only VALID (effect: N8-7) |
 | P08-C-40 | Goods in the FG store that need rework were never a customer return, but the PHASE_07 entry was keyed by `return_id` | §4.1; INV-09-12 | **CLOSED**, in their text since ebb2820 (REV-1211): `open_returned_goods_rework` takes a source kind CUSTOMER_RETURN or STORE_BLOCKED. `decideBlockedGoods` accepts REWORK |
 | P08-C-41 | "Valid permits of the serial" would let a permit for grade B ship grade C, or an appearance permit ship a lower grade | our revision 4, REV-1201; QC-01; 45_52 `QA_TESTS.md` l.46 | RESOLVED: one match rule, §4.2a. Whether a permit may also cover the grades between is part of DEC-019 Q6; default no |
@@ -175,7 +180,7 @@ RESOLVED cites a rule; PROPOSED is a technical proposal; OPEN names its decision
   batch has held units or one of its release records has an ACTIVE product hold. UNKNOWN blocks like ON_HOLD. No HTTP operation; it returns no
   reason text.
 
-**4.2 PHASE_09. Lock protocol, shared by 07, 08 and 09: work batch → QC release record → stock balance** (P08-INV-27; PHASE_09: AGREED,
+**4.2 PHASE_09. Lock protocol, shared by 07, 08 and 09: work batch → QC release record → deviation permit → stock balance** (P08-INV-27; PHASE_09: AGREED,
 INV-09-13; PHASE_07: ebb2820, §15, which locks the work order before its batches). The audit-chain lock, which every unit of work takes first, stays before all of them.
 - A command takes only the locks it needs, never backwards, several rows of one kind in ascending id.
 - Hold, lift, withdrawal, correction, pick and dispatch lock the row of `quality_release_record` (`FOR UPDATE`). Whoever comes second sees the new
@@ -183,7 +188,10 @@ INV-09-13; PHASE_07: ebb2820, §15, which locks the work order before its batche
 - Quality commands that call PHASE_07 (`decideQcDisposition`, `reverseQcDisposition`, `decideReturnDisposition`, opening the rework of blocked goods)
   take the batch **before** any release record; Quality never locks a stock balance.
 - Dispatch takes its order line and document line before the release record (INV-09-05) and no batch. Our permit row is locked after the release
-  record and before the balance (our addition, to be confirmed by PHASE_09).
+  record and before the balance: **AGREED with PHASE_09 (2026-12-23, passed on by the orchestrator)**.
+- **Booking of permit use (AGREED with PHASE_09, same message; not built, it needs the release record and the shipment line).** PHASE_09 calls our
+  booking function once per shipment, with all its lines. The function locks the permits in ascending id. It never locks an order line, a sales
+  document line or a stock balance.
 
 One quality function answers "is this grade allowed for this serial, and for what quantity" (operation `getGradeAllowance`; service form for the
 transaction; PHASE_09 asks it for a release record, whose serial and grade are fixed):
@@ -199,46 +207,65 @@ only if **all** of this holds at that moment:
 - kind = GRADE_DIFFERENCE and state = APPROVED;
 - now is inside its window (from ≤ now < to, server time);
 - same serial and same unit;
-- its accepted grade **is** the actual grade; a grade between it and the required grade is not covered (Q6 may widen this, default no);
+- its accepted grade **is** the actual grade; a grade between it and the required grade is not covered (not part of the Q6 answer, default no);
 - its required grade **is** the grade the order requires now, mapped as in §2 RequiredGrade;
 - each revision it names is the one in force: quality-standard revision = the one pinned by the inspection, technical package = that of the serial;
 - the quantity fits §4.2b.
 A missing fact refuses. A permit of another kind never changes the grade answer.
 
 **4.2b What is left of a permit (P08-INV-20; `permit_quantity_rule` in the contract; settles REV-1208 and REV-1209).**
-- **One formula: remaining = permitted quantity − Σ quantity of the release records that name the permit and are not WITHDRAWN.**
+- **One formula: remaining = permitted quantity − Σ (quantity − given back) of the release records that name the permit and are not WITHDRAWN.**
 - Release: the remaining quantity covers the whole new release, read under the lock of the permit row.
-- Dispatch: uses quantity **inside the reservation of its release record**: Σ USE − Σ GIVE_BACK of permit and record + new quantity ≤ quantity of that
-  record. The remaining quantity does not change, so goods are never subtracted twice. Example (synthetic): permit 20, release 10, dispatch 10,
+- Dispatch: uses quantity **inside the reservation of its release record**: Σ USE of the record + new quantity ≤ quantity of that record − given back
+  from wrong receipts. The remaining quantity does not change, so goods are never subtracted twice. Example (synthetic): permit 20, release 10, dispatch 10,
   release 10 more: allowed, remaining 0.
-- Dispatch reversal: books GIVE_BACK, in every state of the permit; the goods can leave again under the same release while the permit still fits §4.2a.
-  A customer return gives nothing back: its new release needs room of its own.
+- **Given back** (employer card, 2026-12-23 04:33 UTC; agreed with PHASE_09): only by the decision on a return of origin DISPATCH_ENTRY_ERROR or
+  RECEIPT_ENTRY_ERROR, per original release record, for the **counted** quantity, whatever the outcome (RELEASED, REWORK, SCRAP). These goods did not
+  really leave. Pieces that were not found give nothing back. It is booked in every state of the permit. Example (synthetic): permit 10, release 10,
+  dispatch 10 by mistake, 7 counted: 7 given back, new release of 7 fits, remaining 0.
+- A return of refused goods or after acceptance gives nothing back: its new release needs room of its own.
 - Withdrawal, correction or reversal of a release gives the room back.
 - **"Used up" is remaining = 0 and no stored state.** There is no EXHAUSTED; the permit stays APPROVED until it expires or is revoked.
 - **Which permit: the user names it.** Every release of a grade lower than required carries `deviation_permit_id`, chosen by the person who releases
   among the permits that fit, also when only one fits; the system never fills it in. One release record names one permit; a quantity over two
   permits needs two lines and two records. The name is immutable; pick and dispatch use this permit only. Not named = `DEVIATION_PERMIT_NOT_NAMED`.
 
-Permits (**AGREED**, INV-09-11), all in the PHASE_09 transaction: `quality.services.permits.check_coverage` when picking, `book_use` at dispatch,
-`give_back` in `reverseDispatch`. Not covered = refused. The booking keys of PHASE_09 do not change; only our meaning of "left" is fixed by §4.2b.
+Permits (**AGREED**, INV-09-11), all in the PHASE_09 transaction: `quality.services.permits.check_coverage` when picking, `book_use` at dispatch.
+Not covered = refused. There is no `give_back` call and no `reverseDispatch` any more: Quality writes the GIVE_BACK rows itself in `decideReturnDisposition`.
 
 Goods in store under a held release (**AGREED**, INV-09-12; `issueBlockedStock` names our id as `qc_disposition_id`): they leave only on our blocked-goods disposition (id, release id, REWORK | SCRAP,
 quantity), readable under lock. The release stays ON_HOLD meanwhile. PHASE_09 posts out never above that quantity and emits
 `fg.stock.issued_blocked` with our disposition id (INV-09-12); then we call `open_returned_goods_rework` (§4.1). Reworked goods return under a new
 release; the old one gets no room back.
 
-Withdrawal and correction (**AGREED**, PHASE_09 §4): only while the net received quantity is zero, read under the release lock. A record that names a customer
+Withdrawal and correction (**AGREED**, PHASE_09 §4): only while the net received quantity is zero, read under the release lock, and never once a return of a
+wrong receipt names the record (§4.2c). A record that names a customer
 return has no receipt to reverse: once `closeReturn` posted it, only hold and blocked-goods disposition remain.
 
 Return re-inspection (**result AGREED**, INV-09-10 and §7.2; request AGREED, §4 at c578b08):
 - Request: service `quality.services.returns.request_reinspection`, idempotent on the return id; other content under the same id is refused.
-  Fields: return id, shipment line id, serial, original release record id(s), counted quantity, unit, origin REFUSED | AFTER_ACCEPTANCE, reason,
-  received at. No customer name or contact.
+  Fields: return id, shipment line id **or receipt id (exactly one; the receipt for RECEIPT_ENTRY_ERROR, with one original release record)**, serial,
+  original release record id(s), counted quantity, unit, origin REFUSED | AFTER_ACCEPTANCE | DISPATCH_ENTRY_ERROR | RECEIPT_ENTRY_ERROR, reason, received at. No customer name or contact.
 - Result per part: RELEASED, REWORK or SCRAP; the parts sum to the counted quantity. Each part names one original record, which gives its work
   batch. PHASE_09 reads the result in `closeReturn`. Event `quality.return_reinspection.decided`.
 - RELEASED: new release record with one grade that names the return id. `postFgReceipt` never receives it; a correction keeps the mark.
 - REWORK: the goods come back later as a normal new release without that mark.
-- A lower grade needs permit coverage again: the earlier use is not given back (AGREED, INV-09-11).
+- A lower grade needs permit coverage again. The earlier use is given back only for the two entry errors (§4.2b, INV-09-11).
+
+**4.2c Wrong entries are not reversed (employer card, 2026-12-23 04:33 UTC, PHASE_09 card; PHASE_09 N9-6 b, its DEC-129).** A dispatch or receipt entered by
+mistake goes through return, quarantine and QC. What this does to our rules, compared with PHASE_09 eeca1c2 and PHASE_07 5267ec3:
+
+| No. | Finding | Resolution or open point |
+|---|---|---|
+| 1 | "Permit quantity returns when the return is settled": if settled meant `closeReturn`, the new release of a lower grade, made earlier by `decideReturnDisposition`, would find no room on a full permit | PROPOSED: settled = our decision. GIVE_BACK first, then the new release, in one transaction. PHASE_09 to confirm the word |
+| 2 | After a wrong receipt is taken back, the net received quantity of the old release is 0, so our rule and PHASE_07 would allow withdrawal, correction and `reverse_quality_disposition` while the same goods are in quarantine: the units could be decided twice | RESOLVED on our side: refused once a return of origin RECEIPT_ENTRY_ERROR names the record (P08-INV-23) |
+| 3 | Between `reverse_fg_receipt` and the re-inspection request Quality knows of no return, so no. 2 has a gap | **OPEN, PHASE_09**: both in one transaction, or the request before the receipt is taken back |
+| 4 | PHASE_09 books the released part again with `apply_fg_receipt` under the new release (INV-09-13). PHASE_07 asks there for a submission and a disposition and answers `QC_RELEASE_UNKNOWN`; a release from a return has neither | **CONTRADICTION, OPEN with PHASE_07 and 09.** Possible: the call names the original submission and disposition next to the new release |
+| 5 | Pieces that QC sends to rework or scrap after a wrong receipt: PHASE_07 limits them to the net received quantity of the batch (P07-INV-17), which was just reduced, so `open_returned_goods_rework` answers `RETURN_EXCEEDS_RETURNED_QTY`. Without a REWORK or SCRAP booking the batch would still count them as good | **CONTRADICTION, OPEN with PHASE_07 and 09.** Possible: the counted quantity is booked again before the decision, or a source kind of its own |
+| 6 | If a disposition is still reversed in PHASE_07 after no. 4 or 5, its released units go back to UNDECIDED although a part has a new release | covered by no. 2, as long as only Quality calls `reverse_quality_disposition` |
+| 7 | A wrong **grade** found after a correct receipt: the old route is gone, and the receipt was no mistake, so no origin fits; blocked-goods disposition knows only REWORK and SCRAP | **OPEN**: may such goods use RECEIPT_ENTRY_ERROR, or does the blocked-goods way get a re-inspection? Until then: hold |
+| 8 | Wrong receipt, fewer pieces counted: PHASE_09 keeps the missing ones receivable under the old release. Its quantity never changes, so release records of the batch together exceed the submission | no conflict: INV-09-02 subtracts the part that was not there, and §4.2b subtracts what was given back; a sum over release records must subtract it too |
+| 9 | Return with a count of 0 (PHASE_09 N9-11) | our request needs a quantity ≥ 1; PROPOSED: no request is sent. PHASE_09 to confirm |
 
 **4.3 PHASE_06 (confirmed by that thread).** `warehouse_quality_hold` may be referenced by a foreign key; it changes only by addition. PHASE_08
 supplies a pure function `eligible(lot_facts, line_requirement) -> refusal | None`; PHASE_06 wires it behind its DEC-096 gate. Today the same
@@ -248,13 +275,14 @@ decision is in `WH/pure.py` l.203 `lot_refusal` (exact text). The function must 
 | No. | With | Point | State |
 |---|---|---|---|
 | 1 | PHASE_07 | taking back released units; rework or scrap of customer returns | AGREED, §15 (ebb2820), with `open_returned_goods_rework`, `returned_qty`, `source_kind` / `source_id` and our `disposition_id` link |
-| 2 | PHASE_09 | permit use booked at dispatch, given back by reversal | AGREED, INV-09-11 |
+| 2 | PHASE_09 | permit use booked at dispatch; given back when the return of a wrong entry is decided | AGREED, INV-09-11 (eeca1c2); see §4.2c no. 1 |
 | 3 | PHASE_07 | `is_final_gate` | AGREED, §15 no. 5 |
 | 4 | PHASE_09 | withdrawal after partial dispatch; way out for blocked goods | AGREED, §4 and INV-09-12, with the event `fg.stock.issued_blocked` |
-| 5 | PHASE_09 | correction after receipt | AGREED, §4 |
+| 5 | PHASE_09 | correction after receipt | CHANGED: no correction, re-inspection instead (§4.2c); nos. 3, 4, 5, 7, 9 there are open |
 | 6 | PHASE_07 | `calibration_state` FAILED | AGREED, l.44 and contract |
 | — | PHASE_09 | re-inspection request of a return | AGREED, §4 at c578b08 |
 | — | 07, 09 | lock order batch → release → balance | AGREED (PHASE_09 INV-09-13; PHASE_07 ebb2820, §15, with the work order before the batch) |
+| — | PHASE_09 | permit row between release and balance; use booked once per shipment with all lines, permits in id order | AGREED (2026-12-23, passed on by the orchestrator), §4.2 |
 | — | PHASE_09 | spoiled in packing after release: SPOILED_AFTER_RELEASE, release unchanged | AGREED, INV-09-13 |
 | — | PHASE_07 | rework of goods from the FG store (P08-C-40) | CLOSED, in their text (ebb2820) |
 | — | PHASE_09 | opening stock | CLOSED: new production only (below) |
@@ -272,7 +300,7 @@ quantities of products as positive integers with PIECE / PAIR, other values `num
 | Table | Key columns | Constraints and indexes | Migration (temporary name) |
 |---|---|---|---|
 | `quality_grade` | code, name_fa, applies_to, rank NULL, status, approved_by | UNIQUE(applies_to, code); partial UNIQUE(rank) for APPROVED PRODUCT; CHECK MATERIAL ⇒ rank NULL; rank frozen after approval (trigger); approved_by ≠ created_by | `phase08_quality_core` |
-| `quality_spec` | code, subject, **customer FK NOT NULL**, product_class FK NULL (PRODUCT only), material FK (MATERIAL only) | UNIQUE(code); UNIQUE(customer, product_class) with NULL as a value; UNIQUE(customer, material); CHECK references fit the subject; product_class is a product type (trigger); §5.1 | core |
+| `quality_spec` | code, subject, **customer FK: compulsory for PRODUCT, NULL for MATERIAL (DECIDED, §5.1)**, product_class FK NULL (PRODUCT only), material FK (MATERIAL only) | UNIQUE(code); UNIQUE(customer, product_class) with NULL as a value; UNIQUE(material); CHECK customer and references fit the subject; product_class is a product type (trigger); §5.1 | core |
 | `quality_spec_revision` | spec FK, revision_no, status, sample_plan_revision FK NULL, source document FK | effective_from / effective_to; UNIQUE(spec, revision_no); periods in force of one spec never overlap (EXCLUDE, §6.1); one level per customer in a period (trigger, §5.1); decided_by ≠ author, submitter or any editor; immutable after DRAFT (trigger) | core |
 | `quality_spec_characteristic`, `…_grade_criterion` | revision FK, no, target / lower / upper / uom; grade FK, text | UNIQUE(revision, no); CHECK lower ≤ target ≤ upper where present; UOM when a limit exists | core |
 | `quality_sample_plan`, `…_revision`, `…_rule` | quantity range, sample size, accept / reject | UNIQUE(plan, revision_no); no overlapping range (exclusion); as revision above | core |
@@ -282,14 +310,14 @@ quantities of products as positive integers with PIECE / PAIR, other values `num
 | `quality_ncr_evidence` | ncr FK, stage, document_revision FK | UNIQUE(ncr, stage, document); append-only | core |
 | `quality_ncr_transition` | ncr FK, from, to, actor, at | append-only; legal pairs only | core |
 | `quality_capa_action`, `quality_capa_check` | ncr FK, kind, owner, state; result, checked_by | UNIQUE(ncr, action_no); supersedes FK NULL: same case, target NOT_EFFECTIVE, partial UNIQUE(supersedes) WHERE not CANCELLED; CHECK CANCELLED ⇔ cancelled_by, at and reason; an APPROVED action is cancelled by neither owner nor planner (trigger); checked_by ≠ owner (trigger); checks append-only | core |
-| `quality_deviation_permit`, `…_approval`, `…_use` | serial FK, kind, required_grade FK NULL, accepted_grade FK NULL, quantity, unit, valid_from / to, spec_revision FK NULL, technical_package FK NULL; capacity; quantity | CHECK quantity > 0, from < to; **CHECK kind = GRADE_DIFFERENCE ⇔ required and accepted grade both set (else both null)**; CHECK the two grades differ; **CHECK spec_revision or technical_package set**; accepted rank lower than required (engine, trigger); UNIQUE(permit, capacity); approver ≠ requester; no EXHAUSTED state; Σ use per release record ≤ its quantity (trigger, with the use rows) | core (use rows: kind USE / GIVE_BACK, UNIQUE(permit, release_record, shipment_line, dispatch_seq, kind), written from PHASE_09 only) |
+| `quality_deviation_permit`, `…_approval`, `…_use` | serial FK, kind, required_grade FK NULL, accepted_grade FK NULL, quantity, unit, valid_from / to, spec_revision FK NULL, technical_package FK NULL; capacity; quantity | CHECK quantity > 0, from < to; **CHECK kind = GRADE_DIFFERENCE ⇔ required and accepted grade both set (else both null)**; CHECK the two grades differ; **CHECK spec_revision or technical_package set**; accepted rank lower than required (engine, trigger); UNIQUE(permit, capacity); approver ≠ requester; **GRADE_DIFFERENCE is APPROVED only with consent and with QA and COMMERCIAL approvals of two people (trigger, DEC-019 Q6)**; no EXHAUSTED state; Σ use per release record ≤ its quantity − given back from wrong receipts (trigger, with the use rows) | core (use rows later: USE, UNIQUE(permit, release_record, shipment_line), written from PHASE_09; GIVE_BACK with return id, UNIQUE(release_record, return), written by our return decision) |
 | `quality_inspection` | kind, lot FK NULL, warehouse_quality_hold FK NULL, submission FK NULL, return re-inspection FK NULL, spec / sample revision FK, required-grade snapshot, status | kind ⇔ subject reference; one open per lot, submission and return (partial UNIQUE); decided_by ≠ inspected_by | `phase08_incoming_inspection` (needs 0051); submission FK later |
 | `quality_measurement`, `quality_inspection_defect` | inspection FK, value, judgement, instrument ref, copied calibration state | append-only; one successor per row | incoming |
 | `quality_release_record` | work_batch, serial, inspection, disposition_line FK NULL, replaces FK NULL, customer_return_id NULL, **deviation_permit FK NULL**, origin, grade FK, quantity integer, unit, released_by / at, state, withdrawn_by / at / reason | work_batch NOT NULL (no opening stock); CHECK quantity > 0; Σ not withdrawn per permit ≤ permit quantity (trigger under the permit row lock, §4.2b); final gate only (`is_final_gate`); customer_return_id set for CUSTOMER_RETURN, null for QC_DISPOSITION, inherited by CORRECTION; disposition FK, kept by CORRECTION, null for returns; grade APPROVED PRODUCT; all but state and withdrawal fields immutable (trigger); legal state pairs; WITHDRAWN terminal; UNIQUE(disposition_line) for origin QC_DISPOSITION; index (serial, grade, state) | `phase08_product_quality` (needs PHASE_07) |
 | `quality_product_hold` | release_record FK, status, reason, applied / released by | partial UNIQUE(release_record) WHERE ACTIVE; released_by ≠ applied_by; record ON_HOLD ⇔ an ACTIVE hold exists (deferred trigger) | product quality |
 | `quality_grade_result`, `quality_disposition`, `…_line` | submission ref, sequence_no, grade FK, kind, source, quantity | UNIQUE(inspection); UNIQUE(submission, sequence_no); append-only; reversal in `quality_disposition_reversal`, UNIQUE(disposition); CHECK not (HOLD and HELD); Σ per source ≤ undecided / held (also refused by the PHASE_07 service) | product quality |
 | `quality_blocked_goods_disposition` | release_record FK, product_hold FK, kind, quantity, issued_quantity, state, reason, decided_by / at | CHECK quantity > 0, 0 ≤ issued ≤ quantity, ISSUED ⇔ equal; hold ACTIVE and of the same record; Σ quantity ≤ record quantity (trigger under the release lock); kind and quantity immutable | `phase08_return_reinspection` |
-| `quality_return_reinspection`, `quality_return_disposition`, `…_part` | return_id, shipment line id, serial, original records, counted quantity, unit, origin, reason, received_at, state; outcome, quantity, original record FK, grade FK NULL | UNIQUE(return_id); UNIQUE(return) on the disposition; request content immutable; original records have the same serial and unit; grade ⇔ RELEASED; deferred trigger Σ parts = counted; append-only | `phase08_return_reinspection` (needs PHASE_07 and PHASE_09) |
+| `quality_return_reinspection`, `quality_return_disposition`, `…_part` | return_id, shipment line id or receipt id (CHECK exactly one, by origin), serial, original records, counted quantity, unit, origin, reason, received_at, state; outcome, quantity, original record FK, grade FK NULL | UNIQUE(return_id); UNIQUE(return) on the disposition; request content immutable; original records have the same serial and unit; grade ⇔ RELEASED; deferred trigger Σ parts = counted; append-only | `phase08_return_reinspection` (needs PHASE_07 and PHASE_09) |
 
 ### 5.1 The standard belongs to one customer
 **DECIDED (DEC-019 Q3, employer card 2026-12-22 19:55 UTC): criteria are defined per customer only.** It replaces the provisional default of 19:31 UTC
@@ -297,9 +325,9 @@ quantities of products as positive integers with PIECE / PAIR, other values `num
 - No general and no family standard exists, so nothing can be a fallback. A customer without an APPROVED standard: grading refuses (`NO_APPROVED_SPEC`).
 - **PROPOSAL, ours:** a customer's standard may be divided by product type. A customer has APPROVED revisions either on the standard for all his
   products or on standards per product type, never on both (`SPEC_LEVEL_CONFLICT`). So at most one fits a product, and a missing one for a type refuses.
-  Changing from one level to the other: retire first, then approve.
-- Material standards need a customer as well. A received lot has no customer, so an incoming inspection has no standard unless the inspector names a
-  customer's one. Whether materials should have a standard of the factory is a **question to the employer** (DECISION_INPUTS Q3); not assumed here.
+  Changing from one level to the other without a gap: order of steps in §6.1.
+- **DECIDED (employer card, 2026-12-23 04:32 UTC): one standard of the factory per material, the same for all customers.** A received lot belongs to no customer,
+  so an incoming inspection uses the one standard of its material.
 
 Further temporary names: `phase08_db_guards`, `phase08_permission_matrix`. Numbers are assigned at integration, because PHASE_07 also
 adds migrations.
@@ -322,6 +350,8 @@ Invariants:
 - **P08-INV-12** (limits DECIDED; exact form PROPOSED) A permit covers a grade only by the match rule of §4.2a: kind GRADE_DIFFERENCE, APPROVED, inside
   its window, same serial and unit, accepted grade = actual grade, required grade = required grade of the order, named revision in force. The same
   rule at release, pick and dispatch. The quantity follows P08-INV-20; concurrent releases are serialised by the permit row lock.
+  A permit is written only for a standard that can cover it: of the product type of the serial or of all types, and with a period that overlaps the
+  window of the permit (REV-1240; engine and database).
 - **P08-INV-13** (DECIDED) Evidence is a CLEAN document revision (SEC-03, DEC-053); otherwise `FILE_NOT_RELEASED`.
 - **P08-INV-14** (PROPOSED; effect OPEN N8-7) A measurement never claims a valid calibration that was not checked (`NOT_VERIFIED`).
 - **P08-INV-15** (DECIDED) Every command: one transaction, idempotency key, audit, outbox; a replay returns the stored answer.
@@ -330,20 +360,21 @@ Invariants:
 - **P08-INV-18** (PROPOSED) Each RELEASED line of a final gate, and each RELEASED part of a return, creates exactly one record of the same quantity.
   Besides that only a correction creates one.
 - **P08-INV-19** (PROPOSED) Every change or shipping use of a record holds its row lock; hold and dispatch can never both succeed on a stale state.
-- **P08-INV-20** (PROPOSED) Per permit: Σ quantity of the non-withdrawn release records that name it ≤ its quantity (a returned piece counts again).
-  Per permit and release record: Σ use − Σ given back ≤ quantity of the record. Nothing else is subtracted (§4.2b).
+- **P08-INV-20** (PROPOSED) Per permit: Σ (quantity − given back) of the non-withdrawn release records that name it ≤ its quantity (a returned piece
+  counts again, except after a wrong entry). Per record: Σ use ≤ quantity − given back from wrong receipts, and given back ≤ quantity (§4.2b).
 - **P08-INV-21** (PROPOSED by both threads) One return has one request and at most one disposition; its parts sum to the counted quantity; a record
   from a return names it for ever, also after a correction, and is never received as new production.
 - **P08-INV-22** (PROPOSED by both threads) A release record comes only from a submission with `is_final_gate` = true, or from a customer return.
 - **P08-INV-23** (PROPOSED by both threads) A record is withdrawn or corrected, and its disposition reversed, only while its net received quantity is
-  zero.
+  zero and no return of origin RECEIPT_ENTRY_ERROR names it (§4.2c).
 - **P08-INV-24** (PROPOSED by both threads) A disposition is reversed at most once and only as a whole; the PHASE_07 reversal and the withdrawal of
   all its release records happen in one transaction.
 - **P08-INV-25** (PROPOSED by both threads) Goods in store under a held release leave only on a blocked-goods disposition; the hold is not lifted
   while one is OPEN.
 - **P08-INV-26** (PROPOSED, N8-6) A case is VERIFIED only when every action is EFFECTIVE, CANCELLED or superseded by an EFFECTIVE one (directly or
   through a chain), and at least one is EFFECTIVE. A failed action and its check stay visible.
-- **P08-INV-27** (PROPOSED, state of agreement §4.4) Locks are taken in the order work batch → QC release record → stock balance, never backwards.
+- **P08-INV-27** (PROPOSED, state of agreement §4.4) Locks are taken in the order work batch → QC release record → deviation permit → stock balance, never backwards;
+  several rows of one kind in ascending id.
 
 ## 6. State machines
 ### 6.1 Spec and sampling revision — PROPOSED
@@ -352,10 +383,16 @@ Invariants:
 - **No gap (standards).** In force = APPROVED and effective_from ≤ now < effective_to (null = open). A revision approved with a later start ends the one
   before it at that start; until then the old one stays APPROVED and in force. A start now ends it at once (SUPERSEDED). Retiring a revision that has not
   started gives the one before it its old end back. A revision whose period is over is written SUPERSEDED by the next approval; reads use the period only.
+- **From one level to the other without a gap (REV-1245).** A customer moves from one standard for all products to one per product type (or back) so:
+  1. prepare and submit the new standards; 2. `retireQualitySpecRevision` of the old one with a later `effective_to`: it stays APPROVED and in force
+  until then; 3. approve the new ones with the same time as `effective_from`. Without `effective_to` a retirement works at once, and the customer has
+  no standard until another is approved. The same holds when a new standard is not approved by the planned end: grading then refuses (`NO_APPROVED_SPEC`).
 - **Second person (all of §6.1, §6.2, permit, action plan).** Nobody decides content he wrote, edited or submitted. The database records the editors of the
   record and of its rows (`content_editors`) and refuses the decision (REV-1220).
 ### 6.2 Grade code, defect code — PROPOSED
 `PROPOSED → APPROVED → RETIRED`.
+RETIRED is final, so a grade is retired only when nothing depends on it (REV-1241; engine and database): the decided product grades A+, A, B, C never
+(`GRADE_IS_DECIDED`, a change needs a new employer decision), and no grade that an approved standard uses, in force now or later (`GRADE_IN_USE`).
 ### 6.3 Inspection — PROPOSED
 `DRAFT → SUBMITTED → DECIDED`; `DRAFT | SUBMITTED → CANCELLED` (reason). INCOMING decision: RELEASE / KEEP_ON_HOLD / REJECT_LOT.
 ### 6.4 Batch result
@@ -364,7 +401,7 @@ Invariants:
 Record: `ACTIVE → ON_HOLD → ACTIVE`; `ACTIVE | ON_HOLD → WITHDRAWN` (terminal). Hold: `ACTIVE → RELEASED | RECORD_WITHDRAWN`. A hold may be applied at
 any time, also after FG receipt; it does not bring back goods that were already dispatched. Held units of a submission are **not** in this
 machine: a later disposition moves them.
-Withdrawal and correction need a net received quantity of zero (P08-C-37, -38). A reversed disposition withdraws its records.
+Withdrawal and correction need a net received quantity of zero and no return of a wrong receipt (P08-C-37, -38, §4.2c). A reversed disposition withdraws its records.
 Blocked-goods disposition: `OPEN → ISSUED`. If fewer goods are found than decided, it cannot be closed yet; to settle in 08.3 with PHASE_09.
 ### 6.5a Return re-inspection — PROPOSED (agreement per §4.4)
 `REQUESTED → IN_INSPECTION → DECIDED`; a cancelled inspection returns it to REQUESTED. DECIDED is terminal and matches `REINSPECTED` of the
@@ -456,14 +493,15 @@ page strip "21 … 28" / "45 … 52" REJECTED (catalogue navigation); «منبع
 | Steps NCR ثبت / Containment / علت ریشه‌ای / CAPA / اجرا / اثربخشی / بسته‌شدن | OPEN / CONTAINED / INVESTIGATED / ACTION_APPROVED / all actions DONE / VERIFIED / CLOSED | BOUND (display map) |
 | Callout «استاندارد مشتری» | spec revision pinned on the case's inspection | BOUND, nullable |
 | Control table (limits, calibration, re-QC, effectiveness) | static rules; calibration read from PHASE_07, effect N8-7 | BOUND |
-| Form serial, quantity, kind; «درخواست مجوز» | `createDeviationPermit` + `submitDeviationPermit`; the form also needs revision, window and reason | BOUND; approval DEC-019 Q6, N8-8 |
+| Form serial, quantity, kind; «درخواست مجوز» | `createDeviationPermit` + `submitDeviationPermit`; the form also needs revision, window and reason | BOUND; approval of a lower grade DEC-019 Q6 (decided), other kinds N8-8 |
 | Warning text (scope, approvals) | static | BOUND |
 | Case detail, CAPA list, evidence, close dialog | no mock exists | **needs a design and the employer's sign-off** before 08.5 |
 
 ## 9. Contract summary (`docs/api/planned/phase-08.yaml`, 0.7.0-planned)
-97 operations on 78 paths (38 reads, 59 writes); 41 permissions, 16 with MFA; 131 new schemas; 65 refusal reasons under existing error codes. Tags:
+97 operations on 78 paths (38 reads, 59 writes); 41 permissions, 16 with MFA; 132 new schemas; 84 refusal reasons under existing error codes. Tags:
 standard 25, defect 9, inspection 21, release 14, NCR 17, deviation 9, overview 2.
-- Blocked by DEC-019 (2), with the open question in `x-aleekhan-open-questions`: `getEffectiveQualitySpec` (Q5), `approveDeviationPermit` (Q6).
+- Blocked by DEC-019 (1), with the open question in `x-aleekhan-open-questions`: `getEffectiveQualitySpec` (Q5). Q6 is decided: `approveDeviationPermit` is
+  open for a lower grade and waits for N8-8 for the other kinds.
 - Q3 is decided, so no operation waits for it as a decision. `proposeActualGrades`, `decideQcDisposition`, `correctReleaseRecord` and
   `decideReturnDisposition` wait for **data**: the approved criteria of that customer (`x-aleekhan-needs-customer-standard`, 409 `NO_APPROVED_SPEC`).
   `approveQualitySpecRevision` is open, with the second person.
@@ -511,7 +549,7 @@ OA = owner_admin (only decides what DEC-056-style exceptions allow; empty here o
 | capa `.complete` | | ● | ● | ● | any user for an action he owns (record scope) |
 | ncr `.approve_action` / `.verify` / `.close`, capa `.verify_effectiveness` | MFA, BA, SoD | — | — | ● | — |
 | deviation `.read` / `.request` | | ● | ● | ● | commercial, engineering, PM |
-| deviation `.approve` | MFA, BA, SoD | — | — | ● | engineering approver, planning, commercial manager: only in their own capacity (Q6) |
+| deviation `.approve` | MFA, BA, SoD | — | — | ● | engineering approver, planning, commercial manager: only in their own capacity (Q6: commercial for a lower grade; the others N8-8) |
 | deviation `.revoke` | MFA, BA, SoD | — | — | ● | — |
 | summary `.read` | | ● | ● | ● | management |
 
@@ -538,7 +576,7 @@ phase.** A decision blocks *use*, not building: gated operations are built close
 | Lot eligibility function `eligible(...)` | pure function with the exact rule, compared with `lot_refusal` | wiring by PHASE_06 | — | use: DEC-096 |
 | NCR | full machine for LOT / SERIAL subjects | lot FK (exists here) | batch / submission subjects | approve action, verify, close: N8-6 |
 | CAPA + effectiveness | all | — | — | effectiveness check: N8-6 |
-| Deviation permit | draft, submit, reject, revoke, expiry, use arithmetic | — | coverage check at release; use at dispatch (PHASE_09) | approve: DEC-019 Q6, N8-8; effect on lots N8-8 |
+| Deviation permit | draft, submit, reject, revoke, expiry, use arithmetic | — | coverage check at release; use at dispatch (PHASE_09) | approve: none for a lower grade (Q6 decided); other kinds and effect on lots N8-8 |
 | Reversal of a disposition | — | — | ledger service `reverse_quality_disposition` | N8-5 |
 | Blocked-goods disposition | pure limit rule | — | release record; also **waits for 09** | N8-5 |
 | Hold state for PHASE_07 (`quality_hold_state`) | — | lot status read | held units, product hold | — |
@@ -584,7 +622,7 @@ inspection → product quality.
 | Gate item | Proof | Step |
 |---|---|---|
 | Lot hold never passed | PHASE_06 tests + adapter test: no other path changes the status | 08.3, 08.6 |
-| Customer grade ≠ actual grade (QC-01) | rule table of Q1: same, higher, lower with / without / not named / expired / used-up permit, **release–dispatch–release and dispatch–reversal–dispatch on one permit (§4.2b)**, **permit for another grade (between, lower), of another kind, serial, revision or required grade**, unranked, unmapped; each at release, pick and dispatch | 08.3, 08.4 |
+| Customer grade ≠ actual grade (QC-01) | rule table of Q1: same, higher, lower with / without / not named / expired / used-up permit, **release–dispatch–release and wrong dispatch–return–new release on one permit (§4.2b)**, **permit for another grade (between, lower), of another kind, serial, revision or required grade**, unranked, unmapped; each at release, pick and dispatch | 08.3, 08.4 |
 | QC hold not shippable (QC-02) | hold / dispatch race test on the record lock; hold after receipt | 08.3, 09 |
 | Inspection and CAPA with evidence (QC-03) | close without evidence / verification / effectiveness refused in engine and DB; failed action superseded, approved action cancelled, then closed | 08.2, 08.3 |
 | Tests by supervisor / QA / QC / warehouse / sales | UAT script per role | 08.8 |
@@ -596,6 +634,6 @@ inspection → product quality.
 - `openapi-draft.yaml`: merge `docs/api/planned/phase-08.yaml`; drop the copies listed in
   `x-aleekhan-conventions.shared_components`; bump the version and `CONTRACT_VERSION`; move the test helpers to `openapi_contract`.
 - `API_RUNTIME.md`, `CHANGELOG.md`: "08.1 planned contract (work-ahead): 97 planned operations, none routed".
-- `control/decisions`: DEC-019 Q1, Q2 and Q3 answers; DEC ids for N8-1 … N8-9; asked times of the other questions.
+- `control/decisions`: DEC-019 Q1, Q2, Q3 (with materials) and Q6 answers; N8-1 ASKED (2026-12-23); DEC ids for N8-1 … N8-9; asked times of the other questions.
 - PHASE_06 thread: findings P08-C-05 and P08-C-31 passed on; `eligible(...)` to be wired there. PHASE_05 text l.97 / 256 vs l.258: P08-C-20.
-- PHASE_07 thread: `open_returned_goods_rework`, the lock order, the `disposition_id` link and the hold read are in their text since ebb2820. PHASE_09 thread: permit row in the lock order; closing a blocked-goods disposition short.
+- PHASE_07 thread: `open_returned_goods_rework`, the lock order, the `disposition_id` link and the hold read are in their text since ebb2820. PHASE_09 thread: the permit row in the lock order and the booking per shipment are agreed (§4.2); still open: closing a blocked-goods disposition short, and §4.2c nos. 1, 3, 4, 5, 7, 9 (4 and 5 also with PHASE_07).

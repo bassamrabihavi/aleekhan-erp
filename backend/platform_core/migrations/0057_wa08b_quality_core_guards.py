@@ -14,13 +14,15 @@ the message). Reused: ``platform_touch_row``, ``platform_reject_mutation``, ``pl
    permit, action plan). A DELETE of a child row carries no person, so the parent is touched first in the same
    transaction. The database knows only the person that a statement names (``created_by`` / ``updated_by``).
    ``phase08_set_on_transition``: who / when / note columns of a step are written by that step only, never rewritten.
-3. Standards belong to one customer (DEC-019 Q3, employer 2026-12-22 19:55 UTC; NOT NULL). An optional product type
+3. A product standard belongs to one customer (DEC-019 Q3, employer 2026-12-22 19:55 UTC); a material standard to the
+   factory, one per material, the same for all customers (employer, 2026-12-23 04:32 UTC). An optional product type
    narrows it (our proposal): a customer never has APPROVED revisions on the standard for all products and on one per
    product type at the same time, so none is a fallback for another. A criterion names a grade of the same subject and
    a characteristic of the same revision; an APPROVED standard rests on APPROVED grades and an APPROVED sampling plan.
    Windows (effective_from, effective_to) of one standard never overlap; a successor with a later start leaves the
    revision before it in force until then. Ranges of one sampling table never overlap within a class, and a row for
-   every class never overlaps a row for one class (REV-1224).
+   every class never overlaps a row for one class (REV-1224). The four decided product grades are never retired, any
+   other grade not while an APPROVED standard that is not over uses it (REV-1241).
 4. NCR (6.6, P08-INV-10 / -11 / -26; guards proposed as N8-6): containment by an ACTIVE hold of the same lot or a
    reason; plan approval needs a PLANNED action and an approver who is not author, planner or owner; the way back only
    when an action failed or was cancelled after approval; VERIFIED only when every action is EFFECTIVE, CANCELLED or
@@ -30,7 +32,8 @@ the message). Reused: ``platform_touch_row``, ``platform_reject_mutation``, ``pl
    DONE needs evidence; a result needs a check by somebody who neither owned nor did the action.
 6. Permit (6.8, section 4.2a): both grades APPROVED product grades, the accepted one lower than the required one;
    APPROVED needs an approval by nobody who wrote or submitted it, an open window, a standard revision that is APPROVED
-   for the customer of the serial's order and a package of the serial (REV-1222). "Used up" is derived from the release records that
+   for the customer of the serial's order, for all products or the product type of the serial, whose period overlaps
+   the window (REV-1240), and a package of the serial (REV-1222). "Used up" is derived from the release records that
    name the permit, never stored (REV-1208 / -1209); they and the use ledger wait for PHASE_07 and PHASE_09.
 7. Evidence, source and consent files are CLEAN document revisions (P08-INV-13).
 
@@ -450,6 +453,26 @@ ALTER TABLE public.quality_spec_revision ADD CONSTRAINT ex_quality_spec_revision
     EXCLUDE USING gist (spec_id WITH =, tstzrange(effective_from, effective_to) WITH &&)
     WHERE (effective_from IS NOT NULL);
 
+-- REV-1241. The UPDATE holds the row lock of the grade, an approval of a standard share-locks its grades: whoever comes
+-- second sees the other.
+CREATE FUNCTION phase08_grade_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF OLD.applies_to = 'PRODUCT' AND OLD.code IN ('A+', 'A', 'B', 'C') THEN
+        RAISE EXCEPTION 'ck_quality_grade_decided_not_retired: a decided product grade is not retired (DEC-019 Q2; needs a new decision of the employer)'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.quality_spec_grade_criterion c JOIN public.quality_spec_revision r ON r.id = c.spec_revision_id
+                WHERE c.grade_id = NEW.id AND r.status = 'APPROVED'
+                  AND (r.effective_to IS NULL OR r.effective_to > statement_timestamp())) THEN
+        RAISE EXCEPTION 'ck_quality_grade_not_in_use: an approved standard uses this grade' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_quality_grade_guard BEFORE UPDATE ON public.quality_grade
+    FOR EACH ROW WHEN (NEW.status = 'RETIRED' AND OLD.status = 'APPROVED') EXECUTE FUNCTION phase08_grade_guard();
+
 CREATE FUNCTION phase08_spec_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 BEGIN
@@ -521,6 +544,9 @@ BEGIN
             RAISE EXCEPTION 'ck_quality_spec_revision_sample_plan_approved: an approved standard names an APPROVED sampling plan'
                 USING ERRCODE = 'check_violation';
         END IF;
+        PERFORM 1 FROM public.quality_grade
+          WHERE id IN (SELECT grade_id FROM public.quality_spec_grade_criterion WHERE spec_revision_id = NEW.id)
+          ORDER BY id FOR SHARE;
         IF EXISTS (SELECT 1 FROM public.quality_spec_grade_criterion c JOIN public.quality_grade g ON g.id = c.grade_id
                     WHERE c.spec_revision_id = NEW.id AND g.status <> 'APPROVED') THEN
             RAISE EXCEPTION 'ck_quality_spec_revision_grades_approved: every grade of an approved standard is APPROVED'
@@ -838,8 +864,21 @@ BEGIN
     END IF;
     IF TG_OP = 'UPDATE' AND NEW.state = 'APPROVED' AND OLD.state <> 'APPROVED' AND NOT EXISTS (
         SELECT 1 FROM public.quality_deviation_permit_approval WHERE permit_id = NEW.id) THEN
-        RAISE EXCEPTION 'ck_quality_deviation_permit_has_approval: APPROVED needs a recorded approval (the compulsory set is DEC-019 Q6)'
+        RAISE EXCEPTION 'ck_quality_deviation_permit_has_approval: APPROVED needs a recorded approval (the set of the other kinds is N8-8)'
             USING ERRCODE = 'check_violation';
+    END IF;
+    IF TG_OP = 'UPDATE' AND NEW.state = 'APPROVED' AND OLD.state <> 'APPROVED' AND NEW.kind = 'GRADE_DIFFERENCE' THEN
+        IF NEW.customer_consent_document_revision_id IS NULL THEN
+            RAISE EXCEPTION 'ck_quality_deviation_permit_consent: a permit for a lower grade carries the written consent of the customer (DEC-019 Q6)'
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF NOT EXISTS (
+            SELECT 1 FROM public.quality_deviation_permit_approval q
+              JOIN public.quality_deviation_permit_approval c ON c.permit_id = q.permit_id AND c.approved_by_id <> q.approved_by_id
+             WHERE q.permit_id = NEW.id AND q.capacity = 'QA' AND c.capacity = 'COMMERCIAL') THEN
+            RAISE EXCEPTION 'ck_quality_deviation_permit_two_approvers: a permit for a lower grade is approved by quality and by commercial, two different people (DEC-019 Q6)'
+                USING ERRCODE = 'check_violation';
+        END IF;
     END IF;
     IF TG_OP = 'UPDATE' AND NEW.state = 'APPROVED' AND OLD.state <> 'APPROVED' THEN
         IF NEW.valid_to <= statement_timestamp() THEN
@@ -850,11 +889,17 @@ BEGIN
             PERFORM 1 FROM public.quality_spec_revision r JOIN public.quality_spec s ON s.id = r.spec_id
               JOIN public.commercial_customer_order o ON o.customer_id = s.customer_id
               JOIN public.commercial_customer_order_line l ON l.order_id = o.id
+              JOIN public.identity_serial i ON i.id = l.serial_id
+              JOIN public.identity_style_revision v ON v.id = i.style_revision_id
+              JOIN public.identity_style y ON y.id = v.style_id
+              JOIN public.identity_product p ON p.id = y.product_id
              WHERE r.id = NEW.spec_revision_id AND l.serial_id = NEW.serial_id AND s.subject = 'PRODUCT'
                AND r.status = 'APPROVED' AND (r.effective_to IS NULL OR r.effective_to > statement_timestamp())
+               AND (s.product_class_id IS NULL OR s.product_class_id = p.product_type_id)
+               AND tstzrange(r.effective_from, r.effective_to) && tstzrange(NEW.valid_from, NEW.valid_to)
                FOR SHARE OF r;
             IF NOT FOUND THEN
-                RAISE EXCEPTION 'ck_quality_deviation_permit_standard_usable: the permit names an APPROVED standard revision of the customer of the order'
+                RAISE EXCEPTION 'ck_quality_deviation_permit_standard_usable: the permit names an APPROVED standard revision of the customer of the order, for the product type of the serial and in force within the window'
                     USING ERRCODE = 'check_violation';
             END IF;
         END IF;
@@ -880,13 +925,18 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     p record;
 BEGIN
-    SELECT state, submitted_by_id, content_editors INTO p FROM public.quality_deviation_permit WHERE id = NEW.permit_id FOR SHARE;
+    SELECT state, kind, submitted_by_id, content_editors INTO p FROM public.quality_deviation_permit WHERE id = NEW.permit_id FOR SHARE;
     IF p.state IS DISTINCT FROM 'SUBMITTED' THEN
         RAISE EXCEPTION 'ck_quality_deviation_permit_approval_submitted: only a SUBMITTED permit is approved (it is %)', p.state
             USING ERRCODE = 'check_violation';
     END IF;
     IF NEW.approved_by_id = p.submitted_by_id OR NEW.approved_by_id = ANY (p.content_editors) THEN
         RAISE EXCEPTION 'ck_quality_deviation_permit_approval_by_other: who wrote or submitted the permit does not approve it'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF p.kind = 'GRADE_DIFFERENCE' AND EXISTS (
+        SELECT 1 FROM public.quality_deviation_permit_approval WHERE permit_id = NEW.permit_id AND approved_by_id = NEW.approved_by_id) THEN
+        RAISE EXCEPTION 'ck_quality_deviation_permit_approval_two_people: one person approves a permit for a lower grade once (DEC-019 Q6)'
             USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
@@ -928,6 +978,8 @@ DROP TRIGGER IF EXISTS trg_quality_spec_grade_criterion_guard ON public.quality_
 DROP FUNCTION IF EXISTS phase08_criterion_guard();
 DROP TRIGGER IF EXISTS trg_quality_spec_guard ON public.quality_spec;
 DROP FUNCTION IF EXISTS phase08_spec_guard();
+DROP TRIGGER IF EXISTS trg_quality_grade_guard ON public.quality_grade;
+DROP FUNCTION IF EXISTS phase08_grade_guard();
 ALTER TABLE public.quality_sample_plan_rule DROP CONSTRAINT IF EXISTS ex_quality_sample_plan_rule_range;
 ALTER TABLE public.quality_spec_revision DROP CONSTRAINT IF EXISTS ex_quality_spec_revision_in_force;
 DROP FUNCTION IF EXISTS phase08_clean_file();

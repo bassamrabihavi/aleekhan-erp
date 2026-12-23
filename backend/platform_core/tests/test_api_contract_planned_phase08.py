@@ -32,6 +32,15 @@ PLANNED_PATH: Path = oc.REPO_ROOT / "docs" / "api" / "planned" / "phase-08.yaml"
 STEP = "08.4"
 OPERATION_COUNT = 97
 PATH_COUNT = 78
+ROUTED_OPERATION_COUNT = 58  # step 08.4, independent part
+ROUTED_PATH_COUNT = 43
+# independent by table, but without a service or table to answer them
+KEPT_PLANNED = {
+    "getEffectiveQualitySpec",
+    "listDeviationUses",
+    "getQualitySummary",
+    "listQualityActivity",
+}
 PERMISSION = re.compile(r"^quality\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 MUTATING = {"post", "patch", "put", "delete"}
 SUB_COLLECTIONS = {"revisions", "measurements", "defects", "capa-actions", "blocked-goods-dispositions"}
@@ -39,16 +48,15 @@ BUILD_ORDERS = {"INDEPENDENT", "WAITS_PHASE_06", "WAITS_PHASE_07", "WAITS_PHASE_
 DEC_019 = {"DEC-019"}
 REQUIRED_BLOCKS = {
     "getEffectiveQualitySpec": DEC_019,
-    "approveDeviationPermit": DEC_019,
 }
 # DEC-019 is asked in seven questions; Q1 (same or higher ships, lower needs a permit), Q2 for products
 # (A+ > A > B > C) and Q3 (criteria per customer only) are decided; the material grade list of Q2 is open.
 Q1 = "DEC-019-Q1"
 Q2 = "DEC-019-Q2"
 Q3 = "DEC-019-Q3"
+Q6 = "DEC-019-Q6"  # a permit for a lower grade: quality and commercial manager, consent of the customer
 OPEN_QUESTIONS = {
     "getEffectiveQualitySpec": {"DEC-019-Q5"},
-    "approveDeviationPermit": {"DEC-019-Q6"},
 }
 USES_Q1 = {
     "decideQcDisposition",
@@ -231,8 +239,23 @@ def test_document_is_valid_openapi_31_planned_and_labelled_as_work_ahead() -> No
     assert len(spec()["paths"]) == PATH_COUNT == _conv()["path_count"]
     for path, item in spec()["paths"].items():
         assert path.startswith("/quality/"), path
-        assert item["x-aleekhan-status"] == "planned" and item["x-aleekhan-step"] == STEP, path
+        assert item["x-aleekhan-status"] in ("planned", oc.WORK_AHEAD_VALUE), path
+        assert item["x-aleekhan-step"] == STEP, path
     assert {t for _p, _m, op in operations() for t in op["tags"]} == set(_conv()["tags"])
+
+
+def test_only_independent_operations_are_routed_ahead_and_the_others_say_why_not() -> None:
+    routed = [o for o in operations() if o[0] in oc.work_ahead_paths()]
+    assert len(routed) == ROUTED_OPERATION_COUNT == _conv()["routed_operation_count"]
+    assert len(oc.work_ahead_paths()) == ROUTED_PATH_COUNT
+    for path, _method, op in operations():
+        independent = op["x-aleekhan-build-order"] == "INDEPENDENT"
+        if path in oc.work_ahead_paths():
+            assert independent and "ROUTED as work-ahead" in op["description"], op["operationId"]
+        elif independent:
+            assert op["operationId"] in KEPT_PLANNED, op["operationId"]
+            assert len(spec()["paths"][path]["x-aleekhan-planned-reason"]) > 40, path
+    assert KEPT_PLANNED <= {op["operationId"] for p, _m, op in operations() if p not in oc.work_ahead_paths()}
 
 
 def test_nothing_collides_with_the_main_contract() -> None:
@@ -318,9 +341,9 @@ def test_blocked_and_pending_sets() -> None:
     open_questions = OPEN_QUESTIONS | {"approveQualityGrade": {"DEC-019-Q2-MATERIAL"}}
     assert _marker("x-aleekhan-open-questions") == open_questions
     assert OPEN_QUESTIONS.keys() == REQUIRED_BLOCKS.keys()
-    assert not any({Q1, Q2, Q3} & q for q in open_questions.values())  # 16:46, 17:30, 19:55 UTC
+    assert not any({Q1, Q2, Q3, Q6} & q for q in open_questions.values())  # 16:46, 17:30, 19:55 UTC
     decided = {key: {Q1, Q2} for key in USES_Q1} | {
-        "approveDeviationPermit": {Q1},
+        "approveDeviationPermit": {Q1, Q6},
         "approveQualityGrade": {Q2},
         "proposeActualGrades": {Q2},
     }
@@ -426,10 +449,15 @@ def test_a_standard_belongs_to_one_customer_and_nothing_is_a_fallback() -> None:
         assert "no general or family standard to fall back on" in op["description"], op_id
     spec_schema = _schemas()["QualitySpec"]
     assert "customer_id" in spec_schema["required"]
-    assert spec_schema["properties"]["customer_id"] == {"type": "string", "format": "uuid"}
     name = "QualitySpecCreateRequest"
     body = {"code": "SYN-1", "title_fa": "synthetic", "subject": "PRODUCT", "customer_id": UUID_A}
-    material = {**body, "subject": "MATERIAL", "material_id": UUID_B}
+    # DECIDED (employer, card 2026-12-23 04:32 UTC): one factory standard per material, for all customers
+    of_material = _conv()["material_standard_rule"]
+    assert (of_material["status"], of_material["scope"]) == ("DECIDED", "FACTORY")
+    assert "2026-12-23 04:32 UTC" in of_material["source"]
+    assert (of_material["unique_per"], of_material["customer_id"]) == ("material_id", "null")
+    assert rule["applies_to"] == "PRODUCT"
+    material = {**body, "subject": "MATERIAL", "material_id": UUID_B, "customer_id": None}
     assert (
         _valid(name, body) and _valid(name, {**body, "product_class_id": UUID_B}) and _valid(name, material)
     )
@@ -438,7 +466,8 @@ def test_a_standard_belongs_to_one_customer_and_nothing_is_a_fallback() -> None:
         {**body, "customer_id": None},
         {**body, "material_id": UUID_B},
         {**body, "subject": "MATERIAL"},
-        {**material, "customer_id": None},
+        {**material, "customer_id": UUID_A},
+        {**material, "material_id": None},
         {**material, "product_class_id": UUID_B},
     ):
         assert not _valid(name, bad), bad
@@ -583,7 +612,14 @@ def test_product_grades_are_the_four_the_employer_decided_and_still_need_an_appr
 
 
 def test_quality_uses_the_lock_order_of_production_and_finished_goods() -> None:
-    assert _conv()["lock_order"] == ["work_batch", "qc_release_record", "stock_balance"]
+    assert _conv()["lock_order"] == [
+        "work_batch",
+        "qc_release_record",
+        "deviation_permit",
+        "stock_balance",
+    ]
+    booking = _conv()["permit_use_rule"]
+    assert "once per shipment with all its lines" in booking and "ascending id" in booking
 
 
 def test_dispositions_name_their_source_and_hold_is_not_final() -> None:
@@ -631,6 +667,7 @@ def test_customer_returns_are_inspected_again_into_a_new_marked_release() -> Non
     assert {
         "return_id",
         "shipment_line_id",
+        "receipt_id",
         "serial_id",
         "original_release_record_ids",
         "counted_quantity",
@@ -639,7 +676,33 @@ def test_customer_returns_are_inspected_again_into_a_new_marked_release() -> Non
         "received_at",
     } <= set(request["required"])
     assert not {p for p in request["properties"] if re.search(r"customer|contact|name", p)}
-    assert schemas["ReturnOrigin"]["enum"] == ["REFUSED", "AFTER_ACCEPTANCE"]
+    errors = ["DISPATCH_ENTRY_ERROR", "RECEIPT_ENTRY_ERROR"]
+    assert schemas["ReturnOrigin"]["enum"] == ["REFUSED", "AFTER_ACCEPTANCE", *errors]
+    # exactly one of shipment line and receipt is named, by origin (employer card, 2026-12-23 04:33 UTC)
+    body: dict[str, Any] = {
+        "return_reinspection_id": UUID_A,
+        "return_id": UUID_A,
+        "state": "REQUESTED",
+        "serial_id": UUID_A,
+        "original_release_record_ids": [UUID_A],
+        "counted_quantity": {"quantity": 1, "unit": "PIECE"},
+        "reason": "synthetic",
+        "received_at": NOW,
+        "inspection_id": None,
+        "disposition": None,
+        "created_by": None,
+        "created_at": NOW,
+        "row_version": 1,
+    }
+    line_, receipt = (
+        {"shipment_line_id": UUID_A, "receipt_id": None},
+        {"shipment_line_id": None, "receipt_id": UUID_A},
+    )
+    for origin in schemas["ReturnOrigin"]["enum"]:
+        right, wrong = (receipt, line_) if origin == "RECEIPT_ENTRY_ERROR" else (line_, receipt)
+        assert _valid("ReturnReinspection", {**body, "origin": origin, **right}), origin
+        for bad_ids in (wrong, {**line_, **{"receipt_id": UUID_A}}, {**receipt, "receipt_id": None}):
+            assert not _valid("ReturnReinspection", {**body, "origin": origin, **bad_ids}), origin
     assert schemas["ReinspectionOutcome"]["enum"] == ["RELEASED", "REWORK", "SCRAP"]
     assert "sum exactly to the counted quantity" in schemas["ReturnDisposition"]["description"]
     assert "customer_return_id" in schemas["ReleaseRecord"]["required"]
@@ -666,10 +729,13 @@ class _PermitBook:
         self.quantity = quantity
         self.releases: dict[str, int] = {}  # not withdrawn
         self.used: dict[str, int] = {}
+        self.wrong_dispatch: dict[str, int] = {}  # given back
+        self.wrong_receipt: dict[str, int] = {}  # given back
 
     @property
     def remaining(self) -> int:
-        return self.quantity - sum(self.releases.values())
+        back = sum(self.wrong_dispatch.get(r, 0) + self.wrong_receipt.get(r, 0) for r in self.releases)
+        return self.quantity - sum(self.releases.values()) + back
 
     def release(self, name: str, quantity: int) -> bool:
         if quantity > self.remaining:
@@ -678,7 +744,7 @@ class _PermitBook:
         return True
 
     def dispatch(self, name: str, quantity: int) -> bool:
-        if self.used.get(name, 0) + quantity > self.releases.get(name, 0):
+        if self.used.get(name, 0) + quantity > self.releases.get(name, 0) - self.wrong_receipt.get(name, 0):
             return False
         self.used[name] = self.used.get(name, 0) + quantity
         return True
@@ -687,7 +753,8 @@ class _PermitBook:
 def test_one_formula_for_the_remaining_quantity_of_a_permit() -> None:
     rule = _conv()["permit_quantity_rule"]
     assert rule["remaining"] == (
-        "quantity - sum of the quantity of the release records that name the permit and are not WITHDRAWN"
+        "quantity - sum of (quantity - given back) of the release records that name the permit and are not"
+        " WITHDRAWN"
     )
     assert "remaining does not change" in rule["dispatch_effect"]
     # REV-1209: permit 20, release 10, dispatch 10, release 10 more is allowed; one more is not
@@ -697,11 +764,20 @@ def test_one_formula_for_the_remaining_quantity_of_a_permit() -> None:
     assert not book.release("r3", 1) and not book.dispatch("r1", 1)
     del book.releases["r2"]  # withdrawn: the room comes back
     assert book.release("r3", 10)
-    # REV-1208: permit 10, all dispatched, dispatch reversed, sent again
+    # REV-1208: permit 10, all dispatched by mistake; 7 are counted back and released again, 3 did leave
+    assert "counted quantity" in rule["give_back"] and "before the new release" in rule["give_back"]
     book = _PermitBook(10)
     assert book.release("r1", 10) and book.remaining == 0 and book.dispatch("r1", 10)
-    book.used["r1"] -= 10
-    assert book.dispatch("r1", 10)
+    assert not book.release("return", 7)  # an ordinary return, or a return that is not decided yet
+    book.wrong_dispatch["r1"] = 7
+    assert book.release("return", 7) and book.remaining == 0
+    assert book.dispatch("return", 7) and not book.dispatch("r1", 1)
+    # permit 10, received by mistake, 6 found: they move to the new release, the old one keeps 4
+    book = _PermitBook(10)
+    assert book.release("r1", 10)
+    book.wrong_receipt["r1"] = 6
+    assert book.release("return", 6) and not book.release("more", 1)
+    assert not book.dispatch("r1", 5) and book.dispatch("r1", 4) and book.dispatch("return", 6)
     # so "used up" is a figure and no state that would stop the second departure
     assert set(_schemas()["DeviationState"]["enum"]) == {
         "DRAFT",
@@ -757,12 +833,23 @@ def test_every_release_has_a_work_batch_and_a_submission_names_its_source() -> N
 
 def test_permit_use_is_booked_once_per_departure() -> None:
     use = _schemas()["DeviationUse"]
-    assert {"deviation_permit_id", "release_record_id", "shipment_line_id", "dispatch_seq", "kind"} <= set(
+    assert {"deviation_permit_id", "release_record_id", "shipment_line_id", "return_id", "kind"} <= set(
         use["required"]
     )
+    row = {"use_id": UUID_A, "deviation_permit_id": UUID_A, "release_record_id": UUID_A, "quantity": 1,
+           "used_at": NOW}  # fmt: skip
+    out, back = (
+        {"shipment_line_id": UUID_A, "return_id": None},
+        {"shipment_line_id": None, "return_id": UUID_A},
+    )
+    assert _valid("DeviationUse", {**row, "kind": "USE", **out})
+    assert _valid("DeviationUse", {**row, "kind": "GIVE_BACK", **back})
+    assert _valid("DeviationUse", {**row, "kind": "GIVE_BACK", **back, "shipment_line_id": UUID_A})
+    assert not _valid("DeviationUse", {**row, "kind": "USE", **back})
+    assert not _valid("DeviationUse", {**row, "kind": "GIVE_BACK", **out})
     assert use["properties"]["kind"]["enum"] == ["USE", "GIVE_BACK"]
     rule = _conv()["permit_use_rule"]
-    assert "Not covered = refused" in rule and "never by a customer return" in rule
+    assert "Not covered = refused" in rule and "A dispatch is never reversed" in rule
 
 
 def test_a_disposition_is_taken_back_only_as_a_whole() -> None:
@@ -779,7 +866,7 @@ def test_a_disposition_is_taken_back_only_as_a_whole() -> None:
     }
     assert "withdrawn_release_record_ids" in _schemas()["DispositionReversal"]["required"]
     for op_id in ("withdrawReleaseRecord", "correctReleaseRecord"):
-        assert "net received quantity is zero" in _ops()[op_id]["description"], op_id
+        assert "RECEIPT_ENTRY_ERROR" in _ops()[op_id]["description"], op_id
 
 
 def test_blocked_goods_leave_the_store_only_on_a_quality_disposition() -> None:

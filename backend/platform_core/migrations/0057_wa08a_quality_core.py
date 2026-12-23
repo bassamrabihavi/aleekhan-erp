@@ -2195,7 +2195,9 @@ class Migration(migrations.Migration):
                 (
                     "customer",
                     models.ForeignKey(
+                        blank=True,
                         db_index=False,
+                        null=True,
                         on_delete=django.db.models.deletion.PROTECT,
                         related_name="+",
                         to="platform_core.customer",
@@ -2243,8 +2245,17 @@ class Migration(migrations.Migration):
                     ),
                     models.UniqueConstraint(
                         condition=models.Q(("subject", "MATERIAL")),
-                        fields=("customer", "material"),
+                        fields=("material",),
                         name="uq_quality_spec_material_scope",
+                    ),
+                    # MATERIAL has no customer (DECIDED: employer, card 2026-12-23 04:32 UTC)
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(("subject", "PRODUCT"), ("customer__isnull", False)),
+                            models.Q(("subject", "MATERIAL"), ("customer__isnull", True)),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_spec_customer_by_subject",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(

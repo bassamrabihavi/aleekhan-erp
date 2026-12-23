@@ -138,3 +138,21 @@ def test_a_permit_approval_waits_for_the_retirement_of_its_standard() -> None:
         lambda: f.end_revision(dp.spec_revision, "RETIRED"),
     )
     _refused(result, "ck_quality_deviation_permit_standard_usable")
+
+
+def test_rev1241_a_grade_is_not_retired_while_a_standard_that_uses_it_is_approved() -> None:
+    """Both ways round: whoever comes second waits for the row of the grade and is refused."""
+    by, other = user(), user()
+    g, h = (f.approve_code(f.grade(f"SYN-{i}", rank=9 + i)) for i in range(2))
+    revs = [f.spec_revision(), f.spec_revision()]
+    for rev, used in zip(revs, (g, h), strict=True):
+        f.criterion(rev, used)
+        f.submit(rev)
+    result = _second_session_waits_for_first(
+        lambda: f.step(g, by, "RETIRED"), lambda: f.approve_revision(revs[0], other)
+    )
+    _refused(result, "ck_quality_grade_not_in_use")
+    result = _second_session_waits_for_first(
+        lambda: f.approve_revision(revs[1], other), lambda: f.step(h, by, "RETIRED")
+    )
+    _refused(result, "ck_quality_spec_revision_grades_approved")

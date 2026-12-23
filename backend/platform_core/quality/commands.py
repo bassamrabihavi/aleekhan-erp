@@ -12,8 +12,8 @@ to :func:`run`, which always does the same steps in the same order:
    own response, and both live in ``platform_idempotency_record`` (24 h, engine default);
 5. ``If-Match``: :meth:`Command.versioned` locks the row and compares ``row_version`` (428 / 412).
 
-Lock order: agreed with PHASE_07 / 09 as work batch, QC release record, stock balance (P08-INV-27), with the
-permit row after the release record. This step touches only quality rows; :data:`LOCK_RANK` keeps them in one
+Lock order: agreed with PHASE_07 / 09 as work batch, QC release record, deviation permit, stock balance
+(P08-INV-27). This step touches only quality rows; :data:`LOCK_RANK` keeps them in one
 order (case before action, header before revision) and refuses a step backwards as a programming error.
 
 Isolation is READ COMMITTED (project default): after a lock wait the newest committed row is read.
@@ -45,7 +45,7 @@ from platform_core.engineering.common import record
 from platform_core.product_identity.usecase import authorize, check_version
 from platform_core.product_identity.usecase import lock as lock_row
 
-from . import gates
+from . import gates, inputs
 from .models import (
     QualityCapaAction,
     QualityDefect,
@@ -129,9 +129,12 @@ _DB_RULES: Final[tuple[tuple[str, R8], ...]] = (
     ("uq_quality_spec_material_scope", R8.SPEC_SCOPE_ALREADY_EXISTS),
     ("ex_quality_sample_plan_rule_range", R8.SAMPLE_RANGES_OVERLAP),
     ("ck_quality_spec_product_type", R8.SUBJECT_REFERENCE_MISMATCH),
+    ("ck_quality_spec_customer_by_subject", R8.SUBJECT_REFERENCE_MISMATCH),
     ("ck_quality_spec_grade_criterion_grade_subject", R8.SUBJECT_REFERENCE_MISMATCH),
     ("ck_quality_spec_characteristic_limit_order", R8.LIMITS_NOT_ORDERED),
     ("ck_quality_spec_revision_one_level", R8.SPEC_LEVEL_CONFLICT),
+    ("ck_quality_grade_decided_not_retired", R8.GRADE_IS_DECIDED),
+    ("ck_quality_grade_not_in_use", R8.GRADE_IN_USE),
     ("ck_quality_spec_revision_sample_plan_approved", R8.SAMPLE_PLAN_NOT_APPROVED),
     ("ck_quality_spec_revision_grades_approved", R8.GRADE_NOT_APPROVED),
     ("ck_quality_ncr_defect_approved", R8.DEFECT_CODE_NOT_APPROVED),
@@ -141,6 +144,9 @@ _DB_RULES: Final[tuple[tuple[str, R8], ...]] = (
     ("ck_quality_ncr_defect_subject", R8.SUBJECT_REFERENCE_MISMATCH),
     ("ck_quality_deviation_permit_standard_usable", R8.NO_APPROVED_SPEC),
     ("ck_quality_deviation_permit_window_open", R8.DEVIATION_NOT_VALID),
+    ("ck_quality_deviation_permit_consent", R8.DEVIATION_CONSENT_MISSING),
+    ("ck_quality_deviation_permit_two_approvers", R8.DEVIATION_APPROVAL_MISSING),
+    ("ck_quality_deviation_permit_approval_two_people", R8.APPROVER_ALREADY_APPROVED),
     ("ck_quality_ncr_hold_released", R8.NCR_HOLD_STILL_ACTIVE),
 )
 
@@ -196,15 +202,20 @@ def canonical(value: Any) -> Any:
     if isinstance(value, float):
         refuse(R8.INVALID, detail="a decimal number is given as text, never as a float")
     if isinstance(value, str):  # also every TextChoices / StrEnum member
+        if not inputs.encodable(value):
+            refuse(R8.INVALID, detail="the text is not valid Unicode")
         return str(value)
     if isinstance(value, uuid.UUID):
         return str(value)
     if isinstance(value, Decimal):
         return format(value, "f")
     if isinstance(value, dt.datetime):
-        return value.astimezone(dt.UTC).isoformat() if value.tzinfo else value.isoformat()
+        try:
+            return value.astimezone(dt.UTC).isoformat() if value.tzinfo else value.isoformat()
+        except OverflowError:
+            refuse(R8.INVALID, detail="the time is out of range")
     if isinstance(value, Mapping):
-        return {str(k): canonical(v) for k, v in value.items()}
+        return {canonical(str(k)): canonical(v) for k, v in value.items()}
     if isinstance(value, list | tuple):
         return [canonical(v) for v in value]
     refuse(R8.INVALID, detail="unsupported argument type")

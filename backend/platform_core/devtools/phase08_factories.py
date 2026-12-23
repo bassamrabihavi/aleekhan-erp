@@ -122,7 +122,7 @@ def spec(**over: Any) -> QualitySpec:
         "created_by": user(),
     }
     data.update(over)
-    if "customer" not in data:
+    if "customer" not in data and data["subject"] == "PRODUCT":  # a material standard has none
         data["customer"] = f2.customer()
     return QualitySpec.objects.create(**data)
 
@@ -361,6 +361,8 @@ def permit(
     data.update(over)
     if "serial" not in data:
         data["serial"] = a_serial()
+    if required and "customer_consent_document_revision" not in data:
+        data["customer_consent_document_revision"] = clean_file(data["created_by"])
     if "spec_revision" not in data and "technical_package" not in data:
         data["spec_revision"] = usable_standard(data["serial"])
     return QualityDeviationPermit.objects.create(**data)
@@ -389,7 +391,10 @@ def permit_past_its_window(required: QualityGrade | None = None, accepted: Quali
 
 
 def approve_permit(dp: QualityDeviationPermit) -> QualityDeviationPermit:
+    """A lower grade needs quality and commercial, two people (DEC-019 Q6)."""
     by = approval(dp).approved_by
+    if dp.kind == "GRADE_DIFFERENCE":
+        by = approval(dp, "COMMERCIAL").approved_by
     return step(dp, by, "APPROVED", approved_at=Now())  # type: ignore[no-any-return]
 
 

@@ -1,8 +1,9 @@
 """Quality standards and their revisions (6.1, discovery 5.1).
 
-DECIDED (DEC-019 Q3): a standard belongs to one customer; there is no general or family standard and no
-fallback. A customer without an approved standard is not graded: :func:`approved_standard` answers
-``NO_APPROVED_SPEC``. A standard without grade criteria is never submitted nor approved.
+DECIDED (DEC-019 Q3): a product standard belongs to one customer; there is no general or family standard and
+no fallback. DECIDED (employer, card 2026-12-23 04:32 UTC): a material has one standard of the factory, the
+same for all customers. A customer without an approved standard is not graded: :func:`approved_standard`
+answers ``NO_APPROVED_SPEC``. A standard without grade criteria is never submitted nor approved.
 
 Which revision an order that is already running uses is DEC-019 Q5 (open); ``approved_standard`` does not
 answer that question, it returns the revision that is approved and in force now.
@@ -221,7 +222,7 @@ def create_spec(
     code: Any,
     title_fa: Any,
     subject: Any,
-    customer_id: Any,
+    customer_id: Any = None,
     product_class_id: Any = None,
     material_id: Any = None,
     idempotency_key: uuid.UUID | None,
@@ -231,7 +232,15 @@ def create_spec(
 
     def work(c: Command) -> Outcome:
         kind = inputs.choice(subject, "subject", SubjectKind.values)
-        customer = inputs.exists(Customer, inputs.ident(customer_id, "customer_id"))
+        customer = None
+        if kind == SubjectKind.PRODUCT:  # DEC-019 Q3
+            customer = inputs.exists(Customer, inputs.ident(customer_id, "customer_id"))
+        elif customer_id is not None:  # module docstring
+            refuse(
+                R8.SUBJECT_REFERENCE_MISMATCH,
+                field="customer_id",
+                detail="a material standard belongs to the factory, not to a customer",
+            )
         product_class = inputs.optional_ident(product_class_id, "product_class_id")
         material = inputs.optional_ident(material_id, "material_id")
         if (kind == SubjectKind.MATERIAL) != (material is not None) or (
@@ -413,21 +422,34 @@ def retire_spec_revision(
     quality_spec_revision_id: Any,
     *,
     reason: Any,
+    effective_to: Any = None,
     expected_version: int | None,
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
     """In force: it ends now, and the customer has no standard until a scheduled one starts, so his products
-    are not graded. Not started yet: it never applies, and the revision before it keeps running."""
+    are not graded. Not started yet: it never applies, and the revision before it keeps running.
+
+    With a later ``effective_to`` it stays APPROVED and in force until then. So a customer moves from one
+    standard for all products to one per product type (or back) without a gap (REV-1245): first the end of
+    the old one, then the approval of the new ones with this time as their start."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
         why = inputs.reason(reason)
+        planned = inputs.optional_moment(effective_to, "effective_to")
         r = _locked(c, quality_spec_revision_id, expected_version)
         c.not_author(r, r.submitted_by_id, field="quality_spec_revision_id")
         now, end = db_now(), r.effective_to
         if r.status != "APPROVED" or r.effective_from is None:
             refuse(R8.STATE_NOT_ALLOWED, field="status", detail="an approved revision is retired")
+        if planned is not None:
+            if end is not None and end <= now:
+                refuse(R8.STATE_NOT_ALLOWED, field="status", detail="the revision is over")
+            if planned <= max(now, r.effective_from):
+                refuse(R8.INVALID, field="effective_to", detail="a planned end lies ahead, after the start")
+            c.update(r, effective_to=planned)
+            return _record(c, r, "set_window", "window_changed", why)
         if r.effective_from > now:
             last = r.effective_from
         else:

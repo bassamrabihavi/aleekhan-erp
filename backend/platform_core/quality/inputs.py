@@ -23,6 +23,9 @@ from .refusals import R8, refuse
 MAX_ROWS: Final = 200  # rows of one standard or table (contract maxItems)
 MAX_FILES: Final = 20
 INT_MAX: Final = 2**31 - 1
+# technical bounds against typing errors and values that the database refuses; no rule of the factory
+MOMENT_MIN: Final = dt.datetime(2000, 1, 1, tzinfo=dt.UTC)
+MOMENT_MAX: Final = dt.datetime(2200, 1, 1, tzinfo=dt.UTC)
 _DECIMAL_MAX: Final = Decimal(10) ** 18  # numeric(24,6)
 
 
@@ -30,11 +33,20 @@ def _bad(field: str, detail: str = "") -> NoReturn:
     refuse(R8.INVALID, field=field, detail=detail)
 
 
+def encodable(value: str) -> bool:
+    """False for a lone surrogate, which neither UTF-8 nor the database can hold."""
+    try:
+        value.encode()
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def text(value: Any, field: str, high: int, *, low: int = 1) -> str:
     """Trimmed text of ``low`` .. ``high`` characters."""
     if value is None or (isinstance(value, str) and not value.strip()):
         refuse(R8.REQUIRED, field=field)
-    if not isinstance(value, str) or "\x00" in value:
+    if not isinstance(value, str) or "\x00" in value or not encodable(value):
         _bad(field)
     out = value.strip()
     if not low <= len(out) <= high:
@@ -121,7 +133,13 @@ def moment(value: Any, field: str) -> dt.datetime:
             _bad(field)
     if not isinstance(value, dt.datetime) or value.tzinfo is None:
         _bad(field, "a time with its time zone")
-    return value
+    try:
+        at: dt.datetime = value.astimezone(dt.UTC)
+    except OverflowError:
+        _bad(field, "the time is out of range")
+    if not MOMENT_MIN <= at < MOMENT_MAX:
+        _bad(field, "the time is out of range")
+    return at
 
 
 def optional_moment(value: Any, field: str) -> dt.datetime | None:

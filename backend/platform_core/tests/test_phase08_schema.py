@@ -269,9 +269,46 @@ def test_grade_approval_needs_a_second_person_and_freezes_the_content() -> None:
             _set(g, **change)
     with refused("ck_quality_grade_step_columns"):
         _set(g, approved_by=user())
-    f.step(g, by, "RETIRED")
+    other = f.approve_code(f.grade("SYN-R", rank=9))
+    f.step(other, by, "RETIRED")
     with refused("terminal_immutable"):
-        _set(g, status="APPROVED")
+        _set(other, status="APPROVED")
+
+
+def test_rev1241_a_decided_grade_and_a_grade_in_use_are_never_retired() -> None:
+    for g in f.product_grades().values():
+        with refused("ck_quality_grade_decided_not_retired"):
+            f.step(g, user(), "RETIRED")
+    f.step(f.approve_code(f.grade("A", applies_to="MATERIAL")), user(), "RETIRED")  # another list
+    g = f.approve_code(f.grade("SYN-U", rank=9))
+    draft, rev = f.spec_revision(), f.spec_revision()
+    for r in (draft, rev):  # a draft does not hold the grade back
+        f.criterion(r, g)
+    f.approve_revision(f.submit(rev))
+    with refused("ck_quality_grade_not_in_use"):
+        f.step(g, user(), "RETIRED")
+    f.end_revision(rev, "RETIRED")
+    f.step(g, user(), "RETIRED")
+
+
+def test_rev1240_a_permit_is_approved_only_on_a_standard_of_its_product_type_and_period() -> None:
+    ser = f.a_serial()
+    own = ser.style_revision.style.product.product_type
+
+    def approve(kind: Any, start: datetime, **window: Any) -> None:
+        rev = f.approve_revision(
+            f.submit(f.spec_revision(f.spec(customer=ser.customer, product_class=kind))), effective_from=start
+        )
+        dp = f.submit(f.permit(serial=ser, spec_revision=rev, **window))
+        f.approval(dp)
+        f.step(dp, user(), "APPROVED", approved_at=Now())
+
+    usable = "ck_quality_deviation_permit_standard_usable"
+    with refused(usable):
+        approve(f2.product_type(), f.T0)
+    with refused(usable):
+        approve(own, f.T1)  # it starts when the window (T0, T1) ends
+    approve(own, f.T0)
 
 
 def test_defect_severity_is_frozen_by_the_approval() -> None:
@@ -301,9 +338,9 @@ def test_spec_belongs_to_one_customer_and_its_scope_is_unique() -> None:
     sp = f.spec(customer=cust)
     f.spec(customer=cust, product_class=family)
     f.spec(customer=f2.customer())
-    with refused("customer_id"):  # no general and no family standard
+    with refused("ck_quality_spec_customer_by_subject"):  # no general and no family standard
         f.spec(customer=None)
-    with refused("customer_id"):
+    with refused("ck_quality_spec_customer_by_subject"):
         f.spec(customer=None, product_class=family)
     with refused("uq_quality_spec_product_scope"):  # NULL product type counts as a value
         f.spec(customer=cust)
@@ -312,16 +349,21 @@ def test_spec_belongs_to_one_customer_and_its_scope_is_unique() -> None:
     with refused("ck_quality_spec_product_type"):
         f.spec(customer=cust, product_class=f2.category(family))
     mat, _unit = f6.material()
-    f.spec(customer=cust, subject="MATERIAL", material=mat)
+    # DECIDED (employer, 2026-12-23 04:32 UTC): one standard of the factory per material
+    of_factory = f.spec(subject="MATERIAL", material=mat)
+    assert of_factory.customer_id is None
+    f.spec(subject="MATERIAL", material=f6.material()[0])
     with refused("uq_quality_spec_material_scope"):
-        f.spec(customer=cust, subject="MATERIAL", material=mat)
-    with refused("customer_id"):
-        f.spec(customer=None, subject="MATERIAL", material=mat)
+        f.spec(subject="MATERIAL", material=mat)
+    with refused("ck_quality_spec_customer_by_subject"):
+        f.spec(customer=cust, subject="MATERIAL", material=f6.material()[0])
+    with refused("immutable_column"):
+        _set(of_factory, customer=cust)
     for bad in (
         {"product_class": family, "material": mat},
         {"material": mat},
         {"subject": "MATERIAL"},
-        {"subject": "MATERIAL", "material": mat, "product_class": family},
+        {"subject": "MATERIAL", "material": f6.material()[0], "product_class": family},
     ):
         with refused("ck_quality_spec_scope_fits_subject"):
             f.spec(**bad)
@@ -883,11 +925,65 @@ def test_permit_flow_second_person_window_and_used_up_is_no_state() -> None:
     assert QualityDeviationPermit.objects.filter(state="EXPIRED").count() == 1
 
 
-def test_permit_is_refused_when_its_grade_was_retired_before_the_approval() -> None:
+def test_q6_a_lower_grade_is_approved_by_quality_and_commercial_with_consent() -> None:
+    """DEC-019 Q6 (employer card, 2026-12-23 04:34 UTC)."""
+    g = f.product_grades()
+    now = datetime.now(UTC)
+    window = {"valid_from": now - timedelta(days=1), "valid_to": now + timedelta(days=1)}
+
+    def approve(dp: QualityDeviationPermit) -> None:
+        f.step(dp, user(), "APPROVED", approved_at=Now())
+
+    dp = f.submit(f.permit(g["A"], g["B"], **window))
+    one = f.approval(dp, "QA").approved_by
+    with refused("ck_quality_deviation_permit_two_approvers"):
+        approve(dp)
+    f.approval(dp, "ENGINEERING")  # another capacity does not stand in for commercial
+    with refused("ck_quality_deviation_permit_two_approvers"):
+        approve(dp)
+    with refused("ck_quality_deviation_permit_approval_two_people"):
+        f.approval(dp, "COMMERCIAL", by=one)
+    f.approval(dp, "COMMERCIAL")
+    approve(dp)
+    only_commercial = f.submit(f.permit(g["A"], g["B"], **window))
+    f.approval(only_commercial, "COMMERCIAL")
+    with refused("ck_quality_deviation_permit_two_approvers"):
+        approve(only_commercial)
+    no_consent = f.submit(f.permit(g["A"], g["B"], customer_consent_document_revision=None, **window))
+    f.approval(no_consent, "QA")
+    f.approval(no_consent, "COMMERCIAL")
+    with refused("ck_quality_deviation_permit_consent"):
+        approve(no_consent)
+
+
+def test_q6_two_rows_of_one_person_are_not_two_people() -> None:
+    """The last check does not trust the check of each approval (two transactions could pass that one)."""
     g = f.product_grades()
     dp = f.submit(f.permit(g["A"], g["B"]))
+    one = f.approval(dp, "QA").approved_by
+    with connection.cursor() as cur:
+        cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        cur.execute(
+            "ALTER TABLE quality_deviation_permit_approval"
+            " DISABLE TRIGGER trg_quality_deviation_permit_approval_guard"
+        )
+        f.approval(dp, "COMMERCIAL", by=one)
+        cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        cur.execute(
+            "ALTER TABLE quality_deviation_permit_approval"
+            " ENABLE TRIGGER trg_quality_deviation_permit_approval_guard"
+        )
+        cur.execute("SET CONSTRAINTS ALL DEFERRED")
+    with refused("ck_quality_deviation_permit_two_approvers"):
+        f.step(dp, user(), "APPROVED", approved_at=Now())
+
+
+def test_permit_is_refused_when_its_grade_was_retired_before_the_approval() -> None:
+    g = f.product_grades()
+    low = f.approve_code(f.grade("SYN-R", rank=9))  # a decided grade is never retired (REV-1241)
+    dp = f.submit(f.permit(g["A"], low))
     f.approval(dp)
-    f.step(g["B"], user(), "RETIRED")
+    f.step(low, user(), "RETIRED")
     with refused("ck_quality_deviation_permit_lower_grade"):
         f.step(dp, user(), "APPROVED", approved_at=Now())
 
@@ -1011,9 +1107,7 @@ def test_rev1222_an_approved_permit_is_usable() -> None:
     draft = f.spec_revision(f.spec(customer=ser.customer))
     foreign = f.approve_revision(f.submit(f.spec_revision()))
     material = f.approve_revision(
-        f.submit(
-            f.spec_revision(f.spec(customer=ser.customer, subject="MATERIAL", material=f6.material()[0]))
-        )
+        f.submit(f.spec_revision(f.spec(subject="MATERIAL", material=f6.material()[0])))
     )
     for rev in (draft, foreign, material):
         with refused("ck_quality_deviation_permit_standard_usable"):

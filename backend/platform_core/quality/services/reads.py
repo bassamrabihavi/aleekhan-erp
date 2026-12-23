@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from django.db import models
-from django.db.models import Q
 
 from platform_core.authz.policy import Caller, RecordScope, can, require_permission, require_record
 from platform_core.engine.errors import NotFound
@@ -82,26 +81,32 @@ def get_record(caller: Caller, kind: str, record_id: Any) -> Any:
     return obj
 
 
+def visible(caller: Caller, kind: str) -> models.QuerySet[Any]:
+    """Every record of this kind that :func:`get_record` would return one by one (403 without the
+    permission, empty outside the scope, only the own records with a grant of mode OWN). Not ordered; the
+    API filters and pages it with its cursor."""
+    read = READS[kind]
+    require_permission(caller, read.permission)
+    rows = read.model._default_manager.all()
+    if can(caller, read.permission, RecordScope()):
+        return rows
+    if read.owner and can(caller, read.permission, RecordScope(owners=frozenset({caller.user_id}))):
+        return rows.filter(**{read.owner: caller.user_id})
+    return rows.none()
+
+
 def list_records(
     caller: Caller, kind: str, *, state: Any = None, limit: Any = 50, offset: Any = 0
 ) -> list[Any]:
     """Newest first. The list shows exactly what :func:`get_record` would return one by one."""
     read = READS[kind]
-    require_permission(caller, read.permission)
+    rows = visible(caller, kind)
     size = inputs.integer(limit, "limit")
     if size > MAX_LIMIT:
         refuse(R8.INVALID, field="limit", detail=f"limit is at most {MAX_LIMIT}")
     start = inputs.integer(offset, "offset", low=0)
-    where = Q()
     if state is not None:
         if not read.state:
             refuse(R8.INVALID, field="state", detail="these records have no state")
-        where &= Q(**{read.state: inputs.choice(state, "state", read.states)})
-    if not can(caller, read.permission, RecordScope()):
-        if not read.owner:
-            return []
-        if not can(caller, read.permission, RecordScope(owners=frozenset({caller.user_id}))):
-            return []
-        where &= Q(**{read.owner: caller.user_id})
-    rows = read.model._default_manager.filter(where).order_by("-created_at", "-pk")
-    return list(rows[start : start + size])
+        rows = rows.filter(**{read.state: inputs.choice(state, "state", read.states)})
+    return list(rows.order_by("-created_at", "-pk")[start : start + size])

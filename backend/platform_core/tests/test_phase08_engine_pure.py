@@ -342,9 +342,12 @@ def test_reasons_are_pinned_and_agree_with_the_planned_contract() -> None:
         assert listed.get(r.value) == str(REASON_CODE[r]), r
 
 
-def test_every_gate_is_closed_and_names_one_decision() -> None:
-    assert dict(gates.APPROVED_GATES) == {}
-    assert set(gates.IMPLEMENTED) == set(GATE_REASON) and "NOT approved" in gates.IMPLEMENTED_LABEL
+def test_only_the_decided_gate_is_open_and_every_gate_names_one_decision() -> None:
+    assert set(gates.APPROVED_GATES) == {"DEC-019-Q6"}
+    reference = gates.APPROVED_GATES["DEC-019-Q6"]
+    assert "employer card, 2026-12-23 04:34 UTC" in reference and "two different people" in reference
+    assert set(gates.IMPLEMENTED) == set(GATE_REASON) - set(gates.APPROVED_GATES)
+    assert "NOT approved" in gates.IMPLEMENTED_LABEL
     used = {g for gs in gates.OPERATION_GATES.values() for g in gs} | set(gates.CONDITIONAL_GATES.values())
     assert used == set(GATE_REASON) and len(set(GATE_REASON.values())) == len(GATE_REASON)
     for gate, reason in GATE_REASON.items():

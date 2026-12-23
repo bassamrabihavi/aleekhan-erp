@@ -1,9 +1,10 @@
 """Deviation permits (6.8): one serial, a quantity, a revision and a time window.
 
-DECIDED (DEC-019 Q1): a grade permit is for a LOWER grade than required. Who approves (Q6) and the other kinds
-(N8-8) are open, so approving is closed. The code behind the gate follows the recommended option
-(``gates.IMPLEMENTED``); :data:`CAPACITY_ROLES` and :func:`needed_capacities` are proposals, not decisions.
-Whether one person may approve in two capacities is open: refused.
+DECIDED (DEC-019 Q1): a grade permit is for a LOWER grade than required. DECIDED (DEC-019 Q6, employer card
+2026-12-23 04:34 UTC): it needs the quality manager and the commercial manager, two different people, and the
+written consent of the customer. The database refuses APPROVED without these too.
+OPEN: the longest window of a permit (none is enforced), and who approves the other kinds (N8-8: closed gate;
+the code behind it is the recommended option, ``gates.IMPLEMENTED``).
 
 "Used up" is no state. What is left is ``pure.remaining_quantity``; the release records it needs come with
 PHASE_07, so no permit can be used yet. An approved permit whose window is over is not valid whatever its
@@ -41,7 +42,8 @@ from ..refusals import R8, refuse
 
 RES: Final = "quality.deviation_permit"
 UNITS: Final = ("PIECE", "PAIR")
-# PROPOSAL (N8-1, DEC-019 Q6): in which capacity a role approves. ``quality_manager`` does not exist yet.
+# In which capacity a role approves. QA and COMMERCIAL: DEC-019 Q6; the others are a proposal (N8-8). The role
+# ``quality_manager`` does not exist yet (N8-1, asked).
 CAPACITY_ROLES: Final[Mapping[str, frozenset[str]]] = {
     DeviationCapacity.QA: frozenset({"quality_manager"}),
     DeviationCapacity.COMMERCIAL: frozenset({"commercial_manager"}),
@@ -51,7 +53,8 @@ CAPACITY_ROLES: Final[Mapping[str, frozenset[str]]] = {
 
 
 def needed_capacities(kind: str) -> frozenset[str]:
-    """PROPOSAL (DEC-019 Q6 (b)): quality and commercial; engineering for material and process."""
+    """Lower grade: quality and commercial (DEC-019 Q6). Other kinds: a PROPOSAL behind the gate N8-8, with
+    engineering for material and process."""
     base = {DeviationCapacity.QA.value, DeviationCapacity.COMMERCIAL.value}
     if kind in (DeviationKind.MATERIAL_SUBSTITUTION, DeviationKind.PROCESS_CHANGE):
         base.add(DeviationCapacity.ENGINEERING.value)
@@ -97,7 +100,8 @@ def _check_grades(kind: str, required: uuid.UUID | None, accepted: uuid.UUID | N
         )
 
 
-def _check_references(serial: Serial, spec_revision: uuid.UUID | None, package: uuid.UUID | None) -> None:
+def _check_references(serial: Serial, values: Mapping[str, Any]) -> None:
+    spec_revision, package = values["spec_revision_id"], values["technical_package_id"]
     if spec_revision is None and package is None:
         refuse(R8.DEVIATION_REVISION_MISSING, field="spec_revision_id", detail="a permit names a revision")
     if spec_revision is not None:
@@ -108,6 +112,16 @@ def _check_references(serial: Serial, spec_revision: uuid.UUID | None, package: 
             refuse(R8.SUBJECT_REFERENCE_MISMATCH, field="spec_revision_id", detail="not of this customer")
         if rev.status != "APPROVED" or (rev.effective_to is not None and rev.effective_to <= db_now()):
             refuse(R8.NO_APPROVED_SPEC, field="spec_revision_id", detail="the revision is not approved (now)")
+        if spec.product_class_id not in (None, serial.style_revision.style.product.product_type_id):
+            refuse(R8.SUBJECT_REFERENCE_MISMATCH, field="spec_revision_id", detail="of another product type")
+        if (rev.effective_from is not None and rev.effective_from >= values["valid_to"]) or (
+            rev.effective_to is not None and rev.effective_to <= values["valid_from"]
+        ):
+            refuse(
+                R8.NO_APPROVED_SPEC,
+                field="spec_revision_id",
+                detail="the revision is not in force within the window of the permit",
+            )
     if package is not None:
         if inputs.exists(TechnicalPackage, package).style_revision_id != serial.style_revision_id:
             refuse(R8.SUBJECT_REFERENCE_MISMATCH, field="technical_package_id", detail="not of this serial")
@@ -132,11 +146,11 @@ _FIELDS: Final[Mapping[str, Callable[[Any], Any]]] = {
 def _check_content(kind: str, serial: Serial, values: Mapping[str, Any]) -> None:
     """The rules of a whole permit, on creation, after an edit and again before it is decided."""
     _check_grades(kind, values["required_grade_id"], values["accepted_grade_id"])
-    _check_references(serial, values["spec_revision_id"], values["technical_package_id"])
-    if values["material_id"] is not None:
-        inputs.exists(MaterialItem, values["material_id"])
     if values["valid_from"] >= values["valid_to"]:
         refuse(R8.VALIDITY_WINDOW_INVALID, field="valid_to", detail="the window ends after it begins")
+    _check_references(serial, values)
+    if values["material_id"] is not None:
+        inputs.exists(MaterialItem, values["material_id"])
 
 
 def _stored(p: QualityDeviationPermit) -> dict[str, Any]:
@@ -257,8 +271,8 @@ def approve_permit(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """Closed until DEC-019 Q6 is decided, for the other kinds also until N8-8. One approval in one capacity;
-    the permit is APPROVED with the last one that is needed, until then it stays SUBMITTED."""
+    """One approval in one capacity (DEC-019 Q6); the permit is APPROVED with the last one that is needed,
+    until then it stays SUBMITTED. Closed for the kinds that are not about a grade (N8-8)."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
@@ -285,7 +299,7 @@ def approve_permit(
             refuse(
                 R8.APPROVER_ALREADY_APPROVED,
                 field="capacity",
-                detail="one person approves in one capacity only (open question of DEC-019 Q6)",
+                detail="two different people approve (DEC-019 Q6)",
             )
         if cap in given:
             refuse(R8.STATE_NOT_ALLOWED, field="capacity", detail="already approved in this capacity")

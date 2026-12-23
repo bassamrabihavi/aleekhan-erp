@@ -154,3 +154,15 @@ editor trigger takes the same lock before it, so one lock alone is not needed; t
 author of the case as the writer, because for any other writer the update of the case waits by itself.
 Logs 06, 08 and 09 are from before the last changes, which touched only `test_phase08_schema.py` and `test_phase08_db_races.py`.
 Database objects now: 19 tables, 20 `phase08_*` functions, 105 triggers, two exclusion constraints (§2 gives the first version).
+
+## 12. Later changes of the schema, made with 08.4 (uncommitted, base 8c1ff2a)
+Edited in place in the unmerged `0057_wa08a` / `0057_wa08b`. A database that applied the earlier version goes back to `0057_phase06_count_entry_mark` first.
+Results: `reports/phase-08/step-4/REPORT.md` §5; the logs of this step stay as they were.
+- **Materials** (employer card, 2026-12-23 04:32 UTC): `customer` is NULL for a material standard and compulsory for a product standard; one standard per
+  material (`ck_quality_spec_customer_by_subject`, `uq_quality_spec_material_scope`).
+- **REV-1241:** new function `phase08_grade_guard` with its trigger: A+, A, B, C are never retired, nor a grade that an approved standard uses, now or
+  later. The approval of a standard share-locks its grades, so both cannot pass each other (race test).
+- **REV-1240:** the permit guard also compares the product type of the serial and the period of the standard with the window of the permit.
+- **DEC-019 Q6** (employer card, 2026-12-23 04:34 UTC): a permit for a lower grade becomes APPROVED only with the consent file and with approvals QA and
+  COMMERCIAL of two different people; a second approval by the same person is refused. This closes the question of §9 about two capacities for this kind.
+- Now 21 `phase08_*` functions and one trigger more than in §11 (106).

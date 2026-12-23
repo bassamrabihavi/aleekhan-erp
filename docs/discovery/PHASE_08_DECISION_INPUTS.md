@@ -2,7 +2,7 @@
 
 Status: DRAFT inputs for the orchestrator. **Work-ahead: PHASE_08 is not formally started.** Nothing here decides anything. Recommendations
 are marked **«فقط پیشنهاد»**. DEC ids are assigned by the orchestrator (this file assigns none).
-Register: `handoff/11_PROJECT_MANAGEMENT/DECISION_REGISTER.csv` l.20 — DEC-019, P0, OPEN in the register (Q1, Q3 and the product part of Q2 are answered, below): grade table A+ / A / B / C and customer deviation permit
+Register: `handoff/11_PROJECT_MANAGEMENT/DECISION_REGISTER.csv` l.20 — DEC-019, P0, OPEN in the register (Q1, Q3, Q6 and the product part of Q2 are answered, below): grade table A+ / A / B / C and customer deviation permit
 per revision; owner QA/QC + Commercial. The spec pack calls the same gap D-06, "blocks the real Quality Gate"
 (`DECISIONS_PENDING_FA.md` l.10). Conflicts P08-C-xx: `PHASE_08_DISCOVERY.md` §3.
 
@@ -36,14 +36,14 @@ or can be reversed without data loss.
   which DEC-068 had applied at 19:31 UTC.
 - Options shown: (a) one factory standard per product family; (b) a standard per family and a separate one for a customer who has his own; (c) only per
   customer.
-- Consequence: every standard names a customer. There is no general or family standard and no fallback. **A customer without an approved standard
+- Consequence: every product standard names a customer. There is no general or family standard and no fallback. **A customer without an approved standard
   is not graded, so his products are not released.** The gate waits for the approved criteria of that customer, no longer for this question.
 - Ours, only a proposal: a customer's standard may be divided by product type; then all types he orders need one (DISCOVERY §5.1).
 - Still our proposal: written by QA, approved by a second person, with the customer's document attached.
 - **Factory must supply, never defaulted: the criteria, limits and units of each customer.** Questions, one at a time: is there a written standard today,
   and for which customers? Which customers come first?
-- **New sub-question, not asked yet:** materials. A received lot belongs to no customer. Do materials get a factory standard, or are they inspected
-  without one? Until it is answered a material standard also names a customer and an incoming inspection without one has no limits to judge.
+- **Sub-question, answered (employer card, 2026-12-23 04:32 UTC): materials.** One factory standard per material, the same for all customers. Built in 08.4. The
+  orchestrator records the answer in the decision log.
 
 ### DEC-019 Q4 — where is the required grade set?
 Today it is one free text on the whole order (P08-C-04).
@@ -61,16 +61,17 @@ Today it is one free text on the whole order (P08-C-04).
   (DOMAIN l.30). (a) therefore contradicts the handoff.
 - Blocks: `getEffectiveQualitySpec`; the `QUALITY_SPEC` item of the package. Provisional safe? Yes: two candidates give AMBIGUOUS, not a guess.
 
-### DEC-019 Q6 — who approves a deviation permit, and must the customer agree?
-- (a) the quality manager alone. (b) **the quality manager and the commercial manager; the customer's written consent is
-  attached for a lower grade; engineering is added when construction or material changes. Recommended «فقط پیشنهاد»**. (c) QA + Engineering + Planning for every
-  permit (page 50 text).
-- A grade permit names the required and the accepted grade and covers **exactly** the accepted one. Sub-question: may a permit for a lower grade
-  also cover the grades between? Proposal: no.
-- After Q1 a grade permit exists only for a **lower** grade. Without one these units stay on hold.
+### DEC-019 Q6 — who approves a permit for a lower grade, and must the customer agree? **DECIDED BY THE EMPLOYER**
+- **Answer (employer card, 2026-12-23 04:34 UTC, reported by the orchestrator): (b) the quality manager AND the commercial manager, two different people, with the customer's
+  written consent attached.** Same as our recommendation.
+- Options shown: (a) the quality manager alone; (b); (c) quality, engineering and planning for every permit (page 50 text).
+- Built in 08.4: the gate is open for GRADE_DIFFERENCE. Engine and database refuse one person in both capacities and an approval without the file.
+- **Still open, never defaulted: the longest window of a permit.** A permit needs a start and an end, but no limit is enforced. Question: how long may a
+  permit be valid at most?
+- Not part of the answer, default no: may a permit for a lower grade also cover the grades between?
+- The other kinds of permit (material, appearance, process) stay closed: N8-8.
 - Method, not a question: the person who releases names the permit; what is left = permitted − released under it (DISCOVERY §4.2b).
-- Limits already given: one serial, a quantity, a revision, a time window (45_52 `QA_TESTS.md` l.46). Longest window: a factory number, not defaulted.
-- Blocks: `approveDeviationPermit`. Provisional safe? Yes (requires more approvals than (a)).
+- Limits already given: one serial, a quantity, a revision, a time window (45_52 `QA_TESTS.md` l.46).
 
 ### DEC-019 Q7 — what happens to pieces of a lower grade without a permit?
 - (a) always rework. (b) **they stay on hold; the quality manager decides rework, scrap or permit case by case. Recommended «فقط پیشنهاد»**.
@@ -80,7 +81,9 @@ Today it is one free text on the whole order (P08-C-04).
 
 ## 2. New proposals
 
-### N8-1 (P0) — who inspects, who decides
+### N8-1 (P0) — who inspects, who decides **ASKED**
+- **State: ASKED by card on 2026-12-23 (the orchestrator has the exact time). No answer yet.** Recommended option on the card: (a),
+  separate inspectors and a quality manager.
 - (a) **new roles QC inspector and quality manager next to the existing QA inspector; the inspector never decides on his own inspection; the
   quality manager approves standards, grades, permits and closures (with MFA). Recommended «فقط پیشنهاد»**. (b) one quality role that does
   everything — contradicts "maker-checker … grade" (SEC l.7). (c) the owner decides — admin is not a business approval (DEC-003).
@@ -115,6 +118,7 @@ Today it is one free text on the whole order (P08-C-04).
 - A decision may cover a part; the rest stays undecided. Held units are not final: a later disposition names and moves them (DISCOVERY §4.1). What is released gets a release record per grade; a later hold,
   withdrawal or correction works on that record. Who may lift a hold or withdraw: the quality manager, not the person who applied it.
 - Submissions of intermediate gates get a decision but no grade and no release record (P08-C-36).
+- A dispatch or receipt entered by mistake also comes back this way (employer card, 2026-12-23 04:33 UTC, PHASE_09; DISCOVERY §4.2c).
 - Returned goods are inspected again under the same rules (agreed with PHASE_09, DISCOVERY §4.4); whether returns are accepted this way is asked by PHASE_09
   as N9-5, not here.
 - A decision is taken back only as a whole and only before the finished-goods store has received the goods. Goods already in the store are held;
@@ -132,6 +136,10 @@ Today it is one free text on the whole order (P08-C-04).
   person; at least one action must have worked; number `NCR-` + Jalali year + running number as in DEC-058. Recommended «فقط پیشنهاد»**. (b) as (a) but small cases may close
   without an action, with a reason. (c) one person may do and check — weakens QC-03.
 - Question: how is a case that was opened by mistake ended? Proposal: closed with that reason and evidence, never deleted.
+- **Two points to name in the question (REV-1244).** Both are allowed by the proposal (a) and by the code behind the closed gate:
+  1. May the person who recorded the root cause also approve the action plan? (Today only the author of the case, the planner and the action owner are
+     excluded.) Stricter alternative: no.
+  2. May one person check the effect, verify the case and close it? Stricter alternative: the closer is another person than the checker.
 - Not fixed by the handoff: that the two persons differ. Fixed: evidence and verification.
 - Blocks: `approveNcrAction`, `verifyNcr`, `closeNcr`, `recordCapaEffectiveness`, `cancelApprovedCapaAction`. Provisional safe? Yes (strictest).
 
@@ -165,7 +173,8 @@ Today it is one free text on the whole order (P08-C-04).
 | DEC-058 Q7 order grade is text | default applies | Q4 |
 | DEC-020 closing a serial | register PROPOSED | PHASE_09, Q7 (c) |
 | N7-13 instruments (PHASE_07 draft) | not yet asked | N8-7 |
-| N9-5 returns, N9-4 order without grade (PHASE_09 draft) | not yet asked | re-inspection; Q4 sub-question |
+| N9-6 wrong dispatch or receipt | answered (employer card, 2026-12-23 04:33 UTC): through return, quarantine and QC | re-inspection, permit quantity (DISCOVERY §4.2c) |
+| N9-5 returns, N9-4 order without grade (PHASE_09 draft) | see PHASE_09 | re-inspection; Q4 sub-question |
 | DEC-053 file types and scan | APPROVED | evidence files |
 
 ## 4. Summary
@@ -173,12 +182,12 @@ Today it is one free text on the whole order (P08-C-04).
 |---|---|---|---|---|---|
 | DEC-019 Q1 | P0 | **DECIDED: (a) same or higher free, lower with permit** | — | — | — |
 | DEC-019 Q2 | P0 | **DECIDED for products: A+ > A > B > C**; material: separate list, content open | material grades only | — | material grade list |
-| DEC-019 Q3 | P0 | **DECIDED: (c) per customer only** | grading of a customer without approved criteria | — | criteria and limits per customer; materials? |
+| DEC-019 Q3 | P0 | **DECIDED: (c) per customer only** | grading of a customer without approved criteria | — | criteria and limits per customer; limits per material (one factory standard, DECIDED 2026-12-23 04:32 UTC) |
 | DEC-019 Q4 | P0 | (b) per line, if orders mix grades | mixed orders | exact match only | are orders mixed? |
 | DEC-019 Q5 | P0 | (b) version at release | effective standard | yes | — |
-| DEC-019 Q6 | P0 | (b) quality + commercial | permits | yes | longest window |
+| DEC-019 Q6 | P0 | **DECIDED: (b) quality + commercial manager, two people, with consent** | — (permits for a lower grade) | — | longest window (open) |
 | DEC-019 Q7 | P0 | (b) hold, case by case | — | yes | — |
-| N8-1 roles | P0 | (a) | everything | yes | people |
+| N8-1 roles | P0 | (a), **ASKED 2026-12-23** | everything | yes | people |
 | N8-2 defects | P0 | (a) | defect codes | method only | list, meaning of classes |
 | N8-3 sampling | P0 | (a) all pieces first | sampling | (a) yes | table |
 | N8-4 incoming | P1 | (a) compulsory | lot decision | yes | exempt groups |

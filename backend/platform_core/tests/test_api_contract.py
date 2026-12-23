@@ -95,7 +95,7 @@ def _as_template(route: str) -> str:
 
 def test_route_parity_with_openapi() -> None:
     routes = {_as_template(path) for path, _ in _production_routes()}
-    spec_paths = {"api/v1" + p for p in oc.implemented_paths()}
+    spec_paths = {"api/v1" + p for p in oc.implemented_paths() | oc.work_ahead_paths()}  # + 08.4 work-ahead
     assert routes == spec_paths
     # planned paths (0.5.0-draft) must not be served before their step implements them
     assert not routes & {"api/v1" + p for p in oc.planned_paths()}

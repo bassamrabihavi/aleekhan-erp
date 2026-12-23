@@ -110,3 +110,19 @@ Not run: full suite, the engine as the restricted database role (`roles_check.sh
 
 ## 9. Rollback
 Revert the commit; the 08.2 migrations go back as described in the step-2 report. No data. Events and audit rows cannot exist, because no permission is seeded.
+
+## 10. Rework after REVIEW.md (REV-1240 – REV-1245) and DEC-019 Q6, made with 08.4 (uncommitted, base 8c1ff2a)
+Where this section and §4, §6, §7, §8 differ, this section is valid. Results and mutation runs: `reports/phase-08/step-4/REPORT.md` §5.
+| Item | Change | Tests |
+|---|---|---|
+| REV-1240 | A permit names a standard of the product type of its serial (or of all types), in force at some time within its window. Checked on creation, change, submission and approval, and by the database. Reasons `SUBJECT_REFERENCE_MISMATCH`, `NO_APPROVED_SPEC` | `test_rev1240_*` (engine, database) |
+| REV-1241 | `retire_grade` refuses A+, A, B, C (`GRADE_IS_DECIDED`) and a grade that an approved standard uses, also a scheduled one (`GRADE_IN_USE`). The same in the database | `test_rev1241_*` (engine, database, race) |
+| REV-1242 | Text that is not valid Unicode is refused before the payload hash; times outside 2000-01-01 … 2199-12-31 are refused. 400 in the API. The bounds are technical, no factory rule | `test_rev1242_*`, `test_text_and_times_that_no_database_takes_are_400` |
+| REV-1243 | The three missing tests: submitter of a standard, submitter of a permit, older sampling revision | `test_rev1243_*` |
+| REV-1244 | Both points are named under N8-6 in `PHASE_08_DECISION_INPUTS.md`. No code change | — |
+| REV-1245 | A retirement may name a later end (`effective_to`): the old standard stays in force until then, and the new ones start at that time. No gap; order of steps in DISCOVERY §6.1. A retirement without an end still works at once | `test_rev1245_*`, `test_the_level_of_a_standard_changes_without_a_gap` |
+| DEC-019 Q6 | Decided (employer card, 2026-12-23 04:34 UTC). The gate is open for a lower grade: quality manager and commercial manager, two people, consent attached. Other kinds stay behind N8-8 | `test_permit_needs_quality_and_commercial_by_two_people`, `test_q6_*` |
+
+- §4: five of the six gates are closed. §7: a decided grade can no longer be retired. §8: materials are decided (one factory standard), one person in two
+  capacities is decided (no), the lock order is agreed (work batch, QC release, deviation permit, stock balance).
+- **Still open:** the longest window of a permit; no limit is enforced.

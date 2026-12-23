@@ -7,14 +7,16 @@ from __future__ import annotations
 import uuid
 from typing import Any, Final
 
+from django.db.models import Q
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
+from platform_core.engine.context import db_now
 
 from .. import gates, inputs, machines
 from ..commands import Command, Outcome, run
 from ..common import SubjectKind
-from ..models import QualityGrade
+from ..models import QualityGrade, QualitySpecGradeCriterion
 from ..pure import DECIDED_PRODUCT_GRADES
 from ..refusals import R8, refuse
 
@@ -103,13 +105,24 @@ def retire_grade(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """Final: a retired code cannot be entered again (UNIQUE), and every comparison with it refuses."""
+    """Final: a retired code cannot be entered again (UNIQUE), and every comparison with it refuses. So the
+    four decided product grades are never retired without a new decision of the employer, and no grade while
+    an approved standard uses it (REV-1241; the database refuses both too)."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
         why = inputs.reason(reason)
         g = c.versioned(QualityGrade, inputs.ident(grade_id, "grade_id"), expected_version)
         c.not_author(g, field="grade_id")
+        if g.applies_to == SubjectKind.PRODUCT and g.code in DECIDED_PRODUCT_GRADES:
+            refuse(R8.GRADE_IS_DECIDED, field="grade_id", detail="a decided grade needs a new decision")
+        used = QualitySpecGradeCriterion.objects.filter(
+            Q(spec_revision__effective_to__isnull=True) | Q(spec_revision__effective_to__gt=db_now()),
+            grade=g,
+            spec_revision__status="APPROVED",
+        )
+        if used.exists():
+            refuse(R8.GRADE_IN_USE, field="grade_id", detail="an approved standard uses this grade")
         c.step(machines.GRADE, g, "RETIRED")
         return _record(c, g, "retire", "retired", why)
 

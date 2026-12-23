@@ -6,11 +6,12 @@ product holds, returns, the use ledger of a permit, permissions, audit / outbox 
 
 * **Nothing is seeded**: no grade, criterion, defect, sample size, severity rule or limit. The product grades
   A+ > A > B > C are decided (DEC-019 Q2), but they are still typed in and approved by a second person.
-* DEC-019 Q3 is DECIDED (employer, card 2026-12-22 19:55 UTC): a standard belongs to one customer. There is no
-  general or family standard and no fallback: a customer without an APPROVED standard is not graded. The
+* DEC-019 Q3 is DECIDED (employer, card 2026-12-22 19:55 UTC): a product standard belongs to one customer.
+  There is no general or family standard and no fallback: a customer without an APPROVED one is not graded. A
+  material standard belongs to the factory, one per material (DECIDED, see :class:`QualitySpec`). The
   optional product type only divides one customer's standard (our proposal), see :class:`QualitySpec`.
 * Rules that one row can show are CHECKs here; rules over several rows, life cycles and immutability are the
-  triggers of the guard migration. N8-6 / N8-8 / DEC-019 Q6 are open: the engine keeps those commands closed.
+  triggers of the guard migration. N8-6 / N8-8 are open: the engine keeps those commands closed.
 """
 
 from __future__ import annotations
@@ -325,7 +326,9 @@ class QualitySamplePlanRule(AuditColumns):
 
 # ------------------------------------------------------------------------------------------- standard
 class QualitySpec(AuditColumns):
-    """Quality standard of one customer (DEC-019 Q3: per customer only), for his products or for a material.
+    """A quality standard. PRODUCT: of one customer, always (DEC-019 Q3, DECIDED: per customer only).
+    MATERIAL: one standard of the factory per material, the same for all customers, never with a customer
+    (DECIDED: employer, card 2026-12-23 04:32 UTC).
 
     ``product_class`` (a product type) is an optional narrowing inside this customer's standard, our proposal.
     NULL = all his products. It is never a fallback: a customer has APPROVED revisions either on the
@@ -335,7 +338,7 @@ class QualitySpec(AuditColumns):
     code = models.CharField(max_length=64)
     title_fa = models.CharField(max_length=200)
     subject = models.CharField(max_length=8, choices=SubjectKind.choices)
-    customer = _fk("platform_core.Customer")
+    customer = _fk("platform_core.Customer", null=True)  # NULL exactly for MATERIAL
     product_class = _fk("platform_core.ProductClass", null=True)
     material = _fk("platform_core.MaterialItem", null=True)
 
@@ -350,9 +353,14 @@ class QualitySpec(AuditColumns):
                 name="uq_quality_spec_product_scope",
             ),
             UniqueConstraint(
-                fields=["customer", "material"],
+                fields=["material"],
                 condition=Q(subject=SubjectKind.MATERIAL),
                 name="uq_quality_spec_material_scope",
+            ),
+            CheckConstraint(
+                condition=(Q(subject=SubjectKind.PRODUCT) & all_set("customer"))
+                | (Q(subject=SubjectKind.MATERIAL) & all_null("customer")),
+                name="ck_quality_spec_customer_by_subject",
             ),
             CheckConstraint(condition=filled("code"), name="ck_quality_spec_code"),
             CheckConstraint(condition=filled("title_fa"), name="ck_quality_spec_title"),
@@ -1028,7 +1036,7 @@ class DeviationState(models.TextChoices):
 
 
 class DeviationCapacity(models.TextChoices):
-    """The compulsory set is DEC-019 Q6 (open)."""
+    """A lower grade needs QA and COMMERCIAL (DEC-019 Q6, decided); other kinds: N8-8 (open)."""
 
     QA = "QA", "Quality"
     ENGINEERING = "ENGINEERING", "Engineering"

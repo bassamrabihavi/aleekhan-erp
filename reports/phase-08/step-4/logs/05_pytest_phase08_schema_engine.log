@@ -1,0 +1,7 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_schema.py platform_core/tests/test_phase08_db_races.py platform_core/tests/test_phase08_migrations.py platform_core/tests/test_phase08_engine_pure.py platform_core/tests/test_phase08_engine_services.py platform_core/tests/test_phase08_engine_races.py platform_core/tests/test_api_contract_planned_phase08.py
+# base 8c1ff2a + uncommitted 08.4 with rework, 2026-12-23T05:46:17Z
+........................................................................ [ 37%]
+........................................................................ [ 74%]
+.................................................                        [100%]
+193 passed in 144.69s (0:02:24)
+# exit 0
