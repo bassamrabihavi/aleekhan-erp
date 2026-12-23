@@ -86,6 +86,9 @@ def expected_matrix_versions() -> dict[str, str]:
     # PHASE_03 / 04 roles and are checked by the PHASE_06 matrix tests)
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
     out.update(dict.fromkeys(v60.PREVIOUS_VERSIONS, v60.MATRIX_VERSION))
+    # 0060 (06.8, DEC-015 (a) APPROVED) moved owner_admin (and the two PHASE_06 warehouse roles) on to 6.1
+    v61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
+    out.update({r: v61.MATRIX_VERSION for r in v61.ROLES if r in out})
     # 07.2, DEC-112 (a) APPROVED: matrix v7.0 moved eleven roles on
     v70 = f7.migration("phase07_matrix_v70")
     out.update((c, v70.MATRIX_VERSION) for c in v70.PREVIOUS_VERSIONS if c in out)

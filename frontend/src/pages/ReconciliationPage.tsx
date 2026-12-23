@@ -1,12 +1,13 @@
 // Page 44 «مرکز مغایرت و تطبیق اطلاعات» (MOCK_UI_BINDING §11 / PHASE_06_DISCOVERY §9.6): an ERP reconciliation of a
 // Rahkaran snapshot against the operational stock lists the differences only (it never adjusts either side). Each
 // finding is decided with a resolution type and a note; the reconciliation is signed off by a person other than its
-// creator with MFA. Creating a reconciliation is gated by DEC-016 (409 RULE_NOT_APPROVED); requesting an ERP
+// creator with MFA. Creating a reconciliation is open (DEC-015 (a) and DEC-016 (c) APPROVED; the note comes from the
+// one gating table, api/phase06 GATED6, and the server stays the authority); requesting an ERP
 // adjustment document is PLANNED (no task route). Control totals are per unit and never money. No price / tax.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { g6, get6, GATED6, K6, PERM6, PLANNED6, send6, type Finding, type Reconciliation } from "../api/phase06";
+import { g6, gateOpen, get6, GATED6, K6, PERM6, PLANNED6, send6, type Finding, type Reconciliation } from "../api/phase06";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView } from "../components/DataView";
@@ -141,7 +142,7 @@ function ReconWorkspace({ reconId }: { reconId: string | null }) {
               )}
             </DataView>
           ) : (
-            <DataView query={list} loading="در حال دریافت تطبیق‌ها…" errorTitle="تطبیق‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "تطبیقی ثبت نشده است.", hint: "ایجاد تطبیق به تصمیم DEC-016 بسته است." }}>
+            <DataView query={list} loading="در حال دریافت تطبیق‌ها…" errorTitle="تطبیق‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "تطبیقی ثبت نشده است.", hint: gateOpen("createReconciliation") ? "برای یک Snapshot ثبت‌شده راهکاران با «تطبیق جدید» شروع کنید." : `ایجاد تطبیق به تصمیم ${(GATED6.createReconciliation ?? []).join("، ")} بسته است.` }}>
               {() => null}
             </DataView>
           )}

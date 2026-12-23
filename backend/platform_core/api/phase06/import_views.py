@@ -211,7 +211,10 @@ class ImportBatchesView(Phase06View):
             b = ImportBatch.objects.select_related("source").get(pk=res.batch.pk)
             return stored(201 if res.created else 200, S.import_batch(b), b.row_version)
 
-        return write(self, run)
+        # 06.7 REV-0661: the give-up record of the retries is written after the request transaction rolled
+        # back (its own unit of work), so the 503 leaves exactly one committed FAILED audit + import_failed
+        with imp.import_failure_survives():
+            return write(self, run)
 
 
 class ImportBatchView(Phase06View):

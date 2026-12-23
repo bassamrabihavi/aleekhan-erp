@@ -1090,3 +1090,64 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   text, docstrings, contract description). Tests: services (receipt / issue / return / move / reversal after the
   count -> COUNT_STALE; control; receipt after the replacement stays), races (in-flight receipt vs replacement both
   orders, stock lock alone, two replacements -> second COUNT_STALE), 0057 reverse / forward.
+
+### 06.5 UI (commits b7b5cf2, rework R1 b19b437; REVIEW R2 PASS)
+- Pages 49 (stock, lots, ledger, moves, cycle counts, remnants), 18 (separation, reserve gated, GAP raise), 19 (GAP
+  list / detail, refer, close / cancel gated), 20 (requirement run by id; no run can be started, WITHHELD), 24
+  (PHASE_06 part of material QA: quarantine / hold; release / reject WITHHELD, lot grade gated), 43 (import wizard,
+  profiles / mapping revisions, batches, staging, raw cells gated, snapshots) and 44 (reconciliation findings, control
+  totals, sign-off) on the 0.17.0-draft API (MOCK_UI_BINDING section 11); the snapshot banner shows FRESH / STALE /
+  UNKNOWN, the TECHNICAL_DEFAULT basis and SAME_AS_OF; gated and withheld actions are real calls shown disabled
+  with their reason; RTL, four widths.
+- Rework R1: REV-0651..0654 (paging, BOM line picker, KPI labels, WH-01 evidence wording). Fidelity baseline
+  `reports/phase-06/step-5/fidelity/BASELINE.md` (30 pages).
+
+### 06.6 Integration (commit 53b24f7; REVIEW PASS)
+- Consumer `warehouse.material_inputs` (`warehouse/integration.py`): PHASE_02 / 04 / 05 events staged in the
+  append-only `warehouse_input_signal`; open separations / GAP cases hit by a change raise a `warehouse_input_need`
+  (conflict queue, resolved or dismissed by a person with a reason); nothing is auto-repaired; inbox + UNIQUE make a
+  redelivery a no-op; retries with backoff, then dead letter (`INPUT_UNKNOWN`, `INPUT_DELIVERY_FAILED` need).
+- Freshness read model (`getWarehouseInputFreshness`) incl. the Rahkaran queue; Rahkaran import with transient
+  retry / backoff and a recorded give-up (503 `DEPENDENCY_UNAVAILABLE`); UNMATCHED / DISPUTED / MISMATCH snapshot
+  lines become conflict items; no gate opened. Public read `warehouse.reads.lot_quality_status`; REV-0655 (Hold filter
+  and expiry sort). Migrations `0058_phase06_integration` (signal / need tables, reverse refused while rows exist)
+  and `0059_phase06_profile_revision_decision_guard` (a decision on an import-profile revision changes only the
+  decision columns). Contract 0.18.0-draft (+4 operations).
+
+### 06.7 Security & Ops (commit SHAs added by the orchestrator)
+- REV-0661 (06.6 carry-over): the import give-up record (FAILED audit + `platform.integration.import_failed`) of the
+  HTTP path is written after the request transaction rolled back (`phase06_import.import_failure_survives`), so a 503
+  leaves exactly one committed failure row; docstring corrected. REV-0662: SQLSTATE 40001 is not retried inside an
+  outer transaction (the retry would run inside an aborted snapshot); only the top level retries. REV-0663:
+  `tools/run_logged.sh` (every step log starts with the exact command line).
+- Job monitoring: `job_status` `warehouse_inputs` block (consumer delivered / retrying / dead letters, lost inputs,
+  backlog age, open / delivery-failed needs, Rahkaran import failures since the last success) with reasons
+  `WAREHOUSE_INPUT_LOST`, `WAREHOUSE_INPUT_BACKLOG`, `RAHKARAN_IMPORT_FAILED` (`ops/monitoring.py`).
+- Least privilege: `grants.sql` revokes UPDATE / DELETE on `warehouse_input_signal` and DELETE on
+  `warehouse_input_need` (a 06.6 gap found by the baseline roles check); `roles_check.sh` probes the 0058 / 0059
+  guards and runs the PHASE_06 runtime as the app role.
+- Backup / rollback: `devtools/phase06_engine.seed_phase06` (synthetic PHASE_06 set through the engines),
+  `ops/backup/drill_verify_phase06.py`, drill step for PHASE_06, rollback rehearsal scenarios K / L (0051-0059).
+- Tests: `test_phase06_step7_ops.py`, `test_phase06_step7_privacy.py` (30 seeded roles x every PHASE_06 operation,
+  WITHHELD, MFA, four-eyes over HTTP, blind count / raw cell / sensitive column privacy), `test_perf_phase06.py`.
+- Security checklist `docs/security/PHASE_06_SECURITY_CHECKLIST.md` (signatures open).
+
+### 06.8 decision wiring (employer approvals of 2026-12-23; not committed by the implementer)
+- DEC-015 (a) APPROVED (card 10:32 UTC; confirms the PROVISIONAL DEC-068 default), DEC-016 (c) APPROVED (card 11:30
+  UTC) and DEC-097 (a) APPROVED (card 11:46 UTC): registry lines in `engine/rules._APPROVED_RULE_DECISIONS` labelled
+  "APPROVED option (x)", `warehouse/gates.DECISION_STATE` = APPROVED, `gates.PROVISIONAL` texts. Opened: snapshot
+  accounting, reconciliation (create / sign-off) and every operation gated only by DEC-015 / DEC-016 / DEC-095;
+  still 409 RULE_NOT_APPROVED: receipt (DEC-017), reservation (DEC-017, DEC-096), requirement run (DEC-017, DEC-106),
+  lot grade (DEC-096), GAP close / cancel (DEC-098), raw cells (DEC-101). DEC-016 (c) behaviour as built in 06.3 R1:
+  warehouse-manager acceptance (accounter != uploader), SAME_AS_OF flag, missing items only counted, labelled 24 h
+  TECHNICAL_DEFAULT age.
+- Contract 0.19.0-draft: DEC-015 / DEC-016 / DEC-097 markers moved from `x-aleekhan-provisional-by` /
+  `x-aleekhan-blocked-by` to `x-aleekhan-decided-by`; `implemented_phase06.decided_operations`;
+  `provisional_operations` empty.
+- Matrix v6.1, migration `0060_dec015_matrix_v61` (reversible): `warehouse.issue.post` -> warehouse_officer,
+  warehouse_manager; `warehouse.opening.post` -> owner_admin, warehouse_manager (owner BA exception 31 -> 32 pairs,
+  `authz.policy.OWNER_BA_ACTIONS`); the three roles on 6.1. Still withheld: `warehouse.receipt.post`,
+  `supply.requirement.run` (DEC-017), `qa.material_hold.release` (DEC-143, PHASE_08 quality_manager).
+  `PERMISSION_MATRIX_DRAFT.md` section 15; drill invariant updated.
+- Synthetic sources / parameters in generic tests use the still-open DEC-017 instead of DEC-016; REV-0672 guard test
+  for `in_outer_transaction`; report fixes (step headers, step-2 `review_request`, BASELINE heading, ERD section 11).

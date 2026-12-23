@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API
-  version: 0.18.0-draft
+  version: 0.19.0-draft
   summary: PHASE_00 + PHASE_01 platform contract + PHASE_02 identity/commercial + PHASE_03 engineering/supply/toolroom
     operations (all implemented; 03.4) + PHASE_04 materials/BOM/OPC/time/production-sheet operations (all implemented; 04.4)
     + PHASE_05 planning / resources / maintenance operations (implemented; 05.4) + PHASE_05 integration read models
@@ -325,6 +325,15 @@ info:
     `x-aleekhan-conventions.phase06_refusal_reasons` (= the engine catalogue); `ErrorCode` unchanged. Rules pinned by
     `backend/platform_core/tests/test_api_phase06_contract.py`.
 
+    0.19.0-draft (PHASE_06 / 06.8 decision wiring): the employer APPROVED DEC-015 (a) (2026-12-23 10:32 UTC; it confirms
+    the PROVISIONAL DEC-068 default) and DEC-016 (c) (11:30 UTC). Their `x-aleekhan-provisional-by` / `x-aleekhan-blocked-by`
+    markers move to `x-aleekhan-decided-by` (`implemented_phase06.decided_operations`; `provisional_operations` is empty):
+    snapshot accounting and reconciliation are open. DEC-097 (a) (11:46 UTC) is APPROVED as well and moves from
+    `x-aleekhan-blocked-by` to `x-aleekhan-decided-by` on `reserveSeparation`; receipt (DEC-017) and reservation (DEC-017,
+    DEC-096) stay blocked and the planned requirement run by DEC-017. Matrix v6.1 (migration 0060) grants `warehouse.issue.post` and
+    `warehouse.opening.post` to their section-14 holders; `warehouse.receipt.post`, `supply.requirement.run` (DEC-017) and
+    `qa.material_hold.release` (DEC-143, PHASE_08 quality_manager) stay withheld. No path, schema or error code changes.
+
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
     within v1. Security is declared top-level (`sessionCookie`, deny by default); only the platform probes
@@ -640,7 +649,7 @@ paths:
         Requires permission `platform.integration.freshness.read` (deny by default; record scope = source).
         `freshness` compares `last_success_at` (last batch VALIDATED with at least one valid row) with the
         source's `staleness_threshold_seconds`. `threshold_basis: TECHNICAL_DEFAULT` means the threshold is a
-        technical default awaiting the owner decision `policy_decision_id` (DEC-016 for Rahkaran): the UI must
+        technical default awaiting a value from the owner decision `policy_decision_id` (DEC-016 for Rahkaran: option (c) APPROVED 2026-12-23, the allowed age not given yet): the UI must
         not present stale or unconfirmed data as real time. `last_as_of` is the snapshot time claimed by the
         importer (unverified evidence). Ordered by `source_code`.
       parameters:
@@ -24062,8 +24071,7 @@ paths:
       summary: Account a validated snapshot as the current official one (exactly once per batch; older ones SUPERSEDED)
       description: 'Requires permission `warehouse.snapshot.account` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
         outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource
-        (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED until DEC-016 is decided (permission, MFA and body are checked
-        first; nothing is written).'
+        (412 on a stale version). DEC-016 (c) is APPROVED (employer, 2026-12-23 11:30 UTC); its gate is open: the warehouse manager accounts each export after checking its totals (never its uploader), a second export with the same as_of is accepted and flagged SAME_AS_OF, an item missing from a file is only counted, and the allowed age stays the labelled 24 h TECHNICAL_DEFAULT until the employer gives a number.'
       x-aleekhan-permission: warehouse.snapshot.account
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -24100,10 +24108,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-016
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-016
   /warehouse/source-snapshots/{source_snapshot_id}/reject:
     parameters:
     - $ref: '#/components/parameters/SourceSnapshotId'
@@ -24203,9 +24210,7 @@ paths:
       operationId: createReconciliation
       summary: Compare an accounted Rahkaran snapshot with the operational ledger (findings only; nothing is corrected)
       description: 'Requires permission `integration.reconciliation.manage` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope
-        - a record outside it answers 404). Rule gate: 409 RULE_NOT_APPROVED until DEC-016 is decided (permission, MFA and body
-        are checked first; nothing is written). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later
-        employer answer wins. Implements the recommended option (a) of DEC-102 (P1 / P2, not yet asked; reversible).'
+        - a record outside it answers 404). DEC-016 (c) is APPROVED (employer, 2026-12-23 11:30 UTC); its gate is open: the warehouse manager accounts each export after checking its totals (never its uploader), a second export with the same as_of is accepted and flagged SAME_AS_OF, an item missing from a file is only counted, and the allowed age stays the labelled 24 h TECHNICAL_DEFAULT until the employer gives a number. DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open. Implements the recommended option (a) of DEC-102 (P1 / P2, not yet asked; reversible).'
       x-aleekhan-permission: integration.reconciliation.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24244,14 +24249,12 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-016
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-recommended-option:
       - DEC-102
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
+      - DEC-016
   /integration/reconciliations/{reconciliation_id}:
     parameters:
     - $ref: '#/components/parameters/ReconciliationId'
@@ -24652,7 +24655,7 @@ paths:
         it answers 404). Read model of the warehouse input consumer `warehouse.material_inputs` (06.6): states, worst first,
         INPUT_UNKNOWN (an input event was lost to a dead letter, not replayed and not discarded), ACTION_NEEDED (an OPEN input
         need), PENDING_DELIVERY (subscribed upstream events not consumed yet), CURRENT. The Rahkaran block is the snapshot queue:
-        the stale banner of the ACCOUNTED snapshot (basis TECHNICAL_DEFAULT while DEC-016 is open), the last successful
+        the stale banner of the ACCOUNTED snapshot (basis TECHNICAL_DEFAULT until the employer gives the allowed age; DEC-016 (c) APPROVED), the last successful
         import, STAGED snapshots not accounted, import failures since the last success, open conflict items of the source and
         open reconciliation findings. Nothing here opens a rule gate. Cache-Control no-store; no ETag.
 
@@ -25060,7 +25063,7 @@ paths:
       summary: Free stock per lot and location (RELEASED on hand - reserved, DEC-015 (a)) next to the Rahkaran snapshot banner
         (as_of, freshness); the snapshot is never available-to-promise
       description: Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
-        it answers 404). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer answer wins.
+        it answers 404). DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open.
       x-aleekhan-permission: warehouse.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25092,10 +25095,9 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
   /warehouse/receipts:
     get:
       tags:
@@ -25143,8 +25145,7 @@ paths:
       description: 'Requires permission `warehouse.receipt.post` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
         outside it answers 404). Stock posting: the Idempotency-Key is the ledger key (same key + same payload = the first result;
         another payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). Rule gate: 409 RULE_NOT_APPROVED until DEC-017 is decided (permission,
-        MFA and body are checked first; nothing is written). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate
-        is open; a later employer answer wins. Implements the recommended option (a) of DEC-099 (P1 / P2, not yet asked; reversible).'
+        MFA and body are checked first; nothing is written). DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open. Implements the recommended option (a) of DEC-099 (P1 / P2, not yet asked; reversible).'
       x-aleekhan-permission: warehouse.receipt.post
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25183,12 +25184,11 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by:
       - DEC-017
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-recommended-option:
       - DEC-099
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
   /warehouse/moves:
     post:
       tags:
@@ -25242,10 +25242,9 @@ paths:
       - warehouse-stock
       operationId: postMaterialReturn
       summary: Return material from production (optionally as a remnant lot)
-      description: 'Requires permission `warehouse.issue.post` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+      description: 'Requires permission `warehouse.issue.post` (matrix v6.0, DEC-094 APPROVED; granted by matrix v6.1, migration 0060, since DEC-015 (a) is APPROVED; GLOBAL record scope - a record outside
         it answers 404). Stock posting: the Idempotency-Key is the ledger key (same key + same payload = the first result; another
-        payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open;
-        a later employer answer wins. Implements the recommended option (a) of DEC-105 (P1 / P2, not yet asked; reversible).'
+        payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open. Implements the recommended option (a) of DEC-105 (P1 / P2, not yet asked; reversible).'
       x-aleekhan-permission: warehouse.issue.post
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25282,19 +25281,18 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-recommended-option:
       - DEC-105
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
   /warehouse/opening-balances:
     post:
       tags:
       - warehouse-stock
       operationId: postOpeningBalance
       summary: Post the opening balance (DEC-095 (c) - unlotted from the Rahkaran totals now, physical counts in waves)
-      description: 'Requires permission `warehouse.opening.post` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+      description: 'Requires permission `warehouse.opening.post` (matrix v6.0, DEC-094 APPROVED; granted by matrix v6.1, migration 0060, since DEC-015 (a) is APPROVED; GLOBAL record scope - a record
         outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). Stock posting: the Idempotency-Key is the ledger
         key (same key + same payload = the first result; another payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). DEC-095 (N6-2) is APPROVED,
         option (c) (employer, 2026-12-22 13:33 UTC): SNAPSHOT_UNLOTTED opens, once, one UNLOTTED lot per material from the closing
@@ -25309,8 +25307,7 @@ paths:
         any other opening count is refused (409 STATE_TRANSITION_NOT_ALLOWED) while a counted material still holds unlotted
         stock. Pending employer questions (engineering choices, not part of the approval): waves by material group only; the
         group count also corrects received lots and zeroes uncounted lot/places of the group; the unlotted opening runs once
-        for the whole system. Accounting the snapshot stays gated by DEC-016. Rule gate: DEC-015 (a) is
-        PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer answer wins.'
+        for the whole system. Accounting the snapshot is DEC-016 (c), APPROVED 2026-12-23. Rule gate: DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open.'
       x-aleekhan-permission: warehouse.opening.post
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -25348,10 +25345,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
       - DEC-095
   /warehouse/cycle-counts:
     get:
@@ -25582,8 +25578,7 @@ paths:
       summary: 'Approve the count: variances become COUNT_ADJUSTMENT ledger entries (approver != counter); never a Rahkaran write'
       description: Requires permission `warehouse.count.approve` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
         outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource
-        (412 on a stale version). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer
-        answer wins. Implements the recommended option (a) of DEC-102 (P1 / P2, not yet asked; reversible).
+        (412 on a stale version). DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open. Implements the recommended option (a) of DEC-102 (P1 / P2, not yet asked; reversible).
       x-aleekhan-permission: warehouse.count.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -25626,12 +25621,11 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-recommended-option:
       - DEC-102
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
   /warehouse/cycle-counts/{cycle_count_id}/reject:
     parameters:
     - $ref: '#/components/parameters/CycleCountId'
@@ -25825,8 +25819,7 @@ paths:
       summary: Release or reject the held lot (QA only, never Warehouse alone)
       description: Requires permission `qa.material_hold.release` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
         outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource
-        (412 on a stale version). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer
-        answer wins. Implements the recommended option (a) of DEC-099 (P1 / P2, not yet asked; reversible).
+        (412 on a stale version). DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open. Implements the recommended option (a) of DEC-099 (P1 / P2, not yet asked; reversible).
       x-aleekhan-permission: qa.material_hold.release
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -25869,12 +25862,11 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-recommended-option:
       - DEC-099
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
   /qa/material-lots/{material_lot_id}/grade:
     parameters:
     - $ref: '#/components/parameters/MaterialLotId'
@@ -26070,9 +26062,7 @@ paths:
       operationId: reserveSeparation
       summary: Reserve lots atomically for the open lines (no overbooking, no held / ineligible lot; remainder = SHORTAGE)
       description: 'Requires permission `warehouse.reservation.confirm` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a
-        record outside it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule gate:
-        409 RULE_NOT_APPROVED until DEC-017, DEC-097, DEC-096 is decided (permission, MFA and body are checked first; nothing is
-        written). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer answer wins.'
+        record outside it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED until DEC-017, DEC-096 is decided (permission, MFA and body are checked first; nothing is written). DEC-097 (a) is APPROVED (employer, 2026-12-23 11:46 UTC): the warehouse reserves the lots it chooses per serial (suggestion nearest expiry, then oldest), the missing part is SHORTAGE, serials are served in the order the warehouse confirms, a release needs a reason; its gate is open. DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open.'
       x-aleekhan-permission: warehouse.reservation.confirm
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26116,12 +26106,11 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by:
       - DEC-017
-      - DEC-097
       - DEC-096
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
+      - DEC-097
   /warehouse/separations/{separation_id}/issue:
     parameters:
     - $ref: '#/components/parameters/SeparationId'
@@ -26130,10 +26119,9 @@ paths:
       - warehouse-reservation
       operationId: issueSeparation
       summary: Hand reserved material over to production (ISSUE ledger; partial issue allowed)
-      description: 'Requires permission `warehouse.issue.post` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+      description: 'Requires permission `warehouse.issue.post` (matrix v6.0, DEC-094 APPROVED; granted by matrix v6.1, migration 0060, since DEC-015 (a) is APPROVED; GLOBAL record scope - a record outside
         it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). Stock posting: the Idempotency-Key
-        is the ledger key (same key + same payload = the first result; another payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). DEC-015
-        (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer answer wins.'
+        is the ledger key (same key + same payload = the first result; another payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open.'
       x-aleekhan-permission: warehouse.issue.post
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26175,10 +26163,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
   /warehouse/separations/{separation_id}/cancel:
     parameters:
     - $ref: '#/components/parameters/SeparationId'
@@ -27352,12 +27339,10 @@ paths:
       operationId: startRequirementRun
       summary: Compute and store gross / eligible stock / forecast consumed / reserved / open supply / net per material
       description: 'Requires permission `supply.requirement.run` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). BLOCKED: 409 RULE_NOT_APPROVED
-        (decision_id DEC-015, DEC-017) until the decision is approved. PENDING NEW DECISION N6-13: 409 RULE_NOT_APPROVED until
+        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-017) until the decision is approved (DEC-015 (a) APPROVED 2026-12-23). PENDING NEW DECISION N6-13: 409 RULE_NOT_APPROVED until
         the orchestrator registers and the employer decides it.'
       x-aleekhan-permission: supply.requirement.run
       x-aleekhan-blocked-by:
-      - DEC-015
       - DEC-017
       x-aleekhan-pending-proposal:
       - N6-13
@@ -27396,6 +27381,8 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-015
     x-aleekhan-planned-reason: 'Not implemented in 06.4: no requirement run can be started through the API yet (startRequirementRun
       stays PLANNED), so the list shares its path; getRequirementRun is routed. Stays PLANNED. Not implemented in 06.4: the 06.3
       engine computes the net formula from assembled inputs only; assembling firm demand x released BOM, remaining forecast, eligible
@@ -49650,7 +49637,7 @@ components:
       enum:
       - SAME_AS_OF
       description: 'SAME_AS_OF: another (not rejected) export of the source carries the same as_of; accepted and flagged, never
-        refused (DEC-016 (c) as built behind the DEC-016 gate).'
+        refused (DEC-016 (c), APPROVED by the employer 2026-12-23).'
     SnapshotThresholdBasis:
       type: string
       enum:
@@ -49659,7 +49646,7 @@ components:
       - OWNER_APPROVED
       - UNKNOWN
       description: PARAMETER = warehouse.snapshot.max_age_hours given by the employer (DEC-016); TECHNICAL_DEFAULT = the labelled
-        24 h seed of the source (migration 0006) while DEC-016 is open; UNKNOWN = no source.
+        24 h seed of the source (migration 0006) until the employer gives the number (DEC-016 (c) APPROVED 2026-12-23); UNKNOWN = no source.
     WarehouseInputFreshnessState:
       type: string
       enum:
@@ -50021,7 +50008,7 @@ components:
             type: string
             pattern: ^DEC-[0-9]{3}$
       description: 'Stale banner of the current ACCOUNTED Rahkaran snapshot (WH-01): UNKNOWN when nothing is accounted; while threshold_basis
-        is TECHNICAL_DEFAULT the UI shows it labelled as such (DEC-016 open).'
+        is TECHNICAL_DEFAULT the UI shows it labelled as such (DEC-016 (c) APPROVED; the employer has not given the allowed age yet).'
     WarehouseAvailabilityBalance:
       type: object
       additionalProperties: false
@@ -50567,9 +50554,12 @@ x-aleekhan-conventions:
     - /supply/
     - /qa/
     - /integration/
-    permissions: 'matrix v6.0 (DEC-094 APPROVED, migration 0054): 37 permissions, GLOBAL scope (one material warehouse); the five
-      WITHHELD grants (warehouse.receipt.post, warehouse.issue.post, warehouse.opening.post, qa.material_hold.release, supply.requirement.run)
-      are held by nobody until a later matrix version (403 for every role).'
+    permissions: 'matrix v6.0 (DEC-094 APPROVED, migration 0054): 37 permissions, GLOBAL scope (one material warehouse). Matrix
+      v6.1 (migration 0060, DEC-015 (a) APPROVED 2026-12-23) grants the two permissions withheld only for DEC-015, with their
+      section-14 holders: warehouse.issue.post (warehouse_officer, warehouse_manager) and warehouse.opening.post (owner_admin,
+      warehouse_manager). Three WITHHELD grants stay held by nobody (403 for every role): warehouse.receipt.post and supply.requirement.run
+      (DEC-017 open) and qa.material_hold.release (DEC-143: the quality manager decides releases; the PHASE_08 quality_manager
+      role receives it).'
     side_effect_free_operations: []
     sub_collections:
     - eta-revisions
@@ -50578,25 +50568,24 @@ x-aleekhan-conventions:
     blocked_by_decisions:
       listRawCells:
       - DEC-101
-      accountSourceSnapshot:
-      - DEC-016
-      createReconciliation:
-      - DEC-016
       postMaterialReceipt:
       - DEC-017
       setLotGrade:
       - DEC-096
       reserveSeparation:
       - DEC-017
-      - DEC-097
       - DEC-096
       closeGapCase:
       - DEC-098
       cancelGapCase:
       - DEC-098
-    provisional_operations:
+    provisional_operations: {}
+    decided_operations:
+      accountSourceSnapshot:
+      - DEC-016
       createReconciliation:
       - DEC-015
+      - DEC-016
       getWarehouseAvailability:
       - DEC-015
       postMaterialReceipt:
@@ -50605,12 +50594,14 @@ x-aleekhan-conventions:
       - DEC-015
       postOpeningBalance:
       - DEC-015
+      - DEC-095
       approveCountAdjustment:
       - DEC-015
       releaseQualityHold:
       - DEC-015
       reserveSeparation:
       - DEC-015
+      - DEC-097
       issueSeparation:
       - DEC-015
     recommended_option_operations:
@@ -50710,7 +50701,7 @@ x-aleekhan-conventions:
       at exactly the counted quantity (never unlotted + counted).'
     snapshot_rule: A validated batch becomes at most one accounted snapshot (WH-01); the official snapshot is never available-to-promise
       and every view that shows it shows as_of and freshness (stale banner, Gate). The banner (SnapshotBanner) names threshold_hours,
-      threshold_basis (TECHNICAL_DEFAULT while DEC-016 is open) and flags (SAME_AS_OF).
+      threshold_basis (TECHNICAL_DEFAULT until the employer gives the allowed age; DEC-016 (c) APPROVED) and flags (SAME_AS_OF).
     quantity_rule: Operational quantities are StockQuantityText (non-negative decimal text with a unit); snapshot values and variances
       are signed DecimalText evidence. Units are converted only with an APPROVED material_uom_conversion (DEC-017); no float.
     money_rule: No price, cost, tax, value or salary property in any PHASE_06 schema (Gate; N6-10).

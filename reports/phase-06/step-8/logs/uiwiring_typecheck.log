@@ -1,0 +1,12 @@
+# command: npm run typecheck
+# cwd: ~/aleekhan-erp/frontend
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-23T16:35:43Z
+# ---- output
+
+> aleekhan-frontend@0.0.0 typecheck
+> tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json
+
+# exit code: 0
+# finished (UTC): 2026-12-23T16:36:01Z

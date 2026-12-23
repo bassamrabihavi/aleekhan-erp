@@ -18,7 +18,9 @@
 #      0049 / 0050 objects (matrix v5.0 rows, input signals append-only, repair needs no hard delete) and the
 #      PHASE_05 runtime as the app role (solver run, approval, apply, absence, downtime, input consumer,
 #      run_capacity_solves, job_status); PHASE_06 (06.2): no hard delete, append-only ledgers / raw cells, the
-#      0054 matrix v6.0 rows migration-only (withheld / cross-duty grants refused), no v6.0 role assigned
+#      0054 matrix v6.0 rows migration-only (withheld / cross-duty grants refused), no v6.0 role assigned;
+#      06.7: the 0058 tables (input signals append-only, input needs no hard delete), the 0058 / 0059 guards not
+#      removable, and the PHASE_06 runtime as the app role (seed_phase06, job_status, outbox_status)
 #   4. as the READONLY role: SELECT works, writes are refused
 #   5. always drop the database and the roles (trap)
 #
@@ -421,9 +423,12 @@ P06_NO_DELETE="warehouse_location warehouse_material_lot warehouse_lot_balance w
   warehouse_separation warehouse_separation_line warehouse_reservation warehouse_cycle_count
   warehouse_cycle_count_line warehouse_source_snapshot warehouse_gap_case supply_supplier
   supply_purchase_requisition supply_order supply_order_line integration_import_profile
-  integration_import_profile_revision integration_reconciliation integration_reconciliation_finding"
+  integration_import_profile_revision integration_reconciliation integration_reconciliation_finding
+  warehouse_input_need"
+# 06.7: + the 0058 tables (warehouse input signals append-only, input needs never deleted)
 P06_APPEND_ONLY="warehouse_stock_ledger warehouse_receipt integration_source_cell warehouse_source_snapshot_line
-  warehouse_gap_receipt_allocation supply_eta_revision supply_requirement_run supply_requirement_row"
+  warehouse_gap_receipt_allocation supply_eta_revision supply_requirement_run supply_requirement_row
+  warehouse_input_signal"
 for t in $P06_NO_DELETE; do
   expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
 done
@@ -441,8 +446,9 @@ if [ -z "$gap06" ]; then record "PHASE_06 guarded tables: DELETE (and UPDATE on 
 n06="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P06_RE' AND g.tgname ~ '_(no_delete|append_only)\$'")"
 expected06=$(( $(echo $P06_NO_DELETE | wc -w) + $(echo $P06_APPEND_ONLY | wc -w) ))
 if [ "$n06" = "$expected06" ]; then record "PHASE_06 guarded tables = the probed lists ($n06)" PASS; else record "PHASE_06 guarded tables = the probed lists" FAIL "triggers on $n06, probed $expected06"; fi
-# 0054 matrix v6.0 (DEC-094) rows are migration-only: a withheld cell (DEC-015 open) or a cross-duty grant needs
-# a new matrix version; the app role can neither grant it nor assign itself a seeded role silently
+# 0054 matrix v6.0 (DEC-094) rows are migration-only: a withheld cell (06.8 matrix v6.1 / 0060 keeps receipt
+# posting + requirement run withheld for DEC-017 and QA release for DEC-143) or a cross-duty grant needs a new
+# matrix version; the app role can neither grant it nor assign itself a seeded role silently
 expect_refused "app: grant the withheld v6.0 receipt posting to warehouse_officer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'warehouse.receipt.post', 'SCOPE', '' FROM platform_role r WHERE r.code = 'warehouse_officer'" ck_role_permission_draft_only
 expect_refused "app: grant the v6.0 QA release to warehouse_manager (SoD, ACTIVE role)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'qa.material_hold.release', 'SCOPE', '' FROM platform_role r WHERE r.code = 'warehouse_manager'" ck_role_permission_draft_only
 expect_denied "app: UPDATE v6.0 permission flags (catalogue is migration-only)" "$APP" "UPDATE platform_permission SET mfa_step_up = false WHERE action = 'supply.requisition.approve'"
@@ -504,6 +510,32 @@ for cmd in "run_capacity_solves --status" "run_capacity_solves" "job_status --js
     record "app: manage.py $cmd (05.7)" PASS
   else
     record "app: manage.py $cmd (05.7)" FAIL
+  fi
+done
+
+echo "== app role: PHASE_06 objects of 0058-0059 and the PHASE_06 runtime (06.7)"
+# 0058 / 0059 guard triggers are not removable by the app role
+expect_denied "app: DISABLE input-need lifecycle trigger (0058)" "$APP" "ALTER TABLE warehouse_input_need DISABLE TRIGGER trg_warehouse_input_need_c_lifecycle"
+expect_denied "app: DROP warehouse input-signal append-only trigger (0058)" "$APP" "DROP TRIGGER trg_warehouse_input_signal_append_only ON warehouse_input_signal"
+expect_denied "app: TRUNCATE warehouse input signals (0058)" "$APP" "TRUNCATE warehouse_input_signal"
+expect_denied "app: DROP the profile-revision decision-only trigger (0059)" "$APP" "DROP TRIGGER trg_integration_import_profile_revision_d_decision_only ON integration_import_profile_revision"
+expect_denied "app: replace the 0059 decision-only function" "$APP" "CREATE OR REPLACE FUNCTION phase06_profile_revision_decision_only() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+# the PHASE_06 runtime under least privilege: item import, import profile + approval, Rahkaran stock import with
+# retries (raw cells, staging, STAGED snapshot, conflict item), locations, a move, a QA hold, a blind count
+# approved by another person, the warehouse input consumer (outbox drained), all as the app role
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from platform_core.devtools.phase06_engine import seed_phase06
+counts = seed_phase06(label='roles')
+assert counts['lots'] >= 2 and counts['ledger_entries'] >= 4 and counts['signals'] >= 1, counts
+" >/dev/null 2>"$OUT/app_phase06_runtime.err"
+); then record "app: PHASE_06 import + profile approval + locations + move + hold + count approval + input consumer (06.7) as the app role" PASS; else record "app: PHASE_06 runtime as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase06_runtime.err" | tail -n1 | cut -c1-200)"; fi
+for cmd in "job_status --json" "outbox_status --json"; do
+  # shellcheck disable=SC2086
+  if (cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py $cmd >/dev/null 2>&1); then
+    record "app: manage.py $cmd after the PHASE_06 runtime (06.7)" PASS
+  else
+    record "app: manage.py $cmd after the PHASE_06 runtime (06.7)" FAIL
   fi
 done
 

@@ -4,7 +4,7 @@
 // operation, a WITHHELD-permission action, material / location references and the warehouse page strip.
 import type { ReactNode } from "react";
 
-import { PERM6, WITHHELD6, type SnapshotBanner } from "../api/phase06";
+import { DECISIONS6, PERM6, withheldReason, type SnapshotBanner } from "../api/phase06";
 import { useAuth } from "../auth/context";
 import { DisabledAction } from "../components/Phase02";
 import { StatusChip } from "../components/StatusChip";
@@ -14,12 +14,23 @@ import { BASIS, DECISION_FA, FRESHNESS, gateText, shortId, SNAPSHOT_FLAG } from 
 import { materialOf, useMaterials, useSnapshotBanner, type Paged } from "../lib/queries06";
 import { Pager } from "./SecurityPage";
 
+/** The banner's decision note: an OPEN decision is «در انتظار تصمیم …»; an APPROVED one that the server still names
+ * (DEC-016 (c): the allowed age is owed by the employer) says the rule is approved and only its number is missing. */
+function bannerDecisions(ids: readonly string[]): string {
+  const open = ids.filter((d) => DECISIONS6[d]?.state !== "APPROVED");
+  const approved = ids.filter((d) => DECISIONS6[d]?.state === "APPROVED");
+  return [
+    open.length > 0 ? `در انتظار تصمیم ${gateText(open)}` : "",
+    approved.length > 0 ? `${approved.join("، ")} مصوب است؛ عدد سن مجاز Snapshot هنوز تعیین نشده و پیش‌فرض فنی به کار می‌رود` : "",
+  ].filter(Boolean).join(" · ");
+}
+
 /** The banner itself (pure; used by the pages and the unit tests). */
 export function FreshnessBanner({ banner, compact = false }: { banner: SnapshotBanner; compact?: boolean }) {
   const f = toneLabel(FRESHNESS, banner.freshness);
   const cls = banner.freshness === "STALE" ? "snapbanner snapbanner--stale" : banner.freshness === "UNKNOWN" ? "snapbanner snapbanner--unknown" : "snapbanner";
   return (
-    <div className={compact ? `${cls} snapbanner--compact` : cls} role="status" data-testid="snapshot-banner" data-freshness={banner.freshness} title={compact && banner.blocked_by_decisions.length > 0 ? `در انتظار تصمیم ${gateText(banner.blocked_by_decisions)}` : undefined}>
+    <div className={compact ? `${cls} snapbanner--compact` : cls} role="status" data-testid="snapshot-banner" data-freshness={banner.freshness} title={compact && banner.blocked_by_decisions.length > 0 ? bannerDecisions(banner.blocked_by_decisions) : undefined}>
       <span className="snapbanner__main">
         آخرین Snapshot راهکاران: {banner.as_of ? <time dateTime={banner.as_of}>{formatJalaliDateTime(banner.as_of)}</time> : "ثبت‌شده‌ای نیست"}{" "}
         <StatusChip tone={f.tone} label={f.label} testId="snapshot-freshness" />
@@ -32,7 +43,7 @@ export function FreshnessBanner({ banner, compact = false }: { banner: SnapshotB
         <span key={x} className="chip chip--warning chip--inline" data-testid={`snapshot-flag-${x.toLowerCase()}`}>{SNAPSHOT_FLAG[x] ?? x}</span>
       ))}
       {banner.blocked_by_decisions.length > 0 && !compact ? (
-        <span className="snapbanner__meta" data-testid="snapshot-decisions">در انتظار تصمیم {gateText(banner.blocked_by_decisions)}</span>
+        <span className="snapbanner__meta" data-testid="snapshot-decisions">{bannerDecisions(banner.blocked_by_decisions)}</span>
       ) : null}
     </div>
   );
@@ -73,10 +84,11 @@ export function PlannedState({ title, reason, testId = "planned-state" }: { titl
   );
 }
 
-/** An action behind one of the five WITHHELD permissions of matrix v6.0 (granted to nobody until its decisions close). */
+/** An action behind a WITHHELD permission of matrix v6.1 (granted to nobody): disabled with the reason. Nothing when
+ * the caller holds the permission (the page renders the real action instead). */
 export function WithheldAction({ label, perm, testId, primary = false }: { label: string; perm: string; testId?: string; primary?: boolean }) {
   const { can } = useAuth();
-  const why = can(perm) ? null : `مجوز ${perm} در ماتریس v6.0 به هیچ نقشی داده نشده است (WITHHELD تا تصمیم ${WITHHELD6[perm] ?? "کارفرما"}).`;
+  const why = can(perm) ? null : (withheldReason(perm) ?? `مجوز ${perm} به نقش شما داده نشده است.`);
   return why ? <DisabledAction label={label} reason={why} primary={primary} {...(testId ? { testId } : {})} /> : null;
 }
 

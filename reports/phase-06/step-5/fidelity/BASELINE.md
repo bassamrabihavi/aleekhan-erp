@@ -1,4 +1,6 @@
-# UI fidelity baseline (DEC-061) — PHASE_02/03/04 pages
+# UI fidelity baseline (DEC-061) — PHASE_02/03/04/05/06 pages (30 pages)
+
+Heading corrected in 06.8 (the generator `frontend/e2e/fidelity/score.ts` still writes "PHASE_02/03/04 pages"); measured on commit `6810efe` plus the uncommitted rework files listed below, not on the committed tree alone.
 
 Measured by `frontend/e2e/fidelity/fidelity.spec.ts` (method: `frontend/e2e/fidelity/README.md`).
 Commit `6810efe8713a` · 2026-12-23 · browser channel chromium · threshold 95.0% at every width.

@@ -13,7 +13,7 @@ BOM-02, INV-06-03 / -05 / -06, STATE_TRANSITIONS section 9.4).
   the order's quality requirement text (DEC-058). One OPEN separation per serial
   (``SEPARATION_ALREADY_OPEN``).
 * ``reserve_separation`` (``warehouse.reservation.confirm``; gated DEC-015, and DEC-017 for a line that uses a
-  conversion): DEC-097 (a) PROVISIONAL - hard reservations of lots; the caller may name the lots (the
+  conversion): DEC-097 (a) APPROVED (06.8) - hard reservations of lots; the caller may name the lots (the
   warehouse confirms), otherwise the suggestion order is nearest expiry first, then the oldest lot; DEC-096
   (a)
   exact eligibility (``pure.lot_refusal``); only free stock (on hand - reserved) of RELEASED lots; the

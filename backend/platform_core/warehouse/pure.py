@@ -8,7 +8,8 @@ no float anywhere. The services (``postings`` / ``separations`` / ``holds`` / ``
   below the reserved quantity (INV-06-01 / -03, WH-02; NEGATIVE_STOCK_REFUSED / RESERVED_STOCK_NOT_FREE);
   reservations only out of free stock (RESERVATION_EXCEEDS_FREE_STOCK -> INSUFFICIENT_AVAILABLE_STOCK).
 * :func:`lot_refusal` - DEC-096 (a) / DEC-099 (a) / DEC-105 (a) PROVISIONAL eligibility of a lot for a line.
-* :func:`suggest_order` / :func:`plan_reservation` - DEC-097 (a) PROVISIONAL: nearest expiry first, then the
+* :func:`suggest_order` / :func:`plan_reservation` - DEC-097 (a) APPROVED (06.8): nearest expiry first, then
+the
   oldest lot; the uncovered rest is a shortage.
 * :func:`freshness` - snapshot age against a threshold that is **unset** until the employer gives it
   (DEC-016): ``UNKNOWN`` then, never a default number.

@@ -5,8 +5,9 @@
 * QA (DEC-099 (a), recommended option, not yet asked; P1): every received lot starts in QUARANTINE; only QA
   releases (``QA_RELEASE_NOT_BY_WAREHOUSE``), never the person who applied the hold (fresh MFA); a release is
   gated by DEC-015 (PROVISIONAL, open). Recording a lot grade is gated by DEC-096 (409 until decided).
-* Separation (BOM-02): from the RELEASED package's BOM x the order quantity. Reserving is gated by DEC-017,
-  DEC-097 and DEC-096 (409 until decided); issuing by DEC-015 (open). ``If-Match`` = the separation's row
+* Separation (BOM-02): from the RELEASED package's BOM x the order quantity. Reserving is gated by DEC-017 and
+  DEC-096 (409 until decided; DEC-097 (a) APPROVED and open, 06.8); issuing by DEC-015 (APPROVED (a), open).
+  ``If-Match`` = the separation's row
   version, checked inside the write transaction.
 * GAP (WH-04): raised up to the uncovered shortage, referred to supply; closing / cancelling is gated by
   DEC-098 (409 until decided). An ETA never reduces the open quantity.

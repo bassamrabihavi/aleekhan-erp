@@ -606,3 +606,27 @@ hold no PHASE_06 permission. Scope: GLOBAL for all rows (one material warehouse 
 Option B of N6-1 (re-use existing roles only): `toolroom_keeper` posts material receipts and `supply_officer` approves
 requisitions — split of duty between Supply and Warehouse (Gate d) and maker ≠ checker on requisitions are then lost;
 hence A is recommended.
+
+## 15. Matrix v6.1 — grants released by DEC-015 (a) (APPROVED 2026-12-23; seeded in 06.8 by 0060)
+**Status: APPROVED basis** — DEC-015 option (a) was approved by the employer (card 2026-12-23 10:32 UTC,
+`control/decisions/DECISION_LOG.md`; it confirms the PROVISIONAL DEC-068 default of 2026-12-22). Seeded by
+`backend/platform_core/migrations/0060_dec015_matrix_v61.py` (reversible; no new permission, role or cell; no user
+assigned, DEC-003), pinned by `backend/platform_core/tests/test_phase06_matrix.py`. Only the section-14 cells whose
+**only** withholding reason was DEC-015 are granted, with the holders already in that table:
+
+| permission | flags | granted to (v6.1) | why now |
+|---|---|---|---|
+| warehouse.issue.post |  | warehouse_officer, warehouse_manager | withheld in v6.0 only for DEC-015 (now APPROVED) |
+| warehouse.opening.post | MFA, BA, SoD | owner_admin, warehouse_manager | withheld in v6.0 only for DEC-015; DEC-095 (c) APPROVED; poster ≠ count approver / snapshot accountant |
+
+Still **withheld** (granted to nobody, 403 for every role):
+- `warehouse.receipt.post`, `supply.requirement.run` — DEC-017 (units) is still OPEN (the requirement run is also
+  gated by DEC-106).
+- `qa.material_hold.release` — no longer blocked by DEC-015, but per DEC-143 the quality manager decides on
+  releases; the PHASE_08 thread grants it to its new `quality_manager` role (the section-14 `qa_inspector` cell is not
+  granted).
+
+Owner: the `ck_role_technical_no_business_approval` exception grows from 31 to 32 pairs (+ `warehouse.opening.post`,
+the section-14 OA cell; `authz.policy.OWNER_BA_ACTIONS`). The owner still never posts a receipt / move / issue and
+never releases a QA hold. `owner_admin`, `warehouse_officer` and `warehouse_manager` move to `matrix_version` 6.1;
+every other role keeps its version; the 37 catalogue rows stay `matrix_version` 6.0 / DEC-094.

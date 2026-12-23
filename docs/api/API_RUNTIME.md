@@ -666,9 +666,17 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
     unlotted lots start in QUARANTINE (DEC-099 (a)); the group count is the truth for every lot of the group
     (received lots corrected, uncounted (lot, place) pairs set to 0); the unlotted opening runs once for the whole
     system (a material left out enters only by a physical count).
-- Five permissions of matrix v6.0 are WITHHELD (granted to nobody by 0054): `warehouse.receipt.post`,
-  `warehouse.issue.post`, `warehouse.opening.post`, `qa.material_hold.release`, `supply.requirement.run`. Their
-  operations answer 403 to every role until a later matrix version grants them.
+- Five permissions of matrix v6.0 were WITHHELD (granted to nobody by 0054): `warehouse.receipt.post`,
+  `warehouse.issue.post`, `warehouse.opening.post`, `qa.material_hold.release`, `supply.requirement.run`. 06.8:
+  matrix v6.1 (0060, DEC-015 (a) APPROVED) grants `warehouse.issue.post` (warehouse officer / manager) and
+  `warehouse.opening.post` (owner, warehouse manager); `warehouse.receipt.post` and `supply.requirement.run`
+  (DEC-017 open) and `qa.material_hold.release` (DEC-143: the PHASE_08 `quality_manager` role) stay withheld - their
+  operations answer 403 to every role.
+- 06.8 rule gates (`CONTRACT_VERSION` = `0.19.0-draft`): DEC-015 (a), DEC-016 (c) and DEC-097 (a) are APPROVED and open
+  (`x-aleekhan-decided-by`; reservation stays 409 for DEC-017 / DEC-096):
+  snapshot accounting (`accountSourceSnapshot`) and reconciliation (`createReconciliation`, sign-off) work; the
+  snapshot banner keeps the labelled 24 h `TECHNICAL_DEFAULT` (and names DEC-016 in `blocked_by_decisions`) until the
+  employer gives the allowed age.
 - Rahkaran stays import only: `createImportBatch` reads a CLEAN xlsx document revision (sha256 must match) from the
   encrypted store; raw cells are an offset page (`offset` >= 0, 1 <= `limit` <= 100, `next_offset`); the snapshot
   list and the availability carry the stale banner (`as_of`, `freshness`, `threshold_hours`, `threshold_basis`

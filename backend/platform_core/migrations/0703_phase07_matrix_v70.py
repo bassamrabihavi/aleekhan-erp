@@ -6,7 +6,9 @@ section 9, cell by cell. A later answer is a new matrix version, never an edit.
 THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = rename + ``dependencies``.
 
 * No new role, no user assigned (DEC-003). ``owner_admin`` gets nothing: section 9 gives him no cell, so the guard
-  functions of 0054 stay as they are.
+  functions stay as 0060 left them (32 pairs).
+* Built on v6.1 (0060, DEC-015 (a)): this file only adds grants of its own permissions, so every grant of v6.1 stays. The
+  reverse puts the two warehouse roles back on 6.1.
 * ``own`` cells of the operator are grant mode OWN; all others SCOPE (the own line is the record scope of 07.4).
 * BA permissions are maker != checker with fresh MFA; ``production.terminal_device.manage`` needs MFA only.
 * ``WITHHELD``: permissions whose every planned operation waits for an undecided item exist without a grant. A
@@ -55,8 +57,8 @@ PREVIOUS_VERSIONS: dict[str, str] = {
     PLM: "5.0",
     PO: "6.0",
     MNT: "5.0",
-    WHO: "6.0",
-    WHM: "6.0",
+    WHO: "6.1",  # 0060
+    WHM: "6.1",
     QA: "6.0",
     MV: "6.0",
     IT: "1.0",

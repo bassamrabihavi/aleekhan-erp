@@ -296,8 +296,10 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
     # added three BUSINESS roles at 5.0 and moved owner_admin, management_viewer, planning_officer,
     # production_manager and commercial_manager to 5.0 (PHASE_05 section 13); matrix v6.0 (0054, DEC-094 =
     # N6-1 (a) APPROVED) added five BUSINESS roles at 6.0 and moved owner_admin, management_viewer,
-    # planning_officer, production_manager, commercial_manager and supply_officer to 6.0 (section 14);
-    # matrix v7.0 (07.2, DEC-112 APPROVED) added no role and moved eleven roles to 7.0 (PHASE_07 section 9)
+    # planning_officer, production_manager, commercial_manager and supply_officer to 6.0 (PHASE_06 section
+    # 14); matrix v6.1 (0060, DEC-015 (a) APPROVED) moved owner_admin, warehouse_officer and
+    # warehouse_manager to 6.1; matrix v7.0 (07.2, DEC-112 APPROVED) added no role and moved eleven roles to
+    # 7.0, the two warehouse roles among them (PHASE_07 section 9)
     changed = {c: r.matrix_version for c, r in roles.items() if r.matrix_version != "1.0"}
     assert changed == {
         **{code: "2.0" for code in PHASE02_ROLE_COLUMNS.values()},
@@ -305,10 +307,12 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         **{code: "4.0" for code in phase04_roles},
         **{code: "5.0" for code in phase05_roles},
         **{code: "6.0" for code in phase06_roles},
+        "warehouse_officer": "6.1",
+        "warehouse_manager": "6.1",
         "engineering_officer": "4.0",
         "engineering_approver": "4.0",
         "supply_officer": "6.0",
-        "owner_admin": "6.0",
+        "owner_admin": "6.1",
         "product_data_steward": "4.0",
         "commercial_manager": "6.0",
         **dict.fromkeys(
@@ -376,6 +380,8 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         ("owner_admin", "integration.reconciliation.signoff"),
         ("owner_admin", "warehouse.count.approve"),
         ("owner_admin", "supply.requisition.approve"),
+        # DEC-015 (a) APPROVED, matrix v6.1 (0060): the opening balance (section-14 OA cell)
+        ("owner_admin", "warehouse.opening.post"),
     }
 
 

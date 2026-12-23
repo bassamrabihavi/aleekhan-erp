@@ -140,5 +140,5 @@
     "reports/phase-06/step-2/logs/"
   ],
   "rollback": "migrate platform_core 0050_phase05_integration (0054 refused while a v6.0 role is held, 0053 refused while PHASE_06 data exists), revert the step commit",
-  "review_request": "re-review REV-0611 / REV-0612 / REV-0613"
+  "review_request": "PASS"
 }
