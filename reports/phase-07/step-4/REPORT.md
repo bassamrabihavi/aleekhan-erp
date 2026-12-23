@@ -114,7 +114,7 @@ PASS for the served part. Please look at `performance.py`, `api/phase07/common.p
 Proposal only: 07.5, the screens over the 83 working operations.
 
 ## 11. Rework 1 (REV-1026 to REV-1032), merge of PHASE_06 and DEC-121
-Commit: not committed yet, except the merge (`5ae5512`).
+Commit: e981e51, except the merge (`5ae5512`).
 
 **Merge of the PHASE_06 branch (06.8, matrix v6.1).** 15 conflicts. 0700 now depends on `0060_dec015_matrix_v61`, and 0703 builds v7.0 on v6.1. `test_nothing_of_v61_is_lost`
 and the reverse test compare every other grant before and after. Tests on exactly the committed tree: section below, first three rows.
@@ -153,7 +153,7 @@ session length (an operator session ends after 12 hours at most), a role with th
 | migrations and matrix v7.0 | 9 passed | `phase07_migrations.log` |
 | registries, privacy, contracts, roles, parity | 148; 153; 870 and 304; 427; 5393 passed | `registries.log`, `privacy.log`, `contract_*.log`, `roles.log`, `authz_parity.log` |
 | static, makemigrations --check | pass, 590 files; no model change | `static.txt` |
-| round trip up, to zero, up | @@RT@@ | `roundtrip.log` |
+| round trip up, to zero, up | pass, schema difference empty, 46 856 lines | `roundtrip.log` |
 | secret scan | 0 findings | `secret_scan.txt` |
 
 Not run: full CI (DEC-083), UI, realistic load.

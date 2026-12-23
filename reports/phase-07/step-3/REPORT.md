@@ -408,7 +408,7 @@ and cross-phase 74 passed (`phase07_races.log`), equivalence and walk 92 passed 
 (`ruff.txt`, `mypy.txt`). Not run: UI, full CI (DEC-083).
 
 ## 22. After round 6 (REV-1016 to REV-1020)
-Commit: not committed yet. Tests and logs: `reports/phase-07/step-4/REPORT.md`, section 11.
+Commit: e981e51. Tests and logs: `reports/phase-07/step-4/REPORT.md`, section 11.
 
 | Issue | What was done | Test |
 |---|---|---|

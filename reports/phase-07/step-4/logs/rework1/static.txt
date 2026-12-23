@@ -4,7 +4,7 @@ $ ruff format --check .
 590 files already formatted
 $ mypy .
 Success: no issues found in 590 source files
-$ manage.py makemigrations --check --dry-run
+$ env PGDATABASE=test_p7s_base python manage.py makemigrations --check --dry-run
 No changes detected
-$ manage.py check
+$ python manage.py check
 System check identified no issues (0 silenced).
