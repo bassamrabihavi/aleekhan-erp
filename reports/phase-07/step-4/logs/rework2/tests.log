@@ -1,0 +1,22 @@
+...........................................................F............ [ 78%]
+....................                                                     [100%]
+=================================== FAILURES ===================================
+_________ test_every_operation_needs_session_and_a_proposed_permission _________
+
+    def test_every_operation_needs_session_and_a_proposed_permission() -> None:
+        assert part()["security"] == [{"sessionCookie": []}]
+        existing = {op.get("x-aleekhan-permission") for _p, _m, op in oc.operations()}
+        for path, method, op in _ops():
+            op_id = op["operationId"]
+            assert "security" not in op, op_id  # nothing opts out of the session, the hall board included
+            permission = op["x-aleekhan-permission"]
+            assert PERMISSION.match(permission) and permission not in existing, op_id
+>           assert "DEC-112" in op["description"], op_id
+E           AssertionError: getPublicLineBoard
+E           assert 'DEC-112' in 'Requires permission `production.public_board.read` (deny by default). Matrix v7.0 grants it to production_manager and...y code. The percent waits for the SWU number (NOT_DECIDED). The display account of the hall screen does not exist yet.'
+
+platform_core/tests/test_api_contract_planned_phase07.py:250: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_contract_planned_phase07.py::test_every_operation_needs_session_and_a_proposed_permission
+1 failed, 91 passed in 226.86s (0:03:46)
+exit 1

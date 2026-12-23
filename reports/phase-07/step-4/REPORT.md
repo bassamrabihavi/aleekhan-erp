@@ -160,3 +160,19 @@ Not run: full CI (DEC-083), UI, realistic load.
 
 **Files of other modules touched in this round:** `api/phase01/common.py` (REV-1028), `engine/rules.py`, `tests/test_engine_rules_state.py`, `tests/test_api_phase06_contract.py`.
 `production_qc_submission` and `production_fg_receipt` did not change.
+
+## 12. After round 2 (REV-1041 to REV-1044)
+Commit: not committed yet.
+
+| Issue | What was done | Test |
+|---|---|---|
+| REV-1041 | The hall board shows STOPPED only for an open stop that names nothing but the line; a stop with a machine is an alert (`STOP_OPEN`, `MACHINE_DOWN`) | `test_the_hall_board_names_no_person_and_no_order`, extended |
+| REV-1042 | Behaviour unchanged. The limit is marked as our assumption in `downtimes.py`; packet, part 4, question 10 asks whether the production manager may record yesterday's stop late, with a reason | after the answer |
+| REV-1043 | Behaviour unchanged; known limit in discovery, section 8 (Transfer) | none |
+| REV-1044 | Contract text of `getPublicLineBoard` names the two roles that hold the right, and STOPPED as above | planned contract test |
+
+| Check | Result | Log (`logs/rework2/`) |
+|---|---|---|
+| HTTP of the shifts and of the grid, stops, boards, planned contract | 91 passed, 1 failed: my new contract text had lost the reference to DEC-112 | `tests.log` |
+| planned contract after the correction | 35 passed | `planned_contract_rerun.log` |
+| ruff, format, mypy | pass, 590 files (two earlier runs found one line too long, a docstring) | `static.txt` |

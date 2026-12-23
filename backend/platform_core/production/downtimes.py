@@ -69,7 +69,10 @@ def _past(value: Any, field: str) -> dt.datetime:
 def _not_before(line_id: uuid.UUID, machine_downtime_id: uuid.UUID | None) -> dt.datetime:
     """How far back a stop may begin (REV-1031), read from records: the day of the last shift of the line, or
     of an older one that is still open; without any shift today; and the stop of the machine it stands for, if
-    that began earlier."""
+    that began earlier.
+
+    ASSUMPTION of ours, not a decision (REV-1042): asked in the decision packet, part 4, question 10. It also
+    refuses yesterday's stop once yesterday is handed over and today's shift is open."""
     today = local_day(db_now())
     rows = ShiftInstance.objects.filter(line_id=line_id, business_date__lte=today)
     days = rows.exclude(status="WITHDRAWN").values_list("business_date", flat=True)

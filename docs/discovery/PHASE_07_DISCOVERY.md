@@ -177,7 +177,7 @@ this branch ends at 0056 and other branches also add migrations.
 | `production_shift_target_revision`, `production_shift_presence` | revision_no, target, source, reason; member_id, present | append-only targets; UNIQUE(shift, member) |
 | `production_shift_handover`, `…_line` | snapshot figures, given_by, received_by, same_person, status; counted_qty? | one per shift instance; snapshot immutable |
 | `production_reason_code` | kind, code, title_fa, outside_operator_control, needs_machine, status | UNIQUE(kind, code); approver ≠ proposer; empty at start |
-| `production_downtime` | line_id, station_id?, activity_id?, reason_code_id, machine_downtime_id?, started_at, ended_at?, status | ended > started; machine reference NOT NULL when the reason needs a machine; the service refuses a start before the day of the last shift of the line, or of an older open one (without a shift: today), unless the machine stop began earlier (REV-1031, assumption, open for the employer) |
+| `production_downtime` | line_id, station_id?, activity_id?, reason_code_id, machine_downtime_id?, started_at, ended_at?, status | ended > started; machine reference NOT NULL when the reason needs a machine; the service refuses a start before the day of the last shift of the line, or of an older open one (without a shift: today), unless the machine stop began earlier (REV-1031, assumption, open for the employer: packet part 4, question 10; yesterday's stop is refused once yesterday is handed over and today's shift is open) |
 | `production_station`, `production_terminal_device` | line_id, code, title; device_no, title, status, last_seen_at | UNIQUE(line, code); empty at start |
 | `production_offline_event` | device_event_id, device_id, device_seq, captured_by, kind, payload, payload_hash, device_time, received_at, clock_offset, result, transaction_id? | UNIQUE(device_event_id); UNIQUE(device, device_seq) among APPLIED ones; an APPLIED output or scrap has its own posting (UNIQUE), other kinds none; payload immutable |
 | `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` | machine_id, kind, due_on, status; description, qty; instrument_no; calibrated_on, valid_until, certificate, result | valid_until ≥ calibrated_on, NOT NULL for PASS and NULL for FAIL; calibration records append-only |
@@ -572,7 +572,9 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
   line, and Quality does not take its release back (`UNITS_HANDED_OVER`). While a handover is PROPOSED the lines of the
   batch do not change and it is not merged. A set the receiving line spoiled in a shared section stays counted as
   handed over, so that its approved replacement can follow. After an accepted count neither end of a step between the two
-  lines moves to another line (REV-1017, `UNITS_HANDED_OVER`); steps inside one line stay free. Consequence: a wrong count that both sides confirmed has no
+  lines moves to another line (REV-1017, `UNITS_HANDED_OVER`); steps inside one line stay free.
+  **Known limit (REV-1043):** after a split the count holds for all parts, so a part whose units were never handed over cannot
+  move to a third line either. Quantities stay right; the part is handed over to the line that counted before, or finished there. Consequence: a wrong count that both sides confirmed has no
   correction command yet (employer question, packet part 4).
 - **Material receipt:** PENDING → ACCEPTED | DISPUTED.
 - **Shift:** OPEN → HANDOVER_PENDING → CLOSED; OPEN → WITHDRAWN. **Handover:** SUBMITTED → ACCEPTED | DISPUTED. A dispute closes the shift

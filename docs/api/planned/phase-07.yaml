@@ -4669,8 +4669,8 @@ paths:
       - production-board
       operationId: getPublicLineBoard
       summary: Hall board without personal data (page 48)
-      description: 'Requires permission `production.public_board.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-121 (a)
+      description: 'Requires permission `production.public_board.read` (deny by default). Matrix v7.0 grants it to production_manager
+        and, for his own lines, to line_supervisor (docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-121 (a)
         PROVISIONAL (DEC-068 default), not approved. Every ACTIVE line the caller may see, by code. The percent waits for the
         SWU number (NOT_DECIDED). The display account of the hall screen does not exist yet.'
       x-aleekhan-permission: production.public_board.read
@@ -7755,7 +7755,7 @@ components:
           type: string
           maxLength: 200
         state:
-          description: STOPPED - an open stop names the line as a whole. A stop of a station, a work or a machine is an alert.
+          description: STOPPED - an open stop names nothing but the line. A stop of a station, a work or a machine is an alert.
           type: string
           enum:
           - RUNNING

@@ -17,6 +17,7 @@ from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.phase01_factories import user
 from platform_core.engine.context import db_now
+from platform_core.maintenance.models import Downtime
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
 
@@ -439,6 +440,15 @@ def test_the_hall_board_names_no_person_and_no_order(doubles: Doubles) -> None:
     a = h.start("cut")
     d = h.sup.do(STOPS, {**stop, "activity_id": a["activity_id"]})
     assert (line()["state"], line()["alert_codes"]) == ("RUNNING", ["STOP_OPEN"])
+    broken = Downtime.objects.create(
+        machine=f5.machine(user(), home_line=h.line),
+        kind="BREAKDOWN",
+        reason_text=WHY,
+        start_at=db_now(),
+        recorded_by=user(),
+    )
+    h.sup.do(STOPS, {**stop, "machine_downtime_id": str(broken.pk)})  # REV-1041: the line itself runs
+    assert (line()["state"], line()["alert_codes"]) == ("RUNNING", ["STOP_OPEN", "MACHINE_DOWN"])
     h.sup.do(STOPS, stop)
     assert line(h.sup)["state"] == "STOPPED"
     whole = json.dumps(h.pm.get(path))

@@ -113,9 +113,9 @@ class PublicLine:
 
 
 def public_board(lines: Sequence[LineInstance], now: dt.datetime) -> tuple[list[PublicLine], str | None]:
-    """DEC-121 (a), PROVISIONAL. A stop that names only the line stops it; one of a station, an activity or a
-    machine of a running line is an alert. The second value: the title of the running shift, if all lines that
-    work have the same one. The percent waits for the SWU number and is not computed, not even hidden."""
+    """DEC-121 (a), PROVISIONAL. A stop naming only the line itself stops it; that of a station, an activity
+    or a machine of a running line is an alert. The second value: the title of the running shift, if all lines
+    that work have the same one. The percent waits for the SWU number and is not computed, not even hidden."""
     policy_in_force().require("DEC-121")
     ids = [x.pk for x in lines]
     running = ShiftInstance.objects.filter(line_id__in=ids, planned_start_at__lte=now, planned_end_at__gt=now)
@@ -131,7 +131,7 @@ def public_board(lines: Sequence[LineInstance], now: dt.datetime) -> tuple[list[
 
     def of(line: LineInstance) -> PublicLine:
         mine = stops[line.pk]
-        whole = any(d.station_id is None and d.activity_id is None for d in mine)
+        whole = any((d.station_id, d.activity_id, d.machine_downtime_id) == (None, None, None) for d in mine)
         state = "NO_SHIFT" if line.pk not in shifts else "STOPPED" if whole else "RUNNING"
         alerts = {
             "STOP_OPEN": bool(mine),
