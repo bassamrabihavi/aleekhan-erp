@@ -160,3 +160,31 @@ DEC-020,APPROVED,APPROVED (employer card PHASE_09),2026-12-22,"(b) auto close on
 DEC-109,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-22,"N9-7 (a)"
 DEC-110,APPROVED,APPROVED (employer card PHASE_11),2026-12-22,"N11-5 data scope"
 DEC-111,APPROVED,APPROVED (employer card PHASE_11),2026-12-22,"N11-3 four-eyes rule publish"
+DEC-109,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 19:54 UTC option (b): new production only; pre-system finished goods ship outside the system (replaces PROVISIONAL (a))
+DEC-112,APPROVED,Bassam (employer),2026-12-23,PHASE_07 card 19:55 UTC option (a)
+DEC-116,APPROVED,Bassam (employer),2026-12-23,PHASE_07 card 19:58 UTC option (a)
+DEC-109,APPROVED,APPROVED (employer card PHASE_09),2026-12-22,"N9-7 (b) new production only; replaces PROVISIONAL (a)"
+DEC-112,APPROVED,APPROVED (employer card PHASE_07),2026-12-22,"N7-1 (a)"
+DEC-116,APPROVED,APPROVED (employer card PHASE_07),2026-12-22,"N7-5 (a)"
+DEC-125,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 19:58 UTC (a)
+DEC-126,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 19:59 UTC (a)
+DEC-127,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 20:01 UTC (a)
+DEC-128,PROVISIONAL,DEC-068 default,2026-12-23,PHASE_09 card asked 20:01 UTC unanswered 2h: (a); later answer wins
+DEC-125,APPROVED,APPROVED (employer card PHASE_09),2026-12-22,"N9-5 (a)"
+DEC-126,APPROVED,APPROVED (employer card PHASE_09),2026-12-22,"N9-10 (a)"
+DEC-127,APPROVED,APPROVED (employer card PHASE_09),2026-12-22,"N9-12 (a)"
+DEC-128,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-22,"N9-3 (a)"
+DEC-129,PROVISIONAL,DEC-068 default,2026-12-23,PHASE_09 card asked 00:32 UTC 2026-12-23 unanswered 2h: (a)
+DEC-129,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N9-6 (a)"
+DEC-128,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 04:31 UTC 2026-12-23 (a) never more than ordered; confirms the default
+DEC-129,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 04:33 UTC (b): wrong dispatch/receipt goes the return route via quarantine+QC; replaces PROVISIONAL (a)
+DEC-130,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 04:33 UTC (a)
+DEC-131,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 04:49 UTC (a)
+DEC-132,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 04:56 UTC (a)
+DEC-133,APPROVED,Bassam (employer),2026-12-23,PHASE_11 card 04:34 UTC (a)
+DEC-128,APPROVED,APPROVED (employer card PHASE_09),2026-12-23,"N9-3 (a)"
+DEC-129,APPROVED,APPROVED (employer card PHASE_09),2026-12-23,"N9-6 (b) replaces PROVISIONAL (a)"
+DEC-130,APPROVED,APPROVED (employer card PHASE_09),2026-12-23,"N9-8 (a)"
+DEC-131,APPROVED,APPROVED (employer card PHASE_09),2026-12-23,"N9-11 (a)"
+DEC-132,APPROVED,APPROVED (employer card PHASE_09),2026-12-23,"N9-9 (a)"
+DEC-133,APPROVED,APPROVED (employer card PHASE_11),2026-12-23,"N11-2 (a)"
