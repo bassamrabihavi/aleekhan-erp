@@ -542,3 +542,10 @@ To go faster: each step runs the tests related to its change (plus lint/type and
   - DEC-118 (N7-7) APPROVED (a) 06:31:49 UTC: the supervisor closes the day; the next working day's supervisor accepts or disputes; if the same person, it is marked and the production manager sees it.
   - DEC-018 offline part (PHASE_07 card 06:40:59 UTC, (a)): for now nothing is recorded while the hall network is down. Labels, devices and limits stay OPEN.
   - DEC-146 reserved OPEN for N7-14 (order closed complete or short when goods from a reversed receipt became scrap).
+- 2026-12-23 10:30–11:20 UTC:
+  - DEC-015 APPROVED (a) — employer card in the PHASE_06 thread 10:32 UTC; confirms the PROVISIONAL default.
+  - DEC-147 (N8-6) APPROVED (a) 10:32 UTC: an NCR closes only after at least one corrective action, and its effect is verified with evidence by a quality manager who did not carry it out.
+  - DEC-146 (N7-14) APPROVED (a) 08:14:08 UTC: when goods from a reversed receipt become scrap, the order closes as short, with a reason.
+  - DEC-119 (N7-8) APPROVED (a) 10:34:20 UTC: the supervisor records a line stop with a reason; an operator only pauses their own work. The reason list stays OPEN.
+  - DEC-134 (N11-1) more partials, stays OPEN: 08:14 UTC only the owner switches the assistant on/off (IT may not); 10:41 UTC on an abnormal cost report the system stops the assistant itself, tells the owner, only the owner restarts it; 11:04 UTC only the owner cuts the assistant's access to a data area.
+  - PHASE_08 matrix migration moves qa.material_grade.set and the withheld qa.material_hold.release recipient from qa_inspector to quality_manager (per DEC-143).

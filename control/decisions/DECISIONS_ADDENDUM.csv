@@ -81,8 +81,8 @@ DEC-114,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-3 (رزرو شما
 DEC-115,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-4 (رزرو شماره؛ متن در PHASE_07 thread),APPROVED,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
 DEC-116,P0,Phase-7,Production,بدون سابقه مهارت کار شروع نمی‌شود؛ نبود برنامه تعهدشده فقط هشدار — N7-5,APPROVED,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
 DEC-117,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-6 (رزرو شماره؛ متن در PHASE_07 thread),APPROVED,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
-DEC-118,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-7 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
-DEC-119,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-8 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-118,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-7 (رزرو شماره؛ متن در PHASE_07 thread),APPROVED,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-119,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-8 (رزرو شماره؛ متن در PHASE_07 thread),APPROVED,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
 DEC-120,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-9 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
 DEC-121,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-10 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
 DEC-122,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-11 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
@@ -108,5 +108,6 @@ DEC-141,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-10: دسته‌ها
 DEC-142,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-11: نگهداری نمونه‌های سلامت (رزرو شماره),OPEN,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
 DEC-143,P0,Phase-8,Quality,نقش‌های کیفیت: بازرس مواد و بازرس محصول بازرسی، مدیر کیفیت تصمیم؛ کسی درباره بازرسی خودش تصمیم نمی‌گیرد — N8-1,APPROVED,PHASE_08 thread 2026-12-23,کارفرما,PHASE_08
 DEC-144,P1,Phase-11,Rules,وقتی چند دامنه قانون روی یک رکورد صدق کند کدام برنده است — N11-12,OPEN,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
-DEC-145,P1,Phase-8,Quality,بازرسی نهایی: همه محصول‌ها بازرسی می‌شوند تا جدول نمونه‌برداری کارخانه ثبت و تأیید شود — N8-3,OPEN,PHASE_08 thread 2026-12-23,کارفرما,PHASE_08
-DEC-146,P1,Phase-7,Production,سفارشی که کالای رسید برگشتی‌اش ضایعات شد، کامل بسته شود یا کسری — N7-14,OPEN,PHASE_07 thread 2026-12-23,کارفرما,PHASE_07
+DEC-145,P1,Phase-8,Quality,بازرسی نهایی: همه محصول‌ها بازرسی می‌شوند تا جدول نمونه‌برداری کارخانه ثبت و تأیید شود — N8-3,APPROVED,PHASE_08 thread 2026-12-23,کارفرما,PHASE_08
+DEC-146,P1,Phase-7,Production,سفارشی که کالای رسید برگشتی‌اش ضایعات شد، کامل بسته شود یا کسری — N7-14,APPROVED,PHASE_07 thread 2026-12-23,کارفرما,PHASE_07
+DEC-147,P1,Phase-8,Quality,بستن NCR: دست‌کم یک اقدام اصلاحی و تأیید اثر با مدرک توسط مدیر کیفیتی که مجری نبوده — N8-6,APPROVED,PHASE_08 thread 2026-12-23,کارفرما,PHASE_08
