@@ -85,6 +85,12 @@ export function NewQuoteDialog({ estimates, selected, quotes, onClose, onCreated
 
 type Mode = { kind: "review" | "issue" | "withdraw"; rev: QuoteRevision } | { kind: "revise" } | null;
 
+/** The answer leaves the margin out in two cases. With its basis present the reader may see margins and this one is
+ * unknown (incomplete estimate); without the basis he may not see margins at all. */
+function marginOf(r: QuoteRevision): string | null | undefined {
+  return r.margin_amount_rial ?? (r.margin_basis === undefined ? undefined : null);
+}
+
 export function QuoteDialog({ quoteId, estimates, onClose }: { quoteId: string; estimates: Estimate[]; onClose: () => void }) {
   const [mode, setMode] = useState<Mode>(null);
   const names = useCustomerNames();
@@ -128,7 +134,7 @@ function Revisions({ quote, estimates, onMode }: { quote: Quote; estimates: Esti
               <dl className="meta meta--rows">
                 <div><dt>قیمت واحد</dt><dd><Money value={r.unit_price_rial} testId="quote-price" /></dd></div>
                 <div><dt>برآورد مبنا</dt><dd>{e ? estimateLabel(e) : <code dir="ltr">{shortId(r.estimate_id)}</code>}</dd></div>
-                <div><dt>حاشیه نسبت به بها</dt><dd><Money value={r.margin_amount_rial} testId="quote-margin" /></dd></div>
+                <div><dt>حاشیه نسبت به بها</dt><dd><Money value={marginOf(r)} testId="quote-margin" /></dd></div>
                 {r.margin_basis !== undefined ? <div><dt>مبنای حاشیه</dt><dd>{r.margin_basis}</dd></div> : null}
                 <div><dt>آخرین روز اعتبار</dt><dd>{r.valid_until ? formatJalaliDate(r.valid_until) : "ثبت نشده"}</dd></div>
                 {r.issued_at ? <div><dt>صدور</dt><dd>{formatJalaliDateTime(r.issued_at)} · <code dir="ltr">{shortId(r.issued_by)}</code></dd></div> : null}

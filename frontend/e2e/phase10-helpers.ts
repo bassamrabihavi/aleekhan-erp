@@ -8,7 +8,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { SCREENSHOT_DIR, VIEWPORTS } from "./env";
 import { SYN_PW_P2, type Person } from "./phase02-helpers";
-import { PERSON10, world10Py, type World10 } from "./phase10-seed";
+import { GAP_WORLDS10, PERSON10, world10Py, type World10 } from "./phase10-seed";
 
 export const ROLES10 = {
   cost: "cost_officer",
@@ -32,15 +32,16 @@ export interface Seed10 {
 
 const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../backend");
 
-function seedWith(people: Record<string, { username: string; label: string; roles: readonly string[] }>): string {
+function seedWith(people: Record<string, { username: string; label: string; roles: readonly string[] }>, more = "gaps10 = {}"): string {
   const python = process.env.E2E_PYTHON;
   if (!python) throw new Error("E2E_PYTHON not set (run through scripts/e2e.sh)");
   const code = `
 import json
 ${world10Py()}
+${more}
 ${PERSON10(SYN_PW_P2)}
 people = {k: person10(p["username"], p["label"], p["roles"]) for k, p in json.loads(${JSON.stringify(JSON.stringify(people))}).items()}
-print("P10SEED:" + json.dumps({"people": people, "w": world10}))
+print("P10SEED:" + json.dumps({"people": people, "w": world10, "gaps": gaps10}))
 `;
   const r = spawnSync(python, ["manage.py", "shell", "-c", code], { cwd: backendDir, encoding: "utf8", env: process.env });
   if (r.status !== 0) throw new Error(`P10SEED failed (exit ${String(r.status)}): ${r.stderr.slice(-1800)}`);
@@ -56,9 +57,15 @@ export function seedPhase10(run: string): Seed10 {
 
 /** The fidelity run: the same world and ONE viewer who can open pages 34 / 35 / 37 / 38. It is a separate person, so
  * that the menu and the permissions of the earlier pages' viewer stay as they were measured before. */
-export function seedFidelity10(run: string): { people: { viewer: Person }; w: World10 } {
+export interface SeedFidelity10 {
+  people: { viewer: Person };
+  w: World10;
+  /** Estimates of two more bases: no labour rate; no labour rate, machine rate and material price. */
+  gaps: { labour: string; inputs: string };
+}
+export function seedFidelity10(run: string): SeedFidelity10 {
   const viewer = { username: `syn.fid.p10.${run}`, label: "بیننده", roles: ["cost_officer", "commercial_manager", "hr_officer", "management_viewer"] };
-  return JSON.parse(seedWith({ viewer })) as { people: { viewer: Person }; w: World10 };
+  return JSON.parse(seedWith({ viewer }, GAP_WORLDS10)) as SeedFidelity10;
 }
 
 /** Full-page screenshots at 1440/1180/768/390 (phase10-<name>-<size>.png); the page never scrolls sideways. */

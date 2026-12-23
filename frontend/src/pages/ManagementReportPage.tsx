@@ -146,7 +146,7 @@ function Trend({ published, loading, failed, onLineage }: { published: MetricRev
             <Field label="شاخص">{(id) => <select id={id} className="input" value={m.metric_code} onChange={(e) => { setCode(e.target.value); }} data-testid="metric-select">{published.map((x) => <option key={x.id} value={x.metric_code}>{x.name_fa}</option>)}</select>}</Field>
             <JalaliDateField label="روز درون دوره" value={day} onChange={setDay} testId="metric-day" />
           </div>
-          {q.isPending ? <p className="state state--loading" role="status">در حال دریافت مقدار…</p> : q.isError ? <ActionError10 error={q.error} /> : q.data.items.length === 0 ? <p className="state" role="status" data-testid="metric-no-value">برای این دوره مقداری ذخیره نشده است؛ این به معنی صفر نیست.</p> : (
+          {q.isPending ? <p className="state state--loading" role="status">در حال دریافت مقدار…</p> : q.isError ? <ActionError10 error={q.error} kind="read" /> : q.data.items.length === 0 ? <p className="state" role="status" data-testid="metric-no-value">برای این دوره مقداری ذخیره نشده است؛ این به معنی صفر نیست.</p> : (
             <ul className="p10values">{q.data.items.map((v) => <Value key={v.snapshot_id} v={v} unit={m.unit} onLineage={onLineage} />)}</ul>
           )}
         </>
@@ -166,7 +166,7 @@ function Value({ v, unit, onLineage }: { v: MetricValue; unit: string; onLineage
   return (
     <li className="p10value" data-testid="metric-value" data-state={v.state}>
       <p className="p10value__head"><StatusChip {...toneLabel(METRIC_STATE, v.state)} testId="metric-state" /> <span>پوشش: {toFaDigits(v.coverage_known)} از {toFaDigits(v.coverage_total)} رکورد</span> <span>محاسبه: {formatJalaliDateTime(v.computed_at)}</span></p>
-      {v.state === "STALE" ? <p className="ruleline ruleline--warning ruleline--tight">این مقدار کهنه است؛ یک یا چند منبع پس از محاسبه به‌روز نشده‌اند.</p> : null}
+      {v.state === "STALE" ? <p className="ruleline ruleline--warning ruleline--tight">داده یک یا چند منبع هنگام محاسبه کهنه بوده است؛ پیش از تصمیم، زمان منبع را ببینید.</p> : null}
       <ul className="p10value__points">
         {v.points.map((p, i) => <li key={`${p.dimension_values.join("|")}-${String(i)}`}>{p.dimension_values.length > 0 ? <span>{p.dimension_values.join(" · ")}: </span> : null}<strong>{usable && p.value !== null ? faNumber(p.value) : "بدون مقدار"}</strong>{usable && p.value !== null ? ` ${unit}` : ""}</li>)}
       </ul>
@@ -187,7 +187,7 @@ function LineageDialog({ value, onClose }: { value: MetricValue; onClose: () => 
   const hidden = q.data?.pages[0]?.hidden_row_count ?? 0;
   return (
     <Dialog title="رکوردهای منبع این مقدار" onClose={onClose} testId="lineage-dialog">
-      {q.isPending ? <p className="state state--loading" role="status">در حال دریافت…</p> : q.isError && rows.length === 0 ? <ActionError10 error={q.error} /> : (
+      {q.isPending ? <p className="state state--loading" role="status">در حال دریافت…</p> : q.isError && rows.length === 0 ? <ActionError10 error={q.error} kind="read" /> : (
         <>
           {hidden > 0 ? <p className="notice notice--warning" role="status" data-testid="lineage-hidden">{toFaDigits(hidden)} رکورد منبع برای نقش شما قابل دیدن نیست.</p> : null}
           <TableWrap>

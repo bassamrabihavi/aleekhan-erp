@@ -67,7 +67,9 @@ export const PROBLEM_FA: Readonly<Record<string, { name: string; why: string }>>
   BOM_INCOMPLETE: { name: "BOM ناقص", why: "ردیف حل‌نشده یا مقدار نامعلوم در BOM هست؛ مهندسی باید آن را کامل کند." },
   COMPONENT_POLICY_MISSING: { name: "قاعده مصوب ندارد", why: "کارفرما هنوز تصمیم نگرفته این بخش چگونه حساب شود (DEC-021)؛ تا آن زمان هر برآورد ناقص می‌ماند." },
 };
-export const problemName = (code: string | null | undefined): string => (code ? (PROBLEM_FA[code]?.name ?? code) : "نامشخص");
+export const problemName = (code: string | null | undefined): string => (code ? (PROBLEM_FA[code]?.name ?? "علت دیگر") : "نامشخص");
+/** The explanation of a reason; a code this page does not know yet is shown as it came. */
+export const problemWhy = (code: string): string => PROBLEM_FA[code]?.why ?? `سرور این علت را با کد ${code} اعلام کرده است.`;
 
 export const ESTIMATE_STATUS: Record<string, ToneLabel> = {
   DRAFT: { label: "پیش‌نویس", tone: "neutral" },
@@ -139,13 +141,21 @@ export const METRIC_STATUS: Record<string, ToneLabel> = {
 };
 
 /** What the reader can do after a refusal, by HTTP status / code (shown under the server's own message). */
-export function nextStep(status: number | null, code: string | null): string | null {
+/** `write` carries an Idempotency-Key; `read` changes nothing; every repeat of a `logged-read` (pay) is a view of its own. */
+export type RequestKind = "write" | "read" | "logged-read";
+const NO_ANSWER: Readonly<Record<RequestKind, string>> = {
+  write: "نتیجه معلوم نیست. دوباره بزنید: همان درخواست فرستاده می‌شود و مورد تکراری ساخته نمی‌شود.",
+  read: "پاسخی نرسید و چیزی تغییر نکرده است؛ کمی بعد دوباره بزنید.",
+  "logged-read": "پاسخی نرسید. اگر دوباره بزنید، ممکن است یک مشاهده دیگر هم با نام شما ثبت شود.",
+};
+
+export function nextStep(status: number | null, code: string | null, kind: RequestKind = "write"): string | null {
   if (code === "MFA_REQUIRED") return "برای این اقدام کد دومرحله‌ای تازه لازم است؛ دوباره بزنید و کد را وارد کنید.";
   if (code === "RULE_NOT_APPROVED") return null;
   if (code === "IDEMPOTENCY_IN_PROGRESS") return "همین درخواست هنوز در حال انجام است؛ چند ثانیه بعد دوباره بزنید. دوباره‌زدن مورد تکراری نمی‌سازد.";
   if (code === "IDEMPOTENCY_KEY_REUSED") return "فرم پس از ارسال قبلی تغییر کرده است؛ یک بار دیگر ثبت کنید.";
   if (code === "VERSION_CONFLICT") return null;
-  if (status === null || status >= 500) return "نتیجه معلوم نیست. دوباره بزنید: همان درخواست فرستاده می‌شود و مورد تکراری ساخته نمی‌شود.";
+  if (status === null || status >= 500) return NO_ANSWER[kind];
   if (status === 409) return "وضعیت این مورد این اقدام را نمی‌پذیرد؛ داده تازه را ببینید و دوباره تصمیم بگیرید.";
   if (status === 412) return "مورد در این فاصله تغییر کرده است؛ داده تازه را ببینید و دوباره ثبت کنید.";
   if (status === 422 || status === 400) return "ورودی‌ها را اصلاح کنید و دوباره بفرستید؛ چیزی ثبت نشده است.";

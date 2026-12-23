@@ -116,7 +116,13 @@ test("PRICE-01 (page 34): an estimate made in the UI is INCOMPLETE, says why in 
   await expect(p.getByTestId("kpi-total")).toContainText("ناقص");
   await expect(p.getByTestId("kpi-unit")).toContainText("ناقص");
   await expect(p.getByTestId("missing-input").first()).toBeVisible();
-  await expect(p.getByTestId("why-incomplete").locator("li").first()).toContainText(/DEC-|P10-/);
+  // the reasons are closed until asked for, and open and close with the keyboard alone (REV-1221)
+  const reasons = p.getByTestId("why-incomplete").locator("li");
+  await expect(reasons.first()).toBeHidden();
+  await p.getByTestId("why-summary").focus();
+  await p.keyboard.press("Enter");
+  await expect(reasons.first()).toBeVisible();
+  await expect(reasons.first()).toContainText(/DEC-|P10-/);
   await expect(p.getByTestId("breakdown-table")).not.toContainText(/(^|\s)۰ ریال/);
   await expect(p.getByTestId("why-incomplete")).not.toContainText(/[A-Z]{4,}_[A-Z]/); // no raw server code
   await expect(p.getByTestId("curve-bar")).toHaveCount(6);
@@ -124,6 +130,10 @@ test("PRICE-01 (page 34): an estimate made in the UI is INCOMPLETE, says why in 
   // the double click made one estimate
   await expect(p.getByTestId("estimate-row").filter({ hasText: "۷۵۰" })).toHaveCount(1);
   await expectNoAxeViolations(p);
+  await shots10(p, "pricing-incomplete-reasons", async () => { await expect(reasons.first()).toBeVisible(); });
+  await p.getByTestId("why-summary").focus();
+  await p.keyboard.press("Space");
+  await expect(reasons.first()).toBeHidden();
   await shots10(p, "pricing-incomplete", async () => { await expect(p.getByTestId("why-incomplete")).toBeVisible(); });
 
   // another basis: this role may not read BOM and OPC, the ids can be typed
@@ -504,7 +514,7 @@ test("[simulated] REP-02 (page 35): OK, STALE, UNAVAILABLE and the lineage of a 
   await expect(values.nth(0)).toContainText("پوشش: ۸ از ۱۰");
   await expect(values.nth(0)).toContainText("syn_source");
   await expect(values.nth(0)).toContainText("محاسبه:");
-  await expect(values.nth(1)).toContainText("کهنه");
+  await expect(values.nth(1)).toContainText("هنگام محاسبه کهنه بوده است"); // REV-1227
   await expect(values.nth(2)).toContainText("بدون مقدار");
   await values.nth(0).getByTestId("metric-lineage").click();
   await expect(p.getByTestId("lineage-row")).toHaveCount(1);

@@ -4,7 +4,7 @@
 // retry, one request for a double click, the pay view (not cached / stored / titled, dropped or masked in time, late
 // answers thrown away), «دسترسی محدود», the 403 of a pick list, honest empty pages, menu items by permission.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,6 +24,7 @@ import { ManagementReportPage } from "./pages/ManagementReportPage";
 import { PerformancePage } from "./pages/PerformancePage";
 import { ActionError10, Money, RefField } from "./pages/phase10Shared";
 import { PricingPage } from "./pages/PricingPage";
+import { QuoteDialog } from "./pages/PricingQuotes";
 import { json, problem, stubFetch } from "./test/fetchStub";
 
 const id = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -135,6 +136,48 @@ describe("page 34", () => {
     expect(screen.getByTestId("breakdown-table")).not.toHaveTextContent("۰ ریال");
     expect(screen.getByTestId("curve-bar")).toHaveAttribute("data-known", "false");
   });
+  const reasons = ["COMPONENT_POLICY_MISSING", "RATE_MISSING", "MATERIAL_PRICE_MISSING", "UOM_CONVERSION_MISSING", "SYN_LATER_REASON"];
+  it("REV-1221: the reasons are one closed line for any number of them, all of them in it, also an unknown code", async () => {
+    for (const n of [1, reasons.length]) {
+      const e = est(1, "10", { completeness: "INCOMPLETE", problem_count: n, total_amount_rial: null, unit_cost_rial: null, lines: reasons.slice(0, n).map((p) => line("LABOUR", null, p)) });
+      stubFetch(routes(e));
+      const { unmount } = render(<Shell perms={[PERM10.estimateRead, PERM10.breakdownRead]} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
+      const box = await screen.findByTestId("why-incomplete");
+      expect(box.tagName).toBe("DETAILS"); // native: Enter / Space and the screen reader state come with it
+      expect(box).not.toHaveAttribute("open");
+      expect(box.firstElementChild).toBe(screen.getByTestId("why-summary"));
+      expect(screen.getByTestId("why-summary")).toHaveTextContent(`${n === 1 ? "۱" : "۵"} علت`);
+      fireEvent.click(screen.getByTestId("why-summary"));
+      expect(within(box).getAllByRole("listitem")).toHaveLength(n);
+      if (n > 1) expect(screen.getByTestId("why-SYN_LATER_REASON")).toHaveTextContent(/علت دیگر.*SYN_LATER_REASON/);
+      unmount();
+    }
+  });
+  it("REV-1224: an incomplete BOM does not make the prices «معتبر»", async () => {
+    const show = async (lines: EstimateLine[]) => {
+      const e = est(1, "10", { completeness: "INCOMPLETE", problem_count: 1, total_amount_rial: null, unit_cost_rial: null, lines });
+      stubFetch(routes(e));
+      const { unmount } = render(<Shell perms={[PERM10.estimateRead, PERM10.breakdownRead]} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
+      await screen.findByTestId("why-incomplete");
+      const text = screen.getByTestId("kpi-prices").textContent;
+      unmount();
+      return text;
+    };
+    expect(await show([line("MATERIAL", "5"), line("MATERIAL", null, "BOM_INCOMPLETE")])).toContain("نیازمند تکمیل");
+    expect(await show([line("MATERIAL", "5"), line("LABOUR", null, "RATE_MISSING")])).toContain("معتبر");
+  });
+  it("REV-1225: with the BOM permission and a refused BOM list the style id can be typed to its end", async () => {
+    const e = est(1, "10");
+    stubFetch({ ...routes(e), "/api/v1/engineering/boms": () => problem({ code: "PERMISSION_DENIED", message_fa: "مجاز نیست.", request_id: id(9) }, 403) });
+    render(<Shell perms={[PERM10.estimateRead, PERM10.estimateManage, PERM10.breakdownRead, "engineering.bom.read"]} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
+    fireEvent.change(await screen.findByTestId("calc-basis"), { target: { value: "other" } });
+    fireEvent.change(await screen.findByTestId("basis-bom-id"), { target: { value: id(902) } });
+    fireEvent.change(screen.getByTestId("basis-style-id"), { target: { value: "0" } });
+    fireEvent.change(screen.getByTestId("basis-style-id"), { target: { value: id(901) } });
+    fireEvent.change(screen.getByTestId("basis-opc-id"), { target: { value: id(903) } });
+    expect(screen.getByTestId("basis-style-id")).toHaveValue(id(901));
+    expect(screen.getByTestId("basis-use")).toBeEnabled();
+  });
   it("without costing.breakdown.read the figures are «دسترسی محدود», not zero and not «ناقص»", async () => {
     const e = est(1, "10");
     stubFetch(routes(e));
@@ -149,6 +192,22 @@ describe("page 34", () => {
     render(<Shell perms={[]} qc={client()}><PricingPage estimateId={null} /></Shell>);
     expect(screen.getByTestId("page-pricing-denied")).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("quote margin (REV-1222)", () => {
+  const show = async (margin: Record<string, unknown>): Promise<string | null> => {
+    const revision = { id: id(21), row_version: 1, quote_id: id(20), revision_no: 1, estimate_id: id(1), currency: "IRR", unit_price_rial: "100", valid_until: null, status: "DRAFT", created_by: id(5), reviewed_by: null, reviewed_at: null, review_note: null, issued_by: null, issued_at: null, issue_note: null, withdrawn_by: null, withdrawn_at: null, withdraw_reason: null, ...margin };
+    stubFetch({ [`/api/v1/costing/quotes/${id(20)}`]: () => json({ id: id(20), row_version: 1, quote_no: "Q-SYN-1", customer_id: id(6), commercial_request_id: null, revisions: [revision] }) });
+    const { unmount } = render(<Shell perms={[PERM10.quoteRead]} qc={client()}><QuoteDialog quoteId={id(20)} estimates={[]} onClose={vi.fn()} /></Shell>);
+    const text = (await screen.findByTestId("quote-margin")).textContent;
+    unmount();
+    return text;
+  };
+  it("basis without an amount is «ناقص»; neither is «دسترسی محدود»; an amount is shown", async () => {
+    expect(await show({ margin_basis: "مبنای ساختگی" })).toMatch(/ناقص/);
+    expect(await show({})).toBe(RESTRICTED);
+    expect(await show({ margin_basis: "مبنای ساختگی", margin_amount_rial: "7" })).toContain("۷ ریال");
   });
 });
 
@@ -193,6 +252,12 @@ describe("actions: the same request keeps its key while the outcome is unknown",
     fireEvent.click(screen.getByText("go"));
     expect(send).toHaveBeenCalledTimes(1);
     await act(() => { done(1); return Promise.resolve(); });
+  });
+  it("REV-1223: only a write promises «the same request, no duplicate»", () => {
+    for (const status of [null, 500, 503]) {
+      expect(nextStep(status, null)).toContain("تکراری ساخته نمی‌شود");
+      for (const kind of ["read", "logged-read"] as const) expect(nextStep(status, null, kind)).not.toMatch(/همان درخواست|تکراری/);
+    }
   });
   it("409 / 412 / 422 / 429 / no answer: different next steps", () => {
     const texts = [nextStep(409, "CONFLICT"), nextStep(412, "PRECONDITION"), nextStep(422, "VALIDATION_FAILED"), nextStep(429, "RATE_LIMITED"), nextStep(null, null)];
@@ -342,6 +407,13 @@ describe("pay view", () => {
     expect(screen.queryByTestId("pay-values")).toBeNull();
     nowhere(qc);
   });
+  it("REV-1223: 503: a repeat may be one more logged view, and the text says so", async () => {
+    const { calls } = setup(undefined, () => Promise.resolve(problem({ code: "INTERNAL", message_fa: "خطای سرور.", request_id: id(9) }, 503)));
+    ask();
+    expect(await screen.findByText(/یک مشاهده دیگر هم با نام شما ثبت شود/)).toBeInTheDocument();
+    expect(screen.queryByText(/همان درخواست/)).toBeNull();
+    expect(calls).toHaveBeenCalledTimes(1);
+  });
   it("an unusable answer: the error text and the console carry no value", async () => {
     const log = [vi.spyOn(console, "error"), vi.spyOn(console, "warn"), vi.spyOn(console, "log")];
     const { qc } = setup(undefined, () => Promise.resolve(json({ ...answer, records: [{ salary_value: Number(VALUE) }] })));
@@ -359,6 +431,15 @@ describe("pages 35, 37, 38 without data or permission", () => {
     expect(await screen.findByText("هنوز شاخصی تعریف نشده است.")).toBeInTheDocument();
     expect(screen.getByTestId("kpi-sales")).toHaveTextContent("UNAVAILABLE");
     for (const k of ["kpi-serials", "kpi-output", "kpi-commitments", "kpi-sales"]) expect(screen.getByTestId(k).textContent).not.toMatch(/[0-9۰-۹]/);
+  });
+  it("REV-1227: STALE says that a source was already stale when the value was calculated", async () => {
+    const metric = { id: id(1), metric_id: id(2), metric_code: "syn_metric", revision_no: 1, name_fa: "شاخص ساختگی", formula_key: "syn", formula_text: "ساختگی", unit: "عدد", required_sources: ["syn_source"], allowed_dimensions: [], owner_unit: "ساختگی", status: "PUBLISHED", row_version: 1, proposed_by: id(3), decided_by: null, decided_at: null, published_at: null };
+    const value = { snapshot_id: id(4), metric_code: "syn_metric", metric_revision_no: 1, state: "STALE", period_from: "2026-01-01", period_to: "2026-01-01", computed_at: "2026-01-02T08:00:00Z", coverage_known: 1, coverage_total: 1, source_watermarks: [{ source: "syn_source", as_of: "2026-01-01T07:00:00Z", stale: true }], points: [{ dimension_values: [], value: null }], lineage_count: 0 };
+    stubFetch({ "/api/v1/analytics/metrics": page([metric]), "/api/v1/analytics/query": () => json({ items: [value] }) });
+    render(<Shell perms={[PERM10.metricRead]} qc={client()}><ManagementReportPage /></Shell>);
+    const box = await screen.findByTestId("metric-value");
+    expect(box).toHaveTextContent("هنگام محاسبه کهنه بوده است");
+    expect(box).not.toHaveTextContent("پس از محاسبه");
   });
   it("page 35: a failed list is an error, never an empty dictionary", async () => {
     stubFetch({ "/api/v1/analytics/metrics": () => problem({ code: "INTERNAL", message_fa: "خطا", request_id: id(9) }, 500) });

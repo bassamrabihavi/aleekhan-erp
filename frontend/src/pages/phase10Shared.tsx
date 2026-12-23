@@ -14,7 +14,7 @@ import { Field } from "../components/Form";
 import { SearchPicker, type FetchPick, type PickOption } from "../components/SearchPicker";
 import { useAction10, useOnConflict, type Action10 } from "../lib/action10";
 import { shortId } from "../lib/labels06";
-import { nextStep, problemName, RESTRICTED, UUID } from "../lib/labels10";
+import { nextStep, problemName, RESTRICTED, UUID, type RequestKind } from "../lib/labels10";
 import { faNumber } from "../lib/money10";
 
 
@@ -31,10 +31,10 @@ export function Money({ value, problem, testId, unit = true }: { value: string |
 }
 
 /** The refusal of an action and what to do next (409 / 412 / 422 / 429 / no answer). */
-export function ActionError10({ error }: { error: unknown }) {
+export function ActionError10({ error, kind = "write" }: { error: unknown; kind?: RequestKind }) {
   if (!error) return null;
   const e = error instanceof ApiError ? error : null;
-  const hint = nextStep(e?.status ?? null, e?.code ?? null);
+  const hint = nextStep(e?.status ?? null, e?.code ?? null, kind);
   return (
     <div className="p10error">
       <ActionError error={error} />

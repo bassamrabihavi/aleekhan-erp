@@ -23,7 +23,7 @@ import { capturePlan, clampToView, gridFor, structureSimilarity, type CapturePla
 import { login, SYN_PW_P2, type Person, type Session } from "../phase02-helpers";
 import { worldPy, type World5 } from "../phase05-seed";
 import { world6Py, type World6 } from "../phase06-seed";
-import { seedFidelity10 } from "../phase10-helpers";
+import { seedFidelity10, type SeedFidelity10 } from "../phase10-helpers";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(2_700_000); // 10.5: 34 pages x 4 widths (30 pages took ~20 min); a run-time limit, not a scoring parameter
@@ -524,6 +524,50 @@ async function structureOf(browser: Browser, helper: Page, s: Session, spec: Pag
   return out;
 }
 
+// ---------------------------------------------------------------------------------------------- page 34 states
+// The employer's rule is one threshold for every measured cell, so page 34 is scored in each state that changes its
+// content (REV-1221), always, not behind a switch. The mockup and its spec are the same for all of them.
+interface Variant { id: string; title: string; route: string; reasons: number | null; before?: () => Promise<unknown>; after?: () => Promise<unknown> }
+const P34_VARIANTS = 6;
+/** Every problem code of the contract with a component that can carry it. */
+const ALL_REASONS: readonly (readonly [string, string])[] = [
+  ["MATERIAL", "MATERIAL_PRICE_MISSING"], ["MATERIAL", "MATERIAL_PRICE_EXPIRED"], ["MATERIAL", "UOM_CONVERSION_MISSING"], ["MATERIAL", "BOM_INCOMPLETE"],
+  ["LABOUR", "RATE_MISSING"], ["MACHINE", "TIME_STANDARD_MISSING"], ["OVERHEAD", "COMPONENT_POLICY_MISSING"],
+];
+
+async function p34Variants(page: Page, sd: SeedFidelity10): Promise<Variant[]> {
+  const at = (id: string): string => `/pricing/estimates/${id}`;
+  // the estimate of today's server with every rate and price present: made through the UI under the open cost policy
+  await page.goto(`/#${at(sd.w.estimate_id)}`);
+  await page.getByTestId("calc-quantity").fill("750");
+  await page.getByTestId("calc-submit").click();
+  await expect(page.getByTestId("why-incomplete")).toBeVisible();
+  const policy = new URL(page.url()).hash.slice(1);
+  // [simulated]: the server's answer for the complete estimate, rewritten to carry exactly these gaps
+  const url = `**/api/v1/costing/estimates/${sd.w.estimate_id}`;
+  const rewritten = (id: string, title: string, gaps: readonly (readonly [string, string])[]): Variant => ({
+    id, title, route: at(sd.w.estimate_id), reasons: gaps.length,
+    before: () => page.route(url, async (r) => {
+      const answer = await r.fetch();
+      const e = (await answer.json()) as { lines: Record<string, unknown>[] };
+      const hit = new Set(gaps.map(([c]) => c));
+      const lines = [...e.lines.filter((l) => !hit.has(String(l.component))), ...gaps.map(([component, problem]) => ({ ...e.lines[0], component, problem, amount_rial: null, price_revision_id: null, rate_revision_id: null }))];
+      await r.fulfill({ response: answer, json: { ...e, lines, completeness: "INCOMPLETE", status: "CALCULATED", problem_count: gaps.length, total_amount_rial: null, unit_cost_rial: null } });
+    }),
+    after: () => page.unroute(url),
+  });
+  const all = [
+    { id: "34", title: "complete (TEST-ONLY policy in the seed)", route: at(sd.w.estimate_id), reasons: null },
+    { id: "34-policy", title: "INCOMPLETE: only the cost policy open", route: policy, reasons: 1 },
+    { id: "34-labour", title: "INCOMPLETE: policy and labour rate", route: at(sd.gaps.labour), reasons: 2 },
+    { id: "34-inputs", title: "INCOMPLETE: policy, labour rate, machine rate, material price", route: at(sd.gaps.inputs), reasons: 3 },
+    rewritten("34-one", "[simulated] INCOMPLETE: one line, one reason", [["LABOUR", "RATE_MISSING"]]),
+    rewritten("34-all", "[simulated] INCOMPLETE: every reason of the contract", ALL_REASONS),
+  ];
+  expect(all).toHaveLength(P34_VARIANTS);
+  return all;
+}
+
 // ---------------------------------------------------------------------------------------------- tests
 test("@fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against the mockup sha256", async ({ browser }) => {
   fs.mkdirSync(SPEC_DIR, { recursive: true });
@@ -546,21 +590,13 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   const only = (process.env.FIDELITY_PAGES ?? "").split(",").filter(Boolean);
   const sd = seed();
   const main = await login(browser, sd.person);
-  const p10 = only.length === 0 || only.some((p) => P10_PAGES.includes(p)) ? await login(browser, seedFidelity10(RUN).people.viewer) : null;
+  const seed10 = only.length === 0 || only.some((p) => P10_PAGES.includes(p)) ? seedFidelity10(RUN) : null;
+  const p10 = seed10 ? await login(browser, seed10.people.viewer) : null;
   // REV-0481: score the settled layout. The shell animates its content padding (230 ms) when the width class changes
   // (setViewportSize 768 -> 390); a measurement taken inside that transition gave run-to-run score differences.
   // prefers-reduced-motion is the app's own switch that sets every transition duration to 0 (tokens.css).
   for (const x of [main, p10]) await x?.page.emulateMedia({ reducedMotion: "reduce" });
-  // FIDELITY_P34_INCOMPLETE=1 (10.5, a second measurement beside the gate run): page 34 with an estimate made through the
-  // UI, INCOMPLETE under the server's open cost policy, i.e. the state every real estimate has until DEC-021 is closed
-  let p34: string | null = null;
-  if (process.env.FIDELITY_P34_INCOMPLETE === "1" && p10) {
-    await p10.page.goto("/#/pricing");
-    await p10.page.getByTestId("calc-quantity").fill("750");
-    await p10.page.getByTestId("calc-submit").click();
-    await expect(p10.page.getByTestId("why-incomplete")).toBeVisible();
-    p34 = new URL(p10.page.url()).hash.slice(1);
-  }
+  const p34 = p10 && seed10 && (only.length === 0 || only.includes("34")) ? await p34Variants(p10.page, seed10) : [];
   const vars: Record<string, string> = {
     product_id: sd.product_id,
     style_id: sd.style_id,
@@ -589,20 +625,25 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   for (const page of pages) {
     const spec = readSpec(page);
     const s = P10_PAGES.includes(page) && p10 ? p10 : main;
-    const route = page === "34" && p34 ? p34 : spec.route.replace(/\{(\w+)\}/g, (_m, k: string) => vars[k] ?? `{${k}}`);
-    const per: WidthResult[] = [];
-    for (const w of WIDTHS) {
-      await openBuilt(s, spec, route, w);
-      const m = await measure(s.page, builtProbes(spec), "main#main", ".btn--primary", true);
-      const structure = await structureOf(browser, helper, s, spec, w);
-      await s.page.evaluate(() => { window.scrollTo(0, 0); });
-      per.push(scoreWidth(spec, w, asBuiltPage(m, w, structure)));
-      if (SHOT_WIDTHS.includes(w)) {
-        const built = await s.page.screenshot({ fullPage: true });
-        await sideBySide(browser, await mockupShot(browser, spec, w), built, w, path.join(shots, `page-${page}-${w}.jpg`));
+    const route = spec.route.replace(/\{(\w+)\}/g, (_m, k: string) => vars[k] ?? `{${k}}`);
+    for (const v of page === "34" ? p34 : [{ id: page, title: spec.title_fa, route, reasons: null }]) {
+      await v.before?.();
+      const per: WidthResult[] = [];
+      for (const w of WIDTHS) {
+        await openBuilt(s, spec, v.route, w);
+        if (v.reasons !== null) await expect(s.page.getByTestId("why-incomplete").locator("li")).toHaveCount(v.reasons); // the state that the name promises
+        const m = await measure(s.page, builtProbes(spec), "main#main", ".btn--primary", true);
+        const structure = await structureOf(browser, helper, s, spec, w);
+        await s.page.evaluate(() => { window.scrollTo(0, 0); });
+        per.push(scoreWidth(spec, w, asBuiltPage(m, w, structure)));
+        if (SHOT_WIDTHS.includes(w)) {
+          const built = await s.page.screenshot({ fullPage: true });
+          await sideBySide(browser, await mockupShot(browser, spec, w), built, w, path.join(shots, `page-${v.id}-${w}.jpg`));
+        }
       }
+      results.push({ ...pageResult(spec, per), page: v.id, title_fa: v.title });
+      await v.after?.();
     }
-    results.push(pageResult(spec, per));
   }
   await helper.close();
   for (const x of [main, p10]) await x?.ctx.close();
@@ -620,6 +661,7 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   );
   fs.writeFileSync(path.join(OUT_DIR, "BASELINE.md"), renderMarkdown(results, meta), "utf8");
   for (const r of results) expect(r.widths).toHaveLength(WIDTHS.length);
-  if (only.length === 0) expect(results).toHaveLength(34); // the gate run scores every page
+  if (only.length === 0) expect(results).toHaveLength(pages.length + P34_VARIANTS - 1); // the gate run scores every page and every state of page 34
+  if (only.length === 0) expect(pages).toHaveLength(34);
   if (process.env.FIDELITY_ENFORCE === "1") for (const r of results) expect(r.min, `page ${r.page}`).toBeGreaterThanOrEqual(THRESHOLD);
 });

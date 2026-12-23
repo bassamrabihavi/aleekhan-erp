@@ -46,7 +46,7 @@
 
 /* ---- page 34 ---- */
 .p10calc.formgrid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
 }
 /* the entry format stays the accessible description of the field (aria-describedby); the default value shows it */
 .p10calc .field__hint {
@@ -54,19 +54,45 @@
 }
 .p10why {
   margin-block-start: 6px;
-  padding: 7px 10px;
+  padding: 0 10px;
   border-inline-start: 3px solid var(--color-brand-gold);
   border-radius: var(--radius-sm);
   background: var(--color-warning-tint);
   font-size: var(--font-size-xs);
   line-height: 1.7;
 }
+.p10why summary {
+  padding-block: 4px;
+  cursor: pointer;
+}
+.p10why summary:focus-visible {
+  outline: 2px solid var(--color-primary); /* inside the line: the shared ring would cover the first reason */
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.p10why__open {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
 .p10why ul {
-  margin: 2px 0 0;
-  padding-inline-start: 16px;
+  margin: 0;
+  padding: 0 16px 6px 0;
 }
 .p10why p {
-  margin: 2px 0 0;
+  margin: 0;
+  padding-block-end: 6px;
+}
+@media (max-width: 1100px) {
+  /* the ids of the technical basis stay readable in a narrow field */
+  .p10fit--p34 select[data-testid="calc-basis"] {
+    padding-inline: 8px;
+    font-size: var(--font-size-xs);
+    text-overflow: clip;
+  }
+}
+.p10fit .kpi__note {
+  overflow: visible;
+  white-space: normal;
 }
 .p10fit .form {
   gap: 4px;
@@ -442,6 +468,26 @@
   }
   .p10report {
     padding: 5px 10px;
+  }
+  .p10fit--p34 [data-fid="calculator"] [data-testid="breakdown-table"]:is(table) {
+    min-width: 0;
+  }
+  .p10fit--p34 [data-fid="calculator"] [data-testid="breakdown-table"] :is(th, td) {
+    padding: 6px 5px;
+    white-space: normal;
+  }
+  /* the line counts are in «ردیف‌های محاسبه» right below */
+  .p10fit--p34 [data-fid="calculator"] .p10lines {
+    display: none;
+  }
+  /* an «empty» text of a table that is wider than the phone stays in the visible part */
+  .p10vis {
+    display: block;
+    max-width: calc(100vw - 72px);
+    white-space: normal;
+  }
+  :is([data-testid="cert-table"], [data-testid="training-table"], [data-testid="price-table"]) td:first-child {
+    min-width: 150px;
   }
   .p10chart {
     height: 128px;

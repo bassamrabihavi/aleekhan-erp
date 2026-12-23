@@ -101,6 +101,23 @@ world10 = {
 `;
 }
 
+/** Python after world10Py(), for the fidelity run only: two more bases whose rate or price is not valid yet, one estimate
+ * each, calculated by the engine with the SHIPPED open policy. Rates and prices are immutable, so the seed moves their
+ * first day with the triggers off (tests/phase10_world.unguarded). */
+export const GAP_WORLDS10 = `
+from django.db import transaction as _tx10
+def _gap10(*names):
+    w = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=3)
+    with _tx10.atomic(), _w10.unguarded():
+        for n in names:
+            row = getattr(w, n)
+            type(row).objects.filter(pk=row.pk).update(effective_from=_dt10.date(2099, 1, 1), effective_to=None)
+    e = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(w.bom.style_revision_id), bom_revision_id=str(w.bom.pk), opc_revision_id=str(w.opc.pk), quantity="500", as_of=_t.isoformat())
+    assert e.completeness == "INCOMPLETE"
+    return str(e.pk)
+gaps10 = {"labour": _gap10("labour"), "inputs": _gap10("labour", "machine", "price")}
+`;
+
 /** Python: an enrolled synthetic person with the roles; the result is `{username, secret, user_id}`. */
 export const PERSON10 = (password: string) => `
 import base64 as _b10, time as _time10

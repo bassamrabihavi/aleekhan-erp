@@ -103,7 +103,7 @@ function Workspace() {
       <ul className="kpis" data-fid="kpis" aria-label="خلاصه منابع انسانی">
         <Kpi label="کارکنان فعال" value={members.query.isSuccess ? toFaDigits(active) : members.query.isFetching ? "…" : "—"} note={members.query.isSuccess ? "فهرست نیروی برنامه‌ریزی" : "فهرست نیرو برای شما باز نیست"} testId="kpi-active" />
         <Kpi label="مهارت‌های ارزیابی‌شده" value={may ? faCount(skills.data?.items.filter((s) => s.status === "APPROVED").length, skills.isLoading) : "—"} note={may ? "سطح تأییدشده" : RESTRICTED} testId="kpi-skills" />
-        <Kpi label="گواهی رو به انقضا" value={may && certs.data ? `${toFaDigits(expired ?? 0)} منقضی` : may && certs.isLoading ? "…" : "—"} note="مهلت «رو به انقضا» تعریف نشده است" {...(expired ? { tone: "critical" as const } : {})} testId="kpi-certs" />
+        <Kpi label="گواهی رو به انقضا" value={may && certs.data ? `${toFaDigits(expired ?? 0)} منقضی` : may && certs.isLoading ? "…" : "—"} note="مهلت هشدار تعریف نشده" {...(expired ? { tone: "critical" as const } : {})} testId="kpi-certs" />
         <Kpi label="درخواست افزایش حقوق" value={can(PERM10.payRequestRead) ? faCount(openPay) : "—"} note={!can(PERM10.payRequestRead) ? RESTRICTED : pay.rows ? "باز؛ بدون مبلغ" : "با «نمایش فهرست» خوانده می‌شود"} testId="kpi-pay" />
       </ul>
       <div className="grid-main grid-main--p51">
@@ -131,7 +131,7 @@ function Workspace() {
                   <table className="table table--plain" data-testid="skills-table">
                     <thead><tr><th scope="col">مهارت</th><th scope="col">سطح (۱ تا ۵)</th><th scope="col">اعتبار</th><th scope="col">تاریخ بازبینی</th><th scope="col">وضعیت</th><th scope="col">اقدام</th></tr></thead>
                     <tbody>
-                      {rows.length === 0 ? <tr><td colSpan={6} className="table__empty">{skills.data?.items.length === 0 ? `هنوز سطح مهارتی ثبت نشده است؛ مقیاس سطح منتظر تصمیم است (${OPEN10.skillLevels.id}).` : "برای این فرد سطحی ثبت نشده است."}</td></tr> : null}
+                      {rows.length === 0 ? <tr><td colSpan={6} className="table__empty"><span className="p10vis">{skills.data?.items.length === 0 ? `هنوز سطح مهارتی ثبت نشده است؛ مقیاس سطح منتظر تصمیم است (${OPEN10.skillLevels.id}).` : "برای این فرد سطحی ثبت نشده است."}</span></td></tr> : null}
                       {rows.map((s) => (
                         <tr key={s.id} data-testid="skill-row">
                           <td>{skillName(s.skill_validity_id)}{memberId ? null : <small className="cell-sub">{who(s.member_id)}</small>}</td>
@@ -147,7 +147,7 @@ function Workspace() {
                 </TableWrap>
               )}
             </DataView>
-          ) : <TableWrap><table className="table table--plain" data-testid="skills-table"><thead><tr><th scope="col">مهارت</th><th scope="col">سطح (۱ تا ۵)</th><th scope="col">اعتبار</th><th scope="col">تاریخ بازبینی</th></tr></thead><tbody><tr><td colSpan={4} className="table__empty">{RESTRICTED}</td></tr></tbody></table></TableWrap>}
+          ) : <TableWrap><table className="table table--plain" data-testid="skills-table"><thead><tr><th scope="col">مهارت</th><th scope="col">سطح (۱ تا ۵)</th><th scope="col">اعتبار</th><th scope="col">تاریخ بازبینی</th></tr></thead><tbody><tr><td colSpan={4} className="table__empty"><span className="p10vis">{RESTRICTED}</span></td></tr></tbody></table></TableWrap>}
           <p className="ruleline ruleline--warning ruleline--tight">زمان‌بندی فقط از مهارت و گواهی معتبر استفاده می‌کند؛ شماره سطح به‌تنهایی برای عملیات حساس کافی نیست.</p>
         </Section>
         <Section fid="pay-effect" title="عملکرد، آموزش و تأثیر بر حقوق" titleId="p38-pay" testId="pay-effect">

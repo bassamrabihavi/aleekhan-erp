@@ -411,13 +411,24 @@ issue and revisions) only **below all mockup content**, or in a separate tab or 
 
 Pages 34, 35 (sheet `29_36_commercial_planning_admin`) and 37, 38 (`37_44_hr_workflow_docs_data`) have HTML mockups;
 their specs are extracted (`MOCKUPS_P10` in `config.ts`). Weights, threshold and tolerances are unchanged. The full run
-has 34 pages; its run-time limit is 2700 s.
+has 34 pages (page 34 in six states); its run-time limit is 2700 s.
 
 - **Own viewer.** The PHASE_10 pages are opened by a separate synthetic person (`seedFidelity10`: cost officer,
   commercial manager, HR officer, management viewer), so the menu of the earlier pages' viewer does not change.
-- **Page 34 state.** The seed closes the open cost policy in the SEED process only (TEST-ONLY) to get complete estimates
-  at 100 / 250 / 500 / 1000 / 2000 pieces: the form of the prototype. The server keeps the policy open, so a real
-  estimate is INCOMPLETE and has one more notice. `FIDELITY_P34_INCOMPLETE=1 FIDELITY_PAGES=34` measures that state.
+- **Page 34 states (REV-1221).** Every full run, and `FIDELITY_PAGES=34`, scores page 34 in six states against the same
+  mockup; the threshold holds for each. A full run therefore has 34 pages and 39 result rows.
+
+  | Row | State | Data |
+  |---|---|---|
+  | `34` | COMPLETE at 100 / 250 / 500 / 1000 / 2000 pieces, the form of the prototype | the open cost policy is closed in the SEED process only (TEST-ONLY); no real estimate can look like this today |
+  | `34-policy` | only the cost policy is open; every rate and price exists | made through the UI by the running server |
+  | `34-labour` | also no labour rate | seeded; engine with the shipped policy |
+  | `34-inputs` | also no labour rate, machine rate and material price | seeded; engine with the shipped policy |
+  | `34-one` | one line with one reason | `[simulated]` rewritten answer |
+  | `34-all` | all seven reasons of the contract | `[simulated]` rewritten answer |
+
+  Today a real estimate is in one of the states between `34-policy` and `34-inputs`, by what is registered; without an
+  approved labour rate it is never `34-policy`. The rows are measured as the page opens: the list of reasons is closed.
 - **Page 37** is `later_phase: PHASE_07` in its four panels: an honest note, no figure.
 - **Pages 35 and 37** show «—» where the prototype has demo figures (`excluded` in the specs).
 - `tools/p10_fit_css.py` writes `src/styles/phase10-fit.css` (`--check` compares it).

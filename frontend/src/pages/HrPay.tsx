@@ -55,7 +55,7 @@ function PurposeForm({ reveal, disabled, onShow, testId }: { reveal: Omit<PayRev
       <button type="submit" className="btn btn--outline btn--small" disabled={reveal.pending || reveal.away || disabled || p.length < 3} data-testid={`${testId}-show`}>{reveal.pending ? "در حال دریافت…" : "نمایش مبلغ (ثبت می‌شود)"}</button>
       {reveal.away ? <p className="p10hint" role="status" data-testid={`${testId}-away`}>مبلغ آماده است؛ با بازگشت به این پنجره دیده می‌شود.</p> : null}
       {reveal.hidden ? <p className="p10hint" role="status" data-testid={`${testId}-hidden`}>{HIDDEN[reveal.hidden]}</p> : null}
-      <ActionError10 error={reveal.error} />
+      <ActionError10 error={reveal.error} kind="logged-read" />
     </form>
   );
 }
@@ -146,9 +146,9 @@ export function PayRequests({ state, memberLabel }: { state: PayRequestsState; m
         <table className="table table--plain" data-testid="pay-requests-table">
           <thead><tr><th scope="col">کد درخواست</th><th scope="col">کارمند</th><th scope="col">علت</th><th scope="col">وضعیت</th><th scope="col">مسیر تصمیم</th><th scope="col">اثر از</th><th scope="col">اقدام</th></tr></thead>
           <tbody>
-            {!may ? <tr><td colSpan={7} className="table__empty" data-testid="pay-requests-restricted">{RESTRICTED}</td></tr> : null}
-            {may && state.rows === null ? <tr><td colSpan={7} className="table__empty" data-testid="pay-requests-idle">فهرست با دکمه بالا خوانده می‌شود (ثبت و کد دومرحله‌ای)؛ مبلغ در آن نیست.</td></tr> : null}
-            {may && state.rows?.length === 0 ? <tr><td colSpan={7} className="table__empty">درخواستی که شما بتوانید ببینید ثبت نشده است.</td></tr> : null}
+            {!may ? <tr><td colSpan={7} className="table__empty" data-testid="pay-requests-restricted"><span className="p10vis">{RESTRICTED}</span></td></tr> : null}
+            {may && state.rows === null ? <tr><td colSpan={7} className="table__empty" data-testid="pay-requests-idle"><span className="p10vis">خواندن فهرست ثبت می‌شود؛ مبلغ در آن نیست.</span></td></tr> : null}
+            {may && state.rows?.length === 0 ? <tr><td colSpan={7} className="table__empty"><span className="p10vis">درخواستی که شما بتوانید ببینید ثبت نشده است.</span></td></tr> : null}
             {rows.map((r) => (
               <tr key={r.id} data-testid="pay-request-row" data-stage={r.stage}>
                 <td><bdi dir="ltr">{r.request_no}</bdi></td>
@@ -167,7 +167,7 @@ export function PayRequests({ state, memberLabel }: { state: PayRequestsState; m
           </tbody>
         </table>
       </TableWrap>
-      {may ? <ActionError10 error={state.error} /> : null}
+      {may ? <ActionError10 error={state.error} kind="logged-read" /> : null}
       {may ? <p className="p10hint" data-testid="pay-approvers">تأییدکننده مرحله «عملکرد» و «مدیریت» تعیین نشده است ({OPEN10.payApprovers.id})؛ درخواست در همان مرحله می‌ماند.</p> : null}
       {dlg?.kind === "view" ? <RequestView row={dlg.row} memberLabel={memberLabel(dlg.row.member_id)} onClose={close} /> : null}
       {dlg?.kind === "submit" || dlg?.kind === "withdraw" ? <MoveDialog row={liveRow(state.rows, dlg.row)} move={dlg.kind} onClose={close} onDone={() => void state.load()} onConflict={() => void state.load()} /> : null}

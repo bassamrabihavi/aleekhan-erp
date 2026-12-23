@@ -34,6 +34,16 @@ A closed page asks the server for nothing.
 Added, not in the prototype: rates and material prices as own pages, metric dictionary (35), certificates and training
 (38), all below or beside the prototype regions.
 
+## Page 34: an incomplete estimate
+- The page always says «ناقص است و عدد کل ندارد» with the number of reasons. The reasons themselves are in a native
+  `<details>`, closed when the page opens: Enter or Space opens it, a screen reader gets its state. The short name of
+  each reason also stands in the row of its cost component. The form of the page therefore does not depend on the number
+  of reasons (REV-1221).
+- The list is generic: a reason code that this version does not know is shown as «علت دیگر» with the code.
+- «وضعیت قیمت منابع» is «معتبر» only when every material line has an amount.
+- At 390 px the cost table wraps and shows its three columns; it scrolls down inside its panel. The number of lines per
+  component is left out there; it is in «ردیف‌های محاسبه».
+
 ## Pay (`src/lib/payReveal.ts`)
 - A value exists only in the state of the mounted box. It is never a query or mutation cache entry, and it has no query
   key, URL, title, storage or console line. An answer that breaks the contract gives a general error without its body.
@@ -62,7 +72,9 @@ names the missing permission, offers the records the PHASE_10 answers already co
 ## Errors
 `useAction10` keeps the Idempotency-Key while the outcome is unknown (no answer, 5xx, 429, MFA asked, still in
 progress). The server stores a definite 4xx and would replay it, so that ends the key. 409, 412, 422, 429 and «no
-answer» each have their own next step. After a 412 the dialog takes the new row version from the reloaded list.
+answer» each have their own next step.
+Only a write says «the same request, no duplicate». A read says that nothing has changed; a read of pay says that a repeat
+may be recorded as one more view (`RequestKind` in `labels10.ts`). After a 412 the dialog takes the new row version from the reloaded list.
 
 ## API gaps seen from the UI
 1. Lists come in random id order and have no creation time: the page sorts by date and number and puts the shown

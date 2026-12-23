@@ -19,7 +19,7 @@ import { useAction10 } from "../lib/action10";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
-import { COMPLETENESS, COMPONENT_FA, ESTIMATE_STATUS, OPEN10, PROBLEM_FA, QUOTE_STATUS, RESTRICTED, UUID } from "../lib/labels10";
+import { COMPLETENESS, COMPONENT_FA, ESTIMATE_STATUS, OPEN10, problemName, problemWhy, QUOTE_STATUS, RESTRICTED, UUID } from "../lib/labels10";
 import { barShare, basisKey, comparison, componentRows, faNumber, newestFirst, problemCounts, quantityInput, rial, type ComponentRow } from "../lib/money10";
 import { pickBom, pickOpc } from "../lib/pickers10";
 import { useCustomerNames, useEstimates, useQuotes } from "../lib/queries10";
@@ -65,10 +65,12 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
   const e = one.data?.data ?? null;
   const loading = list.isLoading || one.isLoading;
   const mayQuote = can(PERM10.quoteManage);
-  const priceProblems = (e?.lines ?? []).filter((l) => l.problem === "MATERIAL_PRICE_MISSING" || l.problem === "MATERIAL_PRICE_EXPIRED").length;
-  const stateText = !e ? (loading ? "…" : "—") : e.lines ? (priceProblems > 0 ? "نیازمند تکمیل" : e.lines.some((l) => l.component === "MATERIAL") ? "معتبر" : "—") : RESTRICTED;
+  // «معتبر» only when every material line has an amount: with an incomplete BOM no price was even looked up
+  const material = (e?.lines ?? []).filter((l) => l.component === "MATERIAL");
+  const unpriced = material.filter((l) => l.amount_rial === null).length;
+  const stateText = !e ? (loading ? "…" : "—") : e.lines ? (unpriced > 0 ? "نیازمند تکمیل" : material.length > 0 ? "معتبر" : "—") : RESTRICTED;
   const figure = (v: string | null | undefined): string => (!e ? (loading ? "…" : "—") : v === undefined ? RESTRICTED : v === null ? "ناقص" : rial(v));
-  const versionsNote = e ? `\u2066${e.estimate_no}\u2069 · ${formatJalaliDate(e.as_of)}` : "برآوردی انتخاب نشده است";
+  const versionsNote = e ? `قیمت و نرخ ${formatJalaliDate(e.as_of)}` : "برآوردی انتخاب نشده است";
 
   return (
     <>
@@ -100,8 +102,8 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
       <ul className="kpis" data-fid="kpis" aria-label="خلاصه برآورد انتخاب‌شده">
         <Kpi label="تعداد مبنای محاسبه" value={e ? faNumber(e.quantity) : loading ? "…" : "—"} note={versionsNote} testId="kpi-quantity" />
         <Kpi label="بهای واحد تخمینی" value={figure(e?.unit_cost_rial)} note={e?.completeness === "INCOMPLETE" ? "تا تکمیل ورودی‌ها عددی نیست" : "برای یک واحد"} testId="kpi-unit" />
-        <Kpi label="بهای کل تخمینی" value={figure(e?.total_amount_rial)} note={e?.completeness === "INCOMPLETE" ? "جمع ناقص نمایش داده نمی‌شود" : "برای کل تعداد"} testId="kpi-total" />
-        <Kpi label="وضعیت قیمت منابع" value={stateText} note={!e ? "قیمت مواد این برآورد" : e.lines ? (priceProblems > 0 ? `${toFaDigits(priceProblems)} ردیف ماده بدون قیمت معتبر` : "قیمت مواد این برآورد") : "جزئیات بها برای نقش شما بسته است"} {...(priceProblems > 0 ? { tone: "critical" as const } : {})} testId="kpi-prices" />
+        <Kpi label="بهای کل تخمینی" value={figure(e?.total_amount_rial)} note={e?.completeness === "INCOMPLETE" ? "جمع ناقص نوشته نمی‌شود" : "برای کل تعداد"} testId="kpi-total" />
+        <Kpi label="وضعیت قیمت منابع" value={stateText} note={!e ? "قیمت مواد این برآورد" : e.lines ? (unpriced > 0 ? `${toFaDigits(unpriced)} ردیف ماده بدون بها` : "قیمت مواد این برآورد") : "برای نقش شما بسته است"} {...(unpriced > 0 ? { tone: "critical" as const } : {})} testId="kpi-prices" />
       </ul>
       <div className="grid-main grid-main--p51">
         <Calculator key={selId ?? "none"} list={sorted} selected={e} query={one} listQuery={list} mayRead={mayRead} onReview={() => { setDlg({ kind: "review" }); }} />
@@ -136,8 +138,12 @@ interface CalcProps {
   onReview: () => void;
 }
 
-function basisLabel(b: Basis): string {
-  return `BOM ${shortId(b.bom_revision_id)} + OPC ${shortId(b.opc_revision_id)} · استایل ${shortId(b.style_revision_id)}`;
+/** Short enough for the field on a phone; the longer ids only when two bases would look the same. */
+function basisLabels(all: Iterable<[string, Basis]>): [string, string][] {
+  const list = [...all];
+  const text = (b: Basis, n: number) => `BOM ${b.bom_revision_id.slice(0, n)} + OPC ${b.opc_revision_id.slice(0, n)}`;
+  const seen = list.map(([, b]) => text(b, 4));
+  return list.map(([k, b], i) => [k, seen.indexOf(seen[i] ?? "") === seen.lastIndexOf(seen[i] ?? "") ? (seen[i] ?? "") : text(b, 8)]);
 }
 
 function Calculator({ list, selected, query, listQuery, mayRead, onReview }: CalcProps) {
@@ -169,7 +175,7 @@ function Calculator({ list, selected, query, listQuery, mayRead, onReview }: Cal
             {(id) => (
               <select id={id} className="input" value={key} disabled={!may} onChange={(ev) => { if (ev.target.value === "other") setAsking(true); else setPicked(ev.target.value); }} data-testid="calc-basis">
                 {bases.size === 0 ? <option value="">— انتخاب نشده —</option> : null}
-                {[...bases.entries()].map(([k, b]) => <option key={k} value={k}>{basisLabel(b)}</option>)}
+                {basisLabels(bases).map(([k, text]) => <option key={k} value={k}>{text}</option>)}
                 <option value="other">مبنای دیگر…</option>
               </select>
             )}
@@ -238,7 +244,7 @@ function CostCell({ row, visible }: { row: ComponentRow; visible: boolean }) {
   if (!visible) return <Money value={undefined} />;
   if (row.lines.length === 0) return <span className="p10missing p10missing--none">در این برآورد ردیفی ندارد</span>;
   if (row.unit) return <>{row.unit.exact ? null : <span title="گردشده به ریال">≈ </span>}<Money value={row.unit.text} /></>;
-  return <span className="p10missing" data-testid="missing-input">{row.problems.map((p) => PROBLEM_FA[p]?.name ?? p).join("، ")}</span>;
+  return <span className="p10missing" data-testid="missing-input">{row.problems.map(problemName).join("، ")}</span>;
 }
 
 function Breakdown({ e }: { e: Estimate }) {
@@ -263,12 +269,13 @@ function Breakdown({ e }: { e: Estimate }) {
       </TableWrap>
       {!visible ? <p className="p10hint" data-testid="breakdown-restricted">ریز بها برای نقش شما بسته است؛ وضعیت و کامل‌بودن برآورد را می‌بینید.</p> : null}
       {e.completeness === "INCOMPLETE" ? (
-        <div className="p10why" role="status" data-testid="why-incomplete">
-          <strong>این برآورد ناقص است{e.problem_count > 0 ? ` (${toFaDigits(e.problem_count)} ورودی)` : ""} و عدد کل ندارد.</strong>
+        // one closed line, so that the page keeps its form for any number of reasons; the names stay in the rows above
+        <details className="p10why" data-testid="why-incomplete">
+          <summary data-testid="why-summary"><strong>ناقص است و عدد کل ندارد.</strong> <span className="p10why__open">{problems.length > 0 ? `${toFaDigits(problems.length)} علت` : "علت"}</span></summary>
           {problems.length > 0 ? (
-            <ul>{problems.map(([code, n]) => <li key={code} data-testid={`why-${code}`}><b>{PROBLEM_FA[code]?.name ?? code}</b> ({toFaDigits(n)}): {PROBLEM_FA[code]?.why ?? "علت از سرور بدون توضیح رسیده است."}</li>)}</ul>
+            <ul>{problems.map(([code, n]) => <li key={code} data-testid={`why-${code}`}><b>{problemName(code)}</b> ({toFaDigits(n)} ردیف): {problemWhy(code)}</li>)}</ul>
           ) : <p>تا {OPEN10.costing.text} تصویب نشود ({OPEN10.costing.id})، هیچ برآوردی کامل نمی‌شود.</p>}
-        </div>
+        </details>
       ) : null}
       {visible && (e.lines ?? []).length > 0 ? <LineDetails e={e} /> : null}
     </>
@@ -304,17 +311,18 @@ function BasisDialog({ onClose, onPick }: { onClose: () => void; onPick: (b: Bas
   const [opc, setOpc] = useState("");
   const [style, setStyle] = useState("");
   const [seen] = useState(() => new Map<string, string>());
-  const { can } = useAuth();
   const ready = [bom, opc, style].every((x) => UUID.test(x));
+  const fromBom = style !== "" && seen.get(bom) === style; // known from the chosen BOM: nothing to type
+  const styleId = UUID.test(style) ? style : ""; // a half-typed id opens no OPC list
   return (
     <Dialog title="مبنای فنی دیگر" onClose={onClose} testId="basis-dialog">
       <form className="form" onSubmit={(ev) => { ev.preventDefault(); if (ready) onPick({ style_revision_id: style, bom_revision_id: bom, opc_revision_id: opc }); }}>
         <p className="lead">نسخه تأییدشده BOM و OPC باید از یک نسخه استایل باشند.</p>
         <RefField label="نسخه BOM" noun="نسخه BOM" testId="basis-bom" value={bom} onChange={(v) => { setBom(v); const s = seen.get(v); if (s) { setStyle(s); setOpc(""); } }} permission={PERM4.bomRead} queryKey={[...K10.ref, "bom"]} fetchPage={pickBom(seen)} searchable={false} />
-        {can(PERM4.bomRead) && style !== "" ? <p className="p10hint">نسخه استایل این BOM: <code dir="ltr">{shortId(style)}</code></p> : (
+        {fromBom ? <p className="p10hint">نسخه استایل این BOM: <code dir="ltr">{shortId(style)}</code></p> : (
           <Field label="شناسه نسخه استایل" hint="همان نسخه استایل BOM و OPC.">{(id, h) => <input id={id} aria-describedby={h} className="input" dir="ltr" autoComplete="off" value={style} aria-invalid={style !== "" && !UUID.test(style)} onChange={(ev) => { setStyle(ev.target.value.trim()); }} data-testid="basis-style-id" />}</Field>
         )}
-        <RefField key={style} label="نسخه OPC" noun="نسخه OPC" testId="basis-opc" value={opc} onChange={setOpc} permission={PERM4.opcRead} queryKey={[...K10.ref, "opc", style]} fetchPage={pickOpc(style)} searchable={false} />
+        <RefField key={styleId} label="نسخه OPC" noun="نسخه OPC" testId="basis-opc" value={opc} onChange={setOpc} permission={PERM4.opcRead} queryKey={[...K10.ref, "opc", styleId]} fetchPage={pickOpc(styleId)} searchable={false} />
         <div className="form__actions">
           <button type="submit" className="btn btn--primary" disabled={!ready} data-testid="basis-use">استفاده از این مبنا</button>
           <button type="button" className="btn btn--secondary" onClick={onClose}>انصراف</button>
