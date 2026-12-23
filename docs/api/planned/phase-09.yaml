@@ -2,7 +2,8 @@
 x-aleekhan-fragment:
   phase: PHASE_09
   step: '09.1'
-  status: DRAFT, planned for 09.4, not routed
+  status: DRAFT. Part A (the 12 paths with x-aleekhan-status routed) is served since 09.4, without any seeded permission;
+    the other paths are planned and not routed.
   merge_into: docs/api/openapi-draft.yaml
   note: Kept apart while phases 06-11 are worked on at the same time. $ref targets that are not defined here are
     in openapi-draft.yaml.
@@ -33,11 +34,18 @@ x-aleekhan-fragment:
     RECEIPT_ALREADY_RETURNED: STATE_TRANSITION_NOT_ALLOWED
     SALES_DOCUMENT_IN_USE: STATE_TRANSITION_NOT_ALLOWED
     QTY_BELOW_SHIPPED: STATE_TRANSITION_NOT_ALLOWED
+    REQUIRED: VALIDATION_FAILED
+    INVALID: VALIDATION_FAILED
+    CODE_ALREADY_EXISTS: VALIDATION_FAILED
+    STATE_NOT_ALLOWED: STATE_TRANSITION_NOT_ALLOWED
+    APPROVER_IS_MAKER: SELF_APPROVAL_FORBIDDEN
   rules:
     stock_out: dispatchShipment is the only operation that takes goods out of stock for a customer; a sales document
       never posts stock (FG-02).
     quantities: Whole numbers in the unit of the order line.
     money: No price, cost, tax or invoice property.
+    not_available: A value that nothing in the system can answer yet is left out and named in not_available (or not_checked);
+      it is never sent as 0, an empty list or an OK.
     rahkaran: Read only.
 paths:
   /fg/summary:
@@ -79,7 +87,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /fg/locations:
-    x-aleekhan-status: planned
+    x-aleekhan-status: routed
     x-aleekhan-step: '09.4'
     get:
       tags:
@@ -143,6 +151,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -164,7 +174,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /fg/locations/{location_id}:
-    x-aleekhan-status: planned
+    x-aleekhan-status: routed
     x-aleekhan-step: '09.4'
     parameters:
     - name: location_id
@@ -200,6 +210,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -1281,7 +1293,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /dispatch/commitments:
-    x-aleekhan-status: planned
+    x-aleekhan-status: routed
     x-aleekhan-step: '09.4'
     get:
       tags:
@@ -1333,7 +1345,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /dispatch/sales-documents:
-    x-aleekhan-status: planned
+    x-aleekhan-status: routed
     x-aleekhan-step: '09.4'
     get:
       tags:
@@ -1405,6 +1417,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -1414,6 +1428,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -1435,7 +1451,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /dispatch/sales-documents/{sales_document_id}:
-    x-aleekhan-status: planned
+    x-aleekhan-status: routed
     x-aleekhan-step: '09.4'
     parameters:
     - name: sales_document_id
@@ -1467,6 +1483,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -1482,7 +1500,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /dispatch/sales-documents/{sales_document_id}/cancel:
-    x-aleekhan-status: planned
+    x-aleekhan-status: routed
     x-aleekhan-step: '09.4'
     parameters:
     - name: sales_document_id
@@ -1519,6 +1537,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -1542,7 +1562,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /dispatch/shipments:
-    x-aleekhan-status: planned
+    x-aleekhan-status: routed
     x-aleekhan-step: '09.4'
     get:
       tags:
@@ -1626,6 +1646,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -1647,7 +1669,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /dispatch/shipments/{shipment_id}:
-    x-aleekhan-status: planned
+    x-aleekhan-status: routed
     x-aleekhan-step: '09.4'
     parameters:
     - name: shipment_id
@@ -1679,6 +1701,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -1722,6 +1746,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -1745,7 +1771,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /dispatch/shipments/{shipment_id}/eligibility:
-    x-aleekhan-status: planned
+    x-aleekhan-status: routed
     x-aleekhan-step: '09.4'
     parameters:
     - name: shipment_id
@@ -1792,7 +1818,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /dispatch/shipments/{shipment_id}/match-document:
-    x-aleekhan-status: planned
+    x-aleekhan-status: routed
     x-aleekhan-step: '09.4'
     parameters:
     - name: shipment_id
@@ -1828,6 +1854,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -1914,7 +1942,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /dispatch/shipments/{shipment_id}/reopen-draft:
-    x-aleekhan-status: planned
+    x-aleekhan-status: routed
     x-aleekhan-step: '09.4'
     parameters:
     - name: shipment_id
@@ -1952,6 +1980,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -2039,7 +2069,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /dispatch/shipments/{shipment_id}/cancel:
-    x-aleekhan-status: planned
+    x-aleekhan-status: routed
     x-aleekhan-step: '09.4'
     parameters:
     - name: shipment_id
@@ -2077,6 +2107,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -2781,7 +2813,7 @@ components:
       type: object
       description: Information only; a warning never blocks (DEC-107). It is not given for returned goods, which
         have no Rahkaran receipt of ours; pick and dispatch check again under lock. Not eligible while the grade
-        rule (DEC-019) is undecided.
+        rule (DEC-019) is undecided, and never while not_checked names a condition.
       additionalProperties: false
       required:
       - shipment_id
@@ -2789,6 +2821,7 @@ components:
       - checked_at
       - findings
       - warnings
+      - not_checked
       properties:
         shipment_id:
           type: string
@@ -2799,7 +2832,7 @@ components:
           $ref: '#/components/schemas/UtcTimestamp'
         findings:
           type: array
-          maxItems: 500
+          maxItems: 2000
           items:
             type: object
             additionalProperties: false
@@ -2829,6 +2862,20 @@ components:
                 type: string
                 enum:
                 - RAHKARAN_RECEIPT_MISSING
+        not_checked:
+          type: array
+          description: Conditions of the departure that nothing in the system can prove yet. They are neither met nor broken.
+          uniqueItems: true
+          maxItems: 6
+          items:
+            type: string
+            enum:
+            - QC_RELEASE
+            - GRADE
+            - STOCK
+            - LOCATION
+            - NET_SHIPPED
+            - RAHKARAN_RECEIPT
     FgBlockedIssueRequest:
       type: object
       description: Release and kind (REWORK / SCRAP) come from the PHASE_08 disposition, never entered here.
@@ -3441,6 +3488,11 @@ components:
       - RECEIPT_ALREADY_RETURNED
       - SALES_DOCUMENT_IN_USE
       - QTY_BELOW_SHIPPED
+      - REQUIRED
+      - INVALID
+      - CODE_ALREADY_EXISTS
+      - STATE_NOT_ALLOWED
+      - APPROVER_IS_MAKER
       description: Field-level codes in Problem.errors[]; top-level ErrorCode is unchanged.
     FgStockRow:
       type: object
@@ -3555,6 +3607,8 @@ components:
           $ref: '#/components/schemas/UtcTimestamp'
     OpenCommitment:
       type: object
+      description: 'Either quantities and dispatchable_qty are given, or not_available names what is missing: until goods can leave
+        (part B) only the ordered and the planned quantity are known.'
       additionalProperties: false
       required:
       - serial_id
@@ -3563,9 +3617,15 @@ components:
       - order_line_id
       - customer_id
       - required_grade
-      - quantities
-      - dispatchable_qty
+      - ordered_qty
+      - planned_qty
       - requested_due_date
+      oneOf:
+      - required:
+        - quantities
+        - dispatchable_qty
+      - required:
+        - not_available
       properties:
         serial_id:
           type: string
@@ -3588,6 +3648,15 @@ components:
           - string
           - 'null'
           maxLength: 64
+        ordered_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        planned_qty:
+          type: integer
+          description: In all shipments that are not cancelled. A plan is no departure.
+          minimum: 0
+          maximum: 1000000
         quantities:
           $ref: '#/components/schemas/SerialQuantities'
         dispatchable_qty:
@@ -3599,6 +3668,20 @@ components:
           - string
           - 'null'
           format: date
+        not_available:
+          type: array
+          description: Quantities that nobody can know yet.
+          uniqueItems: true
+          minItems: 1
+          maxItems: 5
+          items:
+            type: string
+            enum:
+            - in_transit_qty
+            - delivered_qty
+            - net_shipped_qty
+            - outstanding_qty
+            - dispatchable_qty
     OpenCommitmentPage:
       type: object
       additionalProperties: false
@@ -3843,7 +3926,19 @@ components:
           format: uuid
         row_version:
           type: integer
+          description: 'It does not rise when a further shipment draws from the document (drawn_qty does): never judge by it whether
+            a copy is fresh.'
           minimum: 1
+        warnings:
+          type: array
+          description: Only in the answer of enterSalesDocument, and always there. The records meant are in similar_document_ids.
+          uniqueItems: true
+          maxItems: 2
+          items:
+            type: string
+            enum:
+            - SIMILAR_NUMBER
+            - NUMBER_OF_CANCELLED_DOCUMENT
     SalesDocumentCreateRequest:
       type: object
       description: 'Same document again: identical content returns the existing record (200); other content is ERP_DOCUMENT_CONFLICT.'
@@ -4122,6 +4217,8 @@ components:
           $ref: '#/components/schemas/UtcTimestamp'
     ShipmentLine:
       type: object
+      description: 'Either grades, picks and the received, refused and lost quantity are given, or not_available names what is missing:
+        until goods are picked and leave (part B) nobody knows them.'
       additionalProperties: false
       required:
       - shipment_line_id
@@ -4130,12 +4227,16 @@ components:
       - serial_number
       - order_line_id
       - document_line_id
-      - actual_grades
       - qty
-      - received_qty
-      - refused_qty
-      - lost_qty
-      - picks
+      oneOf:
+      - required:
+        - actual_grades
+        - received_qty
+        - refused_qty
+        - lost_qty
+        - picks
+      - required:
+        - not_available
       properties:
         shipment_line_id:
           type: string
@@ -4186,6 +4287,19 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/ShipmentPick'
+        not_available:
+          type: array
+          uniqueItems: true
+          minItems: 1
+          maxItems: 5
+          items:
+            type: string
+            enum:
+            - actual_grades
+            - picks
+            - received_qty
+            - refused_qty
+            - lost_qty
     ShipmentLineInput:
       type: object
       additionalProperties: false

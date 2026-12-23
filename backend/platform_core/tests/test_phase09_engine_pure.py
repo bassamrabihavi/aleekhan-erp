@@ -29,13 +29,6 @@ from .phase09_world import COMMANDS
 from .test_api_contract_planned_phase09 import by_id, fragment
 
 guards = import_module(f"platform_core.migrations.{GUARDS}")
-REPOSITORY_REASONS = {
-    R9.REQUIRED,
-    R9.INVALID,
-    R9.CODE_ALREADY_EXISTS,
-    R9.STATE_NOT_ALLOWED,
-    R9.APPROVER_IS_MAKER,
-}
 
 
 def _code(fn: Any, *args: Any, **kw: Any) -> list[str]:
@@ -80,8 +73,7 @@ def test_commands_take_exactly_the_contract_input() -> None:
 
 def test_every_reason_has_the_code_of_the_contract() -> None:
     contract = fragment()["x-aleekhan-fragment"]["refusal_reasons"]
-    assert {r for r in R9 if r.value not in contract} == REPOSITORY_REASONS
-    for reason in set(R9) - REPOSITORY_REASONS:
+    for reason in R9:
         assert REASON_CODE[reason].value == contract[reason.value], reason
     assert REASON_CODE[R9.APPROVER_IS_MAKER].value == "SELF_APPROVAL_FORBIDDEN"
 

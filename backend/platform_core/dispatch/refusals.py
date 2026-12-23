@@ -3,8 +3,7 @@ the top-level code is a stable one of ``engine/errors.py``, the reason is the ma
 ``errors[].code``.
 
 Reasons of ``docs/api/planned/phase-09.yaml`` keep their name and code. The five under "repository" are used
-by the other modules too and are not in that list yet. Reasons of part B are added with the commands that need
-them.
+by the other modules too. Reasons of part B are added with the commands that need them.
 
 ``detail`` texts are generic: never a person, a customer, a document number or a quantity.
 """

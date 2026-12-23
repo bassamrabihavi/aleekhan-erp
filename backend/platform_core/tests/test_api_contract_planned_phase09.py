@@ -1,4 +1,6 @@
-"""Rules for the PHASE_09 operations planned in ``docs/api/planned/phase-09.yaml`` (step 09.1).
+"""Rules for the PHASE_09 operations in ``docs/api/planned/phase-09.yaml`` (step 09.1). Since 09.4 the paths
+of part A are marked ``routed`` and served; ``test_api_phase09_contract`` and ``_flows`` check them on real
+responses. Everything else stays planned.
 
 The fragment is kept apart from ``openapi-draft.yaml`` while several phases are prepared at the same time.
 It is validated here merged into the shared contract, so a clash of path, operation or schema name fails.
@@ -6,19 +8,16 @@ It is validated here merged into the shared contract, so a clash of path, operat
 
 from __future__ import annotations
 
-import copy
-import functools
 import re
 from typing import Any
 
-import yaml
 from openapi_spec_validator import validate
 
+from platform_core.dispatch.commands import PERMISSION
 from platform_core.dispatch.rules import Refusal, ShipmentState
 
 from . import openapi_contract as oc
 
-FRAGMENT = oc.REPO_ROOT / "docs" / "api" / "planned" / "phase-09.yaml"
 DISCOVERY = oc.REPO_ROOT / "docs" / "discovery" / "PHASE_09_DISCOVERY.md"
 METHODS = ("get", "post", "patch")
 MFA = {
@@ -34,10 +33,8 @@ BLOCKED = {
 FORBIDDEN = re.compile(r"(^|_)(cost|price|tax|vat|invoice|amount|discount|phone|address)(_|$)")
 
 
-@functools.cache
 def fragment() -> dict[str, Any]:
-    doc: dict[str, Any] = yaml.safe_load(FRAGMENT.read_text(encoding="utf-8"))
-    return doc
+    return oc.phase09_fragment()
 
 
 def ops() -> list[tuple[str, str, dict[str, Any]]]:
@@ -53,22 +50,57 @@ def refs(op: dict[str, Any]) -> set[str]:
 
 
 def test_fragment_merges_into_the_shared_contract() -> None:
-    base, part = copy.deepcopy(oc.spec()), fragment()
-    assert not set(base["paths"]) & set(part["paths"])
-    assert not set(base["components"]["schemas"]) & set(part["components"]["schemas"])
-    base["paths"].update(part["paths"])
-    base["components"]["schemas"].update(part["components"]["schemas"])
+    base = oc.spec_with_phase09()  # refuses a clash of path or schema names
     ids = [i[m]["operationId"] for i in base["paths"].values() for m in oc.HTTP_METHODS if m in i]
     assert len(ids) == len(set(ids))
     validate(base)
 
 
-def test_nothing_is_routed_and_every_path_is_planned() -> None:
+def test_the_paths_of_part_a_are_routed_and_all_others_planned() -> None:
     assert len(ops()) == 49 and len(fragment()["paths"]) == 42
+    routed = set()
     for path, item in fragment()["paths"].items():
         assert path.startswith(("/fg/", "/dispatch/"))
-        assert (item["x-aleekhan-status"], item["x-aleekhan-step"]) == ("planned", "09.4")
+        assert item["x-aleekhan-step"] == "09.4" and item["x-aleekhan-status"] in ("planned", "routed")
         assert path not in oc.spec()["paths"]
+        if item["x-aleekhan-status"] == "routed":
+            routed |= {item[m]["operationId"] for m in METHODS if m in item}
+    assert routed == set(PERMISSION) and len(routed) == 16
+
+
+def test_what_is_not_known_is_named_and_never_filled() -> None:
+    """09.4: the values of part B are either all there or named in ``not_available``. A gap without a name is
+    no valid answer."""
+
+    def valid(schema: str, body: dict[str, Any]) -> bool:
+        ref = {"$ref": f"#/components/schemas/{schema}"}
+        return bool(oc.validator(ref, oc.spec_with_phase09()).is_valid(body))
+
+    some_id = "00000000-0000-4000-8000-00000000a0a0"
+    line: dict[str, Any] = dict.fromkeys(
+        ("shipment_line_id", "serial_id", "order_line_id", "document_line_id"), some_id
+    )
+    line |= {"line_no": 1, "serial_number": "1", "qty": 3}
+    known = {"actual_grades": ["SYN"], "picks": [], "received_qty": 1, "refused_qty": 1, "lost_qty": 1}
+    order: dict[str, Any] = dict.fromkeys(("serial_id", "order_id", "order_line_id", "customer_id"), some_id)
+    order |= {"serial_number": "1", "required_grade": None, "requested_due_date": None}
+    order |= {"ordered_qty": 10, "planned_qty": 3}
+    quantities = dict.fromkeys(("in_transit_qty", "delivered_qty", "net_shipped_qty", "outstanding_qty"), 1)
+    quantities["ordered_qty"] = 10
+    for schema, record, values in (
+        ("ShipmentLine", line, known),
+        ("OpenCommitment", order, {"quantities": quantities, "dispatchable_qty": 1}),
+    ):
+        names = fragment()["components"]["schemas"][schema]["properties"]["not_available"]["items"]["enum"]
+        assert valid(schema, {**record, "not_available": names}), schema
+        assert valid(schema, {**record, **values}), schema
+        assert not valid(schema, record), schema
+        assert not valid(schema, {**record, "not_available": []}), schema
+        assert not valid(schema, {**record, **values, "not_available": names}), schema
+    check = {"shipment_id": some_id, "eligible": False, "checked_at": "2030-01-01T00:00:00Z"}
+    check |= {"findings": [], "warnings": []}
+    assert valid("EligibilityResult", {**check, "not_checked": ["GRADE"]})
+    assert not valid("EligibilityResult", check)
 
 
 def test_permissions_concurrency_and_idempotency() -> None:

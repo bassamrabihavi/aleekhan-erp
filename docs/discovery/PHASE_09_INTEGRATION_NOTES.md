@@ -1,4 +1,4 @@
-# PHASE_09 / part A — integration notes (09.2 database: §1 – §9; 09.3 engine: §10 – §14)
+# PHASE_09 / part A — integration notes (09.2 database: §1 – §9; 09.3 engine: §10 – §14; 09.4 API: §15 – §18)
 
 Work-ahead: PHASE_09 is not formally started. Built 2026-12-23 on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` from
 `PHASE_09_DISCOVERY.md` (§5 build order, §6, §7.1). No shared register was edited. The orchestrator pastes the texts below
@@ -176,3 +176,42 @@ Nine commands and seven reads of the contract; `commands.PERMISSION` lists them.
 8. A location code is stored in capital letters, as in PHASE_06.
 9. A number of a sales document that is similar to a **cancelled** one gives no warning, only exactly the same number does.
 10. `run`, `canonical` and the locks do the same as `quality/commands.py` of PHASE_08 (not on this branch). One shared helper after the merge.
+
+## 15. The API of 09.4 part A
+`backend/platform_core/api/phase09/` (`common.py`, `bodies.py`, `views.py`, `urls.py`), included in `api/urls.py`: the 16 operations of
+`dispatch.commands.PERMISSION` on 12 paths. **Every call is 403 in the product**, because no permission is seeded. No migration, no change of a rule.
+- A command runs inside the shared `write` (`api/phase03/common.py`): record, audit row, event, the engine's own answer and the HTTP answer commit together.
+- The body is the view of the engine. A writer gets it also without the read permission.
+- In `docs/api/planned/phase-09.yaml` the 12 paths have `x-aleekhan-status: routed`; the other 30 stay `planned`. Changed schemas:
+  `ShipmentLine` and `OpenCommitment` (either all values of part B, or `not_available`; one of the two is required), `OpenCommitment` also `ordered_qty`
+  and `planned_qty`, `EligibilityResult` (`not_checked`, `findings` up to 2000, because 200 lines can have several findings each), `SalesDocument`
+  (`warnings`), `FgRefusalReason` (five reasons). Answers with one record have an `ETag`.
+- `ShipmentLine` is shared with four operations of part B (pick, departure, customer receipt, reconcile). Their operation objects are unchanged.
+
+## 16. What part B and the merge must change in the API
+1. When part B fills the values: give the fields, stop sending `not_available`, then remove it and the `oneOf` from the two schemas and make the fields required.
+   `OpenCommitment.ordered_qty` is then also in `quantities`.
+2. Merge of the fragment into `openapi-draft.yaml`: remove `x-aleekhan-status` and `x-aleekhan-step` of the routed paths; keep them for the planned ones. Then
+   delete `phase09_fragment`, `spec_with_phase09` and `phase09_paths` in `tests/openapi_contract.py` and the lines "09.4 part A" in
+   `test_route_parity_with_openapi`. `CONTRACT_VERSION` in `api/views.py` and `info.version` go up together.
+3. With the permission seed: `test_in_the_product_every_operation_is_403` and the seed of `phase09_world` are replaced by the matrix test, as in PHASE_06.
+
+## 17. Texts for the shared registers (09.4)
+- `docs/api/API_RUNTIME.md`: "PHASE_09, part A (work-ahead): 16 operations under `/fg/locations` and `/dispatch/…`; closed (403) until the matrix is seeded.
+  `getSalesDocument` is never 304: `drawn_qty` can change while the `ETag` stays."
+- `docs/engine/ERROR_CODES.md`: as in §13; new over HTTP is nothing. Codes of the body check (`UNKNOWN_FIELD`, `INVALID_UUID`, `OUT_OF_RANGE` …) are the shared ones.
+- `docs/integration/EVENT_CATALOGUE.md`: no new event. New audit action `dispatch.sales_document.repeat` (scope `effect: none`), see §18.2.
+- `CHANGELOG.md`: "09.4 API, part A (work-ahead): nine commands and seven reads for locations, sales documents and shipment plans. No migration, no permission."
+
+## 18. Strict readings and open points of 09.4
+1. A **missing** `Idempotency-Key` is 428 `IDEMPOTENCY_KEY_REQUIRED`, as in the whole API and in the fragment; a malformed one is 400.
+2. An identical repeat of `enterSalesDocument` writes one audit row (`…repeat`, no event) over HTTP. The engine alone writes none (§14.2), but the shared write
+   demands that every accepted write is audited.
+3. A refusal is the stored answer of its key for 24 hours (REV-0012), unlike in the engine, which keeps the key free. After a refusal the client sends a new key.
+   `If-Match` is not part of the compared content: the same key with another version gives the stored answer.
+4. The version of a document does not rise when a further shipment draws from it, so `If-Match` of `cancelSalesDocument` does not notice that. The rule
+   `SALES_DOCUMENT_IN_USE` does.
+5. `warnings` stands only in the answer of `enterSalesDocument`; a read gives `similar_document_ids`.
+6. Text with NUL or a lone surrogate is 400 before the shared write. The other modules do not check this: there a lone surrogate reaches the request hash,
+   which cannot encode it. Tried once with `createWarehouseLocation` (PHASE_06): 500. Not changed here; one check in the shared body reader would do for all.
+7. What happens to the first document when its number comes again with other content is asked (§14.1). Today: 409, nothing written, the first stays as it is.

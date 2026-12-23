@@ -729,12 +729,13 @@ def test_views_are_the_contract_minus_what_is_not_available(w: World, ln: Custom
 
     assert set(reads.list_locations(who)[0]) == fields("FgLocation")
     doc = reads.get_sales_document(who, dl.sales_document_id)
-    assert set(doc) == fields("SalesDocument") and set(doc["lines"][0]) == fields("SalesDocumentLine")
+    assert set(doc) == fields("SalesDocument") - {"warnings"}  # only in the answer of enterSalesDocument
+    assert set(doc["lines"][0]) == fields("SalesDocumentLine")
     view = reads.get_shipment(who, sh.pk)
     assert view == reads.list_shipments(who)[0] and set(view) == fields("Shipment")
     line = view["lines"][0]
     assert not set(line) & set(line["not_available"])
-    assert set(line) - {"not_available"} | set(line["not_available"]) == fields("ShipmentLine")
+    assert set(line) | set(line["not_available"]) == fields("ShipmentLine")
     (row,) = reads.list_open_commitments(who)
     gaps = set(row.pop("not_available"))
     assert gaps == {
@@ -745,12 +746,9 @@ def test_views_are_the_contract_minus_what_is_not_available(w: World, ln: Custom
         "dispatchable_qty",
     }
     assert not gaps & set(row)
-    assert set(row) - {"ordered_qty", "planned_qty"} == fields("OpenCommitment") - {
-        "quantities",
-        "dispatchable_qty",
-    }
+    assert set(row) == fields("OpenCommitment") - {"quantities", "dispatchable_qty", "not_available"}
     check = reads.check_shipment_eligibility(who, sh.pk)
-    assert set(check) - {"not_checked"} == fields("EligibilityResult")
+    assert set(check) == fields("EligibilityResult")
 
 
 def test_eligibility_is_never_ok_and_names_what_it_did_not_check(w: World, ln: CustomerOrderLine) -> None:
