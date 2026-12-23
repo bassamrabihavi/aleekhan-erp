@@ -126,6 +126,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-23T21:13:55+00:00` decision id=DEC-148 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card 19:00 UTC unanswered 2h: (a)
+- `2026-12-23T21:13:55+00:00` decision_added id=DEC-148 status=OPEN
 - `2026-12-23T20:45:57+00:00` decision id=DEC-098 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 18:41 UTC 2026-12-23, unanswered 2h; option (a); reversible, later answer wins
 - `2026-12-23T19:58:01+00:00` decision id=DEC-120 status=APPROVED by=Bassam (employer) note=PHASE_07 card 11:29:48 UTC 2026-12-23 option (c): person's figures seen by the person, line supervisor, production manager and management; no ranking, no export, no pay link; retention open
 - `2026-12-23T18:39:48+00:00` decision id=DEC-096 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins
@@ -139,5 +141,3 @@ flowchart LR
 - `2026-12-23T11:28:29+00:00` decision id=DEC-147 status=APPROVED by=Bassam (employer) note=PHASE_08 card 10:32 UTC (a)
 - `2026-12-23T11:28:29+00:00` decision_added id=DEC-147 status=OPEN
 - `2026-12-23T11:28:29+00:00` decision id=DEC-015 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 10:32 UTC 2026-12-23 option (a): two separate figures, ledger is lots/places/holds/reservations, no negative stock (confirms PROVISIONAL)
-- `2026-12-23T08:33:41+00:00` step phase=PHASE_06 step=06.7 state=IN_REVIEW commit=8e328ce
-- `2026-12-23T08:33:09+00:00` decision id=DEC-118 status=APPROVED by=Bassam (employer) note=PHASE_07 card 06:31:49 UTC (a)

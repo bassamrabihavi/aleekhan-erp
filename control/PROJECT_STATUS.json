@@ -3618,6 +3618,20 @@
       "resolution": "PHASE_08 card 10:32 UTC (a)",
       "decided_by": "Bassam (employer)",
       "decided_at": "2026-12-23T11:28:29+00:00"
+    },
+    {
+      "id": "DEC-148",
+      "priority": "P1",
+      "gate": "Phase-9",
+      "domain": "Dispatch",
+      "issue": "شماره حواله تکراری با محتوای دیگر: ورود دوم رد و حواله اول در وضعیت CONFLICT متوقف تا رفع — N9-13",
+      "status": "PROVISIONAL",
+      "owner": "کارفرما",
+      "phase": "PHASE_09",
+      "source": "PHASE_09 thread 2026-12-23",
+      "resolution": "PHASE_09 card 19:00 UTC unanswered 2h: (a)",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-23T21:13:55+00:00"
     }
   ],
   "ready_for_test": [
@@ -7553,7 +7567,21 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "card asked in PHASE_06 thread 18:41 UTC 2026-12-23, unanswered 2h; option (a); reversible, later answer wins"
+    },
+    {
+      "at": "2026-12-23T21:13:55+00:00",
+      "kind": "decision_added",
+      "id": "DEC-148",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T21:13:55+00:00",
+      "kind": "decision",
+      "id": "DEC-148",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_09 card 19:00 UTC unanswered 2h: (a)"
     }
   ],
-  "updated_at": "2026-12-23T20:45:57+00:00"
+  "updated_at": "2026-12-23T21:13:55+00:00"
 }
