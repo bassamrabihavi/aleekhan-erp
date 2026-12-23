@@ -1,3 +1,64 @@
+VERDICT: PASS
+
+(Round 2. Advisory content review. PHASE_11 is not formally started, so this is not a formal step status or Gate result.)
+
+PHASE/STEP: PHASE_11 / 11.3 Domain Engine (preparatory)
+COMMIT: 4be3b1a (rework e9f0d0f + 33bb2e7, gates 4be3b1a; b29b536 changes only the sha in the report)
+
+All nine issues of round 1 are closed. No P0 or P1 is left. The new filter is now sometimes too strict: it refuses harmless texts with several numbers (REV-1151, P2). That is a loss of use, not of data. It must be fixed before the assistant is turned on.
+
+ISSUES OF ROUND 1:
+| Issue | Result | Own evidence |
+|---|---|---|
+| REV-1141 P1 | closed | about 40 spellings (commas, slashes, lines, underscores, circled, superscript and mathematical digits, words in between, false dates), with and without the customer right: no phone number written in digits leaves; it is refused or its groups become the marker. What still stays is flagged and waits for the person: numbers written in words («نهصد و دوازده …», Chinese numerals) and a rounded amount («850 هزار»). Four groups that all look like years stay without a flag |
+| Mandatory confirmation | holds | not possible: queue without confirmation, run before it, confirm for somebody else, with an old version or twice, change the text before or after it. The database refuses the direct updates as well |
+| REV-1142 | closed | «آزادی», «آزادیها», «نساجی» become the marker. A misspelt or cut name is flagged |
+| REV-1143 | closed | 36 combinations of wrong reasons and wrong job ids: one audit row each |
+| REV-1144 | closed | 313 (exists) and 314 (does not) give the same text and flags |
+| REV-1145 | closed | the regression test fails when the check is removed |
+| REV-1146 | closed | tool permission revoked after the tool call: REFUSED, no answer. The answer is hidden at display after the right is lost |
+| REV-1147 | closed | 400 random patterns, 3,000 customer names: a question of 4,000 characters or an answer of 20,000 takes 1.05 s at most (the slowest was an answer) |
+| REV-1148 | closed | regression test |
+| REV-1149 | closed | report above the bound: FAILED, gateway SUSPENDED, booked up to the reservation, counted. Rest: REV-1153 |
+
+DELIBERATE FAULTS AGAINST THE NEW CODE (25, in a copy): 22 caught. Three survive:
+- the runner no longer looks at the confirmation: harmless, the database constraint makes that state impossible;
+- the rights of used results are not asked again, and the permission of used tools is not asked again: REV-1152.
+
+CHECKS (changes against round 1 only):
+- R01 / R02 ✔ DEC-133 (a) opens only `createRule`. "Which scope wins" has its own gate `scope_precedence` = N11-12, without a number. DEC-134 to DEC-142 are OPEN in `control/` and their gates are closed. The merge cd2f936 changes no file below `backend/`.
+- R03 ✔ 1101 changed in place (two constraints). Migration tests rerun, no missing migration. A database of the earlier version must be recreated (declared).
+- R05 ✔ The DEC-111 registry line matches the implementation reviewed in round 1.
+- R08 ✔ The ✘ of round 1 is lifted. Secret scan: 0 findings.
+- R12 ✔ see below. R13 ✔ contract wording for 11.4 is listed in REPORT section 1a.
+- All other checks as in round 1.
+
+RERUNS (own databases test_rev113_*, since dropped):
+| Check | Result |
+|---|---|
+| assistant: static, filter, engine, races, review R1 | 425 passed, same as the two logs (245 + 180) |
+| monitoring, rules, fields, expression, races, schema, params / jobs, rule registry | 327 passed |
+| PHASE_11 migrations, PHASE_06 contract, planned contract | 146 passed |
+| own probes | 17 passed |
+| ruff, format, mypy (561 files), makemigrations --check, secret scan | clean |
+| existing migrations (14 + 9 + 11), db_roundtrip, roles_check | log only |
+
+NEW ISSUES:
+- REV-1151 [P2, before the assistant is turned on] `backend/platform_core/ai/outbound.py:247` (`_chain_problem`), `:259` — Several ordinary numbers together are taken for a phone number. **Questions:** «مقدار 2500 و 3600 متر», «ساعت 14:30 تا 16:45», «هفته 12 و 13 و 14 و 15», and two serials that are not found («سریال 7731 و 7732») end `PERSONAL_DATA_IN_QUESTION`; the text is lost and the reason is wrong. **Answers:** «خط ۱: ۴۸۰ از ۶۰۰ دقیقه، خط ۲: ۵۲۰ از ۶۰۰ دقیقه [1]», a small table of lines and loads, or a time span end `OUTPUT_BLOCKED` after the call was paid. The tool gives `480.000000`, the model writes 480, so the value is not recognised as returned. This is the normal form of an answer about the plan. — Fix: in an answer, compare numbers by value with those the tools returned, whole numbers included; treat a clock time like a date; do not join numbers across a unit or between labelled items; judge serials after «سریال» one by one. The refusals of REV-1141 must stay. — Test: these texts pass, the REV-1141 list is still refused, and one plan answer with four figures works end to end.
+- REV-1152 [P3] `backend/platform_core/ai/runner.py:271` (`_rights_left`) — The code is right, but no test fails when one of its two halves is removed. — Fix: a test that revokes only the tool permission during a question, and one where only `commercial.order.read` is lost after `serial_tracking`.
+- REV-1153 [P3] `runner.py:313` (`_cost`) — A report of 10^12 tokens or more, or a negative one, is booked as "not reported" and the gateway stays on, while a smaller false report stops it. — Fix: treat an impossible report like one above the bound, or show it separately in the usage view. — Test: both values.
+
+REGISTRY LINE DEC-110: it may be added now. The allow-list, the filter and the confirmation do what DEC-110 says. The line only lets a second person approve a tool for a role; sending still needs DEC-137, DEC-140, a provider, a ceiling and the permissions. The expected lists in `test_engine_rules_state.py` and `test_api_phase06_contract.py` change with it. REV-1151 does not block the line; it blocks turning the assistant on.
+
+EMPLOYER ATTENTION:
+- از این پس هیچ پرسشی بدون دیدن و تأیید متن نهایی توسط خود کاربر فرستاده نمی‌شود.
+- دستیار هنوز خاموش است. برای روشن شدن، سرویس‌دهنده و سقف هزینه (DEC-140) و مدت نگهداری متن‌ها (DEC-137) لازم است.
+- اگر برای یک مورد دو قانون با دامنه متفاوت وجود داشته باشد، هنوز معلوم نیست کدام مقدم است (N11-12). سیستم تا تصمیم شما متوقف می‌ماند.
+
+---
+
+## Round 1 (commits 49c4ece, 2b3d4f8)
+
 VERDICT: REWORK
 
 (Advisory content review. PHASE_11 is not formally started, so this is not a formal step status or Gate result.)
