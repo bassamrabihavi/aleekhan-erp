@@ -9,6 +9,9 @@ batch although it posts nothing there: otherwise it could pass a receipt reversa
 (P07-INV-17). The new batch of a split needs no lock, nobody else can see it. ``reverse_fg_receipt`` locks
 the batch of the receipt.
 
+The receipt row needs no lock of its own: a receipt belongs to one batch for ever, and receiving, reversing a
+receipt, settling a reversed one (RECEIPT_REVERSED) and reversing the disposition all lock that batch first.
+
 The work order row is taken for update by every posting: its state depends on all its batches.
 """
 

@@ -120,6 +120,7 @@ class Mirror:
                     "source_id": as_uuid((str(self.order.pk), b.source_id)),
                     "returned_qty": b.returned_qty,
                     "source_work_batch": self.batches[b.source_batch],
+                    "source_receipt_id": b.source_receipt and as_uuid((str(self.order.pk), b.source_receipt)),
                     "opening_key": f"syn-{uuid.uuid4()}",
                 }
             row, rows = f7.batch(self.order, b.planned, b.route, self.ops, self.line, **over)

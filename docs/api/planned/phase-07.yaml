@@ -6018,9 +6018,12 @@ components:
       - ORDER
       - CUSTOMER_RETURN
       - STORE_BLOCKED
+      - RECEIPT_REVERSED
       description: ORDER = made for the work order (source id null). CUSTOMER_RETURN = back from the customer (source id
         = return id). STORE_BLOCKED = goods in the finished-goods store that Quality sends to rework or scrap (source id
-        = blocked-goods disposition id of Quality).
+        = blocked-goods disposition id of Quality). RECEIPT_REVERSED = goods of a finished-goods receipt that was wrong
+        and reversed, sent to rework or scrap by Quality after quarantine and recount (source id = disposition id of Quality
+        for the quarantined goods).
     HandoverCount:
       type: object
       additionalProperties: false
@@ -8905,7 +8908,8 @@ components:
         set exactly for a RETURNED_GOODS batch; its work_order_id is the order of the source batch, for its pinned revisions
         only. finished_qty = the smaller of the units released at the final gate and the good output of the last operation
         (packing), in output units. fg_received_qty = net finished-goods receipts booked by apply_fg_receipt, never above
-        finished_qty. receivable_qty = finished_qty - fg_received_qty.
+        finished_qty. receivable_qty = finished_qty - fg_received_qty - settled units; settled = units of a reversed receipt
+        that Quality sent to rework or scrap (source_kind RECEIPT_REVERSED), never receivable again under their old release.
       required:
       - work_batch_id
       - batch_kind
@@ -9433,7 +9437,9 @@ x-aleekhan-conventions:
     finished_goods_rule: Receipts are booked by PHASE_09 calling apply_fg_receipt / reverse_fg_receipt in its own transaction
       under the batch lock; the events fg.receipt.confirmed and fg.receipt.reversed are for other readers. Net received
       <= finished_qty = min(released at the final gate, good output of the last operation) per batch, and <= released per
-      submission and disposition. No undo, scrap or reversal may push finished_qty below it (GOODS_ALREADY_RECEIVED). A
+      submission and disposition. Units of a reversed receipt that Quality sent to rework or scrap are settled -
+      everywhere here net received means net received + settled, so they are never received again under the old release.
+      No undo, scrap or reversal may push finished_qty below it (GOODS_ALREADY_RECEIVED). A
       PARTIALLY_DELIVERED serial does not stop production postings.
     quantity_rule: 'WIP-01: for every edge p -> s of the pinned OPC, intake(s) x units_per_output(p)
       <= (output(p) - withdrawn(p, s)) x units_per_output(s), withdrawn = units a parallel operation lost there (shared_unit_rule);
@@ -9453,7 +9459,10 @@ x-aleekhan-conventions:
     - receivable_quantity
     returned_goods_rule: A RETURNED_GOODS batch is outside the work order quantity and completion, earns no output or SWU
       credit, and enters QC as submission 1 with origin REWORK, no parent and source_id. Split, merge, line split and replacement
-      are refused (RETURN_BATCH_NOT_ALLOWED).
+      are refused (RETURN_BATCH_NOT_ALLOWED). source_kind RECEIPT_REVERSED needs source_receipt_id, a reversed receipt of
+      the source batch (STATE_NOT_ALLOWED while it is in force); the other kinds refuse it. Its units, over all source
+      ids, <= the quantity of that receipt (RETURN_EXCEEDS_RETURNED_QTY); refused when they were received again (GOODS_ALREADY_RECEIVED)
+      or their release was taken back (DISPOSITION_REVERSED). They do not count as sent back.
     material_rule: Production never writes warehouse_stock_ledger. ISSUE and RETURN stay Warehouse postings (PHASE_06).
     machine_stop_rule: Machine stops stay in maintenance_downtime (recordDowntime); production_downtime only references
       them.

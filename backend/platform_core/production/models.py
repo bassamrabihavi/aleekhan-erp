@@ -318,10 +318,17 @@ class WorkBatch(AuditColumns):
     source_id = models.UUIDField(
         null=True,
         blank=True,
-        db_comment="CUSTOMER_RETURN: return id; STORE_BLOCKED: blocked-goods disposition id. " + UUID_08,
+        db_comment="CUSTOMER_RETURN: return id; STORE_BLOCKED: blocked-goods disposition id;"
+        " RECEIPT_REVERSED: disposition id of the quarantined goods. " + UUID_08,
     )
     returned_qty = models.IntegerField(null=True, blank=True)
     source_work_batch = _fk("platform_core.WorkBatch", null=True)
+    source_receipt_id = models.UUIDField(
+        null=True,
+        blank=True,
+        db_comment="RECEIPT_REVERSED: the reversed receipt, receipt_id in production_fg_receipt"
+        " (composite foreign key with the source batch).",
+    )
     opening_key = models.CharField(max_length=128, null=True, blank=True)
 
     class Meta:
@@ -363,6 +370,10 @@ class WorkBatch(AuditColumns):
                     & ~Q(source_kind="ORDER")
                 ),
             ),
+            _ck(
+                "production_work_batch_source_receipt",
+                _exactly_when("source_receipt_id", Q(source_kind="RECEIPT_REVERSED")),
+            ),
             _ck("production_work_batch_not_own_source", ~Q(source_work_batch=F("id"))),
             _ck("production_work_batch_not_into_itself", ~Q(merged_into=F("id"))),
             _ck("production_work_batch_merged_into", _exactly_when("merged_into", Q(status="MERGED"))),
@@ -377,7 +388,7 @@ class WorkBatch(AuditColumns):
         indexes = [
             models.Index(fields=["work_order", "status"], name="ix_pwb_order_status"),
             models.Index(fields=["source_kind", "source_id"], name="ix_pwb_source"),
-            *_ix("pwb", "serial", "opc_revision", "merged_into", "source_work_batch"),
+            *_ix("pwb", "serial", "opc_revision", "merged_into", "source_work_batch", "source_receipt_id"),
             *_audit_indexes("pwb"),
         ]
 
@@ -1259,6 +1270,8 @@ class FgReceiptMirror(models.Model):
         db_table = "production_fg_receipt"
         constraints = [
             UniqueConstraint(fields=["receipt_id"], name="uq_production_fg_receipt_receipt"),
+            # target of a composite FK
+            UniqueConstraint(fields=["receipt_id", "work_batch"], name="uq_production_fg_receipt_batch"),
             UniqueConstraint(fields=["reversal_id"], name="uq_production_fg_receipt_reversal"),
             _at_least("production_fg_receipt", "qty", 1),
             _ck(

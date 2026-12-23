@@ -45,6 +45,7 @@ erDiagram
     production_batch_operation ||--o{ production_rework_order : ""
     production_replacement_request ||--o{ production_replacement_request_scrap : "scrap it uses"
     production_work_batch ||--o{ production_fg_receipt : "mirror of finished goods"
+    production_fg_receipt |o--o{ production_work_batch : "reversed receipt, its units settled"
     production_work_batch ||--o{ production_bundle : ""
     production_bundle ||--o{ production_bundle_label : "hash only"
     production_work_batch ||--o{ production_batch_transfer : "between lines"
@@ -95,6 +96,8 @@ disposition lines - replacement requests - receipts - statuses. An order that is
 - Batch and order rules are **deferred constraint triggers**: they judge the end of the transaction, as the engine
   judges the end of an action. A test must use `SET CONSTRAINTS ALL IMMEDIATE`, or commit.
 - Units opened for one returned-goods source are added up across work orders under an advisory lock of the source.
+- `source_receipt_id` of a batch (RECEIPT_REVERSED) is the `receipt_id` of the mirror row, with a composite foreign key that also holds
+  the source batch. The receipt row is not locked: all who write it or lean on it lock its batch first (race tests).
 
 Errors: SQLSTATE 23514 for a broken rule, 23001 for a change of history. Text: `constraint: REASON_OF_THE_ENGINE (detail)`.
 
@@ -113,7 +116,8 @@ Errors: SQLSTATE 23514 for a broken rule, 23001 for a change of history. Text: `
 | no output on closed work; no batch cancelled under open work | `..._ledger_activity_open`, `..._cancelled_idle` |
 | an applied offline quantity has one posting of its own; the resolver is not the author (INV-14) | `..._offline_event_posted`, `..._offline_posting_*`, `..._offline_conflict_*` |
 | decisions not above the submitted units; reversed once and whole (INV-09, 18) | `production_qc_disposition_*` |
-| receipts not above the released units; sent-back units (INV-16, 17) | `production_fg_receipt_*`, `..._work_batch_sent_back`, `..._returned` |
+| receipts and settled units not above the finished and released ones; sent-back units (INV-16, 17) | `production_fg_receipt_*`, `..._work_batch_sent_back`, `..._returned` |
+| settled units: a reversed receipt of the source batch, not above it, its release in force and not received again | `..._work_batch_source_receipt`, `..._work_batch_settled_*` |
 | scrap on a branch names the place on the others | `..._ledger_withdrawn` |
 | pins, lifecycles (`machines.EDGES`), closed and cancelled orders | `*_frozen`, `*_lifecycle`, `*_order_open` |
 

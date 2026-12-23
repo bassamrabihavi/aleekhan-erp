@@ -208,6 +208,22 @@ def check_ledger(book: OrderBook) -> None:
         if rec.reversal is None:
             received[rec.batch] += rec.qty
             per_disposition[rec.disposition] += rec.qty
+    settled: Counter[int] = Counter()
+    per_source: Counter[Any] = Counter()
+    per_receipt: Counter[Any] = Counter()
+    for x in book.batches:
+        if x.source_kind != SourceKind.ORDER:
+            per_source[(x.source_kind, x.source_id)] += x.planned
+            assert per_source[(x.source_kind, x.source_id)] <= (x.returned_qty or 0), "INV-17 source"
+        assert (x.source_receipt is not None) == (x.source_kind == SourceKind.RECEIPT_REVERSED)
+        if x.source_receipt is not None:
+            rec = book.receipts[x.source_receipt]
+            assert rec.reversal is not None and rec.batch == x.source_batch, "INV-17 settled"
+            assert (x.returned_qty or 0) <= rec.qty, "INV-17 settled"
+            settled[rec.batch] += x.planned
+            per_disposition[rec.disposition] += x.planned
+            per_receipt[rec.id] += x.planned
+            assert per_receipt[rec.id] <= rec.qty, "INV-17 settled above the reversed receipt"
     for d_id, n in per_disposition.items():
         d = book.dispositions[d_id]
         assert d_id not in book.disposition_reversals, "INV-16 received from a reversed decision"
@@ -224,8 +240,9 @@ def check_ledger(book: OrderBook) -> None:
         done = min(out[r.last], out[r.final])
         assert out[r.last] <= b.planned, "INV-03"
         assert b.finished == done <= b.attainable <= max(b.planned, 0), "finished / attainable"
-        assert received[b.id] <= done, "INV-16 received above finished"
-        back = sum(x.planned for x in book.batches if x.source_batch == b.id)
+        assert received[b.id] + settled[b.id] <= done, "INV-16 received above finished"
+        assert book.receivable(b.id) == done - received[b.id] - settled[b.id], "receivable"
+        back = sum(x.planned for x in book.batches if x.source_batch == b.id) - settled[b.id]
         assert back <= received[b.id], "INV-17"
         for sec in r.sections:  # every branch has lost the same units
             losses = {
@@ -545,8 +562,8 @@ class World:
 class Player:
     """Random commands on a whole work order: legal and illegal ones, all kinds, several batches."""
 
-    def __init__(self, made: Made, quantity: int, r: random.Random) -> None:
-        self.r, self.made = r, made
+    def __init__(self, made: Made, quantity: int, r: random.Random, actions: tuple[str, ...] = ()) -> None:
+        self.r, self.made, self.actions = r, made, actions or self.ACTIONS
         self.book = OrderBook(quantity, RECOMMENDED, made.pairs)
         self.n = 0
         self.accepted: Counter[str] = Counter()
@@ -576,10 +593,21 @@ class Player:
         *["receive"] * 2,
         "unreceive",
         "returned",
+        *["settle"] * 3,  # last: the runs before it are still found with ``BEFORE_SETTLEMENT``
+    )
+    BEFORE_SETTLEMENT = ACTIONS[:-3]
+    # around the finished goods, for an order whose units are all released
+    AFTER_RELEASE = (
+        *["receive"] * 4,
+        *["unreceive"] * 3,
+        *["settle"] * 4,
+        *("returned", "undo", "undecide", "scrap", "output", "submit", "replace", "split"),
+        *["rework_done"] * 2,
+        *["decide"] * 3,
     )
 
     def step(self) -> str | None:
-        name = self.r.choice(self.ACTIONS)
+        name = self.r.choice(self.actions)
         try:
             ran = getattr(self, name)()
         except AleekhanError as exc:
@@ -753,6 +781,26 @@ class Player:
         )
         return None
 
+    def settle(self) -> bool | None:
+        """Quality sends units of a reversed receipt to rework or scrap; now and then of one in force."""
+        undone = [x for x in self.book.receipts.values() if x.reversal is not None]
+        known = list(self.book.receipts.values()) if self.r.random() < 0.05 else undone
+        if not known:
+            return False
+        rec = self.r.choice(known)
+        total = self.r.randint(1, rec.qty + (self.r.random() < 0.1))
+        self.book.open_returned_goods(
+            SourceKind.RECEIPT_REVERSED,
+            f"src{self.key()}" if self.r.random() < 0.7 else f"src{self.r.randint(0, 5)}",
+            rec.batch,
+            self.r.choice([Outcome.REWORK, Outcome.SCRAP]),
+            returned_qty=total,
+            qty=self.r.randint(1, total),
+            key=self.key(),
+            source_receipt=rec.id,
+        )
+        return None
+
     # ---- to the end: is the plan still reachable and can the order close?
     def finish(self) -> None:
         book = self.book
@@ -799,8 +847,6 @@ class Player:
             s = self.book.submissions[d.submission]
             if s.is_final_gate and d.id not in self.book.disposition_reversals:
                 free = sum(x.qty for x in d.lines if x.outcome == Outcome.RELEASED)
-                n = min(
-                    free - self.book.net_received(s.batch, disposition=d.id), self.book.receivable(s.batch)
-                )
+                n = min(free - self.book.dealt_with(s.batch, disposition=d.id), self.book.receivable(s.batch))
                 if n > 0:
                     self.book.receive(f"r{self.key()}", s.batch, s.id, d.id, "syn-release", n)

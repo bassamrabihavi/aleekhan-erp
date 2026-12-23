@@ -168,6 +168,82 @@ def test_two_orders_open_the_same_returned_unit() -> None:
     assert m.WorkBatch.objects.filter(source_id=source).count() == 1
 
 
+def test_the_units_of_a_reversed_receipt_are_settled_or_received_again_not_both() -> None:
+    """Receipt row without a lock of its own: the batch stands between the sessions, whoever comes first."""
+    for first_settles in (True, False):
+        s = Shop(1)
+        name = s.receive()
+        d = next(iter(s.book.dispositions.values()))
+        s.book.reverse_receipt(name, f"y{s.key()}", "synthetic")
+        s.save()
+        receipt = as_uuid((str(s.order.pk), name))
+
+        def settle(s: Shop = s, name: str = name) -> None:
+            s.book.open_returned_goods(
+                SourceKind.RECEIPT_REVERSED, f"q{s.key()}", 0, Outcome.REWORK,
+                returned_qty=1, qty=1, key=s.key(), source_receipt=name,
+            )  # fmt: skip
+            s.save()
+
+        def settle_row(s: Shop = s, receipt: Any = receipt) -> Any:
+            source = as_uuid(("other", s.key()))
+            return f7.returned_goods(s.m.batches[0], source, returned_qty=1, qty=1, receipt_id=receipt)
+
+        def receive(s: Shop = s, d: Any = d) -> Any:
+            return m.FgReceiptMirror.objects.create(
+                receipt_id=as_uuid(("again", s.key())),
+                work_batch=s.m.batches[0],
+                qc_submission=s.m.submissions[d.submission],
+                qc_release_id=as_uuid("syn-release"),
+                disposition_id=as_uuid(d.id),
+                qty=1,
+                transaction=f7.posting(s.order),
+            )
+
+        if first_settles:
+            result = _second_session_waits_for_first(_whole(receive), settle)
+            _refused(result, "RECEIPT_EXCEEDS_RELEASED")
+        else:
+            result = _second_session_waits_for_first(_whole(settle_row), receive)
+            _refused(result, "GOODS_ALREADY_RECEIVED")
+        used = m.FgReceiptMirror.objects.filter(work_batch=s.m.batches[0], reversal_id=None).count()
+        used += m.WorkBatch.objects.filter(source_receipt_id=receipt).count()
+        assert used == 1
+
+
+def test_two_sessions_settle_the_same_receipt_or_settle_against_its_reversal() -> None:
+    for reversal_first in (False, True):
+        s = Shop(1)
+        name = s.receive()
+        receipt = as_uuid((str(s.order.pk), name))
+        undo = {"reversal_reason": "synthetic", "reversed_at": Now()}
+
+        def reverse(s: Shop = s, undo: Any = undo) -> None:
+            post = f7.posting(s.order)
+            m.FgReceiptMirror.objects.filter(work_batch=s.m.batches[0]).update(
+                reversal_id=as_uuid(("y", s.key())), reversal_transaction=post, **undo
+            )
+
+        def settle(s: Shop = s, name: str = name) -> None:
+            s.book.open_returned_goods(
+                SourceKind.RECEIPT_REVERSED, "q", 0, Outcome.SCRAP,
+                returned_qty=1, qty=1, key=s.key(), source_receipt=name,
+            )  # fmt: skip
+            s.save()
+
+        def settle_row(s: Shop = s, receipt: Any = receipt) -> Any:
+            source = as_uuid(("other", s.key()))
+            return f7.returned_goods(s.m.batches[0], source, returned_qty=1, qty=1, receipt_id=receipt)
+
+        if reversal_first:  # the waiting settlement sees the reversal; only its missing link is refused
+            result = _second_session_waits_for_first(_whole(settle_row), reverse)
+            _refused(result, "return_opened")
+        else:
+            s.book.reverse_receipt(name, "y", "synthetic")
+            s.save()
+            _refused(_second_session_waits_for_first(_whole(settle_row), settle), "settled_qty")
+
+
 def test_two_sessions_take_two_lines_without_a_split() -> None:
     s = Shop(4, 2, 2)
     m.BatchOperation.objects.filter(pk__in=[s.row("cut", 0).pk, s.row("cut", 1).pk]).update(line=None)

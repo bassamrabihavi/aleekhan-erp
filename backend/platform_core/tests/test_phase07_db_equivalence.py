@@ -10,6 +10,8 @@ import copy
 import os
 import random
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from itertools import product
 from types import SimpleNamespace
 from typing import Any
@@ -26,7 +28,7 @@ from platform_core.production.route import check_release
 
 from .phase07_mirror import Mirror
 from .phase07_shop import bom_is_valid, random_floor
-from .phase07_world import Player, random_route, rng
+from .phase07_world import Player, check_ledger, random_route, rng
 
 pytestmark = pytest.mark.django_db
 
@@ -55,6 +57,7 @@ def without_rules(before: Player, monkeypatch: pytest.MonkeyPatch) -> Player | N
     """The refused step again, by an engine that checks no quantity rule."""
     with monkeypatch.context() as m:
         m.setattr(book_mod, "RULES", {})
+        m.setattr(book_mod.OrderBook, "_settle", lambda *_: None)
         return before if before.step() else None
 
 
@@ -83,7 +86,7 @@ def floor_route(r: random.Random) -> Any:
 @pytest.mark.parametrize("seed", SEEDS)
 def test_random_runs_give_the_same_figures_and_refusals(seed: int, monkeypatch: pytest.MonkeyPatch) -> None:
     r = rng(seed)
-    run(valid_route(r), r, monkeypatch)
+    run(valid_route(r), r, monkeypatch, Player.BEFORE_SETTLEMENT if seed == 1065 else Player.ACTIONS)
 
 
 @pytest.mark.parametrize("seed", FLOORS)
@@ -94,16 +97,35 @@ def test_random_processes_give_the_same_figures_and_refusals(
     run(floor_route(r), r, monkeypatch)
 
 
-def run(made: Any, r: random.Random, monkeypatch: pytest.MonkeyPatch) -> None:
-    p = Player(made, r.randint(2, 8), r)
+@pytest.mark.parametrize("seed", FLOORS)
+def test_receipts_reversals_and_settlements_give_the_same(seed: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    """All units are released first; then the random steps stay around the finished goods."""
+    r = rng(20_000 + seed)
+    run(valid_route(r), r, monkeypatch, Player.AFTER_RELEASE, released=True)
+
+
+def run(
+    made: Any,
+    r: random.Random,
+    monkeypatch: pytest.MonkeyPatch,
+    actions: tuple[str, ...] = Player.ACTIONS,
+    *,
+    released: bool = False,
+) -> None:
+    p = Player(made, r.randint(2, 8), r, actions)
     m = Mirror(p.book, p.made.facts)
     m.attempt(p.book)
     m.compare(p.book)
+    if released:
+        with one_by_one(p.book, m):
+            p.finish()
     for _ in range(STEPS):
         before = snapshot(p)
-        if p.step():
+        if name := p.step():
+            TOTAL["settled"] += name == "settle"
             m.attempt(p.book)
             m.compare(p.book)
+            check_ledger(p.book)
             TOTAL["accepted"] += 1
             continue
         wrong = without_rules(before, monkeypatch)
@@ -127,7 +149,8 @@ ACTIONS = (
 )
 
 
-def one_by_one(book: Any, m: Mirror) -> None:
+@contextmanager
+def one_by_one(book: Any, m: Mirror) -> Iterator[None]:
     """``Player.finish`` makes many actions in a row: write each as its own transaction, as a service does.
     (Written together, a batch could go from PLANNED to QC_RELEASED, which no single action can.)"""
     inside = False
@@ -149,19 +172,23 @@ def one_by_one(book: Any, m: Mirror) -> None:
 
     for name in ACTIONS:
         setattr(book, name, written(getattr(book, name)))
+    yield
+    for name in ACTIONS:  # the methods of the class again
+        delattr(book, name)
 
 
 def settle_and_close(p: Player, m: Mirror) -> None:
     """Finish everything, close the order; then only a reversed receipt opens it again."""
-    one_by_one(p.book, m)
-    p.finish()
-    p.receive_all()
+    with one_by_one(p.book, m):
+        p.finish()
+        p.receive_all()
     m.compare(p.book)
     status.close_order(p.book, m.state, open_material_returns=False)
     m.attempt(p.book)
     assert m.state == status.OrderState.CLOSED
-    if p.book.receipts:
-        last = [x.id for x in p.book.receipts.values() if x.reversal is None][-1]
+    in_force = [x.id for x in p.book.receipts.values() if x.reversal is None]
+    if in_force:  # none when every unit was scrapped or settled
+        last = in_force[-1]
         try:
             p.book.reverse_receipt(last, "last", "synthetic")
         except AleekhanError:
@@ -181,7 +208,10 @@ def test_the_runs_meant_something() -> None:
         "ck_production_quantity_ledger_ceiling",
         "ck_production_fg_receipt_finished",
         "ck_production_wip_balance_qty_nonneg",
+        "ck_production_work_batch_settled_reversed",
+        "ck_production_work_batch_settled_qty",
     } <= set(TOTAL), TOTAL
+    assert TOTAL["settled"] >= 20, TOTAL
 
 
 def test_the_move_check_is_the_table_of_the_engine() -> None:

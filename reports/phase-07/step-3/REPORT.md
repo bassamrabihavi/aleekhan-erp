@@ -244,3 +244,22 @@ Database tests were not run here. Measured once: a synthetic route of 283 operat
   number is open, so every earned figure stays `NOT_DECIDED`. `reviseShiftTarget` (person-minutes) no longer waits: 15 pending operations.
 - The equivalence test against the database found no engine error; it found one in a guard (step 2, section 13).
 - Engine and planned contract: 451 passed; backend without a database: 1 182 passed, 6 skipped (`reports/phase-07/step-2/logs/64_rw1_*.log`).
+
+## 17. Settled units of a reversed receipt (`RECEIPT_REVERSED`)
+Commit: not committed yet. Design proposed to PHASE_08 and PHASE_09, not confirmed.
+- **Gap.** Receipts 60 and 40, the 40 wrong and reversed. Units Quality then sends to rework or scrap had no way out: the disposition cannot
+  be reversed while the 60 are received. Reversal of a whole disposition stays as it was.
+- **Engine.** `open_returned_goods(..., source_receipt=)` with the new source kind. `settled` and `dealt_with` (received + settled) stand in
+  every place where a net receipt counts: receivable, receipts, reversal of a disposition, undo and scrap, split, merge, FG_RECEIVED, closing.
+  `sent_back` leaves settled units out. No new refusal code; the golden file is unchanged.
+- **Refusals.** No receipt named `REQUIRED`; named for another kind, unknown or of another batch `INVALID`; not reversed `STATE_NOT_ALLOWED`;
+  above the receipt `RETURN_EXCEEDS_RETURNED_QTY`; received again before `GOODS_ALREADY_RECEIVED`; release taken back before
+  `DISPOSITION_REVERSED`. A receipt after the settlement: `RECEIPT_EXCEEDS_RELEASED`.
+- **Contract and discovery.** `GoodsSourceKind`, texts of `WorkBatch`, finished-goods and returned-goods rule; sections 6, 7, 8, 15, 16.
+- **Not clear, left as for STORE_BLOCKED:** `short_qty` stays 0 and no replacement is possible when settled units are scrap.
+
+| Check | Result | Log |
+|---|---|---|
+| engine (pure, properties, routes) and planned contract; example 100 / 60 + 40 included | 463 passed | `70_settle_engine_contract.log` |
+| settlement rules switched off: 3 in the random runs, 3 in the unit tests | all noticed (in the same run) | same |
+| database against engine | step 2, section 14 | `reports/phase-07/step-2/logs/72_settle_equivalence_*.log` |

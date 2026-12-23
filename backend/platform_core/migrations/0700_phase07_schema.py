@@ -571,6 +571,7 @@ class Migration(migrations.Migration):
                             ("ORDER", "ORDER"),
                             ("CUSTOMER_RETURN", "CUSTOMER_RETURN"),
                             ("STORE_BLOCKED", "STORE_BLOCKED"),
+                            ("RECEIPT_REVERSED", "RECEIPT_REVERSED"),
                         ],
                         db_default="ORDER",
                         max_length=20,
@@ -580,7 +581,7 @@ class Migration(migrations.Migration):
                     "source_id",
                     models.UUIDField(
                         blank=True,
-                        db_comment="CUSTOMER_RETURN: return id; STORE_BLOCKED: blocked-goods disposition id. PHASE_08 id; no table yet, so no foreign key",
+                        db_comment="CUSTOMER_RETURN: return id; STORE_BLOCKED: blocked-goods disposition id; RECEIPT_REVERSED: disposition id of the quarantined goods. PHASE_08 id; no table yet, so no foreign key",
                         null=True,
                     ),
                 ),
@@ -596,6 +597,14 @@ class Migration(migrations.Migration):
                         to="platform_core.workbatch",
                     ),
                 ),
+                (
+                    "source_receipt_id",
+                    models.UUIDField(
+                        blank=True,
+                        db_comment="RECEIPT_REVERSED: the reversed receipt, receipt_id in production_fg_receipt (composite foreign key with the source batch).",
+                        null=True,
+                    ),
+                ),
                 ("opening_key", models.CharField(blank=True, max_length=128, null=True)),
             ],
             options={
@@ -607,6 +616,7 @@ class Migration(migrations.Migration):
                     models.Index(fields=["opc_revision"], name="ix_pwb_opc_revision"),
                     models.Index(fields=["merged_into"], name="ix_pwb_merged_into"),
                     models.Index(fields=["source_work_batch"], name="ix_pwb_source_work_batch"),
+                    models.Index(fields=["source_receipt_id"], name="ix_pwb_source_receipt_id"),
                     models.Index(fields=["created_by"], name="ix_pwb_created_by"),
                     models.Index(fields=["updated_by"], name="ix_pwb_updated_by"),
                 ],
@@ -659,7 +669,10 @@ class Migration(migrations.Migration):
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
-                            ("source_kind__in", ["ORDER", "CUSTOMER_RETURN", "STORE_BLOCKED"])
+                            (
+                                "source_kind__in",
+                                ["ORDER", "CUSTOMER_RETURN", "STORE_BLOCKED", "RECEIPT_REVERSED"],
+                            )
                         ),
                         name="ck_production_work_batch_source_kind",
                     ),
@@ -693,6 +706,19 @@ class Migration(migrations.Migration):
                             _connector="OR",
                         ),
                         name="ck_production_work_batch_source",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                ("source_kind", "RECEIPT_REVERSED"), ("source_receipt_id__isnull", False)
+                            ),
+                            models.Q(
+                                models.Q(("source_kind", "RECEIPT_REVERSED"), _negated=True),
+                                ("source_receipt_id__isnull", True),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_production_work_batch_source_receipt",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(("source_work_batch", models.F("id")), _negated=True),
@@ -2509,6 +2535,7 @@ class Migration(migrations.Migration):
                             ("ORDER", "ORDER"),
                             ("CUSTOMER_RETURN", "CUSTOMER_RETURN"),
                             ("STORE_BLOCKED", "STORE_BLOCKED"),
+                            ("RECEIPT_REVERSED", "RECEIPT_REVERSED"),
                         ],
                         db_default="ORDER",
                         max_length=20,
@@ -4264,6 +4291,9 @@ class Migration(migrations.Migration):
                 ],
                 "constraints": [
                     models.UniqueConstraint(fields=("receipt_id",), name="uq_production_fg_receipt_receipt"),
+                    models.UniqueConstraint(
+                        fields=("receipt_id", "work_batch"), name="uq_production_fg_receipt_batch"
+                    ),
                     models.UniqueConstraint(
                         fields=("reversal_id",), name="uq_production_fg_receipt_reversal"
                     ),

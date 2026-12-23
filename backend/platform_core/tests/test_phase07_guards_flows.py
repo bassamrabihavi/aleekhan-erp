@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from django.db import transaction
 from django.db.models import F
+from django.db.models.functions import Now
 
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase07_factories as f7
@@ -19,7 +20,7 @@ from platform_core.production import models as m
 from platform_core.production.book import Line, Outcome, Source, SourceKind
 from platform_core.production.status import OrderState, close_order
 
-from .phase07_mirror import check_now
+from .phase07_mirror import as_uuid, check_now
 from .test_phase07_guards import Shop, change, erase, refused, start
 
 pytestmark = pytest.mark.django_db
@@ -395,3 +396,162 @@ def test_scrap_in_use_by_a_waiting_request_is_not_reversed() -> None:
     refused(
         "ledger_not_replaced", lambda: s.entry("REVERSAL", "cut", 1, "SCRAP", "GOOD", reverses_entry=scrap)
     )
+
+
+# ------------------------------------------------------------ settled units of a reversed receipt
+def wrong_receipt(good: int = 0, right: int = 3) -> tuple[Shop, str, Any]:
+    """Six finished in one release, ``right`` and 6 - ``right`` received; the second receipt was wrong and is
+    reversed, then ``good`` of its units are received again."""
+    s = Shop(6)
+    d = s.release(6)
+    s.make("pack", qty=6)
+    for name, qty in ((f"right{s.key()}", right), (f"wrong{s.key()}", 6 - right)):
+        s.book.receive(name, 0, d.submission, d.id, "syn-release", qty)
+        s.save()
+    s.book.reverse_receipt(name, f"y{s.key()}", "synthetic")
+    s.save()
+    if good:
+        s.book.receive(f"again{s.key()}", 0, d.submission, d.id, "syn-release", good)
+        s.save()
+    return s, name, d
+
+
+def settle(s: Shop, receipt: str, qty: int, source: str = "q", total: int | None = None) -> int:
+    new = s.book.open_returned_goods(
+        SourceKind.RECEIPT_REVERSED,
+        source,
+        0,
+        Outcome.REWORK,
+        returned_qty=total or qty,
+        qty=qty,
+        key=s.key(),
+        source_receipt=receipt,
+    )
+    s.save()
+    return new
+
+
+def settled_row(s: Shop, receipt: Any, qty: int = 1, **over: Any) -> Callable[[], Any]:
+    data = {"returned_qty": qty, "receipt_id": as_uuid((str(s.order.pk), receipt)), **over}
+    source = data.pop("source", s.m.batches[0])
+    return lambda: f7.returned_goods(source, uuid.uuid4(), qty=qty, **data)
+
+
+def take_back(s: Shop, d: Any) -> Callable[[], Any]:
+    return lambda: m.QcDispositionReversal.objects.create(
+        reversal_id=uuid.uuid4(),
+        disposition_id=as_uuid(d.id),
+        qc_submission=s.m.submissions[d.submission],
+        reason="synthetic",
+        transaction=f7.posting(s.order),
+    )
+
+
+def test_a_settlement_names_a_reversed_receipt_of_its_batch() -> None:
+    s, wrong, _ = wrong_receipt()
+    right = next(r.id for r in s.book.receipts.values() if r.reversal is None)
+    refused("settled_reversed", settled_row(s, right))
+    refused("settled_receipt", settled_row(s, "nobody"))
+    refused("settled_qty", settled_row(s, wrong, 4))
+    refused("settled_qty", settled_row(s, wrong, 1, returned_qty=4))
+    first = s.m.batches[settle(s, wrong, 2)]
+    refused("settled_qty", settled_row(s, wrong, 2))  # another source id, the same receipt
+    refused("settled_receipt", settled_row(s, wrong, source=first))  # a receipt of the other batch
+    refused("ck_production_work_batch_source_receipt", lambda: _without_receipt(s))
+    refused("ck_production_work_batch_source_receipt", lambda: _with_receipt(s, wrong))
+    refused("work_batch_frozen", change(first, source_receipt_id=as_uuid((str(s.order.pk), right))))
+
+
+def _row(s: Shop, **over: Any) -> Any:
+    return f7.batch(
+        s.order,
+        1,
+        s.book.batches[-1].route,
+        s.m.ops,
+        **{
+            "batch_kind": "RETURNED_GOODS",
+            "source_id": uuid.uuid4(),
+            "returned_qty": 1,
+            "source_work_batch": s.m.batches[0],
+            "opening_key": str(uuid.uuid4()),
+            "status": "REWORK",
+            **over,
+        },
+    )
+
+
+def _without_receipt(s: Shop) -> Any:
+    return _row(s, source_kind="RECEIPT_REVERSED")
+
+
+def _with_receipt(s: Shop, receipt: str) -> Any:
+    return _row(s, source_kind="STORE_BLOCKED", source_receipt_id=as_uuid((str(s.order.pk), receipt)))
+
+
+def test_settled_units_are_gone_for_their_old_release() -> None:
+    s, wrong, d = wrong_receipt(good=1)
+    refused("settled_released", settled_row(s, wrong, 3))  # one of the three was received again
+    settle(s, wrong, 1)  # three received by right, one again, one settled: one is left
+    refused("settled_released", settled_row(s, wrong, 2))
+
+    def receive(qty: int) -> Callable[[], Any]:
+        return lambda: m.FgReceiptMirror.objects.create(
+            receipt_id=uuid.uuid4(),
+            work_batch=s.m.batches[0],
+            qc_submission=s.m.submissions[d.submission],
+            qc_release_id=uuid.uuid4(),
+            disposition_id=as_uuid(d.id),
+            qty=qty,
+            transaction=f7.posting(s.order),
+        )
+
+    refused("RECEIPT_EXCEEDS_RELEASED", receive(2))
+    refused("fg_receipt_finished", lambda: s.entry("SCRAP", "pack", 2, "GOOD", "SCRAP"))
+    refused("reversal_received", take_back(s, d))
+    end = {"status": "CLOSED", "closed_by": user(), "closed_at": Now()}
+    refused("SETTLED", change(s.order, **end))
+    settle(s, wrong, 1, "other")
+    with transaction.atomic():  # four received and two settled are all six
+        change(s.order, **end)()
+        check_now()
+
+
+def test_a_release_with_nothing_but_settled_units_is_not_taken_back() -> None:
+    s, wrong, d = wrong_receipt(right=1)
+    one = next(r.id for r in s.book.receipts.values() if r.reversal is None)
+    s.book.reverse_receipt(one, "y", "synthetic")
+    s.save()
+    settle(s, wrong, 1)
+    assert s.book.net_received(0) == 0
+    refused("reversal_received", take_back(s, d))
+    s.book.scrap(0, "pack", 5, key=s.key(), from_good=True)  # all but the settled one
+    s.save()
+    refused("fg_receipt_finished", lambda: s.entry("SCRAP", "pack", 1, "GOOD", "SCRAP"))
+
+
+def test_no_settlement_after_the_release_was_taken_back() -> None:
+    s = Shop(2)
+    name = s.receive(1)
+    s.book.reverse_receipt(name, "y", "synthetic")
+    s.save()
+    packed = next(e.id for e in s.book.entries if e.op == "pack")
+    s.book.reverse_entry(packed, key=s.key())
+    s.save()
+    s.book.reverse_disposition(next(iter(s.book.dispositions)), "v", "synthetic")
+    s.save()
+    refused("settled_release: DISPOSITION_REVERSED", settled_row(s, name))
+
+
+def test_no_split_of_a_batch_with_settled_units() -> None:
+    s = Shop(6)
+    name = s.receive(2)
+    s.book.reverse_receipt(name, "y", "synthetic")
+    s.save()
+    settle(s, name, 1)
+
+    def split() -> None:
+        s.book.settled = lambda *_a, **_k: 0  # type: ignore[method-assign]
+        s.book.split(0, 1, (), key="x")
+        s.m.sync(s.book)
+
+    refused("link_split", split)

@@ -293,8 +293,15 @@ def batch(
     return row, write_route(row, route, ops, line)
 
 
-def returned_goods(source: WorkBatch, source_id: uuid.UUID, *, returned_qty: int, qty: int) -> WorkBatch:
-    """The batch row alone, before its route, link and entries."""
+def returned_goods(
+    source: WorkBatch,
+    source_id: uuid.UUID,
+    *,
+    returned_qty: int,
+    qty: int,
+    receipt_id: uuid.UUID | None = None,
+) -> WorkBatch:
+    """The batch row alone, before its route, link and entries. ``receipt_id``: of a reversed receipt."""
     assert source.opc_revision_id is not None
     return WorkBatch.objects.create(
         batch_no=f"SYN-RG-{_n()}",
@@ -303,7 +310,8 @@ def returned_goods(source: WorkBatch, source_id: uuid.UUID, *, returned_qty: int
         serial_id=source.serial_id,
         opc_revision_id=source.opc_revision_id,
         planned_qty=qty,
-        source_kind="CUSTOMER_RETURN",
+        source_kind="RECEIPT_REVERSED" if receipt_id else "CUSTOMER_RETURN",
+        source_receipt_id=receipt_id,
         source_id=source_id,
         source_work_batch=source,
         returned_qty=returned_qty,

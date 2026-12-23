@@ -15,4 +15,5 @@ employer answer wins. A Gate needs APPROVED P0 decisions; a PROVISIONAL one is n
 | N7-4 | P0 | 2026-12-22 20:29 (card) | **APPROVED** (employer card, 2026-12-23 04:32:02) | (a) | was PROVISIONAL from 00:33; production manager approves every replacement, at most the scrapped quantity, no extra cutting |
 | N7-3 | P0 | 2026-12-23 00:33 (card) | **APPROVED** (employer card, 2026-12-23 04:32:15) | (a) | was PROVISIONAL from 02:38; supervisor or planner asks, planning manager approves (another person, MFA) |
 | N7-2 | P0 | 2026-12-23 02:38 (card) | **APPROVED** (employer card, 2026-12-23 04:32:43) | (a) | only first-pass good work earns; rework and setup earn nothing, their time is shown apart. The SWU number is still open: no SWU is shown until the employer gives it |
-| N7-6 | P0 | 2026-12-23 05:35 (card) | ASKED; default (a) from 07:35 | — | who corrects a wrong entry, and until when |
+| N7-6 | P0 | 2026-12-23 05:35 (card) | **APPROVED** (employer card, 2026-12-23 06:06:02) | (a) | operator corrects own entry until the end of the shift if the next stage has not used it; then the supervisor; after shift close the production manager |
+| N7-7 | P0 | 2026-12-23 06:30 (card) | ASKED; default (a) from 08:30 | — | shift handover with one shift a day |

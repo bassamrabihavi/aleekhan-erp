@@ -217,6 +217,23 @@ def receipts_not_seen_by_decisions(mp: pytest.MonkeyPatch) -> None:
     mp.setattr(OrderBook, "net_received", blind)
 
 
+def settled_units_can_be_received_again(mp: pytest.MonkeyPatch) -> None:
+    mp.setattr(OrderBook, "settled", lambda *_a, **_k: 0)
+
+
+def settled_blind_to(name: str) -> Callable[[pytest.MonkeyPatch], None]:
+    """The settled units of one disposition, or of one receipt, count as none; the sum of the batch stays."""
+    old = OrderBook.settled
+
+    def blind(
+        self: OrderBook, batch: int, submission: Any = None, disposition: Any = None, receipt: Any = None
+    ) -> int:
+        limited = disposition if name == "disposition" else receipt
+        return 0 if limited is not None else old(self, batch, submission, disposition, receipt)
+
+    return lambda mp: mp.setattr(OrderBook, "settled", blind)
+
+
 def split_and_merge_at_the_final_gate(mp: pytest.MonkeyPatch) -> None:
     mp.setattr(route_mod.Route, "from_final_gate", lambda self: frozenset())
 
@@ -241,10 +258,13 @@ MUTATIONS: dict[str, Callable[[pytest.MonkeyPatch], None]] = {
             finished_is_released,
             scrap_in_use_can_be_undone,
             receipts_not_seen_by_decisions,
+            settled_units_can_be_received_again,
             split_and_merge_at_the_final_gate,
             merge_with_open_units,
         )
     },
+    "settled units not seen per disposition": settled_blind_to("disposition"),
+    "settled units not seen per receipt": settled_blind_to("receipt"),
 }
 
 

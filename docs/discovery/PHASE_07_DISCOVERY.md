@@ -155,7 +155,7 @@ this branch ends at 0056 and other branches also add migrations.
 |---|---|---|
 | `production_work_order` | order_no, serial_id, technical_package_id, bom_revision_id, opc_revision_id, quantity, uom, schedule_version_id?, status, released_by / at | FK all; partial UNIQUE(serial_id) while live; quantity > 0; pins NOT NULL once released and immutable (trigger) |
 | `production_work_order_separate_pair` | work_order_id, first_operation_id, second_operation_id, confirmed_by, confirmed_at | UNIQUE(work_order, first, second); first < second by id; written with the release by the releasing person, append-only; both operations are of the pinned OPC. The pair is parallel (`PARALLEL`) or one operation lies behind the other (`PIECES`), 7.2.1 |
-| `production_work_batch` | batch_no, batch_kind (STANDARD, RETURNED_GOODS), work_order_id, serial_id, opc_revision_id, planned_qty, status, source_kind (ORDER, CUSTOMER_RETURN, STORE_BLOCKED), source_id?, returned_qty?, source_work_batch_id?, opening_key? | serial and OPC equal to the work order (composite FK); planned_qty ≥ 0; source_kind ORDER exactly for STANDARD; the four optional columns NOT NULL exactly for RETURNED_GOODS; UNIQUE(opening_key); source ≠ itself, same serial |
+| `production_work_batch` | batch_no, batch_kind (STANDARD, RETURNED_GOODS), work_order_id, serial_id, opc_revision_id, planned_qty, status, source_kind (ORDER, CUSTOMER_RETURN, STORE_BLOCKED, RECEIPT_REVERSED), source_id?, returned_qty?, source_work_batch_id?, source_receipt_id?, opening_key? | serial and OPC equal to the work order (composite FK); planned_qty ≥ 0; source_kind ORDER exactly for STANDARD; source_id, returned_qty, source_work_batch_id and opening_key NOT NULL exactly for RETURNED_GOODS; source_receipt_id exactly for RECEIPT_REVERSED, a receipt of the source batch (composite FK); UNIQUE(opening_key); source ≠ itself, same serial |
 | `production_batch_operation` | work_batch_id, opc_operation_id, units_per_output, line_id?, station_id?, route_decision, state, is_final_gate, replacement_qty (= allowance, 7.3) | UNIQUE(work_batch, opc_operation); exactly one final gate per batch (partial UNIQUE + check at release), never changed afterwards; units_per_output ≥ 1; replacement ≥ 0 |
 | `production_quantity_ledger`, `…_withdrawal` | transaction_id, batch_operation_id, kind, pass_kind, qty, uom, from_bucket?, to_bucket?, activity_id?, rework_order_id?, qc_submission_id?, reason_code_id?, defect_code?, reverses_entry_id?, posting_key, occurred_at, recorded_at, captured_offline; withdrawal: scrap entry, predecessor and successor operation (one row per parallel branch, 7.2.1) | qty integer > 0; allowed (kind, from, to) combinations by CHECK; UNIQUE(posting_key); UNIQUE(reverses_entry_id); UPDATE / DELETE refused by trigger; index (batch_operation, recorded_at) |
 | `production_wip_balance` | batch_operation_id, bucket, qty | PK both; qty ≥ 0; written only with a ledger entry |
@@ -393,8 +393,8 @@ is refused by the ceiling rule. Nothing of a MERGED batch is reversed or cancell
 | REWORK_RETURN at a gate, all QC_* | no, `QUALITY_ENTRY_NOT_REVERSIBLE`; decisions only through Quality |
 | SPLIT_*, MERGE_*, RETURN_IN, REVERSAL | no, `ENTRY_NOT_REVERSIBLE`: one side alone would change units without `planned` or the partner. A wrong split is corrected by a merge |
 
-An undo or scrap that would push the finished quantity (8) below what the store has received answers
-`GOODS_ALREADY_RECEIVED`.
+An undo or scrap that would push the finished quantity (8) below what the store has received or what is **settled** (15)
+answers `GOODS_ALREADY_RECEIVED`.
 
 **CLOSED work order (REV-0918).** Its shortage was accepted, so **no** quantity of its STANDARD batches changes any more:
 output, scrap, station rework, rework result, submission, disposition and its reversal, every reversal above, replacement
@@ -469,8 +469,8 @@ to the queue (`UNIT_POSITION_UNCLEAR`) (REV-0934).
 | P07-INV-13 | Pins of a released work order never change |
 | P07-INV-14 | One offline event has at most one effect, for ever |
 | P07-INV-15 | Approved replacement of an operation ≤ its scrap, also after every reversal |
-| P07-INV-16 | Net received quantity of a batch ≤ its finished quantity = min(released at the final gate, good output of the last operation); per submission and per disposition ≤ what it released; one receipt id counts once, its reversal once |
-| P07-INV-17 | Units opened for one returned-goods source (rework + scrap) ≤ its returned quantity; per source batch, all units sent back ≤ its net received quantity, also after a receipt is reversed |
+| P07-INV-16 | Net received + settled quantity of a batch ≤ its finished quantity = min(released at the final gate, good output of the last operation); per submission and per disposition ≤ what it released; one receipt id counts once, its reversal once |
+| P07-INV-17 | Units opened for one returned-goods source (rework + scrap) ≤ its returned quantity; per source batch, all units sent back (CUSTOMER_RETURN, STORE_BLOCKED) ≤ its net received quantity, also after a receipt is reversed. Settled units (RECEIPT_REVERSED) are not sent back: per reversed receipt, over all source ids, ≤ its quantity |
 | P07-INV-18 | A disposition is taken back whole and at most once; afterwards every other invariant still holds |
 | P07-INV-19 | In a section every branch has lost the same units: scrap + withdrawn is equal on all branches; withdrawn ≥ 0; `Kw ≤ withdrawn` |
 
@@ -498,7 +498,7 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
 
 - **Work order:** DRAFT → RELEASED → IN_PROGRESS (first posting) → COMPLETED (the whole quantity is in batches, every
   STANDARD batch has finished all it can, `finished = attainable`, or is SCRAPPED, MERGED or CANCELLED, and no
-  replacement REQUESTED) → CLOSED by `closeWorkOrder` (every finished unit received as finished goods, no open return
+  replacement REQUESTED) → CLOSED by `closeWorkOrder` (every finished unit received as finished goods or settled, no open return
   request; a short quantity is accepted with a reason). An approved replacement takes COMPLETED back to IN_PROGRESS; a
   reversed finished-goods receipt takes CLOSED back to COMPLETED; a reversed disposition takes COMPLETED back to
   IN_PROGRESS. RETURNED_GOODS batches change no state of the order, and the order may be CLOSED while one runs.
@@ -526,7 +526,7 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
     WORK_IN_PROGRESS until the order is CLOSED.
   - `short_qty` of the order = quantity − attainable of all STANDARD batches; Planning and Commercial see it, nothing
     is hidden.
-  - QC_RELEASED → FG_RECEIVED when received = finished = attainable; back when a receipt is reversed or a replacement is
+  - QC_RELEASED → FG_RECEIVED when received + settled = finished = attainable (settled: section 15); back when a receipt is reversed or a replacement is
     approved. Example: 10 released, packing spoils 1 and it is not replaced: 9 finished, 9 received, FG_RECEIVED, order
     short by 1. With a replacement: 11 released in total, 10 finished, never more than 10 received.
   - **RETURNED_GOODS batch:** starts in REWORK (or ends at once in SCRAPPED) → QC_PENDING → QC_RELEASED | REWORK | HOLD |
@@ -809,7 +809,7 @@ decision gets a new `disposition_id`.
 
 | Refused when | Reason |
 |---|---|
-| the net received quantity of its release is above 0; fully reversed receipts do not count | `DISPOSITION_GOODS_RECEIVED` |
+| the net received + settled quantity of its release is above 0; fully reversed receipts count only with their settled units | `DISPOSITION_GOODS_RECEIVED` |
 | the next operation, packing included, already used the released units | `REVERSAL_BREAKS_NEXT_OPERATION` |
 | its rework order has an activity, a returned or a scrapped unit | `DISPOSITION_REWORK_STARTED` |
 | a replacement names its scrap (REQUESTED or APPROVED) | `SCRAP_USED_BY_REPLACEMENT` |
@@ -858,7 +858,7 @@ receivable_quantity(caller, work_batch_id)      read: what may still be received
 - A reversal is refused when units of the batch were already sent back and the rest would no longer cover them
   (`RECEIPT_GOODS_SENT_BACK`). That the goods are still in the store is checked by PHASE_09.
 - `receivable_quantity` is the **remaining** figure: min(released at the final gate, good output of the last operation) −
-  net receipts. A batch can have several releases with different grades; what is left of each release is PHASE_09's to
+  net receipts − settled units. In all limits above, received means net received + settled. A batch can have several releases with different grades; what is left of each release is PHASE_09's to
   combine with it. Units spoiled in packing after the release stay unreceived; PHASE_09 settles them as a discrepancy.
 - Quantity and unit are the output unit of the order (whole pieces or pairs).
 
@@ -871,8 +871,10 @@ rework or scrap. Service, called by Quality in its own transaction; no HTTP oper
 
 ```
 open_returned_goods_rework(caller, *, source_kind, source_id, serial_id, source_work_batch_id, outcome, returned_qty,
-                           qty, idempotency_key, request_id=None)
+                           qty, idempotency_key, source_receipt_id=None, request_id=None)
 source_kind: CUSTOMER_RETURN (source_id = return id) | STORE_BLOCKED (source_id = Quality's blocked-goods disposition id)
+             | RECEIPT_REVERSED (source_id = Quality's disposition id for the quarantined goods)
+source_receipt_id: PHASE_09's receipt id; required for RECEIPT_REVERSED, refused for the others
 outcome: REWORK | SCRAP
 ```
 
@@ -888,15 +890,39 @@ outcome: REWORK | SCRAP
   belongs to another batch, and its sums must not change. A later failure in the same batch has a normal parent.
   `is_final_gate` is true, so PHASE_08 can release it and PHASE_09 receives it again under the new batch.
 - No output and no SWU credit; the real rework time is recorded.
-- The receipt of the source batch stays: the goods *were* received. PHASE_09 books them out of the store; it does not
+- CUSTOMER_RETURN, STORE_BLOCKED: the receipt of the source batch stays: the goods *were* received. PHASE_09 books them out of the store; it does not
   reverse the receipt for this.
 - Split, merge, line split and replacement are refused (`RETURN_BATCH_NOT_ALLOWED`): new units for scrapped ones need a
   new order. Work on another line than the original is no parallel line split.
 - Total per (source_kind, source_id), over all calls and both outcomes, ≤ `returned_qty`; the first call fixes that value,
-  another one later is refused. All units sent back of one source batch, both kinds together, ≤ its net received quantity.
+  another one later is refused. All units sent back of one source batch, CUSTOMER_RETURN and STORE_BLOCKED together, ≤ its net received quantity.
   Both: `RETURN_EXCEEDS_RETURNED_QTY`. Goods that come back a second time name the RETURNED_GOODS batch as source.
 - `idempotency_key` is stored for ever as `opening_key`: one source may need several calls, so its id alone cannot
   recognise a repetition, and the general key record lives 24 h only.
+
+**Settled units of a reversed receipt (`RECEIPT_REVERSED`; proposed to PHASE_08 and PHASE_09, not confirmed yet).** A wrong
+receipt is reversed, the goods go through quarantine, recount and QC. Good ones are received again under the old release.
+Those Quality sends to rework or scrap leave it here, because `reverse_quality_disposition` stays whole and is refused
+while other units of the release are received.
+- The receipt is one of the source batch (`INVALID`), and reversed (`STATE_NOT_ALLOWED`).
+- `returned_qty` ≤ its quantity, and all units settled from it, over all source ids, ≤ its quantity
+  (`RETURN_EXCEEDS_RETURNED_QTY`), besides the limit per source id.
+- They were not net received, so they are not "sent back". They count with the net receipts of the batch, of the
+  submission and of the disposition of that receipt: received + settled ≤ finished, and ≤ released. Received again first:
+  the settlement is refused (`GOODS_ALREADY_RECEIVED`). Settled first: the receipt is refused (`RECEIPT_EXCEEDS_RELEASED`).
+- Refused as for a net receipt: reversal of the disposition, split and merge, undo and scrap below received + settled.
+  When Quality took the release back before, the units are with Quality again and are decided there
+  (`DISPOSITION_REVERSED`).
+- FG_RECEIVED and closing count settled units as dealt with. The reversal took a CLOSED order back to COMPLETED; it can
+  close again when the rest is received or settled. On a CLOSED order a settlement is possible only from a
+  RETURNED_GOODS source batch: a STANDARD batch has nothing receivable there.
+- `attainable` and `short_qty` do not change, as for STORE_BLOCKED: settled scrap is no shortage in the figures of the
+  order and is not replaced.
+- Locks: work order, source batch, then `(source_kind, source_id)`. The receipt row needs none: it belongs to one batch
+  for ever, and receiving, reversing, settling and reversing the disposition all lock that batch first.
+
+Example: finished 100, receipts 60 + 40, the 40 reversed: receivable 40. 5 settled for rework: 35. 25 received again: 10.
+Then settling 11, receiving 11 and reversing the disposition are all refused.
 
 **To confirm with PHASE_08 / 09.** (1) The name of the read service for the release record. (2) There is no way to take back
 a wrongly opened returned-goods batch; until one is agreed it is corrected through QC (scrap or release). (3) Whether a
@@ -914,7 +940,8 @@ state tests (all units scrapped at the station; all scrapped by Quality; HOLD �
 order completion and closing); reversal of a disposition per outcome, twice, with other content, after receipt, after the
 next operation, after rework started, after a later decision on held units, on a closed order; returned goods of both
 kinds: partial calls up to the returned quantity and one above, repeated call after 24 h, scrap outcome, second
-failure, order closed, no credit, STANDARD sums unchanged; final gate missing, optional or followed by another gate;
+failure, order closed, no credit, STANDARD sums unchanged; settled units of a reversed receipt: the example of section
+15, both orders of settling and receiving again, two receipts of one release, a release taken back, two sessions; final gate missing, optional or followed by another gate;
 start-blocker tests for every row of 8.1; finished-goods receipt twice, above the released quantity, and reversed;
 calibration state for every order of PASS / FAIL and dates; concurrency (last unit, double tap, split during output,
 disposition twice, receipt against disposition reversal in both orders, receipt against undo of packing); an operation

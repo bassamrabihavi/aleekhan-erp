@@ -526,7 +526,25 @@ def test_finished_goods_follow_the_last_operation_and_units_with_quality_do_not_
     assert "never per request" in _schema("ReplacementAllowance")["description"]
     assert "cumulative totals" in _conv()["replacement_rule"]
     assert "ENTRY_NOT_REVERSIBLE" in _by_id()["reverseProductionEntry"]["description"]
-    assert _schema("GoodsSourceKind")["enum"] == ["ORDER", "CUSTOMER_RETURN", "STORE_BLOCKED"]
+    kinds = ["ORDER", "CUSTOMER_RETURN", "STORE_BLOCKED", "RECEIPT_REVERSED"]
+    assert _schema("GoodsSourceKind")["enum"] == kinds
+    assert all(f"`{k}`" in discovery or k in discovery for k in kinds)
+
+
+def test_units_of_a_reversed_receipt_are_settled() -> None:
+    conv, discovery = _conv(), DISCOVERY.read_text(encoding="utf-8")
+    assert "source_receipt_id" in discovery.split("open_returned_goods_rework(caller, *,")[1].split("```")[0]
+    returned = conv["returned_goods_rule"]
+    assert "RECEIPT_REVERSED needs source_receipt_id" in returned
+    for reason in (
+        "STATE_NOT_ALLOWED",
+        "RETURN_EXCEEDS_RETURNED_QTY",
+        "GOODS_ALREADY_RECEIVED",
+        "DISPOSITION_REVERSED",
+    ):
+        assert reason in returned, reason
+    assert "net received + settled" in conv["finished_goods_rule"]
+    assert "- fg_received_qty - settled units" in _schema("WorkBatch")["description"]
 
 
 def test_a_failed_calibration_is_its_own_state() -> None:

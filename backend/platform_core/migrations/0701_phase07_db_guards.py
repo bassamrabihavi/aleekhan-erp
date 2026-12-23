@@ -362,6 +362,13 @@ COMPOSITE = (
     ),
     (
         "production_work_batch",
+        "source_receipt",
+        "source_receipt_id, source_work_batch_id",
+        "production_fg_receipt",
+        "receipt_id, work_batch_id",
+    ),
+    (
+        "production_work_batch",
         "merged_order",
         "merged_into_id, work_order_id",
         "production_work_batch",
@@ -670,6 +677,30 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
      WHERE work_batch_id = p_batch AND reversal_id IS NULL
 $fn$;
 
+-- of one disposition: what it releases while it is in force (else null), and what is net received of that
+CREATE FUNCTION phase07_released(p_disposition uuid) RETURNS bigint
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT sum(d.qty)::bigint FROM public.production_qc_disposition_entry d
+     WHERE d.disposition_id = p_disposition AND d.outcome = 'RELEASED'
+       AND NOT EXISTS (SELECT 1 FROM public.production_qc_disposition_reversal v WHERE v.disposition_id = d.disposition_id)
+$fn$;
+
+CREATE FUNCTION phase07_received_of(p_disposition uuid) RETURNS bigint
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT COALESCE(sum(qty), 0)::bigint FROM public.production_fg_receipt
+     WHERE disposition_id = p_disposition AND reversal_id IS NULL
+$fn$;
+
+-- units of a reversed receipt that Quality sent to rework or scrap: not received, not receivable any more under
+-- their old release; of the whole batch, or of one disposition
+CREATE FUNCTION phase07_settled(p_batch uuid, p_disposition uuid) RETURNS bigint
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT COALESCE(sum(w.planned_qty), 0)::bigint FROM public.production_work_batch w
+      JOIN public.production_fg_receipt r ON r.receipt_id = w.source_receipt_id
+     WHERE w.source_work_batch_id = p_batch AND w.source_kind = 'RECEIPT_REVERSED'
+       AND (p_disposition IS NULL OR r.disposition_id = p_disposition)
+$fn$;
+
 -- what can still become finished (discovery section 8)
 CREATE FUNCTION phase07_attainable(p_batch uuid) RETURNS bigint
 LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
@@ -783,12 +814,12 @@ BEGIN
             'P07-INV-15, more replaced than scrapped');
     END IF;
     received := public.phase07_net_received(p_batch);
-    IF received > public.phase07_finished(p_batch) THEN
+    IF received + public.phase07_settled(p_batch, NULL) > public.phase07_finished(p_batch) THEN
         PERFORM public.phase07_refuse('ck_production_fg_receipt_finished', 'GOODS_ALREADY_RECEIVED',
-            'P07-INV-16, more received than finished');
+            'P07-INV-16, more received and settled than finished');
     END IF;
-    IF (SELECT COALESCE(sum(planned_qty), 0) FROM public.production_work_batch WHERE source_work_batch_id = p_batch)
-       > received THEN
+    IF (SELECT COALESCE(sum(planned_qty), 0) FROM public.production_work_batch
+         WHERE source_work_batch_id = p_batch AND source_kind <> 'RECEIPT_REVERSED') > received THEN
         PERFORM public.phase07_refuse('ck_production_work_batch_sent_back', 'RECEIPT_GOODS_SENT_BACK',
             'P07-INV-17, more sent back than received');
     END IF;
@@ -817,7 +848,8 @@ BEGIN
               WHERE work_order_id = p_order AND batch_kind = 'STANDARD' AND status NOT IN ('CANCELLED', 'MERGED') LOOP
         attainable := public.phase07_attainable(b.id);
         total := total + attainable;
-        IF public.phase07_finished(b.id) <> attainable OR public.phase07_net_received(b.id) <> attainable THEN
+        IF public.phase07_finished(b.id) <> attainable
+           OR public.phase07_net_received(b.id) + public.phase07_settled(b.id, NULL) <> attainable THEN
             PERFORM public.phase07_refuse('ck_production_work_order_settled', 'WORK_ORDER_NOT_SETTLED',
                 'a batch is not finished or not received');
         END IF;
@@ -1063,6 +1095,8 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     st text := public.phase07_lock(NEW.work_order_id, NEW.source_work_batch_id);
     known record;
+    rec record;
+    released bigint;
 BEGIN
     IF TG_OP = 'INSERT' THEN
         IF st IS NULL OR st IN ('DRAFT', 'CANCELLED') THEN
@@ -1085,6 +1119,35 @@ BEGIN
             IF known.low <> NEW.returned_qty OR known.high <> NEW.returned_qty
                OR known.used + NEW.planned_qty > NEW.returned_qty THEN
                 PERFORM public.phase07_refuse('ck_production_work_batch_returned', 'RETURN_EXCEEDS_RETURNED_QTY', 'P07-INV-17');
+            END IF;
+        END IF;
+        IF NEW.source_kind = 'RECEIPT_REVERSED' AND NEW.source_receipt_id IS NOT NULL THEN
+            -- the receipt row needs no lock: whoever changes it holds the lock of its batch, taken above
+            SELECT r.qty, r.disposition_id, r.reversal_id INTO rec FROM public.production_fg_receipt r
+             WHERE r.receipt_id = NEW.source_receipt_id AND r.work_batch_id = NEW.source_work_batch_id;
+            IF NOT FOUND THEN
+                PERFORM public.phase07_refuse('ck_production_work_batch_settled_receipt', 'INVALID',
+                    'no receipt of the source batch');
+            END IF;
+            IF rec.reversal_id IS NULL THEN
+                PERFORM public.phase07_refuse('ck_production_work_batch_settled_reversed', 'STATE_NOT_ALLOWED',
+                    'the receipt is not reversed');
+            END IF;
+            SELECT COALESCE(sum(planned_qty), 0) AS used INTO known
+              FROM public.production_work_batch WHERE source_receipt_id = NEW.source_receipt_id;
+            IF NEW.returned_qty > rec.qty OR known.used + NEW.planned_qty > rec.qty THEN
+                PERFORM public.phase07_refuse('ck_production_work_batch_settled_qty', 'RETURN_EXCEEDS_RETURNED_QTY',
+                    'P07-INV-17, more than the reversed receipt had');
+            END IF;
+            released := public.phase07_released(rec.disposition_id);
+            IF released IS NULL THEN
+                PERFORM public.phase07_refuse('ck_production_work_batch_settled_release', 'DISPOSITION_REVERSED',
+                    'the units are with Quality again');
+            END IF;
+            IF public.phase07_received_of(rec.disposition_id) + public.phase07_settled(NEW.source_work_batch_id, rec.disposition_id)
+               + NEW.planned_qty > released THEN
+                PERFORM public.phase07_refuse('ck_production_work_batch_settled_released', 'GOODS_ALREADY_RECEIVED',
+                    'P07-INV-16, the units were received again');
             END IF;
         END IF;
         RETURN NEW;
@@ -1643,8 +1706,7 @@ BEGIN
                     WHERE disposition_id = NEW.disposition_id AND qc_submission_id = NEW.qc_submission_id) THEN
         PERFORM public.phase07_refuse('ck_production_qc_disposition_reversal_known', 'INVALID', 'no such disposition');
     END IF;
-    IF EXISTS (SELECT 1 FROM public.production_fg_receipt
-                WHERE disposition_id = NEW.disposition_id AND reversal_id IS NULL) THEN
+    IF public.phase07_received_of(NEW.disposition_id) + public.phase07_settled(b.id, NEW.disposition_id) > 0 THEN
         PERFORM public.phase07_refuse('ck_production_qc_disposition_reversal_received', 'DISPOSITION_GOODS_RECEIVED', 'P07-INV-16');
     END IF;
     parts := public.phase07_parts(NEW.qc_submission_id, NEW.disposition_id);
@@ -1879,7 +1941,8 @@ BEGIN
     END IF;
     IF NEW.qty <> s.planned_qty
        OR NOT public.phase07_same_route(s.id, t.id)
-       OR public.phase07_net_received(s.id) + public.phase07_net_received(t.id) > 0
+       OR public.phase07_net_received(s.id) + public.phase07_net_received(t.id)
+          + public.phase07_settled(s.id, NULL) + public.phase07_settled(t.id, NULL) > 0
        OR EXISTS (SELECT 1 FROM public.production_activity a JOIN public.production_batch_operation o ON o.id = a.batch_operation_id
                    WHERE o.work_batch_id IN (s.id, t.id) AND a.state = 'RUNNING')
        OR EXISTS (SELECT 1 FROM public.production_wip_balance w JOIN public.production_batch_operation o ON o.id = w.batch_operation_id
@@ -1932,7 +1995,8 @@ BEGIN
     IF p.kind = 'MERGE' THEN
         RETURN;
     END IF;
-    IF public.phase07_net_received(p.source_batch_id) > 0 OR NOT public.phase07_same_route(p.source_batch_id, p.target_batch_id) THEN
+    IF public.phase07_net_received(p.source_batch_id) + public.phase07_settled(p.source_batch_id, NULL) > 0
+       OR NOT public.phase07_same_route(p.source_batch_id, p.target_batch_id) THEN
         PERFORM public.phase07_refuse('ck_production_batch_link_split', 'SPLIT_UNITS_NOT_FREE', 'received goods, or another route');
     END IF;
     IF EXISTS (
@@ -2017,8 +2081,7 @@ BEGIN
     IF released IS NULL THEN
         PERFORM public.phase07_refuse('ck_production_fg_receipt_release', 'QC_RELEASE_UNKNOWN', 'no release in force at the final gate');
     END IF;
-    SELECT COALESCE(sum(qty), 0) INTO taken FROM public.production_fg_receipt
-     WHERE disposition_id = NEW.disposition_id AND reversal_id IS NULL;
+    taken := public.phase07_received_of(NEW.disposition_id) + public.phase07_settled(NEW.work_batch_id, NEW.disposition_id);
     IF taken + NEW.qty > released THEN
         PERFORM public.phase07_refuse('ck_production_fg_receipt_released', 'RECEIPT_EXCEEDS_RELEASED', 'P07-INV-16');
     END IF;

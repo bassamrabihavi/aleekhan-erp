@@ -199,3 +199,40 @@ Not repeated: the other switched-off rules, PHASE_03 to 05 migration tests (the 
 
 **For the services (07.3 part B, 07.4):** a reason code for "operation has no line" and "station on another line" does not exist in the engine
 yet; the posting of a decided conflict carries `captured_offline`; post first, then close the activity.
+
+## 14. Settled units of a reversed receipt (`RECEIPT_REVERSED`)
+Commit: not committed yet. Design proposed to PHASE_08 and PHASE_09, not confirmed. Rules: discovery section 15. Engine: step 3, section 17.
+
+| Part | Change |
+|---|---|
+| `production_work_batch` | `source_kind` RECEIPT_REVERSED; new column `source_receipt_id`, given exactly for it, never changed; index |
+| composite foreign key | (`source_receipt_id`, source batch) to `production_fg_receipt` (`receipt_id`, batch) |
+| `phase07_batch_guard` | receipt reversed; units settled from it and `returned_qty` not above it; its release in force; received + settled not above the release |
+| receipts, end of transaction, closing, reversal of a disposition, split, merge | count received + settled |
+| sent-back rule (INV-17) | leaves settled units out |
+
+No lock on the receipt row: every writer locks its batch first. Four race cases show it: settle or receive again, each first; two settlements
+of one receipt; a settlement that waits for the reversal. Migrations 0700 and 0701 are edited in place; 0702 and 0703 are unchanged; no new permission.
+
+| Check | Result | Log |
+|---|---|---|
+| guards | 57 passed | `70_settle_guards.log` |
+| races, schema, matrix, table list, events | 49 passed | `71_settle_races_schema_matrix.log` |
+| equivalence, with 20 runs that stay around the receipts: 1 515 steps equal (38 settlements), 1 194 refused by both | 85 passed | `72_settle_equivalence_0.log` |
+| equivalence, further seeds: 4 431 and 3 569, 109 settlements | 245 passed | `72_settle_equivalence_1000.log` |
+| PHASE_07 and PHASE_06 migrations, PHASE_06 matrix | 16 passed | `73_settle_migrations.log` |
+| round trip of all migrations | ROUNDTRIP OK, schema difference empty | `74_settle_db_roundtrip.log` |
+| 13 new or extended database rules switched off one at a time | all noticed | `75_settle_switched_off_rules.log` |
+| ruff, format, mypy (525 files), makemigrations, check | pass | `76_settle_static.log` |
+| backend without a database | 1 194 passed, 6 skipped | `77_settle_no_db.log` |
+| secret scan | 0 findings | `78_settle_secret_scan.log` |
+
+The first run of the further seeds had 2 failures in the test itself: it reversed "the last receipt in force" after closing, and an order with
+settled units may have none. The test was corrected and the file run again.
+
+The settled part of the merge guard is not tested alone: a batch with a receipt has units at the final gate, and that already stops a merge.
+
+`roundtrip/schema_sha256.txt`: the script does not write it. The hash of "up" comes from a separate migrate up after the round trip (same 46 446
+lines); "up 2" is the same because the script found no difference; "zero" is the value of the earlier run, not measured again.
+
+Not repeated: PHASE_01 to 05 tests, roles check (no table, grant or role changed), load, full CI (DEC-083).

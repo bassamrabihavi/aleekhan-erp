@@ -18,7 +18,8 @@
     "REWORK 2: route.py (one-unit rule, warnings), policy.py and refusals.py (DEC ids), new tests/phase07_shop.py and test_phase07_engine_routes.py, valid BOMs in all fixtures, discovery, decision inputs, packet, planned contract and its test",
     "INTEGRATION: confirmed kits at release (refusals, route, book), DEC-114 PROVISIONAL (policy), contract releaseWorkOrder / getWorkOrderRouteCheck, discovery, tests",
     "REWORK 3: NEW production/separate.py; separate pieces confirmed instead of kits (route, book, refusals), PART_WITHOUT_OPERATION only warns, refusal texts, contract, discovery, tests",
-    "INTEGRATION 2: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy, contract, discovery and decision documents; no counting rule changed"
+    "INTEGRATION 2: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy, contract, discovery and decision documents; no counting rule changed",
+    "SETTLEMENT (section 17, not committed yet): settled units of a reversed receipt in book.py, status.py, locks.py; tests, contract, discovery"
   ],
   "migrations": [],
   "test_evidence": [
@@ -80,6 +81,11 @@
       "command": "section 16: mypy (525 files)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-2/logs/60_rw1_static.log"
+    },
+    {
+      "command": "section 17: engine and planned contract (463 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/70_settle_engine_contract.log"
     }
   ],
   "security_evidence": [
@@ -99,7 +105,8 @@
     "The release check may refuse real routes with unclear operations without a part or several ends; to be counted on real packages",
     "Inside a section the join can record units that are not ready; a count cannot see it",
     "A false confirmation of separate pieces gives a count that is too high; the confirming person is recorded",
-    "attainable can be too high while the branches of a section worked on different units; finished never is"
+    "attainable can be too high while the branches of a section worked on different units; finished never is",
+    "RECEIPT_REVERSED is proposed to PHASE_08 and PHASE_09 and not confirmed; short_qty does not show settled scrap"
   ],
   "evidence_paths": [
     "reports/phase-07/step-3/REPORT.md",

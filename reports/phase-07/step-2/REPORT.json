@@ -17,7 +17,8 @@
     "Engine unchanged; the database work found no engine error",
     "INTEGRATION (5267ec3): engine 0abc11f merged in 2bfe7d2; production_work_order_kit and the kit rule of the route in 0700/0701; guard and equivalence tests",
     "REWORK 1 (568c0c6 and not committed yet): REV-0961 to 0971; production_work_order_separate_pair instead of production_work_order_kit; 0700, 0701, 0703 edited in place; start in a COMPLETED order allowed",
-    "DECISIONS: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy.py, 0703, contract, discovery, decision inputs and packet"
+    "DECISIONS: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy.py, 0703, contract, discovery, decision inputs and packet",
+    "SETTLEMENT (section 14, not committed yet): RECEIPT_REVERSED and source_receipt_id in models, 0700, 0701; factories, mirror, equivalence, guards, races, ERD"
   ],
   "migrations": [
     "0700_phase07_schema (temporary number)",
@@ -209,6 +210,56 @@
       "command": "rework 1: secret scan",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-2/logs/67_rw1_secret_scan.log"
+    },
+    {
+      "command": "settlement: guards (57 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/70_settle_guards.log"
+    },
+    {
+      "command": "settlement: races, schema, matrix, table list, events (49 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/71_settle_races_schema_matrix.log"
+    },
+    {
+      "command": "settlement: equivalence (85 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/72_settle_equivalence_0.log"
+    },
+    {
+      "command": "settlement: equivalence, further seeds (245 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/72_settle_equivalence_1000.log"
+    },
+    {
+      "command": "settlement: PHASE_07 and PHASE_06 migrations, PHASE_06 matrix (16 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/73_settle_migrations.log"
+    },
+    {
+      "command": "settlement: db_roundtrip.sh (ROUNDTRIP OK)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/74_settle_db_roundtrip.log"
+    },
+    {
+      "command": "settlement: 13 database rules switched off, all noticed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/75_settle_switched_off_rules.log"
+    },
+    {
+      "command": "settlement: ruff, format, mypy, makemigrations, check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/76_settle_static.log"
+    },
+    {
+      "command": "settlement: backend without a database (1194 passed, 6 skipped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/77_settle_no_db.log"
+    },
+    {
+      "command": "settlement: secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/78_settle_secret_scan.log"
     }
   ],
   "security_evidence": [
@@ -228,7 +279,8 @@
     "Migration tests of early phases are slower with 43 more tables",
     "Postings of one work order run one after another: about 200 to 320 per second, fsync=off",
     "The database does not check that the confirmed separate pairs are complete; the engine does, called by the service",
-    "Commands without a posting must lock the work order first (ERD section 4)"
+    "Commands without a posting must lock the work order first (ERD section 4)",
+    "RECEIPT_REVERSED is proposed to PHASE_08 and PHASE_09 and not confirmed; short_qty does not show settled scrap"
   ],
   "evidence_paths": [
     "reports/phase-07/step-2/REPORT.md",

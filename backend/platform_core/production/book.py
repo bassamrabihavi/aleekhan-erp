@@ -115,6 +115,7 @@ class SourceKind(StrEnum):
     ORDER = "ORDER"
     CUSTOMER_RETURN = "CUSTOMER_RETURN"
     STORE_BLOCKED = "STORE_BLOCKED"
+    RECEIPT_REVERSED = "RECEIPT_REVERSED"  # its units were never net received: they are settled
 
 
 class Outcome(StrEnum):
@@ -185,6 +186,10 @@ class Disposition:
     lines: tuple[Line, ...]
     entries: tuple[int, ...]
     rework: tuple[int, ...]
+
+    @property
+    def released(self) -> int:
+        return sum(ln.qty for ln in self.lines if ln.outcome == Outcome.RELEASED)
 
 
 class ReworkState(StrEnum):
@@ -269,6 +274,7 @@ class Batch:
     source_id: Hashable | None = None
     source_batch: int | None = None
     returned_qty: int | None = None
+    source_receipt: Hashable | None = None  # the reversed receipt, for RECEIPT_REVERSED only
     merged_into: int | None = None
     stock: Counter[tuple[OpId, Bucket]] = field(default_factory=Counter)
     withdrawn: Counter[Edge] = field(default_factory=Counter)
@@ -358,7 +364,7 @@ def _replaced(_: OrderBook, b: Batch) -> bool:
 
 
 def _received(book: OrderBook, b: Batch) -> bool:
-    return book.net_received(b.id) > b.finished
+    return book.dealt_with(b.id) > b.finished
 
 
 def _sent_back(book: OrderBook, b: Batch) -> bool:
@@ -492,12 +498,43 @@ class OrderBook:
         )
 
     def sent_back(self, batch: int) -> int:
-        """Units of ``batch`` that came back as returned goods, rework and scrap together."""
-        return sum(b.planned for b in self.batches if b.source_batch == batch)
+        """Net received units of ``batch`` that came back as returned goods, rework and scrap together."""
+        return sum(
+            b.planned
+            for b in self.batches
+            if b.source_batch == batch and b.source_kind != SourceKind.RECEIPT_REVERSED
+        )
+
+    def settled(
+        self,
+        batch: int,
+        submission: int | None = None,
+        disposition: Hashable = None,
+        receipt: Hashable = None,
+    ) -> int:
+        """Units of ``batch`` whose receipt was reversed and that Quality then sent to rework or scrap. They
+        are not received and not receivable under the old release any more."""
+        total = 0
+        for b in self.batches:
+            if b.source_kind == SourceKind.RECEIPT_REVERSED and b.source_batch == batch:
+                r = self.receipts[b.source_receipt]
+                if (
+                    submission in (None, r.submission)
+                    and disposition in (None, r.disposition)
+                    and receipt in (None, r.id)
+                ):
+                    total += b.planned
+        return total
+
+    def dealt_with(self, batch: int, submission: int | None = None, disposition: Hashable = None) -> int:
+        """Finished units that are gone for the old release: net received or settled (P07-INV-16)."""
+        return self.net_received(batch, submission, disposition) + self.settled(
+            batch, submission, disposition
+        )
 
     def receivable(self, batch: int) -> int:
         """What finished goods may still receive (``receivable_quantity``)."""
-        return self.batch(batch).finished - self.net_received(batch)
+        return self.batch(batch).finished - self.dealt_with(batch)
 
     def parts_of(self, submission: int) -> dict[Bucket, int]:
         """Where the units of a submission were decided to go, over dispositions not reversed (P07-INV-09)."""
@@ -805,7 +842,7 @@ class OrderBook:
         if self.batch(sub.batch).merged_into is not None:
             refuse(R7.DISPOSITION_UNITS_MOVED)
         self._live(sub.batch)
-        if self.net_received(sub.batch, disposition=disposition):
+        if self.dealt_with(sub.batch, disposition=disposition):
             refuse(R7.DISPOSITION_GOODS_RECEIVED)
         if any(self.reworks[r].touched for r in d.rework):
             refuse(R7.DISPOSITION_REWORK_STARTED)
@@ -995,7 +1032,7 @@ class OrderBook:
                 refuse(R7.SPLIT_TAKES_WHOLE_BATCH, field="qty")
             if done - set(r.m) or any(p not in done for o in done for p in r.pred[o]):
                 refuse(R7.SPLIT_POINT_NOT_UNIFORM, field="completed_operation_ids")
-            if done & r.from_final_gate() or self.net_received(b.id):
+            if done & r.from_final_gate() or self.dealt_with(b.id):
                 refuse(R7.SPLIT_UNITS_NOT_FREE)
             new = self.batches[self._add(BatchKind.STANDARD, n, r, b.facts, dict(b.decisions))]
             b.planned -= n
@@ -1029,7 +1066,7 @@ class OrderBook:
                 busy = any(b.qty(o, x) for o in b.route.order for x in _NOT_FREE)
                 late = any(b.intake(o) for o in b.route.from_final_gate())
                 other_route = b.route.order != t.route.order or b.facts != t.facts
-                if busy or late or other_route or b.id in running or self.net_received(b.id):
+                if busy or late or other_route or b.id in running or self.dealt_with(b.id):
                     refuse(R7.MERGE_BATCH_NOT_FREE)
             for b in sources:
                 for (o, bucket), n in list(b.stock.items()):
@@ -1071,11 +1108,11 @@ class OrderBook:
         if d is None or not known:
             refuse(R7.QC_RELEASE_UNKNOWN, field="qc_release_id")
         sub = self.submissions[submission]
-        released = sum(ln.qty for ln in d.lines if ln.outcome == Outcome.RELEASED)
+        released = d.released
         if sub.batch != batch or not sub.is_final_gate or not released:
             refuse(R7.QC_RELEASE_UNKNOWN, field="qc_release_id")
         self._live(batch, closed_ok=True)  # nothing is receivable on a CLOSED order anyway
-        if qty > released - self.net_received(batch, disposition=disposition):
+        if qty > released - self.dealt_with(batch, disposition=disposition):
             refuse(R7.RECEIPT_EXCEEDS_RELEASED, field="qty")
         with self._atomic():
             self.receipts[receipt] = new
@@ -1109,10 +1146,14 @@ class OrderBook:
         returned_qty: int,
         qty: int,
         key: Hashable,
+        source_receipt: Hashable = None,
     ) -> int:
         """``open_returned_goods_rework``: units that were received and came back, in a batch of their own.
         The order, its sums and its state stay as they are (also CLOSED). The caller holds the lock of the
-        source batch."""
+        source batch.
+
+        RECEIPT_REVERSED: the receipt was wrong and is reversed; Quality counted the goods again and sends
+        some to rework or scrap. They are settled: never received again under their old release."""
 
         def act() -> int:
             n, total = pieces(qty), pieces(returned_qty, field="returned_qty")
@@ -1120,6 +1161,10 @@ class OrderBook:
                 refuse(R7.INVALID, field="source_kind")
             source = self.batch(source_batch)
             same = [b for b in self.batches if (b.source_kind, b.source_id) == (source_kind, source_id)]
+            if source_kind == SourceKind.RECEIPT_REVERSED:
+                self._settle(source, source_receipt, total, n)
+            elif source_receipt is not None:
+                refuse(R7.INVALID, field="source_receipt_id", detail="only for a reversed receipt")
             if any(b.returned_qty != total for b in same) or sum(b.planned for b in same) + n > total:
                 refuse(R7.RETURN_EXCEEDS_RETURNED_QTY, field="qty")
             gate = source.route.final
@@ -1132,6 +1177,7 @@ class OrderBook:
                     source_id=source_id,
                     source_batch=source_batch,
                     returned_qty=total,
+                    source_receipt=source_receipt,
                 )
             ]
             if outcome == Outcome.REWORK:
@@ -1143,7 +1189,24 @@ class OrderBook:
             return new.id
 
         content = ("returned", source_kind, source_id, source_batch, outcome, returned_qty, qty)
-        return self._once(key, content, act)
+        return self._once(key, (*content, source_receipt), act)
+
+    def _settle(self, source: Batch, receipt: Hashable, returned_qty: int, qty: int) -> None:
+        """May ``qty`` units of a reversed receipt leave their old release? The sum per batch is a RULE."""
+        if receipt is None:
+            refuse(R7.REQUIRED, field="source_receipt_id")
+        r = self.receipts.get(receipt)
+        if r is None or r.batch != source.id:
+            refuse(R7.INVALID, field="source_receipt_id", detail="no receipt of the source batch")
+        if r.reversal is None:
+            refuse(R7.STATE_NOT_ALLOWED, field="source_receipt_id", detail="the receipt is not reversed")
+        if returned_qty > r.qty or self.settled(source.id, receipt=receipt) + qty > r.qty:
+            refuse(R7.RETURN_EXCEEDS_RETURNED_QTY, field="qty")
+        if r.disposition in self.disposition_reversals:  # the units are with Quality again
+            refuse(R7.DISPOSITION_REVERSED, field="source_receipt_id")
+        released = self.dispositions[r.disposition].released
+        if qty > released - self.dealt_with(source.id, disposition=r.disposition):
+            refuse(R7.GOODS_ALREADY_RECEIVED, field="qty")
 
 
 _NOT_FREE: Final = (_B.REWORK, _B.QC_UNDECIDED, _B.QC_HELD)

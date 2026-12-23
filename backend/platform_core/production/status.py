@@ -52,8 +52,8 @@ def batch_state(
     if b.attainable == 0:
         return BatchState.SCRAPPED
     if b.out(gate) == can[gate]:  # everything that can still come was released
-        received = book.net_received(batch)
-        return BatchState.FG_RECEIVED if received == b.finished == b.attainable else BatchState.QC_RELEASED
+        gone = book.dealt_with(batch)
+        return BatchState.FG_RECEIVED if gone == b.finished == b.attainable else BatchState.QC_RELEASED
     if b.qty(gate, Bucket.QC_HELD):
         return BatchState.HOLD
     if b.qty(gate, Bucket.REWORK):
@@ -100,7 +100,8 @@ def order_state(book: OrderBook, stored: OrderState) -> OrderState:
 def close_order(
     book: OrderBook, stored: OrderState, *, open_material_returns: bool, short_reason: str = ""
 ) -> None:
-    """``closeWorkOrder``: complete, every finished unit received, nothing open; a shortage needs a reason."""
+    """``closeWorkOrder``: complete, every finished unit received or settled, nothing
+    open; a shortage needs a reason."""
     if order_state(book, stored) != OrderState.COMPLETED:
         refuse(R7.WORK_ORDER_NOT_SETTLED, field="status")
     if open_material_returns or any(book.receivable(b.id) for b in _standard(book)):

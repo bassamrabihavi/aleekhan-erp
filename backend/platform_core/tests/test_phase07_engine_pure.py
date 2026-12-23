@@ -868,6 +868,146 @@ def test_returned_goods_have_their_own_batch_outside_the_order() -> None:
     check_ledger(f.book)
 
 
+def settle(
+    f: Floor, qty: int, src: str = "qd", *, receipt: Any = "r40", total: int | None = None, **over: Any
+) -> int:
+    data: dict[str, Any] = {"outcome": Outcome.REWORK, "source_batch": f.b, "key": f.key(), **over}
+    kind = data.pop("source_kind", SourceKind.RECEIPT_REVERSED)
+    return f.book.open_returned_goods(
+        kind, src, returned_qty=total or qty, qty=qty, source_receipt=receipt, **data
+    )
+
+
+def wrong_receipt() -> tuple[Floor, int, str]:
+    """100 finished in one release, receipts of 60 and 40; the 40 was wrong and is reversed."""
+    f = Floor(CHAIN, 100)
+    sub, d = f.released(100)
+    f.out("pack", 100)
+    f.receive("r60", sub, d, 60)
+    f.receive("r40", sub, d, 40)
+    refused(lambda: settle(f, 5), R7.STATE_NOT_ALLOWED)  # not reversed yet
+    f.book.reverse_receipt("r40", "y40", "syn")
+    assert f.book.receivable(f.b) == 40
+    return f, sub, d
+
+
+def test_units_of_a_reversed_receipt_are_settled() -> None:
+    f, sub, d = wrong_receipt()
+    book = f.book
+    settle(f, 5)
+    assert (book.receivable(f.b), book.net_received(f.b), book.sent_back(f.b)) == (35, 60, 0)
+    assert book.settled(f.b, submission=sub) == book.settled(f.b, disposition=d) == 5
+    f.receive("r25", sub, d, 25)
+    assert book.receivable(f.b) == 10
+    refused(lambda: settle(f, 11, "qd2"), R7.GOODS_ALREADY_RECEIVED)
+    refused(lambda: f.receive("r11", sub, d, 11), R7.RECEIPT_EXCEEDS_RELEASED)
+    refused(lambda: book.reverse_disposition(d, "v", "syn"), R7.DISPOSITION_GOODS_RECEIVED)
+    refused(lambda: f.scrap("pack", 11, from_good=True), R7.GOODS_ALREADY_RECEIVED)
+    packed = next(e.id for e in book.entries if e.op == "pack")
+    refused(lambda: f.undo(packed), R7.GOODS_ALREADY_RECEIVED)
+    refused(lambda: book.split(f.b, 1, (), key="x"), R7.SPLIT_UNITS_NOT_FREE)
+    check_ledger(book)
+    # the rest: 4 are scrap, 6 are good; nothing is left and the order closes
+    assert status.batch_state(book, settle(f, 4, "qd2", outcome=Outcome.SCRAP)) == BatchState.SCRAPPED
+    refused(lambda: status.close_order(book, OrderState.IN_PROGRESS, open_material_returns=False),
+            R7.WORK_ORDER_NOT_SETTLED)  # fmt: skip
+    assert status.batch_state(book, f.b) == BatchState.QC_RELEASED
+    f.receive("r6", sub, d, 6)
+    assert book.receivable(f.b) == 0 and status.batch_state(book, f.b) == BatchState.FG_RECEIVED
+    status.close_order(book, OrderState.IN_PROGRESS, open_material_returns=False)
+    # the settled 5 go on in their own batch, also on the CLOSED order
+    s = book.complete_rework(0, returned=5, key="rw")
+    sub2 = book.submissions[s or -1]
+    assert (sub2.no, sub2.parent, sub2.source_kind, sub2.source_id) == (1, None, "RECEIPT_REVERSED", "qd")
+    d2 = f.decide(sub2.id, (Outcome.RELEASED, 5))
+    book.receive("r5", sub2.batch, sub2.id, d2, "syn-release", 5)
+    assert book.closed and book.creditable_first_pass("gate") == 100 and book.batched == 100
+    # that receipt can be wrong as well: the source is then the returned batch, the order stays CLOSED
+    book.reverse_receipt("r5", "y5", "syn")
+    again = settle(f, 5, "qd3", receipt="r5", source_batch=sub2.batch, outcome=Outcome.SCRAP)
+    assert book.closed and status.batch_state(book, again) == BatchState.SCRAPPED
+    assert status.batch_state(book, sub2.batch) == BatchState.FG_RECEIVED
+    check_ledger(book)
+
+
+def test_all_units_can_be_received_again_first_or_settled_first() -> None:
+    f, sub, d = wrong_receipt()
+    f.receive("again", sub, d, 40)
+    refused(lambda: settle(f, 1), R7.GOODS_ALREADY_RECEIVED)
+    f, sub, d = wrong_receipt()
+    settle(f, 40)
+    refused(lambda: f.receive("again", sub, d, 1), R7.RECEIPT_EXCEEDS_RELEASED)
+
+
+def test_what_a_settlement_names() -> None:
+    f, _, _ = wrong_receipt()
+    refused(lambda: settle(f, 1, receipt=None), R7.REQUIRED)
+    refused(lambda: settle(f, 1, receipt="nobody"), R7.INVALID)
+    refused(lambda: settle(f, 1, receipt="r60"), R7.STATE_NOT_ALLOWED)
+    for kind in (SourceKind.CUSTOMER_RETURN, SourceKind.STORE_BLOCKED):
+        refused(partial(settle, f, 1, source_kind=kind), R7.INVALID)
+    refused(lambda: settle(f, 1, outcome=Outcome.HOLD), R7.INVALID)
+    b = settle(f, 1, key="same", total=2)
+    assert settle(f, 1, key="same", total=2) == b
+    refused(lambda: settle(f, 1, key="same", total=2, receipt="r60"), R7.IDEMPOTENCY_PAYLOAD_MISMATCH)
+    refused(lambda: settle(f, 2, total=2), R7.RETURN_EXCEEDS_RETURNED_QTY)  # above what Quality counted
+    refused(lambda: settle(f, 1, total=3), R7.RETURN_EXCEEDS_RETURNED_QTY)  # it counted 2 before
+    refused(lambda: settle(f, 1, source_batch=b), R7.INVALID)  # the receipt is of another batch
+
+
+def test_settled_units_stay_below_their_receipt_and_their_release() -> None:
+    f = Floor(CHAIN, 10)
+    sub, d = f.released(4)
+    sub2 = f.to_gate(("cut", 6), ("mid", 6))
+    d2 = f.decide(sub2, (Outcome.RELEASED, 6))
+    f.out("pack", 10)
+    f.receive("r3", sub, d, 3)
+    f.book.reverse_receipt("r3", "y3", "syn")
+    refused(lambda: settle(f, 1, receipt="r3", total=4), R7.RETURN_EXCEEDS_RETURNED_QTY)
+    settle(f, 2, receipt="r3")
+    refused(lambda: settle(f, 2, "other", receipt="r3"), R7.RETURN_EXCEEDS_RETURNED_QTY)
+    f.receive("r2", sub, d, 2)
+    assert f.book.receivable(f.b) == 6  # all of the other release
+    refused(lambda: settle(f, 1, "other", receipt="r3"), R7.GOODS_ALREADY_RECEIVED)
+    refused(lambda: f.receive("r1", sub, d, 1), R7.RECEIPT_EXCEEDS_RELEASED)
+    f.receive("r6", sub2, d2, 6)
+    check_ledger(f.book)
+
+
+def test_no_settlement_when_quality_took_the_release_back() -> None:
+    f = Floor(CHAIN, 3)
+    sub, d = f.released(3)
+    f.out("pack", 3)
+    f.receive("r40", sub, d, 3)
+    f.book.reverse_receipt("r40", "y", "syn")
+    for e in [e.id for e in f.book.entries if e.op == "pack"]:
+        f.undo(e)
+    f.book.reverse_disposition(d, "v", "syn")
+    refused(lambda: settle(f, 1), R7.DISPOSITION_REVERSED)
+
+
+def _settled_units_are_sent_back(mp: pytest.MonkeyPatch) -> None:
+    mp.setattr(OrderBook, "sent_back", lambda s, b: sum(x.planned for x in s.batches if x.source_batch == b))
+
+
+def _no_unit_is_settled(mp: pytest.MonkeyPatch) -> None:
+    mp.setattr(OrderBook, "settled", lambda *_a, **_k: 0)
+
+
+def _any_receipt_is_settled(mp: pytest.MonkeyPatch) -> None:
+    mp.setattr(OrderBook, "_settle", lambda *_: None)
+
+
+@pytest.mark.parametrize("off", [_settled_units_are_sent_back, _no_unit_is_settled, _any_receipt_is_settled])
+def test_a_switched_off_settlement_rule_is_noticed(
+    off: Callable[[pytest.MonkeyPatch], None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    off(monkeypatch)
+    with pytest.raises((AssertionError, AleekhanError, pytest.fail.Exception)):
+        test_units_of_a_reversed_receipt_are_settled()
+        test_settled_units_stay_below_their_receipt_and_their_release()
+
+
 # ------------------------------------------------------------------------------------------- states
 def test_batch_states_along_the_way() -> None:
     f = Floor(CHAIN, 2)
