@@ -698,22 +698,22 @@
         },
         "06.6": {
           "name": "Integration",
+          "state": "PASS",
+          "commit": "53b24f7",
+          "report": "reports/phase-06/step-6/REPORT.md",
+          "review": "reports/phase-06/step-6/REVIEW.md",
+          "rework_cycles": 0,
+          "started_at": "2026-12-23T03:43:13+00:00",
+          "done_at": "2026-12-23T06:52:37+00:00"
+        },
+        "06.7": {
+          "name": "Security & Ops",
           "state": "IN_PROGRESS",
           "commit": null,
           "report": null,
           "review": null,
           "rework_cycles": 0,
-          "started_at": "2026-12-23T03:43:13+00:00",
-          "done_at": null
-        },
-        "06.7": {
-          "name": "Security & Ops",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
-          "review": null,
-          "rework_cycles": 0,
-          "started_at": null,
+          "started_at": "2026-12-23T06:52:37+00:00",
           "done_at": null
         },
         "06.8": {
@@ -7343,7 +7343,34 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "PHASE_07 card 06:06:02 UTC (a)"
+    },
+    {
+      "at": "2026-12-23T06:40:03+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.6",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "53b24f7"
+    },
+    {
+      "at": "2026-12-23T06:52:37+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.6",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-23T06:52:37+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.7",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-23T06:36:18+00:00"
+  "updated_at": "2026-12-23T06:52:37+00:00"
 }
