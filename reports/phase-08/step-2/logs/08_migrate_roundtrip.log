@@ -1,0 +1,26 @@
+# bash /tmp/p08/rt.sh
+# head 57ab5f8 + uncommitted 08.2 work-ahead, 2026-12-23T00:49:00Z
+NOTICE:  database "p08_rt" does not exist, skipping
+NOTICE:  database "p08_rt_base" does not exist, skipping
+  Applying platform_core.0057_phase06_count_entry_mark... OK
+  Applying platform_core.0057_wa08a_quality_core... OK
+  Applying platform_core.0057_wa08b_quality_core_guards... OK
+  Applying platform_core.0057_wa08c_quality_core_rollback_guard... OK
+Operations to perform:
+  Target specific migration: 0057_phase06_count_entry_mark, from platform_core
+Running migrations:
+  Rendering model states... DONE
+  Unapplying platform_core.0057_wa08c_quality_core_rollback_guard... OK
+  Unapplying platform_core.0057_wa08b_quality_core_guards... OK
+  Unapplying platform_core.0057_wa08a_quality_core... OK
+quality tables at 0057_phase06_count_entry_mark: 0  phase08 functions: 0
+  Applying platform_core.0057_phase06_count_entry_mark... OK
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+  Applying platform_core.0057_wa08a_quality_core... OK
+  Applying platform_core.0057_wa08b_quality_core_guards... OK
+  Applying platform_core.0057_wa08c_quality_core_rollback_guard... OK
+reversed schema vs fresh 0057_phase06_count_entry_mark: diff 0 lines
+head vs head after round trip: diff 0 lines of 41063; sha256 9d4f089b7868c08f 9d4f089b7868c08f
+exit=0

@@ -1,0 +1,25 @@
+# bash /tmp/p08/mut.sh
+# head 57ab5f8 + uncommitted 08.2 work-ahead, 2026-12-23T01:12:05Z
+34 passed in 67.61s (0:01:07)
+KILLED  trg_quality_capa_action_guard: test_plan_approval_needs_an_action_and_a_person_outside_the_plan
+KILLED  trg_quality_capa_check_complete: test_capa_cancel_done_and_check_rules
+KILLED  trg_quality_capa_check_guard: test_capa_cancel_done_and_check_rules
+KILLED  trg_quality_defect_report_evidence_guard: test_defect_report_triage
+KILLED  trg_quality_deviation_permit_approval_guard: test_permit_flow_second_person_window_and_used_up_is_no_state
+KILLED  trg_quality_deviation_permit_guard: test_permit_grades_go_with_the_kind_and_a_revision_is_compulsory
+KILLED  trg_quality_ncr_defect_guard: test_ncr_defects_are_approved_codes_and_change_only_while_open
+KILLED  trg_quality_ncr_evidence_guard: test_qc03_full_path_with_a_failed_action_then_closed_with_history
+KILLED  trg_quality_ncr_guard: test_ncr_step_names_its_actor_and_columns_are_written_once
+KILLED  trg_quality_ncr_history: test_history_is_evidence_no_delete_and_append_only
+KILLED  trg_quality_ncr_plan_complete: test_plan_approval_needs_an_action_and_a_person_outside_the_plan
+KILLED  trg_quality_ncr_transition_guard: test_the_case_history_is_written_only_by_the_database
+KILLED  trg_quality_spec_grade_criterion_guard: test_grade_criterion_belongs_to_the_subject_and_the_revision
+KILLED  trg_quality_spec_guard: test_spec_belongs_to_one_customer_and_its_scope_is_unique
+KILLED  trg_quality_spec_revision_guard: test_a_customer_standard_is_for_all_products_or_per_type_so_none_is_a_fallback
+-- race: FOR SHARE removed from the child guards
+KILLED  phase08_capa_guard: 3 failed, 3 passed in 16.51s
+KILLED  phase08_ncr_defect_guard: 1 failed, 5 passed in 19.33s
+KILLED  phase08_permit_approval_guard: 1 failed, 5 passed in 19.48s
+KILLED  phase08_spec_revision_guard (customer row lock removed): 1 failed, 5 passed in 18.61s
+40 passed in 87.39s (0:01:27)
+exit=0

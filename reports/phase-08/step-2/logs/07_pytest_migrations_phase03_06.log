@@ -1,0 +1,14 @@
+# python -m pytest --create-db -q platform_core/tests/test_phase06_migrations.py platform_core/tests/test_phase05_migrations.py platform_core/tests/test_phase04_migrations.py platform_core/tests/test_phase03_migrations.py --tb=short --durations=8
+# head 57ab5f8 + uncommitted 08.2 work-ahead, 2026-12-23T01:17:23Z
+.........................                                                [100%]
+============================= slowest 8 durations ==============================
+192.17s call     platform_core/tests/test_phase03_migrations.py::test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix
+166.94s call     platform_core/tests/test_phase03_migrations.py::test_0034_widens_the_counter_kinds_and_reverses_cleanly
+165.93s call     platform_core/tests/test_phase03_migrations.py::test_0035_reissue_columns_guard_and_reverse
+158.35s call     platform_core/tests/test_phase03_migrations.py::test_0036_adds_exactly_four_read_grants_and_reverses_cleanly
+152.57s call     platform_core/tests/test_phase04_migrations.py::test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema
+139.37s call     platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly
+129.84s call     platform_core/tests/test_phase04_migrations.py::test_0044_backfills_the_pins_of_a_package_released_before_it_from_its_release_event
+124.51s call     platform_core/tests/test_phase04_migrations.py::test_0044_reverse_to_0043_and_forward_restore_the_same_schema
+25 passed in 2728.37s (0:45:28)
+exit=0

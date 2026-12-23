@@ -470,6 +470,9 @@ from platform_core.planning import integration_models as _planning_integration_m
 # PHASE_05 / 05.2: planning, resources (lines, calendars), planning roster, machines / downtime.
 from platform_core.planning import models as _planning_models  # noqa: E402,F401
 from platform_core.product_identity import models as _product_identity_models  # noqa: E402,F401
+
+# PHASE_08 / 08.2 (work-ahead, independent part): grades, standards, sampling, defects, NCR / CAPA, permits.
+from platform_core.quality import models as _quality_models  # noqa: E402,F401
 from platform_core.resources import models as _resources_models  # noqa: E402,F401
 from platform_core.supply import material_models as _supply_material_models  # noqa: E402,F401
 from platform_core.supply import models as _supply_models  # noqa: E402,F401

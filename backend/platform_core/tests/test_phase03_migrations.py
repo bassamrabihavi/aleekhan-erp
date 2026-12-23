@@ -16,6 +16,7 @@ from django.db.migrations.executor import MigrationExecutor
 
 from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.tests.migration_helpers import ALL_ADDED_COUNTER_KINDS, drop_all_added_kind_counters
+from platform_core.tests.phase08_names import HEAD as P08_HEAD
 
 APP = "platform_core"
 BEFORE = (APP, "0029_dec059_cr_open_expiry")
@@ -120,7 +121,8 @@ def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matri
     leaf = _leaf()
     # PHASE_04 0039-0045 (04.2 / 04.3 / 04.6), PHASE_05 0046-0050 (05.2 / 05.6) and PHASE_06 0051-0054 (06.2)
     # + 0055 (06.3 R1) + 0056 (06.4, DEC-095 (c)) + 0057 (06.4 REV-0641) sit on top
-    assert leaf == (APP, "0057_phase06_count_entry_mark")
+    # + the PHASE_08 / 08.2 quality core (work-ahead)
+    assert leaf == P08_HEAD
     _drop_synthetic_new_kind_counters()
     schema_before, matrix_before = _snapshot(), _matrix()
     try:

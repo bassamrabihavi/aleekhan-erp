@@ -19,6 +19,8 @@
 #      PHASE_05 runtime as the app role (solver run, approval, apply, absence, downtime, input consumer,
 #      run_capacity_solves, job_status); PHASE_06 (06.2): no hard delete, append-only ledgers / raw cells, the
 #      0054 matrix v6.0 rows migration-only (withheld / cross-duty grants refused), no v6.0 role assigned
+#      PHASE_08 (08.2, work-ahead): no hard delete, append-only evidence, case history written by the database only,
+#      the case / CAPA / permit path as the app role
 #   4. as the READONLY role: SELECT works, writes are refused
 #   5. always drop the database and the roles (trap)
 #
@@ -439,6 +441,41 @@ if [ -z "$gap06" ]; then record "PHASE_06 guarded tables: DELETE (and UPDATE on 
 n06="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P06_RE' AND g.tgname ~ '_(no_delete|append_only)\$'")"
 expected06=$(( $(echo $P06_NO_DELETE | wc -w) + $(echo $P06_APPEND_ONLY | wc -w) ))
 if [ "$n06" = "$expected06" ]; then record "PHASE_06 guarded tables = the probed lists ($n06)" PASS; else record "PHASE_06 guarded tables = the probed lists" FAIL "triggers on $n06, probed $expected06"; fi
+echo "== app role: PHASE_08 tables (08.2 grants, work-ahead)"
+# grants.sql "PHASE_08 / 08.2": no hard delete of a master, revision, case, action, report or permit; evidence, checks
+# and approvals append-only; the case history is written only by its SECURITY DEFINER trigger. The rows of a DRAFT
+# revision and the defects of an OPEN case keep DELETE (triggers).
+P08_NO_DELETE="quality_grade quality_defect quality_sample_plan quality_sample_plan_revision quality_spec
+  quality_spec_revision quality_ncr quality_capa_action quality_defect_report quality_deviation_permit"
+P08_APPEND_ONLY="quality_ncr_transition quality_ncr_evidence quality_capa_check quality_defect_report_evidence
+  quality_deviation_permit_approval"
+for t in $P08_NO_DELETE; do
+  expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
+done
+for t in $P08_APPEND_ONLY; do
+  expect_denied "app: UPDATE $t (append-only)" "$APP" "UPDATE $t SET id = id"
+  expect_denied "app: DELETE $t (append-only)" "$APP" "DELETE FROM $t"
+done
+expect_denied "app: INSERT a case history row directly" "$APP" "INSERT INTO quality_ncr_transition (ncr_id, to_state, actor_id) VALUES (gen_random_uuid(), 'OPEN', gen_random_uuid())"
+expect_denied "app: DISABLE the case guard" "$APP" "ALTER TABLE quality_ncr DISABLE TRIGGER USER"
+expect_denied "app: replace the case guard function" "$APP" "CREATE OR REPLACE FUNCTION phase08_ncr_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+expect_denied "app: DROP the sampling range exclusion" "$APP" "ALTER TABLE quality_sample_plan_rule DROP CONSTRAINT ex_quality_sample_plan_rule_range"
+expect_denied "app: TRUNCATE case evidence" "$APP" "TRUNCATE quality_ncr_evidence"
+gap08="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname LIKE 'quality\_%' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+if [ -z "$gap08" ]; then record "PHASE_08 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_08 guarded tables: privileges revoked" FAIL "$gap08"; fi
+n08="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname LIKE 'quality\_%' AND g.tgname ~ '_(no_delete|append_only)\$'")"
+expected08=$(( $(echo $P08_NO_DELETE | wc -w) + $(echo $P08_APPEND_ONLY | wc -w) ))
+if [ "$n08" = "$expected08" ]; then record "PHASE_08 guarded tables = the probed lists ($n08)" PASS; else record "PHASE_08 guarded tables = the probed lists" FAIL "triggers on $n08, probed $expected08"; fi
+# the whole case + CAPA + permit path runs as the app role (every trigger under least privilege)
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from django.db import transaction
+from platform_core.devtools.phase08_factories import seed_quality_core
+with transaction.atomic():
+    counts = seed_quality_core()
+assert counts['closed_cases'] == 1 and counts['history_rows'] == 8 and counts['approved_permits'] == 1, counts
+" >/dev/null 2>"$OUT/app_phase08_runtime.err"
+); then record "app: PHASE_08 standard, case with a failed and an answering action, permit as the app role" PASS; else record "app: PHASE_08 rows as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase08_runtime.err" | tail -n1 | cut -c1-200)"; fi
 # 0054 matrix v6.0 (DEC-094) rows are migration-only: a withheld cell (DEC-015 open) or a cross-duty grant needs
 # a new matrix version; the app role can neither grant it nor assign itself a seeded role silently
 expect_refused "app: grant the withheld v6.0 receipt posting to warehouse_officer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'warehouse.receipt.post', 'SCOPE', '' FROM platform_role r WHERE r.code = 'warehouse_officer'" ck_role_permission_draft_only

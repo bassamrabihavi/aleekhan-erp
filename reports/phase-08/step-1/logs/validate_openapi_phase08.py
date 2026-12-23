@@ -68,8 +68,10 @@ validate(merged)
 print("trial merge in memory: valid,", len(ops(merged)), "operations")
 
 for name, sha in DRAFTS.items():
-    text = subprocess.run(
-        ["git", "show", f"{sha}:docs/api/planned/{name}"], check=True, capture_output=True
+    text = subprocess.run(  # noqa: S603
+        ["git", "show", f"{sha}:docs/api/planned/{name}"],
+        check=True,
+        capture_output=True,  # noqa: S607
     ).stdout
     other = yaml.safe_load(text)
     clash = [set(planned["paths"]) & set(other["paths"]), ids(planned) & ids(other)]

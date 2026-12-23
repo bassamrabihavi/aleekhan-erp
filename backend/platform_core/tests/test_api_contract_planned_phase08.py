@@ -38,25 +38,16 @@ SUB_COLLECTIONS = {"revisions", "measurements", "defects", "capa-actions", "bloc
 BUILD_ORDERS = {"INDEPENDENT", "WAITS_PHASE_06", "WAITS_PHASE_07", "WAITS_PHASE_09"}
 DEC_019 = {"DEC-019"}
 REQUIRED_BLOCKS = {
-    "approveQualitySpecRevision": DEC_019,
     "getEffectiveQualitySpec": DEC_019,
-    "proposeActualGrades": DEC_019,
-    "decideQcDisposition": DEC_019,
-    "correctReleaseRecord": DEC_019,
-    "decideReturnDisposition": DEC_019,
     "approveDeviationPermit": DEC_019,
 }
-# DEC-019 is asked in seven questions; Q1 (same or higher ships, lower needs a permit) and
-# Q2 for products (A+ > A > B > C) are decided; the material grade list of Q2 is open.
+# DEC-019 is asked in seven questions; Q1 (same or higher ships, lower needs a permit), Q2 for products
+# (A+ > A > B > C) and Q3 (criteria per customer only) are decided; the material grade list of Q2 is open.
 Q1 = "DEC-019-Q1"
 Q2 = "DEC-019-Q2"
+Q3 = "DEC-019-Q3"
 OPEN_QUESTIONS = {
-    "approveQualitySpecRevision": {"DEC-019-Q3"},
     "getEffectiveQualitySpec": {"DEC-019-Q5"},
-    "proposeActualGrades": {"DEC-019-Q3"},
-    "decideQcDisposition": {"DEC-019-Q3"},
-    "correctReleaseRecord": {"DEC-019-Q3"},
-    "decideReturnDisposition": {"DEC-019-Q3"},
     "approveDeviationPermit": {"DEC-019-Q6"},
 }
 USES_Q1 = {
@@ -67,6 +58,14 @@ USES_Q1 = {
     "getReleaseStatus",
     "getGradeAllowance",
 }
+# these operations give a grade: they wait for the approved standard of that customer, not for a decision
+NEEDS_CUSTOMER_STANDARD = {
+    "proposeActualGrades",
+    "decideQcDisposition",
+    "correctReleaseRecord",
+    "decideReturnDisposition",
+}
+USES_Q3 = NEEDS_CUSTOMER_STANDARD | {"approveQualitySpecRevision", "getEffectiveQualitySpec"}
 REQUIRED_PENDING = {
     "approveDefectCode": {"N8-2"},
     "approveSamplePlanRevision": {"N8-3"},
@@ -319,12 +318,14 @@ def test_blocked_and_pending_sets() -> None:
     open_questions = OPEN_QUESTIONS | {"approveQualityGrade": {"DEC-019-Q2-MATERIAL"}}
     assert _marker("x-aleekhan-open-questions") == open_questions
     assert OPEN_QUESTIONS.keys() == REQUIRED_BLOCKS.keys()
-    assert not any({Q1, Q2} & q for q in open_questions.values())  # decided 16:46 and 17:30 UTC
+    assert not any({Q1, Q2, Q3} & q for q in open_questions.values())  # 16:46, 17:30, 19:55 UTC
     decided = {key: {Q1, Q2} for key in USES_Q1} | {
         "approveDeviationPermit": {Q1},
         "approveQualityGrade": {Q2},
         "proposeActualGrades": {Q2},
     }
+    for op_id in USES_Q3:
+        decided[op_id] = decided.get(op_id, set()) | {Q3}
     assert _marker("x-aleekhan-decided-questions") == decided
     assert {k: set(v) for k, v in _conv()["open_questions"].items()} == open_questions
     for key, expected in (
@@ -405,6 +406,42 @@ def test_qc01_required_and_actual_grade_are_separate_and_the_rank_is_approved_da
     assert "always means refuse" in schemas["QualityGrade"]["description"]
     permit = schemas["DeviationPermit"]
     assert {"serial_id", "quantity", "valid_from", "valid_to", "spec_revision_id"} <= set(permit["required"])
+
+
+def test_a_standard_belongs_to_one_customer_and_nothing_is_a_fallback() -> None:
+    """DEC-019 Q3 (employer card, 2026-12-22 19:55 UTC)."""
+    rule = _conv()["customer_standard_rule"]
+    assert (rule["scope"], rule["fallback"], rule["without_approved_standard"]) == (
+        "CUSTOMER",
+        "NONE",
+        "refuse",
+    )
+    assert "PROPOSAL" in rule["narrowing"] and "never both" in rule["levels"]
+    assert "19:55 UTC" in _conv()["decided_questions"][Q3]
+    marked = {o for o, op in _ops().items() if op.get("x-aleekhan-needs-customer-standard") is True}
+    assert marked == NEEDS_CUSTOMER_STANDARD
+    for op_id in NEEDS_CUSTOMER_STANDARD:
+        op = _ops()[op_id]
+        assert "NO_APPROVED_SPEC" in op["description"] and "409" in op["responses"], op_id
+        assert "no general or family standard to fall back on" in op["description"], op_id
+    spec_schema = _schemas()["QualitySpec"]
+    assert "customer_id" in spec_schema["required"]
+    assert spec_schema["properties"]["customer_id"] == {"type": "string", "format": "uuid"}
+    name = "QualitySpecCreateRequest"
+    body = {"code": "SYN-1", "title_fa": "synthetic", "subject": "PRODUCT", "customer_id": UUID_A}
+    material = {**body, "subject": "MATERIAL", "material_id": UUID_B}
+    assert (
+        _valid(name, body) and _valid(name, {**body, "product_class_id": UUID_B}) and _valid(name, material)
+    )
+    for bad in (
+        {k: v for k, v in body.items() if k != "customer_id"},
+        {**body, "customer_id": None},
+        {**body, "material_id": UUID_B},
+        {**body, "subject": "MATERIAL"},
+        {**material, "customer_id": None},
+        {**material, "product_class_id": UUID_B},
+    ):
+        assert not _valid(name, bad), bad
 
 
 def test_qc01_same_or_higher_ships_and_lower_needs_a_permit() -> None:
@@ -622,6 +659,102 @@ def test_customer_returns_are_inspected_again_into_a_new_marked_release() -> Non
         assert not _valid("ReturnDispositionRequest", {"parts": [bad], "note": "synthetic"})
 
 
+class _PermitBook:
+    """The arithmetic of ``permit_quantity_rule`` on synthetic figures; the 08.3 engine must agree."""
+
+    def __init__(self, quantity: int) -> None:
+        self.quantity = quantity
+        self.releases: dict[str, int] = {}  # not withdrawn
+        self.used: dict[str, int] = {}
+
+    @property
+    def remaining(self) -> int:
+        return self.quantity - sum(self.releases.values())
+
+    def release(self, name: str, quantity: int) -> bool:
+        if quantity > self.remaining:
+            return False
+        self.releases[name] = quantity
+        return True
+
+    def dispatch(self, name: str, quantity: int) -> bool:
+        if self.used.get(name, 0) + quantity > self.releases.get(name, 0):
+            return False
+        self.used[name] = self.used.get(name, 0) + quantity
+        return True
+
+
+def test_one_formula_for_the_remaining_quantity_of_a_permit() -> None:
+    rule = _conv()["permit_quantity_rule"]
+    assert rule["remaining"] == (
+        "quantity - sum of the quantity of the release records that name the permit and are not WITHDRAWN"
+    )
+    assert "remaining does not change" in rule["dispatch_effect"]
+    # REV-1209: permit 20, release 10, dispatch 10, release 10 more is allowed; one more is not
+    book = _PermitBook(20)
+    assert book.release("r1", 10) and book.dispatch("r1", 10) and book.remaining == 10
+    assert book.release("r2", 10) and book.remaining == 0
+    assert not book.release("r3", 1) and not book.dispatch("r1", 1)
+    del book.releases["r2"]  # withdrawn: the room comes back
+    assert book.release("r3", 10)
+    # REV-1208: permit 10, all dispatched, dispatch reversed, sent again
+    book = _PermitBook(10)
+    assert book.release("r1", 10) and book.remaining == 0 and book.dispatch("r1", 10)
+    book.used["r1"] -= 10
+    assert book.dispatch("r1", 10)
+    # so "used up" is a figure and no state that would stop the second departure
+    assert set(_schemas()["DeviationState"]["enum"]) == {
+        "DRAFT",
+        "SUBMITTED",
+        "APPROVED",
+        "REJECTED",
+        "EXPIRED",
+        "REVOKED",
+    }
+    permit = _schemas()["DeviationPermit"]
+    assert {"reserved_quantity", "remaining_quantity", "dispatched_quantity"} <= set(permit["required"])
+    assert "consumed_quantity" not in permit["properties"]
+
+
+def test_a_release_names_its_permit_and_the_system_never_chooses() -> None:
+    assert _conv()["permit_quantity_rule"]["assignment"].startswith("EXPLICIT")
+    schemas = _schemas()
+    assert "deviation_permit_id" in schemas["ReleaseRecord"]["required"]
+    assert "never picks one" in schemas["GradeAllowance"]["properties"]["permit_ids"]["description"]
+    for op_id in ("decideQcDisposition", "correctReleaseRecord", "decideReturnDisposition"):
+        assert "that the user names" in _ops()[op_id]["description"], op_id
+    line = {"kind": "RELEASED", "source": "UNDECIDED", "quantity": 1, "grade_id": UUID_A}
+    named = {**line, "deviation_permit_id": UUID_B}
+    assert _valid("QcDispositionRequest", {"lines": [line, named], "note": "synthetic"})
+    scrap = {"kind": "SCRAP", "source": "HELD", "quantity": 1, "deviation_permit_id": UUID_B}
+    assert not _valid("QcDispositionRequest", {"lines": [scrap], "note": "synthetic"})
+    part = {"outcome": "SCRAP", "quantity": 1, "original_release_record_id": UUID_A}
+    released = {**part, "outcome": "RELEASED", "grade_id": UUID_B, "deviation_permit_id": UUID_A}
+    assert _valid("ReturnDispositionRequest", {"parts": [released], "note": "synthetic"})
+    scrapped = {**part, "deviation_permit_id": UUID_A}
+    assert not _valid("ReturnDispositionRequest", {"parts": [scrapped], "note": "synthetic"})
+
+
+def test_every_release_has_a_work_batch_and_a_submission_names_its_source() -> None:
+    assert "19:54 UTC" in _conv()["new_production_only_rule"]
+    record = _schemas()["ReleaseRecord"]
+    assert "work_batch_id" in record["required"]
+    assert record["properties"]["work_batch_id"]["type"] == "string"  # never null
+    submission = _schemas()["InspectionSubmission"]
+    assert submission["properties"]["source_kind"]["enum"] == ["ORDER", "CUSTOMER_RETURN", "STORE_BLOCKED"]
+    assert {"source_kind", "source_id"} <= set(submission["required"])
+    assert "customer_return_id" not in submission["properties"]
+    body: dict[str, Any] = dict.fromkeys(submission["properties"], UUID_A)
+    body |= dict.fromkeys((k for k in body if k.endswith("_quantity")), 0)
+    body |= {"is_final_gate": True, "submission_no": 1, "origin": "FIRST", "submitted_at": NOW}
+    body |= {"submitted_quantity": {"quantity": 1, "unit": "PIECE"}, "parent_submission_id": None}
+    assert _valid("InspectionSubmission", {**body, "source_kind": "ORDER", "source_id": None})
+    assert not _valid("InspectionSubmission", {**body, "source_kind": "ORDER", "source_id": UUID_A})
+    for kind in ("CUSTOMER_RETURN", "STORE_BLOCKED"):
+        assert _valid("InspectionSubmission", {**body, "source_kind": kind, "source_id": UUID_A})
+        assert not _valid("InspectionSubmission", {**body, "source_kind": kind, "source_id": None})
+
+
 def test_permit_use_is_booked_once_per_departure() -> None:
     use = _schemas()["DeviationUse"]
     assert {"deviation_permit_id", "release_record_id", "shipment_line_id", "dispatch_seq", "kind"} <= set(
@@ -666,8 +799,8 @@ def test_blocked_goods_leave_the_store_only_on_a_quality_disposition() -> None:
 
 
 def test_reworked_returns_come_back_as_a_first_submission_without_the_return_mark() -> None:
-    mark = _schemas()["InspectionSubmission"]["properties"]["customer_return_id"]
-    assert "submission 1" in mark["description"] and "does not carry the return mark" in mark["description"]
+    mark = _schemas()["InspectionSubmission"]["properties"]["source_id"]
+    assert "Submission 1" in mark["description"] and "does not carry the return mark" in mark["description"]
     assert (
         "open_returned_goods_rework(caller, *, source_kind CUSTOMER_RETURN | STORE_BLOCKED"
         in (_conv()["production_rule"])

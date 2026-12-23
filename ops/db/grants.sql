@@ -129,6 +129,19 @@ REVOKE UPDATE, DELETE ON warehouse_stock_ledger, warehouse_receipt, integration_
     warehouse_source_snapshot_line, warehouse_gap_receipt_allocation, supply_eta_revision, supply_requirement_run,
     supply_requirement_row FROM :"app";
 
+-- PHASE_08 / 08.2 (work-ahead, quality core). Defence in depth on top of the phase08_* triggers.
+-- no hard delete of any grade, defect code, sampling plan / standard (+ revisions), case, action, defect report or
+-- permit (status ends instead). The rows of a DRAFT revision and the defects of an OPEN case keep DELETE: the
+-- triggers refuse every other change.
+REVOKE DELETE ON quality_grade, quality_defect, quality_sample_plan, quality_sample_plan_revision, quality_spec,
+    quality_spec_revision, quality_ncr, quality_capa_action, quality_defect_report, quality_deviation_permit
+    FROM :"app";
+-- append-only evidence: files, effectiveness checks, permit approvals
+REVOKE UPDATE, DELETE ON quality_ncr_evidence, quality_capa_check, quality_defect_report_evidence,
+    quality_deviation_permit_approval FROM :"app";
+-- the history of a case is written only by the SECURITY DEFINER trigger (owner), never directly
+REVOKE INSERT, UPDATE, DELETE ON quality_ncr_transition FROM :"app";
+
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";
 REVOKE INSERT, UPDATE, DELETE ON platform_schema_meta FROM :"app";

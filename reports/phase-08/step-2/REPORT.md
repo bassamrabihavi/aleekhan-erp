@@ -1,0 +1,111 @@
+# PHASE_08 step 08.2 — Database, independent part (WORK-AHEAD)
+
+```
+PROJECT: Aleekhan
+PHASE: PHASE_08 (NOT formally started)
+STEP: 08.2, partial scope
+COMMIT SHA: PENDING (the orchestrator verifies and commits)
+BRANCH/PR: claude/project-thread-30sdj2
+STATUS: PARTIAL by design - the tables that need nothing from PHASE_07 / PHASE_09 and no change of PHASE_06
+TIME OF REPORT (UTC): 2026-12-23
+IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
+MACHINE: cloud-vm — ALEEKHAN_PRIVATE_DIR NOT set (no private source read, no factory value used)
+SOURCE BASELINE: handoff v1.0 (repo copy without 09_PRIVATE)
+```
+
+## 1. Purpose and limits
+Database layer of the quality core: grades, defect codes, sampling plans, customer standards, NCR / CAPA, defect reports, deviation permits.
+Touched at DB level: QC-03 (no closure without evidence and verification), QC-01 (grade order, shape of a permit).
+- **Work-ahead.** PHASE_06 / 07 are not accepted. A PASS of this step is no phase start. `control/PROJECT_STATUS.json` was not touched.
+- **Not built:** inspections, QC submissions, dispositions, release record, product holds, returns, permission seed (N8-1), and the permit use ledger
+  (needs the release record of PHASE_07 and the shipment line of PHASE_09).
+- **Nothing is seeded.** The decided grades A+ > A > B > C are typed in and approved by a second person; no migration records an approval.
+- Migration names are temporary (`PHASE_08_INTEGRATION_NOTES.md` §2).
+
+## 2. Actual changes
+- Models: `backend/platform_core/quality/` (`common.py`, `models.py`, 19 tables), registered in `platform_core/models.py`.
+- Migrations: `0057_wa08a_quality_core` (19 CreateModel), `0057_wa08b_quality_core_guards` (18 `phase08_*` functions, 94 triggers, one
+  exclusion constraint, FK names), `0057_wa08c_quality_core_rollback_guard` (reverse refused, `PHASE08_ROLLBACK_REFUSED`, while a row exists).
+- Tests: `phase08_names.py` (all migration names), `test_phase08_schema.py` (34), `test_phase08_db_races.py` (6),
+  `test_phase08_migrations.py` (3); factories `devtools/phase08_factories.py`.
+- Existing files: `engine/events.py` and golden `event_catalogue.golden.json` (migration head), head / table expectations in
+  `test_schema.py`, `test_phase03/04/05/06_migrations.py`, `test_phase06_matrix.py`; `ops/db/grants.sql`, `ops/db/roles_check.sh`,
+  `backend/scripts/db_roundtrip.sh`, `ruff.toml`.
+- 08.1 documents (requested with this step): `PHASE_08_DISCOVERY.md` revision 7, `PHASE_08_DECISION_INPUTS.md`, `PHASE_08_DECISION_PACKET_DRAFT.md`,
+  `docs/api/planned/phase-08.yaml` 0.7.0-planned, `test_api_contract_planned_phase08.py` (33). New: `PHASE_08_INTEGRATION_NOTES.md`.
+
+## 3. Changes requested after the first version
+| Request | Done |
+|---|---|
+| DEC-019 Q3: per customer only (employer, 2026-12-22 19:55 UTC) | `quality_spec.customer_id` NOT NULL; no general or family standard. Optional product type = our proposal, inside one customer; a customer never has both levels approved (`ck_quality_spec_revision_one_level`, serialised on the customer row, race-tested), so none is a fallback. The operations that give a grade wait for the customer's approved criteria (409 `NO_APPROVED_SPEC`), not for Q3 |
+| REV-1208 | no EXHAUSTED in table, triggers or contract; "used up" = remaining quantity 0, derived |
+| REV-1209 | remaining = permitted − Σ not withdrawn releases that name the permit; dispatch moves use inside the release's quantity (DISCOVERY §4.2b, contract `permit_quantity_rule`, tested on both review examples). `deviation_permit_id` is chosen by the user, never filled in. The DB check comes with the release table |
+| New production only; submission source | `work_batch_id` never null, opening-stock point closed; `source_kind` / `source_id` replace `customer_return_id` on the submission. The return mark of a release record keeps its name |
+
+## 4. Data integrity
+| Table | Key constraints |
+|---|---|
+| `quality_grade` | UNIQUE(applies_to, code); one APPROVED product grade per rank; rank for products only, compulsory at approval; approver ≠ author; frozen after PROPOSED |
+| `quality_defect` | UNIQUE(code); severity frozen by the approval; approver ≠ author |
+| `quality_sample_plan`, `_revision`, `_rule` | one APPROVED revision per plan; decider ≠ author, ≠ submitter; rows only in DRAFT; ranges of one class never overlap (EXCLUDE) |
+| `quality_spec`, `_revision`, `_characteristic`, `_grade_criterion` | customer NOT NULL; UNIQUE(customer, product type) with NULL as a value, UNIQUE(customer, material); approval needs approved grades and sampling plan; limits ordered, unit with a limit |
+| `quality_ncr`, `_defect`, `_transition`, `_evidence` | exactly one subject (lot or serial); step columns fit the state; way back, P08-INV-26, evidence, separate persons, linked hold released before closing; history written by the database only |
+| `quality_capa_action`, `quality_capa_check` | one live answer per failed action; approved with the plan; DONE needs evidence; checker ≠ owner, ≠ doer |
+| `quality_defect_report`, `_evidence` | LINKED ⇔ case; triage once; CLEAN files |
+| `quality_deviation_permit`, `_approval` | both grades ⇔ GRADE_DIFFERENCE, accepted lower than required; a revision compulsory; quantity > 0, PIECE / PAIR, window; approver ≠ requester |
+
+Append-only: evidence, history, checks, approvals. No DELETE on masters, revisions, cases, actions, reports, permits.
+
+## 5. Verification (`reports/phase-08/step-2/logs/`, PostgreSQL 16.16 local, related tests only, DEC-083)
+All runs are after the last code edit. The contract test was run again after the last edit of the contract (row 5).
+| # | Command | Outcome | Log |
+|---|---|---|---|
+| 1 | `ruff check .`, `ruff format --check .` | PASS, 505 files | `01_ruff.log` |
+| 2 | `mypy .` | PASS, 505 files | `02_mypy.log` |
+| 3 | `makemigrations --check --dry-run`, `check` | PASS, no changes | `03_makemigrations_check.log` |
+| 4 | pytest: new schema, race, migration and contract tests | PASS, 76 passed | `05_pytest_phase08.log` |
+| 5 | pytest: static contract files after the last contract edit | PASS, 119 passed | `12_pytest_contract_static.log` |
+| 6 | pytest: `test_schema`, PHASE_06 schema / races / matrix, integration events | PASS, 65 passed | `06_pytest_related.log` |
+| 7 | pytest: PHASE_03 – 06 migration tests | PASS, 25 passed | `07_pytest_migrations_phase03_06.log` |
+| 8 | head → `0057_phase06_count_entry_mark` → head | PASS: equal to a fresh PHASE_06 schema, 0 lines; head equal, 0 of 41063 lines | `08_migrate_roundtrip.log` |
+| 9 | `ops/db/roles_check.sh` | PASS, 307 passed, 0 failed | `09_roles_check.log` |
+| 10 | `backend/scripts/db_roundtrip.sh` | PASS, ROUNDTRIP OK, schema diff empty | `10_db_roundtrip.log`, `roundtrip/` |
+| 11 | mutation: 15 rule triggers dropped, 4 row locks removed, one at a time | PASS, 19 of 19 detected | `11_mutation.log` |
+| 12 | OpenAPI validation, collision with PHASE_07 ebb2820, PHASE_09 c578b08, PHASE_11 b2d13ab | PASS, no collision | `13_openapi_validate.log` |
+| 13 | `tools/secret_scan.py` | PASS, 0 findings | `04_secret_scan.log` |
+
+Row 11 covers the hand-written rule triggers, not the generic ones (touch, no-delete, append-only, life cycle, frozen content). An earlier run found one
+trigger on `quality_defect_report` that no test needed; CHECKs and the terminal trigger already gave its result, so it was removed.
+Not run: full suite, frontend, Playwright (no UI), golden tests (no factory criteria exist here).
+
+## 6. Security evidence
+- Runtime role: no DELETE on 10 tables, no UPDATE / DELETE on 5 append-only tables, no INSERT into the case history, no trigger or constraint change;
+  the whole path of standard, case and permit runs as that role (`09_roles_check.log`).
+- No permission is seeded, no operation is routed: nobody can use these tables through the platform.
+- Synthetic data only; logs pass through `tools/redact_paths.py`.
+
+## 7. Decisions
+- Applied, employer: DEC-019 Q1, Q2 (products), Q3 (per customer only).
+- Guards on proposals, each changed by one new migration (`PHASE_08_INTEGRATION_NOTES.md` §7): N8-2, N8-6, N8-8, second person for approvals, narrowing by
+  product type. Open: DEC-019 Q4 – Q7 and the material list, N8-1 … N8-9.
+
+## 8. Deviations from the discovery text of 08.1
+1. No style column on the standard (table and contract).
+2. An approved product grade must have a rank; the plan approver is also not the case author; the checker is also not the doer.
+3. One effectiveness check per action; `criterion_no` added; evidence rows name the action or check they belong to.
+4. Content never changes in the same statement as a transition, so nobody approves what he changed himself. The PHASE_06 profile revisions use the older
+   `phase03_frozen_content`, which allows it (finding for PHASE_06).
+5. Migration name `0057_wa08…` instead of `0057p08a…`: `ck_outbox_event_schema_migration_fmt` accepts only `NNNN_name`.
+6. No audit / outbox event types yet (08.3, as PHASE_06 did).
+
+## 9. Risks and open questions
+- **Every active customer needs approved criteria before his products can be released** (P08-R-02).
+- **Materials (employer):** a received lot has no customer. Under Q3 a material standard names a customer too; a factory standard for materials is not assumed.
+- May HOLD, REWORK and SCRAP be decided for a customer without a standard? The contract says yes, only grading refuses; to confirm.
+- Goods under a permit that are blocked in the store and reworked keep their room on the permit until the release is withdrawn (strict side).
+- May one person approve a permit in two capacities? Not refused by the database (Q6).
+- A PROPOSED code typed by mistake can be edited but not removed. An empty standard can be approved in the database; the engine must refuse it.
+- If PHASE_06 adds a migration, file a must be re-pointed.
+
+## 10. Rollback
+`python manage.py migrate platform_core 0057_phase06_count_entry_mark` (refused while a `quality_*` row exists), then revert the commit.

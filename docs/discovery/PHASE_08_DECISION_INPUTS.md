@@ -2,7 +2,7 @@
 
 Status: DRAFT inputs for the orchestrator. **Work-ahead: PHASE_08 is not formally started.** Nothing here decides anything. Recommendations
 are marked **«فقط پیشنهاد»**. DEC ids are assigned by the orchestrator (this file assigns none).
-Register: `handoff/11_PROJECT_MANAGEMENT/DECISION_REGISTER.csv` l.20 — DEC-019, P0, OPEN in the register (Q1 and the product part of Q2 are answered, below): grade table A+ / A / B / C and customer deviation permit
+Register: `handoff/11_PROJECT_MANAGEMENT/DECISION_REGISTER.csv` l.20 — DEC-019, P0, OPEN in the register (Q1, Q3 and the product part of Q2 are answered, below): grade table A+ / A / B / C and customer deviation permit
 per revision; owner QA/QC + Commercial. The spec pack calls the same gap D-06, "blocks the real Quality Gate"
 (`DECISIONS_PENDING_FA.md` l.10). Conflicts P08-C-xx: `PHASE_08_DISCOVERY.md` §3.
 
@@ -21,7 +21,7 @@ or can be reversed without data loss.
 - Scope: products only. Material lots stay with DEC-096.
 - Consequence: the grades need an order (decided, Q2). Until a grade is approved in the system, or when a grade is unknown, the comparison refuses. Higher-grade
   goods can go out for a lower order; quality does not prevent that (P08-R-14).
-- Blocks: nothing any more. QC-01 now depends on Q3.
+- Blocks: nothing any more. QC-01 can be shown for a customer once his criteria are approved.
 
 ### DEC-019 Q2 — which grades exist, in which order, and are they the same for material and product? **PRODUCT PART DECIDED BY THE EMPLOYER**
 - **Answer (decision card, 2026-12-22 17:30 UTC, reported by the orchestrator): product grades are A+ > A > B > C; materials get a separate list.**
@@ -31,13 +31,19 @@ or can be reversed without data loss.
 - **Still open: the content of the material list.** Never defaulted; the list has no order (DEC-096). It blocks only the approval of a material grade
   and the grade part of the incoming decision.
 
-### DEC-019 Q3 — what does each grade require, and who writes it? **ASKED, UNANSWERED**
-- **Asked:** by card, 2026-12-22 about 17:31 UTC (time from the orchestrator), how the criteria are organised, with (b) recommended. The two-hour
-  DEC-068 mark is about 19:31 UTC. This step applied nothing.
-- (a) one factory standard per product family. (b) **a standard per family, and a separate one for a customer who has his own; written by QA,
-  approved by a second person, with the customer's document attached. Recommended «فقط پیشنهاد»**. (c) only per customer.
-- Factory must supply: the existing standards (paper, Excel, customer files), limits and units. Question: is there a written standard today?
-- Blocks: `approveQualitySpecRevision`, `proposeActualGrades`, `decideQcDisposition`, `correctReleaseRecord`, `decideReturnDisposition`; every golden test of the grade engine. Provisional safe? Method yes; **content never**.
+### DEC-019 Q3 — what does each grade require, and who writes it? **METHOD DECIDED BY THE EMPLOYER**
+- **Answer (decision card, 2026-12-22 19:55 UTC, reported by the orchestrator): (c) only per customer.** It overrides the provisional default (b),
+  which DEC-068 had applied at 19:31 UTC.
+- Options shown: (a) one factory standard per product family; (b) a standard per family and a separate one for a customer who has his own; (c) only per
+  customer.
+- Consequence: every standard names a customer. There is no general or family standard and no fallback. **A customer without an approved standard
+  is not graded, so his products are not released.** The gate waits for the approved criteria of that customer, no longer for this question.
+- Ours, only a proposal: a customer's standard may be divided by product type; then all types he orders need one (DISCOVERY §5.1).
+- Still our proposal: written by QA, approved by a second person, with the customer's document attached.
+- **Factory must supply, never defaulted: the criteria, limits and units of each customer.** Questions, one at a time: is there a written standard today,
+  and for which customers? Which customers come first?
+- **New sub-question, not asked yet:** materials. A received lot belongs to no customer. Do materials get a factory standard, or are they inspected
+  without one? Until it is answered a material standard also names a customer and an incoming inspection without one has no limits to judge.
 
 ### DEC-019 Q4 — where is the required grade set?
 Today it is one free text on the whole order (P08-C-04).
@@ -62,6 +68,7 @@ Today it is one free text on the whole order (P08-C-04).
 - A grade permit names the required and the accepted grade and covers **exactly** the accepted one. Sub-question: may a permit for a lower grade
   also cover the grades between? Proposal: no.
 - After Q1 a grade permit exists only for a **lower** grade. Without one these units stay on hold.
+- Method, not a question: the person who releases names the permit; what is left = permitted − released under it (DISCOVERY §4.2b).
 - Limits already given: one serial, a quantity, a revision, a time window (45_52 `QA_TESTS.md` l.46). Longest window: a factory number, not defaulted.
 - Blocks: `approveDeviationPermit`. Provisional safe? Yes (requires more approvals than (a)).
 
@@ -112,7 +119,7 @@ Today it is one free text on the whole order (P08-C-04).
   as N9-5, not here.
 - A decision is taken back only as a whole and only before the finished-goods store has received the goods. Goods already in the store are held;
   Quality then decides rework or scrap, and only then may they leave.
-- **Interface agreed with both threads, subject to the 07.1 and 09.1 reviews; what is not yet in their texts is marked** (DISCOVERY §4.4). Mostly technical; the employer only
+- **Interface agreed with both threads, subject to the reviews of those phases** (DISCOVERY §4.4). Mostly technical; the employer only
   confirms "every reworked piece returns to QC".
 - Blocks: `startProductInspection`, `decideQcDisposition`, `releaseProductHold`, `withdrawReleaseRecord`, `correctReleaseRecord`,
   `startReturnInspection`, `decideReturnDisposition`, `reverseQcDisposition`, `decideBlockedGoods`.
@@ -166,7 +173,7 @@ Today it is one free text on the whole order (P08-C-04).
 |---|---|---|---|---|---|
 | DEC-019 Q1 | P0 | **DECIDED: (a) same or higher free, lower with permit** | — | — | — |
 | DEC-019 Q2 | P0 | **DECIDED for products: A+ > A > B > C**; material: separate list, content open | material grades only | — | material grade list |
-| DEC-019 Q3 | P0 | (b) per family + customer — **ASKED** | standards, grading | method only | criteria, limits |
+| DEC-019 Q3 | P0 | **DECIDED: (c) per customer only** | grading of a customer without approved criteria | — | criteria and limits per customer; materials? |
 | DEC-019 Q4 | P0 | (b) per line, if orders mix grades | mixed orders | exact match only | are orders mixed? |
 | DEC-019 Q5 | P0 | (b) version at release | effective standard | yes | — |
 | DEC-019 Q6 | P0 | (b) quality + commercial | permits | yes | longest window |

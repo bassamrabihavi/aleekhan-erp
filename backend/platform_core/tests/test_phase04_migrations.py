@@ -20,6 +20,7 @@ from platform_core.tests.conftest import assert_throwaway_test_db
 from platform_core.tests.migration_helpers import (
     drop_all_added_kind_counters as _drop_synthetic_new_kind_counters,
 )
+from platform_core.tests.phase08_names import HEAD as P08_HEAD
 
 APP = "platform_core"
 BEFORE = (APP, "0038_dec073_dxf_run_retry")
@@ -27,7 +28,7 @@ BEFORE = (APP, "0038_dec073_dxf_run_retry")
 # PHASE_05 data or a v5.0 role holder exists - test_phase05_migrations.py)
 # PHASE_06 0051-0054 (06.2) sit on top too: empty here, they reverse first (refused while PHASE_06 data
 # or a v6.0 role holder exists - test_phase06_migrations.py / test_phase06_matrix.py)
-HEAD = (APP, "0057_phase06_count_entry_mark")  # 06.4: 0056 DEC-095 (c) + 0057 REV-0641
+HEAD = P08_HEAD  # PHASE_08 / 08.2 (work-ahead) sits on top of 0057
 P04_SEED = (APP, "0041_phase04_seed_catalogue")
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
 SEED = import_module("platform_core.migrations.0041_phase04_seed_catalogue")

@@ -1,0 +1,882 @@
+"""PHASE_08 / 08.2 (WORK-AHEAD, independent part) schema contract: names, CHECK / UNIQUE / FK / trigger
+guards and the empty seed. Synthetic data only (``phase08_factories``).
+
+Acceptance touched at DB level (docs/discovery/PHASE_08_DISCOVERY.md): QC-03 (no closure without evidence and
+verification; a failed action is answered, then the case closes), QC-01 (order of the decided grades, shape
+of a permit), P08-INV-02, -10, -11, -12 (shape), -13, -26. Inspections, dispositions, release records and
+the permit use ledger are not built (PHASE_07 / PHASE_09)."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from importlib import import_module
+from typing import Any
+
+import pytest
+from django.apps import apps
+from django.db import IntegrityError, connection, transaction
+from django.db.models.functions import Now
+
+from platform_core.devtools import phase02_factories as f2
+from platform_core.devtools import phase03_factories as f3
+from platform_core.devtools import phase04_factories as f4
+from platform_core.devtools import phase05_factories as f5
+from platform_core.devtools import phase06_factories as f6
+from platform_core.devtools import phase08_factories as f
+from platform_core.devtools.engine_fixtures import ensure_catalogue
+from platform_core.devtools.phase01_factories import user
+from platform_core.identity.models import Permission
+from platform_core.quality.models import (
+    DeviationState,
+    QualityCapaAction,
+    QualityCapaCheck,
+    QualityDefect,
+    QualityDefectReportEvidence,
+    QualityDeviationPermit,
+    QualityGrade,
+    QualityNcr,
+    QualityNcrDefect,
+    QualityNcrEvidence,
+    QualityNcrTransition,
+    QualitySamplePlanRule,
+    QualitySpecCharacteristic,
+    QualitySpecGradeCriterion,
+    QualitySpecRevision,
+)
+from platform_core.tests import phase08_names as names
+from platform_core.warehouse.models import MaterialLot, QualityHold
+
+pytestmark = pytest.mark.django_db
+GUARDS = import_module(f"platform_core.migrations.{names.GUARDS}")
+SEED = import_module(f"platform_core.migrations.{names.ROLLBACK_GUARD}")
+TABLES = list(GUARDS.PHASE08_TABLES)
+
+
+@pytest.fixture(autouse=True)
+def _catalogue() -> None:
+    ensure_catalogue()
+    f2.ensure_phase02_catalogue()
+    f3.ensure_phase03_catalogue()
+    f4.ensure_phase04_catalogue()
+    f5.ensure_phase05_catalogue()
+    f6.ensure_phase06_catalogue()
+
+
+@contextmanager
+def refused(rule: str) -> Iterator[None]:
+    """The statement is refused naming ``rule`` (CHECK / trigger / UNIQUE; deferred rules at the end)."""
+    with pytest.raises(IntegrityError) as exc, transaction.atomic():
+        yield
+        with connection.cursor() as cur:
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+    assert rule in str(exc.value), str(exc.value)
+
+
+def _commit_checks() -> None:
+    """Run the deferred rules now, as a COMMIT would."""
+    with connection.cursor() as cur:
+        cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        cur.execute("SET CONSTRAINTS ALL DEFERRED")
+
+
+def _rows(sql: str, params: list[Any] | None = None) -> list[tuple[Any, ...]]:
+    with connection.cursor() as cur:
+        cur.execute(sql, params or [])
+        return list(cur.fetchall())
+
+
+def _set(obj: Any, **cols: Any) -> None:
+    type(obj).objects.filter(pk=obj.pk).update(**cols)
+
+
+# ======================================================================================== structure
+def test_tables_models_and_rollback_guard_agree() -> None:
+    models = {m._meta.db_table for m in apps.get_models() if m.__module__ == "platform_core.quality.models"}
+    tables = {r[0] for r in _rows("SELECT tablename FROM pg_tables WHERE tablename LIKE 'quality\\_%%'")}
+    assert models == set(TABLES) == set(SEED.DATA_TABLES) == tables
+    assert len(TABLES) == len(set(TABLES)) == 19
+    # not built: they need PHASE_07 / PHASE_09 or a stable PHASE_06
+    for later in (
+        "inspection",
+        "disposition",
+        "release",
+        "product_hold",
+        "return",
+        "permit_use",
+        "submission",
+    ):
+        assert not [t for t in tables if later in t], later
+
+
+def test_names_follow_the_convention_and_no_name_was_truncated() -> None:
+    prefix = {"c": "ck_", "f": "fk_", "u": "uq_", "x": "ex_", "t": "trg_"}
+    cons = _rows(
+        "SELECT c.conname, t.relname, c.contype FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
+        "WHERE t.relname = ANY(%s)",
+        [TABLES],
+    )
+    bad = [
+        (t, n)
+        for n, t, k in cons
+        if not (str(n).endswith("_pkey") if k == "p" else str(n).startswith(prefix.get(str(k), "?")))
+    ]
+    idx = _rows(
+        "SELECT ic.relname, t.relname FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid "
+        "JOIN pg_class t ON t.oid = i.indrelid WHERE t.relname = ANY(%s) "
+        "AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid)",
+        [TABLES],
+    )
+    bad += [(t, n) for n, t in idx if not str(n).startswith(("ix_", "uq_"))]
+    trg = _rows(
+        "SELECT g.tgname, c.relname FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid "
+        "WHERE NOT g.tgisinternal AND c.relname = ANY(%s)",
+        [TABLES],
+    )
+    bad += [(t, n) for n, t in trg if not str(n).startswith("trg_")]
+    assert bad == []
+    live = {r[0] for r in cons} | {r[0] for r in idx}
+    declared = {
+        c.name
+        for m in apps.get_models()
+        if m._meta.db_table in TABLES
+        for c in [*m._meta.constraints, *m._meta.indexes]
+    }
+    assert declared - live == set()
+    funcs = _rows("SELECT proname, proconfig, prosecdef FROM pg_proc WHERE proname LIKE 'phase08%%'")
+    assert funcs and all(r[1] == ["search_path=pg_catalog, pg_temp"] for r in funcs)
+    assert [r[0] for r in funcs if r[2]] == ["phase08_ncr_history_writer"]  # the only SECURITY DEFINER one
+
+
+def test_every_fk_is_indexed_and_protect_no_float_and_stamps_are_utc() -> None:
+    unindexed = _rows(
+        "SELECT t.relname, c.conname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
+        "WHERE c.contype = 'f' AND t.relname = ANY(%s) AND NOT EXISTS ("
+        "  SELECT 1 FROM pg_index i WHERE i.indrelid = c.conrelid AND i.indkey[0] = c.conkey[1])",
+        [TABLES],
+    )
+    assert unindexed == []
+    assert _rows(
+        "SELECT DISTINCT c.confdeltype FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
+        "WHERE c.contype = 'f' AND t.relname = ANY(%s)",
+        [TABLES],
+    ) == [("a",)]
+    cols = _rows(
+        "SELECT table_name, column_name, data_type FROM information_schema.columns "
+        "WHERE table_name = ANY(%s)",
+        [TABLES],
+    )
+    assert not [c for c in cols if c[2] in ("real", "double precision", "money")]
+    assert {c[2] for c in cols if c[1].endswith("_at") or c[1] in ("at", "valid_from", "valid_to")} == {
+        "timestamp with time zone"
+    }
+    assert {c[2] for c in cols if c[1] in ("code", "ncr_no", "permit_no", "required_grade_text")} == {
+        "character varying"
+    }
+    # P08-INV-16: no price, cost, salary or contact column
+    money = re.compile(
+        r"(^|_)(cost|price|tax|amount|salary|wage|rial|payment|bank|phone|mobile|email|address|contact)(_|$)"
+    )
+    assert not [c for c in cols if money.search(c[1])]
+
+
+def test_nothing_is_seeded_and_no_quality_permission_exists() -> None:
+    for t in TABLES:
+        assert _rows(f"SELECT count(*) FROM public.{t}") == [(0,)], t  # noqa: S608 - fixed table names
+    assert not Permission.objects.filter(action__startswith="quality.").exists()  # N8-1 open
+
+
+def test_history_is_evidence_no_delete_and_append_only() -> None:
+    trig = {
+        (r[1], r[0])
+        for r in _rows(
+            "SELECT g.tgname, c.relname FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid "
+            "WHERE NOT g.tgisinternal AND c.relname = ANY(%s)",
+            [TABLES],
+        )
+    }
+    for t in GUARDS.NO_DELETE:
+        assert (t, f"trg_{t}_no_delete") in trig, t
+    for t in GUARDS.APPEND_ONLY:
+        assert (t, f"trg_{t}_append_only") in trig, t
+    covered = {*GUARDS.NO_DELETE, *GUARDS.APPEND_ONLY, *GUARDS.DRAFT_CHILDREN, *GUARDS.LINK_ROWS}
+    assert covered == set(TABLES)
+    case = f.ncr()
+    ev = f.evidence(case)
+    for sql, pk in (
+        ("DELETE FROM quality_ncr WHERE id = %s", case.pk),
+        ("UPDATE quality_ncr_evidence SET note = 'x' WHERE id = %s", ev.pk),
+        ("DELETE FROM quality_ncr_evidence WHERE id = %s", ev.pk),
+        ("UPDATE quality_ncr_transition SET actor_id = actor_id WHERE ncr_id = %s", case.pk),
+        ("DELETE FROM quality_grade WHERE id = %s", f.grade().pk),
+    ):
+        with refused("append-only"), connection.cursor() as cur:
+            cur.execute(sql, [pk])
+
+
+def test_row_version_moves_with_every_update() -> None:
+    g = f.grade("A+")
+    _set(g, name_fa="نام ساختگی دیگر")
+    g.refresh_from_db()
+    assert g.row_version == 2
+
+
+# ======================================================================================== catalogues
+def test_product_grades_are_ranked_once_and_material_grades_have_no_rank() -> None:
+    grades = f.product_grades()
+    assert [g.code for g in QualityGrade.objects.filter(status="APPROVED").order_by("rank")] == [
+        "A+",
+        "A",
+        "B",
+        "C",
+    ]
+    with refused("uq_quality_grade_code"):
+        f.grade("A+", rank=9)
+    f.grade("A", applies_to="MATERIAL")  # a separate list: the same code is another grade
+    with refused("ck_quality_grade_rank_product_only"):
+        f.grade(applies_to="MATERIAL", rank=1)
+    with refused("ck_quality_grade_rank_product_only"):
+        f.grade(rank=0)
+    second = f.grade(rank=1)  # a PROPOSED code may still carry a taken rank
+    with refused("uq_quality_grade_approved_product_rank"):
+        f.approve_code(second)
+    with refused("ck_quality_grade_approved_product_ranked"):
+        f.approve_code(f.grade())
+    assert grades["A+"].rank == 1
+
+
+def test_grade_approval_needs_a_second_person_and_freezes_the_content() -> None:
+    maker = user()
+    g = f.grade("A+", maker=maker)
+    with refused("ck_quality_grade_decided_by_other"):
+        f.approve_code(g, maker)
+    with refused("ck_quality_grade_decided_by_other"):
+        f.approve_code(f.grade("A", created_by=None))
+    by = user()
+    with refused("ck_quality_grade_frozen"):  # the approver does not change what he approves
+        f.step(g, by, "APPROVED", approved_by=by, approved_at=Now(), rank=2)
+    with refused("ck_quality_grade_lifecycle"):
+        f.step(g, by, "RETIRED")
+    f.approve_code(g, by)
+    for change in ({"rank": 2}, {"code": "A"}, {"name_fa": "دیگر"}):
+        with refused("ck_quality_grade_frozen"):
+            _set(g, **change)
+    with refused("ck_quality_grade_step_columns"):
+        _set(g, approved_by=user())
+    f.step(g, by, "RETIRED")
+    with refused("terminal_immutable"):
+        _set(g, status="APPROVED")
+
+
+def test_defect_severity_is_frozen_by_the_approval() -> None:
+    d = f.defect(approved=False)
+    _set(d, severity="CRITICAL")
+    d.refresh_from_db()
+    f.approve_code(d)
+    with refused("ck_quality_defect_frozen"):
+        _set(d, severity="MINOR")
+    with refused("uq_quality_defect_code"):
+        f.defect(code=d.code)
+    with refused("ck_quality_defect_severity"):
+        f.defect(severity="SERIOUS")
+    maker = user()
+    with refused("ck_quality_defect_decided_by_other"):
+        f.approve_code(f.defect(approved=False, created_by=maker), maker)
+    assert QualityDefect.objects.filter(status="APPROVED").count() == 1
+
+
+# ======================================================================================== standards
+def test_spec_belongs_to_one_customer_and_its_scope_is_unique() -> None:
+    """DEC-019 Q3 (employer, 2026-12-22 19:55 UTC): per customer only."""
+    family, cust = f2.product_type(), f2.customer()
+    sp = f.spec(customer=cust)
+    f.spec(customer=cust, product_class=family)
+    f.spec(customer=f2.customer())
+    with refused("customer_id"):  # no general and no family standard
+        f.spec(customer=None)
+    with refused("customer_id"):
+        f.spec(customer=None, product_class=family)
+    with refused("uq_quality_spec_product_scope"):  # NULL product type counts as a value
+        f.spec(customer=cust)
+    with refused("uq_quality_spec_product_scope"):
+        f.spec(customer=cust, product_class=family)
+    with refused("ck_quality_spec_product_type"):
+        f.spec(customer=cust, product_class=f2.category(family))
+    mat, _unit = f6.material()
+    f.spec(customer=cust, subject="MATERIAL", material=mat)
+    with refused("uq_quality_spec_material_scope"):
+        f.spec(customer=cust, subject="MATERIAL", material=mat)
+    with refused("customer_id"):
+        f.spec(customer=None, subject="MATERIAL", material=mat)
+    for bad in (
+        {"product_class": family, "material": mat},
+        {"material": mat},
+        {"subject": "MATERIAL"},
+        {"subject": "MATERIAL", "material": mat, "product_class": family},
+    ):
+        with refused("ck_quality_spec_scope_fits_subject"):
+            f.spec(**bad)
+    for change in ({"customer": f2.customer()}, {"product_class": family}):
+        with refused("immutable_column"):
+            _set(sp, **change)
+
+
+def test_a_customer_standard_is_for_all_products_or_per_type_so_none_is_a_fallback() -> None:
+    cust = f2.customer()
+    whole = f.submit(f.spec_revision(f.spec(customer=cust)))
+    bags, belts = (
+        f.submit(f.spec_revision(f.spec(customer=cust, product_class=f2.product_type()))) for _ in range(2)
+    )
+    f.approve_revision(whole)
+    with refused("ck_quality_spec_revision_one_level"):
+        f.approve_revision(bags)
+    f.approve_revision(
+        f.submit(f.spec_revision(f.spec(customer=f2.customer(), product_class=f2.product_type())))
+    )
+    f.step(whole, user(), "RETIRED")  # the way from one level to the other: nothing applies in between
+    f.approve_revision(bags)
+    f.approve_revision(belts)
+    with refused("ck_quality_spec_revision_one_level"):
+        f.approve_revision(f.submit(f.spec_revision(whole.spec, 2)))
+
+
+@pytest.mark.parametrize("make", [f.spec_revision, f.sample_plan_revision])
+def test_revision_lifecycle_second_person_and_one_approved(make: Callable[..., Any]) -> None:
+    table = make()._meta.db_table
+    maker, submitter = user(), user()
+    rev = make(created_by=maker)
+    with refused(f"ck_{table}_lifecycle"):
+        f.approve_revision(rev)
+    with refused(f"ck_{table}_submitted"):
+        f.step(rev, maker, "IN_REVIEW")
+    f.submit(rev, submitter)
+    with refused(f"ck_{table}_frozen"):
+        _set(rev, change_reason="متن دیگر")
+    with refused(f"ck_{table}_decided_by_other"):
+        f.approve_revision(rev, maker)
+    with refused(f"ck_{table}_decided_not_submitter"):
+        f.approve_revision(rev, submitter)
+    with refused(f"ck_{table}_rejected_reason"):
+        f.step(rev, user(), "REJECTED", decided_by=user(), decided_at=Now())
+    f.approve_revision(rev)
+    for change in ({"decided_by": user()}, {"submitted_by": user()}):
+        with refused(f"ck_{table}_step_columns"):
+            _set(rev, **change)
+    parent = {"sp": rev.spec} if isinstance(rev, QualitySpecRevision) else {"plan": rev.sample_plan}
+    with refused(f"uq_{table}_no"):
+        make(**parent)
+    nxt = f.submit(make(**parent, no=2))
+    with refused(f"uq_{table}_one_approved"):
+        f.approve_revision(nxt)
+    f.step(rev, user(), "SUPERSEDED")
+    f.approve_revision(nxt)
+    with refused("terminal_immutable"):
+        _set(rev, status="APPROVED")
+    rejected = f.submit(make(**parent, no=3))
+    f.step(rejected, user(), "REJECTED", decided_by=user(), decided_at=Now(), decision_reason="دلیل ساختگی")
+    with refused("terminal_immutable"):
+        f.step(rejected, user(), "DRAFT")
+
+
+def test_characteristic_limits_units_and_draft_only_rows() -> None:
+    rev = f.spec_revision()
+    d = Decimal
+    f.characteristic(rev, 1, kind="MEASURED", lower=d("1"), target=d("2"), upper=d("3"), uom="SYN")
+    f.characteristic(rev, 2, kind="MEASURED", upper=d("3.5"), uom="SYN")
+    for bad in (
+        {"lower": d("3"), "target": d("2")},
+        {"target": d("4"), "upper": d("3")},
+        {"lower": d("3.000001"), "upper": d("3")},
+    ):
+        with refused("ck_quality_spec_characteristic_limit_order"):
+            f.characteristic(rev, 9, kind="MEASURED", uom="SYN", **bad)
+    for blank in (None, "", " "):
+        with refused("ck_quality_spec_characteristic_limit_has_uom"):
+            f.characteristic(rev, 9, kind="MEASURED", target=d("1"), uom=blank)
+    with refused("uq_quality_spec_characteristic_no"):
+        f.characteristic(rev, 1)
+    QualitySpecCharacteristic.objects.filter(spec_revision=rev, characteristic_no=2).delete()  # DRAFT
+    f.submit(rev)
+    with refused("ck_quality_spec_characteristic_draft_only"):
+        f.characteristic(rev, 3)
+    with refused("ck_quality_spec_characteristic_draft_only"):
+        QualitySpecCharacteristic.objects.filter(spec_revision=rev).update(upper=d("9"))
+    with refused("ck_quality_spec_characteristic_draft_only"):
+        QualitySpecCharacteristic.objects.filter(spec_revision=rev).delete()
+
+
+def test_grade_criterion_belongs_to_the_subject_and_the_revision() -> None:
+    rev, other = f.spec_revision(), f.spec_revision()
+    a_plus = f.grade("A+")
+    ch = f.characteristic(rev)
+    f.criterion(rev, a_plus, characteristic=ch)
+    with refused("ck_quality_spec_grade_criterion_characteristic"):
+        f.criterion(other, a_plus, characteristic=ch)
+    with refused("ck_quality_spec_grade_criterion_grade_subject"):
+        f.criterion(rev, f.grade(applies_to="MATERIAL"), 2)
+    f.submit(rev)
+    with refused("ck_quality_spec_revision_grades_approved"):
+        f.approve_revision(rev)
+    f.approve_code(a_plus)
+    f.approve_revision(rev, effective_from=f.T0)
+    with refused("ck_quality_spec_grade_criterion_draft_only"):
+        QualitySpecGradeCriterion.objects.filter(spec_revision=rev).update(criterion_fa="دیگر")
+    with refused("ck_quality_spec_revision_step_columns"):  # never applied backwards (P08-INV-02)
+        _set(rev, effective_from=f.T1)
+
+
+def test_approved_standard_rests_on_an_approved_plan_and_a_clean_file() -> None:
+    plan = f.sample_plan_revision()
+    rev = f.spec_revision(sample_plan_revision=plan, source_document_revision=f.clean_file(user()))
+    with refused("FILE_NOT_RELEASED"):
+        f.spec_revision(source_document_revision=f.clean_file(user(), clean=False))
+    f.submit(rev)
+    with refused("ck_quality_spec_revision_sample_plan_approved"):
+        f.approve_revision(rev)
+    f.approve_revision(f.submit(plan))
+    f.approve_revision(rev)
+
+
+def test_sampling_ranges_never_overlap_within_one_class() -> None:
+    rev = f.sample_plan_revision()
+
+    def rule(no: int, lo: int, hi: int | None, **over: Any) -> QualitySamplePlanRule:
+        return QualitySamplePlanRule.objects.create(
+            sample_plan_revision=rev, rule_no=no, quantity_from=lo, quantity_to=hi, **over
+        )
+
+    rule(1, 1, 10, severity="MAJOR", accept_max=0, reject_min=1)
+    rule(2, 1, 10, severity="MINOR")  # another class: allowed
+    rule(3, 11, None, severity="MAJOR")
+    rule(4, 1, 10)
+    for lo, hi, sev in ((10, 12, "MAJOR"), (500, 600, "MAJOR"), (5, 5, None)):
+        with refused("ex_quality_sample_plan_rule_range"):
+            rule(9, lo, hi, severity=sev)
+    with refused("ck_quality_sample_plan_rule_range"):
+        rule(9, 20, 19, severity="CRITICAL")
+    with refused("ck_quality_sample_plan_rule_accept_reject"):
+        rule(9, 1, 2, severity="CRITICAL", accept_max=2, reject_min=2)
+    with refused("ck_quality_sample_plan_rule_sample_size_pos"):
+        rule(9, 1, 2, severity="CRITICAL", sample_size=0)
+    QualitySamplePlanRule.objects.create(  # another revision has its own table
+        sample_plan_revision=f.sample_plan_revision(), rule_no=1, quantity_from=1, severity="MAJOR"
+    )
+
+
+# ======================================================================================== NCR
+def test_ncr_has_exactly_one_subject_and_starts_open() -> None:
+    lot = f6.lot(f6.material()[0], user())
+    ser = f.a_serial()
+    f.ncr(subject_kind="MATERIAL_LOT", material_lot=lot, affected_quantity=Decimal("2.5"), affected_uom="SYN")
+    f.ncr(ser)
+    for bad in (
+        {"subject_kind": "MATERIAL_LOT"},
+        {"subject_kind": "MATERIAL_LOT", "material_lot": lot, "serial": ser},
+        {"subject_kind": "SERIAL", "no_subject": True},
+        {"subject_kind": "SERIAL", "serial": ser, "material_lot": lot},
+    ):
+        with refused("ck_quality_ncr_one_subject"):
+            f.ncr(**bad)
+    # WORK_BATCH / QC_SUBMISSION follow with PHASE_07 (two checks refuse them, the first by name reports)
+    with refused("ck_quality_ncr_one_subject"):
+        f.ncr(subject_kind="WORK_BATCH", serial=ser)
+    with refused("ck_quality_ncr_lifecycle"):
+        f.ncr(ser, state="CLOSED")
+    with refused("ck_quality_ncr_author"):
+        f.ncr(ser, created_by=None)
+    with refused("ck_quality_ncr_affected_quantity_uom"):
+        f.ncr(ser, affected_quantity=Decimal("1"))
+    first = f.ncr(ser)
+    with refused("uq_quality_ncr_no"):
+        f.ncr(ser, ncr_no=first.ncr_no)
+    with refused("immutable_column"):
+        _set(first, required_grade_text="A+")
+
+
+def test_qc03_full_path_with_a_failed_action_then_closed_with_history() -> None:
+    counts = f.seed_quality_core()
+    _commit_checks()
+    assert counts == {"closed_cases": 1, "history_rows": 8, "approved_permits": 1}
+    case = QualityNcr.objects.get(state="CLOSED")
+    history = list(QualityNcrTransition.objects.filter(ncr=case).order_by("id"))
+    assert [h.to_state for h in history] == [
+        "OPEN",
+        "CONTAINED",
+        "INVESTIGATED",
+        "ACTION_APPROVED",
+        "INVESTIGATED",
+        "ACTION_APPROVED",
+        "VERIFIED",
+        "CLOSED",
+    ]
+    assert history[0].actor_id == case.created_by_id and history[-1].actor_id == case.closed_by_id
+    assert list(QualityCapaAction.objects.filter(ncr=case).order_by("action_no").values_list("state")) == [
+        ("NOT_EFFECTIVE",),
+        ("EFFECTIVE",),
+    ]
+    with refused("terminal_immutable"):
+        _set(case, title_fa="متن دیگر")
+    with refused("ck_quality_ncr_evidence_stage_state"):
+        f.evidence(case)
+
+
+def test_the_case_history_is_written_only_by_the_database() -> None:
+    case = f.ncr()
+    with refused("ck_quality_ncr_transition_database_only"):
+        QualityNcrTransition.objects.create(ncr=case, to_state="OPEN", actor=user())
+    assert QualityNcrTransition.objects.filter(ncr=case).count() == 1
+
+
+def test_ncr_step_names_its_actor_and_columns_are_written_once() -> None:
+    case, by = f.ncr(), user()
+    with refused("ck_quality_ncr_step_actor"):
+        f.step(
+            case,
+            by,
+            "CONTAINED",
+            containment_note=f.NOTE,
+            no_hold_reason=f.NOTE,
+            contained_by=user(),
+            contained_at=Now(),
+        )
+    with refused("ck_quality_ncr_step_columns"):
+        _set(case, containment_note=f.NOTE)
+    with refused("ck_quality_ncr_frozen"):  # content and step never in one statement
+        f.contain(case, by, severity="CRITICAL")
+    _set(case, severity="MAJOR")
+    f.contain(case, by)
+    with refused("ck_quality_ncr_frozen"):
+        _set(case, severity="MINOR")
+    with refused("ck_quality_ncr_step_columns"):
+        _set(case, containment_note="یادداشت دیگر")
+    with refused("ck_quality_ncr_lifecycle"):
+        f.close(case, with_evidence=False)
+
+
+def test_containment_needs_an_active_hold_of_the_same_lot_or_a_reason() -> None:
+    by = user()
+    lot = f6.lot(f6.material()[0], by)
+    other = f6.lot(f6.material()[0], by)
+
+    def hold(lt: MaterialLot) -> QualityHold:
+        MaterialLot.objects.filter(pk=lt.pk).update(quality_status="ON_HOLD")
+        return QualityHold.objects.create(lot=lt, kind="QUALITY_HOLD", reason=f.NOTE, applied_by=by)
+
+    mine, foreign = hold(lot), hold(other)
+    case = f.ncr(subject_kind="MATERIAL_LOT", material_lot=lot)
+    with refused("ck_quality_ncr_hold_or_reason"):
+        f.contain(case, no_hold_reason=None)
+    with refused("ck_quality_ncr_hold_or_reason"):
+        f.contain(case, quality_hold=mine)
+    with refused("ck_quality_ncr_hold_active_same_lot"):
+        f.contain(case, no_hold_reason=None, quality_hold=foreign)
+    with refused("ck_quality_ncr_hold_active_same_lot"):  # a serial case never names a hold
+        f.contain(f.ncr(), no_hold_reason=None, quality_hold=mine)
+    f.investigate(f.contain(case, no_hold_reason=None, quality_hold=mine))
+    act = f.action(case)
+    f.approve_plan(case)
+    act.refresh_from_db()
+    f.check(f.complete(act))
+    f.verify(case)
+    with refused("ck_quality_ncr_hold_released"):
+        f.close(case)
+    QualityHold.objects.filter(pk=mine.pk).update(
+        status="RELEASED", released_by=user(), released_at=Now(), release_note=f.NOTE
+    )
+    f.close(case)
+
+
+def test_ncr_defects_are_approved_codes_and_change_only_while_open() -> None:
+    case, d = f.ncr(), f.defect()
+    row = QualityNcrDefect.objects.create(ncr=case, defect=d)
+    with refused("uq_quality_ncr_defect"):
+        QualityNcrDefect.objects.create(ncr=case, defect=d)
+    with refused("ck_quality_ncr_defect_approved"):
+        QualityNcrDefect.objects.create(ncr=case, defect=f.defect(approved=False))
+    with refused("immutable_column"):
+        _set(row, defect=f.defect())
+    row.delete()
+    QualityNcrDefect.objects.create(ncr=case, defect=d)
+    f.contain(case)
+    with refused("ck_quality_ncr_defect_open_only"):
+        QualityNcrDefect.objects.create(ncr=case, defect=f.defect())
+    with refused("ck_quality_ncr_defect_open_only"):
+        QualityNcrDefect.objects.filter(ncr=case).delete()
+
+
+def test_plan_approval_needs_an_action_and_a_person_outside_the_plan() -> None:
+    author, owner, planner = user(), user(), user()
+    case = f.investigated(by=author)
+    with refused("ck_quality_ncr_plan_has_action"):
+        f.approve_plan(case)
+    act = f.action(case, owner=owner, by=planner)
+    for who in (author, owner, planner):
+        with refused("ck_quality_ncr_plan_approved_by_other"):
+            f.approve_plan(case, who)
+    by = user()
+    with refused("ck_quality_ncr_plan_complete"):  # at commit: the PLANNED action was left behind
+        f.step(case, by, "ACTION_APPROVED", action_plan_approved_by=by, action_plan_approved_at=Now())
+    with refused("ck_quality_capa_action_approved_with_plan"):  # no approval outside the plan
+        f.step(act, by, "APPROVED", approved_by=by, approved_at=Now())
+    f.approve_plan(case, by)
+    _commit_checks()
+    with refused("ck_quality_capa_action_case_investigated"):
+        f.action(case, 2)
+    act.refresh_from_db()
+    with refused("ck_quality_capa_action_frozen"):
+        _set(act, owner=user())
+
+
+def test_back_to_analysis_only_after_a_failed_or_cancelled_approved_action() -> None:
+    case = f.investigated()
+    act = f.action(case)
+    f.approve_plan(case)
+    act.refresh_from_db()
+    with refused("ck_quality_ncr_back_needs_failed_action"):
+        f.back_to_analysis(case)
+    f.cancel(act)
+    with refused("ck_quality_ncr_plan_approved"):  # the old approval must be cleared
+        f.step(case, user(), "INVESTIGATED")
+    f.back_to_analysis(case)
+    case.refresh_from_db()
+    assert case.action_plan_approved_by_id is None
+
+
+def test_capa_cancel_done_and_check_rules() -> None:
+    owner, planner = user(), user()
+    case = f.investigated()
+    a1, a2 = f.action(case, 1, owner=owner, by=planner), f.action(case, 2, owner=owner, by=planner)
+    with refused("uq_quality_capa_action_no"):
+        f.action(case, 2)
+    f.cancel(a2, owner)  # a PLANNED action may be cancelled by its owner
+    f.approve_plan(case)
+    a1.refresh_from_db()
+    for who in (owner, planner):
+        with refused("ck_quality_capa_action_cancelled_by_other"):
+            f.cancel(a1, who)
+    with refused("ck_quality_capa_action_cancelled"):
+        f.step(a1, user(), "CANCELLED", cancelled_by=user())
+    with refused("ck_quality_capa_action_done_has_evidence"):
+        f.step(a1, owner, "DONE", completed_by=owner, completed_at=Now(), completion_note=f.NOTE)
+    with refused("ck_quality_capa_check_action_done"):
+        QualityCapaCheck.objects.create(capa_action=a1, result="EFFECTIVE", note=f.NOTE, checked_by=user())
+    doer = user()
+    f.complete(a1, doer)
+    for who in (owner, doer):
+        with refused("ck_quality_capa_check_by_other"):
+            f.check(a1, by=who)
+    with refused("ck_quality_capa_action_result_checked"):
+        f.step(a1, user(), "EFFECTIVE")
+    with refused("ck_quality_capa_check_has_evidence"):
+        QualityCapaCheck.objects.create(capa_action=a1, result="EFFECTIVE", note=f.NOTE, checked_by=user())
+    with refused("ck_quality_capa_check_applied"):
+        chk = QualityCapaCheck.objects.create(
+            capa_action=a1, result="NOT_EFFECTIVE", note=f.NOTE, checked_by=user()
+        )
+        f.evidence(case, "EFFECTIVENESS", capa_check=chk)
+    f.check(a1)
+    _commit_checks()
+    with refused("terminal_immutable"):
+        _set(a1, state="DONE")
+
+
+def test_an_answer_names_a_failed_action_of_the_same_case_and_there_is_one_live_answer() -> None:
+    case, other = f.investigated(), f.investigated()
+    a1, a2 = f.action(case, 1), f.action(case, 2)
+    f.approve_plan(case)
+    a1.refresh_from_db()
+    a2.refresh_from_db()
+    f.check(f.complete(a1), "NOT_EFFECTIVE")
+    f.check(f.complete(a2))
+    f.back_to_analysis(case)
+    with refused("ck_quality_capa_action_answers_failed"):
+        f.action(case, 3, supersedes=a2)
+    with refused("ck_quality_capa_action_answers_failed"):
+        f.action(other, 1, supersedes=a1)
+    ans = f.action(case, 3, supersedes=a1)
+    with refused("uq_quality_capa_action_one_live_answer"):
+        f.action(case, 4, supersedes=a1)
+    f.cancel(ans)  # a cancelled answer frees the place
+    f.action(case, 4, supersedes=a1)
+
+
+def test_inv26_verified_only_when_every_action_is_settled_and_one_is_effective() -> None:
+    case = f.investigated()
+    a1 = f.action(case, 1)
+    f.approve_plan(case)
+    a1.refresh_from_db()
+    with refused("ck_quality_ncr_actions_effective"):
+        f.verify(case)
+    f.cancel(a1)
+    with refused("ck_quality_ncr_actions_effective"):  # only cancelled actions prove nothing
+        f.verify(case)
+    f.back_to_analysis(case)
+    a2, a3 = f.action(case, 2), f.action(case, 3)
+    f.approve_plan(case)
+    a2.refresh_from_db()
+    a3.refresh_from_db()
+    f.check(f.complete(a2))
+    f.check(f.complete(a3), "NOT_EFFECTIVE")
+    with refused("ck_quality_ncr_actions_effective"):  # a3 failed and has no answer
+        f.verify(case)
+    f.back_to_analysis(case)
+    a4 = f.action(case, 4, supersedes=a3)
+    f.approve_plan(case)
+    a4.refresh_from_db()
+    f.check(f.complete(a4), "NOT_EFFECTIVE")
+    f.back_to_analysis(case)
+    a5 = f.action(case, 5, supersedes=a4)
+    f.approve_plan(case)
+    a5.refresh_from_db()
+    with refused("ck_quality_ncr_actions_effective"):
+        f.verify(case)
+    f.check(f.complete(a5))  # a chain a3 <- a4 <- a5 is settled by its end
+    with refused("ck_quality_ncr_verified_by_other"):
+        f.verify(case, a2.owner)
+    with refused("ck_quality_ncr_evidence_required"):
+        f.verify(case, with_evidence=False)
+    f.verify(case)
+    with refused("ck_quality_ncr_evidence_required"):
+        f.close(case, with_evidence=False)
+    f.close(case)
+    _commit_checks()
+
+
+def test_evidence_is_clean_fits_its_stage_and_is_unique() -> None:
+    case = f.ncr()
+    ev = f.evidence(case)
+    with refused("uq_quality_ncr_evidence_document"):
+        f.evidence(case, document_revision=ev.document_revision)
+    with refused("FILE_NOT_RELEASED"):
+        f.evidence(case, document_revision=f.clean_file(user(), clean=False))
+    for stage in ("ACTION_COMPLETION", "EFFECTIVENESS"):
+        with refused("ck_quality_ncr_evidence_stage_reference"):
+            f.evidence(case, stage)
+    for stage in ("VERIFICATION", "CLOSURE"):  # never collected in advance
+        with refused("ck_quality_ncr_evidence_stage_state"):
+            f.evidence(case, stage)
+    other = f.investigated()
+    act = f.action(other)
+    with refused("ck_quality_ncr_evidence_action"):  # another case, and not approved
+        f.evidence(case, "ACTION_COMPLETION", capa_action=act)
+    assert QualityNcrEvidence.objects.filter(ncr=case).count() == 1
+
+
+def test_defect_report_triage() -> None:
+    rep, case = f.defect_report(), f.ncr()
+    QualityDefectReportEvidence.objects.create(
+        defect_report=rep, document_revision=f.clean_file(user()), added_by=user()
+    )
+    with refused("FILE_NOT_RELEASED"):
+        QualityDefectReportEvidence.objects.create(
+            defect_report=rep, document_revision=f.clean_file(user(), clean=False), added_by=user()
+        )
+    triage = {"triage_note": f.NOTE, "triaged_by": user(), "triaged_at": Now()}
+    with refused("ck_quality_defect_report_linked"):
+        f.step(rep, user(), "LINKED_TO_NCR", **triage)
+    with refused("ck_quality_defect_report_linked"):
+        f.step(rep, user(), "DISMISSED", ncr=case, **triage)
+    with refused("ck_quality_defect_report_triaged"):
+        f.step(rep, user(), "DISMISSED")
+    with refused("ck_quality_defect_report_"):  # the triage columns go with the triage only
+        _set(rep, **triage)
+    with refused("ck_quality_defect_report_linked"):
+        _set(rep, ncr=case)
+    with refused("immutable_column"):
+        _set(rep, description_fa="متن دیگر")
+    f.step(rep, user(), "LINKED_TO_NCR", ncr=case, **triage)
+    with refused("terminal_immutable"):
+        _set(rep, status="REPORTED")
+    with refused("ck_quality_defect_report_evidence_open_only"):
+        QualityDefectReportEvidence.objects.create(
+            defect_report=rep, document_revision=f.clean_file(user()), added_by=user()
+        )
+
+
+# ======================================================================================== deviation permit
+def test_permit_grades_go_with_the_kind_and_a_revision_is_compulsory() -> None:
+    g = f.product_grades()
+    ser, rev = f.a_serial(), f.spec_revision()
+    base: dict[str, Any] = {"serial": ser, "spec_revision": rev}
+    f.permit(g["A+"], g["B"], **base)
+    f.permit(**base)
+    f.permit(serial=ser, technical_package=f6.released_package(ser.style_revision, user(), user()))
+    for bad in (
+        {"kind": "GRADE_DIFFERENCE"},
+        {"kind": "GRADE_DIFFERENCE", "required_grade": g["A"]},
+        {"kind": "GRADE_DIFFERENCE", "accepted_grade": g["A"]},
+        {"kind": "APPEARANCE_CHANGE", "required_grade": g["A"], "accepted_grade": g["B"]},
+        {"kind": "PROCESS_CHANGE", "accepted_grade": g["B"]},
+    ):
+        with refused("ck_quality_deviation_permit"):
+            f.permit(**base, **bad)
+    with refused("ck_quality_deviation_permit_grades_by_kind"):
+        f.permit(**base, kind="MATERIAL_SUBSTITUTION", accepted_grade=g["B"])
+    with refused("ck_quality_deviation_permit_names_revision"):
+        f.permit(g["A+"], g["B"], serial=ser, spec_revision=None)
+    for req, acc in (("A", "A"), ("B", "A"), ("C", "A+")):  # same or higher needs no permit (Q1)
+        with refused("ck_quality_deviation_permit_"):
+            f.permit(g[req], g[acc], **base)
+    for grade in (f.grade(rank=9), f.grade(applies_to="MATERIAL"), f.grade()):  # unapproved = refuse
+        with refused("ck_quality_deviation_permit_lower_grade"):
+            f.permit(g["A"], grade, **base)
+    wrong: list[dict[str, Any]] = [{"quantity": 0}, {"unit_id": "SYN"}, {"valid_to": f.T0}]
+    for over in wrong:
+        with refused("quality_deviation_permit"):
+            f.permit(**base, **over)
+
+
+def test_permit_flow_second_person_window_and_used_up_is_no_state() -> None:
+    maker, submitter = user(), user()
+    now = datetime.now(UTC)
+    dp = f.permit(created_by=maker, valid_from=now - timedelta(days=1), valid_to=now + timedelta(days=1))
+    _set(dp, quantity=7)
+    with refused("ck_quality_deviation_permit_approval_submitted"):
+        f.approval(dp)
+    f.submit(dp, submitter)
+    with refused("ck_quality_deviation_permit_frozen"):
+        _set(dp, quantity=70)
+    with refused("ck_quality_deviation_permit_has_approval"):
+        f.step(dp, user(), "APPROVED", approved_at=Now())
+    for who in (maker, submitter):
+        with refused("ck_quality_deviation_permit_approval_by_other"):
+            f.approval(dp, by=who)
+        with refused("ck_quality_deviation_permit_ended_by_other"):
+            f.step(dp, who, "REJECTED", rejected_by=who, rejected_at=Now(), reject_reason=f.NOTE)
+    f.approval(dp, "COMMERCIAL")
+    with refused("uq_quality_deviation_permit_approval_capacity"):
+        f.approval(dp, "COMMERCIAL")
+    f.approve_permit(dp)
+    assert "EXHAUSTED" not in DeviationState.values  # REV-1208: derived from the open quantity
+    with refused("ck_quality_deviation_permit_lifecycle"):
+        f.step(dp, user(), "EXHAUSTED")
+    with refused("ck_quality_deviation_permit_window_over"):
+        f.step(dp, user(), "EXPIRED")
+    with refused("ck_quality_deviation_permit_ended_by_other"):
+        f.step(dp, maker, "REVOKED", revoked_by=maker, revoked_at=Now(), revoke_reason=f.NOTE)
+    by = user()
+    f.step(dp, by, "REVOKED", revoked_by=by, revoked_at=Now(), revoke_reason=f.NOTE)
+    with refused("terminal_immutable"):
+        _set(dp, state="APPROVED")
+    old = f.permit(valid_from=now - timedelta(days=2), valid_to=now - timedelta(days=1))
+    f.step(f.approve_permit(f.submit(old)), user(), "EXPIRED")
+    assert QualityDeviationPermit.objects.filter(state="EXPIRED").count() == 1
+
+
+def test_permit_is_refused_when_its_grade_was_retired_before_the_approval() -> None:
+    g = f.product_grades()
+    dp = f.submit(f.permit(g["A"], g["B"]))
+    f.approval(dp)
+    f.step(g["B"], user(), "RETIRED")
+    with refused("ck_quality_deviation_permit_lower_grade"):
+        f.step(dp, user(), "APPROVED", approved_at=Now())
+
+
+def test_consent_file_is_clean() -> None:
+    dp = f.permit()
+    with refused("FILE_NOT_RELEASED"):
+        _set(dp, customer_consent_document_revision=f.clean_file(user(), clean=False))
+    _set(dp, customer_consent_document_revision=f.clean_file(user()))

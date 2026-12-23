@@ -1,0 +1,117 @@
+{
+  "phase": "PHASE_08",
+  "step": "08.2",
+  "commit_sha": "PENDING",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK-AHEAD: PHASE_08 not formally started; PHASE_06 and PHASE_07 not accepted",
+    "Independent part only: grades, defects, sampling plans, customer standards, NCR/CAPA, defect reports, deviation permits (19 tables)",
+    "Not built: inspections, submissions, dispositions, release record, product holds, returns, permission seed, permit use ledger",
+    "08.1 documents and planned contract updated: DEC-019 Q3, REV-1208, REV-1209, source_kind/source_id, new production only",
+    "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+  ],
+  "changes": [
+    "NEW backend/platform_core/quality/ (common.py, models.py)",
+    "NEW devtools/phase08_factories.py; tests phase08_names.py, test_phase08_schema.py, test_phase08_db_races.py, test_phase08_migrations.py",
+    "CHANGED models.py, engine/events.py, event_catalogue.golden.json, test_schema.py, test_phase03/04/05/06_migrations.py, test_phase06_matrix.py, ops/db/grants.sql, ops/db/roles_check.sh, backend/scripts/db_roundtrip.sh, ruff.toml",
+    "CHANGED docs/discovery/PHASE_08_DISCOVERY.md (revision 7), PHASE_08_DECISION_INPUTS.md, PHASE_08_DECISION_PACKET_DRAFT.md, docs/api/planned/phase-08.yaml (0.7.0-planned), test_api_contract_planned_phase08.py",
+    "NEW docs/discovery/PHASE_08_INTEGRATION_NOTES.md"
+  ],
+  "migrations": [
+    "0057_wa08a_quality_core",
+    "0057_wa08b_quality_core_guards",
+    "0057_wa08c_quality_core_rollback_guard"
+  ],
+  "test_evidence": [
+    {
+      "command": "ruff check . && ruff format --check . (505 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/01_ruff.log"
+    },
+    {
+      "command": "mypy . (505 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/02_mypy.log"
+    },
+    {
+      "command": "makemigrations --check --dry-run; manage.py check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/03_makemigrations_check.log"
+    },
+    {
+      "command": "python tools/secret_scan.py (0 findings)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/04_secret_scan.log"
+    },
+    {
+      "command": "pytest new schema, race, migration and contract tests (76 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/05_pytest_phase08.log"
+    },
+    {
+      "command": "pytest test_schema, PHASE_06 schema/races/matrix, integration events (65 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/06_pytest_related.log"
+    },
+    {
+      "command": "pytest PHASE_03-06 migration tests (25 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/07_pytest_migrations_phase03_06.log"
+    },
+    {
+      "command": "head -> 0057_phase06_count_entry_mark -> head: schema diff 0 lines",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/08_migrate_roundtrip.log"
+    },
+    {
+      "command": "ops/db/roles_check.sh (307 passed, 0 failed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/09_roles_check.log"
+    },
+    {
+      "command": "backend/scripts/db_roundtrip.sh (ROUNDTRIP OK, diff empty)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/10_db_roundtrip.log"
+    },
+    {
+      "command": "mutation of rule triggers and row locks (19 of 19 detected)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/11_mutation.log"
+    },
+    {
+      "command": "pytest static contract files -m \"not django_db\" (119 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/12_pytest_contract_static.log"
+    },
+    {
+      "command": "OpenAPI 3.1 validation, collision check, trial merge",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/13_openapi_validate.log"
+    },
+    {
+      "command": "full suite, frontend, Playwright, golden tests from factory files",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "Runtime role: no DELETE on 10 tables, 5 append-only tables, no INSERT into the case history: reports/phase-08/step-2/logs/09_roles_check.log",
+    "No permission seeded, no operation routed",
+    "Synthetic fixtures only; logs redacted"
+  ],
+  "decisions": [
+    "DEC-019 Q1, Q2 (products) and Q3 (per customer only, employer card 2026-12-22 19:55 UTC) applied",
+    "Open: DEC-019 Q4-Q7 and the material list, N8-1..N8-9; guards resting on proposals are listed in PHASE_08_INTEGRATION_NOTES.md section 7",
+    "Proposal: a customer standard may be narrowed by product type, never as a fallback"
+  ],
+  "risks": [
+    "A customer without approved criteria cannot have products released",
+    "Material standards under Q3 need an answer from the employer",
+    "Temporary migration names; renumber after PHASE_06 is accepted",
+    "Permit quantity rule is enforced in the database only when the release table exists"
+  ],
+  "evidence_paths": [
+    "reports/phase-08/step-2/logs/"
+  ],
+  "rollback": "migrate platform_core 0057_phase06_count_entry_mark (refused while a quality_* row exists), then revert the commit",
+  "review_request": "PASS"
+}

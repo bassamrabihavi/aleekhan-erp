@@ -69,7 +69,8 @@ echo "platform functions left: $("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_
 # PHASE_04 / 04.2: phase04_* and material_* functions too
 # PHASE_05 / 05.2: phase05_* functions too
 # PHASE_06 / 06.2: phase06_* functions too
-for fam in platform identity commercial phase02 engineering supply toolroom phase03 phase04 material phase05 phase06; do
+# PHASE_08 / 08.2 (work-ahead): phase08_* functions too
+for fam in platform identity commercial phase02 engineering supply toolroom phase03 phase04 material phase05 phase06 phase08; do
   n="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'public' AND p.proname LIKE '${fam}\_%'" | tr -d '\r')"
   echo "${fam}_% functions left: $n"
   if [ "$n" != "0" ]; then echo "FAIL: ${fam}_% functions left after rollback: $n" >&2; exit 1; fi
@@ -104,6 +105,15 @@ rel_guard="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc WHERE proname =
 echo "after rollback to 0041: DEC-074 permissions $p04_perms, v4.0 roles $p04_roles, owner_admin matrix $owner_v4, 0043 release guard $rel_guard"
 if [ "$p04_perms" != "0" ] || [ "$p04_roles" != "0" ] || [ "$owner_v4" != "3.0" ] || [ "$rel_guard" != "0" ]; then
   echo "FAIL: rollback to 0041 left PHASE_04 / 04.3 objects" >&2; exit 1
+fi
+# PHASE_08 / 08.2 (work-ahead): rollback to the PHASE_06 head leaves no quality_* table / phase08_* function
+manage migrate --noinput >/dev/null
+manage migrate platform_core 0057_phase06_count_entry_mark --noinput
+p08_tables="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename LIKE 'quality\_%'" | tr -d '\r\n')"
+p08_funcs="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc WHERE proname LIKE 'phase08\_%'" | tr -d '\r\n')"
+echo "after rollback to 0057_phase06: PHASE_08 tables $p08_tables, functions $p08_funcs"
+if [ "$p08_tables" != "0" ] || [ "$p08_funcs" != "0" ]; then
+  echo "FAIL: rollback to 0057_phase06 left PHASE_08 objects" >&2; exit 1
 fi
 # PHASE_06 / 06.2: rollback to the PHASE_05 head (0050) leaves no PHASE_06 table / view / function
 manage migrate --noinput >/dev/null

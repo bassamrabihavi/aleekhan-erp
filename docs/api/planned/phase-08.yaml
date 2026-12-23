@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API - planned PHASE_08 (Quality)
-  version: 0.6.0-planned
+  version: 0.7.0-planned
   summary: PLANNED operations of PHASE_08 (QA / QC / NCR / CAPA); none is routed.
   description: 'Work-ahead draft of step 08.1 (2026-12-22). PHASE_08 is NOT formally started. Every operation is a proposal
     for step 08.4. No grade criterion, defect code, sample size, AQL figure, tolerance or severity threshold is contained
@@ -610,8 +610,10 @@ paths:
       summary: Approve a revision (second person); the previous one becomes SUPERSEDED
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.spec.approve` (PROPOSED, N8-1:
         no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never the
-        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule
-        gate: 409 RULE_NOT_APPROVED until DEC-019-Q3 is decided; nothing is written.'
+        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). The
+        criteria are those of the customer the standard belongs to (DEC-019 Q3); they come from the factory and are never
+        supplied by the system. Refused (409, SPEC_LEVEL_CONFLICT) while the same customer has an approved standard on the
+        other level (all products / per product type).'
       x-aleekhan-permission: quality.spec.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -654,9 +656,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-019
-      x-aleekhan-open-questions:
+      x-aleekhan-decided-questions:
       - DEC-019-Q3
       x-aleekhan-build-order: INDEPENDENT
   /quality/spec-revisions/{quality_spec_revision_id}/reject:
@@ -781,7 +781,9 @@ paths:
       summary: Resolve the approved revision for a serial or a material
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.spec.read` (PROPOSED, N8-1: no
         role holds it yet; a record outside the caller''s scope answers 404). Rule gate: 409 RULE_NOT_APPROVED until DEC-019-Q5
-        is decided; nothing is written. The choice between several standards is DEC-019 question 5.'
+        is decided; nothing is written. The choice between several standards is DEC-019 question 5. Candidates are only the
+        standards of the customer of the serial (DEC-019 Q3); none approved = NO_APPROVED_SPEC, never a general or family
+        standard.'
       x-aleekhan-permission: quality.spec.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -797,6 +799,13 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: customer_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Compulsory together with material_id; a serial has its customer.
       responses:
         '200':
           description: Success
@@ -823,6 +832,8 @@ paths:
       - DEC-019
       x-aleekhan-open-questions:
       - DEC-019-Q5
+      x-aleekhan-decided-questions:
+      - DEC-019-Q3
       x-aleekhan-build-order: INDEPENDENT
   /quality/sample-plans:
     x-aleekhan-status: planned
@@ -2329,8 +2340,9 @@ paths:
       summary: Propose actual grades per quantity (QC only)
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.actual_grade.propose` (PROPOSED,
         N8-1: no role holds it yet; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
-        the resource (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED until DEC-019-Q3 is decided; nothing is written.
-        Cannot be served before PHASE_07 exists.'
+        the resource (412 on a stale version). Cannot be served before PHASE_07 exists. Grades are given only by the approved
+        standard of the customer of the serial (DEC-019 Q3): until it exists, grading is refused (409, NO_APPROVED_SPEC).
+        There is no general or family standard to fall back on.'
       x-aleekhan-permission: quality.actual_grade.propose
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2372,14 +2384,12 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-019
       x-aleekhan-blocked-by-dependency:
       - PHASE_07
-      x-aleekhan-open-questions:
-      - DEC-019-Q3
       x-aleekhan-decided-questions:
       - DEC-019-Q2
+      - DEC-019-Q3
+      x-aleekhan-needs-customer-standard: true
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/inspections/{inspection_id}/decide-disposition:
     x-aleekhan-status: planned
@@ -2394,10 +2404,14 @@ paths:
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (PROPOSED,
         N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until DEC-019-Q3, N8-5 is decided; nothing is written. Cannot be served before PHASE_07
-        exists. Calls production.services.qc.apply_quality_disposition (idempotent by disposition_id) and, at the final quality
-        gate only, creates one release record per RELEASED line in the same transaction. A lower grade without a permit cannot
-        be RELEASED; it stays HOLD. A lower grade is covered only by a permit that fits permit_match_rule.'
+        Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07 exists.
+        Calls production.services.qc.apply_quality_disposition (idempotent by disposition_id) and, at the final quality gate
+        only, creates one release record per RELEASED line in the same transaction. A lower grade without a permit cannot
+        be RELEASED; it stays HOLD. A lower grade is covered only by a permit that fits permit_match_rule and that the user
+        names (deviation_permit_id); its remaining quantity covers the whole release (permit_quantity_rule). Grades are given
+        only by the approved standard of the customer of the serial (DEC-019 Q3): until it exists, grading is refused (409,
+        NO_APPROVED_SPEC). There is no general or family standard to fall back on. HOLD, REWORK and SCRAP lines carry no grade
+        and do not wait for the standard.'
       x-aleekhan-permission: quality.qc_disposition.decide
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -2440,17 +2454,15 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-019
       x-aleekhan-blocked-by-dependency:
       - PHASE_07
       x-aleekhan-pending-proposal:
       - N8-5
-      x-aleekhan-open-questions:
-      - DEC-019-Q3
       x-aleekhan-decided-questions:
       - DEC-019-Q1
       - DEC-019-Q2
+      - DEC-019-Q3
+      x-aleekhan-needs-customer-standard: true
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/dispositions/{qc_disposition_id}/reverse:
     x-aleekhan-status: planned
@@ -2985,11 +2997,13 @@ paths:
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_record.correct` (PROPOSED,
         N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until DEC-019-Q3, N8-5 is decided; nothing is written. Cannot be served before PHASE_07
-        exists. Allowed only while the net received quantity is zero, otherwise RELEASE_RECORD_IN_USE. After a receipt: PHASE_09
-        reverses the whole receipt, this operation withdraws and releases again, then the goods are received under the new
-        record (P08-C-38). Quantity errors are not corrected here (P08-C-34). A lower grade is covered only by a permit that
-        fits permit_match_rule.'
+        Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07 exists.
+        Allowed only while the net received quantity is zero, otherwise RELEASE_RECORD_IN_USE. After a receipt: PHASE_09 reverses
+        the whole receipt, this operation withdraws and releases again, then the goods are received under the new record (P08-C-38).
+        Quantity errors are not corrected here (P08-C-34). A lower grade is covered only by a permit that fits permit_match_rule
+        and that the user names (deviation_permit_id); its remaining quantity covers the whole release (permit_quantity_rule).
+        Grades are given only by the approved standard of the customer of the serial (DEC-019 Q3): until it exists, grading
+        is refused (409, NO_APPROVED_SPEC). There is no general or family standard to fall back on.'
       x-aleekhan-permission: quality.release_record.correct
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -3032,17 +3046,15 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-019
       x-aleekhan-blocked-by-dependency:
       - PHASE_07
       x-aleekhan-pending-proposal:
       - N8-5
-      x-aleekhan-open-questions:
-      - DEC-019-Q3
       x-aleekhan-decided-questions:
       - DEC-019-Q1
       - DEC-019-Q2
+      - DEC-019-Q3
+      x-aleekhan-needs-customer-standard: true
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/release-status:
     x-aleekhan-status: planned
@@ -3101,7 +3113,8 @@ paths:
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (PROPOSED,
         N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Cannot be served before PHASE_07 exists.
         Same service function PHASE_09 calls inside its transaction. Fail closed: until the product grades are approved in
-        the system every answer is REFUSED. A lower grade is covered only by a permit that fits permit_match_rule.'
+        the system every answer is REFUSED. A lower grade is covered only by a permit that fits permit_match_rule. It lists
+        the permits that fit; it never chooses one.'
       x-aleekhan-permission: quality.release_status.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3308,12 +3321,15 @@ paths:
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (PROPOSED,
         N8-1: no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until DEC-019-Q3, N8-5 is decided; nothing is written. Cannot be served before PHASE_07,
-        PHASE_09 exists. Each RELEASED part creates a new release record naming the return. Reworked goods come back later
-        as a normal new release without that mark. A lower grade needs permit coverage again. A lower grade is covered only
-        by a permit that fits permit_match_rule. REWORK and SCRAP parts call production.services.qc.open_returned_goods_rework
-        in the same transaction with source_kind CUSTOMER_RETURN, always with the counted quantity as returned_qty (the first
-        call of a return fixes it). Moves no stock.'
+        Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07, PHASE_09
+        exists. Each RELEASED part creates a new release record naming the return. Reworked goods come back later as a normal
+        new release without that mark. A lower grade needs permit coverage again. A lower grade is covered only by a permit
+        that fits permit_match_rule and that the user names (deviation_permit_id); its remaining quantity covers the whole
+        release (permit_quantity_rule). REWORK and SCRAP parts call production.services.qc.open_returned_goods_rework in the
+        same transaction with source_kind CUSTOMER_RETURN, always with the counted quantity as returned_qty (the first call
+        of a return fixes it). Moves no stock. Grades are given only by the approved standard of the customer of the serial
+        (DEC-019 Q3): until it exists, grading is refused (409, NO_APPROVED_SPEC). There is no general or family standard
+        to fall back on.'
       x-aleekhan-permission: quality.qc_disposition.decide
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -3356,18 +3372,16 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-019
       x-aleekhan-blocked-by-dependency:
       - PHASE_07
       - PHASE_09
       x-aleekhan-pending-proposal:
       - N8-5
-      x-aleekhan-open-questions:
-      - DEC-019-Q3
       x-aleekhan-decided-questions:
       - DEC-019-Q1
       - DEC-019-Q2
+      - DEC-019-Q3
+      x-aleekhan-needs-customer-standard: true
       x-aleekhan-build-order: WAITS_PHASE_09
   /quality/release-records/{release_record_id}/blocked-goods-dispositions:
     x-aleekhan-status: planned
@@ -5229,8 +5243,9 @@ components:
       - APPROVED
       - REJECTED
       - EXPIRED
-      - EXHAUSTED
       - REVOKED
+      description: '"Used up" is no state: it is derived from remaining_quantity, so a permit is usable again when room comes
+        back.'
     DeviationCapacity:
       type: string
       enum:
@@ -5366,7 +5381,6 @@ components:
       - subject
       - customer_id
       - product_class_id
-      - style_id
       - material_id
       - approved_revision_id
       - created_by
@@ -5390,16 +5404,9 @@ components:
           - MATERIAL
           - PRODUCT
         customer_id:
-          type:
-          - string
-          - 'null'
+          type: string
           format: uuid
         product_class_id:
-          type:
-          - string
-          - 'null'
-          format: uuid
-        style_id:
           type:
           - string
           - 'null'
@@ -5424,7 +5431,29 @@ components:
         row_version:
           type: integer
           minimum: 1
-      description: Quality standard of a subject, optionally per customer (page 24 / 25 «استاندارد مشتری»).
+      description: 'Quality standard of one customer (page 24 / 25 «استاندارد مشتری»; DEC-019 Q3: per customer only), for
+        his products or for a material. product_class_id (a product type) is an optional narrowing inside this customer''s
+        standard, a proposal and never a fallback.'
+      allOf:
+      - if:
+          properties:
+            subject:
+              const: MATERIAL
+          required:
+          - subject
+        then:
+          required:
+          - material_id
+          properties:
+            material_id:
+              type: string
+              format: uuid
+            product_class_id:
+              type: 'null'
+        else:
+          properties:
+            material_id:
+              type: 'null'
     QualitySpecPage:
       type: object
       additionalProperties: false
@@ -5446,6 +5475,7 @@ components:
       - code
       - title_fa
       - subject
+      - customer_id
       properties:
         code:
           type: string
@@ -5461,16 +5491,9 @@ components:
           - MATERIAL
           - PRODUCT
         customer_id:
-          type:
-          - string
-          - 'null'
+          type: string
           format: uuid
         product_class_id:
-          type:
-          - string
-          - 'null'
-          format: uuid
-        style_id:
           type:
           - string
           - 'null'
@@ -5480,6 +5503,26 @@ components:
           - string
           - 'null'
           format: uuid
+      allOf:
+      - if:
+          properties:
+            subject:
+              const: MATERIAL
+          required:
+          - subject
+        then:
+          required:
+          - material_id
+          properties:
+            material_id:
+              type: string
+              format: uuid
+            product_class_id:
+              type: 'null'
+        else:
+          properties:
+            material_id:
+              type: 'null'
     QualityCharacteristic:
       type: object
       additionalProperties: false
@@ -6925,7 +6968,8 @@ components:
       - submission_no
       - origin
       - parent_submission_id
-      - customer_return_id
+      - source_kind
+      - source_id
       - submitted_quantity
       - ledger_entry_id
       - released_quantity
@@ -6967,13 +7011,21 @@ components:
           - string
           - 'null'
           format: uuid
-        customer_return_id:
+        source_kind:
+          type: string
+          enum:
+          - ORDER
+          - CUSTOMER_RETURN
+          - STORE_BLOCKED
+          description: Where the goods of the batch come from; the same on every submission of the batch (PHASE_07).
+        source_id:
           type:
           - string
           - 'null'
           format: uuid
-          description: 'Set only on submission 1 of a CUSTOMER_RETURN batch: origin REWORK, no parent. The release record
-            of such a submission does not carry the return mark: the goods are received like new production.'
+          description: 'Null for ORDER. CUSTOMER_RETURN: the return id. STORE_BLOCKED: our blocked-goods disposition id. Submission
+            1 of such a batch has origin REWORK and no parent. Its release record does not carry the return mark: the goods
+            are received like new production.'
         submitted_quantity:
           $ref: '#/components/schemas/QuantityByUnit'
         ledger_entry_id:
@@ -6999,6 +7051,22 @@ components:
       description: Read model of production_qc_submission + production_work_batch (PHASE_07 owns both; proposed until 07.1
         is reviewed). undecided + released + rework + scrap + held = submitted, always. Rework returns as submission_no +
         1 with origin REWORK.
+      allOf:
+      - if:
+          properties:
+            source_kind:
+              const: ORDER
+          required:
+          - source_kind
+        then:
+          properties:
+            source_id:
+              type: 'null'
+        else:
+          properties:
+            source_id:
+              type: string
+              format: uuid
     InspectionSubmissionPage:
       type: object
       additionalProperties: false
@@ -7197,6 +7265,13 @@ components:
                 format: uuid
                 description: 'Compulsory for RELEASED at the final gate: one actual grade per line and per release record.
                   Null at an intermediate gate, which creates no release record.'
+              deviation_permit_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+                description: Compulsory for a grade lower than the required one, otherwise null. Chosen by the user among
+                  the permits that fit, never filled in automatically; one permit per release record.
               defect_id:
                 type:
                 - string
@@ -7223,6 +7298,17 @@ components:
               properties:
                 source:
                   const: UNDECIDED
+            allOf:
+            - if:
+                properties:
+                  kind:
+                    const: RELEASED
+                required:
+                - kind
+              else:
+                properties:
+                  deviation_permit_id:
+                    type: 'null'
         note:
           type: string
           minLength: 3
@@ -7452,6 +7538,13 @@ components:
                 - 'null'
                 format: uuid
                 description: Exactly one actual grade for RELEASED, otherwise null.
+              deviation_permit_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+                description: Compulsory for a grade lower than the required one, otherwise null. Chosen by the user among
+                  the permits that fit, never filled in automatically; one permit per release record.
               defect_id:
                 type:
                 - string
@@ -7480,6 +7573,8 @@ components:
               properties:
                 grade_id:
                   type: 'null'
+                deviation_permit_id:
+                  type: 'null'
         note:
           type: string
           minLength: 3
@@ -7499,6 +7594,7 @@ components:
       - replaces_record_id
       - customer_return_id
       - grade_id
+      - deviation_permit_id
       - quantity
       - unit
       - released_by
@@ -7518,6 +7614,8 @@ components:
         work_batch_id:
           type: string
           format: uuid
+          description: 'Never null: goods made before the system started have no release record (employer, 2026-12-22 19:54
+            UTC).'
         serial_id:
           type: string
           format: uuid
@@ -7552,6 +7650,13 @@ components:
           type: string
           format: uuid
           description: Exactly one actual grade.
+        deviation_permit_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The permit this release relies on, set exactly for a grade lower than the required one; immutable.
+            While the record is not WITHDRAWN its quantity is reserved on that permit.
         quantity:
           type: integer
           minimum: 1
@@ -7654,6 +7759,13 @@ components:
               quantity:
                 type: integer
                 minimum: 1
+              deviation_permit_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+                description: Compulsory for a grade lower than the required one, otherwise null. Chosen by the user among
+                  the permits that fit, never filled in automatically; one permit per release record.
       description: 'The replacements sum exactly to the withdrawn quantity: a correction changes the grade, never the quantity
         PHASE_07 booked as released.'
     ReleaseRecordCorrection:
@@ -7934,11 +8046,13 @@ components:
           - integer
           - 'null'
           minimum: 0
-          description: Only for ALLOWED_BY_PERMIT.
+          description: 'Only for ALLOWED_BY_PERMIT: room for further releases = sum of remaining_quantity of permit_ids. A
+            single release is limited by the one permit it names.'
         allowed_quantity:
           type: integer
           minimum: 0
-          description: Upper limit set by quality; 0 when REFUSED. PHASE_09 limits it further by its own undispatched stock.
+          description: 'Upper limit set by quality; 0 when REFUSED. ALLOWED_BY_PERMIT: only ACTIVE release records whose named
+            permit fits now. PHASE_09 limits it further by its own undispatched stock.'
         permit_ids:
           type: array
           minItems: 0
@@ -7946,7 +8060,7 @@ components:
           items:
             type: string
             format: uuid
-          description: Only permits that fit permit_match_rule.
+          description: Only permits that fit permit_match_rule. Choices for the user; the system never picks one.
         refusal:
           type:
           - string
@@ -8689,7 +8803,9 @@ components:
       - required_grade_id
       - accepted_grade_id
       - quantity
-      - consumed_quantity
+      - reserved_quantity
+      - remaining_quantity
+      - dispatched_quantity
       - unit
       - valid_from
       - valid_to
@@ -8743,9 +8859,19 @@ components:
         quantity:
           type: integer
           minimum: 1
-        consumed_quantity:
+        reserved_quantity:
           type: integer
           minimum: 0
+          description: 'Derived: quantity of the release records that name this permit and are not WITHDRAWN.'
+        remaining_quantity:
+          type: integer
+          minimum: 0
+          description: 'Derived: quantity - reserved_quantity, the only figure for the room left (permit_quantity_rule). 0
+            = used up.'
+        dispatched_quantity:
+          type: integer
+          minimum: 0
+          description: 'Derived: USE - GIVE_BACK. Part of reserved_quantity, never subtracted a second time.'
         unit:
           $ref: '#/components/schemas/ProductUnitCode'
         valid_from:
@@ -9038,6 +9164,7 @@ components:
         deviation_permit_id:
           type: string
           format: uuid
+          description: The permit named by the release record.
         kind:
           type: string
           enum:
@@ -9060,7 +9187,8 @@ components:
         used_at:
           $ref: '#/components/schemas/UtcTimestamp'
       description: Append-only. One USE per permit, release record, shipment line and departure, written by quality.services.permits.book_use,
-        which PHASE_09 calls in its dispatch transaction (agreed, INV-09-11). Picking only checks.
+        which PHASE_09 calls in its dispatch transaction (agreed, INV-09-11). Picking only checks. It moves inside the quantity
+        of the release record; the remaining quantity of the permit does not change.
     DeviationUsePage:
       type: object
       additionalProperties: false
@@ -9583,17 +9711,7 @@ x-aleekhan-conventions:
     - blocked-goods-dispositions
     side_effect_free_operations: []
     blocked_by_decisions:
-      approveQualitySpecRevision:
-      - DEC-019
       getEffectiveQualitySpec:
-      - DEC-019
-      proposeActualGrades:
-      - DEC-019
-      decideQcDisposition:
-      - DEC-019
-      correctReleaseRecord:
-      - DEC-019
-      decideReturnDisposition:
       - DEC-019
       approveDeviationPermit:
       - DEC-019
@@ -9703,6 +9821,7 @@ x-aleekhan-conventions:
       - SPEC_REVISION_IMMUTABLE
       - NO_APPROVED_SPEC
       - SPEC_AMBIGUOUS
+      - SPEC_LEVEL_CONFLICT
       - SAMPLE_PLAN_NOT_APPROVED
       - DEFECT_CODE_NOT_APPROVED
       - INSPECTION_NOT_DRAFT
@@ -9737,6 +9856,7 @@ x-aleekhan-conventions:
       - CAPA_ACTION_MISSING
       - DEVIATION_NOT_VALID
       - DEVIATION_DOES_NOT_MATCH
+      - DEVIATION_PERMIT_NOT_NAMED
       - DEVIATION_QUANTITY_EXCEEDED
       - DEVIATION_APPROVAL_MISSING
       - UPSTREAM_PHASE_NOT_AVAILABLE
@@ -9774,14 +9894,15 @@ x-aleekhan-conventions:
       idempotent by disposition_id. A whole disposition is taken back only by production.services.qc.reverse_quality_disposition(caller,
       *, disposition_id, reversal_id, reason, idempotency_key); reverseProductionEntry refuses QC entries. REWORK and SCRAP
       of returned or blocked goods: production.services.qc.open_returned_goods_rework(caller, *, source_kind CUSTOMER_RETURN
-      | STORE_BLOCKED, source_id, serial_id, source_work_batch_id, outcome, returned_qty, qty, idempotency_key); agreed in
-      messages, the PHASE_07 text (1e48a7d) still has the older open_customer_return_rework. All proposed until 07.1 is reviewed.'
+      | STORE_BLOCKED, source_id, serial_id, source_work_batch_id, outcome, returned_qty, qty, idempotency_key); in the PHASE_07
+      text (ebb2820). A submission carries source_kind ORDER | CUSTOMER_RETURN | STORE_BLOCKED and source_id (null for ORDER).
+      All proposed until 07.1 is reviewed.'
     release_record_rule: Grade, quantity, serial and batch of a release record are immutable; correction = withdrawal + new
       record. State ACTIVE / ON_HOLD / WITHDRAWN is changed by Quality and read by PHASE_09 under the same row lock (QC-02
       race).
     return_rule: PHASE_09 calls quality.services.returns.request_reinspection, idempotent on return_id. The result per part
       is RELEASED, REWORK or SCRAP and sums to the counted quantity; RELEASED creates a new release record that names the
-      return. The result is in the PHASE_09 text (INV-09-10); the request is agreed in messages, not yet in that text (4c0d715).
+      return. Both are in the PHASE_09 text (c578b08, §4 and INV-09-10).
     permit_match_rule:
       applies_to:
       - release
@@ -9808,13 +9929,40 @@ x-aleekhan-conventions:
         not_after_fact: now
       - permit: valid_to
         after_fact: now
-      quantity: The open quantities of all matching permits together cover the quantity.
+      quantity: The quantity follows permit_quantity_rule.
       missing_fact: refuse
       grades_between: A permit covers exactly its accepted grade, not the grades between it and the required grade (DEC-019
         Q6 may widen this).
+    permit_quantity_rule:
+      remaining: quantity - sum of the quantity of the release records that name the permit and are not WITHDRAWN
+      used_up: 'Derived: remaining = 0. No stored state; the permit stays APPROVED.'
+      at_release: remaining >= quantity of the new release record, read under the lock of the permit row
+      at_dispatch: net use (USE - GIVE_BACK) of the permit and the release record + dispatched quantity <= quantity of that
+        release record
+      dispatch_effect: Dispatch and its reversal move use inside the reservation of the release record; remaining does not
+        change.
+      assignment: 'EXPLICIT: the user names deviation_permit_id for every release of a lower grade, also when only one permit
+        fits. One release record names one permit; a quantity over two permits needs two release records. The name is immutable
+        and pick and dispatch use this permit only.'
+      given_back_by:
+      - withdrawal of the release record (also through a correction or a reversed disposition)
+      not_given_back_by:
+      - dispatch reversal
+      - customer return
+      after_the_end: A GIVE_BACK is booked in every state of the permit; a new dispatch needs the permit to fit permit_match_rule
+        again.
+    customer_standard_rule:
+      scope: CUSTOMER
+      fallback: NONE
+      without_approved_standard: refuse
+      narrowing: product_class_id (a product type) may divide the standard of one customer. PROPOSAL of PHASE_08, not a decision.
+      levels: A customer has approved standards either for all his products (product_class_id null) or per product type, never
+        both, so at most one fits.
+    new_production_only_rule: 'The system starts with new production only (employer, 2026-12-22 19:54 UTC, PHASE_09 N9-7 b):
+      every release record has a work batch; there is no release of opening stock.'
     permit_use_rule: Coverage is checked at release and when picking; the use is written at dispatch in the PHASE_09 transaction
-      and given back by a dispatch reversal, never by a customer return. Not covered = refused. In the PHASE_09 text (INV-09-11),
-      proposed until 08.1 and 09.1 are reviewed.
+      and taken back by a dispatch reversal, never by a customer return. The quantity follows permit_quantity_rule. Not covered
+      = refused. In the PHASE_09 text (INV-09-11), proposed until 08.1 and 09.1 are reviewed.
     blocked_goods_rule: Goods in the FG store under an ON_HOLD release leave only on a BlockedGoodsDisposition, never above
       its quantity; PHASE_09 posts them and emits fg.stock.issued_blocked with its id.
     hold_read_rule: 'quality.services.holds.quality_hold_state(caller, *, work_batch_id=None, material_lot_id=None) answers
@@ -9850,21 +9998,13 @@ x-aleekhan-conventions:
         list whose content is still open.'
       DEC-019-Q1: 'APPROVED by the employer (card, 2026-12-22 16:46 UTC), products only: same grade or higher ships freely;
         a lower grade only with a deviation permit. Material lots stay with DEC-096.'
+      DEC-019-Q3: 'APPROVED by the employer (card, 2026-12-22 19:55 UTC): the criteria of a grade are defined per customer
+        only. No general and no family standard, no fallback; a customer without an approved standard is not graded.'
     open_questions:
       approveQualityGrade:
       - DEC-019-Q2-MATERIAL
-      approveQualitySpecRevision:
-      - DEC-019-Q3
       getEffectiveQualitySpec:
       - DEC-019-Q5
-      proposeActualGrades:
-      - DEC-019-Q3
-      decideQcDisposition:
-      - DEC-019-Q3
-      correctReleaseRecord:
-      - DEC-019-Q3
-      decideReturnDisposition:
-      - DEC-019-Q3
       approveDeviationPermit:
       - DEC-019-Q6
     ncr_transitions:
