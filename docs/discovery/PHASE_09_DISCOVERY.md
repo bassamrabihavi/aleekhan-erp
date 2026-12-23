@@ -199,7 +199,7 @@ left of it.
 | back to draft / cancel before departure | picks freed | − | — | — | — |
 | pick | picked + | — | — | — | — |
 | dispatch | − | — | + | — | − |
-| departure recorded by mistake (N9-6) | — | — (*) | − | — | + |
+| departure recorded by mistake (N9-6) | — | − | − | — | + |
 | its goods counted into quarantine | + in quarantine | — | — | — | — |
 | receipt recorded by mistake (N9-6) | − from storage, then + the counted number in quarantine | — | — | — | — |
 | customer received | — | — | − | + | — |
@@ -212,8 +212,8 @@ left of it.
 | blocked goods issued to rework or scrap | − | — | — | — | — |
 | return closed, rework or scrap | − | — | — | — | — |
 
-(*) Not given back: sending the goods again needs a further sales document. This is the strict choice; the employer is
-asked in N9-5. Fewer pieces arriving than authorised: only the counted ones change anything; the rest stays with the
+(*) Not given back: sending returned, refused or lost goods again needs a further sales document. A departure recorded by
+mistake gives its quantity back, so the same document is used again (employer, 2026-12-23 04:45 UTC). Fewer pieces arriving than authorised: only the counted ones change anything; the rest stays with the
 customer (after acceptance) and may be authorised again. Refused pieces that never arrive are lost goods: their return
 stays open until N9-12 is answered. Pieces nobody has accounted for stay in transit.
 

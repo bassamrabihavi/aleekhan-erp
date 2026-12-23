@@ -77,12 +77,13 @@ Until answered: an order without a required grade is refused for dispatch — no
 Blocks: `pickShipment`, `dispatchShipment`.
 
 ## N9-5 = DEC-125 (P1) — goods that come back
-**ANSWERED by the employer (card, 2026-12-22 19:58 UTC): option (a): quarantine, then QC again.** In the decision log; the contract gate is lifted. The question of a new sales document was not on the card.
+**ANSWERED by the employer (card, 2026-12-22 19:58 UTC): option (a): quarantine, then QC again.** In the decision log; the contract gate is lifted.
 - (a) **Commercial authorises; the warehouse receives them into quarantine; QC inspects again; only then can they be
   shipped. The quantity counts as not delivered again, so the serial re-opens.** Recommended.
 - (b) Returned goods go straight back into stock. Faster, bypasses QC.
 A serial re-opens by itself when a return is authorised (DEC-020); authorising it is Commercial's act, with a reason.
-Question: does sending the goods again need a new sales document? Until answered: yes (strict).
+Second question, ANSWERED by the employer (card, 2026-12-23 04:45 UTC): sending returned or lost goods again needs a new
+sales document; a departure recorded by mistake keeps its own.
 Blocks: `authorizeReturn`, `receiveReturn`, `closeReturn`.
 
 ## N9-6 = DEC-129 (P1) — correcting a dispatch or a receipt entered by mistake

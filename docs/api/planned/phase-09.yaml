@@ -2228,7 +2228,9 @@ paths:
         no role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Per line
         and in any state after departure: at most what the customer is recorded to have received of that line, less
         its earlier returns (RETURN_EXCEEDS_DELIVERED). Other lines of the shipment need no receipt. Origin DISPATCH_ENTRY_ERROR
-        corrects a departure recorded by mistake (DEC-129 b): at most the pieces of the line that are still in transit.'
+        corrects a departure recorded by mistake (DEC-129 b): at most the pieces of the line that are still in transit.
+        Only this origin gives the sales document its quantity back; returned, refused and lost goods need a further
+        document.'
       x-aleekhan-permission: dispatch.return.authorize
       x-aleekhan-planned-roles:
       - commercial_officer
