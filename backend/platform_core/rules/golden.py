@@ -8,14 +8,18 @@ not texts: ``2.50`` equals ``2.5``.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
+
+from django.db import models
 
 from platform_core.engine.errors import AleekhanError, FieldError
 
 from . import expression as X
 from .models import RuleGoldenCase
 from .refusals import R11, refuse
+
+Verdict = Callable[[RuleGoldenCase], bool]
 
 
 def check_case(tree: X.Compiled, inputs: object, expected: object, *, where: str) -> None:
@@ -39,22 +43,30 @@ def source_of(rev: Any) -> Any:
     return rev
 
 
-def failures(rev: Any, tree: X.Compiled) -> tuple[int, list[int]]:
-    """``(number of cases, case numbers that fail)``. A case that cannot be computed fails."""
-    failed: list[int] = []
-    cases = list(RuleGoldenCase.objects.filter(revision=source_of(rev)).order_by("case_no"))
-    for c in cases:
+def cases_of(rev: Any) -> models.QuerySet[RuleGoldenCase]:
+    return RuleGoldenCase.objects.filter(revision=source_of(rev)).order_by("case_no")
+
+
+def verdict(tree: X.Compiled) -> Verdict:
+    """Whether one case passes. A case that cannot be computed fails."""
+
+    def passes(c: RuleGoldenCase) -> bool:
         where = f"cases[{c.case_no}]"
         try:
             check_case(tree, c.inputs, c.expected, where=where)
-            ok = X.evaluate(tree, _values(tree, c.inputs, where)) == X.parse_value(
+            return X.evaluate(tree, _values(tree, c.inputs, where)) == X.parse_value(
                 c.expected, tree.result.kind, where=where
             )
         except AleekhanError:
-            ok = False
-        if not ok:
-            failed.append(c.case_no)
-    return len(cases), failed
+            return False
+
+    return passes
+
+
+def failures(rev: Any, tree: X.Compiled) -> tuple[int, list[int]]:
+    """``(number of cases, case numbers that fail)``."""
+    cases, passes = list(cases_of(rev)), verdict(tree)
+    return len(cases), [c.case_no for c in cases if not passes(c)]
 
 
 def require_passed(rev: Any, tree: X.Compiled) -> None:

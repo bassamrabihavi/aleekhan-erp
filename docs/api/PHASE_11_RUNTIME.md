@@ -1,6 +1,6 @@
 # API runtime of PHASE_11 (11.4)
 
-Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.5.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
+Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.6.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
 General behaviour (request id, errors, cursors, ETag, idempotency): [API_RUNTIME.md](API_RUNTIME.md). Engine:
 [../engine/PHASE_11_ENGINE.md](../engine/PHASE_11_ENGINE.md).
 
@@ -70,6 +70,8 @@ A test compares these markers with `rules/gates.py` and with the decision log.
   sees it on the status page and in the health of `ai_assistant`.
 - **`retryJob`** answers the new run, with another id.
 - **`changeRuleGoldenCases`** (PATCH) overwrites the numbers given and adds new ones. Cases are never deleted.
+- **`listRuleGoldenCases`** (11.5) gives the cases of a revision with `passed`, computed at the time of the request. A restored revision
+  shows the cases of the revision it repeats. `Rule.in_review_count` is null for a rule of another module.
 - **`previewFormLayout`** stores nothing and takes no `Idempotency-Key`.
 - **A body that JSON in UTF-8 cannot carry** (half of a surrogate pair, `1e999`, thousands of nested lists) is 400, and a key in the
   path that no record can have (NUL, too long) is 404. Both are refused before the `Idempotency-Key` is used.

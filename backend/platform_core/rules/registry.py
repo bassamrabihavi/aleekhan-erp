@@ -82,6 +82,7 @@ def rule_view(r: RuleDefinition) -> dict[str, Any]:
         "origin": "REGISTRY",
         "owner_reference": None,
         "current_revision_id": None if current is None else str(current.pk),
+        "in_review_count": RuleRevision.objects.filter(rule=r, status=S.IN_REVIEW).count(),
         "row_version": r.row_version,
     }
 
@@ -184,6 +185,26 @@ def list_revisions(caller: Caller, rule_id: uuid.UUID) -> list[dict[str, Any]]:
 def get_revision(caller: Caller, rule_id: uuid.UUID, revision_id: uuid.UUID) -> dict[str, Any]:
     authorize(caller, READ)
     return revision_view(lifecycle.load(RULES, rule_id, revision_id))
+
+
+def golden_case_rows(
+    caller: Caller, rule_id: uuid.UUID, revision_id: uuid.UUID
+) -> tuple[models.QuerySet[RuleGoldenCase], golden.Verdict]:
+    """The cases a revision was tested with, and what computes ``passed`` for one of them. A restored
+    revision shows the cases of the revision it repeats, because those are the ones that count for it."""
+    authorize(caller, READ)
+    rev = lifecycle.load(RULES, rule_id, revision_id)
+    return golden.cases_of(rev), golden.verdict(E.compiled(rev))
+
+
+def golden_case_view(c: RuleGoldenCase, passes: golden.Verdict) -> dict[str, Any]:
+    return {
+        "case_no": c.case_no,
+        "inputs": c.inputs,
+        "expected": c.expected,
+        "source_ref": c.source_ref,
+        "passed": passes(c),
+    }
 
 
 def effective_rule(

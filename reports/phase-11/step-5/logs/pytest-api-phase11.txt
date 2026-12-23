@@ -1,0 +1,5 @@
+$ pytest --create-db -q platform_core/tests/test_api_phase11_contract.py platform_core/tests/test_api_phase11_flows.py platform_core/tests/test_api_contract_planned_phase11.py
+........................................................................ [ 77%]
+.....................                                                    [100%]
+93 passed in 210.81s (0:03:30)
+exit 0

@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan PHASE_11 API (preparatory, not merged into the main contract)
-  version: 0.5.0-unmerged
+  version: 0.6.0-unmerged
   description: ENGINE BUILT, NOT MERGED. The operations of this file are implemented (11.4) and routed, but the
     file is not part of openapi-draft.yaml and of its CONTRACT_VERSION. PHASE_11 is not formally started (depends
     on PHASE_06, in progress, and PHASE_07, not started); no step status, PASS or Gate is claimed. Permissions marked
@@ -391,6 +391,39 @@ paths:
     parameters:
     - $ref: '#/components/parameters/RuleId'
     - $ref: '#/components/parameters/RevisionId'
+    get:
+      tags:
+      - rules
+      operationId: listRuleGoldenCases
+      summary: Golden cases of a revision, each with its result
+      x-aleekhan-permission: platform.rule.read
+      description: 'Requires permission `platform.rule.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). A restored revision shows the cases of the revision it repeats. `passed` is computed now, with
+        the expression of this revision.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleGoldenCasePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
     post:
       tags:
       - rules
@@ -3980,6 +4013,7 @@ components:
       - origin
       - owner_reference
       - current_revision_id
+      - in_review_count
       - row_version
       properties:
         rule_id:
@@ -4019,6 +4053,12 @@ components:
           - string
           - 'null'
           format: uuid
+        in_review_count:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Revisions waiting for a decision. null for origin MODULE, which is decided in its own module.
         row_version:
           type: integer
           minimum: 1
@@ -4092,6 +4132,49 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+    RuleGoldenCaseResult:
+      type: object
+      additionalProperties: false
+      required:
+      - case_no
+      - inputs
+      - expected
+      - source_ref
+      - passed
+      properties:
+        case_no:
+          type: integer
+          minimum: 1
+        inputs:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 100
+          maxProperties: 50
+        expected:
+          type: string
+          maxLength: 100
+        source_ref:
+          type: string
+          minLength: 1
+          maxLength: 200
+        passed:
+          type: boolean
+          description: The expression of the revision gives the expected value. false also when it cannot be computed.
+    RuleGoldenCasePage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/RuleGoldenCaseResult'
+        page:
+          $ref: '#/components/schemas/PageMeta'
     RuleGoldenCasesRequest:
       type: object
       additionalProperties: false

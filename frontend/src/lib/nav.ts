@@ -7,6 +7,7 @@ import { PERM3 } from "../api/phase03";
 import { PERM4 } from "../api/phase04";
 import { PERM5 } from "../api/phase05";
 import { PERM6 } from "../api/phase06";
+import { PERM11 } from "../api/phase11";
 import type { IconName } from "../components/Icon";
 import { fetchVersion } from "../api/platform";
 
@@ -82,6 +83,7 @@ export const NAV: readonly NavItem[] = [
     ],
   },
   { path: "/parameters", label: "پارامترها", icon: "parameters", page: 42, anyOf: ["platform.config.parameter.read"] },
+  { path: "/rules", label: "داده‌های پایه و قوانین", icon: "parameters", page: 47, anyOf: [PERM11.ruleRead] },
   {
     path: "/ops",
     label: "سلامت سامانه و Job",

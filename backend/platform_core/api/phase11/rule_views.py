@@ -119,9 +119,15 @@ class RuleRevisionDiffView(Phase11View):
 
 
 class RuleGoldenCasesView(Phase11View):
-    """POST adds cases (a number that exists is refused); PATCH also overwrites the numbers given."""
+    """GET shows what the revision was tested with. POST adds cases (a number that exists is refused);
+    PATCH also overwrites the numbers given."""
 
-    required_action = DRAFT
+    required_action = READ
+    write_action = DRAFT
+
+    def get(self, request: Request, rule_id: uuid.UUID, revision_id: uuid.UUID) -> Response:
+        rows, passes = registry.golden_case_rows(self.caller(), rule_id, revision_id)
+        return page_of(self, rows, rows_of(lambda c: registry.golden_case_view(c, passes)), "case_no")
 
     def post(self, request: Request, rule_id: uuid.UUID, revision_id: uuid.UUID) -> Response:
         return self._save(rule_id, revision_id, replace=False, status=201)

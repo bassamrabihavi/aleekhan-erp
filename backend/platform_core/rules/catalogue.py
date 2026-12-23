@@ -49,6 +49,7 @@ class ModuleRule:
             "origin": "MODULE",
             "owner_reference": self.owner_reference,
             "current_revision_id": None if row is None else str(row.pk),
+            "in_review_count": None,  # counted and decided in the owning module
             "row_version": 1 if row is None else row.row_version,
         }
 

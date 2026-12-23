@@ -269,7 +269,7 @@ def _decisions() -> tuple[set[str], dict[str, str]]:
 # ------------------------------------------------------------------------------------------- document
 def test_document_is_valid_and_says_that_it_is_not_merged() -> None:
     validate(doc())
-    assert doc()["openapi"].startswith("3.1") and doc()["info"]["version"] == "0.5.0-unmerged"
+    assert doc()["openapi"].startswith("3.1") and doc()["info"]["version"] == "0.6.0-unmerged"
     for path, item in doc()["paths"].items():
         assert item["x-aleekhan-merged-into-main-contract"] is False, path
         assert not {"x-aleekhan-status", "x-aleekhan-step"} & set(item), (

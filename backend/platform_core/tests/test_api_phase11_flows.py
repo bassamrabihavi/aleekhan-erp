@@ -194,6 +194,53 @@ def test_a_rollback_waits_for_dec_135(p: w.People, monkeypatch: pytest.MonkeyPat
     assert back["restored_from_revision_id"] == str(first.pk) and back["status"] == "PUBLISHED"
 
 
+def test_golden_cases_are_read_back_with_their_result(p: w.People) -> None:
+    rule, tpl = w.new_rule(p.author), f"{REV}/golden-cases"
+    rev = w.draft(p.author, rule)
+    path = f"{RULES}/{rule.pk}/revisions/{rev.pk}/golden-cases"
+    reader = cl(p.checker)
+    assert ok(get(reader, path), tpl, "get")["items"] == []
+    cases = [w.case(1), w.case(2, expected="3"), w.case(3, {"syn_input": "1.50"}, "2.5")]
+    ok(post(cl(p.author), path, {"cases": cases}, **if_match(rev.row_version)), tpl, status=201)
+    rows = ok(get(reader, path), tpl, "get")["items"]
+    assert rows == [{**c, "passed": c["case_no"] != 2} for c in cases]
+    first = ok(get(reader, path, {"page_size": 2}), tpl, "get")
+    rest = ok(get(reader, path, {"page_size": 2, "cursor": first["page"]["next_cursor"]}), tpl, "get")
+    assert [c["case_no"] for c in first["items"] + rest["items"]] == [1, 2, 3]
+    assert rest["page"]["next_cursor"] is None
+    refused(get(cl(p.stranger), path), tpl, "get", 403, "ACCESS_DENIED")
+    refused(post(reader, path, {"cases": cases}, **if_match(1)), tpl, "post", 403, "ACCESS_DENIED")
+    other = w.new_rule(p.author)
+    refused(get(reader, path.replace(str(rule.pk), str(other.pk))), tpl, "get", 404, "NOT_FOUND")
+
+
+def test_a_restored_revision_shows_the_cases_that_count_for_it(p: w.People) -> None:
+    rule = w.new_rule(p.author)
+    first = w.published(p, rule)
+    w.published(p, rule, effective_from=f.later(2), cases=[w.case(7, {"syn_input": "4"}, "5")])
+    rule.refresh_from_db()
+    c = cl(p.checker)
+    data = {"target_revision_id": str(first.pk), "reason": "synthetic"}
+    back = ok(
+        post(c, f"{RULES}/{rule.pk}/rollback", data, **if_match(rule.row_version)),
+        f"{RULES}/{{rule_id}}/rollback",
+    )
+    path = f"{RULES}/{rule.pk}/revisions/{back['revision_id']}/golden-cases"
+    rows = ok(get(c, path), f"{REV}/golden-cases", "get")["items"]
+    assert [r["case_no"] for r in rows] == [1] and back["golden_case_count"] == 1
+
+
+def test_a_rule_counts_its_revisions_in_review(p: w.People) -> None:
+    rule, c = w.new_rule(p.author), cl(p.checker)
+    path, tpl = f"{RULES}/{rule.pk}", f"{RULES}/{{rule_id}}"
+    w.draft(p.author, rule)
+    assert ok(get(c, path), tpl, "get")["in_review_count"] == 0
+    w.submitted(p.author, rule)
+    assert ok(get(c, path), tpl, "get")["in_review_count"] == 1
+    everything = ok(get(c, RULES, {"page_size": 100}), RULES, "get")["items"]
+    assert {r["origin"] for r in everything if r["in_review_count"] is None} == {"MODULE"}
+
+
 def test_a_revision_is_found_only_below_its_own_rule(p: w.People) -> None:
     one, other = w.new_rule(p.author), w.new_rule(p.author)
     rev = w.draft(p.author, one)

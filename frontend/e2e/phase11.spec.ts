@@ -1,0 +1,257 @@
+// PHASE_11 / 11.5 part A E2E against the real stack (scripts/e2e.sh: Django + throw-away PostgreSQL + Vite). Serial: the
+// synthetic people, rules and job runs come from phase11-helpers.ts; no migration grants the proposed permissions
+// (DEC-134), the seed does so in the throw-away database only.
+//   RULE-01 (page 47): the author defines a rule, writes a DRAFT, adds a golden case and sends it; he cannot approve it
+//          (DEC-111); a second person approves with MFA; publication waits for the invented decision DEC-999
+//   RULE-02 (page 47): a module rule is read-only (DEC-133); rollback waits for DEC-135; a failed golden case is shown and
+//          stops the submission; the simulation is queued and shows no invented figure
+//   OPS-01 (page 36): measured parts, queues, events; force stop unavailable (DEC-024); retry and replay wait for DEC-139
+//   [simulated failure] loading, error and stale states; keyboard; denied roles; axe; screenshots 1440/1180/768/390.
+import { expect, test, type Page } from "@playwright/test";
+
+import { answerStepUp, expectNoAxeViolations, SYN_LABEL } from "./phase01-helpers";
+import { login, type Session } from "./phase02-helpers";
+import { seedPhase11, shots11, type Seed11, type Who11 } from "./phase11-helpers";
+
+test.describe.configure({ mode: "serial" });
+test.setTimeout(240_000);
+
+const RUN = Date.now().toString(36).slice(-5);
+let seed: Seed11;
+const s: Partial<Record<Who11, Session>> = {};
+
+async function who(k: Who11, browser: Parameters<typeof login>[0]): Promise<Session> {
+  const x = s[k] ?? (await login(browser, seed.people[k]));
+  s[k] = x;
+  return x;
+}
+
+async function go(page: Page, hash: string, testId: string): Promise<void> {
+  await page.goto(`/#${hash}`);
+  await page.reload();
+  await expect(page.getByTestId(testId).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".state--loading")).toHaveCount(0, { timeout: 30_000 });
+}
+
+/** The refusal of an action whose decision is open: a waiting state with the decision number, not an error. */
+async function expectWaiting(scope: Page | ReturnType<Page["getByTestId"]>, decision: string): Promise<void> {
+  const box = scope.getByTestId("rule-blocked").first();
+  await expect(box).toBeVisible({ timeout: 15_000 });
+  await expect(box).toContainText("منتظر تصمیم کارفرما");
+  await expect(box).toContainText(decision);
+  await expect(scope.getByTestId("action-error")).toHaveCount(0);
+}
+
+async function decide(x: Session, button: string, reason: string): Promise<void> {
+  await x.page.getByTestId(button).first().click();
+  await x.page.getByTestId("reason-input").fill(reason);
+  await x.page.getByTestId("reason-submit").click();
+  await answerStepUp(x.page, x.totp);
+}
+
+test.beforeAll(() => {
+  seed = seedPhase11(RUN);
+});
+
+test.afterAll(async () => {
+  for (const x of Object.values(s)) await x.ctx.close();
+});
+
+const NEW_RULE = `قاعده آزمون دونفره ${RUN} (ساختگی)`;
+let ruleHash = "";
+
+test("RULE-01 (page 47): draft, golden case and submission by the author; approval by a second person with MFA; publication waits", async ({ browser }) => {
+  const author = await who("author", browser);
+  const p = author.page;
+  await go(p, "/rules", "rules-table");
+  await expect(p.getByTestId("env-banner")).toContainText(SYN_LABEL);
+  await p.getByTestId("rule-new").click();
+  await p.getByTestId("open-new-rule").click();
+  await p.getByTestId("rule-label").fill(NEW_RULE);
+  await p.getByTestId("rule-decision").fill("DEC-999");
+  await p.getByTestId("rule-key").fill(`syn_two_person_${RUN}`);
+  await p.getByTestId("rule-module").fill("platform");
+  await p.getByTestId("rule-reason").fill("آزمون ساختگی");
+  await p.getByTestId("new-rule-submit").click();
+  // straight on to the first DRAFT of the new rule
+  await expect(p.getByTestId("revision-dialog")).toBeVisible({ timeout: 15_000 });
+  await p.getByTestId("input-add").click();
+  await p.getByTestId("input-key-0").fill("syn_input");
+  await p.getByTestId("expr-op-0").selectOption("ADD");
+  await p.getByTestId("expr-op-0.0").selectOption("VARIABLE");
+  await p.getByTestId("expr-variable-0.0").selectOption("syn_input");
+  await p.getByTestId("expr-literal-0.1").fill("1");
+  await expect(p.getByTestId("expression-text")).toHaveText("syn_input + 1");
+  await p.getByTestId("revision-date").fill("1420/01/01");
+  await p.getByTestId("rule-reason").fill("پیش‌نویس ساختگی");
+  await p.getByTestId("revision-submit").click();
+  await expect(p.getByTestId("rule-dossier")).toBeVisible({ timeout: 15_000 });
+  await expect(p.getByTestId("revision-status")).toContainText("پیش‌نویس");
+  ruleHash = new URL(p.url()).hash.slice(1);
+
+  // without a golden case the server refuses the submission
+  await p.getByTestId("revision-submit-review").click();
+  await expect(p.getByTestId("action-error").first()).toContainText("نمونه آزمون", { timeout: 15_000 });
+  await p.getByTestId("case-add").click();
+  await p.getByTestId("case-input-syn_input").fill("2");
+  await p.getByTestId("case-expected").fill("3");
+  await p.getByTestId("case-source").fill("نمونه ساختگی");
+  await p.getByTestId("case-submit").click();
+  await expect(p.getByTestId("case-dialog")).toBeHidden({ timeout: 15_000 });
+  await expect(p.getByTestId("case-1")).toContainText("syn_input = 2"); // read back from the server
+  await expect(p.getByTestId("case-1")).toContainText("درست");
+  await p.getByTestId("revision-submit-review").click();
+  await expect(p.getByTestId("revision-status")).toContainText("منتظر تأیید", { timeout: 15_000 });
+  await expect(p.getByTestId("author-note")).toContainText("DEC-111");
+  await expect(p.getByTestId("revision-approve-disabled")).toBeDisabled();
+
+  const checker = await who("checker", browser);
+  const c = checker.page;
+  await go(c, ruleHash, "revision-detail");
+  await decide(checker, "revision-approve", "بررسی ساختگی");
+  await expect(c.getByTestId("revision-status")).toContainText("منتظر انتشار", { timeout: 15_000 });
+  await decide(checker, "revision-publish", "انتشار ساختگی");
+  await expectWaiting(c.getByTestId("decide-dialog"), "DEC-999");
+  await shots11(c, "page47-publish-waiting", async () => { await expect(c.getByTestId("rule-blocked")).toBeVisible(); });
+  await c.keyboard.press("Escape");
+  await expect(c.getByTestId("revision-status")).toContainText("منتظر انتشار"); // nothing changed
+});
+
+test("RULE-02 (page 47): module rules read-only, rollback waits for DEC-135, failed case, simulation without figures", async ({ browser }) => {
+  const checker = await who("checker", browser);
+  const p = checker.page;
+  await go(p, "/rules", "rules-table");
+  await p.getByTestId("rule-open-capacity_solver_rule_set").click();
+  await expect(p.getByTestId("module-rule")).toContainText("DEC-133");
+  await expect(p.getByTestId("revision-new")).toHaveCount(0);
+
+  await go(p, `/rules/${seed.w11.rule_ids.live ?? ""}`, "revision-detail");
+  await p.getByTestId("revision-1").getByRole("button").click();
+  await expect(p.getByTestId("rollback-note")).toContainText("DEC-135");
+  await decide(checker, "revision-rollback", "بازگشت ساختگی");
+  await expectWaiting(p.getByTestId("decide-dialog"), "DEC-135");
+  await p.keyboard.press("Escape");
+  await expect(p.getByTestId("revision-diff")).toContainText("فرمول");
+  await p.getByTestId("simulate-revision").click();
+  await expect(p.getByTestId("simulation-state")).toContainText("در صف", { timeout: 15_000 });
+
+  const author = await who("author", browser);
+  const a = author.page;
+  await go(a, `/rules/${seed.w11.rule_ids.draft ?? ""}`, "revision-detail");
+  await expect(a.getByTestId("case-1")).toContainText("نادرست");
+  await a.getByTestId("revision-submit-review").click();
+  await expect(a.getByTestId("action-error").first()).toContainText("نتیجه مورد انتظار", { timeout: 15_000 });
+});
+
+test("page 47: screenshots and axe (list, dossier, editor)", async ({ browser }) => {
+  const p = (await who("author", browser)).page;
+  await go(p, "/rules", "rules-table");
+  await expectNoAxeViolations(p);
+  await shots11(p, "page47-rules", async () => { await expect(p.getByTestId("rule-row").first()).toBeVisible(); });
+  await go(p, `/rules/${seed.w11.rule_ids.draft ?? ""}`, "case-1");
+  await expectNoAxeViolations(p);
+  await shots11(p, "page47-dossier", async () => { await expect(p.getByTestId("case-1")).toBeVisible(); });
+  await p.getByTestId("revision-edit").click();
+  await expect(p.getByTestId("revision-dialog")).toBeVisible();
+  await expectNoAxeViolations(p);
+  await shots11(p, "page47-editor", async () => { await expect(p.getByTestId("revision-dialog")).toBeVisible(); });
+  await p.keyboard.press("Escape");
+});
+
+test("OPS-01 (page 36): parts, queues and events; no force stop; retry and replay wait for DEC-139", async ({ browser }) => {
+  const ops = await who("ops", browser);
+  const p = ops.page;
+  await go(p, "/ops", "jobs-table");
+  await expect(p.getByTestId("part-database")).toContainText("سالم");
+  await expect(p.getByTestId("subsystems-panel")).not.toContainText(/[%٪]/);
+  await expect(p.getByTestId("queue-outbox")).toBeVisible();
+  await expect(p.getByTestId("events-table")).toContainText("SYN_FAILED");
+  const failed = p.getByTestId("job-approval_expiry_sweep").first();
+  await expect(failed).toContainText("ناموفق");
+  for (const b of await p.getByTestId("job-force-disabled").all()) await expect(b).toBeDisabled();
+  await expect(p.getByTestId("force-note")).toContainText("DEC-024");
+  await decide(ops, "job-retry", "تکرار ساختگی");
+  await expectWaiting(p.getByTestId("job-retry-dialog"), "DEC-139");
+  await p.keyboard.press("Escape");
+  await expect(p.getByTestId("dead-note")).toContainText("DEC-139");
+  await decide(ops, "dead-replay", "ارسال دوباره ساختگی");
+  await expectWaiting(p.getByTestId("dead-letter-dialog"), "DEC-139");
+  await shots11(p, "page36-replay-waiting", async () => { await expect(p.getByTestId("rule-blocked")).toBeVisible(); });
+  await p.keyboard.press("Escape");
+  await expect(p.getByTestId("dead-letter-row")).toHaveCount(1); // nothing changed
+  await p.getByTestId("job-filter").getByText("حفاظت‌شده").click();
+  await expect(p.getByTestId("job-db_backup").first()).toBeVisible();
+  await expect(p.getByTestId("job-cancel")).toHaveCount(0);
+  await go(p, "/ops", "jobs-table");
+  await expectNoAxeViolations(p);
+  await shots11(p, "page36-ops", async () => { await expect(p.getByTestId("jobs-table")).toBeVisible(); });
+});
+
+test("[simulated failure] loading, error and stale states of both pages", async ({ browser }) => {
+  const p = (await who("viewer", browser)).page;
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((r) => { release = r; });
+  await p.route("**/api/v1/admin/rules?**", async (route) => { await gate; await route.continue(); });
+  await p.goto("/#/rules");
+  await p.reload();
+  await expect(p.getByTestId("state-loading").first()).toBeVisible({ timeout: 15_000 });
+  release();
+  await expect(p.getByTestId("rule-row").first()).toBeVisible({ timeout: 15_000 });
+  await p.unroute("**/api/v1/admin/rules?**");
+  const down = { status: 503, json: { code: "UNAVAILABLE", message: "simulated" } };
+  await p.route("**/api/v1/admin/rules?**", (route) => route.fulfill(down));
+  await p.reload();
+  await expect(p.getByTestId("state-error").first()).toBeVisible({ timeout: 20_000 });
+  await expect(p.getByTestId("rule-row")).toHaveCount(0);
+  await shots11(p, "page47-error", async () => { await expect(p.getByTestId("state-error").first()).toBeVisible(); });
+  await p.unroute("**/api/v1/admin/rules?**");
+
+  // page 36 reads the queues every 30 s: the data already shown is kept and marked as old when a later read fails
+  await go(p, "/ops", "queues-table");
+  await p.route("**/api/v1/admin/queues", (route) => route.fulfill(down));
+  await expect(p.getByTestId("queues-panel").getByTestId("state-stale")).toBeVisible({ timeout: 60_000 });
+  await expect(p.getByTestId("queue-outbox")).toBeVisible();
+  await p.unroute("**/api/v1/admin/queues");
+});
+
+test("keyboard: tabs, a rule and its dialog with the keyboard only (Enter / Tab / Escape)", async ({ browser }) => {
+  const p = (await who("author", browser)).page;
+  await go(p, "/rules", "rules-table");
+  await p.getByTestId(`rule-open-${seed.w11.rule_keys.draft ?? ""}`).focus();
+  await p.keyboard.press("Enter");
+  await expect(p.getByTestId("rule-dossier")).toBeFocused();
+  await p.getByTestId("revision-new").focus();
+  await p.keyboard.press("Enter");
+  await expect(p.getByTestId("revision-dialog")).toBeVisible();
+  await p.keyboard.press("Tab");
+  expect(await p.evaluate(() => !!document.activeElement?.closest("[data-testid=revision-dialog]"))).toBe(true);
+  await p.keyboard.press("Escape");
+  await expect(p.getByTestId("revision-dialog")).toBeHidden();
+  const v = (await who("viewer", browser)).page;
+  await go(v, "/rules", "rules-table");
+  await v.getByTestId("p11-tabs").locator("a").first().focus();
+  await v.keyboard.press("Enter");
+  await expect(v).toHaveURL(/#\/ops/);
+});
+
+test("denied roles: a reader has disabled actions with the reason; without the permission nothing is read", async ({ browser }) => {
+  const v = (await who("viewer", browser)).page;
+  await go(v, `/rules/${seed.w11.rule_ids.review ?? ""}`, "revision-detail");
+  await expect(v.getByTestId("rule-new-disabled")).toBeDisabled();
+  await expect(v.getByTestId("revision-approve-disabled")).toBeDisabled();
+  await go(v, "/ops", "jobs-table");
+  await expect(v.getByTestId("job-retry-disabled").first()).toBeDisabled();
+  await expect(v.getByTestId("dead-replay-disabled").first()).toBeDisabled();
+  await expect(v.getByTestId("job-cancel")).toHaveCount(0);
+  const d = (await who("denied", browser)).page;
+  const asked: string[] = [];
+  d.on("request", (r) => { if (r.url().includes("/api/v1/admin/rules")) asked.push(r.url()); });
+  await go(d, "/rules", "page-rules");
+  await expect(d.getByTestId("page-rules")).toContainText("DEC-134");
+  expect(asked).toHaveLength(0);
+  await expectNoAxeViolations(d);
+  await shots11(d, "page47-denied", async () => { await expect(d.getByTestId("page-rules")).toBeVisible(); });
+  // the server refuses too
+  const status = await d.evaluate(async () => (await fetch("/api/v1/admin/rules")).status);
+  expect(status).toBe(403);
+});

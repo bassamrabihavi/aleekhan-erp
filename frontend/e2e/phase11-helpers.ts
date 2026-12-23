@@ -1,0 +1,90 @@
+// Helpers of the PHASE_11 E2E suite (11.5): a console seed of the throw-away E2E database and the screenshot helper.
+// Everything is SYNTHETIC «محیط آزمایشی — داده ساختگی»; the rules, jobs and invented roles come from phase11-seed.ts
+// (TEST-ONLY header there). The people use the UI under their own TOTP, like PHASE_06.
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { expect, type Page } from "@playwright/test";
+
+import { SCREENSHOT_DIR, VIEWPORTS } from "./env";
+import { SYN_PW_P2, type Person } from "./phase02-helpers";
+import { AUTHOR11, CHECKER11, OPS11, READ11, roles11Py, world11Py, type World11 } from "./phase11-seed";
+
+/** person -> [permissions of an invented role, existing role] */
+const PEOPLE = {
+  author: [AUTHOR11, ""],
+  // the second person also holds the author's right, so only DEC-111 separates the two
+  checker: [[...new Set([...CHECKER11, ...AUTHOR11])], ""],
+  ops: [OPS11, "it_ops"],
+  viewer: [READ11, ""],
+  denied: [[], "commercial_officer"],
+} as const;
+export type Who11 = keyof typeof PEOPLE;
+
+export interface Seed11 {
+  people: Record<Who11, Person>;
+  run: string;
+  w11: World11;
+}
+
+const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../backend");
+
+const SEED = (run: string) => `
+import base64, json, time
+from urllib.parse import parse_qs, urlparse
+from platform_core.identity import mfa, totp
+from platform_core.devtools import phase02_factories as f2
+from platform_core.devtools.engine_fixtures import caller, give_role, person
+SYN = "(محیط آزمایشی — داده ساختگی)"
+f2.ensure_phase02_catalogue()
+${roles11Py}
+people, users = {}, {}
+for key, (actions, role) in json.loads('${JSON.stringify(PEOPLE)}').items():
+    u = person(username=f"syn.e2e11.{key}.${run}", display_name=f"{key} ساختگی {SYN}", password="${SYN_PW_P2}")
+    for r in ([role11(actions)] if actions else []) + ([role] if role else []):
+        give_role(u, r)
+    c = caller(u)
+    b32 = parse_qs(urlparse(mfa.start_enrolment(c).provisioning_uri).query)["secret"][0]
+    secret = base64.b32decode(b32 + "=" * (-len(b32) % 8))
+    # a 30-second step boundary crossed between computing and checking the code is refused once: recompute
+    for attempt in range(3):
+        try:
+            mfa.confirm_enrolment(c, totp.totp(secret, time.time() - 30))
+            break
+        except Exception:
+            if attempt == 2:
+                raise
+            time.sleep(1)
+    users[key] = u
+    people[key] = {"username": u.username, "secret": b32, "user_id": str(u.pk)}
+author11, checker11 = users["author"], users["checker"]
+${world11Py(run)}
+print("P11SEED:" + json.dumps({"people": people, "run": "${run}", "w11": world11}))
+`;
+
+/** Seeds the synthetic PHASE_11 people, rules, job runs and dead letter (stdout: synthetic values only). */
+export function seedPhase11(run: string): Seed11 {
+  const python = process.env.E2E_PYTHON;
+  if (!python) throw new Error("E2E_PYTHON not set (run through scripts/e2e.sh)");
+  const r = spawnSync(python, ["manage.py", "shell", "-c", SEED(run)], { cwd: backendDir, encoding: "utf8", env: process.env });
+  if (r.status !== 0) throw new Error(`phase11 seed failed (exit ${String(r.status)}): ${r.stderr.slice(-1500)}`);
+  const line = r.stdout.split(/\r?\n/).find((l) => l.startsWith("P11SEED:"));
+  if (!line) throw new Error("phase11 seed printed no result");
+  return JSON.parse(line.slice("P11SEED:".length)) as Seed11;
+}
+
+/** Full-page screenshots at 1440/1180/768/390 (phase11-<name>-<size>.png); the page itself never scrolls sideways. */
+export async function shots11(page: Page, name: string, ready: () => Promise<void>): Promise<void> {
+  for (const vp of VIEWPORTS) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await ready();
+    await expect(page.locator(".state--loading")).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth, `phase11-${name}: page wider than ${String(vp.width)} px`).toBeLessThanOrEqual(vp.width);
+    await page.evaluate(() => { window.scrollTo(0, 0); });
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, `phase11-${name}-${vp.name}.png`), fullPage: true });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+}

@@ -1,32 +1,31 @@
-// Page 36 «سلامت سامانه و Job» (MOCK_UI_BINDING §6.1, PHASE_01 part): component status, outbox / job / security
-// counters from GET /admin/health, audit integrity, job definitions (protected / cancellable flags), job runs
-// with safe cancel (reason + MFA step-up). Force cancel is not offered (C-31); no invented "overall health %".
+// Page 36 «سلامت سامانه و Job» (MOCK_UI_BINDING §6.1). PHASE_01 part: component status, outbox / job / security counters
+// from GET /admin/health, audit integrity, job definitions (protected / cancellable flags), job runs with safe cancel
+// (reason + MFA step-up). No invented "overall health %" (C-31).
 // 01.6: event delivery freshness (lag, stale flag, aggregates blocked by a dead letter, open compensations).
 // 01.7: housekeeping job monitoring (overdue / failing per job type); REV-0131: Farsi wording instead of
 // "dead letter" (the technical term only as a tooltip).
-import { useQuery } from "@tanstack/react-query";
+// 11.5: the layout of the mockup, measured subsystems, events, queues, failed events and the repeat of a run
+// (OpsRuntime.tsx). A forced stop does not exist (DEC-024): its button is always disabled, with the reason.
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { opsGuards, read, write, type HealthDetail, type HousekeepingJobHealth, type Job, type JobDefinition } from "../api/phase01";
+import { g11, PERM11, send11 } from "../api/phase11";
 import { useAuth } from "../auth/context";
-import { ActionError } from "../components/ActionError";
-import { DataView } from "../components/DataView";
-import { Field, ReasonDialog, ShortId } from "../components/Form";
+import { DataView, ForbiddenState } from "../components/DataView";
+import { ReasonDialog, ShortId } from "../components/Form";
+import { DisabledAction, PageHead, PageInfoButtons } from "../components/Phase02";
+import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { COMPONENT_LABELS, COMPONENT_STATE, INTEGRITY_STATUS, JOB_STATE, toneLabel } from "../lib/labels";
 import { QK, useCursor } from "../lib/queries";
+import { OPS_REFRESH_MS, useHealth, useIntegrity, useJobDefinitions } from "../lib/queries11";
 import { useAction } from "../lib/useAction";
+import { DeadLettersPanel, EventsPanel, OpsKpis, QueuesPanel, RecoveryPanel, SubsystemsPanel } from "./OpsRuntime";
+import { Section, ToggleBar } from "./phase05Shared";
+import { Action11, P11Tabs, WaitingNote } from "./phase11Shared";
 import { Pager } from "./SecurityPage";
-import { fetchAllOptions } from "../lib/paging";
-
-const O = {
-  health: "platform.ops.health.read",
-  jobRead: "platform.ops.job.read",
-  jobCancel: "platform.ops.job.cancel",
-  integrity: "platform.audit.integrity.read",
-};
-const REFRESH_MS = 30_000;
 
 function duration(j: Job): string {
   if (!j.started_at) return "—";
@@ -36,24 +35,76 @@ function duration(j: Job): string {
   return `${toFaDigits(Math.floor(s / 60))} دقیقه`;
 }
 
+const HEAD = { page: "مدیریت سیستم · ادمین · صفحه ۳۶", title: "مرکز سلامت سیستم و کنترل پردازش‌ها" };
+
 export function OpsPage() {
-  const { can } = useAuth();
-  return (
-    <div className="page" data-testid="page-ops">
-      <div className="page__head">
-        <div>
-          <p className="eyebrow">صفحه ۳۶ · فاز ۱</p>
-          <h1>سلامت سامانه و Job</h1>
-          <p className="lead">
-            اعداد مستقیماً از سرور خوانده می‌شوند و هر {toFaDigits(REFRESH_MS / 1000)} ثانیه تازه می‌شوند. لغو اجباری Job در
-            فاز ۱ وجود ندارد؛ فقط «پایان امن» با دلیل و تأیید دومرحله‌ای.
-          </p>
-        </div>
+  const { can, canAny } = useAuth();
+  if (!canAny([PERM11.healthRead, PERM11.jobRead, PERM11.integrityRead])) {
+    return (
+      <div className="page" data-testid="page-ops">
+        <PageHead {...HEAD} />
+        <ForbiddenState />
       </div>
-      {can(O.health) ? <HealthPanel /> : null}
-      {can(O.integrity) ? <IntegrityPanel /> : null}
-      {can(O.jobRead) ? <JobsPanel /> : null}
+    );
+  }
+  return (
+    <div className="page p5page p5fit p11fit p11fit--p36" data-testid="page-ops">
+      <PageHead
+        {...HEAD}
+        lead="پردازش‌ها، صف رویدادها، زیرسامانه‌ها و امنیت؛ عددها از سرور خوانده می‌شود."
+        actions={
+          <>
+            <PageInfoButtons
+              help={<p>عددها هر {toFaDigits(OPS_REFRESH_MS / 1000)} ثانیه از سرور تازه می‌شود. «پایان امن» درخواست لغو را با دلیل و تأیید دومرحله‌ای ثبت می‌کند و پردازش در نقطه امن بعدی می‌ایستد. توقف اجباری وجود ندارد (DEC-024). درصد سلامت، پردازنده و حافظه اندازه‌گیری نمی‌شود و نمایش داده نمی‌شود.</p>}
+              owner="مدیریت سیستم · ادمین"
+              sources={[
+                { label: "زیرسامانه‌ها و صف‌ها", detail: "اندازه‌گیری لحظه‌ای سرور" },
+                { label: "پردازش‌ها", detail: "سابقه اجرای همین سامانه (JobRun)" },
+                { label: "امنیت و ممیزی", detail: "ورودهای ناموفق، کاربران قفل‌شده و زنجیره ممیزی" },
+              ]}
+            />
+            <SelfTest />
+          </>
+        }
+      />
+      <P11Tabs current="ops" />
+      <OpsKpis />
+      <div className="grid-main">
+        <JobsPanel />
+        <SubsystemsPanel />
+      </div>
+      <div className="grid-half">
+        <EventsPanel />
+        <RecoveryPanel />
+      </div>
+      {can(PERM11.jobRead) ? <QueuesPanel /> : null}
+      <DeadLettersPanel />
+      {can(PERM11.healthRead) ? <HealthPanel /> : null}
+      {can(PERM11.integrityRead) ? <IntegrityPanel /> : null}
+      {can(PERM11.jobRead) ? <DefinitionsPanel /> : null}
     </div>
+  );
+}
+
+/** Measures again now: the same read-only checks of the server, nothing is started or changed. */
+function SelfTest() {
+  const qc = useQueryClient();
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  return (
+    <>
+      <Action11
+        label={state === "busy" ? "در حال بررسی…" : "اجرای خودآزمایی"}
+        perm={PERM11.healthRead}
+        blocked={state === "busy" ? "بررسی در حال انجام است." : null}
+        tone="primary"
+        onClick={() => {
+          setState("busy");
+          void qc.invalidateQueries({ queryKey: QK.ops }).then(() => { setState("done"); });
+        }}
+        testId="self-test"
+      />
+      <span className="sr-only" role="status" data-testid="self-test-status">{state === "done" ? "اندازه‌گیری تازه انجام شد." : ""}</span>
+    </>
   );
 }
 
@@ -71,11 +122,7 @@ function Counter({ label, value, testId, title }: { label: string; value: number
 }
 
 function HealthPanel() {
-  const q = useQuery({
-    queryKey: [...QK.ops, "health"],
-    refetchInterval: REFRESH_MS,
-    queryFn: async ({ signal }) => (await read("/admin/health", opsGuards.health, undefined, signal)).data,
-  });
+  const q = useHealth();
   return (
     <section className="panel panel--wide" aria-labelledby="health-title" data-testid="health-panel">
       <h2 id="health-title">سلامت اجزا</h2>
@@ -156,12 +203,7 @@ function IntegrationBlock({ i }: { i: NonNullable<HealthDetail["integration"]> }
 // 01.7: one row per housekeeping job type. There is no scheduler in PHASE_01, so a job that never ran is shown as
 // «عقب‌افتاده» (overdue) - honest, not an error of this page.
 function HousekeepingBlock({ jobs, alerts }: { jobs: HousekeepingJobHealth[]; alerts: number }) {
-  const { can } = useAuth();
-  const defs = useQuery({
-    queryKey: [...QK.ops, "job-definitions"],
-    enabled: can(O.jobRead),
-    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await read("/admin/job-definitions", opsGuards.defPage, p, signal)).data),
-  });
+  const defs = useJobDefinitions();
   const name = new Map((defs.data?.items ?? []).map((d) => [d.job_type, d.name_fa]));
   return (
     <div className="detail" data-testid="housekeeping-health">
@@ -191,10 +233,7 @@ function HousekeepingBlock({ jobs, alerts }: { jobs: HousekeepingJobHealth[]; al
 }
 
 function IntegrityPanel() {
-  const q = useQuery({
-    queryKey: [...QK.ops, "integrity"],
-    queryFn: async ({ signal }) => (await read("/audits/integrity", opsGuards.integrity, undefined, signal)).data,
-  });
+  const q = useIntegrity();
   return (
     <section className="panel" aria-labelledby="integrity-title" data-testid="integrity-panel">
       <h2 id="integrity-title">یکپارچگی زنجیره ممیزی</h2>
@@ -216,117 +255,175 @@ function IntegrityPanel() {
   );
 }
 
+function DefinitionsPanel() {
+  const defs = useJobDefinitions();
+  return (
+    <section className="panel panel--wide" aria-labelledby="defs-title">
+      <h2 id="defs-title">انواع Job</h2>
+      <DataView query={defs} loading="در حال دریافت انواع Job…" errorTitle="انواع Job دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "نوع Jobی تعریف نشده است." }}>
+        {(d) => (
+          <table className="table table--cards" data-testid="job-definitions">
+            <caption className="sr-only">انواع Job</caption>
+            <thead><tr><th scope="col">نوع</th><th scope="col">نام</th><th scope="col">محافظت‌شده</th><th scope="col">قابل لغو امن</th></tr></thead>
+            <tbody>
+              {d.items.map((x) => (
+                <tr key={x.job_type}>
+                  <td data-label="نوع"><code dir="ltr">{x.job_type}</code></td>
+                  <td data-label="نام">{x.name_fa}</td>
+                  <td data-label="محافظت‌شده">{x.protected ? <StatusChip tone="warning" label="بله — هرگز لغو نمی‌شود" /> : "خیر"}</td>
+                  <td data-label="قابل لغو امن">{x.cancellable ? "بله" : "خیر"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </DataView>
+    </section>
+  );
+}
+
+type JobFilter = "" | "PROTECTED" | Job["state"];
+const JOB_FILTERS: { id: JobFilter; label: string }[] = [
+  { id: "", label: "همه پردازش‌ها" },
+  { id: "RUNNING", label: "در حال اجرا" },
+  { id: "SUCCEEDED", label: "تکمیل‌شده" },
+  { id: "PROTECTED", label: "حفاظت‌شده" },
+];
+const NO_FORCE = "توقف اجباری هیچ پردازشی ممکن نیست؛ منتظر تصمیم کارفرما (DEC-024) است.";
+const PROTECTED_ROWS = 25;
+
+/** Why «پایان امن» does not exist for this type of run; "" = it does. */
+function cancelBlock(d: JobDefinition | undefined): string {
+  if (!d) return "تعریف این نوع Job دریافت نشد";
+  if (d.protected) return "محافظت‌شده — لغو نمی‌شود";
+  if (!d.cancellable) return "این نوع قابل لغو نیست";
+  return "";
+}
+
 function JobsPanel() {
   const { can } = useAuth();
-  const [state, setState] = useState("");
+  const [filter, setFilter] = useState<JobFilter>("");
   const cursor = useCursor();
   const action = useAction();
-  const [cancel, setCancel] = useState<Job | null>(null);
-  const defs = useQuery({
-    queryKey: [...QK.ops, "job-definitions"],
-    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await read("/admin/job-definitions", opsGuards.defPage, p, signal)).data),
-  });
-  const jobs = useQuery({
-    queryKey: [...QK.ops, "jobs", state, cursor.cursor],
-    refetchInterval: REFRESH_MS,
-    queryFn: async ({ signal }) => (await read("/admin/jobs", opsGuards.jobPage, { state, cursor: cursor.cursor, page_size: 25 }, signal)).data,
-  });
+  const [dialog, setDialog] = useState<{ kind: "cancel" | "retry"; job: Job } | null>(null);
+  const defs = useJobDefinitions();
   const defOf = new Map((defs.data?.items ?? []).map((d) => [d.job_type, d]));
-
-  function cancelBlock(j: Job, d: JobDefinition | undefined): string | null {
-    if (!d) return "تعریف این نوع Job دریافت نشد";
-    if (d.protected) return "Job محافظت‌شده — لغو نمی‌شود";
-    if (!d.cancellable) return "این نوع Job قابل لغو نیست";
-    if (j.state !== "QUEUED" && j.state !== "RUNNING") return null;
-    return "";
-  }
+  const guarded = (defs.data?.items ?? []).filter((d) => d.protected).map((d) => d.job_type);
+  const jobs = useQuery({
+    queryKey: [...QK.ops, "jobs", filter, cursor.cursor, filter === "PROTECTED" ? guarded : null],
+    enabled: can(PERM11.jobRead) && (filter !== "PROTECTED" || defs.isSuccess),
+    refetchInterval: OPS_REFRESH_MS,
+    queryFn: async ({ signal }) => {
+      if (filter !== "PROTECTED") return (await read("/admin/jobs", opsGuards.jobPage, { state: filter, cursor: cursor.cursor, page_size: 25 }, signal)).data;
+      // the API filters by one type: the newest runs of every protected type, together
+      const pages = await Promise.all(guarded.map(async (job_type) => (await read("/admin/jobs", opsGuards.jobPage, { job_type, page_size: PROTECTED_ROWS }, signal)).data));
+      const items = pages.flatMap((p) => p.items).sort((a, b) => Date.parse(b.queued_at) - Date.parse(a.queued_at));
+      return { items, page: { page_size: PROTECTED_ROWS, next_cursor: null } };
+    },
+  });
+  const pick = (f: JobFilter) => { cursor.reset(); setFilter(f); };
+  const open = (kind: "cancel" | "retry", job: Job) => { action.reset(); setDialog({ kind, job }); };
 
   return (
-    <>
-      <section className="panel panel--wide" aria-labelledby="defs-title">
-        <h2 id="defs-title">انواع Job</h2>
-        <DataView query={defs} loading="در حال دریافت انواع Job…" errorTitle="انواع Job دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "نوع Jobی تعریف نشده است." }}>
-          {(d) => (
-            <table className="table table--cards" data-testid="job-definitions">
-              <caption className="sr-only">انواع Job</caption>
-              <thead><tr><th scope="col">نوع</th><th scope="col">نام</th><th scope="col">محافظت‌شده</th><th scope="col">قابل لغو امن</th></tr></thead>
-              <tbody>
-                {d.items.map((x) => (
-                  <tr key={x.job_type}>
-                    <td data-label="نوع"><code dir="ltr">{x.job_type}</code></td>
-                    <td data-label="نام">{x.name_fa}</td>
-                    <td data-label="محافظت‌شده">{x.protected ? <StatusChip tone="warning" label="بله — هرگز لغو نمی‌شود" /> : "خیر"}</td>
-                    <td data-label="قابل لغو امن">{x.cancellable ? "بله" : "خیر"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </DataView>
-      </section>
-      <section className="panel panel--wide" aria-labelledby="jobs-title">
-        <h2 id="jobs-title">اجراهای Job</h2>
-        <div className="filters">
-          <Field label="وضعیت">
-            {(id) => (
-              <select id={id} className="input" value={state} onChange={(e) => { cursor.reset(); setState(e.target.value); }} data-testid="job-state-filter">
-                <option value="">همه</option>
-                {Object.entries(JOB_STATE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+    <Section fid="jobs" title="مدیریت Job و پردازش‌های در حال اجرا" titleId="jobs-title" testId="jobs-panel">
+      {can(PERM11.jobRead) ? (
+        <>
+          <div className="toolbar11">
+            <ToggleBar value={filter} options={JOB_FILTERS} onChange={pick} label="فیلتر پردازش‌ها" testId="job-filter" />
+            <label className="toolbar11__more">
+              <span className="sr-only">وضعیت دیگر</span>
+              <select className="input input--narrow" value={JOB_FILTERS.some((f) => f.id === filter) ? "" : filter} onChange={(e) => { pick(e.target.value as JobFilter); }} data-testid="job-state-filter">
+                <option value="">وضعیت دیگر…</option>
+                {Object.entries(JOB_STATE).filter(([k]) => k !== "RUNNING" && k !== "SUCCEEDED").map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
               </select>
+            </label>
+          </div>
+          <DataView query={jobs} loading="در حال دریافت اجراها…" errorTitle="اجراهای Job دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "اجرایی با این شرط ثبت نشده است." }}>
+            {(d) => (
+              <>
+                <TableWrap>
+                  <table className="table table--plain" data-testid="jobs-table">
+                    <caption className="sr-only">اجراهای Job</caption>
+                    <thead><tr><th scope="col">شناسه</th><th scope="col">پردازش</th><th scope="col">وضعیت</th><th scope="col">پیشرفت</th><th scope="col">زمان</th><th scope="col">کنترل</th></tr></thead>
+                    <tbody>
+                      {d.items.map((j) => <JobRow key={j.job_id} j={j} def={defOf.get(j.job_type)} onOpen={open} />)}
+                    </tbody>
+                  </table>
+                </TableWrap>
+                {cursor.depth > 0 || d.page.next_cursor ? <Pager depth={cursor.depth} next={d.page.next_cursor} onNext={cursor.next} onPrev={cursor.prev} /> : null}
+              </>
             )}
-          </Field>
-        </div>
-        {!cancel ? <ActionError error={action.error} /> : null}
-        <DataView query={jobs} loading="در حال دریافت اجراها…" errorTitle="اجراهای Job دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "اجرایی با این شرط ثبت نشده است." }}>
-          {(d) => (
-            <>
-              <table className="table table--cards" data-testid="jobs-table">
-                <caption className="sr-only">اجراهای Job</caption>
-                <thead><tr><th scope="col">شناسه</th><th scope="col">نوع</th><th scope="col">وضعیت</th><th scope="col">پیشرفت</th><th scope="col">در صف از</th><th scope="col">مدت</th><th scope="col"><span className="sr-only">اقدام</span></th></tr></thead>
-                <tbody>
-                  {d.items.map((j) => {
-                    const st = toneLabel(JOB_STATE, j.state);
-                    const def = defOf.get(j.job_type);
-                    const block = cancelBlock(j, def);
-                    return (
-                      <tr key={j.job_id} data-testid={`job-${j.job_type}`}>
-                        <td data-label="شناسه"><ShortId id={j.job_id} /></td>
-                        <td data-label="نوع">{def?.name_fa ?? ""} <code dir="ltr">{j.job_type}</code></td>
-                        <td data-label="وضعیت"><StatusChip tone={st.tone} label={st.label} />{j.cancel_reason ? <p className="field__hint">دلیل لغو: {j.cancel_reason}</p> : null}{j.error_code ? <p className="field__hint">کد خطا <code dir="ltr">{j.error_code}</code></p> : null}</td>
-                        <td data-label="پیشرفت">{j.progress === null ? "—" : `${toFaDigits(j.progress)}٪`}</td>
-                        <td data-label="در صف از">{formatJalaliDateTime(j.queued_at)}</td>
-                        <td data-label="مدت">{duration(j)}</td>
-                        <td data-label="اقدام">
-                          {block === null ? null : block === "" && can(O.jobCancel) ? (
-                            <button type="button" className="btn btn--danger-outline" onClick={() => { action.reset(); setCancel(j); }} data-testid="job-cancel">پایان امن</button>
-                          ) : (
-                            <span className="field__hint" data-testid="job-not-cancellable">{block || "مجوز لغو ندارید"}</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              <Pager depth={cursor.depth} next={d.page.next_cursor} onNext={cursor.next} onPrev={cursor.prev} />
-            </>
-          )}
-        </DataView>
-      </section>
-      {cancel ? (
+          </DataView>
+        </>
+      ) : (
+        <ForbiddenState />
+      )}
+      <p className="ruleline ruleline--danger ruleline--tight" data-testid="force-note">توقف اجباری برای هیچ پردازشی فعال نیست و منتظر تصمیم کارفرما (DEC-024) است. پایان امن دلیل و تأیید دومرحله‌ای می‌خواهد و در ممیزی ثبت می‌شود.</p>
+      {dialog?.kind === "cancel" ? (
         <ReasonDialog
           title="پایان امن Job"
           description="درخواست لغو ثبت می‌شود؛ Job در نقطه امن بعدی متوقف می‌شود (Job در صف فوراً لغو می‌شود). این اقدام با دلیل در ممیزی ثبت می‌شود."
           submitLabel="ثبت درخواست پایان امن"
           danger
           action={action}
-          onClose={() => { setCancel(null); }}
+          onClose={() => { setDialog(null); }}
           onSubmit={async (reason) =>
-            (await action.run((key) => write(`/admin/jobs/${cancel.job_id}/request-cancel`, opsGuards.job, { reason }, key, cancel.row_version), [QK.ops])) !== undefined
+            (await action.run((key) => write(`/admin/jobs/${dialog.job.job_id}/request-cancel`, opsGuards.job, { reason }, key, dialog.job.row_version), [QK.ops])) !== undefined
           }
           testId="job-cancel-dialog"
         />
       ) : null}
-    </>
+      {dialog?.kind === "retry" ? (
+        <ReasonDialog
+          title="اجرای دوباره Job"
+          description={<WaitingNote decision="DEC-139">تا آن زمان سرور اجرای دوباره را انجام نمی‌دهد. پس از آن فقط کارهای نگهداری این‌جا تکرار می‌شود؛ کار هر ماژول در صفحه خودش.</WaitingNote>}
+          submitLabel="درخواست اجرای دوباره"
+          action={action}
+          onClose={() => { setDialog(null); }}
+          onSubmit={async (reason) => (await action.run((key) => send11(`/admin/jobs/${dialog.job.job_id}/retry`, g11.job, { reason }, key, dialog.job.row_version), [QK.ops])) !== undefined}
+          testId="job-retry-dialog"
+        />
+      ) : null}
+    </Section>
+  );
+}
+
+function JobRow({ j, def, onOpen }: { j: Job; def: JobDefinition | undefined; onOpen: (kind: "cancel" | "retry", j: Job) => void }) {
+  const { can } = useAuth();
+  const st = toneLabel(JOB_STATE, j.state);
+  const alive = j.state === "QUEUED" || j.state === "RUNNING";
+  const why = cancelBlock(def) || (can(PERM11.jobCancel) ? "" : "مجوز لغو ندارید");
+  return (
+    <tr data-testid={`job-${j.job_type}`}>
+      <td><ShortId id={j.job_id} /></td>
+      <td title={j.job_type}>{def?.name_fa ?? <code dir="ltr">{j.job_type}</code>}</td>
+      <td>
+        <StatusChip tone={st.tone} label={st.label} />
+        {j.cancel_reason ? <small className="cell-sub" title={j.cancel_reason}>دلیل لغو: {j.cancel_reason}</small> : null}
+        {j.error_code ? <small className="cell-sub">کد خطا <code dir="ltr">{j.error_code}</code></small> : null}
+      </td>
+      <td>
+        {j.progress === null ? (
+          <span title="این پردازش پیشرفت گزارش نمی‌کند">گزارش نشده</span>
+        ) : (
+          <span className="progress11" role="progressbar" aria-valuenow={j.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`پیشرفت ${def?.name_fa ?? j.job_type}`}>
+            <i style={{ width: `${String(j.progress)}%` }} />
+          </span>
+        )}
+      </td>
+      <td title={`در صف از ${formatJalaliDateTime(j.queued_at)}`}>{duration(j)}</td>
+      <td>
+        <span className="rowactions11">
+          {alive && why === "" ? (
+            <button type="button" className="btn btn--outline btn--compact" onClick={() => { onOpen("cancel", j); }} data-testid="job-cancel">پایان امن</button>
+          ) : (
+            <DisabledAction label="پایان امن" reason={why || "این اجرا پایان یافته است."} />
+          )}
+          <span className="force11"><DisabledAction label="توقف اجباری" reason={NO_FORCE} testId="job-force-disabled" /></span>
+          {j.state === "FAILED" || j.state === "CANCELLED" ? <Action11 label="اجرای دوباره" perm={PERM11.jobRetry} onClick={() => { onOpen("retry", j); }} testId="job-retry" /> : null}
+          {alive && why !== "" ? <small className="field__hint" data-testid="job-not-cancellable">{why}</small> : null}
+        </span>
+      </td>
+    </tr>
   );
 }

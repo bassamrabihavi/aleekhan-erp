@@ -1,0 +1,93 @@
+// Synthetic PHASE_11 world for the 11.5 E2E suite and the DEC-061 fidelity run (Python run through `manage.py shell -c`).
+// Every value is SYNTHETIC «محیط آزمایشی — داده ساختگی»: invented rule names, inputs and numbers; no factory rule,
+// price, threshold or provider.
+//
+// TEST-ONLY, throw-away E2E database only:
+//   * the proposed permission keys (DEC-134 is OPEN; no migration creates or grants them) are added as rows and held by
+//     invented roles, like backend tests/phase11_api.py does for the HTTP tests;
+//   * rule revisions come from the 11.2 database builders (devtools/phase11_factories.py), so a PUBLISHED one exists to
+//     display. The running server keeps every gate closed (the suite asserts its 409 answers); rules cite the invented
+//     DEC-999.
+
+export interface World11 {
+  rule_ids: Record<string, string>;
+  rule_keys: Record<string, string>;
+}
+
+/** Defines `role11(actions)` (an invented role holding exactly these permissions; returns its code). */
+export const roles11Py = `
+import secrets as _sec11
+from platform_core.identity.models import Permission as _P11, Role as _R11, RolePermission as _RP11
+from platform_core.tests.phase11_api import contract_permissions as _cp11
+
+for _a11, _mfa11 in _cp11().items():
+    _P11.objects.get_or_create(action=_a11, defaults={"module": "platform", "description_fa": "مجوز ساختگی آزمون", "mfa_step_up": _mfa11, "business_approval": False, "maker_checker": False, "matrix_version": "9.9", "decision_id": "DEC-999"})
+
+def role11(actions):
+    r = _R11.objects.create(code=f"syn_{_sec11.token_hex(5)}", name_fa="نقش ساختگی آزمون", kind="BUSINESS", status="DRAFT")
+    for a in actions:
+        _RP11.objects.create(role=r, permission_id=a, grant_mode="SCOPE", max_sensitivity="" if a.startswith(("platform.ops.", "platform.audit.")) else "S2")
+    _R11.objects.filter(pk=r.pk).update(status="ACTIVE", matrix_version="1.0")
+    return r.code
+`;
+
+/** Python that builds rules, job runs and one dead letter; needs `author11` / `checker11` (users); defines `world11`. */
+export function world11Py(run: string): string {
+  return `
+import datetime as _dt11
+import time as _time11
+from django.utils import timezone as _tz11
+from platform_core.devtools import phase11_factories as f11
+from platform_core.devtools.factories import outbox_event as _oe11
+from platform_core.engine.context import Actor as _A11, RequestContext as _RC11
+from platform_core.jobs import service as _jobs11
+
+def _rule11(slug, label, group="PLANNING"):
+    return f11.rule(rule_key=f"syn_{slug}_${run}", label_fa=f"{label} (ساختگی)", group=group, created_by=author11)
+
+rules11 = {
+    "live": _rule11("live", "قاعده نمونه یک"),
+    "live2": _rule11("live2", "قاعده نمونه دو"),
+    "review": _rule11("review", "قاعده نمونه سه"),
+    "draft": _rule11("draft", "قاعده نمونه چهار"),
+    "empty": _rule11("empty", "قاعده نمونه پنج"),
+}
+for _k in ("live", "live2"):
+    # two publications, so an older one exists to go back to (its rollback answers DEC-135)
+    for _n in ("1", "2"):
+        _r = f11.rule_draft(rules11[_k], author=author11, effective_from=_tz11.now() + _dt11.timedelta(seconds=2), expression={"op": "ADD", "args": [f11.var("syn_input"), f11.lit(_n)]})
+        f11.RuleGoldenCase.objects.create(revision=_r, case_no=1, inputs={"syn_input": "1"}, expected=str(1 + int(_n)), source_ref="نمونه ساختگی", created_by=author11)
+        f11.submit(_r)
+        f11.approve(_r, checker11)
+        f11.publish(_r, checker11)
+_r = f11.rule_draft(rules11["review"], author=author11)
+f11.golden(_r)
+f11.submit(_r)
+_r = f11.rule_draft(rules11["draft"], author=author11)
+# a case that does not give the expected value: the page must say so
+f11.RuleGoldenCase.objects.create(revision=_r, case_no=1, inputs={"syn_input": "1"}, expected="5", source_ref="نمونه ساختگی", created_by=author11)
+
+# page 36: finished, failed, running and queued runs of harmless housekeeping jobs, and one dead letter
+_sys11 = _RC11(_A11.system())
+def _run11(job_type, tag):
+    return _jobs11.enqueue(_sys11, job_type=job_type, task_key=f"syn-${run}-{tag}")
+_a = _run11("approval_expiry_sweep", "failed")
+_jobs11.start(_a.pk)
+_jobs11.finish(_a.pk, ok=False, error_code="SYN_FAILED")
+_b = _run11("role_assignment_expiry_sweep", "running")
+_jobs11.start(_b.pk)
+_jobs11.checkpoint(_b.pk, progress=40)
+_c = _run11("change_request_expiry_sweep", "ok")
+_jobs11.start(_c.pk)
+_jobs11.finish(_c.pk, ok=True)
+_oe11(delivery_status="DEAD_LETTER", attempts=3, last_error="SYN_ERROR", aggregate_id="syn-${run}")
+_time11.sleep(2.5)  # the published revisions are in force from here on
+
+world11 = {"rule_ids": {k: str(v.pk) for k, v in rules11.items()}, "rule_keys": {k: v.rule_key for k, v in rules11.items()}}
+`;
+}
+
+export const READ11 = ["platform.rule.read", "platform.ops.health.read", "platform.ops.job.read", "platform.ops.dead_letter.read", "platform.audit.integrity.read"];
+export const AUTHOR11 = ["platform.rule.read", "platform.rule.draft", "platform.rule.simulate"];
+export const CHECKER11 = ["platform.rule.read", "platform.rule.approve", "platform.rule.publish", "platform.rule.simulate"];
+export const OPS11 = [...READ11.slice(1), "platform.ops.job.cancel", "platform.ops.job.retry", "platform.ops.dead_letter.replay", "platform.ops.dead_letter.discard"];

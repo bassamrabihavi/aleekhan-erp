@@ -1,0 +1,139 @@
+/* PHASE_11 (11.5) pages 36 / 47: toolbar beside the filters, row controls, progress rail, measured parts, the formula
+   editor and the rule dossier. Brand tokens only. */
+.p11fit {
+  container-type: inline-size;
+}
+.toolbar11 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin-block-end: 8px;
+}
+.toolbar11__hint {
+  color: var(--color-muted);
+  font-size: 11px;
+}
+.rowactions11 {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.p11fit .rowactions11 .btn,
+.p11fit .toolbar11 .btn {
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: var(--font-size-xs);
+}
+.rowactions11 .field__hint {
+  margin: 0;
+}
+.force11 .btn {
+  border-color: var(--color-danger);
+  background: var(--color-danger-tint);
+  color: var(--color-danger);
+}
+.progress11 {
+  display: block;
+  width: 80px;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-neutral-tint);
+}
+.progress11 > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-primary);
+}
+.parts11 {
+  overflow: auto;
+}
+.parts11 ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.parts11 li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 0;
+  border-block-end: 1px solid var(--color-line);
+  font-size: var(--font-size-xs);
+}
+.p11fit .cell-sub {
+  color: var(--color-ink);
+}
+.p11fit .parts11 .cell-sub {
+  max-width: 34ch;
+}
+.cell-clip {
+  display: inline-block;
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+.p11fit > .panel,
+.dossier11 > .panel {
+  margin-block-end: 12px;
+  padding: 14px;
+}
+.dossier11:focus {
+  outline: none;
+}
+.dossier11 .detail section {
+  margin-block-start: 12px;
+}
+.p11fit .meta dd {
+  overflow-wrap: anywhere;
+}
+.quick11 .panel__sub {
+  margin-block: 8px 4px;
+}
+.expr11 {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+.expr11 > legend {
+  padding-inline: 4px;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+}
+.expr11__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px 8px;
+  align-items: end;
+}
+.expr11__arg {
+  margin-block-start: 6px;
+}
+@media (max-width: 640px) {
+  .expr11 {
+    padding: 6px;
+  }
+  .p11fit .form__actions .btn {
+    max-width: 100%;
+    height: auto;
+    white-space: normal;
+  }
+}
+.p11fit .table--cards td {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+/* the row controls stay on one line: a wide jobs table scrolls inside its own wrap */
+.p11fit--p36 [data-fid="jobs"] .rowactions11 {
+  flex-wrap: nowrap;
+}

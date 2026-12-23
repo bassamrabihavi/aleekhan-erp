@@ -706,6 +706,53 @@ export const MOCKUPS_P06: MockupDef[] = [
 ];
 MOCKUPS.push(...MOCKUPS_P06);
 
+// ------------------------------------------------------------------------------------------------ PHASE_11 (11.5)
+// Part A: page 36 (29_36 catalogue) and page 47 (45_52 catalogue). Same shell and helpers as pages 29-33 and 49. Not
+// regions: demo job / event / subsystem / rule rows and the demo numbers (nothing measures a percentage, C-14 / P11-C-14).
+export const MOCKUPS_P11: MockupDef[] = [
+  {
+    page: "36",
+    title_fa: "مرکز سلامت سیستم و کنترل پردازش‌ها",
+    route: "/ops",
+    ready_testid: "jobs-table",
+    html: `${CATALOG}/29_36_commercial_planning_admin/index.html`,
+    query: "?page=36",
+    files: [...P29_36_FILES, ...pv("36")],
+    content_selector: "main.content",
+    excluded: [
+      ...P29_36_EXCLUDED,
+      "demo rows of the job, subsystem and event lists, their percentages and the hint «عملیات نمونه» (only headings, filters and column labels are required)",
+    ],
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "jobs", label_fa: "مدیریت Job و پردازش‌های در حال اجرا", kind: "table", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(1)", children: [".panelhead h2", ".togglebar button", "th"] },
+      { id: "subsystems", label_fa: "وضعیت زیرسامانه‌ها", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(2)", children: [".panelhead h2"], data_rows: true },
+      { id: "events", label_fa: "رخدادهای زیرساختی و امنیت", kind: "table", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(1)", children: [".panelhead h2", "th"] },
+      { id: "recovery", label_fa: "رفتار Recovery و Audit", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(2)", children: [".panelhead h2", ".bullet strong"] },
+    ],
+  },
+  {
+    page: "47",
+    title_fa: "داده‌های پایه و موتور قوانین",
+    route: "/rules",
+    ready_testid: "rules-table",
+    html: `${P45_52}/index.html`,
+    query: "?page=47",
+    files: [...P45_52_FILES, ...pv6(P45_52, "47")],
+    content_selector: "main.content",
+    excluded: [...P6_EXCLUDED, "the sample rules and their values (10 %, 48 hours ...): no rule of the mockup is an approved rule"],
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "rules", label_fa: "فهرست قوانین نسخه‌دار", kind: "table", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(1)", children: [".panelhead h2", ".togglebar button", "th", ".parttitle", "label.field > span"] },
+      { id: "master-data", label_fa: "داده‌های پایه و صحت کدها", kind: "table", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(2)", children: [".panelhead h2", "th"] },
+      { id: "config-gate", label_fa: "گیت تغییر پیکربندی", kind: "panel", frame: "content", selector: "#dashboard > section.panel", children: [".panelhead h2", ".bullet strong"] },
+    ],
+  },
+];
+MOCKUPS.push(...MOCKUPS_P11);
+
 /** Hand-authored pages (concept PNGs / contact sheets only). Their spec files are never overwritten by the extractor. */
 export const HAND_PAGES = [
   { page: "01", title_fa: "مرکز کنترل سریال — نمای خلاصه", route: "/serials/{serial_id}", ready_testid: "serial-summary" },

@@ -9,11 +9,14 @@ import { FIELD_ERROR_LABELS } from "../lib/labels";
 import { REASON_LABELS } from "../lib/labels02";
 import { REASON4 } from "../lib/labels04";
 import { DECISION_FA, REASON6 } from "../lib/labels06";
+import { DECISION_FA11, REASON11 } from "../lib/labels11";
 
 export function ActionError({ error }: { error: unknown }) {
   if (!error) return null;
   const e = error instanceof ApiError ? error : new ApiError({ kind: "network", status: null });
   if (e.code === "RULE_NOT_APPROVED") {
+    const waits = e.decisionId && !DECISION_FA[e.decisionId] && (DECISION_FA11[e.decisionId] ?? (e.fieldErrors.some((f) => f.code === "RULE_DECISION_NOT_APPROVED") ? REASON11.RULE_DECISION_NOT_APPROVED : undefined));
+    if (e.decisionId && waits) return <WaitsForDecision decision={e.decisionId} topic={waits} e={e} />;
     return (
       <div className="notice notice--blocked" role="alert" data-testid="rule-blocked">
         <strong>این قاعده هنوز تصویب نشده است{e.decisionId ? ` (${e.decisionId})` : ""}.</strong>{" "}
@@ -30,6 +33,24 @@ export function ActionError({ error }: { error: unknown }) {
       <strong>{e.messageFa}</strong>
       <FieldList e={e} />
       <RequestRef e={e} />
+    </div>
+  );
+}
+
+/** 11.5: a PHASE_11 action whose decision is still open. It is a state, not a failure: nothing changed. */
+function WaitsForDecision({ decision, topic, e }: { decision: string; topic: string; e: ApiError }) {
+  return (
+    <div className="notice notice--blocked" role="status" data-testid="rule-blocked">
+      <strong>
+        این اقدام منتظر تصمیم کارفرما است (<bdi dir="ltr">{decision}</bdi>).
+      </strong>{" "}
+      <span data-testid="rule-blocked-topic">موضوع تصمیم: {topic.replace(/\.$/, "")}. </span>
+      <span>این خطا نیست؛ چیزی تغییر نکرد و پس از ثبت تصمیم دوباره می‌توانید انجامش دهید.</span>
+      {e.requestId ? (
+        <span className="notice__meta">
+          شناسه درخواست <code dir="ltr">{e.requestId}</code>
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -62,7 +83,7 @@ function FieldList({ e }: { e: ApiError }) {
       {e.fieldErrors.map((f) => (
         <li key={`${f.field}:${f.code}`}>
           <code dir="ltr">{f.field || "—"}</code>:{" "}
-          {FIELD_ERROR_LABELS[f.code] ?? REASON_LABELS[f.code] ?? REASON4[f.code] ?? REASON6[f.code] ?? <code dir="ltr">{f.code}</code>}
+          {FIELD_ERROR_LABELS[f.code] ?? REASON_LABELS[f.code] ?? REASON4[f.code] ?? REASON6[f.code] ?? REASON11[f.code] ?? <code dir="ltr">{f.code}</code>}
         </li>
       ))}
     </ul>

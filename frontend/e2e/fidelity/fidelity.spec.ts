@@ -23,9 +23,10 @@ import { capturePlan, clampToView, gridFor, structureSimilarity, type CapturePla
 import { login, SYN_PW_P2, type Person, type Session } from "../phase02-helpers";
 import { worldPy, type World5 } from "../phase05-seed";
 import { world6Py, type World6 } from "../phase06-seed";
+import { AUTHOR11, OPS11, READ11, roles11Py, world11Py } from "../phase11-seed";
 
 test.describe.configure({ mode: "serial" });
-test.setTimeout(1_800_000); // 06.5: 30 pages x 4 widths take ~20 min (23 pages fitted 15 min); a run-time limit, not a scoring parameter
+test.setTimeout(1_800_000); // 06.5: 30 pages x 4 widths take ~20 min, 11.5: 32 pages (23 pages fitted 15 min); a run-time limit, not a scoring parameter
 
 const RUN = Date.now().toString(36).slice(-5);
 const specPath = (page: string) => path.join(SPEC_DIR, `page-${page}.json`);
@@ -207,7 +208,20 @@ ${worldPy(RUN, { commit: true, programNo: "7" })}
 # (a separation of the first serial, lots / hold / GAPs / count, an import profile and a synthetic workbook import;
 # the DEC-016 snapshot accounting and reconciliation are opened in the SEED process only, never on the server).
 ${world6Py(RUN)}
-print("FIDSEED:" + json.dumps({"p5": world5, "p6": world6, "person": {"username": u.username, "secret": b32, "user_id": str(u.pk)},
+# ---- PHASE_11 (11.5): pages 36, 47. A second viewer (the same roles plus an invented role with the proposed keys, DEC-134),
+# so the menu and the score of every other page stay as they were.
+${roles11Py}
+author11 = person(username="syn.fid.author11.${RUN}")
+checker11 = person(username="syn.fid.checker11.${RUN}")
+u11 = person(username="syn.fid.viewer11.${RUN}", display_name=f"بیننده ساختگی {SYN}", password="${SYN_PW_P2}")
+for role in ("commercial_officer", "product_data_steward", "planning_officer", "engineering_officer", "supply_officer", role11(${JSON.stringify([...new Set([...READ11, ...AUTHOR11, ...OPS11])])})):
+    give_role(u11, role)
+c11 = caller(u11)
+b32_11 = parse_qs(urlparse(mfa.start_enrolment(c11).provisioning_uri).query)["secret"][0]
+secret11 = base64.b32decode(b32_11 + "=" * (-len(b32_11) % 8))
+mfa.confirm_enrolment(c11, totp.totp(secret11, time.time() - 30))
+${world11Py(RUN)}
+print("FIDSEED:" + json.dumps({"p5": world5, "p6": world6, "person11": {"username": u11.username, "secret": b32_11, "user_id": str(u11.pk)}, "person": {"username": u.username, "secret": b32, "user_id": str(u.pk)},
       "product_id": str(prod.pk), "style_id": str(sty.pk), "serial_id": str(serial_id), "order_id": str(o.pk),
       "dxf_artifact_id": str(art.pk), "die_id": str(d9.pk), "fabrication_request_id": str(fr.pk),
       "cliche_id": str(c12.pk), "skiving_plan_id": str(plan.pk), "technical_package_id": str(pkg.pk),
@@ -218,6 +232,7 @@ interface FidSeed {
   person: Person;
   p5: World5;
   p6: World6;
+  person11: Person;
   product_id: string;
   style_id: string;
   serial_id: string;
@@ -541,11 +556,12 @@ test("@fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against
 
 test("@fidelity built pages: score per page per width, baseline + side-by-side screenshots", async ({ browser }) => {
   const sd = seed();
-  const s = await login(browser, sd.person);
+  const viewer = await login(browser, sd.person);
+  const viewer11 = await login(browser, sd.person11); // pages 36 / 47
   // REV-0481: score the settled layout. The shell animates its content padding (230 ms) when the width class changes
   // (setViewportSize 768 -> 390); a measurement taken inside that transition gave run-to-run score differences.
   // prefers-reduced-motion is the app's own switch that sets every transition duration to 0 (tokens.css).
-  await s.page.emulateMedia({ reducedMotion: "reduce" });
+  for (const v of [viewer, viewer11]) await v.page.emulateMedia({ reducedMotion: "reduce" });
   const vars: Record<string, string> = {
     product_id: sd.product_id,
     style_id: sd.style_id,
@@ -571,8 +587,9 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   const helper = await browser.newPage();
   await helper.setContent("<!doctype html><html><body></body></html>");
   const only = (process.env.FIDELITY_PAGES ?? "").split(",").filter(Boolean);
-  const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17", "05", "06", "15", "16", "03", "30", "31", "32", "51", "49", "18", "19", "20", "24", "43", "44"].filter((p) => only.length === 0 || only.includes(p));
+  const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17", "05", "06", "15", "16", "03", "30", "31", "32", "51", "49", "18", "19", "20", "24", "43", "44", "36", "47"].filter((p) => only.length === 0 || only.includes(p));
   for (const page of pages) {
+    const s = page === "36" || page === "47" ? viewer11 : viewer;
     const spec = readSpec(page);
     const route = spec.route.replace(/\{(\w+)\}/g, (_m, k: string) => vars[k] ?? `{${k}}`);
     const per: WidthResult[] = [];
@@ -590,7 +607,8 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
     results.push(pageResult(spec, per));
   }
   await helper.close();
-  await s.ctx.close();
+  await viewer.ctx.close();
+  await viewer11.ctx.close();
   const commit = process.env.ALEEKHAN_BUILD_COMMIT ?? "unknown";
   // REV-0481: record whether the measured tree is the commit (reports/ excluded: the run writes there) and the runtime
   const st = spawnSync("git", ["status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)reports"], { cwd: REPO, encoding: "utf8" });
@@ -605,6 +623,6 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   );
   fs.writeFileSync(path.join(OUT_DIR, "BASELINE.md"), renderMarkdown(results, meta), "utf8");
   for (const r of results) expect(r.widths).toHaveLength(WIDTHS.length);
-  if (only.length === 0) expect(results).toHaveLength(30); // the gate run scores every page
+  if (only.length === 0) expect(results).toHaveLength(32); // the gate run scores every page
   if (process.env.FIDELITY_ENFORCE === "1") for (const r of results) expect(r.min, `page ${r.page}`).toBeGreaterThanOrEqual(THRESHOLD);
 });
