@@ -57,7 +57,7 @@ Difference to know: (a) is looser than (b), and page 26 shows the Rahkaran match
 Questions: is one document issued per truck or per order? Do numbers restart each year?
 Blocks: `enterSalesDocument`, `matchShipmentDocument`, `matchReceiptDocument`, `dispatchShipment`.
 
-## N9-3 (P1) — more or fewer pieces than ordered
+## N9-3 = DEC-128 (P1) — more or fewer pieces than ordered
 **PROVISIONAL, option (a), DEC-068 default.** Card asked 2026-12-22 20:01 UTC, unanswered, applied 2026-12-23 00:32 UTC.
 The card stays open and a later employer answer wins. It is the rule already built, so nothing changes.
 - (a) **Never more than ordered. Fewer: the serial stays open until the rest is sent or Commercial lowers the order with
@@ -76,9 +76,8 @@ PHASE_08 built the same refusal and asks where the required grade is set (DEC-01
 Until answered: an order without a required grade is refused for dispatch — not defaultable to "anything goes".
 Blocks: `pickShipment`, `dispatchShipment`.
 
-## N9-5 (P1) — goods that come back
-**ANSWERED by the employer (card, 2026-12-22 19:58 UTC): option (a): quarantine, then QC again.** Not yet in the decision
-log; the contract keeps its N9-5 gate until it has a DEC id. The question of a new sales document was not on the card.
+## N9-5 = DEC-125 (P1) — goods that come back
+**ANSWERED by the employer (card, 2026-12-22 19:58 UTC): option (a): quarantine, then QC again.** In the decision log; the contract gate is lifted. The question of a new sales document was not on the card.
 - (a) **Commercial authorises; the warehouse receives them into quarantine; QC inspects again; only then can they be
   shipped. The quantity counts as not delivered again, so the serial re-opens.** Recommended.
 - (b) Returned goods go straight back into stock. Faster, bypasses QC.
@@ -116,9 +115,8 @@ Blocks nothing (strict rule built).
 - (b) Date and quantity only.
 Blocks nothing beyond DEC-020.
 
-## N9-10 (P1) — warehouse count differs from QC
-**ANSWERED by the employer (card, 2026-12-22 19:59 UTC): option (a).** Not yet in the decision log; the contract keeps its
-N9-10 gate until it has a DEC id.
+## N9-10 = DEC-126 (P1) — warehouse count differs from QC
+**ANSWERED by the employer (card, 2026-12-22 19:59 UTC): option (a).** In the decision log; the contract gate is lifted.
 - (a) **Fewer: the counted number is received and a discrepancy is opened for the rest, resolved by the manager. More:
   refused, back to QC.** Recommended.
 - (b) Nothing is received until both agree.
@@ -128,9 +126,8 @@ Blocks: `postFgReceipt`, `resolveFgDiscrepancy`.
 - (a) **Same as the material count: blind, approved by another person, difference posted with a reason.** Recommended.
 Blocks: `approveFgCount`.
 
-## N9-12 (P1) — goods lost on the way
-**ANSWERED by the employer (card, 2026-12-22 20:01 UTC): option (a), still owed.** Not yet in the decision log; the contract
-keeps its N9-12 gate until it has a DEC id. The rules already count it this way (`LineFlow.lost`).
+## N9-12 = DEC-127 (P1) — goods lost on the way
+**ANSWERED by the employer (card, 2026-12-22 20:01 UTC): option (a), still owed.** In the decision log; the contract gate is lifted. The rules already count it this way (`LineFlow.lost`).
 - (a) **Still owed to the customer: the serial stays open and the pieces are produced or sent again, unless the order is
   lowered.** Recommended.
 - (b) Settled with the customer outside the system; the serial counts as complete with a recorded loss.

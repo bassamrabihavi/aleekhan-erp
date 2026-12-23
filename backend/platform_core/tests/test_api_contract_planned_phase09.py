@@ -140,7 +140,7 @@ def test_returned_goods_leave_quarantine_only_through_close_return() -> None:
     api = by_id()
     assert "never goods held under a return" in api["moveFgStock"]["description"]
     assert "not come from a return" in api["postFgReceipt"]["description"]
-    assert api["closeReturn"]["x-aleekhan-pending-proposal"] == ["N9-5"]
+    assert "only way out of quarantine" in api["closeReturn"]["description"]
     outcome = fragment()["components"]["schemas"]["ReturnOutcome"]["properties"]
     assert {"disposition", "new_qc_release_id"} <= set(outcome)
 
