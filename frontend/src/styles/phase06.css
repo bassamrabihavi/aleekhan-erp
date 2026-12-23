@@ -1,0 +1,576 @@
+/* PHASE_06 (06.5) pages 18 / 19 / 20 / 24 / 43 / 44 / 49: the Rahkaran snapshot banner (WH-01), gate notes, honest
+   PLANNED states, the flow boxes of 18 / 19, the 21_28 template of page 24 and small shared helpers. Brand tokens only;
+   no price / tax anywhere. */
+
+/* ---- snapshot freshness banner (FRESH / STALE / UNKNOWN; basis incl. TECHNICAL_DEFAULT; SAME_AS_OF) ---- */
+.snapbanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border-inline-start: 3px solid var(--color-success);
+  background: var(--color-success-tint);
+  font-size: var(--font-size-xs);
+  line-height: 1.7;
+}
+.snapbanner--stale {
+  border-inline-start-color: var(--color-danger);
+  background: var(--color-danger-tint);
+}
+.snapbanner--unknown {
+  border-inline-start-color: var(--color-brand-gold);
+  background: var(--color-warning-tint);
+}
+.snapbanner--compact {
+  padding: 4px 8px;
+}
+.snapbanner__main {
+  font-weight: var(--font-weight-bold);
+}
+.snapbanner__meta {
+  color: var(--color-ink); /* the muted grey fails WCAG AA contrast on the tinted banner backgrounds */
+}
+
+/* ---- rule gate / planned / warning notes ---- */
+.gatenote {
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border-inline-start: 3px solid var(--color-brand-gold);
+  background: var(--color-brand-gold-bg);
+  font-size: var(--font-size-xs);
+  line-height: 1.7;
+}
+.state--planned {
+  background: var(--color-neutral-tint);
+  color: var(--color-neutral);
+  border-inline-start: 3px solid var(--color-neutral);
+  margin-block: 6px;
+  padding: 6px 10px;
+  font-size: var(--font-size-xs);
+}
+.state--planned .state__title {
+  margin: 0;
+}
+.state--planned .state__hint {
+  margin: 0;
+}
+.p6warn,
+.alert6 {
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border-inline-start: 3px solid var(--color-brand-gold);
+  background: var(--color-warning-tint);
+  font-size: var(--font-size-xs);
+  line-height: 1.7;
+}
+.p6details {
+  margin-block-start: 8px;
+  font-size: var(--font-size-xs);
+}
+.p6details summary {
+  cursor: pointer;
+  color: var(--color-primary);
+}
+.plain-list {
+  margin: 4px 0;
+  padding-inline-start: 18px;
+  font-size: var(--font-size-xs);
+  line-height: 1.8;
+}
+.actions6 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-block: 6px;
+}
+.panel__sub,
+.dialog__sub {
+  margin: 10px 0 4px;
+  font-size: var(--font-size-sm);
+}
+.p6runform {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+/* ---- flow boxes of 18 / 19 (free / green / GAP; shortage → supply → warehouse) ---- */
+.p6flow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.p6flow__box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface-muted);
+  font-size: var(--font-size-xs);
+}
+.p6flow__box strong {
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+.p6flow__box--on {
+  border-color: var(--color-primary);
+  background: var(--color-primary-tint);
+}
+.scan6 {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  margin-block-end: 8px;
+}
+
+/* ---- page 24 (21_28 template): main | side, tasks | rules ---- */
+.p6qa__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.68fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+  margin-block-end: 12px;
+}
+.p6qa__main,
+.p6qa__side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.p6qa__main > .p3panel,
+.p6qa__side > .p3panel {
+  margin: 0;
+}
+.p6qa__bottom {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-block-end: 12px;
+}
+.p6qa__bottom > .p3panel {
+  margin: 0;
+}
+.p6qa__filters {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  margin-block-end: 8px;
+}
+.p6cycle {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+.p6cycle__step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-xs);
+}
+.p6cycle__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary-tint);
+  color: var(--color-primary);
+}
+.p6cycle__label {
+  font-weight: var(--font-weight-bold);
+}
+.p6cycle__note {
+  color: var(--color-muted);
+}
+.p6trace {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface-muted);
+  font-size: var(--font-size-xs);
+}
+.p6grades {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.p6grades__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: 6px 4px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-success-tint);
+  font-size: 11px;
+  text-align: center;
+}
+.p6grades__card strong {
+  font-size: 20px;
+}
+.p6grades__card--quarantine,
+.p6grades__card--on_hold {
+  background: var(--color-warning-tint);
+}
+.p6grades__card--rejected {
+  background: var(--color-danger-tint);
+}
+.p6alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.p6alerts__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-danger-tint);
+  font-size: var(--font-size-xs);
+}
+.p6alerts__item > span {
+  flex: 1;
+  min-width: 0;
+}
+.p6alerts__item--decision {
+  background: var(--color-warning-tint, var(--color-surface-muted));
+}
+.p6alerts__item--info {
+  background: var(--color-surface-muted);
+}
+
+@media (max-width: 1100px) {
+  .p6qa__grid,
+  .p6qa__bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .p6cycle {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .p6flow__box {
+    padding: 6px;
+  }
+  .p6flow__box small {
+    display: none;
+  }
+  .p6runform {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .p6qa__filters > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+/* page 24: the 21_28 head sits lower (breadcrumb line above the owner pill) and its page chips span the content
+   width in one row (each chip shortened with an ellipsis; the full title stays in the text and the tooltip) */
+@media (min-width: 901px) {
+  .p6qa.p3page--p24 .p3head {
+    margin-block-start: 2.3cqw;
+  }
+  .p6qa.p3page--p24 .p3chips {
+    margin-inline-end: 0;
+    margin-block-start: 0.6cqw;
+    overflow: hidden;
+  }
+  .p6qa.p3page--p24 .p3chips__item {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 2.9cqw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-radius: var(--radius-sm);
+  }
+}
+/* page 24 desktop / laptop: the 21_28 render spaces the chip row, the KPI cards and the body further apart, with
+   taller KPI cards (spec boxes of page-24.json) */
+@media (min-width: 1201px) {
+  .p6qa.p3page--p24 .p3chips {
+    margin-block-start: 1.9cqw;
+  }
+  .p6qa.p3page--p24 [data-fid="kpis"] {
+    margin-block-start: 0.6cqw;
+    min-height: 8.5cqw;
+  }
+  .p6qa.p3page--p24 .p6qa__grid {
+    margin-block-start: 0.5cqw;
+  }
+}
+@media (min-width: 901px) and (max-width: 1200px) {
+  .p6qa.p3page--p24 .p3head {
+    margin-block-start: 3.3cqw;
+  }
+  .p6qa.p3page--p24 .p3chips {
+    margin-block-start: 2.1cqw;
+  }
+  .p6qa.p3page--p24 .p3chips__item {
+    min-height: 3.5cqw;
+  }
+  .p6qa.p3page--p24 [data-fid="kpis"] {
+    margin-block-start: 0.8cqw;
+    min-height: 10.6cqw;
+  }
+  .p6qa.p3page--p24 .p6qa__grid {
+    margin-block-start: 0.5cqw;
+  }
+}
+/* phone: the row action column stays in view while the table scrolls sideways */
+@media (max-width: 600px) {
+  .p6stickyact {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 1;
+    background: var(--color-surface);
+  }
+}
+/* page 24 tablet: the eight page chips share one row like the desktop (the full title stays in the tooltip) */
+@media (min-width: 601px) and (max-width: 900px) {
+  .p6qa.p3page--p24 .p3chips {
+    overflow: hidden;
+  }
+  .p6qa.p3page--p24 .p3chips__item {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+/* page 24 phone: the five-step cycle stays one row (as the 21_28 render), the step notes stay in the tooltip; the
+   cycle panel spreads title / steps / traceability over its height */
+@media (max-width: 640px) {
+  .p6qa.p3page--p24 .p6cycle {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .p6qa.p3page--p24 .p6cycle__note {
+    display: none;
+  }
+  .p6qa.p3page--p24 .p6cycle__label {
+    font-size: 10px;
+    line-height: 1.3;
+  }
+}
+@media (max-width: 1100px) {
+  .p6qa.p3page--p24 [data-fid="flow"] {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+}
+/* pages 18 / 20 phone: the task list spreads over its card like the desktop render (title, then evenly spaced
+   rows) instead of bunching under the title */
+@media (max-width: 600px) {
+  .p3page--p18 [data-fid="tasks"],
+  .p3page--p20 [data-fid="tasks"] {
+    display: flex;
+    flex-direction: column;
+  }
+  .p3page--p18 [data-fid="tasks"] .p3tasks,
+  .p3page--p20 [data-fid="tasks"] .p3tasks {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+  }
+}
+/* page 24: the 21_28 KPI cards read from the start edge (label, value, note) without an icon tile, and the lot table
+   is the render's compact list */
+@media (min-width: 901px) {
+  .p6qa.p3page--p24 .p3kpi {
+    align-items: flex-start;
+    justify-content: flex-start;
+    text-align: start;
+  }
+  .p6qa.p3page--p24 .p3kpi__icon {
+    display: none;
+  }
+}
+.p6qa.p3page--p24 [data-fid="table"] .p3table th,
+.p6qa.p3page--p24 [data-fid="table"] .p3table td {
+  padding-block: 4px;
+}
+/* pages 18 / 19 / 20 / 24: the title block is sized by its title; the one-line lead wraps inside it */
+@media (min-width: 901px) {
+  .p3page--p18 .p3head__lead,
+  .p3page--p19 .p3head__lead,
+  .p3page--p20 .p3head__lead,
+  .p3page--p24 .p3head__lead {
+    contain: inline-size;
+  }
+}
+/* pages 18 / 19 / 20 tablet: the eight page chips share one row (full titles stay in the tooltip) */
+@media (min-width: 601px) and (max-width: 900px) {
+  .p3page--p18 .p3chips,
+  .p3page--p19 .p3chips,
+  .p3page--p20 .p3chips {
+    overflow: hidden;
+  }
+  .p3page--p18 .p3chips__item,
+  .p3page--p19 .p3chips__item,
+  .p3page--p20 .p3chips__item {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+/* page 20: the 13_20 render rules off each QA-gate check */
+.p3page--p20 .p3gate__item {
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--color-line);
+}
+/* page 24 phone: four KPI cards in one row and the alert rows spread over their card, as the 21_28 render */
+@media (max-width: 600px) {
+  .p6qa.p3page--p24 .p3kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .p6qa.p3page--p24 .p3kpi {
+    padding: 8px 6px;
+  }
+  .p6qa.p3page--p24 [data-fid="alerts"] {
+    display: flex;
+    flex-direction: column;
+  }
+  .p6qa.p3page--p24 [data-fid="alerts"] .p6alerts {
+    flex: 1;
+    justify-content: space-evenly;
+  }
+}
+/* pages 19 / 20 phone: the facts of the visual panel keep the render's three columns (long ids wrap) */
+@media (max-width: 600px) {
+  .p3page--p19 [data-fid="visual"] .p3cards,
+  .p3page--p20 [data-fid="visual"] .p3cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .p3page--p19 [data-fid="visual"] .p3cards > *,
+  .p3page--p20 [data-fid="visual"] .p3cards > * {
+    padding: 6px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 11px;
+  }
+}
+/* pages 18 (tablet) / 19 (tablet, phone): the stacked QA-gate checks are ruled off (page 20 at every width, above) */
+@media (min-width: 601px) and (max-width: 900px) {
+  .p3page--p18 .p3gate__item {
+    padding-block-end: 8px;
+    border-block-end: 1px solid var(--color-line);
+  }
+}
+@media (max-width: 900px) {
+  .p3page--p19 .p3gate__item {
+    padding-block-end: 8px;
+    border-block-end: 1px solid var(--color-line);
+  }
+}
+/* page 18 tablet / phone: the facts first, the Snapshot banner closes the visual panel; compact item rows */
+@media (max-width: 900px) {
+  .p3page--p18 [data-fid="visual"] {
+    display: flex;
+    flex-direction: column;
+  }
+  .p3page--p18 [data-fid="visual"] .snapbanner {
+    order: 9;
+  }
+  .p3page--p18 [data-fid="table"] .p3table td,
+  .p3page--p18 [data-fid="table"] .p3table th {
+    padding-block: 4px;
+  }
+}
+/* pages 18 / 19 tablet: the head buttons keep their own width at the end of the row */
+@media (min-width: 601px) and (max-width: 900px) {
+  .p3page--p18 .p3head__actions,
+  .p3page--p19 .p3head__actions {
+    justify-content: flex-end;
+  }
+  .p3page--p18 .p3head__actions > .btn,
+  .p3page--p19 .p3head__actions > .btn {
+    flex: none;
+  }
+}
+/* pages 19 (tablet, phone) / 20 (tablet): compact table rows; page 20 phone: the visual panel spreads its blocks;
+   page 24 tablet: the rule rows spread over their card */
+@media (max-width: 900px) {
+  .p3page--p19 [data-fid="table"] .p3table td,
+  .p3page--p19 [data-fid="table"] .p3table th {
+    padding-block: 4px;
+  }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .p3page--p20 [data-fid="table"] .p3table td,
+  .p3page--p20 [data-fid="table"] .p3table th {
+    padding-block: 4px;
+  }
+  .p6qa.p3page--p24 [data-fid="rules"] {
+    display: flex;
+    flex-direction: column;
+  }
+  .p6qa.p3page--p24 [data-fid="rules"] .p3tasks {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+  }
+}
+@media (max-width: 600px) {
+  .p3page--p20 [data-fid="visual"] {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+}
+/* the second line of a cell (file hash, row codes, SAME_AS_OF note) sits on tinted rows here: ink keeps AA contrast */
+.p6fit .cell-sub {
+  color: var(--color-ink);
+}
+/* phone: a long form button label wraps instead of widening the page */
+@media (max-width: 640px) {
+  .p6fit .form__actions .btn {
+    max-width: 100%;
+    white-space: normal;
+    height: auto;
+  }
+}

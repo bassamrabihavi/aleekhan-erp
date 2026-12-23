@@ -126,7 +126,7 @@ export function DieTabs({ active, dieId }: { active: "dxf" | "registry" | "die" 
 
 /** Page chips 13-20 (catalogue «pagechips»); pages of later phases are visibly disabled with their reason (15 and 16
  * are built in PHASE_04 / 04.5). */
-export type EngChip = "13" | "14" | "15" | "16" | "17";
+export type EngChip = "13" | "14" | "15" | "16" | "17" | "18" | "19" | "20";
 
 export function EngineeringChips({ active }: { active: EngChip }) {
   const chips: { n: string; label: string; href: string | null; phase?: string }[] = [
@@ -135,9 +135,10 @@ export function EngineeringChips({ active }: { active: EngChip }) {
     { n: "15", label: "ویرایشگر BOM و کنترل معنایی", href: "#/engineering/bom" },
     { n: "16", label: "مسیر عملیات و OPC", href: "#/engineering/opc" },
     { n: "17", label: "بسته فنی و آزادسازی مهندسی", href: "#/engineering/packages" },
-    { n: "18", label: "جداسازی و رزرو مواد", href: null, phase: "PHASE_05" },
-    { n: "19", label: "کسری‌ها و پرونده GAP", href: null, phase: "PHASE_05" },
-    { n: "20", label: "نیازسنجی و تأمین تجمیعی", href: null, phase: "PHASE_05" },
+    // PHASE_06 (06.5): built
+    { n: "18", label: "جداسازی و رزرو مواد", href: "#/warehouse/separations" },
+    { n: "19", label: "کسری‌ها و پرونده GAP", href: "#/warehouse/gaps" },
+    { n: "20", label: "نیازسنجی و تأمین تجمیعی", href: "#/supply/requirements" },
   ];
   return (
     <nav className="p3chips" aria-label="صفحات ۱۳ تا ۲۰" data-fid="page-chips">
