@@ -3,8 +3,8 @@ guards and the empty seed. Synthetic data only (``phase08_factories``).
 
 Acceptance touched at DB level (docs/discovery/PHASE_08_DISCOVERY.md): QC-03 (no closure without evidence and
 verification; a failed action is answered, then the case closes), QC-01 (order of the decided grades, shape
-of a permit), P08-INV-02, -10, -11, -12 (shape), -13, -26. Inspections, dispositions, release records and
-the permit use ledger are not built (PHASE_07 / PHASE_09)."""
+of a permit), P08-INV-02, -10, -11, -12 (shape), -13, -26. Inspections, decisions, release records, returns
+and the permit use ledger: ``test_phase08_product_schema.py``."""
 
 from __future__ import annotations
 
@@ -101,19 +101,8 @@ def _set(obj: Any, **cols: Any) -> None:
 def test_tables_models_and_rollback_guard_agree() -> None:
     models = {m._meta.db_table for m in apps.get_models() if m.__module__ == "platform_core.quality.models"}
     tables = {r[0] for r in _rows("SELECT tablename FROM pg_tables WHERE tablename LIKE 'quality\\_%%'")}
-    assert models == set(TABLES) == set(SEED.DATA_TABLES) == tables
+    assert models == set(TABLES) == set(SEED.DATA_TABLES) == tables - set(names.PRODUCT_TABLES)
     assert len(TABLES) == len(set(TABLES)) == 19
-    # not built: they need PHASE_07 / PHASE_09 or a stable PHASE_06
-    for later in (
-        "inspection",
-        "disposition",
-        "release",
-        "product_hold",
-        "return",
-        "permit_use",
-        "submission",
-    ):
-        assert not [t for t in tables if later in t], later
 
 
 def test_names_follow_the_convention_and_no_name_was_truncated() -> None:
@@ -743,6 +732,47 @@ def test_capa_cancel_done_and_check_rules() -> None:
     _commit_checks()
     with refused("terminal_immutable"):
         _set(a1, state="DONE")
+
+
+def test_rev1281_who_worked_on_the_case_neither_checks_nor_verifies_nor_closes() -> None:
+    """Opener, editor, who contained, who analysed; the owner and the doer of an action when closing."""
+    opener, editor, container, analyst, owner, doer, manager = (user() for _ in range(7))
+    case = f.ncr(by=opener)
+    _set(case, severity="MAJOR", updated_by=editor)
+    f.investigate(f.contain(case, container), analyst)
+    act = f.action(case, owner=owner)
+    f.approve_plan(case, manager)
+    act.refresh_from_db()
+    f.complete(act, doer)
+    workers = (opener, editor, container, analyst)
+    for who in workers:
+        with refused("ck_quality_capa_check_by_outsider"):
+            f.check(act, by=who)
+    f.check(act, by=manager)
+    for who in workers:
+        with refused("ck_quality_ncr_decided_by_outsider"):
+            f.verify(case, who)
+    f.verify(case, manager)
+    for who in (*workers, owner, doer):
+        with refused("ck_quality_ncr_decided_by_outsider"):
+            f.close(case, who)
+    f.close(case, manager)
+    _commit_checks()
+    assert case.state == "CLOSED"
+
+
+def test_rev1285_only_an_approved_revision_gets_a_planned_end() -> None:
+    rule = "only an APPROVED revision gets a planned end"  # two rules share the name, so the text is asked
+    rev, by = f.spec_revision(), user()
+    with refused(rule):
+        _set(rev, planned_effective_to=f.T1)
+    f.submit(rev)
+    with refused(rule):
+        f.approve_revision(rev, by, effective_to=f.T1, planned_effective_to=f.T1)
+    f.approve_revision(rev, by)
+    _set(rev, effective_to=f.T1, planned_effective_to=f.T1)
+    rev.refresh_from_db()
+    assert rev.planned_effective_to == f.T1
 
 
 def test_an_answer_names_a_failed_action_of_the_same_case_and_there_is_one_live_answer() -> None:

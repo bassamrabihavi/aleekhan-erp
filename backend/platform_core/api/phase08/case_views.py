@@ -13,6 +13,7 @@ from __future__ import annotations
 import uuid
 
 from django.db.models import Q
+from django.http import HttpResponse
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -32,7 +33,7 @@ from platform_core.quality.services import capa, defects, ncr, permits, reads
 from ..phase01.common import query_choice, query_uuid
 from ..phase03.common import query_bool
 from . import serializers as S
-from .common import Phase08View, command, one, page
+from .common import Phase08View, command, file_content, file_page, one, page
 
 AFFECTED = {"affected_quantity_text": "affected_quantity"}  # contract field -> engine argument
 LATER_SUBJECT = ("work_batch_id", "qc_submission_id", "inspection_id")
@@ -115,6 +116,22 @@ class NcrView(Phase08View):
         return command(
             self, ncr.update_ncr, "NcrUpdateRequest", QualityNcr, S.ncrs, ncr_id, edit=True, rename=AFFECTED
         )
+
+
+class NcrFilesView(Phase08View):
+    """Only what belongs to this record; the quality roles have no right on ``/documents`` (REV-1280)."""
+
+    required_action = "quality.ncr.read"
+
+    def get(self, request: Request, ncr_id: uuid.UUID) -> Response:
+        return file_page(self, "ncr", ncr_id)
+
+
+class NcrFileContentView(Phase08View):
+    required_action = "quality.ncr.read"
+
+    def get(self, request: Request, ncr_id: uuid.UUID, document_revision_id: uuid.UUID) -> HttpResponse:
+        return file_content(self, "ncr", ncr_id, document_revision_id)
 
 
 class ContainNcrView(Phase08View):
@@ -298,6 +315,24 @@ class PermitView(Phase08View):
             deviation_permit_id,
             edit=True,
         )
+
+
+class PermitFilesView(Phase08View):
+    """Only what belongs to this record; the quality roles have no right on ``/documents`` (REV-1280)."""
+
+    required_action = "quality.deviation.read"
+
+    def get(self, request: Request, deviation_permit_id: uuid.UUID) -> Response:
+        return file_page(self, "deviation_permit", deviation_permit_id)
+
+
+class PermitFileContentView(Phase08View):
+    required_action = "quality.deviation.read"
+
+    def get(
+        self, request: Request, deviation_permit_id: uuid.UUID, document_revision_id: uuid.UUID
+    ) -> HttpResponse:
+        return file_content(self, "deviation_permit", deviation_permit_id, document_revision_id)
 
 
 class SubmitPermitView(Phase08View):

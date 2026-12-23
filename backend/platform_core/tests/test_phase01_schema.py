@@ -242,12 +242,6 @@ def test_seeded_grants_equal_the_approved_matrix_document() -> None:
     # matrix v3.1 (0036, DEC-062 amendment 2026-12-15; section 10): the engineering roles also read documents
     v31 = {code: ("SCOPE", "S2") for code in ("engineering_officer", "engineering_approver")}
     assert {c: seeded["platform.document.read"].pop(c) for c in v31} == v31
-    # matrix v8.0 (0803, DEC-143): the four quality and commercial roles open consent files and evidence
-    v80 = {
-        c: ("SCOPE", "S2") for c in ("qa_inspector", "qc_inspector", "quality_manager", "commercial_manager")
-    }
-    for verb in ("read", "download"):
-        assert {c: seeded[f"platform.document.{verb}"].pop(c) for c in v80} == v80
     for action, (flags, grants) in doc.items():
         assert seeded[action] == grants, action
         p = Permission.objects.get(action=action)

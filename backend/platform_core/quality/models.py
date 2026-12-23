@@ -1,8 +1,8 @@
 """Quality tables (PHASE_08 / 08.2, independent part; WORK-AHEAD: the phase is not formally started).
 
 Design: docs/discovery/PHASE_08_DISCOVERY.md sections 5 / 6 / 11. Built here: only what needs no PHASE_07 or
-PHASE_09 table and no change of PHASE_06. Not built: inspections, submissions, dispositions, release records,
-product holds, returns, the use ledger of a permit, permissions, audit / outbox event types.
+PHASE_09 table and no change of PHASE_06. Inspections, dispositions, release records, product holds, returns
+and the use ledger of a permit are in ``product_models``.
 
 * **Nothing is seeded**: no grade, criterion, defect, sample size, severity rule or limit. The product grades
   A+ > A > B > C are decided (DEC-019 Q2), but they are still typed in and approved by a second person.

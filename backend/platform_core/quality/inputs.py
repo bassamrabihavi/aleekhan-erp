@@ -22,6 +22,10 @@ from .refusals import R8, refuse
 
 MAX_ROWS: Final = 200  # rows of one standard or table (contract maxItems)
 MAX_FILES: Final = 20
+# owner entity type of a document that was registered for a quality record (services/files.py)
+CASE: Final = "quality_ncr"
+PERMIT: Final = "quality_deviation_permit"
+Owner = tuple[str, uuid.UUID]
 INT_MAX: Final = 2**31 - 1
 # technical bounds against typing errors and values that the database refuses; no rule of the factory
 MOMENT_MIN: Final = dt.datetime(2000, 1, 1, tzinfo=dt.UTC)
@@ -174,12 +178,24 @@ def exists[M: models.Model](model: type[M], pk: uuid.UUID) -> M:
     return obj
 
 
-def file_of(caller: policy.Caller, value: Any, field: str) -> DocumentRevision:
-    """A file that passed the scan (P08-INV-13) and that the caller uploaded or may read; otherwise 404, so
-    nobody attaches (or probes for) a file he cannot see."""
+def _declared(rev: DocumentRevision, owner: Owner | None) -> bool:
+    """The document was registered for this very record, and its level is one that quality roles may open."""
+    doc = rev.document
+    return (
+        owner is not None
+        and (doc.owner_entity_type, doc.owner_entity_id) == (owner[0], str(owner[1]))
+        and doc.sensitivity in ("S1", "S2")
+    )
+
+
+def file_of(caller: policy.Caller, value: Any, field: str, *, owner: Owner | None = None) -> DocumentRevision:
+    """A file that passed the scan (P08-INV-13) and that the caller uploaded, or that was registered for the
+    record ``owner`` it is attached to (REV-1280), or that he may read in the documents module; otherwise 404,
+    so nobody attaches (or probes for) a file he cannot see."""
     rev = DocumentRevision.objects.select_related("document").filter(pk=ident(value, field)).first()
     if rev is None or not (
         rev.uploaded_by_id == caller.user_id
+        or _declared(rev, owner)
         or policy.can(caller, "platform.document.read", revision_scope(rev))
     ):
         raise NotFound()
@@ -188,7 +204,9 @@ def file_of(caller: policy.Caller, value: Any, field: str) -> DocumentRevision:
     return rev
 
 
-def files_of(caller: policy.Caller, value: Any, *, required: bool) -> list[DocumentRevision]:
+def files_of(
+    caller: policy.Caller, value: Any, *, required: bool, owner: Owner | None = None
+) -> list[DocumentRevision]:
     field = "evidence_document_revision_ids"
     if value is None:
         value = []
@@ -199,7 +217,7 @@ def files_of(caller: policy.Caller, value: Any, *, required: bool) -> list[Docum
         _bad(field, "the same file twice")
     if required and not ids:
         refuse(R8.NCR_EVIDENCE_MISSING, field=field, detail="this step needs at least one file as evidence")
-    return [file_of(caller, v, field) for v in ids]
+    return [file_of(caller, v, field, owner=owner) for v in ids]
 
 
 def document_number(prefix: str) -> str:

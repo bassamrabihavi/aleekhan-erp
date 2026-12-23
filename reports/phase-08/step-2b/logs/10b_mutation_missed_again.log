@@ -1,0 +1,8 @@
+# second run of the 4 mutants that 10_mutation_half0.log missed, after the tests were strengthened; new database; 2026-12-23T20:24:55Z
+PASS | unchanged copy, every selection
+DETECTED | A 1281 engine: worker decides | FAILED platform_core/tests/test_phase08_engine_services.py::test_who_acted_never_checks_verifies_or_cancels
+DETECTED | DEC-145 a table without a number | FAILED platform_core/tests/test_phase08_product_schema.py::test_a_sampling_table_that_is_silent_about_one_class_lowers_nothing
+DETECTED | standard not approved | FAILED platform_core/tests/test_phase08_product_schema.py::test_an_inspection_copies_the_order_and_pins_the_standard_in_force
+DETECTED | 4.2b a refused delivery gives back | FAILED platform_core/tests/test_phase08_product_schema.py::test_a_refused_delivery_gives_nothing_back
+4 of 4 detected
+# exit 0

@@ -476,6 +476,7 @@ from platform_core.production import models as _production_models  # noqa: E402,
 
 # PHASE_08 / 08.2 (work-ahead, independent part): grades, standards, sampling, defects, NCR / CAPA, permits.
 from platform_core.quality import models as _quality_models  # noqa: E402,F401
+from platform_core.quality import product_models as _quality_product_models  # noqa: E402,F401
 from platform_core.resources import models as _resources_models  # noqa: E402,F401
 from platform_core.supply import material_models as _supply_material_models  # noqa: E402,F401
 from platform_core.supply import models as _supply_models  # noqa: E402,F401

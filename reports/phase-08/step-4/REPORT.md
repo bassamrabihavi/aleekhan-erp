@@ -13,7 +13,7 @@ MACHINE: cloud-vm — ALEEKHAN_PRIVATE_DIR NOT set (no private source read, no f
 ```
 
 ## 1. Purpose and limits
-58 operations on 43 paths under `/api/v1/quality/`: grade codes, standards, sampling plans, defect codes, defect reports, NCR, CAPA, deviation
+(since REV-1280: 62 operations on 47 paths, four file reads added; step-2 REPORT §15) 58 operations on 43 paths under `/api/v1/quality/`: grade codes, standards, sampling plans, defect codes, defect reports, NCR, CAPA, deviation
 permits, with their reads. With it: two decisions of the employer (§3) and the findings of the 08.3 review (§3a).
 - **Not usable in the product:** no quality permission is seeded (N8-1), so every operation answers 403. Tests seed their own permissions.
 - **Not built:** every operation that needs inspections, submissions, dispositions, release records, product holds or returns; UI; permission seed.

@@ -13,6 +13,7 @@ from django.conf import settings
 from django.db import connection
 
 from platform_core.devtools import phase08_factories as f
+from platform_core.devtools import phase08_product_factories as p
 from platform_core.tests import phase08_names as names
 from platform_core.tests.conftest import assert_throwaway_test_db
 from platform_core.tests.test_phase04_migrations import (
@@ -27,6 +28,7 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 
 GUARDS = import_module(f"platform_core.migrations.{names.GUARDS}")
 SEED = import_module(f"platform_core.migrations.{names.ROLLBACK_GUARD}")
+PRODUCT_SEED = import_module(f"platform_core.migrations.{names.PRODUCT_ROLLBACK_GUARD}")
 P07_HEAD = (names.APP, names.BEFORE)
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("phase04_tx")]
@@ -58,8 +60,8 @@ def test_reverse_is_refused_while_a_quality_row_exists() -> None:
     try:
         with pytest.raises(RuntimeError, match=r"PHASE08_ROLLBACK_REFUSED: .*quality_grade"):
             _migrate(P07_HEAD)
-        # the matrix (nobody holds a new role) reverses first, then the guard refuses: the tables stay
-        assert set(names.MIGRATIONS) - {names.MATRIX} <= _applied()
+        # the empty product tables and the matrix (nobody holds a new role) go first, then the guard refuses
+        assert {names.CORE, names.GUARDS, names.ROLLBACK_GUARD} <= _applied()
         assert _rows("SELECT code FROM quality_grade") == [("A+",)]
     finally:
         # TEST-ONLY: the throw-away test DB owner removes the synthetic row (no-delete trigger by design)
@@ -73,7 +75,18 @@ def test_reverse_is_refused_while_a_quality_row_exists() -> None:
     assert _leaf() == names.HEAD
 
 
+def test_reverse_of_the_product_tables_alone_is_refused_while_a_row_exists() -> None:
+    assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+    row = p.Goods()
+    insp = row.inspection(row.submission(2))
+    with pytest.raises(RuntimeError, match=r"PHASE08_PRODUCT_ROLLBACK_REFUSED: .*quality_inspection"):
+        _migrate((names.APP, names.MATRIX))
+    assert set(names.MIGRATIONS) <= _applied()
+    assert _rows("SELECT id FROM quality_inspection") == [(insp.pk,)]
+
+
 def test_the_rollback_guard_covers_every_table_and_the_names_fit_the_outbox_format() -> None:
     assert SEED.DATA_TABLES == GUARDS.PHASE08_TABLES
+    assert PRODUCT_SEED.DATA_TABLES == names.PRODUCT_TABLES
     for name in names.MIGRATIONS:  # ck_outbox_event_schema_migration_fmt
         assert re.fullmatch(r"[a-z][a-z0-9_]*\.[0-9]{4}_[a-z0-9_]+", f"{names.APP}.{name}")

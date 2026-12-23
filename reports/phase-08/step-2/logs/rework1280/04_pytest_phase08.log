@@ -1,0 +1,8 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_*.py platform_core/tests/test_api_phase08_*.py platform_core/tests/test_api_contract_planned_phase08.py platform_core/tests/test_integration_events.py
+# base 31b1ca7 + uncommitted findings REV-1280..1285, 2026-12-23T15:36:37Z
+........................................................................ [ 26%]
+........................................................................ [ 53%]
+........................................................................ [ 80%]
+....................................................                     [100%]
+268 passed in 266.44s (0:04:26)
+# exit 0

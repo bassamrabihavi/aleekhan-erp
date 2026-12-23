@@ -148,6 +148,8 @@ _DB_RULES: Final[tuple[tuple[str, R8], ...]] = (
     ("ck_quality_deviation_permit_two_approvers", R8.DEVIATION_APPROVAL_MISSING),
     ("ck_quality_deviation_permit_approval_two_people", R8.APPROVER_ALREADY_APPROVED),
     ("ck_quality_ncr_hold_released", R8.NCR_HOLD_STILL_ACTIVE),
+    ("ck_quality_ncr_decided_by_outsider", R8.VERIFIER_WORKED_ON_CASE),
+    ("ck_quality_capa_check_by_outsider", R8.VERIFIER_WORKED_ON_CASE),
 )
 
 

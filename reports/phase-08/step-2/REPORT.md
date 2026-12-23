@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_08 (NOT formally started)
 STEP: 08.2, partial scope
-COMMIT SHA: df5bbc5; rework 1: bf895c9
+COMMIT SHA: df5bbc5; rework 1: bf895c9; matrix and integration: 2dc13b2; findings of REVIEW_INTEGRATION.md: PENDING (§15)
 BRANCH/PR: claude/project-thread-30sdj2
 STATUS: PARTIAL by design - the tables that need nothing from PHASE_07 / PHASE_09 and no change of PHASE_06
 TIME OF REPORT (UTC): 2026-12-23
@@ -111,7 +111,7 @@ Not run: full suite, frontend, Playwright (no UI), golden tests (no factory crit
 ## 10. Rollback
 `python manage.py migrate platform_core 0057_phase06_count_entry_mark` (refused while a `quality_*` row exists), then revert the commit.
 
-## 11. Rework after REVIEW.md (REV-1220 – REV-1226, uncommitted, base b5bf1a5)
+## 11. Rework after REVIEW.md (REV-1220 – REV-1226; bf895c9)
 Changed: `quality/models.py`, `0057_wa08a_quality_core`, `0057_wa08b_quality_core_guards`, `devtools/phase08_factories.py`, `test_phase08_schema.py`,
 `test_phase08_db_races.py`. The migration names did not change, so the PHASE_03 – 06 migration run was not repeated (row 7 of §5 is still the old run).
 
@@ -155,7 +155,7 @@ author of the case as the writer, because for any other writer the update of the
 Logs 06, 08 and 09 are from before the last changes, which touched only `test_phase08_schema.py` and `test_phase08_db_races.py`.
 Database objects now: 19 tables, 20 `phase08_*` functions, 105 triggers, two exclusion constraints (§2 gives the first version).
 
-## 12. Later changes of the schema, made with 08.4 (uncommitted, base 8c1ff2a)
+## 12. Later changes of the schema, made with 08.4 (on 8c1ff2a)
 Edited in place in the unmerged `0057_wa08a` / `0057_wa08b`. A database that applied the earlier version goes back to `0057_phase06_count_entry_mark` first.
 Results: `reports/phase-08/step-4/REPORT.md` §5; the logs of this step stay as they were.
 - **Materials** (employer card, 2026-12-23 04:32 UTC): `customer` is NULL for a material standard and compulsory for a product standard; one standard per
@@ -167,11 +167,11 @@ Results: `reports/phase-08/step-4/REPORT.md` §5; the logs of this step stay as 
   COMMERCIAL of two different people; a second approval by the same person is refused. This closes the question of §9 about two capacities for this kind.
 - Now 21 `phase08_*` functions and one trigger more than in §11 (106).
 
-## 13. Permission matrix of the routed operations (N8-1; uncommitted, base 5dc53cc)
+## 13. Permission matrix of the routed operations (N8-1 = DEC-143; committed with §14 in 2dc13b2)
 **Decision:** N8-1, employer card, 2026-12-23 06:06 UTC: inspectors of materials and of products inspect, the quality manager decides, nobody decides on his own
 inspection. This replaces "nothing is seeded, nobody can use it" of §1, §6 and §7 for the 58 routed operations.
 
-**Built:** `0057_wa08d_quality_matrix` after `0057_wa08c`. Name, matrix version 8.0 and `DEC-999` are temporary labels.
+**Built:** `0057_wa08d_quality_matrix` after `0057_wa08c`. Today `0803_phase08_matrix_v80`, matrix version 8.0, `DEC-143`.
 - 28 permissions (10 with MFA, business approval and second person), 59 grants, new roles `qc_inspector` and `quality_manager`, no user assigned. The 13 permissions that only
   operations without a route use are listed as `LATER` in the file and are not seeded.
 - Moved on to 8.0: `owner_admin`, `qa_inspector`, `commercial_manager` (from 6.0), `operator_terminal` (from 1.0). Earlier grants are unchanged.
@@ -233,7 +233,7 @@ Not run: full suite (DEC-083), frontend, Playwright, backup drill and rollback r
 **At integration:** `PHASE_08_INTEGRATION_NOTES.md` §2 (labels and the places that name them) and §19 (texts for the registers).
 **Open:** the 11 cells; who decides when the quality manager himself worked on a case; the PHASE_06 grants above; the two points of §4.2c.
 
-## 14. Integration with PHASE_06 and PHASE_07 (part 1; uncommitted merge of 168d950 into a807093)
+## 14. Integration with PHASE_06 and PHASE_07 (part 1; commit 2dc13b2, merge of 168d950 into a807093)
 
 **Numbers.** `0800_phase08_quality_core`, `0801_phase08_quality_core_guards`, `0802_phase08_rollback_guard`, `0803_phase08_matrix_v80`. The migration before them
 (`0703_phase07_matrix_v70`) is named in one place, `dependencies` of 0800; the tests and `db_roundtrip.sh` read it from there.
@@ -250,7 +250,7 @@ Not run: full suite (DEC-083), frontend, Playwright, backup drill and rollback r
 **Rule changes**
 - **N8-1 = DEC-143**, matrix 8.0 on top of 7.0 (`qa_inspector`, `operator_terminal` 7.0 → 8.0; `owner_admin`, `commercial_manager` 6.0 → 8.0).
 - **Request of PHASE_06:** `qa.material_grade.set` moved from `qa_inspector` to `quality_manager`. `qa.material_hold.release` stays WITHHELD; its recipient (`WITHHELD` in 0803) is
-  `quality_manager`. The inspector keeps reading and applying holds.
+  `quality_manager`. **Correction (REV-1284): the title of commit 2dc13b2 says that he takes the hold release; he does not hold it yet.** The inspector keeps reading and applying holds.
 - **REV-1263:** both permit approvers read the permit and its consent file. `platform.document.read` / `.download`, cap S2, for `qc_inspector`, `quality_manager`, `commercial_manager`.
 - **N8-3 decided** (DEC-145, card, 06:31 UTC): a sampling table is approved by a second person; without one the inspected quantity is the submitted quantity (`pure.least_inspected`; the database
   rule follows with the inspection table).
@@ -305,3 +305,27 @@ the tables of 0058 are missing in `grants.sql` and in the probed lists. The merg
 
 **Not run:** full suite (DEC-083); Playwright (the edited spec QA-01 only passed type check and lint, on Node 22 in a scratch copy; the project asks for Node 24); PHASE_01 – 05 engine and flow
 tests; backup drill and rollback rehearsal. PHASE_07 has a newer commit (bfa73f6) than the merged 168d950.
+
+## 15. Findings of REVIEW_INTEGRATION.md (REV-1280 – REV-1286)
+| Finding | Done | Test |
+|---|---|---|
+| REV-1280 | The general document rights of the four roles are gone. Files are read through the case or the permit (4 new read operations): read permission of the record, a link, CLEAN, S2 at most, download audited by the document service, any other file 404. `documents/service.py` is unchanged | `test_phase08_matrix.py` (rev1280, rev1263) |
+| REV-1281 | Who opened, contained, analysed or edited the case, or owns or carried out one of its actions, may not check an effect, verify or close. Engine (`refuse_who_worked`) and database (`phase08_worked_on_case`) | engine, API and schema tests with one person in both roles |
+| REV-1282 | An owner without `quality.capa.complete` is refused when he is named (`ACTION_OWNER_CANNOT_COMPLETE`). Whether people outside quality may own actions stays open | rev1282 |
+| REV-1283 | The refusal says what to do: give the earlier revision an end, or retire the standard of the other level | rev1283 |
+| REV-1284 | Texts of this report, REPORT.json, the gates and the PHASE_08 documents | - |
+| REV-1285 | Two missing tests written (closing without a file in the engine; a planned end only on an APPROVED revision) | both |
+| REV-1286 | Nothing changed: `qa.material_hold.release` stays withheld here. PHASE_06 has since confirmed `quality_manager` as recipient; the grant comes with the merge of its migration 0060. Until then a case that names an active lot hold cannot be closed | - |
+
+**Gaps of REV-1280, for the orchestrator**
+1. Only `document_controller` can create and upload documents. For a case or a permit he registers the file with the record as owner (`quality_ncr`, `quality_deviation_permit`); an inspector cannot upload.
+2. At its creation a permit has no id yet: the consent file is attached afterwards with PATCH.
+3. The source document of a standard and the files of a defect report have no such read operation; these roles can attach there only a file they may read or uploaded themselves.
+4. `owner_admin` has the quality reads and therefore also reads the files of cases and permits.
+5. Not covered by REV-1281: a person who only planned an action, without owning or doing it.
+
+**Verification** (`reports/phase-08/step-2/logs/rework1280/`; every entry in REPORT.json, "rework1280"). PHASE_08 268 passed; PHASE_04-05 160; PHASE_07 788; contracts 6073; ruff, mypy, makemigrations and secret scan clean.
+- PHASE_01-03: 1 failed. `test_seeded_grants_equal_the_approved_matrix_document` still expected the four document grants that REV-1280 removed. The block is deleted; 273 passed on the final tree (`step-2b/logs/05a`).
+- PHASE_06: **3 failed**, all three also on a clean export of 31b1ca7 (`06c`), because DEC-015 and DEC-016 are APPROVED now. One was known; the other two are `test_every_phase06_operation_needs_session_and_a_matrix_v6_permission` and
+  `test_contract_markers_equal_the_engine_rule_gates` in `test_api_phase06_contract.py`. They belong to PHASE_06 and were not edited.
+- Round trip, `roles_check.sh` and mutation ran once, on the tree that also holds 08.2b: `reports/phase-08/step-2b/REPORT.md` §6.

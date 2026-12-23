@@ -19,6 +19,7 @@ from typing import Any
 from django.db import connection
 from django.db.models.functions import Now
 
+from platform_core.documents import storage
 from platform_core.documents.models import DocumentRevision
 from platform_core.identity.models import Permission, Role, RolePermission, User
 from platform_core.product_identity.models import Serial
@@ -91,16 +92,32 @@ def step(obj: Any, by: User, state: str, **cols: Any) -> Any:
     return obj
 
 
-def clean_file(by: User, *, clean: bool = True) -> DocumentRevision:
-    """A synthetic PDF revision; CLEAN by the synthetic scanner unless ``clean=False`` (SEC-03)."""
-    obj = stored_object(sha256=hashlib.sha256(secrets.token_bytes(16)).hexdigest())
-    rev = revision(document(by), by, obj=obj)
+def clean_file(by: User, *, clean: bool = True, data: bytes | None = None, **doc: Any) -> DocumentRevision:
+    """A synthetic PDF revision; CLEAN by the synthetic scanner unless ``clean=False`` (SEC-03). ``data``:
+    bytes that are really stored (needs a storage root)."""
+    if data is None:
+        obj = stored_object(sha256=hashlib.sha256(secrets.token_bytes(16)).hexdigest())
+    else:
+        key = storage.new_storage_key()
+        ref, digest = storage.write(key, data), hashlib.sha256(data).hexdigest()
+        obj = stored_object(storage_key=key, key_ref=ref, size=len(data), sha256=digest)
+    rev = revision(document(by, **doc), by, obj=obj)
     if clean:
         DocumentRevision.objects.filter(pk=rev.pk).update(
             scan_status="CLEAN", scanned_at=Now(), scanner_version="syn-scanner"
         )
         rev.refresh_from_db()
     return rev
+
+
+def file_for(
+    record: QualityNcr | QualityDeviationPermit, *, sensitivity: str = "S2", **kw: Any
+) -> DocumentRevision:
+    """A CLEAN file that somebody of the documents module registered for this record (REV-1280)."""
+    kind = "quality_ncr" if isinstance(record, QualityNcr) else "quality_deviation_permit"
+    return clean_file(
+        user(), sensitivity=sensitivity, owner_entity_type=kind, owner_entity_id=str(record.pk), **kw
+    )
 
 
 # ------------------------------------------------------------------------------------------- catalogues

@@ -163,6 +163,15 @@ REVOKE UPDATE, DELETE ON quality_ncr_evidence, quality_capa_check, quality_defec
     quality_deviation_permit_approval FROM :"app";
 -- the history of a case is written only by the SECURITY DEFINER trigger (owner), never directly
 REVOKE INSERT, UPDATE, DELETE ON quality_ncr_transition FROM :"app";
+-- PHASE_08 / 08.2b (work-ahead): an inspection, release record, hold, return or decision on blocked goods ends by its
+-- state, never by a delete
+REVOKE DELETE ON quality_inspection, quality_release_record, quality_product_hold, quality_return_notice,
+    quality_return_reinspection, quality_blocked_goods_disposition FROM :"app";
+-- values, defects, grades, decisions, reversals, the use of a permit and files are append-only
+REVOKE UPDATE, DELETE ON quality_measurement, quality_inspection_defect, quality_grade_result, quality_disposition,
+    quality_disposition_line, quality_disposition_reversal, quality_deviation_permit_use,
+    quality_return_notice_record, quality_return_disposition, quality_return_disposition_part,
+    quality_product_evidence FROM :"app";
 
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";

@@ -33,12 +33,14 @@ from platform_core.devtools.phase02_engine import holder
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import AleekhanError
 from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission
-from platform_core.quality.services import defects, grades, permits, reads
+from platform_core.models import AuditEvent
+from platform_core.quality.models import QualityDeviationPermit, QualityNcr
+from platform_core.quality.services import capa, defects, grades, ncr, permits, reads
 
 from . import openapi_contract as oc
 from . import phase08_names as names
 from .conftest import assert_throwaway_test_db
-from .phase01_api import body, code, get, idem, if_match, post, session_client, with_roles
+from .phase01_api import body, code, get, idem, if_match, patch, post, session_client, with_roles
 from .phase08_world import planned_block
 from .test_api_phase08_contract import OPS, _call
 from .test_phase04_migrations import _applied, _catalogue, _leaf, _migrate, _rows, _snapshot
@@ -88,13 +90,12 @@ CELLS = {(f"quality.{a}", r.rstrip("*"), "OWN" if r[-1] == "*" else "SCOPE")
 HELD: dict[str, set[str]] = {
     role: {a for a, r, _mode in CELLS if r == role} for role in (OWNER, QAI, QCI, QM, CM, OPERATOR)
 }
-# cells of earlier phases that this matrix changes, written out a second time. Files: evidence of a case and
-# the consent of a permit (REV-1263). The quality manager decides on the material grade (DEC-143)
-GIVEN = {(role, f"platform.document.{verb}", "SCOPE", "S2")
-         for role in (QAI, QCI, QM, CM) for verb in ("read", "download")} | {
+# cells of earlier phases that this matrix changes, written out a second time. The quality manager decides on
+# the material grade (DEC-143). No right on documents: the files of a record come with the record (REV-1280)
+GIVEN = {
     (QM, action, "SCOPE", "")
     for action in ("warehouse.stock.read", "qa.material_hold.read", "qa.material_grade.set")
-}  # fmt: skip
+}
 TAKEN = {(QAI, "qa.material_grade.set", "SCOPE", "")}
 DECIDES = {a for a, v in M.PERMISSIONS.items() if v[2]} | {"quality.defect_report.triage"}
 PREPARES = {a for a in M.PERMISSIONS if a.endswith((".manage", ".create", ".request", ".complete"))}
@@ -149,8 +150,8 @@ def test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned() -> None:
     outside = RolePermission.objects.exclude(permission__action__startswith="quality.")
     row = ("role__code", "permission_id", "grant_mode", "max_sensitivity")
     assert set(outside.filter(role__in=new).values_list(*row)) == {g for g in GIVEN if g[0] in (QCI, QM)}
-    of_two = outside.filter(role__code__in=(CM, QAI), permission__action__startswith="platform.document.")
-    assert set(of_two.values_list(*row)) == {g for g in GIVEN if g[0] in (CM, QAI)}
+    of_four = outside.filter(role__code__in=(CM, QAI, QCI, QM))
+    assert not of_four.filter(permission__action__startswith="platform.document.").exists()
     # still withheld (DEC-015); the later recipient is the quality manager and nobody else
     assert not RolePermission.objects.filter(permission_id="qa.material_hold.release").exists()
     assert M.WITHHELD == {"qa.material_hold.release": (QM,)}
@@ -277,16 +278,25 @@ def test_rev1263_both_approvers_open_the_permit_and_its_consent_file_and_approve
     standard = f8.spec_revision(f8.spec(customer=ser.customer))
     f8.criterion(standard, g["A"])
     standard = f8.approve_revision(f8.submit(standard))
-    consent = f8.clean_file(user())  # uploaded by somebody else
     ask = session_client(inspector)
     r = post(ask, "/quality/deviation-permits", {
         "kind": "GRADE_DIFFERENCE", "serial_id": str(ser.pk), "quantity": 1,
         "valid_from": utc(now - DAY), "valid_to": utc(now + DAY), "justification_fa": f8.NOTE,
         "required_grade_id": str(g["A"].pk), "accepted_grade_id": str(g["B"].pk),
-        "spec_revision_id": str(standard.pk), "customer_consent_document_revision_id": str(consent.pk),
+        "spec_revision_id": str(standard.pk),
     }, **idem())  # fmt: skip
     assert r.status_code == 201, r.content
     path = f"/quality/deviation-permits/{body(r)['deviation_permit_id']}"
+    # the consent is registered for the permit by somebody of the documents module; the inspector attaches it
+    permit = QualityDeviationPermit.objects.get(pk=body(r)["deviation_permit_id"])
+    stranger, consent = f8.clean_file(user()), f8.file_for(permit)
+    name = "customer_consent_document_revision_id"
+    version = body(r)["row_version"]
+    assert patch(ask, path, {name: str(stranger.pk)}, **if_match(version)).status_code == 404
+    listed = body(get(ask, f"{path}/files"))["items"]
+    assert [(f["document_revision_id"], f["attached"]) for f in listed] == [(str(consent.pk), False)]
+    r = patch(ask, path, {name: str(consent.pk)}, **if_match(version))
+    assert r.status_code == 200, r.content
     r = post(ask, f"{path}/submit", {"note": f8.NOTE}, **if_match(body(r)["row_version"]))
     assert r.status_code == 200, r.content
     for who, capacity, state in ((manager, "QA", "SUBMITTED"), (commercial, "COMMERCIAL", "APPROVED")):
@@ -294,7 +304,10 @@ def test_rev1263_both_approvers_open_the_permit_and_its_consent_file_and_approve
         seen = body(get(c, path))
         file = seen["customer_consent_document_revision_id"]
         assert file == str(consent.pk)
-        assert get(c, f"/documents/{consent.document_id}/revisions/{file}").status_code == 200
+        listed = body(get(c, f"{path}/files"))["items"]
+        assert [(f["document_revision_id"], f["attached"]) for f in listed] == [(file, True)]
+        # not through the documents module
+        assert get(c, f"/documents/{consent.document_id}/revisions/{file}").status_code == 403
         r = post(
             c, f"{path}/approve", {"capacity": capacity, "note": f8.NOTE}, **if_match(seen["row_version"])
         )
@@ -309,7 +322,7 @@ def test_n86_a_case_is_closed_by_the_quality_manager_who_did_not_act(with_hold: 
     lot = f6.received_lot()[0]
     maker, both, manager = with_roles(QAI), with_roles(QAI, QM), with_roles(QM)
     inspector, doubled, qm = (session_client(u) for u in (maker, both, manager))
-    proof = {"note": f8.NOTE, "evidence_document_revision_ids": [str(f8.clean_file(user()).pk)]}
+    proof: dict[str, Any] = {"note": f8.NOTE}
 
     def send(c: Any, path: str, data: dict[str, Any], *want: Any) -> Any:
         """A write with the current version; ``want`` = (status, code, reason) of a refusal."""
@@ -334,6 +347,8 @@ def test_n86_a_case_is_closed_by_the_quality_manager_who_did_not_act(with_hold: 
     }, **idem())  # fmt: skip
     assert r.status_code == 201, r.content
     case = f"/quality/ncrs/{body(r)['ncr_id']}"
+    file = f8.file_for(QualityNcr.objects.get(pk=body(r)["ncr_id"]))
+    proof["evidence_document_revision_ids"] = [str(file.pk)]
     why = {"quality_hold_id": hold} if hold else {"no_hold_reason": f8.NOTE}
     send(inspector, f"{case}/contain", {"containment_note": f8.NOTE, **why})
     send(inspector, f"{case}/investigate", {"root_cause_fa": f8.NOTE, "evidence_document_revision_ids": []})
@@ -381,6 +396,119 @@ def test_n86_a_case_is_closed_by_the_quality_manager_who_did_not_act(with_hold: 
         assert body(get(qm, case))["state"] == "CLOSED"
 
 
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("api_db", "clear_cache")
+def test_rev1280_the_files_of_a_record_and_no_other_file(settings: Any, tmp_path: Any) -> None:
+    """The four roles with the files of one case and one permit; the bytes are real (encrypted, synthetic)."""
+    settings.ALEEKHAN_DOCUMENT_STORAGE_ROOT = str(tmp_path)
+    case, other = f8.ncr(), f8.ncr()
+    by_code = f8.product_grades()
+    stored: dict[str, Any] = {"data": b"synthetic bytes"}
+    consent = f8.clean_file(user(), **stored)
+    permit = f8.permit(by_code["A"], by_code["B"], customer_consent_document_revision=consent)
+    declared, proof = f8.file_for(case, **stored), f8.clean_file(user(), **stored)
+    f8.evidence(case, document_revision=proof)
+    secret, foreign = f8.file_for(case, sensitivity="S3", **stored), f8.file_for(other, **stored)
+    f8.evidence(case, document_revision=secret)  # attached, and still above the level
+    supplier = f8.clean_file(user(), document_type="supplier_contract", sensitivity="S2", **stored)
+    waiting = f8.file_for(case, clean=False)
+    of_case, of_permit = f"/quality/ncrs/{case.pk}", f"/quality/deviation-permits/{permit.pk}"
+    tpl = {
+        of_case: "/quality/ncrs/{ncr_id}/files",
+        of_permit: "/quality/deviation-permits/{deviation_permit_id}/files",
+    }
+    may = {QAI: (of_case,), QCI: (of_case, of_permit), QM: (of_case, of_permit), CM: (of_permit,)}
+    for role, open_to in may.items():
+        who = with_roles(role)
+        c = session_client(who)
+        for path in (of_case, of_permit):
+            mine = {declared.pk, proof.pk} if path == of_case else {consent.pk}
+            r = get(c, f"{path}/files")
+            oc.validate_response(tpl[path], "get", r)
+            if path not in open_to:
+                assert r.status_code == 403
+                assert get(c, f"{path}/files/{proof.pk}/content").status_code == 403
+                continue
+            assert {f["document_revision_id"] for f in body(r)["items"]} == {str(pk) for pk in mine}
+            for pk in mine:
+                before = AuditEvent.objects.filter(action="platform.document.download").count()
+                r = get(c, f"{path}/files/{pk}/content")
+                oc.validate_response(f"{tpl[path]}/{{document_revision_id}}/content", "get", r)
+                assert (r.status_code, r.content) == (200, b"synthetic bytes")
+                assert r["Content-Disposition"].startswith("attachment;")
+                assert r["X-Content-Type-Options"] == "nosniff"
+                seen = AuditEvent.objects.filter(action="platform.document.download")
+                row = seen.order_by("-occurred_at").first()
+                assert seen.count() == before + 1 and row is not None
+                assert (row.actor_id, row.resource_id) == (who.pk, str(pk))
+            for rev in (secret, foreign, supplier, waiting):
+                r = get(c, f"{path}/files/{rev.pk}/content")
+                assert (r.status_code, code(r)) == (404, "NOT_FOUND"), (role, r.content)
+        # the way of the review: an unrelated supplier contract, and the documents module as a whole
+        assert get(c, "/documents").status_code == 403
+        at = f"/documents/{supplier.document_id}/revisions/{supplier.pk}"
+        assert get(c, at).status_code == get(c, f"{at}/content").status_code == 403
+
+
+@pytest.mark.django_db
+def test_rev1281_who_worked_on_a_case_never_decides_it_whatever_roles_he_holds() -> None:
+    """The path of the review: one person with both roles, everything else done by other people."""
+    both, manager, inspector = holder(QAI, QM), holder(QM), holder(QCI)
+
+    def call(fn: Any, who: Any, record: Any, **kw: Any) -> Any:
+        record.refresh_from_db()
+        key = uuid.uuid4()
+        return fn(who.caller, record.pk, **kw, expected_version=record.row_version, idempotency_key=key)
+
+    def proof(who: Any) -> dict[str, Any]:
+        return {"note": f8.NOTE, "evidence_document_revision_ids": [str(f8.clean_file(who.user).pk)]}
+
+    def refused(fn: Any, record: Any, **kw: Any) -> None:
+        want = ("SELF_APPROVAL_FORBIDDEN", ["VERIFIER_WORKED_ON_CASE"])
+        assert _refusal(lambda: call(fn, both, record, **proof(both), **kw)) == want
+
+    # each kind of work is enough: (opened, contained, analysed)
+    for mine in range(3):
+        people = [both.user if n == mine else inspector.user for n in range(3)]
+        case = f8.investigate(f8.contain(f8.ncr(by=people[0]), people[1]), people[2])
+        act = f8.action(case, owner=inspector.user, by=inspector.user)
+        call(ncr.approve_action_plan, manager, case, note=f8.NOTE)
+        call(capa.complete_action, inspector, act, **proof(inspector))
+        refused(capa.check_effectiveness, act, result="EFFECTIVE")
+        call(capa.check_effectiveness, manager, act, result="EFFECTIVE", **proof(manager))
+        refused(ncr.verify_ncr, case)
+        call(ncr.verify_ncr, manager, case, **proof(manager))
+        refused(ncr.close_ncr, case, verification_acknowledged=True)
+        done = call(ncr.close_ncr, manager, case, **proof(manager), verification_acknowledged=True)
+        assert done.state == "CLOSED"  # the manager who approved, checked and verified may close
+
+
+@pytest.mark.django_db
+def test_rev1282_the_owner_of_an_action_can_complete_it() -> None:
+    inspector, manager = holder(QCI), holder(QM)
+    case = f8.investigated()
+
+    def plan(who: Any) -> Any:
+        return capa.create_action(
+            inspector.caller, case.pk, kind="CORRECTIVE", description_fa=f8.NOTE,
+            owner_user_id=str(who.pk), idempotency_key=uuid.uuid4(),
+        )  # fmt: skip
+
+    want = ("VALIDATION_FAILED", ["ACTION_OWNER_CANNOT_COMPLETE"])
+    for who in (manager, holder("production_manager"), holder("employee")):
+        assert _refusal(lambda who=who: plan(who)) == want
+    made = plan(holder(QAI))
+
+    def change(who: Any) -> Any:
+        return capa.update_action(
+            inspector.caller, made.id, changes={"owner_user_id": str(who.pk)}, expected_version=1,
+            idempotency_key=uuid.uuid4(),
+        )  # fmt: skip
+
+    assert _refusal(lambda: change(manager)) == want
+    assert change(inspector).state == "PLANNED"
+
+
 # ------------------------------------------------------------------------------------------- reverse
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.usefixtures("phase04_tx")
@@ -423,7 +551,13 @@ def test_the_reverse_is_refused_while_a_new_role_has_an_assignment(role: str, en
     try:
         with pytest.raises(RuntimeError, match=rf"PHASE08_MATRIX_ROLLBACK_REFUSED: .*{role}"):
             _migrate(P07_HEAD)
-        assert set(names.MIGRATIONS) <= _applied()
+        # the empty product tables above it are gone already: every migration is its own transaction
+        assert _applied() & set(names.MIGRATIONS) == {
+            names.CORE,
+            names.GUARDS,
+            names.ROLLBACK_GUARD,
+            names.MATRIX,
+        }
         assert set(Role.objects.filter(code__in=M.ROLES).values_list("code", flat=True)) == {QCI, QM}
         assert RoleAssignment.objects.filter(role__code=role, user=who.user).count() == 1
     finally:

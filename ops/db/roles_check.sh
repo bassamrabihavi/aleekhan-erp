@@ -18,12 +18,11 @@
 #      0049 / 0050 objects (matrix v5.0 rows, input signals append-only, repair needs no hard delete) and the
 #      PHASE_05 runtime as the app role (solver run, approval, apply, absence, downtime, input consumer,
 #      run_capacity_solves, job_status); PHASE_06 (06.2): no hard delete, append-only ledgers / raw cells, the
-#      0054 matrix v6.0 rows migration-only (withheld / cross-duty grants refused), no v6.0 role assigned
-#      PHASE_08 (08.2, work-ahead): no hard delete, append-only evidence, case history written by the database only,
-#      the case / CAPA / permit path as the app role
 #      0054 matrix v6.0 rows migration-only (withheld / cross-duty grants refused), no v6.0 role assigned;
 #      06.7: the 0058 tables (input signals append-only, input needs no hard delete), the 0058 / 0059 guards not
-#      removable, and the PHASE_06 runtime as the app role (seed_phase06, job_status, outbox_status)
+#      removable, and the PHASE_06 runtime as the app role (seed_phase06, job_status, outbox_status);
+#      PHASE_08 (08.2, work-ahead): no hard delete, append-only evidence, case history written by the database only,
+#      the case / CAPA / permit path as the app role; 08.2b: the same for inspection, decision, release and return
 #   4. as the READONLY role: SELECT works, writes are refused
 #   5. always drop the database and the roles (trap)
 #
@@ -454,9 +453,13 @@ echo "== app role: PHASE_08 tables (08.2 grants, work-ahead)"
 # and approvals append-only; the case history is written only by its SECURITY DEFINER trigger. The rows of a DRAFT
 # revision and the defects of an OPEN case keep DELETE (triggers).
 P08_NO_DELETE="quality_grade quality_defect quality_sample_plan quality_sample_plan_revision quality_spec
-  quality_spec_revision quality_ncr quality_capa_action quality_defect_report quality_deviation_permit"
+  quality_spec_revision quality_ncr quality_capa_action quality_defect_report quality_deviation_permit
+  quality_inspection quality_release_record quality_product_hold quality_return_notice quality_return_reinspection
+  quality_blocked_goods_disposition"
 P08_APPEND_ONLY="quality_ncr_transition quality_ncr_evidence quality_capa_check quality_defect_report_evidence
-  quality_deviation_permit_approval"
+  quality_deviation_permit_approval quality_measurement quality_inspection_defect quality_grade_result
+  quality_disposition quality_disposition_line quality_disposition_reversal quality_deviation_permit_use
+  quality_return_notice_record quality_return_disposition quality_return_disposition_part quality_product_evidence"
 for t in $P08_NO_DELETE; do
   expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
 done
@@ -469,6 +472,9 @@ expect_denied "app: DISABLE the case guard" "$APP" "ALTER TABLE quality_ncr DISA
 expect_denied "app: replace the case guard function" "$APP" "CREATE OR REPLACE FUNCTION phase08_ncr_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
 expect_denied "app: DROP the sampling range exclusion" "$APP" "ALTER TABLE quality_sample_plan_rule DROP CONSTRAINT ex_quality_sample_plan_rule_range"
 expect_denied "app: TRUNCATE case evidence" "$APP" "TRUNCATE quality_ncr_evidence"
+expect_denied "app: DISABLE the release record guard" "$APP" "ALTER TABLE quality_release_record DISABLE TRIGGER USER"
+expect_denied "app: replace the release record guard function" "$APP" "CREATE OR REPLACE FUNCTION phase08_release_record_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+expect_denied "app: TRUNCATE release records" "$APP" "TRUNCATE quality_release_record CASCADE"
 gap08="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname LIKE 'quality\_%' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
 if [ -z "$gap08" ]; then record "PHASE_08 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_08 guarded tables: privileges revoked" FAIL "$gap08"; fi
 n08="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname LIKE 'quality\_%' AND g.tgname ~ '_(no_delete|append_only)\$'")"
@@ -484,6 +490,31 @@ with transaction.atomic():
 assert counts['closed_cases'] == 1 and counts['history_rows'] == 8 and counts['approved_permits'] == 1, counts
 " >/dev/null 2>"$OUT/app_phase08_runtime.err"
 ); then record "app: PHASE_08 standard, case with a failed and an answering action, permit as the app role" PASS; else record "app: PHASE_08 rows as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase08_runtime.err" | tail -n1 | cut -c1-200)"; fi
+# 08.2b: inspection, decision with a permit, hold, blocked goods, wrong dispatch and reversal as the app role.
+# The order line and its released package (test data of earlier phases) are made by the admin first: the factory
+# of the package skips triggers, which the app role must never be able to do
+goods08="$(cd "$ROOT/backend" && PGDATABASE="$DB" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -v 0 -c "
+from django.db import transaction
+from platform_core.devtools.phase08_product_factories import ordered_goods
+with transaction.atomic():
+    line, package = ordered_goods()
+print('GOODS', line.pk, package.pk)
+" 2>"$OUT/app_phase08_product_setup.err" | sed -n 's/^GOODS //p')"
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from django.db import transaction
+from platform_core.devtools.phase08_product_factories import seed_product_quality
+from platform_core.commercial.models import CustomerOrderLine
+from platform_core.engineering.models import TechnicalPackage
+from platform_core.quality.models import QualityGrade
+line, package = '$goods08'.split()
+ordered = (CustomerOrderLine.objects.get(pk=line), TechnicalPackage.objects.get(pk=package))
+grades = {g.code: g for g in QualityGrade.objects.filter(applies_to='PRODUCT', status='APPROVED')}
+with transaction.atomic():
+    counts = seed_product_quality(grades, ordered)
+assert counts == {'records': 4, 'withdrawn': 1, 'given_back': 1, 'issued': 1}, counts
+" >/dev/null 2>"$OUT/app_phase08_product_runtime.err"
+); then record "app: PHASE_08 inspection, decision, release, hold, return and reversal as the app role" PASS; else record "app: PHASE_08 product quality rows as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase08_product_runtime.err" | tail -n1 | cut -c1-200)"; fi
 # 0054 matrix v6.0 (DEC-094) rows are migration-only: a withheld cell (DEC-015 open) or a cross-duty grant needs
 # a new matrix version; the app role can neither grant it nor assign itself a seeded role silently
 expect_refused "app: grant the withheld v6.0 receipt posting to warehouse_officer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'warehouse.receipt.post', 'SCOPE', '' FROM platform_role r WHERE r.code = 'warehouse_officer'" ck_role_permission_draft_only

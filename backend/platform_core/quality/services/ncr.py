@@ -78,6 +78,31 @@ def add_evidence(
             )
 
 
+def _owner_of(ncr_id: Any) -> inputs.Owner:
+    return inputs.CASE, inputs.ident(ncr_id, "ncr_id")
+
+
+def refuse_who_worked(
+    c: Command, case: QualityNcr, actions: Sequence[QualityCapaAction], *, field: str
+) -> None:
+    """Who checks an effect, verifies or closes did not open, edit, contain or analyse the case and did not
+    own or do an action of it, whatever roles he holds (DEC-143, DEC-147, REV-1281). Approving
+    the plan, the check and the verification do not count as work on the case: these are the decisions of the
+    quality manager. The database refuses the same."""
+    if any(c.by in (a.owner_id, a.completed_by_id) for a in actions):
+        refuse(
+            R8.VERIFIER_IS_ACTION_OWNER,
+            field=field,
+            detail="who carried out an action does not check, verify or close; no substitute is named",
+        )
+    if c.by in (*case.content_editors, case.created_by_id, case.contained_by_id, case.investigated_by_id):
+        refuse(
+            R8.VERIFIER_WORKED_ON_CASE,
+            field=field,
+            detail="who opened, edited, contained or analysed the case does not check, verify or close it",
+        )
+
+
 def _quantity(value: Any, uom: Any) -> dict[str, Any]:
     quantity = inputs.decimal(value, "affected_quantity")
     unit = inputs.optional_text(uom, "affected_uom", 16)
@@ -257,7 +282,9 @@ def investigate_ncr(
 
     def work(c: Command) -> Outcome:
         cause = inputs.text(root_cause_fa, "root_cause_fa", 2000, low=3)
-        files = inputs.files_of(caller, evidence_document_revision_ids, required=False)
+        files = inputs.files_of(
+            caller, evidence_document_revision_ids, required=False, owner=_owner_of(ncr_id)
+        )
         case = c.versioned(QualityNcr, inputs.ident(ncr_id, "ncr_id"), expected_version)
         if case.state != "CONTAINED":  # the way back from ACTION_APPROVED is a new action, not this command
             refuse(R8.STATE_NOT_ALLOWED, field="state", detail="a contained case is analysed")
@@ -324,20 +351,17 @@ def verify_ncr(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """By the quality manager, who neither owned nor did an action of the case (N8-6)."""
+    """By the quality manager, who did not work on the case (:func:`refuse_who_worked`)."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
         memo = inputs.note(note, 1000)
-        files = inputs.files_of(caller, evidence_document_revision_ids, required=True)
+        files = inputs.files_of(
+            caller, evidence_document_revision_ids, required=True, owner=_owner_of(ncr_id)
+        )
         case = c.versioned(QualityNcr, inputs.ident(ncr_id, "ncr_id"), expected_version)
         actions = locked_actions(case)
-        if any(c.by in (a.owner_id, a.completed_by_id) for a in actions):
-            refuse(
-                R8.VERIFIER_IS_ACTION_OWNER,
-                field="ncr_id",
-                detail="who carried out an action does not verify; a substitute is not decided (N8-6)",
-            )
+        refuse_who_worked(c, case, actions, field="ncr_id")
         if case.state != "ACTION_APPROVED":
             refuse(R8.STATE_NOT_ALLOWED, field="state", detail="a case with an approved plan is verified")
         open_point = verify_refusal(action_facts(actions))
@@ -361,15 +385,18 @@ def close_ncr(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """Only a VERIFIED case, with evidence and without an active hold."""
+    """Only a VERIFIED case, with evidence, without an active hold, by somebody who did not work on it."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
         memo = inputs.note(note, 1000)
         if verification_acknowledged is not True:
             refuse(R8.REQUIRED, field="verification_acknowledged")
-        files = inputs.files_of(caller, evidence_document_revision_ids, required=True)
+        files = inputs.files_of(
+            caller, evidence_document_revision_ids, required=True, owner=_owner_of(ncr_id)
+        )
         case = c.versioned(QualityNcr, inputs.ident(ncr_id, "ncr_id"), expected_version)
+        refuse_who_worked(c, case, locked_actions(case), field="ncr_id")
         if case.state == "CLOSED":
             refuse(R8.STATE_NOT_ALLOWED, field="state", detail="the case is already closed")
         if case.state != "VERIFIED":

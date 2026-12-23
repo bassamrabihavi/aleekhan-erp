@@ -1,4 +1,4 @@
-"""PHASE_08 routes (``docs/api/planned/phase-08.yaml``, step 08.4, WORK-AHEAD): the 58 independent operations
+"""PHASE_08 routes (``docs/api/planned/phase-08.yaml``, step 08.4, WORK-AHEAD): the 62 independent operations
 that have a service in the 08.3 engine. Their paths carry ``x-aleekhan-status: implemented-work-ahead``; every
 other path of that file stays planned and is not routed."""
 
@@ -13,6 +13,7 @@ U = "<uuid:{}>".format
 GRADE, SPEC, SPEC_REV = U("grade_id"), U("quality_spec_id"), U("quality_spec_revision_id")
 PLAN, PLAN_REV, DEFECT = U("sample_plan_id"), U("sample_plan_revision_id"), U("defect_id")
 NCR, ACTION, PERMIT = U("ncr_id"), U("capa_action_id"), U("deviation_permit_id")
+FILE = U("document_revision_id")
 
 urlpatterns: list[URLPattern] = [
     path("quality/grades", V.GradesView.as_view()),
@@ -40,6 +41,8 @@ urlpatterns: list[URLPattern] = [
     path(f"quality/defect-reports/{U('defect_report_id')}/triage", C.TriageDefectReportView.as_view()),
     path("quality/ncrs", C.NcrsView.as_view()),
     path(f"quality/ncrs/{NCR}", C.NcrView.as_view()),
+    path(f"quality/ncrs/{NCR}/files", C.NcrFilesView.as_view()),
+    path(f"quality/ncrs/{NCR}/files/{FILE}/content", C.NcrFileContentView.as_view()),
     path(f"quality/ncrs/{NCR}/contain", C.ContainNcrView.as_view()),
     path(f"quality/ncrs/{NCR}/investigate", C.InvestigateNcrView.as_view()),
     path(f"quality/ncrs/{NCR}/approve-action", C.ApproveActionNcrView.as_view()),
@@ -54,6 +57,8 @@ urlpatterns: list[URLPattern] = [
     path(f"quality/capa-actions/{ACTION}/effectiveness-checks", C.CheckCapaActionView.as_view()),
     path("quality/deviation-permits", C.PermitsView.as_view()),
     path(f"quality/deviation-permits/{PERMIT}", C.PermitView.as_view()),
+    path(f"quality/deviation-permits/{PERMIT}/files", C.PermitFilesView.as_view()),
+    path(f"quality/deviation-permits/{PERMIT}/files/{FILE}/content", C.PermitFileContentView.as_view()),
     path(f"quality/deviation-permits/{PERMIT}/submit", C.SubmitPermitView.as_view()),
     path(f"quality/deviation-permits/{PERMIT}/approve", C.ApprovePermitView.as_view()),
     path(f"quality/deviation-permits/{PERMIT}/reject", C.RejectPermitView.as_view()),

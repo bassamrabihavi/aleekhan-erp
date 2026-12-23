@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_08",
   "step": "08.2",
-  "commit_sha": "df5bbc5",
+  "commit_sha": "2dc13b2",
   "status": "PARTIAL",
   "scope": [
     "WORK-AHEAD: PHASE_08 not formally started; PHASE_06 and PHASE_07 not accepted",
@@ -9,9 +9,10 @@
     "Not built: inspections, submissions, dispositions, release record, product holds, returns, permission seed, permit use ledger",
     "08.1 documents and planned contract updated: DEC-019 Q3, REV-1208, REV-1209, source_kind/source_id, new production only",
     "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set",
-    "REWORK after REVIEW.md (REV-1220..1226) and gap-free standard periods: uncommitted on b5bf1a5, REPORT.md section 11",
-    "PERMISSION MATRIX (N8-1, employer card 2026-12-23 06:06 UTC): 28 permissions of the 58 routed operations, two roles; uncommitted on 5dc53cc, REPORT.md section 13",
-    "INTEGRATION part 1: merge of 168d950 (PHASE_06 to 0059, PHASE_07 0700-0703), numbers 0800-0803, matrix 8.0 on 7.0, N8-3 and N8-6 decided, REV-1260..1263, request of PHASE_06; uncommitted on a807093, REPORT.md section 14"
+    "REWORK after REVIEW.md (REV-1220..1226) and gap-free standard periods: commit bf895c9, REPORT.md section 11",
+    "PERMISSION MATRIX (N8-1, employer card 2026-12-23 06:06 UTC): DEC-143, 28 permissions, two roles; committed in 2dc13b2, REPORT.md section 13",
+    "INTEGRATION part 1: merge of 168d950 (PHASE_06 to 0059, PHASE_07 0700-0703), numbers 0800-0803, matrix 8.0 on 7.0, N8-3 and N8-6 decided, REV-1260..1263, request of PHASE_06; commit 2dc13b2, REPORT.md section 14",
+    "FINDINGS of REVIEW_INTEGRATION.md (REV-1280..1286): commit PENDING, REPORT.md section 15"
   ],
   "changes": [
     "NEW backend/platform_core/quality/ (common.py, models.py)",
@@ -21,7 +22,8 @@
     "NEW docs/discovery/PHASE_08_INTEGRATION_NOTES.md",
     "REWORK: quality/models.py, 0057_wa08a, 0057_wa08b, phase08_factories.py, test_phase08_schema.py, test_phase08_db_races.py (content_editors, effective_to, 2 exclusion constraints)",
     "MATRIX: 0057_wa08d_quality_matrix.py, test_phase08_matrix.py, phase08_names.py, phase08_world.py, version and role pins of 14 PHASE_01-06 test files, roles_check.sh; discovery revision 9 and planned contract (agreement with PHASE_07 / 09, documents only)",
-    "INTEGRATION: 0800-0803 (renamed, edited), quality/ (gates, pure, holds, ncr, capa, sampling, standards), engine/events.py, factories, tests of PHASE_01-08 listed in section 14, roles_check.sh, db_roundtrip.sh, grants.sql, three frontend files, planned contract and PHASE_08 documents"
+    "INTEGRATION: 0800-0803 (renamed, edited), quality/ (gates, pure, holds, ncr, capa, sampling, standards), engine/events.py, factories, tests of PHASE_01-08 listed in section 14, roles_check.sh, db_roundtrip.sh, grants.sql, three frontend files, planned contract and PHASE_08 documents",
+    "REWORK1280: 0801, 0803, quality/ (services/files.py new, inputs, commands, refusals, gates, ncr, capa, permits, standards), api/phase08/, factories, PHASE_08 tests and golden refusals, test_phase01_schema.py, planned contract and PHASE_08 documents, roles_check.sh header"
   ],
   "migrations": [
     "0800_phase08_quality_core",
@@ -232,6 +234,66 @@
     {
       "command": "INTEGRATION Playwright phase06.spec.ts",
       "outcome": "SKIPPED"
+    },
+    {
+      "command": "rework1280 ruff, format (part A alone)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/rework1280/01_ruff.log"
+    },
+    {
+      "command": "rework1280 mypy (part A alone)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/rework1280/02_mypy.log"
+    },
+    {
+      "command": "rework1280 makemigrations --check (part A alone)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/rework1280/03_makemigrations_check.log"
+    },
+    {
+      "command": "rework1280 PHASE_08 tests: 268 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/rework1280/04_pytest_phase08.log"
+    },
+    {
+      "command": "rework1280 PHASE_01-03 schema and access tests: 272 passed, 1 failed (stale expectation of the removed document grants; fixed, 273 passed in the next entry)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-08/step-2/logs/rework1280/05a_pytest_phase01_03.log"
+    },
+    {
+      "command": "rework1280 the same after the fix, on the tree with 08.2b: 273 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/05a_pytest_phase01_03.log"
+    },
+    {
+      "command": "rework1280 PHASE_04-05 schema, migrations, privacy: 160 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/rework1280/05b_pytest_phase04_05.log"
+    },
+    {
+      "command": "rework1280 PHASE_06: 234 passed, 3 failed; the 3 fail on clean 31b1ca7 too (next entry)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-08/step-2/logs/rework1280/06a_pytest_phase06.log"
+    },
+    {
+      "command": "rework1280 the 3 PHASE_06 tests on a clean export of 31b1ca7: 3 failed",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-08/step-2/logs/rework1280/06c_phase06_red_tests_on_clean_head.log"
+    },
+    {
+      "command": "rework1280 PHASE_07: 788 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/rework1280/06b_pytest_phase07.log"
+    },
+    {
+      "command": "rework1280 contracts, parity, BOLA: 6073 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/rework1280/07_pytest_contracts.log"
+    },
+    {
+      "command": "rework1280 secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/rework1280/11_secret_scan.log"
     }
   ],
   "security_evidence": [
@@ -243,7 +305,7 @@
     "DEC-019 Q1, Q2 (products) and Q3 (per customer only, employer card 2026-12-22 19:55 UTC) applied",
     "Open: DEC-019 Q4-Q7 and the material list, N8-1..N8-9; guards resting on proposals are listed in PHASE_08_INTEGRATION_NOTES.md section 7",
     "Proposal: a customer standard may be narrowed by product type, never as a fallback",
-    "N8-1 decided (temporary labels: matrix 8.0, DEC-999); 11 cells not settled, narrower right taken: PHASE_08_DISCOVERY.md section 10. N8-3 asked",
+    "N8-1 decided (DEC-143, matrix 8.0); 11 cells not settled, narrower right taken: PHASE_08_DISCOVERY.md section 10",
     "DEC-143 (N8-1) matrix 8.0",
     "N8-3 DECIDED 2026-12-23 06:31 UTC (DEC-145)",
     "N8-6 DECIDED 2026-12-23 10:32 UTC (DEC-147)"
@@ -256,7 +318,8 @@
   ],
   "evidence_paths": [
     "reports/phase-08/step-2/logs/",
-    "reports/phase-08/step-2/logs/integration/"
+    "reports/phase-08/step-2/logs/integration/",
+    "reports/phase-08/step-2/logs/rework1280/"
   ],
   "rollback": "migrate platform_core 0057_phase06_count_entry_mark (refused while a quality_* row exists), then revert the commit",
   "review_request": "PASS"

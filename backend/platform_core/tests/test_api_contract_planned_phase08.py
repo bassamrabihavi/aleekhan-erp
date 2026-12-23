@@ -31,10 +31,10 @@ from . import openapi_contract as oc
 
 PLANNED_PATH: Path = oc.REPO_ROOT / "docs" / "api" / "planned" / "phase-08.yaml"
 STEP = "08.4"
-OPERATION_COUNT = 97
-PATH_COUNT = 78
-ROUTED_OPERATION_COUNT = 58  # step 08.4, independent part
-ROUTED_PATH_COUNT = 43
+OPERATION_COUNT = 101
+PATH_COUNT = 82
+ROUTED_OPERATION_COUNT = 62  # step 08.4, independent part
+ROUTED_PATH_COUNT = 47
 # independent by table, but without a service or table to answer them
 KEPT_PLANNED = {
     "getEffectiveQualitySpec",

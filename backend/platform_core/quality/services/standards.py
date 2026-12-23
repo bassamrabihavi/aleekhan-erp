@@ -20,6 +20,7 @@ from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.context import db_now
+from platform_core.engine.errors import AleekhanError
 from platform_core.material.models import MaterialItem
 from platform_core.product_identity.models import Customer, ProductClass
 from platform_core.product_identity.usecase import authorize
@@ -221,7 +222,19 @@ def _run_on(c: Command, before: QualitySpecRevision) -> None:
     ends = [r.effective_from for r in _approved(before.spec_id) if r.revision_no > before.revision_no]
     end = min((e for e in [*ends, before.planned_effective_to] if e is not None), default=None)
     if end != before.effective_to:
-        c.update(before, effective_to=end)
+        try:
+            c.update(before, effective_to=end)
+        except AleekhanError as exc:
+            if [e.code for e in exc.errors] != [R8.SPEC_LEVEL_CONFLICT.value]:
+                raise
+            refuse(  # REV-1283
+                R8.SPEC_LEVEL_CONFLICT,
+                field="quality_spec_revision_id",
+                detail="the revision before this one would run on into the period of a standard of the other "
+                "level (for all products / for one product type) of this customer. First give the "
+                "revision before it an end (retire it with effective_to), or retire "
+                "the standard of the other level",
+            )
         _record(c, before, "set_window", "window_changed")
 
 

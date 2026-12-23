@@ -16,9 +16,13 @@ BEFORE: Final[str] = import_module(f"{APP}.migrations.{CORE}").Migration.depende
 GUARDS: Final = "0801_phase08_quality_core_guards"
 ROLLBACK_GUARD: Final = "0802_phase08_rollback_guard"
 MATRIX: Final = "0803_phase08_matrix_v80"
-MIGRATIONS: Final = (CORE, GUARDS, ROLLBACK_GUARD, MATRIX)
-HEAD: Final = (APP, MATRIX)
+PRODUCT: Final = "0804_phase08_product_quality"  # 08.2b: inspection, decision, release, returns
+PRODUCT_GUARDS: Final = "0805_phase08_product_quality_guards"
+PRODUCT_ROLLBACK_GUARD: Final = "0806_phase08_product_quality_rollback_guard"
+MIGRATIONS: Final = (CORE, GUARDS, ROLLBACK_GUARD, MATRIX, PRODUCT, PRODUCT_GUARDS, PRODUCT_ROLLBACK_GUARD)
+HEAD: Final = (APP, PRODUCT_ROLLBACK_GUARD)
 TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{GUARDS}").PHASE08_TABLES
+PRODUCT_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{PRODUCT_GUARDS}").PRODUCT_TABLES
 V80: Final = import_module(f"{APP}.migrations.{MATRIX}")
 MOVED_ON: Final[dict[str, str]] = dict.fromkeys(V80.PREVIOUS_VERSIONS, V80.MATRIX_VERSION)
 

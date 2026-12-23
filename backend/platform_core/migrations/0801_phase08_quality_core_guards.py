@@ -26,8 +26,9 @@ the message). Reused: ``platform_touch_row``, ``platform_reject_mutation``, ``pl
 4. NCR (6.6, P08-INV-10 / -11 / -26; guards proposed as N8-6): containment by an ACTIVE hold of the same lot or a
    reason; plan approval needs a PLANNED action and an approver who is not author, planner or owner; the way back only
    when an action failed or was cancelled after approval; VERIFIED only when every action is EFFECTIVE, CANCELLED or
-   answered by an EFFECTIVE one, at least one is EFFECTIVE, with evidence, by nobody who owns an action; CLOSED only
-   with closure evidence and without a linked ACTIVE hold. The history row is written by the database.
+   answered by an EFFECTIVE one, at least one is EFFECTIVE, with evidence; CLOSED only with closure evidence and
+   without a linked ACTIVE hold. Nobody who worked on the case or did an action of it checks, verifies or closes
+   (REV-1281). The history row is written by the database.
 5. CAPA (6.7): planned only while the case is INVESTIGATED; an answer names a NOT_EFFECTIVE action of the same case;
    DONE needs evidence; a result needs a check by somebody who neither owned nor did the action.
 6. Permit (6.8, section 4.2a): both grades APPROVED product grades, the accepted one lower than the required one;
@@ -564,6 +565,14 @@ CREATE TRIGGER trg_quality_spec_revision_guard BEFORE UPDATE ON public.quality_s
     FOR EACH ROW EXECUTE FUNCTION phase08_spec_revision_guard();
 
 -- ------------------------------------------------------------------------------------------ NCR
+-- REV-1281. The columns read here do not change in the step to VERIFIED or CLOSED (frozen content, step columns).
+CREATE FUNCTION phase08_worked_on_case(p_case uuid, p_person uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT EXISTS (SELECT 1 FROM public.quality_ncr
+                    WHERE id = p_case AND (p_person = ANY (content_editors) OR p_person IN (created_by_id, contained_by_id, investigated_by_id)))
+        OR EXISTS (SELECT 1 FROM public.quality_capa_action WHERE ncr_id = p_case AND p_person IN (owner_id, completed_by_id))
+$fn$;
+
 CREATE FUNCTION phase08_ncr_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
@@ -633,6 +642,11 @@ BEGIN
             RAISE EXCEPTION 'ck_quality_ncr_verified_by_other: the verifier owns and did no action of the case (N8-6)'
                 USING ERRCODE = 'check_violation';
         END IF;
+    END IF;
+    -- REV-1281: whatever roles he holds; the plan approval above has its own rule
+    IF NEW.state IN ('VERIFIED', 'CLOSED') AND public.phase08_worked_on_case(NEW.id, step_by) THEN
+        RAISE EXCEPTION 'ck_quality_ncr_decided_by_outsider: who opened, edited, contained or analysed the case, or owned or did an action of it, neither verifies nor closes it (DEC-143, DEC-147)'
+            USING ERRCODE = 'check_violation';
     END IF;
     IF (NEW.state = 'VERIFIED' AND NOT EXISTS (
             -- of this round: added after the plan that is verified was approved (REV-1221)
@@ -781,13 +795,17 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     a record;
 BEGIN
-    SELECT state, owner_id, completed_by_id INTO a FROM public.quality_capa_action WHERE id = NEW.capa_action_id FOR UPDATE;
+    SELECT state, owner_id, completed_by_id, ncr_id INTO a FROM public.quality_capa_action WHERE id = NEW.capa_action_id FOR UPDATE;
     IF a.state IS DISTINCT FROM 'DONE' THEN
         RAISE EXCEPTION 'ck_quality_capa_check_action_done: only a DONE action is checked (it is %)', a.state
             USING ERRCODE = 'check_violation';
     END IF;
     IF NEW.checked_by_id IN (a.owner_id, a.completed_by_id) THEN
         RAISE EXCEPTION 'ck_quality_capa_check_by_other: the checker neither owns nor did the action (P08-INV-11)'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF public.phase08_worked_on_case(a.ncr_id, NEW.checked_by_id) THEN
+        RAISE EXCEPTION 'ck_quality_capa_check_by_outsider: who worked on the case does not check the effect of its actions (REV-1281)'
             USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
@@ -985,6 +1003,7 @@ DROP TRIGGER IF EXISTS trg_quality_ncr_plan_complete ON public.quality_ncr;
 DROP FUNCTION IF EXISTS phase08_ncr_plan_complete();
 DROP TRIGGER IF EXISTS trg_quality_ncr_guard ON public.quality_ncr;
 DROP FUNCTION IF EXISTS phase08_ncr_guard();
+DROP FUNCTION IF EXISTS phase08_worked_on_case(uuid, uuid);
 DROP TRIGGER IF EXISTS trg_quality_spec_revision_guard ON public.quality_spec_revision;
 DROP FUNCTION IF EXISTS phase08_spec_revision_guard();
 DROP TRIGGER IF EXISTS trg_quality_spec_grade_criterion_guard ON public.quality_spec_grade_criterion;

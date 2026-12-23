@@ -230,7 +230,9 @@ def update_permit(
         _check_content(p.kind, p.serial, {**_stored(p), **new})
         consent = new.get("customer_consent_document_revision_id")
         if consent is not None:
-            inputs.file_of(caller, consent, "customer_consent_document_revision_id")
+            inputs.file_of(
+                caller, consent, "customer_consent_document_revision_id", owner=(inputs.PERMIT, p.pk)
+            )
         c.update(p, **new)
         return _record(c, p, "update", "changed", changed=sorted(new))
 

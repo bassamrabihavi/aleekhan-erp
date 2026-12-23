@@ -52,7 +52,7 @@ def test_reverse_leaves_nothing_and_forward_restores_everything() -> None:
         for part, rows in left.items():  # everything else is untouched, byte by byte
             assert set(rows) <= set(schema[part]), part
         gone = {r[0] for r in schema["columns"]} - {r[0] for r in left["columns"]}
-        assert gone == {*TABLES, *p08.TABLES}
+        assert gone == {*TABLES, *p08.TABLES, *p08.PRODUCT_TABLES}
         assert not [r for r in left["functions"] if r[0].startswith(("phase07", "phase08"))]
         assert not [r for r in left["triggers"] if r[0] in TABLES]
         before, catalogue_v70 = _catalogue(), p08.without_v80(catalogue)

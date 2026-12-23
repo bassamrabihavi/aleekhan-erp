@@ -19,6 +19,7 @@ import uuid
 from typing import Any
 
 import pytest
+from django.core.cache import cache
 from django.test import Client
 
 from platform_core.api import permissions
@@ -132,6 +133,7 @@ def test_no_session_no_permission_and_no_mfa(settings: Any) -> None:
     stale = session_client(w.a.user, mfa=False)
     for path, method, op in OPS:
         op_id = op["operationId"]
+        cache.clear()  # more operations than the limit of an address without a session
         for c, status, want in ((anonymous, 401, "AUTHENTICATION_REQUIRED"), (nobody, 403, "ACCESS_DENIED")):
             r = _call(c, path, method, **if_match(1))
             assert (r.status_code, code(r)) == (status, want), (op_id, r.content)

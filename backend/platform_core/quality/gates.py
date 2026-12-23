@@ -42,9 +42,9 @@ APPROVED_GATES: Mapping[str, str] = MappingProxyType(
         "N8-6": (
             "employer card, 2026-12-23 10:32 UTC (DEC-147): a case closes only when at least one "
             "corrective action was done and the quality manager, who is not the person who carried it out, "
-            "verifies its effect with evidence. Not decided: the number format (INTERIM), a waiting period "
-            "before the check (none is enforced), who verifies when the quality manager carried out the "
-            "action (refused)"
+            "verifies its effect with evidence. Nobody who worked on the case checks, verifies or closes it "
+            "(REV-1281). Not decided: the number format (INTERIM), a waiting period before the check (none "
+            "is enforced), who decides when the quality manager worked on the case himself (refused)"
         ),
     }
 )

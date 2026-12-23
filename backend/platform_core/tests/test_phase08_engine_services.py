@@ -596,6 +596,28 @@ def test_rev1260_retiring_a_scheduled_revision_gives_the_earlier_one_its_own_end
     assert end(first) is None
 
 
+def test_rev1283_a_refused_retirement_says_what_to_do(w: World) -> None:
+    """Revision 1 is open, 2 follows with a planned end, then a standard per product type starts."""
+    g = f8.product_grades()["A"]
+    whole = f8.spec()
+    per_type = f8.spec(customer=whole.customer, product_class=f2.product_type())
+    t1, t3 = db_now() + DAY, db_now() + 3 * DAY
+    approve, retire = standards.approve_spec_revision, standards.retire_spec_revision
+    first, second, of_type = _submitted(w, g, whole), _submitted(w, g, whole), None
+    w.do(approve, w.a, first, note=NOTE)
+    w.do(approve, w.a, second, note=NOTE, effective_from=t1)
+    w.do(retire, w.a, second, reason=NOTE, effective_to=t3)
+    of_type = _submitted(w, g, per_type)
+    w.do(approve, w.a, of_type, note=NOTE, effective_from=t3)
+    exc = refused(lambda: w.call(retire, w.a, second, reason=NOTE), R8.SPEC_LEVEL_CONFLICT)
+    assert "give the revision before it an end" in exc.detail and "other level" in exc.detail
+    first.refresh_from_db()  # the way that the text names
+    w.do(retire, w.a, first, reason=NOTE, effective_to=t1)
+    w.do(retire, w.a, second, reason=NOTE)
+    first.refresh_from_db()
+    assert (first.status, first.effective_to) == ("APPROVED", t1)
+
+
 def test_a_scheduled_revision_takes_over_at_its_time_without_a_command(w: World) -> None:
     g = f8.product_grades()["A"]
     s = f8.spec()
@@ -754,11 +776,12 @@ def _plan(w: World, case: QualityNcr, **over: Any) -> QualityCapaAction:
     return QualityCapaAction.objects.get(pk=out.id)
 
 
-def _act(w: World, a: QualityCapaAction, result: str) -> None:
+def _act(w: World, a: QualityCapaAction, result: str, by: Who | None = None) -> None:
+    by = by or w.a2
     a.refresh_from_db()
     w.do(capa.complete_action, w.op, a, note=NOTE, evidence_document_revision_ids=files(w.op))
-    w.do(capa.check_effectiveness, w.a2, a, result=result, note=NOTE,
-         evidence_document_revision_ids=files(w.a2))  # fmt: skip
+    w.do(capa.check_effectiveness, by, a, result=result, note=NOTE,
+         evidence_document_revision_ids=files(by))  # fmt: skip
 
 
 def test_a_case_with_a_failed_and_an_impossible_action_is_closed(opened: World) -> None:
@@ -784,7 +807,7 @@ def test_a_case_with_a_failed_and_an_impossible_action_is_closed(opened: World) 
     refused(lambda: w.call(capa.cancel_action, w.a2, lost, reason=NOTE), R8.STATE_NOT_ALLOWED)
     refused(lambda: w.call(capa.cancel_approved_action, w.m, lost, reason=NOTE), R8.APPROVER_IS_MAKER)
 
-    _act(w, first, "NOT_EFFECTIVE")
+    _act(w, first, "NOT_EFFECTIVE", w.a)  # not w.a2, who edited the case (REV-1281)
     verify: dict[str, Any] = {"note": NOTE, "evidence_document_revision_ids": files(w.a)}
     refused(lambda: w.call(ncr.verify_ncr, w.a, case, **verify), R8.CAPA_ACTION_NOT_ANSWERED)
     w.do(capa.cancel_approved_action, w.a, lost, reason=NOTE)
@@ -796,7 +819,7 @@ def test_a_case_with_a_failed_and_an_impossible_action_is_closed(opened: World) 
     refused(lambda: _plan(w, case, supersedes_action_id=str(answer.pk)), R8.STATE_NOT_ALLOWED)
     w.do(ncr.approve_action_plan, w.a, case, note=NOTE)
     refused(lambda: w.call(ncr.verify_ncr, w.a, case, **verify), R8.CAPA_NOT_EFFECTIVE)
-    _act(w, answer, "EFFECTIVE")
+    _act(w, answer, "EFFECTIVE", w.a)
 
     close: dict[str, Any] = {**verify, "verification_acknowledged": True}
     refused(lambda: w.call(ncr.close_ncr, w.a, case, **close), R8.NCR_NOT_VERIFIED)
@@ -807,6 +830,10 @@ def test_a_case_with_a_failed_and_an_impossible_action_is_closed(opened: World) 
     w.do(ncr.verify_ncr, w.a, case, **verify)
     refused(
         lambda: w.call(ncr.close_ncr, w.a, case, **{**close, "verification_acknowledged": False}), R8.REQUIRED
+    )
+    refused(  # REV-1285: the engine itself asks for a file
+        lambda: w.call(ncr.close_ncr, w.a, case, **{**close, "evidence_document_revision_ids": []}),
+        R8.NCR_EVIDENCE_MISSING,
     )
     w.do(ncr.close_ncr, w.a, case, note=NOTE, evidence_document_revision_ids=files(w.a),
          verification_acknowledged=True)  # fmt: skip

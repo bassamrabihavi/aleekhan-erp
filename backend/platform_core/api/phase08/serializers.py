@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from typing import Any
 
 from django.db.models import Q
 
+from platform_core.documents.models import DocumentRevision
 from platform_core.engine.context import db_now
 from platform_core.quality.models import (
     CapaState,
@@ -413,3 +414,24 @@ def permits(items: Sequence[QualityDeviationPermit]) -> list[Row]:
             }
         )
     return out
+
+
+def record_files(attached: Collection[uuid.UUID]) -> Callable[[Sequence[DocumentRevision]], list[Row]]:
+    """Files of a case or a permit; ``attached`` = the ones that the record itself names."""
+
+    def rows(revisions: Sequence[DocumentRevision]) -> list[Row]:
+        return [
+            {
+                "document_revision_id": str(r.pk),
+                "document_id": str(r.document_id),
+                "title_fa": r.document.title_fa,
+                "original_name": r.original_name,
+                "size_bytes": r.size_bytes,
+                "sha256": r.sha256,
+                "uploaded_at": utc(r.uploaded_at),
+                "attached": r.pk in attached,
+            }
+            for r in revisions
+        ]
+
+    return rows

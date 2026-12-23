@@ -3,8 +3,8 @@
 An action that did not work stays visible and is answered by a new one that names it; an approved action that
 can no longer be done is cancelled by a second person. In both cases planning the next action takes the case
 back to INVESTIGATED in the same transaction, and the new plan needs a new approval; actions that are already
-approved keep running. The effect is checked by the quality manager, never by who owns or did the action
-(N8-6, employer card 2026-12-23); how long to wait before the check is not decided and not enforced."""
+approved keep running. The effect is checked by the quality manager, never by who worked on the case
+(DEC-147, REV-1281); how long to wait before the check is not decided and not enforced."""
 
 from __future__ import annotations
 
@@ -14,11 +14,11 @@ from typing import Any, Final
 
 from django.db.models.functions import Now
 
-from platform_core.authz.policy import Caller, RecordScope
+from platform_core.authz.policy import Caller, RecordScope, can
 from platform_core.identity.models import User, UserStatus
 
 from .. import inputs, machines
-from ..commands import Command, Outcome, db_guard, run
+from ..commands import PERMISSION, Command, Outcome, db_guard, run
 from ..models import (
     CapaKind,
     EffectivenessResult,
@@ -29,7 +29,7 @@ from ..models import (
 )
 from ..pure import may_answer, may_reopen_plan
 from ..refusals import R8, refuse
-from .ncr import action_facts, add_evidence, locked_actions, record_action, record_case
+from .ncr import action_facts, add_evidence, locked_actions, record_action, record_case, refuse_who_worked
 
 
 def _outcome(a: QualityCapaAction, case: QualityNcr) -> Outcome:
@@ -43,10 +43,24 @@ def _locked(c: Command, action_id: Any, expected: int | None) -> tuple[QualityNc
     return case, c.versioned(QualityCapaAction, pk, expected)
 
 
+def _owner_of(action_id: Any) -> inputs.Owner:
+    action = inputs.exists(QualityCapaAction, inputs.ident(action_id, "capa_action_id"))
+    return inputs.CASE, action.ncr_id
+
+
 def _owner(value: Any) -> uuid.UUID:
+    """An active user who can record the completion of his own action. Otherwise the plan would be approved
+    and nobody could carry it out (REV-1282). Who that is, the matrix says; whether people outside quality
+    may own an action is open (discovery 10, cell 9)."""
     pk = inputs.ident(value, "owner_user_id")
     if inputs.exists(User, pk).status != UserStatus.ACTIVE:
         refuse(R8.INVALID, field="owner_user_id", detail="the owner is an active user")
+    if not can(Caller(pk), PERMISSION["completeCapaAction"], RecordScope(owners=frozenset({pk}))):
+        refuse(
+            R8.ACTION_OWNER_CANNOT_COMPLETE,
+            field="owner_user_id",
+            detail="this person has no right to record an action as done; name an inspector as the owner",
+        )
     return pk
 
 
@@ -207,7 +221,9 @@ def complete_action(
 
     def work(c: Command) -> Outcome:
         memo = inputs.note(note, 1000)
-        files = inputs.files_of(caller, evidence_document_revision_ids, required=True)
+        files = inputs.files_of(
+            caller, evidence_document_revision_ids, required=True, owner=_owner_of(capa_action_id)
+        )
         case, a = _locked(c, capa_action_id, expected_version)
         if a.state != "APPROVED":
             refuse(R8.STATE_NOT_ALLOWED, field="state", detail="an approved action is completed")
@@ -230,21 +246,18 @@ def check_effectiveness(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """One check per action, by a person who neither owns nor did it; the
-    action takes the result in the same transaction."""
+    """One check per action, by a person who did not work on the case (``refuse_who_worked``); the action
+    takes the result in the same transaction."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
         verdict = inputs.choice(result, "result", EffectivenessResult.values)
         memo = inputs.note(note, 1000)
-        files = inputs.files_of(caller, evidence_document_revision_ids, required=True)
+        files = inputs.files_of(
+            caller, evidence_document_revision_ids, required=True, owner=_owner_of(capa_action_id)
+        )
         case, a = _locked(c, capa_action_id, expected_version)
-        if c.by in (a.owner_id, a.completed_by_id):
-            refuse(
-                R8.VERIFIER_IS_ACTION_OWNER,
-                field="capa_action_id",
-                detail="who carried out the action does not check it; a substitute is not decided (N8-6)",
-            )
+        refuse_who_worked(c, case, locked_actions(case), field="capa_action_id")
         if a.state != "DONE":
             refuse(R8.STATE_NOT_ALLOWED, field="state", detail="a done action is checked")
         with db_guard(field="capa_action_id"):

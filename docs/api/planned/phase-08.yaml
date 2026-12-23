@@ -5,7 +5,7 @@ info:
   version: 0.7.0-planned
   summary: PLANNED and work-ahead operations of PHASE_08 (QA / QC / NCR / CAPA).
   description: 'Work-ahead draft of step 08.1 (2026-12-22). PHASE_08 is NOT formally started. Every operation is a proposal
-    for step 08.4. Paths with x-aleekhan-status implemented-work-ahead are routed (58 operations); who may use them says
+    for step 08.4. Paths with x-aleekhan-status implemented-work-ahead are routed (62 operations); who may use them says
     the permission matrix of the quality core (DEC-143). The other paths are
     not routed. No grade criterion, defect code, sample size, AQL figure, tolerance or severity threshold is contained
     in this file. Sources and open questions: docs/discovery/PHASE_08_DISCOVERY.md and PHASE_08_DECISION_INPUTS.md.'
@@ -1172,7 +1172,7 @@ paths:
         (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is
         never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        N8-3 is decided (employer card, 2026-12-23): every product is inspected until such a table is approved.'
+        N8-3 is decided (DEC-145, 2026-12-23): every product is inspected until such a table is approved.'
       x-aleekhan-permission: quality.sample_plan.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -3770,6 +3770,95 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: INDEPENDENT
+  /quality/ncrs/{ncr_id}/files:
+    x-aleekhan-status: implemented-work-ahead
+    x-aleekhan-step: '08.4'
+    parameters:
+    - $ref: '#/components/parameters/NcrId'
+    get:
+      tags:
+      - quality-ncr
+      operationId: listNcrFiles
+      summary: Files of a case
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).
+        Only files of this record: attached to it, or registered in the documents module with this record as owner entity.
+        Only scan CLEAN and at most sensitivity S2. The quality roles hold no right on the documents module (REV-1280).'
+      x-aleekhan-permission: quality.ncr.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityRecordFilePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: INDEPENDENT
+  /quality/ncrs/{ncr_id}/files/{document_revision_id}/content:
+    x-aleekhan-status: implemented-work-ahead
+    x-aleekhan-step: '08.4'
+    parameters:
+    - $ref: '#/components/parameters/NcrId'
+    - name: document_revision_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - quality-ncr
+      operationId: downloadNcrFile
+      summary: Download one file of a case (attachment, nosniff)
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).
+        A file that does not belong to this record, or is above S2, answers 404. Sent as downloadDocumentRevision sends it:
+        never rendered inline, and every download is audited.'
+      x-aleekhan-permission: quality.ncr.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: File bytes
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: INDEPENDENT
   /quality/ncrs/{ncr_id}/contain:
     x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
@@ -3896,7 +3985,7 @@ paths:
         (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is
         never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        N8-6 is decided (employer card, 2026-12-23), so no rule gate.'
+        N8-6 is decided (DEC-147, 2026-12-23), so no rule gate.'
       x-aleekhan-permission: quality.ncr.approve_action
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -3953,7 +4042,7 @@ paths:
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.verify` (N8-1
         decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
         the
-        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). N8-6 is decided (employer card, 2026-12-23), so no rule gate.'
+        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). N8-6 is decided (DEC-147, 2026-12-23), so no rule gate.'
       x-aleekhan-permission: quality.ncr.verify
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -4010,7 +4099,7 @@ paths:
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.close` (N8-1
         decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
         the
-        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). N8-6 is decided (employer card, 2026-12-23), so no rule gate.'
+        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). N8-6 is decided (DEC-147, 2026-12-23), so no rule gate.'
       x-aleekhan-permission: quality.ncr.close
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -4314,7 +4403,7 @@ paths:
         (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is
         never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        N8-6 is decided (employer card, 2026-12-23), so no rule gate. The person who cancels is neither the
+        N8-6 is decided (DEC-147, 2026-12-23), so no rule gate. The person who cancels is neither the
         action owner nor the one who planned it.'
       x-aleekhan-permission: quality.ncr.approve_action
       x-aleekhan-mfa-step-up: true
@@ -4428,7 +4517,7 @@ paths:
         `quality.capa.verify_effectiveness` (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers
         404). Fresh MFA step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        N8-6 is decided (employer card, 2026-12-23), so no rule gate.'
+        N8-6 is decided (DEC-147, 2026-12-23), so no rule gate.'
       x-aleekhan-permission: quality.capa.verify_effectiveness
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -4648,6 +4737,95 @@ paths:
           $ref: '#/components/responses/IdempotencyKeyReused'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: INDEPENDENT
+  /quality/deviation-permits/{deviation_permit_id}/files:
+    x-aleekhan-status: implemented-work-ahead
+    x-aleekhan-step: '08.4'
+    parameters:
+    - $ref: '#/components/parameters/DeviationPermitId'
+    get:
+      tags:
+      - quality-deviation
+      operationId: listDeviationPermitFiles
+      summary: Files of a permit
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).
+        Only files of this record: attached to it, or registered in the documents module with this record as owner entity.
+        Only scan CLEAN and at most sensitivity S2. The quality roles hold no right on the documents module (REV-1280).'
+      x-aleekhan-permission: quality.deviation.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityRecordFilePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: INDEPENDENT
+  /quality/deviation-permits/{deviation_permit_id}/files/{document_revision_id}/content:
+    x-aleekhan-status: implemented-work-ahead
+    x-aleekhan-step: '08.4'
+    parameters:
+    - $ref: '#/components/parameters/DeviationPermitId'
+    - name: document_revision_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - quality-deviation
+      operationId: downloadDeviationPermitFile
+      summary: Download one file of a permit (attachment, nosniff)
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.read` (N8-1
+        decided, matrix 8.0; a record outside the caller''s scope answers 404).
+        A file that does not belong to this record, or is above S2, answers 404. Sent as downloadDocumentRevision sends it:
+        never rendered inline, and every download is audited.'
+      x-aleekhan-permission: quality.deviation.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: File bytes
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: INDEPENDENT
@@ -8492,7 +8670,7 @@ components:
             type: string
             format: uuid
           description: Document revision ids (scan CLEAN only; otherwise 409 FILE_NOT_RELEASED).
-      description: verified_by is never an owner of one of the actions (N8-6).
+      description: verified_by is nobody who worked on the case or owned or did one of its actions (DEC-147, REV-1281).
     NcrClosure:
       type: object
       additionalProperties: false
@@ -8833,6 +9011,56 @@ components:
         row_version:
           type: integer
           minimum: 1
+    QualityRecordFile:
+      type: object
+      additionalProperties: false
+      description: A file of a case or a permit. attached is false for a file that is only registered for the record.
+      required:
+      - document_revision_id
+      - document_id
+      - title_fa
+      - original_name
+      - size_bytes
+      - sha256
+      - uploaded_at
+      - attached
+      properties:
+        document_revision_id:
+          type: string
+          format: uuid
+        document_id:
+          type: string
+          format: uuid
+        title_fa:
+          type: string
+          maxLength: 200
+        original_name:
+          type: string
+          maxLength: 255
+        size_bytes:
+          type: integer
+          minimum: 0
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        uploaded_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        attached:
+          type: boolean
+    QualityRecordFilePage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/QualityRecordFile'
+        page:
+          $ref: '#/components/schemas/PageMeta'
     CapaActionPage:
       type: object
       additionalProperties: false
@@ -9850,9 +10078,9 @@ x-aleekhan-conventions:
     - quality-ncr
     - quality-deviation
     - quality-overview
-    operation_count: 97
-    routed_operation_count: 58
-    path_count: 78
+    operation_count: 101
+    routed_operation_count: 62
+    path_count: 82
     permissions:
     - quality.actual_grade.propose
     - quality.capa.complete
@@ -10087,11 +10315,13 @@ x-aleekhan-conventions:
       - VALIDITY_WINDOW_INVALID
       - DEVIATION_GRADES_MISSING
       - DEVIATION_REVISION_MISSING
+      - ACTION_OWNER_CANNOT_COMPLETE
       SELF_APPROVAL_FORBIDDEN:
       - APPROVER_ALREADY_APPROVED
       - APPROVER_IS_MAKER
       - CANCELLER_IS_ACTION_OWNER
       - VERIFIER_IS_ACTION_OWNER
+      - VERIFIER_WORKED_ON_CASE
       - HOLD_RELEASED_BY_APPLIER
       ACCESS_DENIED:
       - QC_RESULT_NOT_BY_PLANNING

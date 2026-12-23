@@ -21,6 +21,10 @@ Abbreviations: `P08` = PHASE_08.md; `ROLES` = `handoff/05_SECURITY/ROLE_PERMISSI
 `SECURITY_BASELINE_FA.md`; `STATE_EVENT`, `DOMAIN` = the files in `handoff/02_DOMAIN_CONTRACTS/`; `ARCH` =
 `ARCHITECTURE_OVERVIEW_FA.md`; `21_28…`, `45_52…` = the two design-catalogue folders; `WH` = `backend/platform_core/warehouse/`.
 
+**Revision 11 (2026-12-23, step 08.2b).** The tables of the product part exist: migrations 0804 (17 tables), 0805 (rules), 0806 (rollback guard). They have no engine, no
+operation and no connected port yet. §5 describes the design; where the built form differs, `PHASE_08_INTEGRATION_NOTES.md` §20 says so. The rule of DEC-145 is a database rule.
+The lock order starts with the work order (P08-INV-27). Incoming (lot) inspection is not built (N8-4).
+
 **Revision 10 (2026-12-23, integration).** The branches of PHASE_06 (to 0059) and PHASE_07 (0700 - 0703) are merged; the migrations are 0800 - 0803. N8-1 is DEC-143.
 **N8-3 is decided** (DEC-145, employer card, 06:31 UTC): every product is inspected until a sampling table of the factory is registered and approved. The hold read uses the
 public read of PHASE_06. **N8-6 is decided** (DEC-147, employer card, 10:32 UTC): a case closes only when at least one corrective action was done and the quality manager, who did not carry it out,
@@ -44,7 +48,7 @@ where the pushed text of the other phase says it; otherwise "agreed in messages,
 own review.
 
 Companions: `PHASE_08_DECISION_INPUTS.md` (DEC-019 in seven questions, N8-1 … N8-9), `PHASE_08_DECISION_PACKET_DRAFT.md` (Persian
-text), `docs/api/planned/phase-08.yaml` (97 planned operations on 78 paths), contract test
+text), `docs/api/planned/phase-08.yaml` (101 planned operations on 82 paths), contract test
 `backend/platform_core/tests/test_api_contract_planned_phase08.py`.
 
 ## 1. Acceptance trace
@@ -200,7 +204,7 @@ INV-09-13; PHASE_07: ebb2820, §15, which locks the work order before its batche
   take the batch **before** any release record; Quality never locks a stock balance.
 - Dispatch takes its order line and document line before the release record (INV-09-05) and no batch. Our permit row is locked after the release
   record and before the balance: **AGREED with PHASE_09 (2026-12-23, passed on by the orchestrator)**.
-- **Booking of permit use (AGREED with PHASE_09, same message; not built, it needs the release record and the shipment line).** PHASE_09 calls our
+- **Booking of permit use (AGREED with PHASE_09, same message; the ledger table and its rules exist since 0804 / 0805, the booking function does not).** PHASE_09 calls our
   booking function once per shipment, with all its lines. The function locks the permits in ascending id. It never locks an order line, a sales
   document line or a stock balance.
 
@@ -365,7 +369,7 @@ Invariants:
 - **P08-INV-08** (DECIDED, QC-02) Only the quantity of ACTIVE release records can be shipped. ON_HOLD, WITHDRAWN and undecided units never.
 - **P08-INV-09** (PROPOSED) Submitted quantity equals the PHASE_07 ledger entry it names; a difference is refused, not corrected here.
 - **P08-INV-10** (DECIDED) CLOSED ⇒ evidence ≥ 1 and a verification.
-- **P08-INV-11** (PROPOSED) Verifier ∉ action owners; checker ≠ owner; decider ≠ inspector; releaser ≠ applier. The grade part follows
+- **P08-INV-11** (first part DECIDED: DEC-143, DEC-147; REV-1281) Who verifies, closes or checks an effect has not worked on the case, whatever roles he holds; (PROPOSED) decider ≠ inspector; releaser ≠ applier. The grade part follows
   "maker-checker … grade" (SEC l.7), which is DECIDED.
 - **P08-INV-12** (limits DECIDED; exact form PROPOSED) A permit covers a grade only by the match rule of §4.2a: kind GRADE_DIFFERENCE, APPROVED, inside
   its window, same serial and unit, accepted grade = actual grade, required grade = required grade of the order, named revision in force. The same
@@ -393,7 +397,9 @@ Invariants:
   while one is OPEN.
 - **P08-INV-26** (N8-6 decided: a corrective action worked; the chain rule is our method) A case is VERIFIED only when every action is EFFECTIVE, CANCELLED or superseded by an EFFECTIVE one (directly or
   through a chain), and at least one **corrective** action is EFFECTIVE. A plan is approved only with a corrective action that can still work. A failed action and its check stay visible.
-- **P08-INV-27** (PROPOSED, state of agreement §4.4) Locks are taken in the order work batch → QC release record → deviation permit → stock balance, never backwards;
+- **P08-INV-28** (DECIDED, DEC-145; database rule since 0805) Without an approved sampling table that the standard names, the inspected quantity equals every open piece:
+  the submitted ones at the first inspection, the undecided and held ones later, the counted ones of a return. Only inspected pieces are decided.
+- **P08-INV-27** (PROPOSED, state of agreement §4.4) Locks are taken in the order work order → work batch → QC release record → deviation permit → stock balance, never backwards;
   several rows of one kind in ascending id.
 
 ## 6. State machines
@@ -434,7 +440,7 @@ PHASE_09 return. A return can be cancelled there only before the goods arrive, s
 | CONTAINED → INVESTIGATED | root cause text | PROPOSED |
 | INVESTIGATED → ACTION_APPROVED | ≥ 1 planned action; at least one corrective; approver is not the author or an owner | corrective action DECIDED (N8-6); approver PROPOSED |
 | ACTION_APPROVED → INVESTIGATED | a new action is planned because one is NOT_EFFECTIVE or was cancelled after approval; same transaction; the new plan needs a new approval; actions already approved keep running | PROPOSED, N8-6 |
-| ACTION_APPROVED → VERIFIED | P08-INV-26; evidence; verifier is not an action owner | effectiveness and **different person DECIDED** (N8-6); superseding PROPOSED |
+| ACTION_APPROVED → VERIFIED | P08-INV-26; evidence; verifier did not work on the case (opened, contained, analysed or edited it, owns or carried out an action); the same rule for the effect check and for CLOSED (REV-1281) | effectiveness and **different person DECIDED** (N8-6); superseding PROPOSED |
 | VERIFIED → CLOSED | evidence ≥ 1; no linked hold still ACTIVE | evidence DECIDED; hold check PROPOSED |
 CLOSED is terminal. A recurrence is a new case. A case opened by mistake has no exit in the handoff; not part of the N8-6 answer.
 ### 6.7 CAPA action — PROPOSED
@@ -518,7 +524,7 @@ page strip "21 … 28" / "45 … 52" REJECTED (catalogue navigation); «منبع
 | Case detail, CAPA list, evidence, close dialog | no mock exists | **needs a design and the employer's sign-off** before 08.5 |
 
 ## 9. Contract summary (`docs/api/planned/phase-08.yaml`, 0.7.0-planned)
-97 operations on 78 paths (38 reads, 59 writes); 41 permissions, 16 with MFA; 132 new schemas; 84 refusal reasons under existing error codes. Tags:
+101 operations on 82 paths (42 reads, 59 writes); 41 permissions, 16 with MFA; 134 new schemas; 86 refusal reasons under existing error codes. Tags:
 standard 25, defect 9, inspection 21, release 14, NCR 17, deviation 9, overview 2.
 - Blocked by DEC-019 (1), with the open question in `x-aleekhan-open-questions`: `getEffectiveQualitySpec` (Q5). Q6 is decided: `approveDeviationPermit` is
   open for a lower grade and waits for N8-8 for the other kinds.
@@ -535,7 +541,7 @@ standard 25, defect 9, inspection 21, release 14, NCR 17, deviation 9, overview 
   `startReturnInspection`, `decideReturnDisposition`, `reverseQcDisposition`, `decideBlockedGoods`; N8-8 `approveDeviationPermit`. `applyProductHold` has no gate: stopping is always possible.
 - `x-aleekhan-build-order`: INDEPENDENT 62, WAITS_PHASE_06 11 (the inspection table is created with
   the incoming inspection), WAITS_PHASE_07 17, WAITS_PHASE_09 7. 59 operations are independent **and** have no open rule gate.
-- N8-1 is decided: the 58 routed operations have a holder (§10); the 13 permissions that only other operations use follow with their step.
+- N8-1 is decided: the 62 routed operations have a holder (§10); the 13 permissions that only other operations use follow with their step.
 - No path, operation id or own schema name collides with the drafts of PHASE_07 (1e48a7d), PHASE_09 (4c0d715) and
   PHASE_11 (b2d13ab). For that `listQcSubmissions` and `QcSubmission` were renamed here (PHASE_07 owns those names).
 - Not offered: delete, NCR reopen or cancel, edit of a release record, any stock or ledger posting, creation of a re-inspection
@@ -570,9 +576,11 @@ commercial_manager, OP = operator_terminal. ● = granted, own = own records onl
 | deviation.approve | MFA, BA, SoD | | | | ● | ● | |
 | deviation.revoke | MFA, BA, SoD | | | | ● | | |
 
-Existing permissions `platform.document.read` and `platform.document.download`, cap S2, for QAI, QCI, QM and CM: the inspector attaches the consent file of the customer and both
-approvers open it (REV-1263); every step of a case names files as evidence (N8-6), and inspectors cannot upload. S2 is the cap of the engineering roles (0036). QM also reads stock and
-material holds and sets the grade of a lot (`qa.material_grade.set`, taken from QAI).
+**Files (REV-1280): no general document right.** `platform.document.read` / `.download` are not given to these roles. A file is read through its record:
+`GET /quality/ncrs/{id}/files` and `/quality/deviation-permits/{id}/files`, each with `/{document_revision_id}/content`. Needed: the read permission of the record, a link
+(attached evidence or consent, or a document that was registered with the record as its owner), CLEAN, at most S2. Every download is audited like one of the document service.
+Any other file is 404. A person may attach a file that he uploaded himself, that he may read, or that was registered for this record.
+QM also reads stock and material holds and sets the grade of a lot (`qa.material_grade.set`, taken from QAI).
 
 **No role both prepares and decides.** One person may still get two roles; then the record rules stop him on his own work. A right opens no rule gate.
 The owner reads and decides nothing (DEC-003). No user is assigned.
@@ -596,7 +604,7 @@ The owner reads and decides nothing (DEC-003). No user is assigned.
 product_hold.read / .apply / .release, release_status.read, release_record.withdraw / .correct, summary.read. After the N8-1 answer
 `incoming_inspection.decide` belongs to QM only (this text had proposed QAI too).
 
-**Material (settled with PHASE_06, 2026-12-23):** `qa.material_grade.set` moved from `qa_inspector` to `quality_manager`; `qa.material_hold.release` stays WITHHELD (DEC-015) and its
+**Material (settled with PHASE_06, 2026-12-23):** `qa.material_grade.set` moved from `qa_inspector` to `quality_manager`; `qa.material_hold.release` stays WITHHELD (DEC-015 is APPROVED since 2026-12-23; the matrix version that grants it is agreed with PHASE_06, REV-1286) and its
 later recipient is `quality_manager`. The inspector keeps reading and applying holds.
 
 **Staffing risk:** with one quality manager, a case he worked on cannot be decided by him, and no substitute is named yet (still open from the N8-1 question).
@@ -615,23 +623,23 @@ phase.** A decision blocks *use*, not building: gated operations are built close
 | Defect report | create, list, triage (serial) | — | batch reference | — |
 | Inspection core (measurement, defect rows, evidence, submit, cancel) | pure engine, judgement function | table and its 9 operations: migration needs the lot table (exists here, phase unaccepted) | submission reference | instrument register from 07; effect N8-7 |
 | Incoming decision | adapter with a fake | real `release_quality_hold` / `set_lot_grade`; WITHHELD grant | — | N8-4; grade part DEC-096; DEC-015 PROVISIONAL |
-| Product inspection, actual grade, disposition | pure balance check | — | batch, submission, ledger service | N8-5; needs the customer's approved criteria |
-| QC release record, hold, withdrawal | pure state machine | — | tables (work batch), locks, all operations | lift, withdraw, correct: N8-5; correct also needs the customer's approved criteria |
+| Product inspection, actual grade, disposition | pure balance check; tables and rules built (0804 / 0805) | — | ledger service, all operations | N8-5; needs the customer's approved criteria |
+| QC release record, hold, withdrawal | pure state machine; tables and rules built (0804 / 0805) | — | locks in the engine, all operations | lift, withdraw, correct: N8-5; correct also needs the customer's approved criteria |
 | Grade allowance, release status | pure rule of Q1 (decided) with synthetic ranks and permits | — | released quantities | none; answers REFUSED until the grades are approved in the system |
 | Lot eligibility function `eligible(...)` | pure function with the exact rule, compared with `lot_refusal` | wiring by PHASE_06 | — | use: DEC-096 |
 | NCR | full machine for LOT / SERIAL subjects | lot FK (exists here) | batch / submission subjects | none (N8-6 decided) |
 | CAPA + effectiveness | all | — | — | none (N8-6 decided) |
 | Deviation permit | draft, submit, reject, revoke, expiry, use arithmetic | — | coverage check at release; use at dispatch (PHASE_09) | approve: none for a lower grade (Q6 decided); other kinds and effect on lots N8-8 |
 | Reversal of a disposition | — | — | ledger service `reverse_quality_disposition` | N8-5 |
-| Blocked-goods disposition | pure limit rule | — | release record; also **waits for 09** | N8-5 |
+| Blocked-goods disposition | pure limit rule; table and rules built (0804 / 0805) | — | operations; also **waits for 09** | N8-5 |
 | Hold state for PHASE_07 (`quality_hold_state`) | — | lot status read | held units, product hold | — |
-| Return re-inspection | pure rule: parts = counted, mark inherited | — | release record table; also **waits for 09** (return, shipment line) | decide: N8-5; PHASE_09 N9-5; needs the customer's approved criteria |
+| Return re-inspection | pure rule: parts = counted, mark inherited; tables and rules built (0804 / 0805) | — | operations; also **waits for 09** (return, shipment line) | decide: N8-5; PHASE_09 N9-5; needs the customer's approved criteria |
 | Summary / activity | NCR, CAPA, permit figures | lot figures | QC figures | — |
 
 Per step:
 | Step | Independent part | Waits |
 |---|---|---|
-| 08.2 Database | `phase08_quality_core` + its guards (**recommended next**) | `phase08_incoming_inspection`: wait for a stable 06 migration set; `phase08_product_quality`: 07 tables; the rest of the permission matrix with its operations |
+| 08.2 Database | `phase08_quality_core` + its guards (**recommended next**) | `phase08_incoming_inspection`: N8-4; `phase08_product_quality`: built as 0804 - 0806; the rest of the permission matrix with its operations |
 | 08.3 Engine | spec / sample / defect / NCR / CAPA / permit machines, Q1 rule, lot eligibility, closed gates, property tests | hold adapter (06), disposition and release record (07); golden tests need approved factory fixtures (criteria of a customer, N8-3) |
 | 08.4 API | the 62 INDEPENDENT operations | 35 marked operations: 11 for 06, 17 for 07, 7 for 09 |
 | 08.5 UI | page 50 after sign-off and a detail design | page 24 (06, sign-off); page 25 (07, sign-off) |
@@ -678,7 +686,7 @@ inspection → product quality.
 - `MOCK_UI_BINDING.md`: §8. `PERMISSION_MATRIX_DRAFT.md`: §10 as a new version (number after PHASE_07).
 - `openapi-draft.yaml`: merge `docs/api/planned/phase-08.yaml`; drop the copies listed in
   `x-aleekhan-conventions.shared_components`; bump the version and `CONTRACT_VERSION`; move the test helpers to `openapi_contract`.
-- `API_RUNTIME.md`, `CHANGELOG.md`: "08.1 planned contract (work-ahead): 97 planned operations, none routed".
+- `API_RUNTIME.md`, `CHANGELOG.md`: "08.1 planned contract (work-ahead): 101 planned operations, 62 routed as work-ahead".
 - `control/decisions`: DEC-019 Q1, Q2, Q3 (with materials) and Q6 answers; N8-1 = DEC-143, N8-3 = DEC-145, N8-6 = DEC-147 (both APPROVED); DEC ids for the other N8 questions; asked times of the other questions.
 - PHASE_06 thread: findings P08-C-05 and P08-C-31 passed on; `eligible(...)` to be wired there. PHASE_05 text l.97 / 256 vs l.258: P08-C-20.
 - PHASE_07 thread: `open_returned_goods_rework`, the lock order, the `disposition_id` link and the hold read are in their text since ebb2820. PHASE_09 thread: the permit row in the lock order and the booking per shipment are agreed (§4.2); still open: closing a blocked-goods disposition short, and the two points at the end of §4.2c.
