@@ -1,4 +1,5 @@
-"""06.4 contract parity of the PHASE_06 endpoints with docs/api/openapi-draft.yaml (0.17.0-draft).
+"""06.4 contract parity of the PHASE_06 endpoints with docs/api/openapi-draft.yaml (0.18.0-draft; 06.6 adds
+the warehouse input freshness / input-need operations).
 
 Successor of ``test_api_contract_planned_phase06`` (06.1 planned rules): 63 of the 81 PHASE_06 operations are
 IMPLEMENTED, so the rules pin what is served:
@@ -256,7 +257,9 @@ def _reachable(nodes: list[Any]) -> set[str]:
 # ---------------------------------------------------------------------------------------- static rules
 def test_phase06_operations_are_implemented_except_the_kept_planned() -> None:
     every = all_phase06_operations()
-    assert len(every) == 81 and len(phase06_operations()) == 63
+    # 06.6: + getWarehouseInputFreshness, listWarehouseInputNeeds, getWarehouseInputNeed,
+    #       resolveWarehouseInputNeed
+    assert len(every) == 85 and len(phase06_operations()) == 67
     planned = oc.planned_paths()
     for path, _m, op in every:
         item = oc.spec()["paths"][path]
@@ -267,7 +270,7 @@ def test_phase06_operations_are_implemented_except_the_kept_planned() -> None:
         else:
             assert path not in planned and "x-aleekhan-step" not in item, path
     assert {op["operationId"] for p, _m, op in every if p in planned} == KEPT_PLANNED
-    assert oc.spec()["info"]["version"] == "0.17.0-draft"
+    assert oc.spec()["info"]["version"] == "0.18.0-draft"
 
 
 def test_contract_conventions_name_the_phase06_rules() -> None:

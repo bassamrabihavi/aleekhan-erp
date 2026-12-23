@@ -255,3 +255,52 @@ describe("REV-0652: the separation panel names and switches the BOM line it show
     expect(screen.queryByTestId("sep-material-select")).toBeNull();
   });
 });
+
+describe("REV-0655: page 49 «Hold» and «نزدیک انقضا» are answered by the server for the whole list", () => {
+  // the fake server answers `held`, `has_expiry` and `sort` like listMaterialLots (contract 0.18.0-draft)
+  const withExpiry = (i: number, status: string, expiry: string | null) => ({ ...lot(i, status), expiry_date: expiry });
+  const rows = [
+    ...Array.from({ length: 55 }, (_, i) => withExpiry(i + 1, "RELEASED", null)),
+    withExpiry(56, "QUARANTINE", null),
+    withExpiry(57, "ON_HOLD", "2031-02-01"),
+    withExpiry(58, "RELEASED", "2030-12-01"),
+  ];
+  const server: Handler = (p, path) => {
+    const held = p.get("held");
+    let hits = rows.filter((r) => (held === "true" ? r.quality_status === "ON_HOLD" || r.quality_status === "QUARANTINE" : true));
+    if (p.get("has_expiry") === "true") hits = hits.filter((r) => r.expiry_date !== null);
+    if (p.get("quality_status")) hits = hits.filter((r) => r.quality_status === p.get("quality_status"));
+    if (p.get("sort") === "expiry") hits = [...hits].sort((a, c) => (a.expiry_date ?? "9999").localeCompare(c.expiry_date ?? "9999"));
+    return paged(hits)(p, path);
+  };
+
+  it("«Hold» asks held=true (ON_HOLD and QUARANTINE) and shows the held lots that sit past the first 50 rows", async () => {
+    const calls = stub(signedIn(["warehouse.stock.read"], { "GET /warehouse/lots": server }));
+    const user = userEvent.setup();
+    renderAt("#/warehouse/stock");
+    await within(await screen.findByTestId("stock-table")).findByText("SYN-LOT-001");
+    await user.click(within(screen.getByTestId("stock-filter")).getByRole("button", { name: "Hold" }));
+    const table = await screen.findByTestId("stock-table");
+    await within(table).findByText("SYN-LOT-056");
+    expect(within(table).getByText("SYN-LOT-057")).toBeInTheDocument();
+    expect(within(table).getAllByTestId("lot-row")).toHaveLength(2);
+    const last = calls.filter((c) => c.path === "/warehouse/lots" && c.params.get("held") === "true");
+    expect(last.length).toBeGreaterThan(0);
+    expect(last.every((c) => c.params.get("quality_status") === null)).toBe(true);
+  });
+
+  it("«نزدیک انقضا» asks has_expiry=true&sort=expiry and keeps the server's order", async () => {
+    const calls = stub(signedIn(["warehouse.stock.read"], { "GET /warehouse/lots": server }));
+    const user = userEvent.setup();
+    renderAt("#/warehouse/stock");
+    await within(await screen.findByTestId("stock-table")).findByText("SYN-LOT-001");
+    await user.click(within(screen.getByTestId("stock-filter")).getByRole("button", { name: "نزدیک انقضا" }));
+    const table = await screen.findByTestId("stock-table");
+    await within(table).findByText("SYN-LOT-058");
+    const shown = within(table).getAllByTestId("lot-row").map((r) => within(r).getByTestId("lot-open").textContent);
+    expect(shown).toHaveLength(2);
+    expect(shown[0]).toContain("SYN-LOT-058"); // 2030-12-01 before 2031-02-01
+    expect(shown[1]).toContain("SYN-LOT-057");
+    expect(calls.some((c) => c.path === "/warehouse/lots" && c.params.get("sort") === "expiry" && c.params.get("has_expiry") === "true")).toBe(true);
+  });
+});

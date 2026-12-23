@@ -119,7 +119,7 @@ def _function_source(name: str) -> str:
 def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix() -> None:
     leaf = _leaf()
     # PHASE_04 0039-0045 (04.2 / 04.3 / 04.6), PHASE_05 0046-0050 (05.2 / 05.6) and PHASE_06 0051-0054 (06.2)
-    # + 0055 (06.3 R1) + 0056-0057 (06.4) and PHASE_11 1101-1103 (11.2, temporary numbers) sit on top
+    # + 0055 (06.3 R1) + 0056-0059 (06.4, 06.6) and PHASE_11 1101-1103 (11.2, temporary numbers) sit on top
     assert leaf == (APP, "1103_phase11_seed_rollback_guard")
     _drop_synthetic_new_kind_counters()
     schema_before, matrix_before = _snapshot(), _matrix()

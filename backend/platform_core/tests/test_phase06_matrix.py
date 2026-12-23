@@ -44,7 +44,7 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 APP = "platform_core"
-HEAD = (APP, "1103_phase11_seed_rollback_guard")  # 11.2 (temporary number) on top of 0057
+HEAD = (APP, "1103_phase11_seed_rollback_guard")  # 11.2 (temporary number) on top of 0059
 BEFORE = (APP, "0053_phase06_rollback_guard")
 OWNER_GUARDS = ("platform_role_permission_guard", "platform_role_kind_guard", "platform_permission_ba_guard")
 

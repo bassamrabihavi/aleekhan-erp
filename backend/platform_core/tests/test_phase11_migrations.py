@@ -33,7 +33,7 @@ from platform_core.tests.test_phase04_migrations import (
 from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx  # pytest fixture
 from platform_core.tests.test_phase11_schema import _run as _job_run
 
-BEFORE = (APP, "0057_phase06_count_entry_mark")
+BEFORE = (APP, "0059_phase06_profile_revision_decision_guard")
 HEAD = (APP, "1103_phase11_seed_rollback_guard")
 GUARDS = import_module("platform_core.migrations.1102_phase11_db_guards")
 SEED = import_module("platform_core.migrations.1103_phase11_seed_rollback_guard")

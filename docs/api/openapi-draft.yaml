@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API
-  version: 0.17.0-draft
+  version: 0.18.0-draft
   summary: PHASE_00 + PHASE_01 platform contract + PHASE_02 identity/commercial + PHASE_03 engineering/supply/toolroom
     operations (all implemented; 03.4) + PHASE_04 materials/BOM/OPC/time/production-sheet operations (all implemented; 04.4)
     + PHASE_05 planning / resources / maintenance operations (implemented; 05.4) + PHASE_05 integration read models
@@ -23636,6 +23636,8 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
       x-aleekhan-recommended-option:
       - DEC-100
       - DEC-103
@@ -24640,6 +24642,191 @@ paths:
           $ref: '#/components/responses/RateLimited'
     x-aleekhan-planned-reason: 'Not implemented in 06.4: the 06.3 engine retires an empty location only and has no rename or reason
       for it; a partial PATCH would silently drop fields. Stays PLANNED (not routed).'
+  /warehouse/input-freshness:
+    get:
+      tags:
+      - warehouse-stock
+      operationId: getWarehouseInputFreshness
+      summary: Freshness of the warehouse inputs (consumer delivery, input needs, requirement run, Rahkaran queue)
+      description: 'Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404). Read model of the warehouse input consumer `warehouse.material_inputs` (06.6): states, worst first,
+        INPUT_UNKNOWN (an input event was lost to a dead letter, not replayed and not discarded), ACTION_NEEDED (an OPEN input
+        need), PENDING_DELIVERY (subscribed upstream events not consumed yet), CURRENT. The Rahkaran block is the snapshot queue:
+        the stale banner of the ACCOUNTED snapshot (basis TECHNICAL_DEFAULT while DEC-016 is open), the last successful
+        import, STAGED snapshots not accounted, import failures since the last success, open conflict items of the source and
+        open reconciliation findings. Nothing here opens a rule gate. Cache-Control no-store; no ETag.
+
+        '
+      x-aleekhan-permission: warehouse.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarehouseInputFreshness'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
+  /warehouse/input-needs:
+    get:
+      tags:
+      - warehouse-stock
+      operationId: listWarehouseInputNeeds
+      summary: List warehouse input needs (newest first)
+      description: 'Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404). Raised by the warehouse input consumer (06.6) when an upstream change hits an OPEN separation or a
+        not-closed GAP case; one OPEN need per (reason, target). Nothing is changed automatically.
+
+        '
+      x-aleekhan-permission: warehouse.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/WarehouseInputNeedStatus'
+      - name: reason
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/WarehouseInputNeedReason'
+      - name: target_type
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/WarehouseInputNeedTarget'
+      - name: serial_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarehouseInputNeedPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
+  /warehouse/input-needs/{input_need_id}:
+    parameters:
+    - $ref: '#/components/parameters/InputNeedId'
+    get:
+      tags:
+      - warehouse-stock
+      operationId: getWarehouseInputNeed
+      summary: Get a warehouse input need
+      description: Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404).
+      x-aleekhan-permission: warehouse.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarehouseInputNeed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
+  /warehouse/input-needs/{input_need_id}/resolve:
+    parameters:
+    - $ref: '#/components/parameters/InputNeedId'
+    post:
+      tags:
+      - warehouse-stock
+      operationId: resolveWarehouseInputNeed
+      summary: Resolve or dismiss an OPEN warehouse input need (a note is mandatory; nothing else changes)
+      description: 'Requires permission `warehouse.reservation.confirm` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a
+        record outside it answers 404) - the permission of cancelSeparation. If-Match = the row version (ETag) of the resource
+        (412 on a stale version). OPEN -> RESOLVED | DISMISSED (409 STATE_NOT_ALLOWED otherwise). No separation, reservation,
+        GAP case or stock row is touched by this call.
+
+        '
+      x-aleekhan-permission: warehouse.reservation.confirm
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WarehouseInputNeedResolveRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarehouseInputNeed'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/lots:
     get:
       tags:
@@ -24682,6 +24869,35 @@ paths:
           type: string
           minLength: 1
           maxLength: 64
+      - name: held
+        in: query
+        required: false
+        description: REV-0655 (06.6) - true = ON_HOLD or QUARANTINE lots (both outside free stock), false = neither; on the
+          whole list, never one page.
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+      - name: has_expiry
+        in: query
+        required: false
+        description: REV-0655 (06.6) - true = lots with an expiry date, false = lots without one.
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+      - name: sort
+        in: query
+        required: false
+        description: REV-0655 (06.6) - newest (default, newest created first) or expiry (nearest expiry first, lots without an
+          expiry last, then the lot id); the cursor follows the chosen order.
+        schema:
+          type: string
+          enum:
+          - newest
+          - expiry
       responses:
         '200':
           description: Success
@@ -28241,6 +28457,13 @@ components:
       schema:
         type: string
         format: uuid
+    InputNeedId:
+      name: input_need_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     SeparationId:
       name: separation_id
       in: path
@@ -28403,6 +28626,17 @@ components:
             $ref: '#/components/schemas/Problem'
     IdempotencyKeyReused:
       description: Same Idempotency-Key used for a different request
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/X-Request-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    DependencyUnavailable:
+      description: 'DEPENDENCY_UNAVAILABLE: a required dependency failed on every attempt (06.6 Rahkaran import: a transient
+        database failure on every attempt of its retry with exponential backoff, TECHNICAL DEFAULT; nothing was stored). Retry
+        later with the same Idempotency-Key.'
       headers:
         X-Request-ID:
           $ref: '#/components/headers/X-Request-ID'
@@ -49426,6 +49660,323 @@ components:
       - UNKNOWN
       description: PARAMETER = warehouse.snapshot.max_age_hours given by the employer (DEC-016); TECHNICAL_DEFAULT = the labelled
         24 h seed of the source (migration 0006) while DEC-016 is open; UNKNOWN = no source.
+    WarehouseInputFreshnessState:
+      type: string
+      enum:
+      - INPUT_UNKNOWN
+      - ACTION_NEEDED
+      - PENDING_DELIVERY
+      - CURRENT
+      description: Worst first (06.6). INPUT_UNKNOWN = an input event was lost to a dead letter (not replayed, not discarded).
+    WarehouseInputNeedReason:
+      type: string
+      enum:
+      - SERIAL_CANCELLED
+      - ORDER_CANCELLED
+      - ORDER_CHANGED
+      - PACKAGE_SUPERSEDED
+      - CONVERSION_RETIRED
+      - INPUT_DELIVERY_FAILED
+    WarehouseInputNeedTarget:
+      type: string
+      enum:
+      - SEPARATION
+      - GAP_CASE
+      - GLOBAL
+    WarehouseInputNeedStatus:
+      type: string
+      enum:
+      - OPEN
+      - RESOLVED
+      - DISMISSED
+    WarehouseInputSignalKind:
+      type: string
+      enum:
+      - ORDER_RELEASED
+      - ORDER_CHANGED
+      - ORDER_CANCELLED
+      - SERIAL_CANCELLED
+      - PACKAGE_RELEASED
+      - PACKAGE_SUPERSEDED
+      - CONVERSION_APPROVED
+      - CONVERSION_RETIRED
+      - MATERIAL_STATUS
+      - SCHEDULE_COMMITTED
+      - PROGRAM_VERSION
+    WarehouseCountByCode:
+      type: object
+      additionalProperties:
+        type: integer
+        minimum: 1
+    WarehouseInputFreshness:
+      type: object
+      additionalProperties: false
+      description: Read model of the warehouse input consumer (06.6). Counts by kind / reason / code only; never a value of a
+        source, a quantity or a code of an item.
+      required:
+      - checked_at
+      - state
+      - open_input_needs
+      - open_by_reason
+      - delivery
+      - requirement_run
+      - rahkaran
+      properties:
+        checked_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        state:
+          $ref: '#/components/schemas/WarehouseInputFreshnessState'
+        open_input_needs:
+          type: integer
+          minimum: 0
+        open_by_reason:
+          $ref: '#/components/schemas/WarehouseCountByCode'
+        delivery:
+          $ref: '#/components/schemas/PlanningInputDelivery'
+        requirement_run:
+          oneOf:
+          - $ref: '#/components/schemas/WarehouseRequirementRunFreshness'
+          - type: 'null'
+        rahkaran:
+          $ref: '#/components/schemas/RahkaranQueue'
+    WarehouseRequirementRunFreshness:
+      type: object
+      additionalProperties: false
+      required:
+      - requirement_run_id
+      - computed_at
+      - state
+      - signals_since_run
+      - signals_by_kind
+      - newer_snapshot_accounted
+      properties:
+        requirement_run_id:
+          type: string
+          format: uuid
+        computed_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        state:
+          type: string
+          enum:
+          - INPUT_UNKNOWN
+          - INPUT_CHANGED
+          - CURRENT
+        signals_since_run:
+          type: integer
+          minimum: 0
+        signals_by_kind:
+          $ref: '#/components/schemas/WarehouseCountByCode'
+        newer_snapshot_accounted:
+          type: boolean
+    RahkaranQueue:
+      type: object
+      additionalProperties: false
+      description: Rahkaran snapshot queue (06.6, read only towards Rahkaran). attention lists the codes, worst first.
+      required:
+      - source_code
+      - snapshot
+      - import
+      - staged_snapshots
+      - newest_staged_as_of
+      - open_conflicts
+      - open_conflicts_by_kind
+      - open_reconciliations
+      - open_findings
+      - attention
+      properties:
+        source_code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{2,63}$
+        snapshot:
+          $ref: '#/components/schemas/SnapshotBanner'
+        import:
+          $ref: '#/components/schemas/RahkaranImportFreshness'
+        staged_snapshots:
+          type: integer
+          minimum: 0
+        newest_staged_as_of:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        open_conflicts:
+          type: integer
+          minimum: 0
+        open_conflicts_by_kind:
+          $ref: '#/components/schemas/WarehouseCountByCode'
+        open_reconciliations:
+          type: integer
+          minimum: 0
+        open_findings:
+          type: integer
+          minimum: 0
+        attention:
+          type: array
+          maxItems: 6
+          items:
+            type: string
+            enum:
+            - SNAPSHOT_NOT_ACCOUNTED
+            - SNAPSHOT_STALE
+            - IMPORT_FAILED
+            - SNAPSHOT_STAGED_NOT_ACCOUNTED
+            - CONFLICTS_OPEN
+            - FINDINGS_OPEN
+    RahkaranImportFreshness:
+      type: object
+      additionalProperties: false
+      required:
+      - freshness
+      - last_success_at
+      - last_as_of
+      - threshold_basis
+      - failures_since_success
+      properties:
+        freshness:
+          type: string
+          enum:
+          - fresh
+          - stale
+          - never
+          description: Import-time freshness of the source (00.6 framework; TECHNICAL DEFAULT basis until DEC-016).
+        last_success_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        last_as_of:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        threshold_basis:
+          type: string
+          enum:
+          - TECHNICAL_DEFAULT
+          - OWNER_APPROVED
+          - UNKNOWN
+        failures_since_success:
+          type: integer
+          minimum: 0
+    WarehouseInputSignalRef:
+      type: object
+      additionalProperties: false
+      required:
+      - signal_id
+      - kind
+      - event_type
+      - delivery
+      - occurred_at
+      - received_at
+      properties:
+        signal_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/WarehouseInputSignalKind'
+        event_type:
+          type: string
+          maxLength: 150
+        delivery:
+          type: string
+          enum:
+          - PROCESSED
+          - DEAD_LETTERED
+        occurred_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        received_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+    WarehouseInputNeed:
+      type: object
+      additionalProperties: false
+      description: Conflict-queue item of the warehouse consumer (06.6); never an automatic change of warehouse work.
+      required:
+      - input_need_id
+      - reason
+      - target_type
+      - separation_id
+      - gap_case_id
+      - serial_id
+      - status
+      - resolution_note
+      - signal
+      - resolved_by
+      - resolved_at
+      - created_at
+      - row_version
+      properties:
+        input_need_id:
+          type: string
+          format: uuid
+        reason:
+          $ref: '#/components/schemas/WarehouseInputNeedReason'
+        target_type:
+          $ref: '#/components/schemas/WarehouseInputNeedTarget'
+        separation_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        gap_case_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        serial_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          $ref: '#/components/schemas/WarehouseInputNeedStatus'
+        resolution_note:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+        signal:
+          $ref: '#/components/schemas/WarehouseInputSignalRef'
+        resolved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        resolved_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        created_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        row_version:
+          type: integer
+          minimum: 1
+    WarehouseInputNeedPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/WarehouseInputNeed'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    WarehouseInputNeedResolveRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      - note
+      properties:
+        outcome:
+          type: string
+          enum:
+          - RESOLVED
+          - DISMISSED
+        note:
+          type: string
+          minLength: 3
+          maxLength: 500
     SnapshotBanner:
       type: object
       additionalProperties: false

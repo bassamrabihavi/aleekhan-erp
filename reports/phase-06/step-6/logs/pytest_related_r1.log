@@ -1,0 +1,46 @@
+........................F............................................... [  5%]
+........................................................................ [ 11%]
+........................................................................ [ 16%]
+........................................................................ [ 22%]
+........................................................................ [ 27%]
+........................................................................ [ 33%]
+........................................................................ [ 39%]
+........................................................................ [ 44%]
+........................................................................ [ 50%]
+........................................................................ [ 55%]
+........................................................................ [ 61%]
+........................................................................ [ 67%]
+........................................................................ [ 72%]
+........................................................................ [ 78%]
+........................................................................ [ 83%]
+........................................................................ [ 89%]
+........................................................................ [ 95%]
+..............................................................           [100%]
+=================================== FAILURES ===================================
+_________ test_every_catalogued_phase06_event_is_asserted_in_this_file _________
+
+    def test_every_catalogued_phase06_event_is_asserted_in_this_file() -> None:
+        src = Path(__file__).read_text(encoding="utf-8")
+        phase06 = [
+            s.event_type
+            for s in map(CATALOGUE.get, CATALOGUE.event_types)
+            if s is not None
+            and (
+                s.producer in {"platform_core.warehouse"}
+                or s.event_type.startswith(("integration.import_profile", "integration.reconciliation"))
+                or s.event_type in {"platform.integration.source_cells_stored", "supply.requirement_run.computed"}
+            )
+        ]
+        assert len(phase06) >= 50
+        missing = [e for e in phase06 if f'emitted("{e}"' not in src]
+>       assert missing == [], missing
+E       AssertionError: ['warehouse.input_need.dismissed', 'warehouse.input_need.raised', 'warehouse.input_need.resolved']
+E       assert ['warehouse.i...eed.resolved'] == []
+E         
+E         Left contains 3 more items, first extra item: 'warehouse.input_need.dismissed'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_engine_services.py:1110: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase06_engine_services.py::test_every_catalogued_phase06_event_is_asserted_in_this_file
+1 failed, 1285 passed in 2477.52s (0:41:17)
