@@ -4,9 +4,8 @@ DRAFT -> REVIEWED -> ISSUED -> EXPIRED | REVISED | WITHDRAWN. The content of a r
 its insert; a change is a new revision. The price and the margin basis are typed (P10-D4 is open: no fixed
 margin or validity); the margin is price minus unit cost, stored only when the estimate is COMPLETE. The
 author neither reviews nor issues. Issuing needs a REVIEWED estimate and a last valid day that is not past;
-it closes the revision issued before, and an older revision never replaces a newer one. After the validity
-of an issued revision has ended, a new one needs an estimate of a later date (fresh prices), nothing is
-extended in place.
+it closes the revision issued before, and an older revision never replaces a newer one. Nothing is extended in
+place, and fresh prices are needed after a validity has ended (:func:`_fresh_prices`).
 """
 
 from __future__ import annotations
@@ -21,6 +20,7 @@ from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.uow import UnitOfWork, unit_of_work
+from platform_core.product_identity.jalali import TEHRAN
 from platform_core.product_identity.models import Customer, PartyStatus
 
 from . import machines
@@ -75,12 +75,19 @@ def _touch(quote_id: uuid.UUID, caller: Caller) -> None:
     Quote.objects.filter(pk=quote_id).update(updated_by_id=caller.user_id)
 
 
-def _fresh_prices(quote_id: uuid.UUID, estimate: Estimate, on: dt.date) -> None:
+def _fresh_prices(customer_id: uuid.UUID, estimate: Estimate, on: dt.date) -> None:
+    """After the validity of an offer has ended, the same customer gets the same style revision only with an
+    estimate that is later in both its date and the day it was calculated. This holds over all quotes of the
+    customer: our strict choice until P10-D10 is answered. A withdrawn offer counts once its last valid day is
+    over. An estimate of a future day is not usable yet."""
+    if estimate.as_of > on:
+        refuse(R10.INVALID, field="estimate_id", detail="the estimate is of a future day")
     ended = QuoteRevision.objects.filter(
-        quote_id=quote_id,
-        status__in=(QuoteStatus.ISSUED, QuoteStatus.EXPIRED),
+        quote__customer_id=customer_id,
+        estimate__style_revision_id=estimate.style_revision_id,
+        status__in=(QuoteStatus.ISSUED, QuoteStatus.EXPIRED, QuoteStatus.WITHDRAWN),
         valid_until__lt=on,
-        valid_until__gte=estimate.as_of,
+        valid_until__gte=min(estimate.as_of, estimate.created_at.astimezone(TEHRAN).date()),
     )
     if ended.exists():
         refuse(
@@ -115,7 +122,7 @@ def _insert(
         estimate_id,
         field="estimate_id",
     )
-    _fresh_prices(quote.pk, estimate, today())
+    _fresh_prices(quote.customer_id, estimate, today())
     last = QuoteRevision.objects.filter(quote=quote).aggregate(m=Max("revision_no"))["m"] or 0
     rev = QuoteRevision.objects.create(
         quote=quote,
@@ -272,7 +279,7 @@ def issue_quote_revision(
         estimate = lock(Estimate, rev.estimate_id)
         if estimate.status != EstimateStatus.REVIEWED:
             refuse(R10.ESTIMATE_NOT_REVIEWED, field="estimate_id")
-        _fresh_prices(rev.quote_id, estimate, on)
+        _fresh_prices(rev.quote.customer_id, estimate, on)
         if QuoteRevision.objects.filter(
             quote_id=rev.quote_id, revision_no__gt=rev.revision_no, status__in=QUOTE_ISSUED
         ).exists():
@@ -306,11 +313,13 @@ def withdraw_quote_revision(
     expected_version: int | None,
     request_id: uuid.UUID | None = None,
 ) -> QuoteRevision:
-    """Ends an issued offer. The author may do it with the issue permission: it approves nothing."""
+    """Ends an issued offer. The author may do it with the issue permission: it approves nothing.
+    After the last valid day the offer has ended by itself: it becomes EXPIRED, with the reason kept."""
     authorize(caller, ISSUE)
     why = text(note, field="note")
     with unit_of_work(caller.context(request_id)) as uow:
         rev = _locked(revision_id, expected_version)
-        _close(uow, caller, rev, QuoteStatus.WITHDRAWN, why)
+        ended = rev.valid_until is not None and rev.valid_until < today()
+        _close(uow, caller, rev, QuoteStatus.EXPIRED if ended else QuoteStatus.WITHDRAWN, why)
         _touch(rev.quote_id, caller)
     return rev

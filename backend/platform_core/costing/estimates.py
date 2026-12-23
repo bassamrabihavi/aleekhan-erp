@@ -6,13 +6,19 @@ transaction. While a component has no approved policy every estimate is INCOMPLE
 reviewed or issued.
 
 A published standard is found as in ``time_standards.find_published``: exactly one for the operation,
-otherwise none.
+otherwise none. One that starts after ``as_of`` (day in Tehran) does not count. One that engineering flagged
+for revalidation is named by its line, but its minutes are not used: ``TIME_STANDARD_MISSING``.
+
+The quantity is whole: the output unit is an order unit, and those (PIECE, PAIR; DEC-058) are counted. Whether
+a result fits is decided by ``pure.check_limits`` without any rate or price (REV-1041).
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 from collections import defaultdict
+from decimal import Decimal
 from typing import Any, Final
 
 from django.db import models
@@ -32,6 +38,7 @@ from platform_core.engineering.opc_models import (
 from platform_core.engineering.time_models import StandardStatus, TimeStandard
 from platform_core.material.models import ConversionStatus, MaterialUom, MaterialUomConversion
 from platform_core.material.units import Factor
+from platform_core.product_identity.jalali import TEHRAN
 from platform_core.product_identity.models import StyleRevision
 
 from . import machines, policy
@@ -58,6 +65,7 @@ from .p10common import (
     write,
 )
 from .pure import (
+    MAX_QUANTITY,
     CostInputs,
     MaterialIn,
     OperationIn,
@@ -105,14 +113,16 @@ def _text(value: Any) -> str | None:
     return None if value is None else str(value)
 
 
-def _operations(opc: OpcRevision) -> list[OperationIn]:
+def _operations(opc: OpcRevision, as_of: dt.date) -> list[OperationIn]:
     published: dict[uuid.UUID, list[TimeStandard]] = defaultdict(list)
     for s in TimeStandard.objects.filter(
         style_revision_id=opc.style_revision_id,
         opc_operation__opc_revision=opc,
         status=StandardStatus.PUBLISHED,
     ):
-        published[s.opc_operation_id].append(s)
+        assert s.effective_from_utc is not None  # ck_engineering_time_standard_published_by_other
+        if s.effective_from_utc.astimezone(TEHRAN).date() <= as_of:
+            published[s.opc_operation_id].append(s)
     classes: dict[tuple[uuid.UUID, str], list[uuid.UUID]] = defaultdict(list)
     for r in OpcResourceRequirement.objects.filter(opc_revision=opc).select_related("resource_class"):
         classes[r.operation_id, r.resource_class.kind].extend([r.resource_class_id] * r.quantity)
@@ -131,6 +141,7 @@ def _operations(opc: OpcRevision) -> list[OperationIn]:
             s.setup_person_min_per_batch,
             s.setup_machine_min_per_batch,
             s.wait_calendar_min,
+            s.revalidation_required,
         )
 
     return [
@@ -143,14 +154,15 @@ def _operations(opc: OpcRevision) -> list[OperationIn]:
             o.min_persons,
             o.optional,
             o.alternative_group,
+            len(published.get(o.pk, [])) > 1,
         )
         for o in OpcOperation.objects.filter(opc_revision=opc)
     ]
 
 
-def collect_inputs(bom: BomRevision, opc: OpcRevision, *, quantity: Any, as_of: Any) -> CostInputs:
+def collect_inputs(bom: BomRevision, opc: OpcRevision, *, quantity: Decimal, as_of: dt.date) -> CostInputs:
     nodes, materials = _materials(bom)
-    operations = _operations(opc)
+    operations = _operations(opc, as_of)
     in_force = (
         models.Q(status__in=_IN_FORCE, effective_from__lte=as_of)
         & (models.Q(effective_to__isnull=True) | models.Q(effective_to__gt=as_of))
@@ -209,9 +221,9 @@ def create_estimate(
     request_id: uuid.UUID | None = None,
 ) -> Estimate:
     authorize(caller, MANAGE)
-    qty = decimal_in(quantity, field="quantity", places=6)
-    if qty == 0:
-        refuse(R10.INVALID, field="quantity", detail="the quantity is greater than zero")
+    qty = decimal_in(quantity, field="quantity", places=6, at_most=MAX_QUANTITY)
+    if qty == 0 or qty % 1:
+        refuse(R10.INVALID, field="quantity", detail="a whole number of pieces or pairs, greater than zero")
     on = day(as_of, field="as_of")
     with unit_of_work(caller.context(request_id)) as uow:
         style = one(StyleRevision.objects.all(), style_revision_id, field="style_revision_id")
@@ -232,8 +244,12 @@ def create_estimate(
                 rule_version=policy.RULE_VERSION,
             )
             stored = [ln.stored_qty for ln in result.lines]
-        except OutOfRange:
-            refuse(R10.INVALID, field="quantity", detail="a result has more than 18 digits before the point")
+        except OutOfRange:  # only from check_limits: says nothing about a rate or price
+            refuse(
+                R10.INVALID,
+                field="quantity",
+                detail="the material quantities and minutes of this quantity are above the technical limit",
+            )
         est = Estimate.objects.create(
             estimate_no=document_no("ES"),
             style_revision=style,

@@ -4,7 +4,8 @@ is no setting, environment variable or database toggle.
 
 Answered (docs/discovery/PHASE_10_DECISION_PACKET_DRAFT.md): DEC-021 (c), a labour rate is computed from the
 real pay of the skill group, machine rates are entered; P10-D9 (a), pay is the full cost to the employer.
-Everything in this module is an open follow-up and is closed: a missing policy is a named problem, never
+P10-D8 is PROVISIONAL (:data:`SMALL_GROUP_BELOW`). Everything else in this module is an open follow-up and is
+closed: a missing policy is a named problem, never
 zero and never a guess.
 """
 
@@ -18,11 +19,11 @@ from types import MappingProxyType
 from typing import Final
 
 DEC_021: Final = "DEC-021"
-RULE_VERSION: Final = "p10-standard-cost-1"
+RULE_VERSION: Final = "p10-standard-cost-2"
 
-# P10-D8, open: a group with FEWER members than this is small, its rate is pay data. None = not approved:
-# every labour group is treated as small (fail closed).
-SMALL_GROUP_BELOW: int | None = None
+# P10-D8, PROVISIONAL (DEC-068 default, 2026-12-23): a group with FEWER members than this is small, its rate
+# is pay data. A later answer of the employer wins. None would treat every labour group as small (closed).
+SMALL_GROUP_BELOW: int | None = 3
 
 
 class OpenComponent(StrEnum):

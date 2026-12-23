@@ -5,7 +5,7 @@ employer 2026-12-22: a labour rate is computed inside HR from the real pay of a 
 run (``hr_labour_rate_run``, INV-10-16); machine and overhead rates are entered. P10-D9 (a): pay is the full
 cost to the employer. OPEN: the minutes it is divided by, overhead drivers, tooling / packaging / fixed
 cost, P10-D2 .. D4. The tables hold no rate, price, margin or validity and decide no costing rule. The rate
-of a small group reveals pay: hiding it is P10-D8 (open) and the task of the API.
+of a small group reveals pay: hiding it is P10-D8 (PROVISIONAL, ``policy``) and the task of the API.
 
 Guards of migration 1002: resource class kind of a card, no overlapping APPROVED / SUPERSEDED period per key,
 decided content frozen, estimate lines only while the estimate is DRAFT and their exact sources, the total is

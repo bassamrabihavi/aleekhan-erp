@@ -68,7 +68,7 @@ def _period(r: RateRevision | MaterialPriceRevision) -> dict[str, Any]:
 
 
 def rate_revision(r: RateRevision, access: Access) -> dict[str, Any]:
-    """``small_group`` tells how the rate is treated: true while no threshold is approved (P10-D8)."""
+    """``small_group`` tells how the rate is treated: true below the threshold of P10-D8."""
     small = run_restricted(r.labour_rate_run)
     out = {
         **_period(r),

@@ -63,7 +63,7 @@ Status words as in `CONFLICTS.md`.
 |---|---|---|---|
 | P10-C1 | The phase file calls the rate entity `CostRateRevision`; P34 splits it into `LaborRateVersion`, `MaterialPriceVersion`, overhead | `PHASE_10.md`; P34 `DATA_MODEL.md` | PROPOSED: `CostRateRevision` for labour / machine / overhead, separate `MaterialPriceRevision` because its owner is Supply, not Finance (P34 permissions). |
 | P10-C2 | P34 «HR: مالک نرخ واقعی حقوق» suggests the labour cost rate comes from salaries; `TC/06` says costing keeps an aggregate rate; the phase rule is "no employee pay exposure" | as cited | RESOLVED (employer card 2026-12-22 17:29 UTC, DEC-021 (c), not the recommended (a)): labour rates are computed from the real pay of the members of each skill group. Machine and overhead rates stay entered by Finance. The computation runs inside HR; costing receives only the group rate and the run id. |
-| P10-C3 | A rate for a class with one or two people reveals their pay even when labelled aggregate | derived from C2 | OPEN → P10-D8. This conflicts with DEC-022 (Finance sees no individual pay): in a group of one the rate is that person's pay. PROPOSED safe default: a small group is flagged, and its rate, its cost lines and any total from which it can be subtracted are shown only to readers with `hr.payroll.read`. The group size is an owner parameter; one member is always small. |
+| P10-C3 | A rate for a class with one or two people reveals their pay even when labelled aggregate | derived from C2 | PROVISIONAL (fewer than 3 people) → P10-D8. This conflicts with DEC-022 (Finance sees no individual pay): in a group of one the rate is that person's pay. PROPOSED safe default: a small group is flagged, and its rate, its cost lines and any total from which it can be subtracted are shown only to readers with `hr.payroll.read`. The group size is an owner parameter; one member is always small. |
 | P10-C4 | Skill level: PHASE_05 stores TRAINED / LEARNER per resource class; page 38 uses levels 1 to 5 with certificates | `workforce/models.py`; P38 | PROPOSED (P10-D6): keep the PHASE_05 row as the only thing scheduling reads; add level, certificate and training as HR detail that refers to it. A level never makes a LEARNER schedulable. |
 | P10-C5 | PHASE_05 forbids pay, contact and performance columns in the roster (DEC-086 APPROVED, INV-05-14) | `workforce/models.py` | RESOLVED: PHASE_10 adds separate tables in a separate module; `workforce_member` stays unchanged. |
 | P10-C6 | SWU: 60 person-minutes is only a proposal. DEC-012 (b) APPROVED: no fixed value yet, decide before PHASE_07 | DEC-012; `TC/03`; `ENGINE_CONTRACT.json` | OPEN, owned by the PHASE_07 thread. PHASE_10 reads the approved scale revision; without one every SWU figure answers `RULE_NOT_APPROVED` (Gate b). |
@@ -133,8 +133,10 @@ approved revision sets the end date and SUPERSEDED status of the previous one, n
 missing input). An `INCOMPLETE` estimate shows its known lines but no total.
 ### 6.3 Quote revision
 `DRAFT → REVIEWED → ISSUED → EXPIRED | REVISED | WITHDRAWN`. Issue needs a COMPLETE, REVIEWED estimate, a validity date
-and an approver other than the author. After expiry a new revision with fresh prices is needed; nothing is extended in
-place.
+and an approver other than the author. After expiry a new offer with fresh prices is needed; nothing is extended in
+place. The rule holds per customer and style revision, not per quote (P10-D10, our choice until answered): the estimate is
+dated and calculated after the last valid day. Withdrawing an offer after its last valid day makes it EXPIRED. An estimate
+of a future day is not used for a quote.
 ### 6.4 Pay change request
 `DRAFT → PERFORMANCE_REVIEW → HR_REVIEW → MANAGEMENT_APPROVAL → APPROVED → EFFECTIVE`; any stage `→ REJECTED`;
 `DRAFT → WITHDRAWN`. `submitPayChangeRequest` leaves DRAFT; `EFFECTIVE` is reached when the pay record is inserted on

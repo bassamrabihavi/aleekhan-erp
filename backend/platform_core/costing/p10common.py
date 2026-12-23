@@ -52,6 +52,8 @@ __all__ = [
 ]
 
 NOTE_MAX: Final = 2000
+# PostgreSQL text takes neither NUL nor a lone surrogate
+_UNSTORABLE: Final = re.compile(r"[\x00\ud800-\udfff]")
 
 
 def text(value: Any, *, field: str, max_len: int = NOTE_MAX) -> str:
@@ -60,18 +62,31 @@ def text(value: Any, *, field: str, max_len: int = NOTE_MAX) -> str:
         refuse(R10.REQUIRED, field=field)
     if not isinstance(value, str) or len(value.strip()) > max_len:
         refuse(R10.INVALID, field=field, detail=f"{field} is text of at most {max_len} characters")
+    if _UNSTORABLE.search(value):
+        refuse(R10.INVALID, field=field, detail=f"{field} holds a character that cannot be stored")
     return value.strip()
 
 
-def decimal_in(value: Any, *, field: str, places: int) -> Decimal:
-    """Non-negative decimal given as text, int or Decimal; at most 18 integer digits; never a float."""
+def _too_long(value: int | Decimal) -> bool:
+    """Checked before the number is written out: that fails or fills the memory for a huge one."""
+    if isinstance(value, int):
+        return value.bit_length() > 64
+    return not value.is_finite() or len(value.as_tuple().digits) > 100 or not -100 < value.adjusted() < 100
+
+
+def decimal_in(value: Any, *, field: str, places: int, at_most: Decimal | None = None) -> Decimal:
+    """Non-negative decimal given as text, int or Decimal; at most 18 integer digits; never a float.
+    ``at_most`` = a technical limit of the caller."""
     if value is None or value == "":
         refuse(R10.REQUIRED, field=field)
     if isinstance(value, (float, bool)) or not isinstance(value, (str, int, Decimal)):
         refuse(R10.INVALID, field=field, detail="decimal text, never a float")
-    raw = format(value, "f") if isinstance(value, Decimal) else str(value)
+    too_long = not isinstance(value, str) and _too_long(value)
+    raw = "" if too_long else format(value, "f") if isinstance(value, Decimal) else str(value)
     if not re.fullmatch(rf"[0-9]{{1,18}}(\.[0-9]{{1,{places}}})?", raw, re.ASCII):
         refuse(R10.INVALID, field=field, detail=f"non-negative decimal, at most 18 + {places} digits")
+    if at_most is not None and Decimal(raw) > at_most:
+        refuse(R10.INVALID, field=field, detail=f"at most {at_most:f}")
     return Decimal(raw)
 
 

@@ -25,8 +25,8 @@ note or margin basis. A consumer that needs a figure reads it through the API wi
 | `costing.quote_revision.reviewed` | another person reviews it | same |
 | `costing.quote_revision.issued` | another person issues it | same |
 | `costing.quote_revision.revised` | the issue of a newer revision closes it, same transaction | same |
-| `costing.quote_revision.expired` | a newer revision is issued after its last valid day, same transaction | same |
-| `costing.quote_revision.withdrawn` | an issued revision is withdrawn | same |
+| `costing.quote_revision.expired` | after its last valid day a newer revision is issued (same transaction) or it is withdrawn | same |
+| `costing.quote_revision.withdrawn` | an issued revision is withdrawn up to its last valid day | same |
 
 ## HR and metrics (part 2)
 
@@ -55,7 +55,7 @@ the outbox (discovery 6.6). A labour rate run cannot be made yet and has no even
 Limits today:
 
 - No job expires a quote. The status stays `ISSUED` after the last valid day until a newer revision is
-  issued, so a consumer compares `valid_until` itself.
+  issued or it is withdrawn, so a consumer compares `valid_until` itself.
 - With the shipped policy every estimate is incomplete (open follow-ups of DEC-021), so `estimate.reviewed` and
   the quote events from `reviewed` on do not occur yet.
 - Reading a pay-restricted figure writes the audit action `costing.restricted_rate.read`, not an event.

@@ -51,6 +51,7 @@ from .p10common import (
     text,
     write,
 )
+from .pure import MAX_AMOUNT
 from .refusals import R10, refuse
 
 RATE_PROPOSE: Final = "costing.rate.propose"
@@ -148,7 +149,7 @@ def propose_rate(
             refuse(R10.COSTING_METHOD_NOT_APPROVED, field="card_id", detail="no overhead driver is approved")
         if labour_rate_run_id is not None:
             refuse(R10.INVALID, field="labour_rate_run_id", detail="only a labour rate names a run")
-        amount = decimal_in(amount_rial, field="amount_rial", places=4)
+        amount = decimal_in(amount_rial, field="amount_rial", places=4, at_most=MAX_AMOUNT)
         last = RateRevision.objects.filter(card=card).aggregate(m=Max("revision_no"))["m"] or 0
         rev = RateRevision.objects.create(
             card=card,
@@ -182,7 +183,7 @@ def propose_material_price(
     authorize(caller, PRICE_PROPOSE)
     if basis not in PriceBasis.values:
         refuse(R10.INVALID, field="basis")
-    amount = decimal_in(amount_rial, field="amount_rial", places=4)
+    amount = decimal_in(amount_rial, field="amount_rial", places=4, at_most=MAX_AMOUNT)
     start = day(effective_from, field="effective_from")
     last_day = None if valid_until is None else day(valid_until, field="valid_until")
     if last_day is not None and last_day < start:
@@ -191,7 +192,8 @@ def propose_material_price(
     with unit_of_work(caller.context(request_id)) as uow:
         material = one(MaterialItem.objects.all(), material_id, field="material_id")
         lock(MaterialItem, material.pk)
-        if not isinstance(uom_id, str) or not MaterialUom.objects.filter(pk=uom_id).exists():
+        uom_id = text(uom_id, field="uom_id", max_len=16)
+        if not MaterialUom.objects.filter(pk=uom_id).exists():
             refuse(R10.INVALID, field="uom_id", detail="unknown unit")
         supplier = (
             None if supplier_id is None else one(Supplier.objects.all(), supplier_id, field="supplier_id")
@@ -261,6 +263,8 @@ def _decide[M: (RateRevision, MaterialPriceRevision)](
         not_maker(caller, rev.proposed_by_id, rev.created_by_id)
         edge(machines.PERIOD, rev.status, target)
         if target == PeriodStatus.APPROVED:
+            if rev.amount_rial > MAX_AMOUNT:  # proposed before the limit
+                refuse(R10.INVALID, field="amount_rial", detail="above the technical limit")
             decided = rows.select_for_update().filter(
                 status__in=[s for s in PERIOD_DECIDED if s != PeriodStatus.REJECTED],
                 **{k: getattr(rev, k) for k in key},

@@ -126,7 +126,7 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
 - Author unknown: with `created_by` NULL the "not the writer" rules pass, and `updated_by` is not compared. The engine
   always sets `created_by` and `proposed_by` to the acting person.
 - Business dates (`as_of`, `effective_from`, `assessed_on`, `issued_on`, `started_on`) are entered, not checked
-  against the clock. A pay record and a labour rate run are never of a future date.
+  against the clock; only a quote refuses an estimate of a future day (engine). A pay record and a labour rate run are never of a future date.
 - A metric that is truly zero because no source row exists cannot be OK (no lineage row to name). Decided in 10.3
   (`analytics/pure.py`): the calculation names a row it read as evidence, which becomes lineage with the contribution 0;
   without evidence the snapshot is UNAVAILABLE, never zero.
@@ -139,8 +139,14 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
 - That a labour rate equals the result of its run, the minutes, and which members belong to a group
   (all of them, LEARNER included?): engine, after the minutes basis is decided. Pay is the full cost to the
   employer (P10-D9 (a)).
-- Hiding the rate of a small group: it is stored in clear in `costing_rate_revision` and `costing_estimate_line`
-  (P10-D8, API).
+- Technical limits of an estimate, so that no result overflows and no refusal depends on a rate or price (engine,
+  `costing/pure.check_limits`): at most 10^7 products, whole numbers only; a rate or price of at most 10^9 rial; at most
+  10^9 - 1 units of material and minutes together. A stored amount above the limit counts as absent.
+- Start day of a time standard against `as_of`, its revalidation flag and its output unit: engine, named problems
+  `TIME_STANDARD_MISSING` and `UOM_CONVERSION_MISSING`. A standard that is already superseded is not used for an earlier
+  `as_of`.
+- Hiding the rate of a small group (P10-D8, PROVISIONAL: fewer than 3 members): it is stored in clear in
+  `costing_rate_revision` and `costing_estimate_line` and hidden by the engine (`costing/access.py`).
 - Source rows of `OVERHEAD_DRIVER` and `COMPONENT_POLICY` lines: their tables do not exist yet (policy open).
 - Class of a rate against the class of the operation, and the unit of a price against the stock unit: engine.
 - Audit and outbox rows, permissions, MFA, "read implies log row": engine and API (10.3, 10.4).

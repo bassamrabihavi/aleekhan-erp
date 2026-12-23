@@ -158,5 +158,5 @@ def test_the_same_request_sent_twice_at_once_makes_one_estimate(people: tuple[Wh
         results = list(pool.map(send, range(2)))
     done = [r for r in results if not isinstance(r, AleekhanError)]
     assert all(r.code == ErrorCode.IDEMPOTENCY_IN_PROGRESS for r in results if isinstance(r, AleekhanError))
-    assert [replayed for _answer, replayed in done].count(False) == 1
-    assert len({answer["id"] for answer, _replayed in done}) == 1 == Estimate.objects.count()
+    assert [r.replayed for r in done].count(False) == 1
+    assert len({r.response.body["id"] for r in done}) == 1 == Estimate.objects.count()

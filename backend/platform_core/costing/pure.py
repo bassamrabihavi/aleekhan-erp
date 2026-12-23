@@ -13,8 +13,13 @@ line with one named problem and no amount; one problem removes the total. Nothin
 average or an expired value, and ``None`` minutes mean "not measured", which is not zero.
 
 **Undecided rules** become ``COMPONENT_POLICY_MISSING``: the components of :class:`~.policy.CostPolicy`, the
-number of set-up batches, which of several alternatives or price bases counts, whether an optional operation
+number of set-up batches, minutes of persons or machines measured on a WAIT operation, which of several
+alternatives or price bases counts, whether an optional operation
 counts and how minutes are divided over several skill or machine classes of one operation.
+
+**Limits (technical, not a business rule).** :func:`check_limits` decides alone whether a result fits, before
+any rate or price is looked at (REV-1041): an answer that depended on the amount would let a caller find a
+hidden rate by trying quantities.
 
 **Hash.** ``input_hash`` covers ids, revision numbers, quantities, dates and problems, never a rate or
 price: with everything else known the hash of one amount could be found by trying, and a labour rate may be
@@ -63,6 +68,11 @@ ONE: Final = Decimal(1)
 MONEY_STEP: Final = Decimal("0.0001")
 QTY_STEP: Final = Decimal("0.000001")
 LIMIT: Final = Decimal(10) ** 18  # contract MoneyRial / DecimalText: at most 18 integer digits
+# Technical limits, see check_limits. MAX_AMOUNT x MAX_USE stays below LIMIT.
+MAX_QUANTITY: Final = Decimal(10) ** 7  # products of one estimate
+MAX_AMOUNT: Final = Decimal(10) ** 9  # rial per minute, or per unit of a material
+MAX_USE: Final = Decimal(10) ** 9 - 1  # all material quantities and minutes of one estimate added up
+MAX_DIGITS: Final = 300  # of one quantity; with a factor and an amount (24 digits each) below the precision
 
 PERSON_MINUTE: Final = "person-minute"
 MACHINE_MINUTE: Final = "machine-minute"
@@ -172,6 +182,7 @@ class StandardIn:
     setup_person_min: Decimal | None
     setup_machine_min: Decimal | None
     wait_min: Decimal | None
+    revalidation: bool = False  # flagged by engineering: its minutes are not used until a new revision
 
 
 @dataclass(frozen=True)
@@ -186,6 +197,9 @@ class OperationIn:
     min_persons: int = 1
     optional: bool = False
     alternative_group: str = ""
+    ambiguous: bool = (
+        False  # several standards are published and nothing says which counts: ``standard`` = None
+    )
 
 
 @dataclass(frozen=True)
@@ -292,6 +306,8 @@ def _material_line(m: MaterialIn, gross: Decimal | None, chosen: bool, inp: Cost
     if len(usable) > 1:  # several bases or units: which one counts is not decided (P10-D3)
         return line(gross, unit, P.COMPONENT_POLICY_MISSING)
     price, factor = usable[0]
+    if price.amount > MAX_AMOUNT:  # stored before the limit: as if there were none, whatever the quantity
+        return line(gross, unit, P.MATERIAL_PRICE_MISSING)
     return line(gross * factor, price.unit, None, price)
 
 
@@ -369,13 +385,15 @@ def _timed(
         return line(None, P.TIME_STANDARD_MISSING)
     if times is None:
         return line(minutes, P.COMPONENT_POLICY_MISSING)
-    if std.output_unit is not None and std.output_unit != inp.output_unit:
-        return line(None, P.UOM_CONVERSION_MISSING)  # minutes per another unit than the one that is priced
+    if std.output_unit != inp.output_unit:  # another unit than the one that is priced, or an unknown one
+        return line(None, P.UOM_CONVERSION_MISSING)
     qty = minutes * times
     if len(needed) > 1:
         return line(qty, P.COMPONENT_POLICY_MISSING)
     rate = _rate(RateKind.LABOUR if labour else RateKind.MACHINE, next(iter(needed)), inp) if needed else None
-    return line(qty, None, rate) if rate else line(qty, P.RATE_MISSING)
+    if rate is None or rate.amount > MAX_AMOUNT:  # above: stored before the limit, as if there were none
+        return line(qty, P.RATE_MISSING)
+    return line(qty, None, rate)
 
 
 def _operation(op: OperationIn, chosen: bool, inp: CostInputs, policy: CostPolicy) -> list[CostLine]:
@@ -383,7 +401,7 @@ def _operation(op: OperationIn, chosen: bool, inp: CostInputs, policy: CostPolic
     is_setup, is_machine = op.kind == "SETUP", op.kind == "MACHINE"
     needs_person = not is_machine or op.min_persons > 0 or bool(op.skill_classes)
     main = C.SETUP_LABOUR if is_setup else C.LABOUR if needs_person else C.MACHINE
-    if std is None or not chosen:
+    if std is None or std.revalidation or not chosen:
         problem = P.TIME_STANDARD_MISSING if chosen else P.COMPONENT_POLICY_MISSING
         return [
             CostLine(
@@ -415,12 +433,45 @@ def _operation(op: OperationIn, chosen: bool, inp: CostInputs, policy: CostPolic
     return out
 
 
+_NO_STANDARD: Final = CostLine(
+    C.LABOUR, S.TIME_STANDARD, None, None, None, PERSON_MINUTE, P.TIME_STANDARD_MISSING
+)
+
+
+def _waiting(op: OperationIn) -> list[CostLine]:
+    """Minutes of persons or machines measured on a WAIT operation: whether they are charged is not decided,
+    so each is a named problem, also when waiting itself is not charged."""
+    std = op.standard
+    if std is None:
+        return [_NO_STANDARD] if op.ambiguous else []
+    measured = (
+        (C.LABOUR, std.person_min),
+        (C.MACHINE, std.machine_min),
+        (C.SETUP_LABOUR, std.setup_person_min),
+        (C.SETUP_MACHINE, std.setup_machine_min),
+    )
+    return [
+        CostLine(
+            component,
+            S.TIME_STANDARD,
+            std.id,
+            std.revision_no,
+            None,
+            PERSON_MINUTE if component in (C.LABOUR, C.SETUP_LABOUR) else MACHINE_MINUTE,
+            P.COMPONENT_POLICY_MISSING,
+        )
+        for component, minutes in measured
+        if minutes
+    ]
+
+
 def _operations(inp: CostInputs, policy: CostPolicy) -> list[CostLine]:
+    waiting = [ln for o in inp.operations if o.kind == "WAIT" for ln in _waiting(o)]
     work = [o for o in inp.operations if o.kind != "WAIT"]
     if not work:
-        return [CostLine(C.LABOUR, S.TIME_STANDARD, None, None, None, PERSON_MINUTE, P.TIME_STANDARD_MISSING)]
+        return [_NO_STANDARD, *waiting]
     groups = Counter(o.alternative_group for o in work if o.alternative_group)
-    return [
+    return waiting + [
         ln
         for o in work
         for ln in _operation(o, not o.optional and groups[o.alternative_group] < 2, inp, policy)
@@ -455,6 +506,55 @@ def _undecided(inp: CostInputs, policy: CostPolicy) -> list[CostLine]:
     return out
 
 
+# ---------------------------------------------------------------------------------------------- limits
+def _largest_factor(m: MaterialIn, inp: CostInputs) -> Decimal:
+    """Over every approved conversion of the line's unit, not the one its price needs: which unit a price has
+    is no business of this check."""
+    own = (None, m.line.material_key)
+    return max(
+        (
+            f.factor
+            for f in inp.factors
+            if f.from_code == m.line.unit and (str(f.material_id) if f.material_id else None) in own
+        ),
+        default=ONE,
+    )
+
+
+def check_limits(inp: CostInputs, policy: CostPolicy) -> None:
+    """Refuses inputs whose result might not fit (:class:`OutOfRange`), from the quantity, BOM, minutes and
+    conversion factors alone: no rate, no price and not whether one exists.
+
+    Proof that nothing after it overflows. Let u_i be the quantities of the priced lines. Each is counted
+    below with a factor at least as large as the one used, so sum(u_i) <= MAX_USE, and a rate or price above
+    MAX_AMOUNT is never used. Rounding adds at most 0.00005 to each of n lines:
+    total <= MAX_USE x MAX_AMOUNT + 0.00005 n = 10^18 - 10^9 + 0.00005 n < 10^18 for n < 2 x 10^13.
+    The quantity is whole and at least 1, so unit cost <= total. A unit price is in [0, 10^18), so the margin
+    is between -10^18 and 10^18. MAX_DIGITS keeps every product exact, so no amount raises ``Inexact`` either.
+    """
+    if inp.quantity > MAX_QUANTITY:
+        raise OutOfRange("quantity")
+    batches = ONE if policy.setup_batches is None else policy.setup_batches
+    try:
+        with exact():
+            used = ZERO
+            gross = gross_quantities(inp.nodes, (m.line for m in inp.materials), inp.quantity)
+            for m in inp.materials:
+                qty = gross[m.id]
+                if qty is None:
+                    continue
+                if len(qty.as_tuple().digits) > MAX_DIGITS:
+                    raise OutOfRange("digits")
+                used += qty * max(ONE, _largest_factor(m, inp))
+            for std in (o.standard for o in inp.operations if o.standard is not None):
+                used += ((std.person_min or ZERO) + (std.machine_min or ZERO)) * inp.quantity
+                used += ((std.setup_person_min or ZERO) + (std.setup_machine_min or ZERO)) * batches
+    except Inexact:
+        raise OutOfRange("digits") from None
+    if used > MAX_USE:
+        raise OutOfRange("consumption")
+
+
 # ---------------------------------------------------------------------------------------------- calculation
 def _text(value: Decimal | None) -> str | None:
     if value is None:
@@ -477,15 +577,15 @@ def _identity(ln: CostLine) -> list[str]:
 
 
 def calculate(inp: CostInputs, policy: CostPolicy, *, rule_version: str) -> Calculation:
-    if inp.quantity <= 0:
-        raise ValueError("the quantity is positive")
+    if inp.quantity < 1 or inp.quantity % 1:
+        raise ValueError("the quantity is a positive whole number")
+    check_limits(inp, policy)
     with exact():
         lines = [*_materials(inp), *_operations(inp, policy), *_undecided(inp, policy)]
         lines.sort(key=lambda ln: (_ORDER[ln.component], _identity(ln)))
         amounts = [ln.amount for ln in lines if ln.amount is not None]
         total = sum(amounts, ZERO) if len(amounts) == len(lines) else None
-        if total is not None and total >= LIMIT:
-            raise OutOfRange("more than 18 integer digits")
+        assert total is None or total < LIMIT  # check_limits
         doc = {
             "rule": rule_version,
             "style_revision": str(inp.style_revision_id),
@@ -495,7 +595,5 @@ def calculate(inp: CostInputs, policy: CostPolicy, *, rule_version: str) -> Calc
             "as_of": inp.as_of.isoformat(),
             "lines": [_identity(ln) for ln in lines],
         }
-    for ln in lines:
-        _ = ln.stored_qty  # range check
     digest = hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     return Calculation(tuple(lines), total, digest)

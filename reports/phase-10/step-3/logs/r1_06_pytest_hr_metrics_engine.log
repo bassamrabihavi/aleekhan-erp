@@ -1,0 +1,4 @@
+$ pytest -q --tb=short platform_core/tests/test_phase10_hr_pure.py platform_core/tests/test_phase10_hr_services.py platform_core/tests/test_phase10_hr_races.py platform_core/tests/test_phase10_metrics_engine.py
+............................................................             [100%]
+60 passed in 92.61s (0:01:32)
+exit=0

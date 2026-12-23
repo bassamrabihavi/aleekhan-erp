@@ -13,9 +13,8 @@ from typing import Any
 
 import jsonschema  # type: ignore[import-untyped]
 import pytest
-from django.db import connection
 
-from platform_core.costing import commands, estimates, p10common, policy, quotes, rates, read
+from platform_core.costing import commands, estimates, p10common, quotes, rates, read
 from platform_core.costing.models import (
     Estimate,
     EstimateLine,
@@ -37,6 +36,7 @@ from platform_core.engine.errors import AccessDenied, AleekhanError, ErrorCode, 
 from platform_core.engine.events import CATALOGUE
 from platform_core.engine.redaction import REDACTED
 from platform_core.engineering.bom_models import BomRevision
+from platform_core.engineering.time_models import TimeStandard
 from platform_core.hr.models import LabourRateRun, PayAccessLog
 from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
 from platform_core.tests import phase10_world as w
@@ -67,7 +67,7 @@ def complete(monkeypatch: pytest.MonkeyPatch) -> None:
     w.close_policy(monkeypatch)
 
 
-def refused(reason: R10, fn: Callable[..., Any], *args: Any, **kw: Any) -> AleekhanError:
+def refused(reason: R10, fn: Callable[..., Any], /, *args: Any, **kw: Any) -> AleekhanError:
     with pytest.raises(AleekhanError) as info:
         fn(*args, **kw)
     assert reason.value in [e.code for e in info.value.errors], (info.value.code, info.value.errors)
@@ -416,7 +416,7 @@ def test_fields_are_absent_without_their_permission(maker: Who, checker: Who, co
     assert read.get_quote(margin.caller, q.pk)["revisions"][0]["margin_amount_rial"] == "40.2333"
 
 
-def test_every_labour_group_is_pay_restricted(maker: Who, checker: Who, paid: Who, complete: None) -> None:
+def test_a_small_labour_group_is_pay_restricted(maker: Who, checker: Who, paid: Who, complete: None) -> None:
     world = w.world()
     assert world.labour is not None and world.labour.labour_rate_run is not None
     est = reviewed(maker, checker, world)
@@ -445,18 +445,28 @@ def test_every_labour_group_is_pay_restricted(maker: Who, checker: Who, paid: Wh
     assert AuditEvent.objects.filter(action="costing.restricted_rate.read").count() == 3
 
 
-def test_an_approved_threshold_opens_large_groups_only(
-    maker: Who, complete: None, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("members", [2, 3])
+def test_a_group_of_three_is_readable_without_the_pay_permission_and_a_smaller_one_not(
+    maker: Who, checker: Who, complete: None, members: int
 ) -> None:
-    card = f.rate_card("LABOUR")
-    records = [f.pay_record(f.approved_pay_request()) for _ in range(3)]
-    f.rate(card, labour_rate_run=f.labour_run(card.resource_class, records))
-    assert "amount_rial" not in read.list_rate_revisions(maker.caller, card.pk)[0]
-    monkeypatch.setattr(policy, "SMALL_GROUP_BELOW", 4)
-    assert "amount_rial" not in read.list_rate_revisions(maker.caller, card.pk)[0]
-    monkeypatch.setattr(policy, "SMALL_GROUP_BELOW", 3)
-    shown = read.list_rate_revisions(maker.caller, card.pk)[0]
-    assert shown["amount_rial"] == "10" and shown["small_group"] is False
+    """P10-D8, PROVISIONAL (DEC-068 default): fewer than 3 members are hidden."""
+    world = w.world(members=members)
+    assert world.labour is not None
+    est = reviewed(maker, checker, world)
+    q, _rev = offer(maker, est)
+    rate = read.list_rate_revisions(maker.caller, world.labour.card_id)[0]
+    shown = read.get_estimate(maker.caller, est.pk)
+    rev = read.get_quote(maker.caller, q.pk)["revisions"][0]
+    if members >= 3:
+        assert (rate["amount_rial"], rate["small_group"], rate["reason"]) == ("10", False, "synthetic")
+        assert (shown["total_amount_rial"], len(shown["lines"])) == ("216.8", 4)
+        assert rev["margin_amount_rial"] == "27.7333"
+    else:
+        assert "amount_rial" not in rate and rate["small_group"] is True and rate["reason"] == REDACTED
+        assert not (COST | {"lines"}) & set(shown)
+        assert not {"margin_amount_rial", "margin_basis"} & set(rev)
+    # nothing restricted was shown, so nothing is logged
+    assert not AuditEvent.objects.filter(action="costing.restricted_rate.read").exists()
 
 
 def test_a_failed_access_log_fails_the_read(
@@ -513,6 +523,15 @@ def test_issue_needs_a_reviewed_estimate(maker: Who, checker: Who, complete: Non
     refused(R10.ESTIMATE_NOT_REVIEWED, issue, checker, review(checker, rev))
 
 
+def ended_yesterday(rev: QuoteRevision) -> None:
+    """Let time pass: the guards refuse a past day, so they are off here."""
+    with w.unguarded() as cur:
+        cur.execute(
+            "UPDATE costing_quote_revision SET valid_until = %s WHERE id = %s",
+            [p10common.today() - dt.timedelta(days=1), rev.pk],
+        )
+
+
 def test_after_the_validity_a_new_revision_needs_a_later_estimate(
     maker: Who, checker: Who, complete: None
 ) -> None:
@@ -521,13 +540,7 @@ def test_after_the_validity_a_new_revision_needs_a_later_estimate(
     q, first = offer(maker, est)
     first = issue(checker, review(checker, first))
     today = p10common.today()
-    with connection.cursor() as cur:  # let time pass: the guards refuse a past day, so they are off here
-        cur.execute("SET LOCAL session_replication_role = replica")
-        cur.execute(
-            "UPDATE costing_quote_revision SET valid_until = %s WHERE id = %s",
-            [today - dt.timedelta(days=1), first.pk],
-        )
-        cur.execute("SET LOCAL session_replication_role = origin")
+    ended_yesterday(first)
 
     def revise(e: Estimate) -> QuoteRevision:
         q.refresh_from_db()
@@ -541,6 +554,239 @@ def test_after_the_validity_a_new_revision_needs_a_later_estimate(
     first.refresh_from_db()
     assert (first.status, second.status, second.revision_no) == ("EXPIRED", "ISSUED", 2)
     assert OutboxEvent.objects.filter(event_type="costing.quote_revision.expired").count() == 1
+
+
+def again(who: Who, q: Quote, est: Estimate) -> QuoteRevision:
+    q.refresh_from_db()
+    return quotes.revise_quote(
+        who.caller, q.pk, estimate_id=est.pk, unit_price_rial="1", margin_basis="x",
+        expected_version=q.row_version,
+    )  # fmt: skip
+
+
+def withdraw(who: Who, rev: QuoteRevision) -> QuoteRevision:
+    rev.refresh_from_db()
+    return quotes.withdraw_quote_revision(
+        who.caller, rev.pk, note="synthetic reason", expected_version=rev.row_version
+    )
+
+
+def test_withdrawing_an_ended_offer_does_not_renew_its_prices(
+    maker: Who, checker: Who, complete: None
+) -> None:
+    """REV-1042 (a)."""
+    est = reviewed(maker, checker, w.world(labour=False))
+    q, first = offer(maker, est)
+    draft = review(checker, again(maker, q, est))  # made while the offer was valid
+    first.refresh_from_db()
+    issue(checker, review(checker, first))
+    ended_yesterday(first)
+    closed = withdraw(checker, first)
+    assert (closed.status, closed.close_reason) == ("EXPIRED", "synthetic reason")
+    assert OutboxEvent.objects.filter(event_type="costing.quote_revision.expired").count() == 1
+    assert not OutboxEvent.objects.filter(event_type="costing.quote_revision.withdrawn").exists()
+    refused(R10.QUOTE_EXPIRED, again, maker, q, est)
+    refused(R10.QUOTE_EXPIRED, issue, checker, draft)
+    refused(R10.STATE_NOT_ALLOWED, withdraw, checker, closed)
+
+
+def test_an_offer_withdrawn_in_time_counts_once_its_last_day_is_over(
+    maker: Who, checker: Who, complete: None
+) -> None:
+    est = reviewed(maker, checker, w.world(labour=False))
+    q, first = offer(maker, est)
+    first = withdraw(checker, issue(checker, review(checker, first)))
+    assert first.status == "WITHDRAWN"
+    again(maker, q, est)  # the validity is not over
+    ended_yesterday(first)
+    refused(R10.QUOTE_EXPIRED, again, maker, q, est)
+
+
+def test_an_estimate_of_a_future_day_or_calculated_before_the_end_is_not_fresh(
+    maker: Who, checker: Who, complete: None
+) -> None:
+    """REV-1042 (b)."""
+    world, today = w.world(labour=False), p10common.today()
+    future = reviewed(maker, checker, world, as_of="2098-01-01")
+    refused(R10.INVALID, offer, maker, future)
+    est = reviewed(maker, checker, world)
+    q, first = offer(maker, est)
+    first = issue(checker, review(checker, first))
+    ended_yesterday(first)
+    refused(R10.INVALID, again, maker, q, future)
+    # its day has come, but it was calculated before the validity ended
+    early = reviewed(maker, checker, world, as_of=today)
+    with w.unguarded() as cur:
+        cur.execute(
+            "UPDATE costing_estimate SET created_at = created_at - interval '5 days' WHERE id = %s",
+            [early.pk],
+        )
+    refused(R10.QUOTE_EXPIRED, again, maker, q, early)
+    again(maker, q, reviewed(maker, checker, world, as_of=today))
+
+
+def test_fresh_prices_hold_per_customer_and_style_and_not_per_quote(
+    maker: Who, checker: Who, complete: None
+) -> None:
+    """REV-1042 (c), P10-D10."""
+    world = w.world(labour=False)
+    est = reviewed(maker, checker, world)
+    q, first = offer(maker, est)
+    pending = QuoteRevision.objects.get(quote=offer(maker, est, customer_id=q.customer_id)[0])
+    pending = review(checker, pending)
+    ended_yesterday(issue(checker, review(checker, first)))
+    refused(R10.QUOTE_EXPIRED, offer, maker, est, customer_id=q.customer_id)
+    refused(R10.QUOTE_EXPIRED, issue, checker, pending)  # another quote, drafted before the end
+    offer(maker, est)  # another customer
+    offer(maker, estimated(maker, w.world(labour=False)), customer_id=q.customer_id)  # another style
+    offer(maker, reviewed(maker, checker, world, as_of=p10common.today()), customer_id=q.customer_id)
+
+
+# -------------------------------------------------------------------------------- limits (REV-1041, -1043)
+LARGEST = "1000000000"  # pure.MAX_AMOUNT
+
+
+@pytest.mark.parametrize("shipped", [True, False])
+def test_the_answer_for_a_quantity_never_depends_on_a_hidden_amount(
+    monkeypatch: pytest.MonkeyPatch, shipped: bool
+) -> None:
+    if not shipped:
+        w.close_policy(monkeypatch)
+    outsider = w.holder("costing.estimate.manage", "costing.estimate.read")
+    worlds = [
+        w.world(),
+        w.world(labour_amount=LARGEST),
+        w.world(price_amount=LARGEST, machine_amount=LARGEST),
+        w.world(labour_amount="0.0001"),
+    ]
+
+    def answer(world: w.World, quantity: str) -> Any:
+        try:
+            est = estimated(outsider, world, quantity=quantity)
+        except AleekhanError as exc:
+            return exc.code, exc.errors, str(exc)
+        shown = read.get_estimate(outsider.caller, est.pk)
+        assert not (COST | {"lines"}) & set(shown)
+        return shown["completeness"], shown["problem_count"]
+
+    outcomes = set()
+    for quantity in ("1", "3", "9999", "9999999", "10000000", "10000001", "9" * 18, "9" * 19):
+        got = [answer(world, quantity) for world in worlds]
+        assert all(g == got[0] for g in got), (quantity, got)
+        outcomes.add(got[0][0])
+    assert outcomes == {"INCOMPLETE" if shipped else "COMPLETE", ErrorCode.VALIDATION_FAILED}
+
+
+def test_the_consumption_limit_is_an_invalid_quantity(maker: Who, complete: None) -> None:
+    minutes = {"std_person_min_per_unit": D("99999999")}
+    for amount in ("0.0001", LARGEST):
+        world = w.world(labour_amount=amount, labour_minutes=minutes)
+        assert estimated(maker, world, quantity="9").completeness == "COMPLETE"
+        exc = refused(R10.INVALID, estimated, maker, world, quantity="11")
+        assert exc.code == ErrorCode.VALIDATION_FAILED and exc.errors[0].field == "quantity"
+
+
+def test_amounts_above_the_limit_are_refused_at_entry_and_at_approval(maker: Who, checker: Who) -> None:
+    card = f.rate_card("MACHINE")
+    refused(R10.INVALID, _propose_rate, maker, card, "2020-01-01", "1000000000.0001")
+    assert _propose_rate(maker, card, "2020-01-01", LARGEST).amount_rial == D(LARGEST)
+    ln = w.world(labour=False).line
+    refused(
+        R10.INVALID, rates.propose_material_price, maker.caller, material_id=ln.material_id,
+        uom_id=ln.qty_uom_id, basis="AGREED_STANDARD", amount_rial="1000000001",
+        effective_from="2020-05-01", reason="x",
+    )  # fmt: skip
+    by = user()
+    old = f.rate(card, no=2, amount="1000000001", by=by, created_by=by)  # proposed before the limit
+    old.refresh_from_db()
+    refused(R10.INVALID, _decide, checker, old)
+    assert _decide(checker, old, "REJECT").status == "REJECTED"
+
+
+def test_a_stored_rate_above_the_limit_reads_as_no_rate_at_every_quantity(maker: Who, complete: None) -> None:
+    world = w.world(labour_amount="9" * 18)
+    for quantity in ("1", "1000", "10000000"):
+        est = estimated(maker, world, quantity=quantity)
+        found = EstimateLine.objects.filter(estimate=est).exclude(problem=None)
+        assert [(ln.component, ln.problem, ln.rate_revision_id) for ln in found] == [
+            ("LABOUR", "RATE_MISSING", None)
+        ]
+
+
+def test_the_smallest_quantity_with_the_largest_amounts_can_be_read_listed_and_quoted(
+    maker: Who, paid: Who, checker: Who, complete: None
+) -> None:
+    """REV-1043, -1047."""
+    world = w.world(labour_amount=LARGEST, price_amount=LARGEST, machine_amount=LARGEST)
+    for quantity in ("0.1", "0.000001", "2.5"):
+        refused(R10.INVALID, estimated, maker, world, quantity=quantity)
+    est = reviewed(maker, checker, world, quantity="1.000000")
+    # 3.3 + 1.25 + 0.5 + 4 = 9.05 at 10^9
+    assert read.get_estimate(paid.caller, est.pk)["unit_cost_rial"] == "9050000000"
+    assert len(read.list_estimates(paid.caller)) == 1
+    q, _rev = offer(maker, est, "0")
+    assert read.get_quote(paid.caller, q.pk)["revisions"][0]["margin_amount_rial"] == "-9050000000"
+    estimated(maker, world, quantity="10000000")
+    assert len(read.list_estimates(paid.caller)) == 2
+
+
+# -------------------------------------------------------------------------------- standards, bad input
+def _problems(est: Estimate) -> list[tuple[str, str | None, bool]]:
+    rows = EstimateLine.objects.filter(estimate=est).exclude(problem=None).order_by("line_no")
+    return [(r.component, r.problem, r.source_id is not None) for r in rows]
+
+
+def test_a_standard_without_its_output_unit_is_a_named_problem(maker: Who, complete: None) -> None:
+    """REV-1044."""
+    est = estimated(maker, w.world(output_unit=None))
+    unit = "UOM_CONVERSION_MISSING"
+    assert est.total_amount_rial is None
+    assert _problems(est) == [("LABOUR", unit, True), ("MACHINE", unit, True), ("SETUP_MACHINE", unit, True)]
+
+
+def test_a_standard_counts_from_its_start_and_not_while_flagged(maker: Who, complete: None) -> None:
+    """REV-1045."""
+    world = w.world()
+    of_labour = TimeStandard.objects.filter(
+        opc_operation__opc_revision=world.opc, opc_operation__op_kind="MANUAL"
+    )
+    # 2020-01-31 21:00 UTC is 2020-02-01 in Tehran, the day of the estimate
+    of_labour.update(effective_from_utc=dt.datetime(2020, 1, 31, 21, tzinfo=dt.UTC))
+    assert estimated(maker, world).completeness == "COMPLETE"
+    for start in (dt.datetime(2020, 2, 1, 21, tzinfo=dt.UTC), dt.datetime(2099, 1, 1, tzinfo=dt.UTC)):
+        of_labour.update(effective_from_utc=start)
+        assert _problems(estimated(maker, world)) == [("LABOUR", "TIME_STANDARD_MISSING", False)]
+    of_labour.update(
+        effective_from_utc=w.START_UTC, revalidation_required=True, revalidation_reason="synthetic"
+    )
+    assert _problems(estimated(maker, world)) == [("LABOUR", "TIME_STANDARD_MISSING", True)]
+
+
+def test_minutes_measured_while_waiting_make_the_estimate_incomplete(maker: Who, complete: None) -> None:
+    """REV-1046."""
+    assert estimated(maker, w.world(wait={})).completeness == "COMPLETE"
+    est = estimated(maker, w.world(wait={"std_person_min_per_unit": D(5)}))
+    assert _problems(est) == [("LABOUR", "COMPONENT_POLICY_MISSING", True)]
+
+
+def test_input_that_cannot_be_stored_is_invalid(maker: Who) -> None:
+    """REV-1048."""
+    for bad in ("a\x00b", "a\ud800b", "\udfff"):
+        refused(R10.INVALID, p10common.text, bad, field="x")
+    assert p10common.text(" متن \U0001f600 ", field="x") == "متن \U0001f600"
+    numbers = (10**5000, -(10**5000), 10**18, D("1e999999999"), D("1e-999999999"), D("NaN"), D("Infinity"))
+    for number in numbers:
+        refused(R10.INVALID, p10common.decimal_in, number, field="x", places=4)
+    assert p10common.decimal_in(10**18 - 1, field="x", places=4) == D(10**18 - 1)
+    card = f.rate_card("MACHINE")
+    refused(R10.INVALID, _propose_rate, maker, card, "2020-01-01", "5\x00")
+    ln = w.world(labour=False).line
+    for uom in ("A\x00", "\ud800"):
+        refused(
+            R10.INVALID, rates.propose_material_price, maker.caller, material_id=ln.material_id, uom_id=uom,
+            basis="AGREED_STANDARD", amount_rial="1", effective_from="2020-05-01", reason="x",
+        )  # fmt: skip
+        refused(R10.INVALID, offer, maker, estimated(maker, w.world(labour=False)), margin_basis=uom)
 
 
 # -------------------------------------------------------------------------------- audit, events
@@ -619,6 +865,27 @@ def test_lists_are_paged_by_id(maker: Who) -> None:
 
 # ------------------------------------------------------------------------------------------------ idempotency
 @pytest.mark.django_db(transaction=True)
+def test_a_replayed_refusal_is_a_refusal(audit_cleanup: None) -> None:
+    from platform_core.tests import phase06_world
+
+    phase06_world.catalogue()
+    maker = w.holder(*w.COSTING)
+    body = {**w.world(labour=False).body, "quantity": "0.5"}
+    send = functools.partial(commands.run, maker.caller, operation="createEstimate")
+    key = uuid.uuid4()
+    first = refused(R10.INVALID, send, key=key, body=body)
+    again = send(key=key, body=body)
+    assert again.replayed and again.response.status == first.http_status == 400
+    assert again.response.body["code"] == ErrorCode.VALIDATION_FAILED
+    assert again.response.body["errors"][0]["code"] == "INVALID"
+    assert not Estimate.objects.exists()
+    # REV-1048: a body without a canonical form is refused before it is hashed
+    for quantity in ("\ud800", 10**5000):
+        refused(R10.INVALID, send, key=uuid.uuid4(), body={**body, "quantity": quantity})
+    assert IdempotencyRecord.objects.count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
 def test_a_replay_answers_the_same_and_writes_nothing(
     audit_cleanup: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -630,10 +897,12 @@ def test_a_replay_answers_the_same_and_writes_nothing(
     world = w.world()
     key = uuid.uuid4()
     send = functools.partial(commands.run, maker.caller, key=key, operation="createEstimate")
-    answer, replayed = send(body=world.body)
+    first = send(body=world.body)
+    answer = first.response.body
     counts = AuditEvent.objects.count(), OutboxEvent.objects.count()
-    again, second = send(body=world.body)
-    assert (replayed, second) == (False, True) and again == answer
+    again = send(body=world.body)
+    assert (first.replayed, again.replayed) == (False, True)
+    assert (again.response.status, again.response.body) == (200, answer)
     assert Estimate.objects.count() == 1
     assert (AuditEvent.objects.count(), OutboxEvent.objects.count()) == counts
     # the stored answer holds no cost even for a caller who may read it
@@ -648,17 +917,17 @@ def test_a_replay_answers_the_same_and_writes_nothing(
         "customer_id": str(f2.customer().pk), "estimate_id": str(est.pk),
         "unit_price_rial": "987654", "margin_basis": SECRET,
     }  # fmt: skip
-    quote, _ = commands.run(maker.caller, key=uuid.uuid4(), operation="createQuote", body=body)
+    quote = commands.run(maker.caller, key=uuid.uuid4(), operation="createQuote", body=body).response.body
     matches("Quote", quote)
     review_key = uuid.uuid4()
     note = {"note": SECRET}
     rev_id = uuid.UUID(quote["revisions"][0]["id"])
     for expect in (False, True):
-        done, replayed = commands.run(
+        done = commands.run(
             checker.caller, key=review_key, operation="reviewQuoteRevision", body=note, target=rev_id,
             expected_version=1,
         )  # fmt: skip
-        assert (done["status"], replayed) == ("REVIEWED", expect)
+        assert (done.response.body["status"], done.replayed) == ("REVIEWED", expect)
     for row in IdempotencyRecord.objects.all():
         stored = json.dumps({k: str(v) for k, v in vars(row).items() if k != "_state"}, ensure_ascii=False)
         assert "margin" not in stored and "216.8" not in stored and SECRET not in stored

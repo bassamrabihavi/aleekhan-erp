@@ -1,4 +1,4 @@
-"""What the HR and metrics engines share on top of ``p10common`` (PHASE_10 / 10.3 part 2): refusals with a
+"""What the costing, HR and metrics engines share on top of ``p10common`` (PHASE_10 / 10.3): refusals with a
 reason of their own and the idempotent form of their writes."""
 
 from __future__ import annotations
@@ -18,7 +18,12 @@ from platform_core.engine.errors import (
     StateTransitionNotAllowed,
     ValidationFailed,
 )
-from platform_core.engine.idempotency import IdempotentResult, StoredResponse, run_idempotent
+from platform_core.engine.idempotency import (
+    IdempotentResult,
+    StoredResponse,
+    canonical_request,
+    run_idempotent,
+)
 from platform_core.engine.uow import UnitOfWork
 
 # P10-D* have no DEC number yet, but the error contract demands one: a placeholder that is no decision. The
@@ -58,9 +63,9 @@ def run_command(
     require_event: bool = True,
     seal: Callable[[Mapping[str, Any]], Any] = dict,
 ) -> IdempotentResult:
-    """As ``costing.commands.run``, with two differences: the result keeps the HTTP status, because a replayed
-    refusal comes back as a stored problem and not as an exception; ``seal`` turns the body into what may be
-    hashed into the idempotency record."""
+    """The result keeps the HTTP status, because a replayed refusal comes back as a stored problem and not as
+    an exception; ``seal`` turns the body into what may be hashed into the idempotency record. A body without
+    a canonical form (a lone surrogate, an integer of thousands of digits) is INVALID."""
     service, view = commands[operation]
     versioned = "expected_version" in inspect.signature(service).parameters
     extra: dict[str, Any] = {"expected_version": expected_version} if versioned else {}
@@ -69,12 +74,18 @@ def run_command(
     def handler(_uow: UnitOfWork) -> StoredResponse:
         return StoredResponse(200, view(service(caller, *path, request_id=request_id, **extra, **body)))
 
+    endpoint = f"command:{prefix}.{operation}"
+    try:
+        request = {"target": str(target) if target else None, "version": expected_version, "body": seal(body)}
+        canonical_request("POST", endpoint, request)
+    except ValueError:  # UnicodeEncodeError is one
+        refuse_as(ErrorCode.VALIDATION_FAILED, "INVALID", field="body", detail="a value cannot be stored")
     return run_idempotent(
         caller.context(request_id),
         key=key,
         method="POST",
-        endpoint=f"command:{prefix}.{operation}",
-        body={"target": str(target) if target else None, "version": expected_version, "body": seal(body)},
+        endpoint=endpoint,
+        body=request,
         handler=handler,
         require_event=require_event,
     )

@@ -57,7 +57,7 @@ def standard(pk: uuid.UUID, person: Any = 0, machine: Any = 0, sp: Any = 0, sm: 
     def d(v: Any) -> Decimal | None:
         return None if v is None else D(str(v))
 
-    return StandardIn(pk, 1, None, d(person), d(machine), d(sp), d(sm), D(0))
+    return StandardIn(pk, 1, "PIECE", d(person), d(machine), d(sp), d(sm), D(0))
 
 
 def base(**over: Any) -> CostInputs:
@@ -148,11 +148,143 @@ def test_only_the_stored_amount_is_rounded() -> None:
     assert (line.stored_qty, line.amount) == (D("0.000002"), D("2.4000"))
 
 
-def test_a_result_that_does_not_fit_is_an_error() -> None:
+def test_a_quantity_is_a_positive_whole_number_within_the_limit() -> None:
+    for quantity in ("0", "0.5", "1.000001"):  # REV-1047
+        with pytest.raises(ValueError, match="whole number"):
+            run(quantity=D(quantity))
+    assert run(quantity=pure.MAX_QUANTITY).complete
     with pytest.raises(pure.OutOfRange):
-        run(quantity=D(10) ** 17, rates=(RateIn(RATE_L, "LABOUR", SKILL, D(10) ** 6, START),))
-    with pytest.raises(ValueError, match="positive"):
-        run(quantity=D(0))
+        run(quantity=pure.MAX_QUANTITY + 1)
+
+
+# ------------------------------------------------------------------------------------------------ limits
+def _answer(inp: CostInputs, pol: policy.CostPolicy) -> Any:
+    """All that a caller without a cost permission could learn."""
+    try:
+        r = calculate(inp, pol, rule_version=RULE)
+    except pure.OutOfRange:
+        return "refused"
+    return r.complete, r.problems, r.input_hash, [ln.stored_qty for ln in r.lines]
+
+
+def _amounts(inp: CostInputs, amount: Decimal) -> CostInputs:
+    rows: dict[str, Any] = {
+        n: tuple(dataclasses.replace(r, amount=amount) for r in getattr(inp, n)) for n in ("prices", "rates")
+    }
+    return dataclasses.replace(inp, **rows)
+
+
+def test_the_largest_consumption_fits_and_the_next_does_not_whatever_the_amounts() -> None:
+    """REV-1041, -1043: only material of 999999998 units per product; the machine has no minutes."""
+    op_l, op_m = base().operations
+    idle = (
+        dataclasses.replace(op_l, standard=standard(STD_L, person=1)),
+        dataclasses.replace(op_m, standard=standard(STD_M)),
+    )
+    root = NodeIn(ROOT, None, D(1))
+    line = material(LINE_A, MAT_A, str(pure.MAX_USE - 1))
+    fits = _amounts(
+        base(quantity=D(1), nodes=(root, NodeIn(PART, ROOT, D(1))), materials=(line,), operations=idle),
+        pure.MAX_AMOUNT,
+    )
+    result = calculate(fits, POLICY, rule_version=RULE)
+    assert result.total == pure.MAX_USE * pure.MAX_AMOUNT < pure.LIMIT
+    assert pure.unit_cost(result.total, D(1)) == result.total
+    for amount in (D(0), D("0.0001"), pure.MAX_AMOUNT):
+        with pytest.raises(pure.OutOfRange):
+            calculate(_amounts(dataclasses.replace(fits, quantity=D(2)), amount), POLICY, rule_version=RULE)
+
+
+def test_the_limit_counts_every_conversion_and_not_the_one_of_the_price() -> None:
+    huge = (Factor("SQM", "SQDM", pure.MAX_USE),)
+    for unit in ("SQM", "SQDM"):
+        price = PriceIn(PRICE_A, str(MAT_A), unit, D(1), START)
+        with pytest.raises(pure.OutOfRange):
+            run(prices=(price, base().prices[1]), factors=huge)
+    with pytest.raises(pure.OutOfRange):
+        run(prices=(), factors=huge)
+    other = (Factor("SQM", "SQDM", pure.MAX_USE, uid(94)),)  # of a material that is not used
+    assert run(factors=other).complete
+
+
+def test_a_deep_tree_with_many_digits_is_refused_whatever_the_amounts() -> None:
+    """The exact arithmetic raises beyond its precision: that must not depend on the digits of a rate."""
+    seen = set()
+    for depth in range(5, 80, 3):
+        nodes = [NodeIn(ROOT, None, D(1))]
+        for i in range(depth):
+            nodes.append(NodeIn(uid(7000 + i), nodes[-1].id, D("0.999983")))
+        nodes.append(NodeIn(PART, nodes[-1].id, D(1)))
+        inp = base(nodes=tuple(nodes))
+        got = [
+            _answer(_amounts(inp, D(a)), POLICY)
+            for a in ("1", "999999999.9999", "123456789.1234", "1000000000")
+        ]
+        assert all(g == got[0] for g in got), depth
+        seen.add(got[0] == "refused")
+    assert seen == {True, False}
+
+
+def test_a_stored_amount_above_the_limit_counts_as_absent_at_every_quantity() -> None:
+    """REV-1041: rows of before the limit; the answer is constant, so nothing can be found by trying."""
+    a, b = base().prices
+    rate_l, rate_m = base().rates
+    huge = D(10) ** 18 - 1
+    for quantity in (D(1), D(1000), pure.MAX_QUANTITY):
+        over = run(quantity=quantity, rates=(dataclasses.replace(rate_l, amount=huge), rate_m))
+        assert problems(over) == [(C.LABOUR, P.RATE_MISSING)]
+        assert over.lines[2].rate_id is None
+        over = run(quantity=quantity, prices=(dataclasses.replace(a, amount=huge), b))
+        assert problems(over) == [(C.MATERIAL, P.MATERIAL_PRICE_MISSING)]
+        assert over.lines[0].price_id is None or over.lines[1].price_id is None
+
+
+big = st.sampled_from([D(0), D("0.000001"), D(1), D("99999.999999"), D(10) ** 9, D(10) ** 12 - 1])
+
+
+@hyp(max_examples=200, deadline=None)
+@given(
+    st.lists(st.tuples(big, big), min_size=1, max_size=4),
+    st.lists(st.sampled_from([D(0), D("0.0001"), D(60), D("99999999.9999")]), min_size=5, max_size=5),
+    big.filter(lambda q: q > 0),
+    st.integers(1, 10**7 + 2) | st.sampled_from([1, 10**7]),
+    st.sampled_from([D("0.000000000001"), D(1), D(10) ** 12 - 1]),
+    st.booleans(),
+)
+def test_no_accepted_input_overflows_and_the_answer_never_depends_on_an_amount(
+    lines: list[tuple[Decimal, Decimal]],
+    mins: list[Decimal],
+    parts: Decimal,
+    quantity: int,
+    factor: Decimal,
+    closed: bool,
+) -> None:
+    pol = POLICY if closed else policy.CURRENT
+    std_l = StandardIn(STD_L, 1, "PIECE", mins[0], mins[4], mins[1], D(0), D(0))
+    inp = base(
+        quantity=D(quantity),
+        nodes=(NodeIn(ROOT, None, D(1)), NodeIn(PART, ROOT, parts)),
+        materials=tuple(
+            MaterialIn(
+                LineIn(uid(1000 + i), PART, str(uid(2000 + i)), None, None, "SQM", net, waste % 1000), 1
+            )
+            for i, (net, waste) in enumerate(lines)
+        ),
+        prices=tuple(
+            PriceIn(uid(3000 + i), str(uid(2000 + i)), "SQDM" if i % 2 else "SQM", D(1), START)
+            for i in range(len(lines))
+        ),
+        factors=(Factor("SQM", "SQDM", factor),),
+        operations=(
+            OperationIn(OP_L, "MANUAL", std_l, (SKILL,), (TOOL,)),
+            OperationIn(OP_M, "MACHINE", standard(STD_M, machine=mins[2], sm=mins[3]), (), (TOOL,), 0),
+        ),
+    )
+    got = [_answer(_amounts(inp, a), pol) for a in (D(0), D("0.0001"), D("7.1234"), pure.MAX_AMOUNT)]
+    assert all(g == got[0] for g in got)
+    if got[0] != "refused" and closed:
+        total = calculate(_amounts(inp, pure.MAX_AMOUNT), pol, rule_version=RULE).total
+        assert total is not None and pure.unit_cost(total, inp.quantity) <= total < pure.LIMIT
 
 
 def test_unit_conversion_uses_the_exact_factor() -> None:
@@ -215,6 +347,21 @@ def test_each_missing_operation_input_is_one_named_problem() -> None:
     assert problems(run(operations=(change(op_l, standard=other_unit), op_m))) == [
         (C.LABOUR, P.UOM_CONVERSION_MISSING)
     ]
+    # REV-1044: an unknown output unit is not the priced one
+    unknown = change(standard(STD_L, person=1), output_unit=None)
+    assert problems(run(operations=(change(op_l, standard=unknown), op_m))) == [
+        (C.LABOUR, P.UOM_CONVERSION_MISSING)
+    ]
+    in_pairs = tuple(
+        change(o, standard=change(o.standard, output_unit="PAIR")) for o in (op_l, op_m) if o.standard
+    )
+    assert run(operations=in_pairs, output_unit="PAIR").total == D("221.8")
+    # REV-1045: flagged for revalidation
+    flagged = run(
+        operations=(change(op_l, standard=change(standard(STD_L, person=1), revalidation=True)), op_m)
+    )
+    assert problems(flagged) == [(C.LABOUR, missing)]
+    assert [ln.source_id for ln in flagged.lines if ln.problem] == [STD_L]
     # what nobody decided: optional work, alternatives, minutes divided over two classes
     undecided = [(C.LABOUR, P.COMPONENT_POLICY_MISSING)]
     assert problems(run(operations=(change(op_l, optional=True), op_m))) == undecided
@@ -223,8 +370,24 @@ def test_each_missing_operation_input_is_one_named_problem() -> None:
     assert problems(run(operations=twins)) == undecided * 2
 
 
+def test_minutes_measured_on_a_waiting_operation_are_never_dropped() -> None:
+    """REV-1046; the policy does not charge waiting."""
+    undecided = P.COMPONENT_POLICY_MISSING
+
+    def wait(std: StandardIn | None, **over: Any) -> list[tuple[C, P]]:
+        return problems(run(operations=(*base().operations, OperationIn(uid(97), "WAIT", std, **over))))
+
+    assert wait(None) == wait(standard(uid(96))) == wait(standard(uid(96), None, None, None, None)) == []
+    assert wait(standard(uid(96), person=5)) == [(C.LABOUR, undecided)]
+    assert wait(standard(uid(96), machine=5)) == [(C.MACHINE, undecided)]
+    assert wait(standard(uid(96), sp=5, sm=5)) == [(C.SETUP_LABOUR, undecided), (C.SETUP_MACHINE, undecided)]
+    assert wait(None, ambiguous=True) == [(C.LABOUR, P.TIME_STANDARD_MISSING)]
+    only = OperationIn(uid(97), "WAIT", standard(uid(96), person=5))
+    assert len(problems(run(operations=(only,)))) == 2  # no work at all, and the measured minutes
+
+
 def test_the_shipped_policy_names_every_open_component_and_never_gives_a_total() -> None:
-    assert policy.CURRENT.setup_batches is None and policy.SMALL_GROUP_BELOW is None
+    assert policy.CURRENT.setup_batches is None and policy.SMALL_GROUP_BELOW == 3
     assert set(policy.CURRENT.charges.values()) == {policy.Charge.NOT_APPROVED}
     op_l, op_m = base().operations
     waiting = OperationIn(uid(97), "WAIT", None)
@@ -266,7 +429,7 @@ def cases(draw: st.DrawFn) -> CostInputs:
             uid(4000 + i),
             draw(st.sampled_from(["MANUAL", "MACHINE", "SETUP"])),
             StandardIn(
-                uid(5000 + i), 1, None, draw(minutes), draw(minutes), draw(minutes), draw(minutes), D(0)
+                uid(5000 + i), 1, "PIECE", draw(minutes), draw(minutes), draw(minutes), draw(minutes), D(0)
             ),
             (SKILL,),
             (TOOL,),
@@ -277,7 +440,7 @@ def cases(draw: st.DrawFn) -> CostInputs:
         materials=tuple(materials),
         prices=tuple(prices),
         operations=operations,
-        quantity=draw(st.decimals(min_value="0.000001", max_value=10**5, places=6)),
+        quantity=D(draw(st.integers(1, 10**5))),
         rates=(
             RateIn(RATE_L, "LABOUR", SKILL, draw(amounts), START),
             RateIn(RATE_M, "MACHINE", TOOL, draw(amounts), START),
@@ -368,7 +531,10 @@ def test_state_machines_and_reasons_match_the_database_and_the_error_codes() -> 
 
 
 def test_the_group_threshold_is_one_value(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert policy.pay_restricted(1000, flagged_small=False)  # nothing approved: every group
+    # P10-D8, PROVISIONAL: fewer than 3
+    assert [policy.pay_restricted(n, flagged_small=False) for n in (1, 2, 3, 4)] == [True, True, False, False]
+    monkeypatch.setattr(policy, "SMALL_GROUP_BELOW", None)
+    assert policy.pay_restricted(1000, flagged_small=False)  # no threshold: every group
     monkeypatch.setattr(policy, "SMALL_GROUP_BELOW", 5)
     got = [policy.pay_restricted(n, flagged_small=False) for n in (1, 4, 5, 6)]
     assert got == [True, True, False, False]

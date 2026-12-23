@@ -2,11 +2,11 @@
 
 * Total, unit cost, margin and margin basis need ``costing.margin.read``; lines need
   ``costing.breakdown.read`` too.
-* **Pay-restricted**: while P10-D8 is open the rate of every labour group (``policy.pay_restricted``). Its
-  amount needs ``hr.payroll.read`` with a fresh MFA. Whoever sees total and material lines can subtract, and
-  unit cost = price - margin, so for an estimate with such a rate ALL of lines, total, unit cost, margin and
-  margin basis are absent without that permission. Free text next to the rate is masked: it may quote the
-  amount.
+* **Pay-restricted**: the rate of a small labour group (``policy.pay_restricted``; P10-D8, PROVISIONAL: fewer
+  than 3 members). Its amount needs ``hr.payroll.read`` with a fresh MFA. Whoever sees total and material
+  lines can subtract, and unit cost = price - margin, so for an estimate with such a rate ALL of lines, total,
+  unit cost, margin and margin basis are absent without that permission. Free text next to the rate is masked:
+  it may quote the amount.
 * Answers of writes are built with :data:`WRITE`: idempotency records store them, so they hold no cost,
   margin or labour rate, whatever the caller may read.
 * Showing a restricted figure is audited in the same transaction, and for a group of one person also logged in
