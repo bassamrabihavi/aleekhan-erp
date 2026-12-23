@@ -253,7 +253,7 @@ Commit: 48d022b.
 Not repeated: equivalence and races (engine rules and guards unchanged), round trip of all migrations and roles check (only seeded rows changed).
 
 ## 16. DEC-118 (a): shift handover
-Commit: not committed yet.
+Commit: b892fc9.
 - **Matrix: no grant changed.** DEC-118 withheld nothing: `production.shift.manage` was granted before, because `openShift` did not wait. Still 35
   granted, 9 withheld; the migration text and a test say so.
 - **Already in the database:** one handover per line and shift; `same_person` exactly when giver and receiver are one person; snapshot frozen;

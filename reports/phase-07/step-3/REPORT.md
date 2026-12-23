@@ -278,7 +278,7 @@ Commit: 48d022b.
 | engine and planned contract; static contract | 465 passed; 119 passed | `80_dec117_engine_contract.log` |
 
 ## 19. DEC-118 (a) in the contract and the documents
-Commit: not committed yet. No engine change.
+Commit: b892fc9. No engine change.
 - The three handover operations no longer wait (11 pending operations left). `handover_rule` describes who closes, who decides and the marker.
 - Event `production.shift.handed_over` also carries `same_person`, so that the production manager can be told.
 - Discovery 7.3.2: open point for 07.4 with a proposed rule, not built: which shift an entry belongs to, and what applies when none was opened.
