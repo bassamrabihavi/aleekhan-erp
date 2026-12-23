@@ -86,6 +86,8 @@ Question: does sending the goods again need a new sales document? Until answered
 Blocks: `authorizeReturn`, `receiveReturn`, `closeReturn`.
 
 ## N9-6 (P1) — correcting a dispatch or a receipt entered by mistake
+**PROVISIONAL, option (a), DEC-068 default.** Card asked 2026-12-23 00:32 UTC, unanswered, applied 02:37 UTC. The card stays
+open and a later employer answer wins. `DISPATCHED → PICKED` is added to the machine when the decision is approved.
 - (a) **Before the customer's receipt, the warehouse manager reverses it with a reason; both entries stay visible.
   After it, only a return.** Recommended.
 - (b) No reversal, always a return.

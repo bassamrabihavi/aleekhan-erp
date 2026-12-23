@@ -99,3 +99,4 @@ N9-12 answered (a) at 20:01 UTC, as recommended; texts only.
 N9-3 (a) PROVISIONAL by DEC-068 default since 2026-12-23 00:32 UTC; it is the rule already built.
 Logged ids: N9-5 = DEC-125, N9-10 = DEC-126, N9-12 = DEC-127, N9-3 = DEC-128 (provisional), DEC-109 (b) in f55a4aa. Contract gates of the
 three approved ones lifted.
+N9-6 (a) PROVISIONAL by DEC-068 default since 2026-12-23 02:37 UTC; its contract gate stays.
