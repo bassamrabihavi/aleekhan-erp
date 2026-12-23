@@ -22,11 +22,11 @@ CAP = {
     ("36", "jobs"): (".p3tablewrap", 150),
     ("36", "subsystems"): (".parts11", 130),
     ("36", "events"): (".p3tablewrap", 100),
-    ("47", "rules"): (".p3tablewrap", 160),
+    ("47", "rules"): (".p3tablewrap", 195),
     ("47", "master-data"): (".p3tablewrap", 130),
 }
-# on a phone the filters and the note of the jobs panel take more lines
-CAP_REST = {("36", "jobs", 390): 235, ("36", "subsystems", 390): 145, ("47", "rules", 390): 230}
+# on small screens the filters, the notes and the form below the list take more lines
+CAP_REST = {("36", "jobs", 390): 235, ("36", "subsystems", 390): 145, ("47", "rules", 768): 230, ("47", "rules", 390): 230}
 
 
 def build() -> str:

@@ -1,4 +1,4 @@
-# DEC-061 UI fidelity harness (PHASE_02 pages 1, 2, 4, 29, 33; PHASE_03 pages 7–14, 17; PHASE_04 pages 5, 6, 15, 16; PHASE_05 pages 3, 30, 31, 32, 51; PHASE_06 pages 18, 19, 20, 24, 43, 44, 49)
+# DEC-061 UI fidelity harness (PHASE_02 pages 1, 2, 4, 29, 33; PHASE_03 pages 7–14, 17; PHASE_04 pages 5, 6, 15, 16; PHASE_05 pages 3, 30, 31, 32, 51; PHASE_06 pages 18, 19, 20, 24, 43, 44, 49; PHASE_11 pages 36, 47)
 
 DEC-061 is the employer's rule of 2026-11-17. A page is accepted only when this test shows **at least 95 %**
 match with its design-catalogue mockup at **every** width: 1440, 1180, 768 and 390. The threshold is
@@ -422,6 +422,15 @@ Two causes made the same commit score differently between runs:
 
 `BASELINE.md` records the measured tree (`clean`, or the modified files; `reports/` excluded) and the runtime
 (node, browser version). A Gate baseline must say `Working tree: clean`.
+
+## PHASE_11 pages (11.5 part A)
+
+Pages 36 (`/ops`) and 47 (`/rules`), both extracted from HTML mockups (`29_36_commercial_planning_admin`, `45_52_…`,
+`?page=NN`). Weights, thresholds and tolerances are unchanged. The gate run now scores 32 pages. The two pages are scored
+with a second synthetic viewer: the same roles plus an invented role holding the proposed permission keys (DEC-134 is
+open, no migration grants them), so the menu of all other pages stays as it was. Rules, job runs and the dead letter come
+from `../phase11-seed.ts`. Demo rows and sample values of the mockups (percentages, 10 %, 48 hours …) are excluded in
+`config.ts`. Region heights: `tools/p11_fit_css.py` (`--check` compares with the committed CSS).
 
 ## Built-page markers
 

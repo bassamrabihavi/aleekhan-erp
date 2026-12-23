@@ -1,0 +1,15 @@
+$ cd /home/user/aleekhan-erp/frontend && npx vitest run src/phase11.test.tsx src/phase01.test.tsx src/phase06.test.tsx src/phase06.paging.test.tsx 2>&1 | sed 's/\x1b\[[0-9;]*m//g'
+
+ RUN  v5.0.5 /home/user/aleekhan-erp/frontend
+
+
+ Test Files  4 passed (4)
+      Tests  56 passed (56)
+   Start at  18:55:17
+   Duration  4.85s (tests 44%, environment 30%, transform 12%, import 10%, setup 4%)
+
+Environment  jsdom was created 4 times · 3.86s total, 30% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+exit 0

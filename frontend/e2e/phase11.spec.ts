@@ -164,7 +164,7 @@ test("OPS-01 (page 36): parts, queues and events; no force stop; retry and repla
   await go(p, "/ops", "jobs-table");
   await expect(p.getByTestId("part-database")).toContainText("سالم");
   await expect(p.getByTestId("subsystems-panel")).not.toContainText(/[%٪]/);
-  await expect(p.getByTestId("queue-outbox")).toBeVisible();
+  await expect(p.getByTestId("queue-event_outbox")).toBeVisible();
   await expect(p.getByTestId("events-table")).toContainText("SYN_FAILED");
   const failed = p.getByTestId("job-approval_expiry_sweep").first();
   await expect(failed).toContainText("ناموفق");
@@ -210,7 +210,7 @@ test("[simulated failure] loading, error and stale states of both pages", async 
   await go(p, "/ops", "queues-table");
   await p.route("**/api/v1/admin/queues", (route) => route.fulfill(down));
   await expect(p.getByTestId("queues-panel").getByTestId("state-stale")).toBeVisible({ timeout: 60_000 });
-  await expect(p.getByTestId("queue-outbox")).toBeVisible();
+  await expect(p.getByTestId("queue-event_outbox")).toBeVisible();
   await p.unroute("**/api/v1/admin/queues");
 });
 

@@ -1,0 +1,3 @@
+$ python -c 'import yaml; from openapi_spec_validator import validate; s=yaml.safe_load(open("docs/api/planned/phase-11.yaml",encoding="utf-8")); validate(s); print("valid", s["info"]["version"], len(s["paths"]), "paths")'
+valid 0.6.0-unmerged 64 paths
+exit 0

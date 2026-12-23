@@ -223,7 +223,7 @@ describe("page 36: health and jobs (11.5)", () => {
       { subsystem_key: "ai_gateway", name_fa: "دستیار هوشمند", state: "UNKNOWN", reason_codes: ["AI_GATEWAY_OFF"], last_success_at: null, checked_at: NOW },
     ], checked_at: NOW }),
     "GET /admin/health/history": () => page([]),
-    "GET /admin/queues": () => ok({ items: [{ queue_key: "outbox", name_fa: "صف رویدادها", waiting: 2, running: 0, failed: 1, dead_letter: 1, oldest_waiting_age_seconds: 125, verdict: "CRITICAL", reason_codes: ["DEAD_LETTER_PRESENT"], as_of: NOW }] }),
+    "GET /admin/queues": () => ok({ items: [{ queue_key: "event_outbox", name_fa: "صف رویدادها", waiting: 2, running: 0, failed: 1, dead_letter: 1, oldest_waiting_age_seconds: 125, verdict: "CRITICAL", reason_codes: ["DEAD_LETTER_PRESENT"], as_of: NOW }] }),
     "GET /admin/job-definitions": () => page([{ job_type: "syn_job", name_fa: "پردازش ساختگی", cancellable: true, protected: false }]),
     "GET /admin/jobs": () => page([{ job_id: JOB, job_type: "syn_job", state: "FAILED", queued_at: NOW, started_at: NOW, finished_at: NOW, progress: null, error_code: "SYN_FAILED", row_version: 3 }]),
     "GET /admin/dead-letters": () => page([{ event_id: EVENT, event_type: "platform.synthetic.created", aggregate_type: "platform.synthetic", aggregate_id: "syn-1", occurred_at: NOW, attempts: 3, last_error_class: "SYN", held_behind: 0, delivery_status: "DEAD_LETTER", row_version: 5 }]),
@@ -238,7 +238,7 @@ describe("page 36: health and jobs (11.5)", () => {
     expect(screen.getByTestId("part-ai_gateway")).toHaveTextContent("نامعلوم");
     expect(screen.getByTestId("kpi-health")).toHaveTextContent("۱ از ۳");
     expect(screen.getByTestId("subsystems-panel").textContent).not.toMatch(/[%٪]/);
-    expect(await screen.findByTestId("queue-outbox")).toHaveTextContent("۲ دقیقه");
+    expect(await screen.findByTestId("queue-event_outbox")).toHaveTextContent("۲ دقیقه");
     expect(screen.getByTestId("history-note")).toHaveTextContent("DEC-142");
     expect(await screen.findAllByTestId("event-row")).toHaveLength(2); // the failed run and the failed logins
   });

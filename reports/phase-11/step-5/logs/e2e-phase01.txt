@@ -1,0 +1,47 @@
+$ E2E_SPECS="e2e/phase01.spec.ts" npm run e2e   (WebServer request lines removed)
+
+> aleekhan-frontend@0.0.0 e2e
+> bash scripts/e2e.sh
+
+== e2e environment
+PGHOST=127.0.0.1 PGPORT=5433 PGPASSWORD set: no (value never printed)
+PG_BIN set: no | E2E_DB=test_p11ui | E2E_PYTHON: python
+E2E_BROWSER_CHANNEL=(unset: bundled chromium)
+E2E_SCREENSHOT_DIR set: yes | E2E_HTML_REPORT set: no | E2E_OUTPUT_DIR set: no
+playwright: 1.64.1
+node: v24.24.0 (linux/x64)
+browser channel: (bundled chromium)
+PLAYWRIGHT_BROWSERS_PATH set: yes
+browser version: 159.0.8154.112
+== server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+== create throw-away database test_p11ui
+NOTICE:  database "test_p11ui" does not exist, skipping
+== migrate (ALEEKHAN_ENV=dev, db=test_p11ui)
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+== playwright: real backend (build commit ea65dde86935) specs: e2e/phase01.spec.ts
+
+Running 10 tests using 1 worker
+
+  ✓   1 [chromium] › e2e/phase01.spec.ts:47:1 › login page: Farsi RTL, synthetic-data banner, generic error, four sizes (2.2s)
+  ✓   2 [chromium] › e2e/phase01.spec.ts:64:1 › owner first login: one-time password -> forced change -> TOTP enrolment -> 10 recovery codes (3.9s)
+  ✓   3 [chromium] › e2e/phase01.spec.ts:90:1 › org tree: create units / unit-head position / holder (step-up MFA), keyboard tree (10.6s)
+  ✓   4 [chromium] › e2e/phase01.spec.ts:162:1 › page 46: create users (one-time password shown once), grant roles, pending second approval (12.9s)
+  ✓   5 [chromium] › e2e/phase01.spec.ts:239:1 › page 39: own request is not decided normally; DEC-055 bootstrap approval with reason (4.1s)
+  ✓   6 [chromium] › e2e/phase01.spec.ts:263:1 › page 42: OWNER_POLICY value published by the owner in one step (6.7s)
+  ✓   7 [chromium] › e2e/phase01.spec.ts:285:1 › page 36: health counters, audit integrity, protected job not cancellable, safe cancel with reason (6.4s)
+  ✓   8 [chromium] › e2e/phase01.spec.ts:310:1 › document controller: first login, role-sensitive nav, server-side 403, upload into quarantine (5.8s)
+  ✓   9 [chromium] › e2e/phase01.spec.ts:382:1 › page 39 + 40: the owner opens, downloads and decides a document revision submitted by another person (DEC-056 v1.2/v1.3, REV-0128) (7.5s)
+  ✓  10 [chromium] › e2e/phase01.spec.ts:438:1 › logout ends the owner's session (221ms)
+
+  10 passed (1.1m)
+== playwright: backend stopped (E2E_MODE=backend-down)
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (1.1s)
+
+  1 passed (3.0s)
+== results: real-backend rc=0, backend-down rc=0
+== drop throw-away database test_p11ui

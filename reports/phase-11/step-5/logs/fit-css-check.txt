@@ -1,0 +1,3 @@
+$ cd /home/user/aleekhan-erp/frontend && python3 -B e2e/fidelity/tools/p11_fit_css.py --check
+phase11-fit.css up to date
+exit 0

@@ -1,0 +1,44 @@
+$ E2E_SPECS="e2e/phase11.spec.ts" E2E_STEP=phase-11/step-5 npm run e2e   (WebServer request lines removed)
+
+> aleekhan-frontend@0.0.0 e2e
+> bash scripts/e2e.sh
+
+== e2e environment
+PGHOST=127.0.0.1 PGPORT=5433 PGPASSWORD set: no (value never printed)
+PG_BIN set: no | E2E_DB=test_p11ui | E2E_PYTHON: python
+E2E_BROWSER_CHANNEL=(unset: bundled chromium)
+E2E_SCREENSHOT_DIR set: yes | E2E_HTML_REPORT set: no | E2E_OUTPUT_DIR set: no
+playwright: 1.64.1
+node: v24.24.0 (linux/x64)
+browser channel: (bundled chromium)
+PLAYWRIGHT_BROWSERS_PATH set: yes
+browser version: 159.0.8154.112
+== server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+== create throw-away database test_p11ui
+NOTICE:  database "test_p11ui" does not exist, skipping
+== migrate (ALEEKHAN_ENV=dev, db=test_p11ui)
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+== playwright: real backend (build commit ea65dde86935) specs: e2e/phase11.spec.ts
+
+Running 7 tests using 1 worker
+
+  ✓  1 [chromium] › e2e/phase11.spec.ts:63:1 › RULE-01 (page 47): draft, golden case and submission by the author; approval by a second person with MFA; publication waits (18.4s)
+  ✓  2 [chromium] › e2e/phase11.spec.ts:120:1 › RULE-02 (page 47): module rules read-only, rollback waits for DEC-135, failed case, simulation without figures (8.8s)
+  ✓  3 [chromium] › e2e/phase11.spec.ts:146:1 › page 47: screenshots and axe (list, dossier, editor) (6.1s)
+  ✓  4 [chromium] › e2e/phase11.spec.ts:161:1 › OPS-01 (page 36): parts, queues and events; no force stop; retry and replay wait for DEC-139 (16.8s)
+  ✓  5 [chromium] › e2e/phase11.spec.ts:190:1 › [simulated failure] loading, error and stale states of both pages (35.3s)
+  ✓  6 [chromium] › e2e/phase11.spec.ts:217:1 › keyboard: tabs, a rule and its dialog with the keyboard only (Enter / Tab / Escape) (2.6s)
+  ✓  7 [chromium] › e2e/phase11.spec.ts:237:1 › denied roles: a reader has disabled actions with the reason; without the permission nothing is read (6.8s)
+
+  7 passed (1.8m)
+== playwright: backend stopped (E2E_MODE=backend-down)
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (1.1s)
+
+  1 passed (2.9s)
+== results: real-backend rc=0, backend-down rc=0
+== drop throw-away database test_p11ui

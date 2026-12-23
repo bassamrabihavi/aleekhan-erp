@@ -1,0 +1,4 @@
+$ cd /home/user/aleekhan-erp/backend && pytest -q -p no:cacheprovider platform_core/tests/test_api_contract.py -k parity
+.                                                                        [100%]
+1 passed, 17 deselected in 5.85s
+exit 0

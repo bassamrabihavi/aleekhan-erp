@@ -25,7 +25,6 @@ import { Pager } from "./SecurityPage";
 // the measurement of all parts is a costly read of the server (30 per minute and person): once a minute is enough
 const SUBSYSTEM_REFRESH_MS = 60_000;
 const HISTORY_DAYS = 7;
-const DEAD = "رویداد شکست‌خورده نهایی";
 
 export function OpsKpis() {
   const { can } = useAuth();

@@ -76,6 +76,8 @@ export function seedPhase11(run: string): Seed11 {
 
 /** Full-page screenshots at 1440/1180/768/390 (phase11-<name>-<size>.png); the page itself never scrolls sideways. */
 export async function shots11(page: Page, name: string, ready: () => Promise<void>): Promise<void> {
+  // the shell animates its padding when the width class changes; the app's own switch for that keeps the shot settled
+  await page.emulateMedia({ reducedMotion: "reduce" });
   for (const vp of VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await ready();
@@ -87,4 +89,5 @@ export async function shots11(page: Page, name: string, ready: () => Promise<voi
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, `phase11-${name}-${vp.name}.png`), fullPage: true });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: null });
 }
