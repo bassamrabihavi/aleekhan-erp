@@ -1,6 +1,5 @@
 == server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
-== drop/create throw-away database p09_rt3
-NOTICE:  database "p09_rt3" does not exist, skipping
+== drop/create throw-away database p09_rt5
 tables in empty DB: 0
 == [1] migrate up from empty DB
 Operations to perform:
@@ -806,7 +805,7 @@ Running migrations:
   Applying platform_core.0901_phase09_dispatch_core_guards... OK
   Applying platform_core.0902_phase09_dispatch_core_rollback_guard... OK
 == [5] schema diff (up #1 vs up #2)
-schema diff: EMPTY (38639 lines compared)
-== dropped p09_rt3
+schema diff: EMPTY (38706 lines compared)
+== dropped p09_rt5
 ROUNDTRIP OK
 exit=0

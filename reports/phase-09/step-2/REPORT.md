@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_09 (NOT formally started)
 STEP: 09.2, part A only
-COMMIT SHA: dbc940b (base 5640843)
+COMMIT SHA: 528aef7 (first version dbc940b, rework 3147ab4) (base 5640843)
 BRANCH/PR: claude/project-thread-3syo2e
 STATUS: PARTIAL by design - the five tables that need PHASE_02 only
 TIME OF REPORT (UTC): 2026-12-23
@@ -115,13 +115,13 @@ Points 2 and 3 are **not** fixed: they are rights of PHASE_06, whose security st
 | REV-0948 | an UPDATE that omits `updated_by` keeps the old person: rule for the 09.3 engine, integration notes §7 |
 | REV-0949 | INV-09-06 corrected |
 
-## 11. Final checks by the orchestrator (2026-12-23, code of 3147ab4; they replace the results of §5)
+## 11. Final checks by the orchestrator (2026-12-23, code of 528aef7 unless noted; they replace the results of §5)
 | Check | Outcome | Log |
 |---|---|---|
 | ruff, format, mypy (514 files), `makemigrations --check`, secret scan | PASS | `26_orch_static.log` |
 | PHASE_09 tests | 99 passed | `20_orch_phase09.log` |
 | `test_schema`, integration events, PHASE_06 matrix | 30 passed | `21_orch_related.log` |
-| PHASE_03, 04, 05 + 06 migration tests | @M@ | `22_…`, `23_…`, `27_…` |
-| `db_roundtrip.sh` | @R@ | `24_orch_db_roundtrip.log` |
-| mutation check | @X@ | `11_mutation.log` |
+| PHASE_03, 04, 05 + 06 migration tests | 5 + 9 + 14 passed; run on 3147ab4, the later edit changed only the bodies of two guard functions | `22_…`, `23_…`, `27_…` |
+| `db_roundtrip.sh` | PASS, schema diff empty | `24_orch_db_roundtrip.log` |
+| mutation check | 46 of 46 detected | `11_mutation.log` |
 | `roles_check.sh` | 288 passed, 2 failed: two PHASE_06 tables of migration 0058, fixed by PHASE_06 in its 06.7 | `25_orch_roles_check.log` |

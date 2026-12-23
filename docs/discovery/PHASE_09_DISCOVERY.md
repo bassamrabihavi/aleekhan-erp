@@ -135,7 +135,7 @@ shoe of a pair is not representable and is refused as a unit).
 
 **Build order (2026-12-23 07:45 UTC).** PHASE_07 has committed and reviewed its batch and receipt tables; PHASE_08 has reviewed its
 quality core, but not the QC release record. So 09.2 is built in two parts:
-- **Part A, now:** `fg_location`, `dispatch_sales_document`, `dispatch_sales_document_line`, `dispatch_shipment`,
+- **Part A, built and reviewed on 2026-12-23** (advisory PASS, `reports/phase-09/step-2/`): `fg_location`, `dispatch_sales_document`, `dispatch_sales_document_line`, `dispatch_shipment`,
   `dispatch_shipment_line`. They need PHASE_02 only. The database refuses every shipment state after DOCUMENT_MATCHED,
   because nothing can prove a pick or a departure yet (fails closed).
 - **Part B, after the QC release record is committed and reviewed:** receipt, discrepancy, ledger, balance, count, pick, delivery proof, return, closeout,
