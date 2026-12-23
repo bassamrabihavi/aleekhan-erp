@@ -27,6 +27,7 @@ class Command(BaseCommand):
 
     def handle(self, *args: Any, **opts: Any) -> None:
         from platform_core.integration import dispatcher
+        from platform_core.ops.heartbeat import heartbeat
 
         if opts["drain"] and opts["loop"]:
             raise CommandError("give at most one of --drain / --loop")
@@ -39,18 +40,20 @@ class Command(BaseCommand):
 
             with transaction.atomic():
                 self.stdout.write(json.dumps({"projection_rows_rebuilt": rebuild_all()}))
-        while True:
-            stats = dispatcher.drain() if opts["drain"] else dispatcher.run_pass()
-            out = {
-                "claimed": stats.claimed,
-                "delivered": stats.delivered,
-                "failed": stats.failed,
-                "dead_lettered": stats.dead_lettered,
-                "lost": stats.lost,
-                "compensation_errors": stats.compensation_errors,
-                "errors": sorted(set(stats.errors))[:20],
-            }
-            self.stdout.write(json.dumps(out))
-            if not opts["loop"]:
-                break
-            time.sleep(opts["interval"])
+        with heartbeat("run_outbox_dispatcher") as beat:
+            while True:
+                beat()
+                stats = dispatcher.drain() if opts["drain"] else dispatcher.run_pass()
+                out = {
+                    "claimed": stats.claimed,
+                    "delivered": stats.delivered,
+                    "failed": stats.failed,
+                    "dead_lettered": stats.dead_lettered,
+                    "lost": stats.lost,
+                    "compensation_errors": stats.compensation_errors,
+                    "errors": sorted(set(stats.errors))[:20],
+                }
+                self.stdout.write(json.dumps(out))
+                if not opts["loop"]:
+                    break
+                time.sleep(opts["interval"])

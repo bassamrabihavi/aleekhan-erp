@@ -1,8 +1,11 @@
 """Impact of a rule revision on orders and plan before it is published (PHASE_11 / 11.3 part A, D11).
 
 ``request_simulation`` stores the request (QUEUED); ``run_simulation`` computes and closes it. The API answers
-202 after the first; what calls the second (queue runner or request) is decided in 11.4 / part B. The rule is
-not changed and no business record is written.
+202 after the first; the console runner (:func:`run_queued`, ``manage.py run_rule_simulations``) calls the
+second. The rule is not changed and no business record is written.
+
+**A runner that dies** leaves the run RUNNING. The next pass closes it as FAILED ``RUN_STALE`` after
+:data:`LEASE`; it is not computed again by itself. A late runner finds the run closed and changes nothing.
 
 **What the figure means.** Every record in the scope of the revision is judged twice: by this revision and by
 the one in force now for the **same scope** (nothing in force: no result). ``affected_count`` = orders or
@@ -19,9 +22,10 @@ or a used rule cannot be resolved. ``DENIED``: the person who asked may not read
 
 from __future__ import annotations
 
+import logging
 import uuid
-from collections.abc import Mapping
-from datetime import UTC, datetime
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 from django.db import connection, transaction
@@ -29,8 +33,8 @@ from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller, RecordScope, can
 from platform_core.engine.context import Actor, RequestContext, db_now
-from platform_core.engine.errors import AleekhanError, NotFound
-from platform_core.engine.uow import unit_of_work
+from platform_core.engine.errors import AleekhanError, NotFound, StateTransitionNotAllowed
+from platform_core.engine.uow import NothingToDo, unit_of_work, unit_of_work_or_nothing
 
 from . import adapters, golden, lifecycle
 from . import effective as E
@@ -40,6 +44,10 @@ from .p11common import authorize, db_guard, lock, record11
 from .refusals import R11, refuse
 from .registry import _own
 
+logger = logging.getLogger(__name__)
+LEASE: Final = timedelta(minutes=30)  # TECHNICAL DEFAULT, as for the other runners
+BATCH: Final = 5  # TECHNICAL DEFAULT
+E_RUN_STALE: Final = "RUN_STALE"
 SIMULATE: Final = "platform.rule.simulate"
 RESOURCE: Final = "platform.rule_simulation"
 Q = SimulationState
@@ -117,14 +125,59 @@ def run_simulation(simulation_id: uuid.UUID) -> RuleSimulation:
     return _finish(ctx, s, values)
 
 
-def _finish(ctx: RequestContext, s: RuleSimulation, values: Mapping[str, Any]) -> RuleSimulation:
-    with unit_of_work(ctx) as uow:
+def _finish(
+    ctx: RequestContext,
+    s: RuleSimulation,
+    values: Mapping[str, Any],
+    *,
+    started_before: datetime | None = None,
+) -> RuleSimulation:
+    """Close a RUNNING run once. ``started_before``: only if it is silent for that long (sweep)."""
+    with unit_of_work_or_nothing(ctx) as uow:
+        s = lock(RuleSimulation, s.pk)
+        # RUNNING is written once, so ``updated_at`` is the time of the start
+        if s.state != Q.RUNNING or (started_before is not None and s.updated_at >= started_before):
+            raise NothingToDo()
         with db_guard():
             RuleSimulation.objects.filter(pk=s.pk).update(finished_at=Now(), **values)
         s.refresh_from_db()
         after = {**_payload(s), "impacts": s.impacts, "error_code": s.error_code}
         record11(uow, RESOURCE, "finish", "finished", s, _payload(s), after=after)
     return s
+
+
+def fail_stale(*, lease: timedelta = LEASE) -> int:
+    ctx = RequestContext(Actor.system())
+    before = db_now() - lease
+    closed = 0
+    for s in list(RuleSimulation.objects.filter(state=Q.RUNNING, updated_at__lt=before)):
+        done = _finish(ctx, s, {"state": Q.FAILED, "error_code": E_RUN_STALE}, started_before=before)
+        closed += done.state == Q.FAILED
+    return closed
+
+
+def run_queued(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
+    """One pass: close dead runs, then compute up to :data:`BATCH` queued ones, oldest first."""
+    stats = {"stale_failed": fail_stale(), "picked": 0, "failed": 0}
+    ids = (
+        RuleSimulation.objects.filter(state=Q.QUEUED)
+        .order_by("created_at", "id")
+        .values_list("pk", flat=True)
+    )
+    for pk in list(ids[:BATCH]):
+        on_step()
+        try:
+            done = run_simulation(pk)
+        except StateTransitionNotAllowed:  # another runner was faster
+            continue
+        except Exception:  # already stored as FAILED; the next one still runs. Type and frames only
+            logger.warning("rule simulation failed", exc_info=True, extra={"simulation_id": str(pk)})
+            stats["picked"] += 1
+            stats["failed"] += 1
+            continue
+        stats["picked"] += 1
+        stats["failed"] += done.state == Q.FAILED
+    return stats
 
 
 def _compute(s: RuleSimulation) -> tuple[bool, list[dict[str, Any]]]:

@@ -82,7 +82,7 @@ def _delete(obj: Any) -> None:
 def test_tables_exist_and_the_rollback_guard_covers_them() -> None:
     tables = {r[0] for r in _rows("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")}
     assert set(TABLES) <= tables and len(TABLES) == len(set(TABLES)) == 20
-    assert {*SEED.DATA_TABLES, "platform_ai_gateway"} == set(TABLES)
+    assert {*SEED.DATA_TABLES, "platform_ai_gateway", "platform_runner_heartbeat"} == set(TABLES)
 
 
 def test_names_follow_the_convention() -> None:

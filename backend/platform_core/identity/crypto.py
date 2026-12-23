@@ -37,11 +37,14 @@ def current_key_ref() -> str:
     return ref
 
 
-def encrypt(plaintext: bytes, *, aad: bytes) -> tuple[str, bytes]:
-    """Encrypt with the current key. Returns ``(key_ref, blob)``."""
+def encrypt(plaintext: bytes, *, aad: bytes, key_ref: str = "") -> tuple[str, bytes]:
+    """Encrypt with the current key. Returns ``(key_ref, blob)``. ``key_ref``: the key a row already uses, for
+    a row that keeps several texts under one key (11.3)."""
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-    ref = current_key_ref()
+    ref = key_ref or current_key_ref()
+    if ref not in _keys():
+        raise DependencyUnavailable("the data key of this row is not configured")
     nonce = os.urandom(NONCE_BYTES)
     return ref, MAGIC + nonce + AESGCM(_keys()[ref]).encrypt(nonce, plaintext, aad)
 

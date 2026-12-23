@@ -60,6 +60,11 @@ def _open_units() -> list[UnitOfWork]:
     return units
 
 
+def inside_unit_of_work() -> bool:
+    """True while this thread has an open unit of work (its rows are lost if the caller raises)."""
+    return bool(_open_units())
+
+
 class UnitOfWork:
     def __init__(self, ctx: RequestContext, using: str) -> None:
         self.ctx = ctx

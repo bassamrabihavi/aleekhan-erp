@@ -1,4 +1,4 @@
-"""Rule gates of the PHASE_11 engine, part A: one switch for every operation that waits for a decision.
+"""Rule gates of the PHASE_11 engine: one switch for every operation that waits for a decision.
 
 Same idea as ``warehouse/gates.py``: the switch is the reviewed registry of ``engine/rules.py``; there is no
 environment or database toggle. Two kinds of reference:
@@ -12,7 +12,9 @@ environment or database toggle. Two kinds of reference:
 What is behind the gates is the *recommended* option of each proposal (:data:`IMPLEMENTED_OPTION`); nothing
 here is a decision. DEC-111 (employer, 2026-12-22: a rule is approved and published by a second person or the
 owner, never by an author) is answered. Its line is still missing in the registry, because the registry takes
-a decision only together with a reviewed implementation: it is added after the review of this step.
+a decision only together with a reviewed implementation: it is added after the review of this step. The same
+holds for DEC-110 (which data the assistant may send). DEC-024 (force stop) has no gate: there is nothing
+behind it that could be opened (``jobs.service.force_kill``).
 """
 
 from __future__ import annotations
@@ -31,6 +33,14 @@ PROPOSAL_DECISION: Final[Mapping[str, str | None]] = MappingProxyType(
         "N11-2": None,  # what the registry covers and how scopes rank
         "N11-3": None,  # the open rest: is one person enough for a rollback
         "N11-4": None,  # dynamic fields and form layouts
+        "N11-6": None,  # how long questions and answers are kept, and who reads them
+        "N11-7": None,  # suggestions of the assistant
+        "N11-8": None,  # retry and dead letters on the web
+        "N11-9": None,  # provider, account, terms and cost ceiling of the assistant
+        "N11-10": None,  # more data for the cloud service (capacity, downtime, GAP, production)
+        # two conditions without an N11 number; they are named by a word, no number is invented
+        "HEALTH_SAMPLE_RETENTION": None,  # samples cannot be deleted and block the rollback of 1103
+        "PHASE_06_GATE": None,  # the stock tool of the assistant
     }
 )
 OPERATION_GATES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
@@ -47,6 +57,18 @@ OPERATION_GATES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
         "publishFormLayoutRevision": ("N11-4",),
         "rollbackFormLayout": ("N11-4",),
         "updateDynamicFieldValues": ("N11-4",),
+        "retryJob": ("N11-8",),
+        "replayDeadLetter": ("N11-8",),
+        "discardDeadLetter": ("N11-8",),
+        "sampleHealth": ("HEALTH_SAMPLE_RETENTION",),
+        "createAiConversation": ("N11-6", "N11-9"),
+        "askAiQuestion": ("N11-6", "N11-9"),
+        "confirmAiQuestion": ("N11-6", "N11-9"),
+        "createAiActionProposal": ("N11-7",),
+        # N11-6 too: the database refuses ON without a retention decision
+        "enableAiGateway": ("N11-9", "N11-6"),
+        "setAiBudget": ("N11-9",),
+        "approveAiToolPermission": ("DEC-110",),
     }
 )
 CONDITIONAL_GATES: Final[Mapping[str, str]] = MappingProxyType(
@@ -62,18 +84,22 @@ IMPLEMENTED_OPTION: Final[Mapping[str, str]] = MappingProxyType(
         "N11-2": "(a) catalogue, module rules read-only; style > product > line > unit > factory",
         "N11-3": "(a) one authorised person who wrote none of it, MFA, reason; (b) by ROLLBACK_NEEDS_REVIEW",
         "N11-4": "(a) five forms, second person approves, mandatory only for new records, no S3 field",
+        "N11-6": "(a) encrypted, read by its user only, deleted after the period (ai/policy.RETENTION_DAYS)",
+        "N11-7": "(a) a note with a page number; nothing executes it",
+        "N11-8": "(a) replay owner / IT, discard owner, retry of housekeeping jobs only",
     }
 )
 # N11-3 (b): the restored revision goes to IN_REVIEW and a second person decides it. One reviewed line.
 ROLLBACK_NEEDS_REVIEW: Final[bool] = False
 
 
-def _decision(ref: str) -> str | None:
+def decision_of(ref: str) -> str | None:
+    """The logged number behind a reference, or ``None`` while there is none."""
     return ref if ref.startswith("DEC-") else PROPOSAL_DECISION[ref]
 
 
 def is_open(ref: str) -> bool:
-    decision_id = _decision(ref)
+    decision_id = decision_of(ref)
     return decision_id is not None and rules.is_rule_approved(decision_id)
 
 
@@ -85,7 +111,7 @@ def require(refs: Iterable[str]) -> None:
     for ref in refs:
         if is_open(ref):
             continue
-        decision_id = _decision(ref)
+        decision_id = decision_of(ref)
         if decision_id is None:
             raise ProposalNotDecided(ref)
         refuse(

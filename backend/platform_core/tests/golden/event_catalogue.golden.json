@@ -9608,6 +9608,701 @@
     }
    }
   },
+  "platform.ai_action_proposal.created": {
+   "event_type": "platform.ai_action_proposal.created",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_action_proposal",
+   "description": "note of a suggestion created; nothing is executed",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_action_proposal.dismissed": {
+   "event_type": "platform.ai_action_proposal.dismissed",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_action_proposal",
+   "description": "note of a suggestion dismissed; nothing is executed",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_budget.set": {
+   "event_type": "platform.ai_budget.set",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_budget",
+   "description": "cost ceiling set (never the figures)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "period",
+      "version_no"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "period": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "version_no": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_conversation.archived": {
+   "event_type": "platform.ai_conversation.archived",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_conversation",
+   "description": "conversation archived",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_conversation.created": {
+   "event_type": "platform.ai_conversation.created",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_conversation",
+   "description": "conversation created",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_gateway.enabled": {
+   "event_type": "platform.ai_gateway.enabled",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_gateway",
+   "description": "assistant enabled",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "state"
+     ],
+     "properties": {
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_gateway.suspended": {
+   "event_type": "platform.ai_gateway.suspended",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_gateway",
+   "description": "assistant suspended",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "state"
+     ],
+     "properties": {
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_request.asked": {
+   "event_type": "platform.ai_request.asked",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_request",
+   "description": "question asked (never a text)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "conversation_id",
+      "id",
+      "refusal_reason",
+      "state"
+     ],
+     "properties": {
+      "conversation_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "refusal_reason": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_request.cancelled": {
+   "event_type": "platform.ai_request.cancelled",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_request",
+   "description": "question cancelled (never a text)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "conversation_id",
+      "id",
+      "refusal_reason",
+      "state"
+     ],
+     "properties": {
+      "conversation_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "refusal_reason": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_request.confirmed": {
+   "event_type": "platform.ai_request.confirmed",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_request",
+   "description": "question confirmed (never a text)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "conversation_id",
+      "id",
+      "refusal_reason",
+      "state"
+     ],
+     "properties": {
+      "conversation_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "refusal_reason": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_request.finished": {
+   "event_type": "platform.ai_request.finished",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_request",
+   "description": "question finished (never a text)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "conversation_id",
+      "id",
+      "refusal_reason",
+      "state"
+     ],
+     "properties": {
+      "conversation_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "refusal_reason": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_request.settled": {
+   "event_type": "platform.ai_request.settled",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_request",
+   "description": "question settled (never a text)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "conversation_id",
+      "id",
+      "refusal_reason",
+      "state"
+     ],
+     "properties": {
+      "conversation_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "refusal_reason": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_request.started": {
+   "event_type": "platform.ai_request.started",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_request",
+   "description": "question started (never a text)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "conversation_id",
+      "id",
+      "refusal_reason",
+      "state"
+     ],
+     "properties": {
+      "conversation_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "refusal_reason": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_retention.purged": {
+   "event_type": "platform.ai_retention.purged",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_retention",
+   "description": "texts deleted after the retention period",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "conversation_count",
+      "question_count"
+     ],
+     "properties": {
+      "conversation_count": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "question_count": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_tool_permission.approved": {
+   "event_type": "platform.ai_tool_permission.approved",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_tool_permission",
+   "description": "tool permission of a role approved",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "role_code",
+      "status",
+      "tool_key"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "role_code": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]{0,99}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "tool_key": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]{0,99}$"
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_tool_permission.proposed": {
+   "event_type": "platform.ai_tool_permission.proposed",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_tool_permission",
+   "description": "tool permission of a role proposed",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "role_code",
+      "status",
+      "tool_key"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "role_code": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]{0,99}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "tool_key": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]{0,99}$"
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_tool_permission.rejected": {
+   "event_type": "platform.ai_tool_permission.rejected",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_tool_permission",
+   "description": "tool permission of a role rejected",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "role_code",
+      "status",
+      "tool_key"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "role_code": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]{0,99}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "tool_key": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]{0,99}$"
+      }
+     }
+    }
+   }
+  },
+  "platform.ai_tool_permission.revoked": {
+   "event_type": "platform.ai_tool_permission.revoked",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_tool_permission",
+   "description": "tool permission of a role revoked",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "role_code",
+      "status",
+      "tool_key"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "role_code": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]{0,99}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "tool_key": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]{0,99}$"
+      }
+     }
+    }
+   }
+  },
   "platform.config.field.changed": {
    "event_type": "platform.config.field.changed",
    "producer": "platform_core.params",

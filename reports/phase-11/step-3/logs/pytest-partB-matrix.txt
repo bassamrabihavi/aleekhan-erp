@@ -1,0 +1,3 @@
+$ pytest platform_core/tests/test_phase06_matrix.py
+........                                                                 [100%]
+8 passed in 206.43s (0:03:26)

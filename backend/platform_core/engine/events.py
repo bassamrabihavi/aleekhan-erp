@@ -1528,12 +1528,14 @@ _PHASE06: tuple[EventSpec, ...] = (
 
 
 # ------------------------------------------------------------------------------------------------ PHASE_11
-# rule registry, form layouts, dynamic fields (11.3 part A). S1: ids / keys / codes / counts only - never an
-# expression, an input, a golden case, a field value or a reason.
+# rule registry, form layouts, dynamic fields, assistant (11.3). S1: ids / keys / codes / counts only - never
+# an expression, an input, a golden case, a field value or a reason.
 RUL: Final = "platform_core.rules"
+AI: Final = "platform_core.ai"
 _RREV = {"id": U, "rule_id": U, "revision_no": N, "status": CODE}
 _RSIM = {"id": U, "revision_id": U, "state": CODE}
 _LREV = {"id": U, "layout_id": U, "revision_no": N, "status": CODE}
+_AIRQ = {"id": U, "conversation_id": U, "state": CODE, "refusal_reason": _NC}
 _REV_VERBS = (
     "drafted",
     "updated",
@@ -1591,6 +1593,54 @@ _PHASE11: tuple[EventSpec, ...] = (
         "platform.dynamic_field_values",
         "dynamic field values of one record changed (never the values)",
         {"id": U, "entity_scope": KEY, "entity_id": U, "changed_count": N},
+    ),
+    *(
+        _spec(f"platform.ai_gateway.{v}", AI, "platform.ai_gateway", f"assistant {v}", {"state": CODE})
+        for v in ("enabled", "suspended")
+    ),
+    _spec(
+        "platform.ai_budget.set",
+        AI,
+        "platform.ai_budget",
+        "cost ceiling set (never the figures)",
+        {"id": U, "version_no": N, "period": CODE},
+    ),
+    *(
+        _spec(
+            f"platform.ai_conversation.{v}", AI, "platform.ai_conversation", f"conversation {v}", _ID_STATUS
+        )
+        for v in ("created", "archived")
+    ),
+    *(
+        _spec(f"platform.ai_request.{v}", AI, "platform.ai_request", f"question {v} (never a text)", _AIRQ)
+        for v in ("asked", "confirmed", "started", "finished", "cancelled", "settled")
+    ),
+    *(
+        _spec(
+            f"platform.ai_tool_permission.{v}",
+            AI,
+            "platform.ai_tool_permission",
+            f"tool permission of a role {v}",
+            {"id": U, "tool_key": KEY, "role_code": KEY, "status": CODE},
+        )
+        for v in ("proposed", "approved", "rejected", "revoked")
+    ),
+    *(
+        _spec(
+            f"platform.ai_action_proposal.{v}",
+            AI,
+            "platform.ai_action_proposal",
+            f"note of a suggestion {v}; nothing is executed",
+            _ID_STATUS,
+        )
+        for v in ("created", "dismissed")
+    ),
+    _spec(
+        "platform.ai_retention.purged",
+        AI,
+        "platform.ai_retention",
+        "texts deleted after the retention period",
+        {"question_count": N, "conversation_count": N},
     ),
 )
 

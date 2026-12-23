@@ -52,6 +52,7 @@ def test_reverse_without_data_and_forward_restore_the_same_schema_and_keep_the_p
     drop_all_added_kind_counters()
     draft = f.dynamic_field(published=False)
     DynamicFieldDefinition.objects.filter(pk=draft.pk).update(label_fa="برچسب دوم", updated_by=user())
+    RunnerHeartbeat.objects.create(runner_key="run_capacity_solves")  # operational state: no obstacle (11.3)
     schema, catalogue = _snapshot(), _catalogue()
     try:
         _migrate(BEFORE)
@@ -113,10 +114,6 @@ def _draft_with_an_earlier_editor() -> None:
         ("platform_dynamic_field_definition", _draft_with_an_earlier_editor),
         ("platform_rule_definition", f.rule),
         ("platform_form_layout", f.layout),
-        (
-            "platform_runner_heartbeat",
-            lambda: RunnerHeartbeat.objects.create(runner_key="run_capacity_solves"),
-        ),
         ("platform_ai_gateway", _change_gateway),
         ("platform_dynamic_field_definition", f.dynamic_field),
         ("platform_job_run", _retry_run),
@@ -134,7 +131,9 @@ def test_reverse_is_refused_while_phase11_is_used(table: str, use: Callable[[], 
 
 
 def test_the_rollback_guard_covers_every_phase11_table_and_change() -> None:
-    assert {*SEED.DATA_TABLES, "platform_ai_gateway"} == set(GUARDS.PHASE11_TABLES)
+    assert {*SEED.DATA_TABLES, "platform_ai_gateway", "platform_runner_heartbeat"} == set(
+        GUARDS.PHASE11_TABLES
+    )
     assert len(GUARDS.PHASE11_TABLES) == 20
     assert set(SEED.OTHER_USE) - set(GUARDS.PHASE11_TABLES) == {
         "platform_dynamic_field_definition",

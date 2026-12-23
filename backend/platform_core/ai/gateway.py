@@ -1,0 +1,144 @@
+"""The switch of the assistant (PHASE_11 / 11.3, D15; P11-INV-08). Installed OFF.
+
+* Turning on needs every condition: the decisions N11-9 and N11-6, a provider of the reviewed list, a
+  retention period, a cost ceiling and a data key. Address and secret are server configuration and never pass
+  here.
+* The stop needs one permission and a reason: no gate, no MFA, no version. Waiting questions are refused at
+  once, a running one before its next call; an answer that arrives later is thrown away.
+"""
+
+from __future__ import annotations
+
+import re
+import uuid
+from typing import Any, Final
+
+from django.db.models.functions import Now
+
+from platform_core.authz.policy import Caller, RecordScope, require_record
+from platform_core.engine.context import db_now
+from platform_core.engine.uow import NothingToDo, unit_of_work, unit_of_work_or_nothing
+from platform_core.identity import crypto
+from platform_core.ops.models import SubsystemState
+from platform_core.rules import gates
+from platform_core.rules.p11common import authorize, check_version, clean, db_guard, lock, reason_of, record11
+from platform_core.rules.refusals import R11, ProposalNotDecided, refuse
+
+from . import budget, policy
+from .models import AiGateway, AiRequest, AiRequestState, GatewayState
+from .provider import Provider, resolve
+
+READ: Final = "ai.gateway.read"
+ENABLE: Final = "ai.gateway.enable"
+DISABLE: Final = "ai.gateway.disable"
+RESOURCE: Final = "platform.ai_gateway"
+_NUMBERED = re.compile(r"DEC-[0-9]{3}|N11-[0-9]+")
+
+
+def active_provider() -> Provider | None:
+    """The provider that may be called now, or ``None``. Asked again before every call."""
+    g = AiGateway.objects.get()
+    if g.state != GatewayState.ON or gates.closed("askAiQuestion") or policy.RETENTION_DAYS is None:
+        return None
+    return resolve(g.provider_key)
+
+
+def require_on() -> None:
+    if AiGateway.objects.get().state == GatewayState.SUSPENDED:
+        refuse(R11.AI_GATEWAY_SUSPENDED, detail="the assistant is stopped")
+    if active_provider() is None:
+        refuse(R11.AI_GATEWAY_OFF, detail="the assistant is not turned on")
+
+
+def status(caller: Caller) -> dict[str, Any]:
+    authorize(caller, READ)
+    return _view(AiGateway.objects.get())
+
+
+def _view(g: AiGateway) -> dict[str, Any]:
+    refs = [*gates.closed("enableAiGateway"), *gates.closed("approveAiToolPermission")]
+    return {
+        "state": g.state,
+        "provider_kind": g.provider_kind,
+        "provider_key": g.provider_key,
+        "provider_health": str(SubsystemState.UNKNOWN),  # nothing measures it; a test call would cost money
+        "blockers": [r for r in dict.fromkeys(refs) if _NUMBERED.fullmatch(r)],
+        "budget_state": budget.state(),
+        "row_version": g.row_version,
+    }
+
+
+def enable(
+    caller: Caller,
+    *,
+    provider_key: str,
+    expected_version: int,
+    reason: str,
+    request_id: uuid.UUID | None = None,
+) -> dict[str, Any]:
+    authorize(caller, ENABLE)
+    gates.require_operation("enableAiGateway")
+    why = reason_of(reason)
+    key = clean(provider_key, field="provider_key", max_len=64)
+    provider = resolve(key)
+    if provider is None:
+        refuse(R11.AI_PROVIDER_UNKNOWN, field="provider_key", detail="not in the reviewed list of providers")
+    days = policy.RETENTION_DAYS
+    if days is None or days < 1:  # the decision is there, its value is not in the code yet
+        raise ProposalNotDecided("N11-6", "the retention period is not in the reviewed policy yet")
+    if budget.newest() is None:
+        refuse(R11.AI_BUDGET_NOT_SET, detail="the owner sets the cost ceiling first")
+    crypto.current_key_ref()  # no key, no texts
+    with unit_of_work(caller.context(request_id)) as uow:
+        g = lock(AiGateway, 1)
+        check_version(g, expected_version)
+        if g.state == GatewayState.ON:
+            refuse(R11.STATE_NOT_ALLOWED, field="state", detail="already on")
+        before = g.state
+        with db_guard():
+            AiGateway.objects.filter(pk=1).update(
+                state=GatewayState.ON,
+                provider_kind=provider.kind,
+                provider_key=provider.key,
+                provider_decision_id=gates.decision_of("N11-9"),
+                retention_decision_id=gates.decision_of("N11-6"),
+                text_retention_days=days,
+                enabled_by=caller.user_id,
+                enabled_at=Now(),
+            )
+        g.refresh_from_db()
+        _record(uow, g, "enable", "enabled", before, why)
+    return _view(g)
+
+
+def disable(caller: Caller, *, reason: str, request_id: uuid.UUID | None = None) -> dict[str, Any]:
+    """Always possible. Stopping a gateway that is not on changes nothing and is no error."""
+    require_record(caller, DISABLE, RecordScope())  # no MFA here: a stop only takes access away
+    why = reason_of(reason)
+    with unit_of_work_or_nothing(caller.context(request_id)) as uow:
+        g = lock(AiGateway, 1)
+        if g.state != GatewayState.ON:
+            raise NothingToDo()
+        AiGateway.objects.filter(pk=1).update(
+            state=GatewayState.SUSPENDED, suspended_by=caller.user_id, suspended_at=Now()
+        )
+        stopped = AiRequest.objects.filter(state=AiRequestState.QUEUED).update(
+            state=AiRequestState.REFUSED, refusal_reason="PROVIDER_DISABLED", finished_at=db_now()
+        )
+        g.refresh_from_db()
+        _record(uow, g, "disable", "suspended", GatewayState.ON, why, refused_questions=stopped)
+    return _view(AiGateway.objects.get())
+
+
+def _record(uow: Any, g: AiGateway, verb: str, past: str, before: str, why: str, **more: Any) -> None:
+    record11(
+        uow,
+        RESOURCE,
+        verb,
+        past,
+        g,
+        {"state": g.state},
+        before={"state": str(before)},
+        after={"state": g.state, "provider_key": g.provider_key, **more},
+        reason=why,
+    )

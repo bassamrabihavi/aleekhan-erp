@@ -1,4 +1,4 @@
-"""Helpers shared by the PHASE_11 part A services (rules, layouts, dynamic fields)."""
+"""Helpers shared by the PHASE_11 services (rules, layouts, dynamic fields, assistant)."""
 
 from __future__ import annotations
 
@@ -120,6 +120,13 @@ _DB_RULES: Final[tuple[tuple[str, R11], ...]] = (
     ("ck_dynamic_field_reference", R11.FIELD_OPTIONS_INVALID),
     ("ck_dynamic_field_value_type", R11.FIELD_VALUE_INVALID),
     ("ck_dynamic_field_value_published", R11.FIELD_NOT_EDITABLE),
+    ("ck_ai_usage_ceiling", R11.AI_BUDGET_REACHED),
+    ("ck_ai_request_ceiling", R11.AI_BUDGET_REACHED),
+    ("ck_ai_gateway_on_budget", R11.AI_BUDGET_NOT_SET),
+    ("ck_ai_usage_gateway_on", R11.AI_GATEWAY_OFF),
+    ("ck_ai_request_gateway_on", R11.AI_GATEWAY_OFF),
+    ("uq_ai_tool_permission_active", R11.ALREADY_EXISTS),
+    ("ck_ai_tool_permission_approved_data", R11.AI_DATA_NOT_APPROVED),
     ("uq_rule_definition_key", R11.ALREADY_EXISTS),
     ("uq_rule_golden_case_no", R11.ALREADY_EXISTS),
     ("uq_form_layout_scope", R11.ALREADY_EXISTS),

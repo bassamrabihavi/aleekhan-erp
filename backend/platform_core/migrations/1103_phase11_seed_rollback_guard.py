@@ -5,7 +5,7 @@ role or grant (N11-1), rule or golden case (N11-2 / N11-3), layout or field (N11
 provider, budget, tariff or ceiling (N11-9), tool permission, monitoring limit.
 
 Reverse: **refused** (``PHASE11_ROLLBACK_REFUSED``) while the reverse of 1101 would lose data: any row of a PHASE_11
-table except the untouched gateway row, a dynamic field that is not a plain PHASE_01 draft
+table except the untouched gateway row and the runner heartbeats (operational state), a dynamic field that is not a plain PHASE_01 draft
 or has an editor between its creator and its last editor, or a job run that is a
 retry. Otherwise it does nothing: the gateway row disappears with its table.
 Frozen data: this file must not import application code.
@@ -15,7 +15,8 @@ from typing import Any
 
 from django.db import migrations
 
-# every PHASE_11 table except the gateway (1102 PHASE11_TABLES, frozen copy)
+# every PHASE_11 table (1102 PHASE11_TABLES, frozen copy) except the gateway and the runner heartbeats: those
+# are operational state that every runner writes on each pass, and losing them loses nothing
 DATA_TABLES = (
     "platform_rule_definition",
     "platform_rule_revision",
@@ -26,7 +27,6 @@ DATA_TABLES = (
     "platform_dynamic_field_value_set",
     "platform_dynamic_field_value",
     "platform_health_sample",
-    "platform_runner_heartbeat",
     "platform_ai_budget",
     "platform_ai_conversation",
     "platform_ai_request",

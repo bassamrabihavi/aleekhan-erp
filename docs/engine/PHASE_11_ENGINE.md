@@ -1,7 +1,7 @@
 # PHASE_11 engine notes (11.3)
 
 Preparatory work: PHASE_11 is not formally started. No step status, PASS or Gate is claimed here.
-Part A: rules, dynamic fields, form layouts. Part B (monitoring, retry, dead letters, AI gateway) is separate.
+Part A: rules, dynamic fields, form layouts (sections 4 to 6). Part B: monitoring, jobs, assistant (sections 8 to 10).
 
 ## 1. Modules
 
@@ -19,6 +19,17 @@ Part A: rules, dynamic fields, form layouts. Part B (monitoring, retry, dead let
 | `params/fields.py` | options, publication, retirement of a dynamic field |
 | `params/layouts.py` | layout revisions, effective layout, preview, mandatory fields |
 | `params/field_values.py` | values of one record |
+| `ops/health.py`, `ops/heartbeat.py` | queues, subsystems, stored samples; sign of life of the runners |
+| `ops/dead_letters.py` | list, replay, discard for a signed-in person, next to the console command |
+| `jobs/retry.py`, `jobs/service.py` | retry of a housekeeping run; refused force stop |
+| `ai/policy.py` | closed list of tools, fields and technical limits |
+| `ai/provider.py` | interface of a provider; the list of providers is empty |
+| `ai/outbound.py`, `ai/vocabulary.py`, `ai/placeholders.py` | filter, ordinary words, placeholders |
+| `ai/tools.py` | the only door to company data |
+| `ai/budget.py`, `ai/gateway.py`, `ai/runner.py` | ceiling, switch, run of a question |
+| `ai/conversations.py`, `ai/tool_policy.py`, `ai/proposals.py` | questions, tool permissions, notes |
+| `ai/texts.py`, `ai/retention.py` | encryption and deletion of texts |
+| `*/reads.py` in commercial, product_identity, planning, material | small read functions for the tools |
 
 No HTTP view exists. A view wraps a write in `run_idempotent`, like in every other module.
 
@@ -42,6 +53,18 @@ decides on the committed result of the winner.
 | two scopes of one rule fit one record | N11-2 |
 | publish or retire a field; approve, reject, publish, roll back a layout; write values | N11-4 |
 | write values of a serial | N11-4 and N11-1 |
+| repeat a job; replay or discard a dead letter | N11-8 |
+| store health samples | a retention period (`HEALTH_SAMPLE_RETENTION`, no N11 number) |
+| start a conversation, ask, confirm | N11-6 and N11-9 |
+| turn the assistant on | N11-9 and N11-6, then provider, retention days, ceiling, data key |
+| set the ceiling and tariff | N11-9 |
+| approve a tool for a role | DEC-110: answered, registry line after the review |
+| use the stock tool | also `PHASE_06_GATE` |
+| capacity, downtime, GAP, production tools | N11-10: cannot be proposed or used |
+| keep a suggestion as a note | N11-7 |
+
+Without a gate: stop of the assistant, cancel, archive, dismiss, reject, revoke. They only take something away.
+Force stop (DEC-024) has no gate either: there is no code behind it.
 
 **Naming an undecided proposal.** `RULE_NOT_APPROVED` carries a `decision_id` of the form `DEC-###`. An N11 item
 has no number, and none is invented. The refusal then has no `decision_id` and names the item in `errors[]`:
@@ -75,7 +98,8 @@ ends with `ACCESS_DENIED`.
 
 ## 5. Simulation
 
-`request_simulation` stores the request; `run_simulation(id)` computes it. What calls the second is part B / 11.4.
+`request_simulation` stores the request; `run_simulation(id)` computes it. `manage.py run_rule_simulations`
+calls the second and closes a run whose runner died (`RUN_STALE`, 30 minutes). A closed run is not computed again.
 The run is a read-only REPEATABLE READ transaction. It counts orders or serials whose outcome differs between the
 revision and the one in force for the same scope.
 
@@ -107,3 +131,70 @@ Other codes of `NOT_AVAILABLE`: `INPUT_NOT_PROVIDED`, `UNIT_NOT_COMPARABLE`, `SC
 
 1102 was changed in place: a restored revision whose start lies before its publication starts at the publication.
 Without it variant (b) of N11-3 could never be published.
+
+`platform_runner_heartbeat` no longer blocks the rollback of 1103: every runner pass writes a row, and it is operating
+state, not evidence.
+
+## 8. Monitoring and jobs
+
+- **Health.** A state, reason codes and the last success. What nothing measures is `UNKNOWN`. No percentage is shown.
+- **Heartbeat.** One row per process. An open row that is silent for 30 minutes means that the process died. A
+  heartbeat that cannot be written never stops the runner.
+- **Retry.** Only the housekeeping jobs, once per run, as a new run with `retry_of`. `run_housekeeping --queued`
+  executes it. DXF, solver and BOM jobs are repeated in their modules (DEC-073).
+- **Dead letters.** Permission and role are both needed: replay by owner or IT, discard by the owner.
+- **Force stop (SEC-02).** `force_kill` always refuses. Every attempt leaves an audit row `DENIED` with the refusal,
+  the state and whether the job is protected. It must not be wrapped in `run_idempotent`: that would roll the audit row
+  back with the refusal. The function refuses to run inside a unit of work.
+
+## 9. Assistant: one question
+
+1. `ask` filters the text and stores two versions, encrypted: what was typed (names as placeholders) and exactly what
+   would leave.
+2. If the text changed or holds an unknown word, the person confirms it. Nothing can be edited afterwards.
+3. `run_ai_requests` reserves the most the question can cost and starts it, in one transaction.
+4. The model asks for a tool or answers. Before each call: gateway on, not cancelled, right still there.
+5. End, sources and cost are stored in one transaction. A failed question is never sent again.
+
+**What leaves:** fixed instructions, this question, the tools this person may use, results of this question. No title and
+no earlier question.
+
+**Filter.** Refused: contact data (text not kept), payroll, price and passwords, orders to the assistant, a request for a
+change. The words are matched after one spelling is made of all letter forms, digits and invisible characters.
+
+| Typed | Person sees customers | Person does not |
+|---|---|---|
+| full customer or brand name, customer number | placeholder | marker |
+| part of a name, name of several customers | marker | marker |
+| unknown word | stays, confirmation | marker |
+| order or serial that is found | stays | stays |
+| material code that is found | id of the material | id of the material |
+| any code that is not found or not permitted | marker, `NOT_FOUND` | marker, `NOT_FOUND` |
+
+**Tools.** Allowed only if all hold: own permission and record scope, an active tool permission of a role, tool
+released. The call runs READ ONLY with a time limit. The result is built from the field list; a value that is not a
+code, number or time is withheld. A figure of a person is dropped. The model may name only codes from the question or
+from an earlier result.
+
+| The model does | Result |
+|---|---|
+| asks for an unknown or not permitted tool | question ends: `REFUSED / TOOL_DENIED`, recorded |
+| sends a wrong argument; the tool is slow or fails | gets an error word, may go on (6 calls at most) |
+| answers without a source it really got | `REFUSED / NO_SOURCE` |
+| answers with contact data, payroll, price, a link or a known name | `REFUSED / OUTPUT_BLOCKED`, text not stored |
+
+**Cost.** Upper bound = calls x (largest message in bytes + longest answer) x tariff. A call without a believable report
+costs its upper bound.
+
+**Stop.** Waiting questions are refused at once, a running one before its next step. A late answer is thrown away.
+
+## 10. Assistant: opening it later
+
+- **Provider.** One reviewed entry in `provider.PROVIDERS`. The adapter must keep the time limit it gets, follow no
+  redirect and call one configured address. The test that forbids network clients in the package must then name this one
+  file.
+- **Retention.** `policy.RETENTION_DAYS` holds the answer to N11-6. The runner deletes older texts on each pass; state,
+  tools, counts and cost stay.
+- **Fake provider.** It is in `devtools`, and both its creation and every use check `ALEEKHAN_ENV = test`.
+- **Known limits.** A misspelt name is not recognised: the person sees and confirms the text. For a person who may not see
+  customers, a name made only of ordinary words is replaced, so its replacement shows that such a name exists.

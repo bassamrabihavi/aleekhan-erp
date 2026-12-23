@@ -29,7 +29,18 @@ from platform_core.rules import gates, registry
 from platform_core.rules.models import RuleDefinition, RuleRevision
 
 RULE_DECISION = "DEC-999"  # invented; the decision the synthetic rules name
-PROPOSALS = {"N11-1": "DEC-991", "N11-2": "DEC-992", "N11-3": "DEC-993", "N11-4": "DEC-994"}  # invented
+PROPOSALS = {  # invented numbers
+    "N11-1": "DEC-991",
+    "N11-2": "DEC-992",
+    "N11-3": "DEC-993",
+    "N11-4": "DEC-994",
+    "N11-6": "DEC-986",
+    "N11-7": "DEC-987",
+    "N11-8": "DEC-988",
+    "N11-9": "DEC-989",
+    "HEALTH_SAMPLE_RETENTION": "DEC-981",
+    "PHASE_06_GATE": "DEC-982",
+}
 AUTHOR, CHECKER, OWNER = "product_data_steward", "code_rule_approver", "owner_admin"
 _PLAIN = (
     "platform.rule.read",
@@ -76,9 +87,13 @@ def grant(role: str, *actions: str, max_sensitivity: str = "") -> None:
             cur.execute("SET CONSTRAINTS ALL DEFERRED")
 
 
-def grant_planned() -> None:
-    for action in (*_PLAIN, *_DECIDING):
-        deciding = action in _DECIDING
+def grant_planned(
+    plain: tuple[str, ...] = _PLAIN,
+    deciding_actions: tuple[str, ...] = _DECIDING,
+    grants: Mapping[str, tuple[str, ...]] = GRANTS,
+) -> None:
+    for action in (*plain, *deciding_actions):
+        deciding = action in deciding_actions
         Permission.objects.get_or_create(
             action=action,
             defaults={
@@ -91,7 +106,7 @@ def grant_planned() -> None:
                 "decision_id": RULE_DECISION,
             },
         )
-    for role, actions in GRANTS.items():
+    for role, actions in grants.items():
         grant(role, *actions)
 
 
@@ -104,7 +119,7 @@ def world(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def open_gates(monkeypatch: pytest.MonkeyPatch, *refs: str, rule: bool = True) -> None:
     """``refs``: DEC-### or N11-x. ``rule``: also the invented decision the synthetic rules name."""
-    named = {r: PROPOSALS[r] for r in refs if r.startswith("N11-")}
+    named = {r: PROPOSALS[r] for r in refs if not r.startswith("DEC-")}
     monkeypatch.setattr(
         gates, "PROPOSAL_DECISION", MappingProxyType({k: named.get(k) for k in gates.PROPOSAL_DECISION})
     )

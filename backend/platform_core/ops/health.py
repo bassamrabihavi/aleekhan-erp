@@ -1,0 +1,370 @@
+"""Queues and subsystems of page 36 (PHASE_11 / 11.3, D2): read models and the stored samples.
+
+* Everything shown was measured: a state word, counts, ages and reason codes. There is no percentage, CPU or
+  RAM figure (P11-C-14). What nothing measures is ``UNKNOWN``.
+* The measurements are the ones of ``ops/monitoring.py``; the limits are its technical defaults. No name of a
+  person or customer, no payload, file name or error text appears.
+* :func:`sample_health` stores one row per subsystem. It is **closed** (gate ``HEALTH_SAMPLE_RETENTION``):
+  samples cannot be deleted and one sample blocks the rollback of 1103, so a retention period and its deletion
+  come first.
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any, Final
+
+from django.db import models, transaction
+from django.db.models import Count, Max, Min
+
+from platform_core.authz.policy import Caller
+from platform_core.engine.context import db_now
+from platform_core.engine.errors import NotFound
+from platform_core.jobs.models import JobRun, JobState
+from platform_core.jobs.service import HOUSEKEEPING_TYPES
+from platform_core.models import DeliveryStatus, OutboxEvent
+from platform_core.rules import gates
+from platform_core.rules.p11common import authorize
+
+from . import monitoring as M
+from .heartbeat import PASS_SILENCE, RUNNERS, RunnerState, runner_states
+from .models import HealthSample, SubsystemState
+
+logger = logging.getLogger(__name__)
+HEALTH_READ: Final = "platform.ops.health.read"
+QUEUE_READ: Final = "platform.ops.job.read"
+UP, DEGRADED, DOWN, UNKNOWN = (
+    SubsystemState.UP,
+    SubsystemState.DEGRADED,
+    SubsystemState.DOWN,
+    SubsystemState.UNKNOWN,
+)
+# TECHNICAL DEFAULT, like the other queues: a request waiting longer means that no runner takes it
+QUEUE_WAIT_WARN: Final = timedelta(minutes=15)
+
+
+@dataclass(frozen=True)
+class Reading:
+    state: SubsystemState
+    reason_codes: tuple[str, ...] = ()
+    last_success_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class Queue:
+    queue_key: str
+    name_fa: str
+    waiting: int
+    running: int
+    failed: int
+    dead_letter: int
+    oldest_waiting_at: datetime | None
+    reason_codes: tuple[str, ...]
+    critical: bool = False
+
+    def as_dict(self, now: datetime) -> dict[str, Any]:
+        verdict = "CRITICAL" if self.critical else ("WARN" if self.reason_codes else "OK")
+        return {
+            "queue_key": self.queue_key,
+            "name_fa": self.name_fa,
+            "waiting": self.waiting,
+            "running": self.running,
+            "failed": self.failed,
+            "dead_letter": self.dead_letter,
+            "oldest_waiting_age_seconds": _age(now, self.oldest_waiting_at),
+            "verdict": verdict,
+            "reason_codes": list(self.reason_codes),
+            "as_of": now,
+        }
+
+
+def _age(now: datetime, since: datetime | None) -> int | None:
+    return None if since is None else max(0, int((now - since).total_seconds()))
+
+
+# ------------------------------------------------------------------------------------------------- queues
+def _outbox(now: datetime) -> Queue:
+    snap = M.outbox_snapshot(now=now)
+    waiting = OutboxEvent.objects.filter(delivery_status__in=(DeliveryStatus.PENDING, DeliveryStatus.FAILED))
+    codes = [c for c in snap.reasons if c in OUTBOX_CODES]
+    return Queue(
+        queue_key="event_outbox",
+        name_fa="صف رویدادها",
+        waiting=snap.counts[DeliveryStatus.PENDING],
+        running=snap.counts[DeliveryStatus.DISPATCHED],
+        failed=snap.counts[DeliveryStatus.FAILED],
+        dead_letter=snap.counts[DeliveryStatus.DEAD_LETTER],
+        oldest_waiting_at=waiting.aggregate(t=Min("created_at"))["t"],
+        reason_codes=tuple(codes),
+        critical="DEAD_LETTER_PRESENT" in codes,
+    )
+
+
+OUTBOX_CODES: Final = (
+    "DEAD_LETTER_PRESENT",
+    "STALE_DISPATCHED",
+    "DUE_BACKLOG",
+    "DELIVERY_STALE",
+    "ORDERING_BLOCKED",
+)
+
+
+def _run_queue(
+    key: str,
+    name_fa: str,
+    qs: Any,
+    now: datetime,
+    *,
+    codes: Sequence[str] = (),
+    since: str = "created_at",
+    active: Sequence[str] = ("RUNNING",),
+    started: str = "",
+) -> Queue:
+    queued = qs.filter(state="QUEUED").aggregate(n=Count("id"), t=Min(since))
+    reasons = list(codes)
+    if queued["t"] is not None and now - queued["t"] > QUEUE_WAIT_WARN and not reasons:
+        reasons.append("QUEUE_BACKLOG")
+    if started and qs.filter(state__in=active, **{f"{started}__lt": now - PASS_SILENCE}).exists():
+        reasons.append("RUN_STALE")
+    return Queue(
+        queue_key=key,
+        name_fa=name_fa,
+        waiting=queued["n"],
+        running=qs.filter(state__in=active).count(),
+        failed=qs.filter(state="FAILED", finished_at__gte=now - timedelta(hours=24)).count(),
+        dead_letter=0,
+        oldest_waiting_at=queued["t"],
+        reason_codes=tuple(reasons),
+    )
+
+
+def _queues(now: datetime) -> list[Queue]:
+    from platform_core.ai.models import AiRequest
+    from platform_core.engineering.models import DxfExtractionRun
+    from platform_core.planning.models import ScenarioRun
+    from platform_core.rules.models import RuleSimulation
+
+    keeping = JobRun.objects.filter(job_type_id__in=HOUSEKEEPING_TYPES)
+    return [
+        _outbox(now),
+        _run_queue(
+            "housekeeping",
+            "کارهای نگهداری",
+            keeping,
+            now,
+            since="queued_at",
+            active=_JOB_ACTIVE,
+            started="started_at",
+        ),
+        _run_queue(
+            "dxf_extraction",
+            "خواندن نقشه",
+            DxfExtractionRun.objects.all(),
+            now,
+            codes=M.dxf_extraction_verdict(M.dxf_extraction_health(now=now)),
+        ),
+        _run_queue(
+            "capacity_solve",
+            "حل ظرفیت",
+            ScenarioRun.objects.all(),
+            now,
+            codes=M.capacity_solve_verdict(M.capacity_solve_health(now=now)),
+            since="queued_at",
+            active=_JOB_ACTIVE,
+        ),
+        _run_queue(
+            "rule_simulation", "شبیه‌سازی قانون", RuleSimulation.objects.all(), now, started="updated_at"
+        ),
+        _run_queue("ai_request", "پرسش‌های دستیار", AiRequest.objects.all(), now, started="started_at"),
+    ]
+
+
+_JOB_ACTIVE: Final = (JobState.RUNNING, JobState.CANCEL_REQUESTED)
+
+
+def queues(caller: Caller) -> list[dict[str, Any]]:
+    authorize(caller, QUEUE_READ)
+    now = db_now()
+    return [q.as_dict(now) for q in _queues(now)]
+
+
+def queue(caller: Caller, queue_key: str) -> dict[str, Any]:
+    for row in queues(caller):
+        if row["queue_key"] == queue_key:
+            return row
+    raise NotFound()
+
+
+# --------------------------------------------------------------------------------------------- subsystems
+def _from_codes(codes: Sequence[str], last: datetime | None = None) -> Reading:
+    return Reading(DEGRADED if codes else UP, tuple(codes), last)
+
+
+def _probe(name: str) -> Reading:
+    from platform_core.api import views as probes
+
+    check = {"database": probes._check_database, "migrations": probes._check_migrations}.get(
+        name, probes._check_cache
+    )
+    up = probes._safe(name, check) == "up"
+    return Reading(UP) if up else Reading(DOWN, ("CHECK_FAILED",))
+
+
+def _events() -> Reading:
+    now = db_now()
+    q = _outbox(now)
+    last = OutboxEvent.objects.aggregate(t=Max("acked_at"))["t"]
+    return _from_codes(q.reason_codes, last)  # a dead letter needs a person; the pipeline itself still runs
+
+
+def _housekeeping() -> Reading:
+    jobs = M.housekeeping_health()
+    _verdict, codes = M.housekeeping_verdict(jobs)
+    done = [j.last_succeeded_at for j in jobs if j.last_succeeded_at]
+    return _from_codes(codes, max(done, default=None))
+
+
+def _dxf() -> Reading:
+    h = M.dxf_extraction_health()
+    return _from_codes(M.dxf_extraction_verdict(h), h.last_succeeded_at)
+
+
+def _bom() -> Reading:
+    h = M.bom_dry_run_health()
+    return _from_codes(M.bom_dry_run_verdict(h), h.last_succeeded_at)
+
+
+def _solver() -> Reading:
+    h = M.capacity_solve_health()
+    return _from_codes(M.capacity_solve_verdict(h), h.last_succeeded_at)
+
+
+def _imports() -> Reading:
+    sources = M.import_health()
+    done = [s.last_applied_at for s in sources if s.last_applied_at]
+    return _from_codes(M.import_verdict(sources), max(done, default=None))
+
+
+def _assistant() -> Reading:
+    """The switch, not the provider: nobody calls a provider only to see whether it is there."""
+    from platform_core.ai.models import AiGateway, AiRequest
+
+    state = AiGateway.objects.values_list("state", flat=True).first()
+    if state != "ON":
+        return Reading(UNKNOWN, (f"AI_GATEWAY_{state or 'OFF'}",))
+    finished = AiRequest.objects.filter(finished_at__isnull=False).order_by("-finished_at")
+    last = finished.filter(state="ANSWERED").values_list("finished_at", flat=True).first()
+    newest = finished.values_list("state", flat=True).first()
+    if newest is None:
+        return Reading(UNKNOWN, ("NOT_MEASURED",))
+    return (
+        Reading(DEGRADED, ("AI_LAST_REQUEST_FAILED",), last) if newest == "FAILED" else Reading(UP, (), last)
+    )
+
+
+def _runner(s: RunnerState) -> Reading:
+    if s.lost:
+        return Reading(DOWN, ("RUNNER_LOST",), s.last_seen_at)
+    if s.last_seen_at is None:
+        return Reading(UNKNOWN, ("RUNNER_NEVER_SEEN",))
+    return Reading(DOWN, ("RUNNER_SILENT",), s.last_seen_at) if s.silent else Reading(UP, (), s.last_seen_at)
+
+
+SUBSYSTEMS: Final[tuple[tuple[str, str, Callable[[], Reading]], ...]] = (
+    ("database", "پایگاه داده", lambda: _probe("database")),
+    ("migrations", "نسخه پایگاه داده", lambda: _probe("migrations")),
+    ("cache", "حافظه موقت", lambda: _probe("cache")),
+    ("event_pipeline", "ارسال رویدادها", _events),
+    ("housekeeping", "کارهای نگهداری", _housekeeping),
+    ("data_import", "ورود داده", _imports),
+    ("dxf_extraction", "خواندن نقشه", _dxf),
+    ("bom_dry_run", "خواندن آزمایشی BOM", _bom),
+    ("capacity_solver", "حل ظرفیت", _solver),
+    ("ai_assistant", "دستیار هوشمند", _assistant),
+)
+
+
+def _measure() -> list[tuple[str, str, Reading]]:
+    out = []
+    for key, name_fa, read in SUBSYSTEMS:
+        try:
+            with transaction.atomic():
+                out.append((key, name_fa, read()))
+        except Exception:  # one broken measurement does not hide the others; type and frames only
+            logger.warning("health reading failed", exc_info=True, extra={"component": key})
+            out.append((key, name_fa, Reading(UNKNOWN, ("READING_FAILED",))))
+    out += [(s.runner_key, RUNNERS[s.runner_key].name_fa, _runner(s)) for s in runner_states()]
+    return out
+
+
+def subsystem_health(caller: Caller) -> dict[str, Any]:
+    authorize(caller, HEALTH_READ)
+    readings = _measure()
+    now = db_now()
+    return {
+        "checked_at": now,
+        "items": [
+            {
+                "subsystem_key": key,
+                "name_fa": name_fa,
+                "state": str(r.state),
+                "checked_at": now,
+                "reason_codes": list(r.reason_codes),
+                "last_success_at": r.last_success_at,
+            }
+            for key, name_fa, r in readings
+        ],
+    }
+
+
+# ------------------------------------------------------------------------------------------------ samples
+def health_samples(
+    caller: Caller,
+    *,
+    subsystem_key: str | None = None,
+    from_time: datetime | None = None,
+    to_time: datetime | None = None,
+) -> models.QuerySet[HealthSample]:
+    """Newest first; the view pages through it."""
+    authorize(caller, HEALTH_READ)
+    qs = HealthSample.objects.order_by("-sampled_at", "-id")
+    if subsystem_key is not None:
+        qs = qs.filter(subsystem_key=subsystem_key)
+    if from_time is not None:
+        qs = qs.filter(sampled_at__gte=from_time)
+    if to_time is not None:
+        qs = qs.filter(sampled_at__lt=to_time)
+    return qs
+
+
+def sample_view(s: HealthSample) -> dict[str, Any]:
+    return {
+        "sample_id": str(s.pk),
+        "subsystem_key": s.subsystem_key,
+        "state": s.state,
+        "reason_codes": s.reason_codes,
+        "sampled_at": s.sampled_at,
+    }
+
+
+def sample_health() -> int:
+    """One sample per subsystem, called by a timer. Refused before anything is measured or stored."""
+    gates.require_operation("sampleHealth")
+    at = db_now()
+    rows = [
+        HealthSample(
+            id=uuid.uuid4(),
+            subsystem_key=key,
+            state=r.state,
+            reason_codes=list(r.reason_codes),
+            sampled_at=at,
+        )
+        for key, _name, r in _measure()
+    ]
+    with transaction.atomic():
+        HealthSample.objects.bulk_create(rows)
+    return len(rows)

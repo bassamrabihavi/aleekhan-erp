@@ -1,0 +1,139 @@
+{
+  "phase": "PHASE_11",
+  "step": "11.3",
+  "commit_sha": "PENDING_COMMIT_SHA",
+  "status": "COMPLETE",
+  "scope": [
+    "PREPARATORY work: PHASE_11 is not formally started. COMPLETE refers to the preparatory engine only; no step status, PASS or Gate is claimed",
+    "Part A (49c4ece): rule engine, dynamic fields, form layouts (REPORT_A.md)",
+    "Part B: monitoring and jobs (D2, D3, D4, D5, simulation runner) and the assistant frame (D15, D17, D17a)",
+    "Acceptance tested at engine level only: AI-01, AI-02, SEC-02"
+  ],
+  "changes": [
+    "NEW ai/ policy, provider (empty list), outbound filter, vocabulary, placeholders, texts, tools, budget, gateway, runner, conversations, tool_policy, proposals, retention",
+    "NEW ops/health.py, ops/heartbeat.py, jobs/retry.py; commands run_rule_simulations, run_ai_requests",
+    "NEW read functions commercial/reads.py, product_identity/reads.py, planning/reads.py, material/reads.py",
+    "NEW devtools/ai_fake_provider.py (test environment only)",
+    "CHANGED jobs/service.py (refused force stop is audited), ops/dead_letters.py, rules/simulation.py, rules/gates.py, rules/refusals.py, rules/p11common.py, engine/uow.py, identity/crypto.py, the console runners (heartbeat)",
+    "CHANGED (additive) engine/events.py with 18 event types, both golden files",
+    "CHANGED existing test test_phase01_params_jobs_engine.py: force_kill without the right answers ACCESS_DENIED",
+    "NEW tests test_phase11_ai_static, _ai_filter, _ai, _ai_races, _monitoring; docs/engine/PHASE_11_ENGINE.md extended"
+  ],
+  "migrations": [
+    "1102_phase11_db_guards changed in place in part A (temporary number)",
+    "1103_phase11_seed_rollback_guard changed in place in part B: a runner heartbeat does not block the rollback (temporary number)"
+  ],
+  "test_evidence": [
+    {
+      "command": "pytest assistant: static, filter, engine, races (252 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/pytest-partB-ai.txt"
+    },
+    {
+      "command": "pytest monitoring and the other PHASE_11 tests except migrations (322 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/pytest-partB-monitoring-and-phase11.txt"
+    },
+    {
+      "command": "pytest existing jobs, outbox, events, operations (117 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/pytest-partB-existing-ops-a.txt"
+    },
+    {
+      "command": "pytest existing integration and personal data (44 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/pytest-partB-existing-ops-b.txt"
+    },
+    {
+      "command": "pytest existing migrations, database 1 of 3 (14 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/pytest-partB-migrations-a.txt"
+    },
+    {
+      "command": "pytest existing migrations, database 2 of 3 (9 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/pytest-partB-migrations-b.txt"
+    },
+    {
+      "command": "pytest existing migrations, database 3 of 3 (11 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/pytest-partB-migrations-c.txt"
+    },
+    {
+      "command": "pytest role matrix of PHASE_06 (8 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/pytest-partB-matrix.txt"
+    },
+    {
+      "command": "backend/scripts/db_roundtrip.sh (ROUNDTRIP OK, exit 0)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/db_roundtrip-partB.txt"
+    },
+    {
+      "command": "ops/db/roles_check.sh (309 passed, 0 failed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/roles_check-partB.txt"
+    },
+    {
+      "command": "ruff check . && ruff format --check .",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/ruff-partB.txt"
+    },
+    {
+      "command": "mypy . (backend, 560 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/mypy-partB.txt"
+    },
+    {
+      "command": "manage.py makemigrations --check --dry-run",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/makemigrations-check-partB.txt"
+    },
+    {
+      "command": "python tools/secret_scan.py",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/secret_scan-partB.txt"
+    },
+    {
+      "command": "13 deliberate faults in a copy: 12 caught at once, 1 after a test was added",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/mutation-check-partB.txt"
+    },
+    {
+      "command": "full CI (DEC-083), Playwright (no UI), tests with private sources",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "No provider, network client or address in the package; the fake provider is refused outside ALEEKHAN_ENV=test",
+    "AI-01: payroll in the question, in a record and asked by the model is refused and recorded",
+    "AI-02: no business table changes; a writing tool is stopped by the READ ONLY transaction",
+    "SEC-02: force stop always refused and audited, with the protection of the job",
+    "64 Persian and English injection and exfiltration attempts, each with and without the customer right, are refused",
+    "Customer and brand names never in a sent message; the same answer for existing and invented names without the right",
+    "Ceiling, stop, cancel, quota and budget version tested from parallel connections",
+    "No permission, grant, provider, price, period or ceiling is seeded"
+  ],
+  "decisions": [
+    "DEC-111 and DEC-110 are answered; their registry lines are added after the review",
+    "DEC-023 answered in part (external cloud); the rest is N11-9",
+    "Open: N11-1, N11-2, N11-3 (rest), N11-4, N11-6, N11-7, N11-8, N11-9, N11-10, DEC-024",
+    "Without a number: retention period of the health samples"
+  ],
+  "risks": [
+    "A misspelt customer name is not recognised; the person confirms the text",
+    "A name made only of ordinary words is replaced also without the customer right, which shows that it exists",
+    "The assistant was tested as the test login, not as the restricted application role",
+    "A housekeeping run whose process died has no sweep",
+    "No timers exist for the new runners",
+    "Must be re-checked at the formal start; migrations are renumbered at integration"
+  ],
+  "evidence_paths": [
+    "reports/phase-11/step-3/REPORT.md",
+    "reports/phase-11/step-3/REPORT_A.md",
+    "reports/phase-11/step-3/logs/",
+    "docs/engine/PHASE_11_ENGINE.md"
+  ],
+  "rollback": "manage.py migrate platform_core 0057_phase06_count_entry_mark, then revert the commit. Refused while PHASE_11 data exists.",
+  "review_request": "PASS"
+}
