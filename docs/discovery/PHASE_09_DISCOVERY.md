@@ -145,7 +145,8 @@ release), so 09.2 waits for their tables.
   document MATCHED, for the same customer and serial; a missing Rahkaran receipt does not block (N9-2). Any other
   or unknown value blocks.
 - **INV-09-05** For every serial, 0 ≤ net shipped ≤ ordered quantity of the current order version, under parallel
-  dispatches (lock order: order line → document line → QC release → balance).
+  dispatches (lock order: order line → document line → QC release → deviation permit → balance; with several lines, all
+  rows of one kind in id order before the next kind).
 - **INV-09-06** One document line is one record; Σ drawn from it ≤ its quantity, where a line is drawn from the moment it
   is matched (§6.3); importing or typing it again
   changes nothing if identical and raises a conflict if different. No ERP message posts stock.
@@ -166,7 +167,7 @@ release), so 09.2 waits for their tables.
 - **INV-09-13** A receipt and its reversal call PHASE_07 in the same transaction (`apply_fg_receipt`, `reverse_fg_receipt`);
   a refusal there undoes everything. Receivable per release = the smaller of what is left of the release and what is left
   of the batch (`receivable_quantity`: packing after the last QC gate can spoil released units). Units spoiled that way
-  stay unreceived and are settled as a discrepancy, SPOILED_AFTER_RELEASE. Lock order: batch → QC release → balance.
+  stay unreceived and are settled as a discrepancy, SPOILED_AFTER_RELEASE. Lock order: batch → QC release → deviation permit → balance (permit added by PHASE_08, 2026-12-23).
 - **INV-09-10** Goods that came back are kept under their return, not under the old QC release. They leave quarantine only
   through `closeReturn` with the disposition QC gave, and their new release can never be received again by
   `postFgReceipt`.
