@@ -246,7 +246,7 @@ Database tests were not run here. Measured once: a synthetic route of 283 operat
 - Engine and planned contract: 451 passed; backend without a database: 1 182 passed, 6 skipped (`reports/phase-07/step-2/logs/64_rw1_*.log`).
 
 ## 17. Settled units of a reversed receipt (`RECEIPT_REVERSED`)
-Commit: not committed yet. Design proposed to PHASE_08 and PHASE_09, not confirmed.
+Commit: 48d022b. Design proposed to PHASE_08 and PHASE_09, not confirmed.
 - **Gap.** Receipts 60 and 40, the 40 wrong and reversed. Units Quality then sends to rework or scrap had no way out: the disposition cannot
   be reversed while the 60 are received. Reversal of a whole disposition stays as it was.
 - **Engine.** `open_returned_goods(..., source_receipt=)` with the new source kind. `settled` and `dealt_with` (received + settled) stand in
@@ -265,7 +265,7 @@ Commit: not committed yet. Design proposed to PHASE_08 and PHASE_09, not confirm
 | database against engine | step 2, section 14 | `reports/phase-07/step-2/logs/72_settle_equivalence_*.log` |
 
 ## 18. DEC-117 (a) APPROVED; contract fields
-Commit: not committed yet.
+Commit: 48d022b.
 - `policy.APPROVED` holds DEC-117 (a), 2026-12-23 06:06 UTC; only DEC-018 is still "recommended". The engine reverses; **the service checks who and
   until when** (discovery 7.3.2, contract `reversal_rule`, reason `REVERSAL_WINDOW_CLOSED`). 14 operations still wait for a proposal. DEC-118 is open.
 - `WorkBatch` has `fg_settled_qty` and `source_receipt_id`.

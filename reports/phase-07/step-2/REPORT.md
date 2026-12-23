@@ -201,7 +201,7 @@ Not repeated: the other switched-off rules, PHASE_03 to 05 migration tests (the 
 yet; the posting of a decided conflict carries `captured_offline`; post first, then close the activity.
 
 ## 14. Settled units of a reversed receipt (`RECEIPT_REVERSED`)
-Commit: not committed yet. Design proposed to PHASE_08 and PHASE_09, not confirmed. Rules: discovery section 15. Engine: step 3, section 17.
+Commit: 48d022b. Design proposed to PHASE_08 and PHASE_09, not confirmed. Rules: discovery section 15. Engine: step 3, section 17.
 
 | Part | Change |
 |---|---|
@@ -238,7 +238,7 @@ lines); "up 2" is the same because the script found no difference; "zero" is the
 Not repeated: PHASE_01 to 05 tests, roles check (no table, grant or role changed), load, full CI (DEC-083).
 
 ## 15. DEC-117 (a) in the matrix; second release record
-Commit: not committed yet.
+Commit: 48d022b.
 - `0703`: `production.ledger.reverse` is granted (operator OWN, supervisor and production manager SCOPE): 35 granted, 9 withheld.
 - Tables, guards and engine rules are unchanged. A second receipt with a new `qc_release_id` under the same disposition and submission was already
   accepted; `test_a_new_release_record_of_the_same_disposition_is_received` shows it, with the rework settled before and after it.
