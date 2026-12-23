@@ -1,6 +1,58 @@
+# Round 6
+
+VERDICT: PASS
+PHASE/STEP: PHASE_07 / 07.3 part B — rework of REV-1001 to REV-1009, with DEC-119, DEC-120 (c) and the serial step (WORK AHEAD, phase not formally started)    COMMIT: 4407f21
+REVIEWER: aleekhan-reviewer (independent, read-only on code), round 6, 2026-12-23, cloud-vm, PostgreSQL 16, ALEEKHAN_PRIVATE_DIR not set. HTTP layer, views and contract (07.4) are the other reviewer's.
+MEANING: no P0/P1 is open. One P2 (REV-1016) must be settled before work can be started for real. This does not start PHASE_07, closes no acceptance case and opens no Gate.
+
+CHECKS:
+- R01 ✔ `git diff --stat 29db7d5 HEAD`: PHASE_07 services, migrations 0700 / 0701 / 0703 edited in place, API of 07.4; outside the module `serials.py`, `events.py`, `rules.py`, as reported.
+- R02 ✔ DEC-118, 119 (a) and 120 (c) are held. No reason, retention time or SWU figure is invented. Wording in the packet: REV-1019.
+- R03 ✔ migrations and rule registry 20 passed. The day rules, the receiver of the handover, the withdrawal and the serial step also refuse direct SQL.
+- R04 ✔ all PHASE_07 DB tests except migrations in one clean run: 815 passed. My 19 two-session races and the free run with 8 sessions repeated on this commit: no deadlock, balance equals ledger, nothing negative.
+- R05 ✔ backend without DB 1 202 passed, 6 skipped. No golden test with factory figures (none approved, private sources not on this machine).
+- R06 ✔ (services) dispositions tried by 10 roles, stops by 6 callers, figures by 10 roles. HTTP: other review.
+- R07 n/a no UI. R10 n/a no import. R11 n/a here.
+- R08 ✔ secret_scan findings=0; synthetic data only. Figures of a person: below, and REV-1020.
+- R09 ✔ the serial is changed only by `product_identity.serials.mark_in_production`.
+- R12 ✔ ruff check, ruff format (583 files), mypy (583 files): pass.
+- R13 ✔ discovery, reports and refusals follow the code, except REV-1019.
+- R14 n/a left to the employer at Gate time.
+
+EARLIER ISSUES, each tried again by me:
+- REV-1001 closed. Opening 40 days or 1 day ahead or back is refused (`SHIFT_NOT_TODAY`), -1 and +1 also by SQL; the date of a shift cannot be moved. Same-day decision is refused by service and SQL. The next day only the supervisor who opened that day's shift decides; the giver is refused, also by SQL. Handing over before the shift begins: read, covered by the suite, not tried.
+- REV-1002 closed. A past shift cannot be opened.
+- REV-1003 closed for the three cases: accepted units are neither reversed nor scrapped by the sender (`UNITS_HANDED_OVER`), also after a split, while a unit not handed over still can be; vanished units are not accepted; line change and merge are refused while a handover is open. A replacement of a set the receiver spoiled can still follow. One narrow way remains: REV-1017.
+- REV-1004 closed. A lot ON_HOLD or UNKNOWN stops submission, proposal and receipt.
+- REV-1005 closed. Of 10 roles only `qa_inspector` decides units. Unconnected: `INTERFACE_NOT_CONNECTED`. Who submitted the units, or finished their rework, neither decides nor reverses (`DECIDER_IS_SUBMITTER`).
+- REV-1006 closed. Reasons are approved by another production manager; stops by supervisor and production manager only.
+- REV-1007, REV-1008, REV-1009 closed. `1`, `0`, `"true"` and `None` are `INVALID` for a handover (the line split uses the same check); an inactive person does not resume; an order with running work does not close.
+- REV-1010 and the absent supervisor: questions 7 and 6 of the packet, part 4. Both say what happens today, give real choices and a recommendation. Fair.
+
+NEW PARTS:
+- `withdrawShift`: only who opened it, the same day, with a reason, not after a decided handover; final, one audit row and one event. Afterwards the right person opens. A shift under which entries were already corrected can still be withdrawn; the trail stays, so I accept it.
+- DEC-120: production manager and management read all, the supervisor his line, the person himself only. Seven other roles are refused, `owner_admin` among them. Rows stand by name; no total, export or earned figure. Presence takes only yes or no; event and audit do not carry the answer.
+- Serial: IN_PRODUCTION at the first start, once for two batches; not before work exists, and not back, also by SQL.
+
+ISSUES:
+- REV-1016 [P2] production/orders.py `release_work_order`, floor.py `_start`, product_identity/serials.py `mark_in_production` — work starts for a cancelled customer order. — repro: with serial and order line CANCELLED, releasing a DRAFT order and starting work on a released one both succeed; `mark_in_production` silently returns False. Creating an order is refused. The way there is normal: Commercial may cancel a line while its serial is ALLOCATED, that is until the first start, and nothing there looks at the work order (`commercial/changes.py`). — expected fix: refuse release, new batch and first-pass start when the serial is CANCELLED, under the lock of the serial; add the row to discovery 8.1. What happens to an order already released belongs to DEC-123: put it into that question. — regression test required: release, start, and a cancellation racing the first start.
+- REV-1017 [P3] batches.py `assign_batch_line`, transfers.py `keeps_handed` — an accepted handover loses its protection when the receiving steps move to a third line before work begins there. — repro: 2 accepted, steps moved away, the sender reverses the 2, steps moved back, the sender makes 2 new ones, and the receiving line takes them in without a count. Needs somebody who covers all the lines; quantities stay right. — expected fix: do not move steps whose units were accepted, or let the old count end with the move. — regression test required.
+- REV-1018 [P3] performance.py `_rows` — `worked_min` can exceed the real time. — repro: one person, two activities on the same operation at once for 30 minutes: 60 minutes in one row. Management reads this figure. — expected fix: count each minute once per row (`union`, as for `excluded`), or mark overlapping work. — regression test required.
+- REV-1019 [P3] PHASE_07_DECISION_PACKET_DRAFT.md, part 4, items 4 and 5 — they say "decided". The decision register has no such answer, and discovery 7.3.2 still says "open for the employer". — expected fix: record the answer with its time, or ask the two as questions. Before the packet is shown. — regression test: none.
+- REV-1020 [P3] `production.ledger.read` (matrix v7.0) with `recorded_by` in the ledger entries — the inspector can read who recorded how many units, although DEC-120 (c) does not name Quality for figures of a person. Matrix and field are older than DEC-120, so this is a question, not a leak of the new code. — expected fix: leave the name out for roles without `production.performance.read`, or ask the employer. Passed on to the review of 07.4. — regression test: after the answer.
+
+NOT CHECKED: HTTP layer, views, contract, boards and bundles; PHASE_06; real port rights (only test doubles exist; to be confirmed with PHASE_08 / 09); presence by my own means (read, suite only); races of stops, reasons, withdrawal and presence by my own means; load; REPEATABLE READ; more than one shift a day or a shift over midnight; any real factory data.
+
+EMPLOYER ATTENTION:
+- این بخش هنوز صفحه‌ای برای تست شما ندارد و فاز ۷ رسما شروع نشده است.
+- پرسش‌های ۶ تا ۹ بسته تصمیم (بخش چهارم) یکی‌یکی از شما پرسیده می‌شود. مهم‌ترین: اگر سرپرست روز بعد غایب شد، چه کسی تحویل شیفت را تأیید کند؟
+- هنگام پرسش درباره لغو سفارش (DEC-123) این هم روشن شود: اگر مشتری سفارشی را لغو کرد که برای تولید آزاد شده ولی کارش شروع نشده، تولید چه کند؟ پیشنهاد: شروع کار بسته شود.
+
+---
+
 # Round 5
 
-VERDICT: REWORK
+ROUND 5 VERDICT: REWORK
 PHASE/STEP: PHASE_07 / 07.3 part B — services without the warehouse, DEC-146 in engine and guards, REV-0992 (WORK AHEAD, phase not formally started)    COMMIT: 29db7d5
 REVIEWER: aleekhan-reviewer (independent, read-only on code), round 5, 2026-12-23, cloud-vm, PostgreSQL 16, ALEEKHAN_PRIVATE_DIR not set.
 MEANING: one P1 (REV-1001): the approved rule of the handover (DEC-118) can be bypassed on the same day, and one early opening locks the right person out for good. Quantities, idempotency, scope and locking held in every attempt.
