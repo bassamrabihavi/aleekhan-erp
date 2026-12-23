@@ -77,7 +77,8 @@ hiding. **PROVISIONAL (DEC-068 default), applied 2026-12-23 00:33 UTC without an
 **Still open, and it must be settled before labour rate runs are opened (`createLabourRateRun`, REV-1081).** The group size
 alone does not protect a person in a large group: from two rates that cost readers may see, the pay of one person can be
 calculated. This happens when somebody joins or leaves between two runs, when one member gets a pay rise, and when two skill
-groups share members. The reviewer proposes two ways; neither is chosen or built:
+groups share members. Asked by card 2026-12-23 05:31 UTC: way (i) (recommended), way (ii), or Finance sees all. DEC-068
+default from 07:31 UTC. The two ways of the reviewer, neither built yet:
 - (i) A rate is also hidden when its members or their pay records differ from another visible run by fewer people than the
   threshold.
 - (ii) All labour rates stay visible only to people who may see pay.
@@ -87,11 +88,13 @@ Follows from DEC-021 (c) together with DEC-022 (Finance sees no individual pay).
 - (b) Everybody with cost access sees every rate, with a warning; Finance can then learn some people's pay.
 
 ## P10-D9 (P1) — what counts as pay in the labour rate
-**Answered by employer card 2026-12-22 19:59 UTC: option (a)**, full cost to the employer. The minutes it is divided by
-are still open.
+**Answered by employer card 2026-12-22 19:59 UTC: option (a)**, full cost to the employer.
+**Minutes, answered by employer card 2026-12-23 04:34 UTC:** the attendance minutes of the working calendar, breaks deducted
+(520 a day with the present shift). Idle time is not visible in the rate. Rejected: only real production minutes; calendar
+minutes times a productivity factor.
 - (a) The full cost to the employer: base pay, benefits, employer insurance and year-end provisions. **Recommended.**
 - (b) Base pay and benefits only. (c) Base pay only.
-Blocks: the labour rate computation. Follow-up: which minutes it is divided by.
+Blocks: nothing more; runs stay closed until the question of successive runs (P10-D8, REV-1081) is answered.
 
 ## P10-D10 (P1) — fresh prices after an offer has ended
 Not asked yet. **Our own choice until the employer answers: (a), built in 10.3.**
