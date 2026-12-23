@@ -229,3 +229,7 @@ DEC-148,PROVISIONAL,DEC-068 default,2026-12-23,PHASE_09 card 19:00 UTC unanswere
 DEC-148,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N9-13 (a)"
 DEC-017,PROVISIONAL,DEC-068 default,2026-12-23,"card asked in PHASE_06 thread 20:46 UTC 2026-12-23, unanswered 2h; option (b); reversible, later answer wins"
 DEC-017,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"(b)"
+DEC-121,PROVISIONAL,DEC-068 default,2026-12-23,PHASE_07 20:55 UTC (a); separate display account part stays OPEN (conflicts with DEC-052)
+DEC-123,PROVISIONAL,DEC-068 default,2026-12-23,"PHASE_07 22:56 UTC (a): an order in production is only put on hold, not cancelled"
+DEC-121,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N7-10 (a); display account OPEN"
+DEC-123,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N7-12 (a)"

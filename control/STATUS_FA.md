@@ -126,6 +126,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-23T23:18:23+00:00` decision id=DEC-123 status=PROVISIONAL by=DEC-068 default note=PHASE_07 22:56 UTC (a): an order in production is only put on hold, not cancelled
+- `2026-12-23T23:18:23+00:00` decision id=DEC-121 status=PROVISIONAL by=DEC-068 default note=PHASE_07 20:55 UTC (a); separate display account part stays OPEN (conflicts with DEC-052)
 - `2026-12-23T22:51:22+00:00` decision id=DEC-017 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 20:46 UTC 2026-12-23, unanswered 2h; option (b); reversible, later answer wins
 - `2026-12-23T21:13:55+00:00` decision id=DEC-148 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card 19:00 UTC unanswered 2h: (a)
 - `2026-12-23T21:13:55+00:00` decision_added id=DEC-148 status=OPEN
@@ -139,5 +141,3 @@ flowchart LR
 - `2026-12-23T11:28:29+00:00` step phase=PHASE_06 step=06.7 state=PASS
 - `2026-12-23T11:28:29+00:00` decision id=DEC-119 status=APPROVED by=Bassam (employer) note=PHASE_07 card 10:34:20 UTC (a); reason list still open
 - `2026-12-23T11:28:29+00:00` decision id=DEC-146 status=APPROVED by=Bassam (employer) note=PHASE_07 card 08:14:08 UTC (a): order closes as short with a reason
-- `2026-12-23T11:28:29+00:00` decision id=DEC-147 status=APPROVED by=Bassam (employer) note=PHASE_08 card 10:32 UTC (a)
-- `2026-12-23T11:28:29+00:00` decision_added id=DEC-147 status=OPEN
