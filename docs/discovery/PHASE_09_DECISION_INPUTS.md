@@ -58,8 +58,8 @@ Questions: is one document issued per truck or per order? Do numbers restart eac
 Blocks: `enterSalesDocument`, `matchShipmentDocument`, `matchReceiptDocument`, `dispatchShipment`.
 
 ## N9-3 = DEC-128 (P1) — more or fewer pieces than ordered
-**PROVISIONAL, option (a), DEC-068 default.** Card asked 2026-12-22 20:01 UTC, unanswered, applied 2026-12-23 00:32 UTC.
-The card stays open and a later employer answer wins. It is the rule already built, so nothing changes.
+**ANSWERED by the employer (card, 2026-12-23 04:31 UTC): option (a).** It confirms the default applied at 00:32 UTC and is the
+rule already built.
 - (a) **Never more than ordered. Fewer: the serial stays open until the rest is sent or Commercial lowers the order with
   an approved change request.** Recommended. Lowering a released order is not possible today (C9-14) and needs a
   DEC-059 extension; until then the serial simply stays open.
