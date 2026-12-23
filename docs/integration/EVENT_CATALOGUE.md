@@ -358,7 +358,9 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `production.shift.handed_over` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `handover_id`:uuid, `status`:code, `same_person`:bool | end of a shift: handed over |
 | `production.shift.handover_submitted` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `handover_id`:uuid, `status`:code, `same_person`:bool | end of a shift: handover submitted |
 | `production.shift.opened` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: opened |
+| `production.shift.presence_recorded` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: presence recorded |
 | `production.shift.target_revised` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: target revised |
+| `production.shift.withdrawn` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: withdrawn |
 | `production.station.created` | 1 | `platform_core.production` | `production.station` | `station_id`:uuid, `line_id`:uuid | station of a line: created |
 | `production.station.updated` | 1 | `platform_core.production` | `production.station` | `station_id`:uuid, `line_id`:uuid | station of a line: updated |
 | `production.transfer.proposed` | 1 | `platform_core.production` | `production.transfer` | `batch_transfer_id`:uuid, `work_batch_id`:uuid, `status`:code | handover of a batch between lines: proposed |
@@ -437,6 +439,6 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `workforce.skill.rejected` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity rejected (approver != proposer, DEC-086 (a)) |
 | `workforce.skill.revoked` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity revoked (approver != proposer, DEC-086 (a)) |
 
-413 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
+415 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
 table + reviewed commit; a payload change that is not additive-compatible needs a new version with an upcaster from
 the previous one (consumers keep accepting N-1 for one release).

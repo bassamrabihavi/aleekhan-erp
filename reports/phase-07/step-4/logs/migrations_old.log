@@ -1,1 +1,2 @@
-$ pytest -q --reuse-db phase02_migration_0029 phase03_migrations phase04_migrations phase05_migrations phase06_migrations
+$ pytest of the five migration files of PHASE_02 to 06 in one process
+stopped by the implementer after 3 passed: too slow in one process; run again file by file, see migrations_old_*.log

@@ -25,7 +25,7 @@ Short names: `DOMAIN`, `STATE_EVENT` = the files in `handoff/02_DOMAIN_CONTRACTS
 
 Companions: decisions `PHASE_07_DECISION_INPUTS.md` (DEC-018, DEC-112 … DEC-124; the decision register and older reports
 call them N7-1 … N7-13, N7-k = DEC-(111+k)), Persian packet
-`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (102 operations on 93 paths, 12 tags, 44
+`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (103 operations on 94 paths, 12 tags, 44
 permissions), test `backend/platform_core/tests/test_api_contract_planned_phase07.py`.
 
 ## 1. Acceptance cases and Gate trace
@@ -123,7 +123,7 @@ operator accounts), DEC-082 (release pins BOM and OPC), DEC-095 (c); the shift f
 | ~~DEC-117~~ undo: APPROVED (a), 2026-12-23 | P0 | nothing more: operator, then supervisor, then production manager (7.3.2) | — |
 | ~~DEC-118~~ handover: APPROVED (a), 2026-12-23 | P0 | nothing more: the supervisor of the next working day accepts or disputes (section 8) | — |
 | ~~DEC-119~~ stops: APPROVED (a), 2026-12-23 | P1 | nothing more: the supervisor records, the production manager approves reasons | machine stops (PHASE_05) |
-| DEC-120 personal data | P1 | `getOperatorPerformance`, `recordShiftPresence` | recording work |
+| ~~DEC-120~~ personal data: APPROVED (c), 2026-12-23 | P1 | nothing more; how long the figures are kept is open (F-10), nothing is deleted | recording work |
 | DEC-121 hall board | P1 | `getPublicLineBoard` | `getLineBoard` |
 | DEC-122 material | P1 | `acceptIssuedMaterial`, `recordMaterialConsumption` | — |
 | DEC-123 cancelling | P1 | `cancelWorkOrder` | hold / resume |
@@ -519,7 +519,7 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
 - **Work order:** DRAFT → RELEASED → IN_PROGRESS (first posting) → COMPLETED (the whole quantity is in batches, every
   STANDARD batch has finished all it can, `finished = attainable`, or is SCRAPPED, MERGED or CANCELLED, and no
   replacement REQUESTED) → CLOSED by `closeWorkOrder` (every finished unit received as finished goods or settled, no open return
-  request; a short quantity is accepted with a reason). An approved replacement takes COMPLETED back to IN_PROGRESS; a
+  request, no activity of a STANDARD batch RUNNING or PAUSED (`BATCH_HAS_OPEN_WORK`, REV-1009); a short quantity is accepted with a reason). An approved replacement takes COMPLETED back to IN_PROGRESS; a
   reversed finished-goods receipt takes CLOSED back to COMPLETED; a reversed disposition takes COMPLETED back to
   IN_PROGRESS. RETURNED_GOODS batches change no state of the order, and the order may be CLOSED while one runs.
   RELEASED / IN_PROGRESS ↔ ON_HOLD (no new start, running work may be closed; after it the state follows from the
@@ -567,14 +567,27 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
   (`COMPLETE_SETS_EXCEEDED`). The same count accepts, another one is a dispute and hands nothing over. The receiving line takes
   in at most what it accepted, of each sending line (`TRANSFER_NOT_RECEIVED`); batches split or merged later share that count.
   This is a rule of the services, not of the database.
+  **Tied to the goods (REV-1003):** at receipt the units are compared again with what the sender still has for that line
+  (`COMPLETE_SETS_EXCEEDED`; he withdraws the handover). What was accepted is neither taken back nor scrapped by the sending
+  line, and Quality does not take its release back (`UNITS_HANDED_OVER`). While a handover is PROPOSED the lines of the
+  batch do not change and it is not merged. A set the receiving line spoiled in a shared section stays counted as
+  handed over, so that its approved replacement can follow. Consequence: a wrong count that both sides confirmed has no
+  correction command yet (employer question, packet part 4).
 - **Material receipt:** PENDING → ACCEPTED | DISPUTED.
-- **Shift:** OPEN → HANDOVER_PENDING → CLOSED. **Handover:** SUBMITTED → ACCEPTED | DISPUTED. A dispute closes the shift
+- **Shift:** OPEN → HANDOVER_PENDING → CLOSED; OPEN → WITHDRAWN. **Handover:** SUBMITTED → ACCEPTED | DISPUTED. A dispute closes the shift
   too; differences are corrected by ledger entries. A handover does not stop running activities, it lists them.
   **DEC-118 (a), APPROVED 2026-12-23 06:31 UTC:** the supervisor closes the day (open pieces, running work, stops, note). The
-  supervisor of the next working day accepts or disputes: the one named by the next shift opened on the line. So a waiting
-  handover does not stop the opening of that shift, and nothing is accepted before it is open. If giver and receiver are one
+  supervisor of the next working day accepts or disputes: the one named by the first shift opened on the line for a later day. So a waiting
+  handover does not stop the opening of that shift, and nothing is accepted before it is open.
+  **A shift is opened on its own calendar day only** (Asia/Tehran; `SHIFT_NOT_TODAY`), neither ahead nor afterwards, and
+  handed over only after it has begun (REV-1001, REV-1002). So nothing is accepted on the day of the shift itself, also with
+  two shifts a day. A past day nobody opened stays without a shift: its entries are corrected by the production manager.
+  **Opened by mistake:** `withdrawShift`, only by the person who opened it, on the same day, with a reason, while it has no
+  target, presence or handover and no handover was decided on the line since. It then counts as never opened. This
+  follows DEC-117 (a) (an own wrong entry, on the same day) and gives nobody a right over another person. **Open for the
+  employer:** who decides when the supervisor who opened the next shift is absent; until then nobody replaces him. If giver and receiver are one
   person, `same_person` is set and the production manager sees it. The database holds: one handover per line and shift, the
-  receiver, the marker. The service checks who submits (section 9: supervisor of the line, or production manager).
+  day of opening, the receiver, the marker, the conditions of a withdrawal. The service checks who submits (section 9: supervisor of the line, or production manager).
 - **Stop:** OPEN → RESOLVED | CANCELLED. **Reason code:** PROPOSED → ACTIVE → RETIRED.
 - **Offline conflict:** OPEN → APPLIED | DISCARDED. **Maintenance order:** OPEN → DONE | CANCELLED.
 
@@ -605,8 +618,12 @@ an approved line split and is never cleared (REV-0992). The database refuses all
 DEC-116 (a), APPROVED by the employer on 2026-12-22: no skill record at all stops (`SKILL_NOT_APPROVED`), no committed plan
 only warns (`PLAN_NOT_COMMITTED`). Every fact that cannot be read stops the start with the reason of its row; an
 unreadable skill record counts as not valid, an unreadable plan as none. A
-hold that arrives during work stops new starts, resuming, handover and submission; pieces already made may still be
-recorded and the activity closed, because they are facts.
+quality hold (batch or one of its material lots, ON_HOLD or not known) that arrives during work stops new starts, resuming, handover
+and submission (REV-1004); pieces already made may still be recorded and the activity closed, because they are facts. A hold of the
+*work order* stops starts and resuming only: finished pieces may still be handed over and given to Quality.
+
+`resumeActivity` reads the same facts as a start, the people (still active) and the station included (REV-1008). When somebody
+left, the work is closed and started again.
 
 Unknown, not assumed: end-of-day handling of work left running overnight (DEC-118 (a) only lists it in the handover), overtime outside the calendar (F-7).
 
@@ -652,9 +669,9 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.transfer.propose` | LSUP line (sender) | `proposeBatchTransfer`, `withdrawBatchTransfer` |
 | `production.transfer.receive` | LSUP line (receiver ≠ sender) | `receiveBatchTransfer` |
 | `production.shift.read` | LSUP line, PM, PLM | `listShiftInstances`, `getShiftInstance`, `getShiftHandover` |
-| `production.shift.manage` | LSUP line, PM | `openShift`, `recordShiftPresence`, `submitShiftHandover`, `acceptShiftHandover`, `disputeShiftHandover` |
+| `production.shift.manage` | LSUP line, PM | `openShift`, `withdrawShift` (own opening), `recordShiftPresence`, `submitShiftHandover`, `acceptShiftHandover`, `disputeShiftHandover` |
 | `production.shift_target.manage` | PM | `reviseShiftTarget` |
-| `production.performance.read` **S3** | OPT own, LSUP line, PM (DEC-120) | `getOperatorPerformance` |
+| `production.performance.read` **S3** | OPT own, LSUP line, PM, MV (DEC-120 (c)) | `getOperatorPerformance` |
 | `production.downtime.read` | LSUP line, PM, PLM, MNT | `listProductionDowntimes` |
 | `production.downtime.record` | LSUP line, PM | `startProductionDowntime`, `resolveProductionDowntime`, `cancelProductionDowntime` |
 | `production.reason_code.read` | OPT, LSUP, PM, MNT, QA | `listReasonCodes` |
@@ -697,8 +714,8 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | 23 | receipt number after posting | BOUND `LedgerPostingResult` |
 | 23 | connection state, waiting items | DEC-018 offline part (a) APPROVED: the page says "not saved" when the connection is lost; no waiting items |
 | 23 | tool | PHASE_03 tool of the operation with its readiness; not ready = start refused (`TOOL_NOT_READY`) |
-| 28 | people present | blocked DEC-120 |
-| 28 | operator table, targets | blocked DEC-120; both targets shown, no SWU until its number is given |
+| 28 | people present | BOUND; DEC-120 (c): yes or no, no reason, `recordShiftPresence` |
+| 28 | operator table, targets | BOUND; DEC-120 (c): own row, own line, both managements; group work marked, not divided; both targets shown, no SWU until its number is given |
 | 28 | stops outside control | BOUND; DEC-119 (a); empty until the factory enters its reasons |
 | 28 | handover | BOUND `submitShiftHandover` …; DEC-118 (a) |
 | 28 | register line issue | BOUND: stop (`startProductionDowntime`) or task (`createTask`) |
@@ -713,13 +730,13 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 12 wait for open proposals (DEC-120 … DEC-124), 90 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 10 wait for open proposals (DEC-121 … DEC-124), 92 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
 
 **Served since 07.4 (work ahead):** every operation except the 6 about material, marked `x-aleekhan-served: work-ahead` in
 the file; `openapi-draft.yaml` and its version are unchanged. As in PHASE_05 and PHASE_06, an operation whose rule is undecided is
-routed and answers 409 `RULE_NOT_APPROVED` with `decision_id` (DEC-018, 120, 121, 123, 124);
+routed and answers 409 `RULE_NOT_APPROVED` with `decision_id` (DEC-018, 121, 123, 124);
 `syncOfflineEvents` answers 409 `OFFLINE_NOT_ALLOWED`. An operation without an engine (material) is not routed. No answer carries an SWU figure:
 `standard_state` is always NOT_DECIDED and the earned minutes are null. Bundles are served without labels and
 devices: the active bundles of a batch hold no more than its planned units. Changed against the first draft of the
@@ -771,6 +788,7 @@ Naming follows `engine/events.py`: dotted lower case. No quantity, person name o
 | `production.rework.opened` / `.completed` | — | rework_order_id, qc_submission_id | Quality |
 | `production.replacement.approved` | — | request id, serial_id | Warehouse, Planning |
 | `production.material.accepted` / `.disputed`, `production.material_return.requested` | — | receipt or request id, stock_ledger_entry_id | Warehouse |
+| `production.shift.presence_recorded` | — | shift_instance_id, line_id; nobody is named | page 28 |
 | `production.shift.handed_over` | — | shift_instance_id, handover_id, status code, same_person | notifications |
 | `production.downtime.started` / `.resolved` / `.cancelled` | ResourceDowntimeRecorded (machine part exists as `maintenance.downtime.*`) | production_downtime_id, line_id | Planning |
 | `production.offline_conflict.raised` | — | offline_conflict_id, line_id | supervisor task |
@@ -780,7 +798,7 @@ Built in 07.3 part B and in the catalogue (`docs/integration/EVENT_CATALOGUE.md`
 the other commands: `work_order.created/.held/.resumed/.closed`, `batch.created/.line_assigned/.route_decided`,
 `line_split.requested/.withdrawn`, `activity.started/.paused/.resumed/.closed`, `rework.planned`,
 `replacement.requested/.rejected/.cancelled`, `transfer.proposed/.received/.withdrawn`,
-`shift.opened/.target_revised/.handover_submitted`, `reason_code.proposed/.retired`, `station.created/.updated`.
+`shift.opened/.withdrawn/.target_revised/.handover_submitted`, `reason_code.proposed/.retired`, `station.created/.updated`.
 Added in 07.4: `downtime.started/.resolved/.cancelled`, `reason_code.approved`,
 `bundle.created/.voided` and, by the owner of the serial, `identity.serial.in_production`.
 
@@ -879,8 +897,24 @@ existing maintenance read). No personal field in any of them. Personal performan
 **Ports (07.3 part B).** Production reads the other phases through `production/ports.py`: Quality (`qc_release`,
 `quality_hold_state`), finished goods (`customer_return`), material (`material_accepted`, `lots`, `open_returns`). Nothing is
 connected yet: a receipt, a customer return and closing an order are refused (`INTERFACE_NOT_CONNECTED`,
-`WORK_ORDER_NOT_SETTLED`), and no work starts. The writing calls check that the caller may read the batch
-(`production.batch.read`); the right to decide or to receive is checked by the phase that calls.
+`WORK_ORDER_NOT_SETTLED`), and no work starts.
+
+**Who may write (REV-1005).** The calling phase checks its right with its own record scope. Production checks again, so that a
+forgotten check fails closed: the caller reads the batch (`production.batch.read`) **and** holds the right the connected phase
+names in its port (`QualityPort.rights`, `FinishedGoodsPort.receipt_rights`); without it `ACCESS_DENIED`, without a
+connected phase `INTERFACE_NOT_CONNECTED`. Names taken from the planned contracts of PHASE_08 and PHASE_09, *to be confirmed*:
+
+| Call | Port field | Permission |
+|---|---|---|
+| `apply_quality_disposition`, `open_returned_goods_rework` | `rights.decide` | `quality.qc_disposition.decide` |
+| `reverse_quality_disposition` | `rights.reverse` | `quality.qc_disposition.reverse` |
+| `apply_fg_receipt` | `receipt_rights.receive` | `fg.receipt.post` |
+| `reverse_fg_receipt` | `receipt_rights.reverse` | `fg.receipt.return` |
+
+Nobody decides units he submitted (`DECIDER_IS_SUBMITTER`, 403 SELF_APPROVAL_FORBIDDEN): the submission decided or taken
+back, and for returned goods every submission of the source batch. Neither discovery nor the contract of PHASE_08 says
+otherwise. A receipt is no decision, so there is no such rule for the store. *To confirm with PHASE_09:* `closeReturn` books the
+good part again with `apply_fg_receipt` and is planned for holders of `dispatch.return.receive`; they need `fg.receipt.post` as well.
 
 **Planning.** Reads progress from events and a read service; production never changes a schedule.
 

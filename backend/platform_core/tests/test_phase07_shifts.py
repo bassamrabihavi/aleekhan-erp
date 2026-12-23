@@ -8,6 +8,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.db import IntegrityError, transaction
+from django.db.models.functions import Now
 
 from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.engine_fixtures import with_role
@@ -20,7 +22,7 @@ from platform_core.production.refusals import GATE_REASON, R7
 from platform_core.resources.models import CalendarShift
 
 from .phase07_calendar import daily_calendar, give_calendar
-from .phase07_floor import Doubles, doubles, new_line, refuses, supervisor
+from .phase07_floor import Doubles, as_owner, days_ago, doubles, new_line, refuses, settle, supervisor
 from .phase07_plant import Plant
 from .test_phase07_floor_services import CHAIN, begin, count, fix, undo
 from .test_phase07_orders import WHY, rows, sent, uid
@@ -84,8 +86,6 @@ def test_the_window_of_a_shift_comes_from_the_calendar(hall: Hall) -> None:
         hall.open(shift_id=uid())
     with refuses(R7.INVALID):
         hall.open(db_now())
-    with refuses(R7.CALENDAR_NOT_APPROVED):
-        hall.open(dt.date(2019, 1, 1))
     other = new_line()  # no calendar at all
     with refuses(R7.CALENDAR_NOT_APPROVED):
         hall.open(line_id=other.pk, caller=supervisor(other))
@@ -149,11 +149,12 @@ def test_the_next_supervisor_takes_over(hall: Hall) -> None:
     with refuses(R7.STATE_NOT_ALLOWED):
         hall.submit(s)
     count(p, a, 1)  # running work goes on; the snapshot stays
-    with refuses(R7.STATE_NOT_ALLOWED):  # tomorrow's shift is not open yet
+    with refuses(R7.STATE_NOT_ALLOWED):  # the shift of the next working day is not open yet
         hall.decide(h)
 
     second = supervisor(p.line)
-    hall.open(today() + DAY, caller=second)
+    days_ago(s)
+    hall.open(caller=second)
     before = rows()
     with pytest.raises(AccessDenied):  # nobody else, not even who gave it
         hall.decide(h)
@@ -181,10 +182,142 @@ def test_the_next_supervisor_takes_over(hall: Hall) -> None:
 
 
 def test_giver_and_receiver_are_the_same_person(hall: Hall) -> None:
-    h = hall.submit(hall.open())
-    hall.open(today() + DAY)
+    s = hall.open()
+    h = hall.submit(s)
+    days_ago(s)
+    hall.open()
+    for wrong in (1, "true", None):  # not a boolean is not a dispute (REV-1007)
+        with refuses(R7.INVALID):
+            hall.decide(h, wrong)  # type: ignore[arg-type]
     done = hall.decide(h)
     assert (done.status, done.same_person) == ("ACCEPTED", True)
+
+
+def _direct(s: m.ShiftInstance, h: m.ShiftHandover, receiver: Any) -> None:
+    """The decision by SQL, without the service."""
+    with transaction.atomic():
+        m.ShiftHandover.objects.filter(pk=h.pk).update(
+            status="ACCEPTED",
+            received_by_id=receiver.user_id,
+            same_person=receiver.user_id == h.given_by_id,
+            decided_at=Now(),
+        )
+        m.ShiftInstance.objects.filter(pk=s.pk).update(status="CLOSED")
+        settle()
+
+
+def test_a_shift_is_opened_on_its_own_day_only(hall: Hall) -> None:
+    """REV-1001, REV-1002: neither ahead nor afterwards, by the service or by SQL."""
+    before = rows()
+    for days in (1, 40, -1, -40):
+        with refuses(R7.SHIFT_NOT_TODAY):
+            hall.open(today() + days * DAY)
+    assert rows() == before
+    s = hall.open()
+    with as_owner():
+        m.ShiftInstance.objects.filter(pk=s.pk).update(status="CLOSED", business_date=today() - 5 * DAY)
+    values = {f.attname: getattr(s, f.attname) for f in s._meta.concrete_fields}
+    for days in (1, -1):
+        row = m.ShiftInstance(**{**values, "id": uid(), "business_date": today() + days * DAY})
+        with pytest.raises(IntegrityError, match="ck_production_shift_instance_today"), transaction.atomic():
+            row.save(force_insert=True)
+    m.ShiftInstance(**{**values, "id": uid()}).save(force_insert=True)
+
+
+def test_nothing_is_handed_over_and_accepted_on_the_same_day(hall: Hall) -> None:
+    """REV-1001: not even with a second shift on the line, and not by SQL."""
+    s = hall.open()
+    h = hall.submit(s)
+    evening = daily_calendar(dt.time(23, 59), dt.time(4, 0))
+    give_calendar(hall.p.line, evening)
+    hall.shift = evening
+    later = hall.open()
+    assert later.planned_start_at > s.planned_start_at and later.business_date == s.business_date
+    with refuses(R7.STATE_NOT_ALLOWED):  # its shift has not begun: it is not handed over either
+        hall.submit(later)
+    with refuses(R7.STATE_NOT_ALLOWED):
+        hall.decide(h)
+    with pytest.raises(IntegrityError, match="ck_production_shift_handover_receiver"):
+        _direct(s, h, hall.p.sup)
+    with as_owner():  # a shift of tomorrow, were there one, helps nobody today
+        m.ShiftInstance.objects.filter(pk=later.pk).update(business_date=today() + DAY)
+    with refuses(R7.STATE_NOT_ALLOWED):
+        hall.decide(h)
+    with pytest.raises(IntegrityError, match="ck_production_shift_handover_receiver"):
+        _direct(s, h, hall.p.sup)
+
+
+def test_a_shift_opened_by_mistake_is_withdrawn_by_the_same_person(hall: Hall) -> None:
+    """The wrong supervisor opened today: the right one can still open it and receive."""
+    first = hall.open()
+    h = hall.submit(first)
+    days_ago(first)
+    right, wrong = supervisor(hall.p.line), hall.p.sup
+    s = hall.open(caller=wrong)
+
+    def back(caller: Any = wrong, **over: Any) -> m.ShiftInstance:
+        s.refresh_from_db()
+        given: dict[str, Any] = {"reason": WHY, "expected_version": s.row_version}
+        return shifts.withdraw_shift(caller, s.pk, **{**given, **over})
+
+    before = rows()
+    for caller in (right, hall.p.pm, hall.p.operator):
+        with pytest.raises(AccessDenied):
+            back(caller)
+    with pytest.raises(NotFound):
+        back(supervisor(new_line()))
+    with pytest.raises(VersionConflict):
+        back(expected_version=99)
+    with refuses(R7.REQUIRED):
+        back(reason=" ")
+    assert rows() == before
+    assert back().status == "WITHDRAWN"
+    assert sent("production.shift.withdrawn", shift_instance_id=s.pk) == 1
+    with refuses(R7.STATE_NOT_ALLOWED):
+        back()
+    with refuses(R7.STATE_NOT_ALLOWED):  # nobody is the receiver now
+        hall.decide(h, caller=wrong)
+    e = count(hall.p, begin(hall.p), 1)
+    with refuses(R7.REVERSAL_WINDOW_CLOSED):  # no shift is open
+        undo(hall.p, e)
+    hall.open(caller=right)
+    undo(hall.p, e)
+    with pytest.raises(AccessDenied):
+        hall.decide(h, caller=wrong)
+    assert hall.decide(h, caller=right).received_by_id == right.user_id
+
+
+def test_a_used_shift_is_not_withdrawn(hall: Hall) -> None:
+    def back(s: m.ShiftInstance) -> None:
+        s.refresh_from_db()
+        shifts.withdraw_shift(hall.p.sup, s.pk, reason=WHY, expected_version=s.row_version)
+
+    def by_sql(s: m.ShiftInstance, who: Any = None) -> None:
+        with (
+            pytest.raises(IntegrityError, match="ck_production_shift_instance_withdraw"),
+            transaction.atomic(),
+        ):
+            by = who or hall.p.sup.user_id
+            m.ShiftInstance.objects.filter(pk=s.pk).update(status="WITHDRAWN", updated_by_id=by)
+
+    s = hall.open()
+    by_sql(s, hall.p.pm.user_id)
+    shifts.revise_shift_target(hall.p.pm, s.pk, target_person_min=Decimal(1), reason=WHY)
+    with refuses(R7.STATE_NOT_ALLOWED):
+        back(s)
+    by_sql(s)
+    h = hall.submit(s)
+    with refuses(R7.STATE_NOT_ALLOWED):
+        back(s)
+    days_ago(s)
+    now = hall.open()
+    hall.decide(h)  # he received because he opened this one
+    with refuses(R7.STATE_NOT_ALLOWED):
+        back(now)
+    by_sql(now)
+    days_ago(now, 2)
+    with refuses(R7.SHIFT_NOT_TODAY):
+        back(now)
 
 
 # ------------------------------------------------------------------------------------------- reasons
@@ -286,7 +419,7 @@ def test_stations(hall: Hall) -> None:
 # ------------------------------------------------------------------------------------------- waiting
 def test_what_the_employer_has_not_decided(hall: Hall) -> None:
     nobody = with_role("warehouse_officer")[1]
-    before, held = rows(), 0
+    before, held = rows(), set()
     for command, (_, decision) in waiting.WAITING.items():
         answers = set()
         for caller in (hall.p.pm, hall.p.sup, with_role("maintenance_officer")[1], nobody):
@@ -301,5 +434,12 @@ def test_what_the_employer_has_not_decided(hall: Hall) -> None:
                 assert exc.errors[0].code == str(GATE_REASON[decision])  # type: ignore[attr-defined]
                 answers.add("WAITS")
         assert "DENIED" in answers, command
-        held += "WAITS" in answers
-    assert held >= 5 and rows() == before
+        if "WAITS" in answers:
+            held.add(command)
+    assert rows() == before
+    assert held == {  # their permission has other, decided operations; the other commands nobody may call yet
+        "acceptIssuedMaterial",
+        "requestMaterialReturn",
+        "cancelMaterialReturnRequest",
+        "lookUpBundleLabel",
+    }

@@ -48,6 +48,7 @@ def line_board(lines: Sequence[LineInstance], now: dt.datetime) -> tuple[list[Li
     any. The second value: there is more than ``MAX_ROWS``."""
     ids = [x.pk for x in lines]
     running = ShiftInstance.objects.filter(line_id__in=ids, planned_start_at__lte=now, planned_end_at__gt=now)
+    running = running.exclude(status="WITHDRAWN")
     shifts = dict(running.order_by("planned_start_at", "pk").values_list("line_id", "pk"))
     stops = Counter(
         ProductionDowntime.objects.filter(line_id__in=ids, status="OPEN").values_list("line_id", flat=True)

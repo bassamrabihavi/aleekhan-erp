@@ -14,7 +14,7 @@ from rest_framework.response import Response
 from platform_core.authz.policy import scope_q
 from platform_core.engine.context import db_now
 from platform_core.planning.calendar_windows import local_day
-from platform_core.production import boards, downtimes, lists, shifts
+from platform_core.production import boards, downtimes, lists, performance, shifts
 from platform_core.production import models as m
 from platform_core.production.calibration import CalibrationState
 from platform_core.production.figures import one_moment
@@ -84,18 +84,46 @@ class ShiftTargetsView(Phase07View):
         )
 
 
-class PresenceView(Phase07View):
+class WithdrawShiftView(Phase07View):
     required_action = shifts.MANAGE
 
     def post(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
-        return undecided(self, "recordShiftPresence", body="ShiftPresenceRequest", versioned=True)
+        return command(
+            self, shifts.withdraw_shift, shift_instance_id, show=_shift, body="ReasonRequest", versioned=True
+        )
+
+
+class PresenceView(Phase07View):
+    """Yes or no, without a reason (DEC-120 (c)). The answer is what is known of the shift by now."""
+
+    required_action = shifts.MANAGE
+
+    def post(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
+        return command(
+            self,
+            shifts.record_presence,
+            shift_instance_id,
+            show=S.presence,
+            body="ShiftPresenceRequest",
+            versioned=True,
+        )
 
 
 class PerformanceView(Phase07View):
-    required_action = "production.performance.read"
+    """S3. An operator gets his own rows only; no order by a figure, no pages, no export (DEC-120 (c))."""
+
+    required_action = performance.READ
 
     def get(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
-        return undecided(self, "getOperatorPerformance")
+        with one_moment():
+            shift, rows = performance.shift_performance(self.caller(), shift_instance_id)
+            out = {
+                "shift_instance_id": str(shift.pk),
+                "rows": [S.person_row(r) for r in rows[: performance.MAX_ROWS]],
+                "as_of": utc_req(db_now()),
+                "truncated": len(rows) > performance.MAX_ROWS,
+            }
+        return Response(out, headers=NO_STORE)
 
 
 class SubmitHandoverView(Phase07View):

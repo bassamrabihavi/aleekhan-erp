@@ -33,7 +33,7 @@ SHORT = {
     "IT": ("it_ops",),
 }
 # APPROVED (a) by the employer (control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md, 2026-12-22 and 2026-12-23)
-DECIDED = {"DEC-112", "DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-118", "DEC-119"}
+DECIDED = {"DEC-112", "DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-118", "DEC-119", "DEC-120"}
 
 
 def _section_9() -> dict[str, tuple[str, str, set[str]]]:
@@ -120,13 +120,19 @@ def test_the_database_has_these_rights_and_no_other() -> None:
     )
     assert grants == {(a, r, V70.grant_mode(a, r), "") for a, codes in V70.GRANTS.items() for r in codes}
     assert not {a for a, *_ in grants} & set(V70.WITHHELD)
-    assert (len({a for a, *_ in grants}), len(V70.WITHHELD)) == (35, 9)
+    assert (len({a for a, *_ in grants}), len(V70.WITHHELD)) == (36, 8)
     assert {(r, mode) for a, r, mode, _ in grants if a == "production.ledger.reverse"} == {  # DEC-117 (a)
         ("operator_terminal", "OWN"),
         ("line_supervisor", "SCOPE"),
         ("production_manager", "SCOPE"),
     }
     assert {r for a, r, *_ in grants if a == "production.reason_code.approve"} == {"production_manager"}
+    assert {(r, mode) for a, r, mode, _ in grants if a == "production.performance.read"} == {  # DEC-120 (c)
+        ("operator_terminal", "OWN"),
+        ("line_supervisor", "SCOPE"),
+        ("production_manager", "SCOPE"),
+        ("management_viewer", "SCOPE"),
+    }
     assert "operator_terminal" not in {r for a, r, *_ in grants if a == "production.downtime.record"}
     handover = {(a, r) for a, r, *_ in grants if a.startswith("production.shift.")}  # DEC-118 (a)
     assert {r for a, r in handover if a == "production.shift.manage"} == {

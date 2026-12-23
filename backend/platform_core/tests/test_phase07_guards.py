@@ -18,8 +18,10 @@ from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.phase01_factories import user
+from platform_core.engine.context import db_now
 from platform_core.engine.errors import AleekhanError
 from platform_core.maintenance.models import Downtime
+from platform_core.planning.calendar_windows import local_day
 from platform_core.production import models as m
 from platform_core.production.book import Line, OrderBook, Outcome, Source, SourceKind
 from platform_core.production.policy import RECOMMENDED
@@ -32,6 +34,7 @@ from platform_core.production.route import (
     check_release,
 )
 
+from .phase07_floor import as_owner, days_ago
 from .phase07_mirror import Mirror, check_now
 
 pytestmark = pytest.mark.django_db
@@ -1017,7 +1020,7 @@ def test_a_shift_closes_with_the_decision_on_its_handover() -> None:
 
     data: dict[str, Any] = {
         "line": f5.line(),
-        "business_date": f7.T0.date(),
+        "business_date": local_day(db_now()),
         "calendar_revision": rev,
         "shift": CalendarShift.objects.get(calendar_revision=rev),
         "planned_start_at": f7.T0,
@@ -1028,6 +1031,9 @@ def test_a_shift_closes_with_the_decision_on_its_handover() -> None:
     refused(
         "shift_instance_calendar",
         lambda: m.ShiftInstance.objects.create(**{**data, "calendar_revision": other}),
+    )
+    refused(
+        "instance_today", lambda: m.ShiftInstance.objects.create(**{**data, "business_date": f7.T0.date()})
     )
     shift = m.ShiftInstance.objects.create(**data)
     refused("uq_production_shift_instance", lambda: m.ShiftInstance.objects.create(**data))
@@ -1070,19 +1076,22 @@ def test_a_shift_closes_with_the_decision_on_its_handover() -> None:
     end = {"status": "DISPUTED", "decided_at": Now()}
     receiver = user()
     refused("handover_receiver", change(h, received_by=receiver, **end))  # no next shift yet
+    days_ago(shift, 5)
+    data["business_date"] -= timedelta(days=5)
 
     def later(days: int, supervisor: Any, **over: Any) -> m.ShiftInstance:
         move = timedelta(days=days)
-        return m.ShiftInstance.objects.create(
-            **{
-                **data,
-                "business_date": data["business_date"] + move,
-                "planned_start_at": data["planned_start_at"] + move,
-                "planned_end_at": data["planned_end_at"] + move,
-                "supervisor": supervisor,
-                **over,
-            }
-        )
+        with as_owner():  # each was opened on its own day
+            return m.ShiftInstance.objects.create(
+                **{
+                    **data,
+                    "business_date": data["business_date"] + move,
+                    "planned_start_at": data["planned_start_at"] + move,
+                    "planned_end_at": data["planned_end_at"] + move,
+                    "supervisor": supervisor,
+                    **over,
+                }
+            )
 
     later(1, user(), line=f5.line())  # another line does not count
     after_next = later(4, user())

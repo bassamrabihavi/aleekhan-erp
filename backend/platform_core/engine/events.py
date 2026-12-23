@@ -1601,7 +1601,7 @@ _FLOOR: Mapping[str, tuple[str, Mapping[str, F], tuple[str, ...]]] = {
     "production.shift": (
         "shift of a line",
         {"shift_instance_id": U, "line_id": U},
-        ("opened", "target_revised"),
+        ("opened", "withdrawn", "target_revised", "presence_recorded"),
     ),
     "production.downtime": (
         "stop of a line or station",

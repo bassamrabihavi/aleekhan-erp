@@ -22,6 +22,7 @@ from platform_core.engine.errors import AccessDenied, AleekhanError, NotFound, V
 from platform_core.engineering.models import TechnicalPackage
 from platform_core.engineering.opc_models import OpcResourceRequirement
 from platform_core.maintenance.models import Downtime
+from platform_core.planning.calendar_windows import local_day
 from platform_core.production import batches, floor, interfaces, orders, ports
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
@@ -109,7 +110,7 @@ def open_shift(p: Plant, line: Any = None) -> m.ShiftInstance:
     now = db_now()
     return m.ShiftInstance.objects.create(
         line=line or p.line,
-        business_date=now.date(),
+        business_date=local_day(now),
         calendar_revision=rev,
         shift=CalendarShift.objects.get(calendar_revision=rev),
         planned_start_at=now - timedelta(hours=1),
@@ -348,6 +349,45 @@ def test_pause_resume_close(plant: Plant) -> None:
         count(plant, a, 1)
     for verb in ("started", "paused", "resumed", "closed"):
         assert sent(f"production.activity.{verb}", activity_id=a.pk) == 1
+
+
+def test_a_resume_reads_the_people_and_the_station_again(plant: Plant) -> None:
+    """REV-1008."""
+    st = m.ProductionStation.objects.create(line=plant.line, code="SYN-1", title_fa="ایستگاه ساختگی")
+    a = pause(plant, begin(plant, station_id=st.pk))
+    before = rows()
+
+    def go_on() -> Any:
+        return floor.resume_activity(plant.sup, a.pk, expected_version=a.row_version)
+
+    changes: list[tuple[Any, dict[str, Any], dict[str, Any]]] = [
+        (plant.member, {"status": "INACTIVE"}, {"status": "ACTIVE"}),
+        (st, {"status": "INACTIVE"}, {"status": "ACTIVE"}),
+    ]
+    for row, wrong, right in changes:
+        type(row).objects.filter(pk=row.pk).update(**wrong)
+        with refuses(R7.INVALID):
+            go_on()
+        with refuses(R7.INVALID):
+            begin(plant, station_id=st.pk)
+        type(row).objects.filter(pk=row.pk).update(**right)
+    assert rows() == before
+    assert go_on().state == "RUNNING"
+
+
+def test_a_hold_of_a_lot_stops_the_hand_over_to_quality(plant: Plant, doubles: Doubles) -> None:
+    """REV-1004: the lot counts as the batch does; a hold of the order alone does not stop it."""
+    count(plant, begin(plant), 2)
+    lot = uid()
+    for hold, reason in ((Hold.ON_HOLD, R7.LOT_ON_QUALITY_HOLD), (Hold.UNKNOWN, R7.QUALITY_HOLD_UNKNOWN)):
+        doubles.lot_holds = {uid(): Hold.CLEAR, lot: hold}
+        with refuses(reason):
+            hand_in(plant, 1)
+        with refuses(reason):
+            begin(plant)
+    doubles.lot_holds = {lot: Hold.CLEAR}
+    _hold_order(plant, doubles)
+    assert hand_in(plant, 1).submitted_qty == 1
 
 
 def test_running_work_keeps_the_line_and_the_batch_together(plant: Plant) -> None:

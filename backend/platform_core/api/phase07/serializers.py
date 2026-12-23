@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterable, Sequence
 from decimal import Decimal
 from typing import Any, Final
 
-from django.db.models import Sum
+from django.db.models import Max, Sum
 
 from platform_core.authz import policy as P
 from platform_core.authz.policy import Caller
@@ -21,6 +21,7 @@ from platform_core.production import figures as fig
 from platform_core.production import models as m
 from platform_core.production.boards import CuttingRow, LineRow, WorkItem
 from platform_core.production.calibration import Calibration, calibration_state
+from platform_core.production.performance import PersonRow
 from platform_core.production.preview import parallel_operations, start_blockers
 from platform_core.production.refusals import R7
 from platform_core.production.routereport import Named, RouteReport, route_warnings
@@ -609,6 +610,34 @@ def shifts(rows: Sequence[m.ShiftInstance]) -> list[Row]:
         }
         for s in rows
     ]
+
+
+def presence(s: m.ShiftInstance) -> Row:
+    rows = m.ShiftPresence.objects.filter(shift_instance=s).order_by("member__display_label", "member_id")
+    last = rows.aggregate(at=Max("updated_at"))["at"]
+    return {
+        "shift_instance_id": str(s.pk),
+        "entries": [{"member_id": str(p.member_id), "present": p.present} for p in rows],
+        "recorded_at": utc_req(last),
+        "row_version": s.row_version,
+    }
+
+
+def person_row(r: PersonRow) -> Row:
+    """No SWU and no earned figure: the number is not given."""
+    return {
+        "member_id": str(r.member_id),
+        "display_label": r.display_label,
+        "opc_operation_id": str(r.opc_operation_id),
+        "good_qty": r.good,
+        "scrap_qty": r.scrap,
+        "rework_qty": r.rework,
+        "group_work": r.group_work,
+        "worked_person_min": text(r.worked_min),
+        "rework_person_min": text(r.rework_min),
+        "excluded_stop_min": text(r.excluded_min),
+        **NO_EARNED,
+    }
 
 
 def handover(h: m.ShiftHandover) -> Row:

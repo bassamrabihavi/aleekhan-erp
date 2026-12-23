@@ -1,5 +1,34 @@
-$ pytest -q --reuse-db phase07_orders phase07_floor_services phase07_approvals phase07_shifts phase07_downtimes phase07_boards phase07_store
-........................................................................ [ 60%]
-...............................................                          [100%]
-119 passed in 91.65s (0:01:31)
-exit 0
+$ pytest -q --reuse-db phase07_orders phase07_floor_services phase07_approvals phase07_shifts phase07_downtimes phase07_boards phase07_store phase07_people
+........................................................................ [ 51%]
+.....F..............................................................     [100%]
+=================================== FAILURES ===================================
+____________________ test_what_the_employer_has_not_decided ____________________
+
+hall = <platform_core.tests.test_phase07_shifts.Hall object at 0x7fe158e97320>
+
+    def test_what_the_employer_has_not_decided(hall: Hall) -> None:
+        nobody = with_role("warehouse_officer")[1]
+        before, held = rows(), 0
+        for command, (_, decision) in waiting.WAITING.items():
+            answers = set()
+            for caller in (hall.p.pm, hall.p.sup, with_role("maintenance_officer")[1], nobody):
+                try:
+                    waiting.not_decided_yet(caller, command)
+                except AccessDenied:
+                    answers.add("DENIED")
+                except MfaRequired:
+                    raise
+                except Exception as exc:
+                    assert exc.code == ErrorCode.RULE_NOT_APPROVED, exc  # type: ignore[attr-defined]
+                    assert exc.errors[0].code == str(GATE_REASON[decision])  # type: ignore[attr-defined]
+                    answers.add("WAITS")
+            assert "DENIED" in answers, command
+            held += "WAITS" in answers
+>       assert held >= 5 and rows() == before
+E       assert (4 >= 5)
+
+platform_core/tests/test_phase07_shifts.py:438: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_shifts.py::test_what_the_employer_has_not_decided
+1 failed, 139 passed in 255.25s (0:04:15)
+exit 1

@@ -1,0 +1,173 @@
+{
+  "phase": "PHASE_07",
+  "step": "07.4",
+  "commit_sha": "not committed yet",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
+    "HTTP API over the services of 07.3 part B: 97 of 103 planned operations routed, 83 work, 14 answer 409 because their rule is open or offline work is not allowed, 6 about material are not routed",
+    "DEC-119 (a): stops and reasons. DEC-120 (c): presence and figures of one person. Serial ALLOCATED to IN_PRODUCTION at the first start"
+  ],
+  "changes": [
+    "NEW backend/platform_core/api/phase07/",
+    "NEW production/downtimes.py, performance.py, boards.py, bundles.py, figures.py, preview.py, routereport.py",
+    "CHANGED production/shifts.py (presence), lists.py (approval of reasons), floor.py, policy.py, waiting.py",
+    "CHANGED outside production, additive: product_identity/serials.py, engine/events.py, engine/rules.py, api/urls.py, tests/openapi_contract.py, test_api_contract.py, test_phase05_step7_privacy.py, test_api_phase06_contract.py, test_engine_rules_state.py",
+    "CHANGED docs/api/planned/phase-07.yaml, docs/discovery/PHASE_07_*.md, docs/db/PHASE_07_ERD.md, docs/integration/EVENT_CATALOGUE.md",
+    "NEW tests phase07_api.py, test_api_phase07_*.py, test_phase07_downtimes.py, boards, people, floor_races"
+  ],
+  "migrations": [
+    "0700_phase07_schema (edited in place)",
+    "0701_phase07_db_guards (edited in place)",
+    "0703_phase07_matrix_v70 (edited in place)"
+  ],
+  "test_evidence": [
+    {
+      "command": "ruff check . && ruff format --check .",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/ruff.txt"
+    },
+    {
+      "command": "mypy . (583 files), manage.py check, makemigrations --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/mypy.txt"
+    },
+    {
+      "command": "HTTP of PHASE_07 and planned contract (81 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/api07.log"
+    },
+    {
+      "command": "2xx answers validated for 83 of 83 working operations",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/api07_success_coverage.txt"
+    },
+    {
+      "command": "services (139 passed, 1 failed: outdated count in a test)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-07/step-4/logs/phase07_services.log"
+    },
+    {
+      "command": "the failed file after correction (12 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/phase07_shifts_rerun.log"
+    },
+    {
+      "command": "two-session races and cross-phase services (74 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/phase07_races.log"
+    },
+    {
+      "command": "guards and schema (69 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/phase07_guards.log"
+    },
+    {
+      "command": "equivalence and walk (92 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/phase07_equivalence.log"
+    },
+    {
+      "command": "engine (434 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/phase07_engine.log"
+    },
+    {
+      "command": "PHASE_07 migrations and matrix (8 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/phase07_migrations.log"
+    },
+    {
+      "command": "migrations phase02_migration_0029 (1 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/migrations_old_phase02_migration_0029.log"
+    },
+    {
+      "command": "migrations phase03_migrations (5 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/migrations_old_phase03_migrations.log"
+    },
+    {
+      "command": "migrations phase04_migrations (9 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/migrations_old_phase04_migrations.log"
+    },
+    {
+      "command": "migrations phase05_migrations (5 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/migrations_old_phase05_migrations.log"
+    },
+    {
+      "command": "migrations phase06_migrations (9 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/migrations_old_phase06_migrations.log"
+    },
+    {
+      "command": "registries, other contracts, BOLA, outbox (146 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/registries.log"
+    },
+    {
+      "command": "contracts PHASE_01 to 04 (870 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/contract_p0104.log"
+    },
+    {
+      "command": "contracts PHASE_05 and 06 (304 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/contract_p0506.log"
+    },
+    {
+      "command": "route and permission parity (5393 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/authz_parity.log"
+    },
+    {
+      "command": "roles, serials, orders, integration (427 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/roles.log"
+    },
+    {
+      "command": "privacy (153 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/privacy.log"
+    },
+    {
+      "command": "db_roundtrip.sh: up, zero, up, no difference",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/roundtrip.log"
+    },
+    {
+      "command": "tools/secret_scan.py (0 findings)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/secret_scan.txt"
+    },
+    {
+      "command": "UI, load, golden tests with factory figures, full CI (DEC-083)",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "Grid of 13 roles over every routed operation; another line's record is 404",
+    "Stale version 412 and idempotent repetition tested on the writes",
+    "Figures of a person: own rows, own line, both managements; no-store; the event names nobody, the audit never the answer",
+    "Secret scan"
+  ],
+  "decisions": [
+    "DEC-119 (a) APPROVED, DEC-120 (c) APPROVED, employer, 2026-12-23",
+    "Open: how long personal figures are kept (F-10); DEC-121 to DEC-124; DEC-018 labels, devices, limits; the SWU number"
+  ],
+  "risks": [
+    "An operator has no way to find the id of a shift yet",
+    "Presence has no read of its own",
+    "Work outside the planned window is in nobody's figures",
+    "Nothing of another phase is connected: no real work can start"
+  ],
+  "evidence_paths": [
+    "reports/phase-07/step-4/REPORT.md",
+    "reports/phase-07/step-4/logs/",
+    "docs/api/planned/phase-07.yaml"
+  ],
+  "rollback": "Revert the files. Databases with 0700 to 0703 are recreated or taken back to 0059 with the old files.",
+  "review_request": "PASS"
+}

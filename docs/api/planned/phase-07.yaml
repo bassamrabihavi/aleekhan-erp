@@ -464,7 +464,8 @@ paths:
       summary: Close a COMPLETED work order (accepts a remaining short quantity)
       description: Requires permission `production.order.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). COMPLETED only,
-        every finished unit received as finished goods, no open replacement or material return request (WORK_ORDER_NOT_SETTLED).
+        every finished unit received as finished goods, no open replacement or material return request (WORK_ORDER_NOT_SETTLED),
+        no work running or paused (BATCH_HAS_OPEN_WORK).
         An order that is short needs a reason; goods of a reversed receipt that became scrap make it short (DEC-146 (a) APPROVED).
         If-Match = the row version (ETag) of the resource.
       x-aleekhan-permission: production.order.manage
@@ -3465,11 +3466,10 @@ paths:
       summary: Record who is present on the line
       description: 'Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING DECISION DEC-120: 409 RULE_NOT_APPROVED until
-        the employer decides it.'
+        version (ETag) of the shift. DEC-120 (c) APPROVED, 2026-12-23: present yes or no, never a reason. Only active people
+        of the line - home line, or assigned to it on that day - and only until the shift is closed. Who is not listed
+        stays as he was. The event names nobody.'
       x-aleekhan-permission: production.shift.manage
-      x-aleekhan-pending-proposal:
-      - DEC-120
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3486,12 +3486,73 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
             Idempotent-Replayed:
               $ref: '#/components/headers/Idempotent-Replayed'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ShiftPresence'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /production/shifts/{shift_instance_id}/withdraw:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/ShiftInstanceId'
+    post:
+      tags:
+      - production-shift
+      operationId: withdrawShift
+      summary: Withdraw a shift opened by mistake (only who opened it)
+      description: 'Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Only the person
+        who opened it, on the same day, while nothing hangs on it - no target, no presence, no handover, none decided since.
+        The shift then counts as never opened and the right supervisor can open it (handover_rule). If-Match = the row
+        version (ETag) of the resource.'
+      x-aleekhan-permission: production.shift.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftInstance'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -3734,11 +3795,10 @@ paths:
       operationId: getOperatorPerformance
       summary: Per person and operation (S3; page 28)
       description: 'Requires permission `production.performance.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
-        DEC-120: 409 RULE_NOT_APPROVED until the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
+        DEC-120 (c) APPROVED, 2026-12-23: a person sees his own rows, the supervisor those of his line, the production manager and
+        management all. No ranking, no export, no link to pay (performance_rule). An operator who took no part gets 404.'
       x-aleekhan-permission: production.performance.read
-      x-aleekhan-pending-proposal:
-      - DEC-120
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -7017,11 +7077,12 @@ components:
     OperatorPerformance:
       type: object
       additionalProperties: false
-      description: No ranking, no score, no total of raw counts across operations.
+      description: No ranking, no score, no total of raw counts across operations. The rows stand by name and route, never by a figure.
       required:
       - shift_instance_id
       - rows
       - as_of
+      - truncated
       properties:
         shift_instance_id:
           type: string
@@ -7033,10 +7094,15 @@ components:
             $ref: '#/components/schemas/OperatorPerformanceRow'
         as_of:
           $ref: '#/components/schemas/UtcTimestamp'
+        truncated:
+          type: boolean
     OperatorPerformanceRow:
       type: object
       additionalProperties: false
-      description: 'S3. One row per person AND operation: raw counts of different operations are never added or compared.'
+      description: 'S3. One row per person AND operation: raw counts of different operations are never added or compared.
+        The counts are those of the work the person took part in; group_work - others took part too, so the same pieces stand in their
+        rows as well. good_qty - recorded as good; rework_qty - sent to rework at the station. rework_person_min is
+        the part of worked_person_min spent on rework.'
       required:
       - member_id
       - display_label
@@ -7044,7 +7110,9 @@ components:
       - good_qty
       - scrap_qty
       - rework_qty
+      - group_work
       - worked_person_min
+      - rework_person_min
       - earned_standard_person_min
       - standard_state
       - excluded_stop_min
@@ -7064,7 +7132,11 @@ components:
           $ref: '#/components/schemas/PieceBalance'
         rework_qty:
           $ref: '#/components/schemas/PieceBalance'
+        group_work:
+          type: boolean
         worked_person_min:
+          $ref: '#/components/schemas/DecimalText'
+        rework_person_min:
           $ref: '#/components/schemas/DecimalText'
         earned_standard_person_min:
           oneOf:
@@ -8587,25 +8659,31 @@ components:
       - OPEN
       - HANDOVER_PENDING
       - CLOSED
-      description: One line on one business date in one calendar shift.
+      - WITHDRAWN
+      description: One line on one business date in one calendar shift. WITHDRAWN - opened by mistake, counts as never opened.
     ShiftPresence:
       type: object
       additionalProperties: false
+      description: What is known of the shift by now. row_version is that of the shift.
       required:
       - shift_instance_id
       - entries
       - recorded_at
+      - row_version
       properties:
         shift_instance_id:
           type: string
           format: uuid
         entries:
           type: array
-          maxItems: 200
+          maxItems: 2000
           items:
             $ref: '#/components/schemas/ShiftPresenceEntry'
         recorded_at:
           $ref: '#/components/schemas/UtcTimestamp'
+        row_version:
+          type: integer
+          minimum: 1
     ShiftPresenceEntry:
       type: object
       additionalProperties: false
@@ -9536,10 +9614,6 @@ x-aleekhan-conventions:
       - DEC-122
       recordMaterialConsumption:
       - DEC-122
-      recordShiftPresence:
-      - DEC-120
-      getOperatorPerformance:
-      - DEC-120
       getPublicLineBoard:
       - DEC-121
       openMaintenanceOrder:
@@ -9574,11 +9648,18 @@ x-aleekhan-conventions:
       (supervisor) is outside the record scope: 404. For every holder the quantities must still hold - next operation used
       the units: REVERSAL_BREAKS_NEXT_OPERATION, its entry is reversed first; received or settled goods: GOODS_ALREADY_RECEIVED;
       replaced scrap: SCRAP_USED_BY_REPLACEMENT; reversed before: ALREADY_REVERSED; closed order: WORK_ORDER_CLOSED.'
-    handover_rule: 'DEC-118 (a) APPROVED, 2026-12-23. The supervisor closes the day of his line - open pieces, running work,
-      stops and a note, one handover per line and shift. The supervisor of the next working day, that is of the next shift
-      opened on the line, accepts or disputes it, nobody else; both close the shift. A handover that waits does not
-      stop the opening of that next shift, which names him. If giver and receiver are the same person the server sets
+    handover_rule: 'DEC-118 (a) APPROVED, 2026-12-23. A shift is opened on its own calendar day (Asia/Tehran), neither
+      ahead nor afterwards (SHIFT_NOT_TODAY). The supervisor closes the day of his line - open pieces, running work,
+      stops and a note, one handover per line and shift, not before the shift has begun. The supervisor of the next working day, that is of the
+      first shift opened on the line for a later day, accepts or disputes it, nobody else, so never on the same day; both close the shift.
+      A handover that waits does not stop the opening of that next shift, which names him. Nobody replaces an absent supervisor
+      until the employer decides how. A shift opened by mistake is withdrawn by the same person (withdrawShift). If giver and receiver are the same person the server sets
       same_person and the production manager sees it (production.shift.read). It is never entered by a caller.'
+    transfer_rule: 'A receiver accepts only units that are still there and still go to his line - checked again when he
+      counts (COMPLETE_SETS_EXCEEDED; the sender withdraws). What another line counted and accepted is neither taken back
+      nor scrapped by the sending line, nor is its release taken back by Quality (UNITS_HANDED_OVER). While a handover is open the lines of
+      the batch do not change and it is not merged. A hold of Quality on the batch or one of its material lots stops
+      handover and submission; a hold of the work order alone stops neither, the pieces exist.'
     replacement_rule: allowance(o) = approved(o) + the largest of ceil(allowance(s) x units_per_output(o) / units_per_output(s))
       + approved_withdrawn(o, s) over the operations s that directly follow o; computed backwards from the cumulative
       totals of the batch, also after a merge; approved(o) <= scrap(o) at all times. A scrap entry may be used by several
@@ -9620,7 +9701,8 @@ x-aleekhan-conventions:
       h Idempotency-Key record.
     quality_rule: Production never sets a grade or a disposition over HTTP. Dispositions arrive only through the service
       apply_quality_disposition, idempotent on disposition_id, and are taken back only through reverse_quality_disposition,
-      whole and idempotent on reversal_id.
+      whole and idempotent on reversal_id. Every write of another phase needs, besides production.batch.read, the right
+      that phase names in its port, and nobody decides units he submitted (docs/discovery/PHASE_07_DISCOVERY.md section 15).
     service_interfaces:
     - apply_quality_disposition
     - reverse_quality_disposition
@@ -9637,6 +9719,11 @@ x-aleekhan-conventions:
     material_rule: Production never writes warehouse_stock_ledger. ISSUE and RETURN stay Warehouse postings (PHASE_06).
     machine_stop_rule: Machine stops stay in maintenance_downtime (recordDowntime); production_downtime only references
       them.
+    performance_rule: 'DEC-120 (c) APPROVED, 2026-12-23. Figures of one person are seen by the person, the supervisor of the line, the
+      production manager and management; no ranking, no export, no link to pay. Counts and minutes belong to the
+      shift whose planned window holds them, on the line of the operation; a reversed entry does not count. excluded_stop_min - his work
+      during stops whose reason is outside the control of the operator, each minute once; the minutes of a machine come
+      from Maintenance. How long the figures are kept is NOT decided and nothing is deleted.'
     privacy_rule: Per-person figures are S3, one row per person and operation; the public board has no personal field. No
       salary, price or cost field anywhere.
     swu_rule: 'No SWU field: the number is not given (open from DEC-012 option (b)). Credit policy DEC-113 (a) APPROVED - only
@@ -9698,9 +9785,11 @@ x-aleekhan-conventions:
       ISSUE_ALREADY_ACCEPTED: STATE_TRANSITION_NOT_ALLOWED
       CONSUMPTION_EXCEEDS_ACCEPTED: STATE_TRANSITION_NOT_ALLOWED
       COMPLETE_SETS_EXCEEDED: STATE_TRANSITION_NOT_ALLOWED
+      UNITS_HANDED_OVER: STATE_TRANSITION_NOT_ALLOWED
       CALENDAR_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
       SHIFT_ALREADY_OPEN: STATE_TRANSITION_NOT_ALLOWED
       SHIFT_CLOSED: STATE_TRANSITION_NOT_ALLOWED
+      SHIFT_NOT_TODAY: STATE_TRANSITION_NOT_ALLOWED
       HANDOVER_PENDING: STATE_TRANSITION_NOT_ALLOWED
       REASON_CODE_NOT_ACTIVE: STATE_TRANSITION_NOT_ALLOWED
       MACHINE_DOWNTIME_REQUIRED: STATE_TRANSITION_NOT_ALLOWED

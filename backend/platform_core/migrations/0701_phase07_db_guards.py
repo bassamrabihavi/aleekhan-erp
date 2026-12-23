@@ -136,7 +136,7 @@ TERMINAL = {
     "production_rework_order": ("state", "CANCELLED"),
     "production_replacement_request": ("status", "REJECTED", "CANCELLED"),
     "production_batch_transfer": ("status", "ACCEPTED", "DISPUTED", "WITHDRAWN"),
-    "production_shift_instance": ("status", "CLOSED"),
+    "production_shift_instance": ("status", "CLOSED", "WITHDRAWN"),
     "production_shift_handover": ("status", "ACCEPTED", "DISPUTED"),
     "production_reason_code": ("status", "RETIRED"),
     "production_downtime": ("status", "RESOLVED", "CANCELLED"),
@@ -232,7 +232,12 @@ LIFECYCLES: dict[tuple[str, str], tuple[str, ...]] = {
         "PROPOSED>DISPUTED",
         "PROPOSED>WITHDRAWN",
     ),
-    ("production_shift_instance", "status"): (">OPEN", "OPEN>HANDOVER_PENDING", "HANDOVER_PENDING>CLOSED"),
+    ("production_shift_instance", "status"): (
+        ">OPEN",
+        "OPEN>HANDOVER_PENDING",
+        "HANDOVER_PENDING>CLOSED",
+        "OPEN>WITHDRAWN",
+    ),
     ("production_shift_handover", "status"): (">SUBMITTED", "SUBMITTED>ACCEPTED", "SUBMITTED>DISPUTED"),
     ("production_downtime", "status"): (">OPEN", "OPEN>RESOLVED", "OPEN>CANCELLED"),
     ("production_reason_code", "status"): (">PROPOSED", "PROPOSED>ACTIVE", "ACTIVE>RETIRED"),
@@ -2236,11 +2241,35 @@ BEGIN
          WHERE s.id = NEW.shift_id AND r.id = NEW.calendar_revision_id AND r.status = 'APPROVED') THEN
         PERFORM public.phase07_refuse('ck_production_shift_instance_calendar', 'INVALID', 'a shift of the APPROVED calendar revision');
     END IF;
+    -- DEC-118 (a), REV-1001, REV-1002: neither ahead nor afterwards
+    IF NEW.business_date <> (statement_timestamp() AT TIME ZONE 'Asia/Tehran')::date THEN
+        PERFORM public.phase07_refuse('ck_production_shift_instance_today', 'SHIFT_NOT_TODAY', 'a shift is opened on its own day');
+    END IF;
     RETURN NEW;
 END;
 $fn$;
 CREATE TRIGGER trg_production_shift_instance_guard BEFORE INSERT ON public.production_shift_instance
     FOR EACH ROW EXECUTE FUNCTION phase07_shift_guard();
+
+-- a shift opened by mistake: only while nothing hangs on it, by the person who opened it, on the same day
+CREATE FUNCTION phase07_shift_withdraw_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF NEW.updated_by_id IS DISTINCT FROM NEW.supervisor_id
+       OR NEW.business_date <> (statement_timestamp() AT TIME ZONE 'Asia/Tehran')::date
+       OR EXISTS (SELECT 1 FROM public.production_shift_target_revision WHERE shift_instance_id = NEW.id)
+       OR EXISTS (SELECT 1 FROM public.production_shift_presence WHERE shift_instance_id = NEW.id)
+       OR EXISTS (SELECT 1 FROM public.production_shift_handover h
+                    JOIN public.production_shift_instance s ON s.id = h.shift_instance_id
+                   WHERE s.line_id = NEW.line_id AND h.decided_at >= NEW.created_at) THEN
+        PERFORM public.phase07_refuse('ck_production_shift_instance_withdraw', 'STATE_NOT_ALLOWED',
+            'only an unused shift is withdrawn, by its supervisor and on its own day');
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_production_shift_instance_withdraw BEFORE UPDATE ON public.production_shift_instance
+    FOR EACH ROW WHEN (OLD.status = 'OPEN' AND NEW.status = 'WITHDRAWN') EXECUTE FUNCTION phase07_shift_withdraw_guard();
 
 CREATE FUNCTION phase07_handover_deferred() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
@@ -2252,6 +2281,9 @@ BEGIN
     shift := (to_jsonb(NEW) ->> TG_ARGV[0])::uuid;
     SELECT status INTO st FROM public.production_shift_instance WHERE id = shift;
     SELECT * INTO h FROM public.production_shift_handover WHERE shift_instance_id = shift;
+    IF h.id IS NULL AND st = 'WITHDRAWN' THEN
+        RETURN NULL;
+    END IF;
     IF st IS DISTINCT FROM (CASE COALESCE(h.status, '') WHEN '' THEN 'OPEN' WHEN 'SUBMITTED' THEN 'HANDOVER_PENDING' ELSE 'CLOSED' END) THEN
         PERFORM public.phase07_refuse('ck_production_shift_handover_shift_state', 'STATE_NOT_ALLOWED',
             'the shift waits for its handover and closes with the decision on it');
@@ -2267,7 +2299,8 @@ CREATE CONSTRAINT TRIGGER trg_production_shift_instance_z_handover AFTER INSERT 
 CREATE CONSTRAINT TRIGGER trg_production_shift_handover_z_shift AFTER INSERT OR UPDATE ON public.production_shift_handover
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION phase07_handover_deferred('shift_instance_id');
 
--- DEC-118 (a): the supervisor of the next working day decides, that is of the next shift opened on this line
+-- DEC-118 (a), REV-1001: the supervisor of the next working day decides, that is of the first shift opened on this line
+-- for a later day; never on the day of the shift itself
 CREATE FUNCTION phase07_handover_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
@@ -2275,11 +2308,13 @@ DECLARE
 BEGIN
     SELECT n.supervisor_id INTO receiver
       FROM public.production_shift_instance s
-      JOIN public.production_shift_instance n ON n.line_id = s.line_id AND n.planned_start_at > s.planned_start_at
-     WHERE s.id = NEW.shift_instance_id ORDER BY n.planned_start_at LIMIT 1;
+      JOIN public.production_shift_instance n ON n.line_id = s.line_id
+       AND n.business_date > s.business_date AND n.status <> 'WITHDRAWN'
+     WHERE s.id = NEW.shift_instance_id AND s.business_date < (statement_timestamp() AT TIME ZONE 'Asia/Tehran')::date
+     ORDER BY n.planned_start_at LIMIT 1;
     IF receiver IS NULL OR NEW.received_by_id IS DISTINCT FROM receiver THEN
         PERFORM public.phase07_refuse('ck_production_shift_handover_receiver', 'STATE_NOT_ALLOWED',
-            'the supervisor of the next shift of the line accepts or disputes');
+            'the supervisor of the next working day of the line accepts or disputes');
     END IF;
     RETURN NEW;
 END;

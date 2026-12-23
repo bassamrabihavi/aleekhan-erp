@@ -1,0 +1,17 @@
+$ ruff check .
+199 |         own = {p.activity_id for p in mine}
+    |
+
+Found 2 errors.
+$ ruff format --check .
+582 files already formatted
+$ mypy .
+platform_core/production/performance.py:95: error: Returning Any from function declared to return "bool"  [no-any-return]
+platform_core/production/performance.py:97: error: Returning Any from function declared to return "bool"  [no-any-return]
+Found 2 errors in 1 file (checked 582 source files)
+$ makemigrations --check --dry-run
+No changes detected
+$ secret_scan
+secret_scan: rules=11 text_files=4005 (tracked + untracked non-ignored) env_values_checked=0
+secret_scan: history scan skipped (pass --history)
+secret_scan: findings=0 -> PASS

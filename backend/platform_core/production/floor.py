@@ -65,7 +65,7 @@ from .refusals import R7, refuse
 from .shiftread import shift_of
 from .start import StartCheck, start_check
 from .store import Info, Store
-from .transfers import not_on_hold, within_handed
+from .transfers import keeps_handed, not_on_hold, within_handed
 
 RECORD: Final = "production.activity.record"
 SUBMIT: Final = "production.qc.submit"
@@ -76,6 +76,13 @@ _RES: Final = "production.activity"
 
 
 # ------------------------------------------------------------------------------------------- people and scope
+def _active_people(wanted: Collection[uuid.UUID]) -> list[WorkforceMember]:
+    rows = list(WorkforceMember.objects.filter(pk__in=wanted).order_by("pk"))
+    if len(rows) < len(wanted) or any(p.status != MemberStatus.ACTIVE for p in rows):
+        refuse(R7.INVALID, field="member_ids", detail="no such active person")
+    return rows
+
+
 def _members(caller: Caller, member_ids: Any, most: int) -> list[WorkforceMember]:
     """The people named, or the caller himself. An operation without people (waiting time) has none."""
     wanted = uuids7(member_ids, field="member_ids", required=False)
@@ -85,10 +92,9 @@ def _members(caller: Caller, member_ids: Any, most: int) -> list[WorkforceMember
         rows = list(WorkforceMember.objects.filter(user_id=caller.user_id))
         if not rows:
             refuse(R7.REQUIRED, field="member_ids", detail="the caller is not in the list of people")
+        rows = _active_people([p.pk for p in rows])
     else:
-        rows = list(WorkforceMember.objects.filter(pk__in=wanted).order_by("pk"))
-    if len(rows) < len(wanted) or any(p.status != MemberStatus.ACTIVE for p in rows):
-        refuse(R7.INVALID, field="member_ids", detail="no such active person")
+        rows = _active_people(wanted)
     if len(rows) > most:
         refuse(R7.TOO_MANY_PERSONS, field="member_ids", detail="more people than the operation allows")
     return rows
@@ -360,7 +366,8 @@ def pause_activity(
 def resume_activity(
     caller: Caller, activity_id: Any, *, expected_version: int, request_id: uuid.UUID | None = None
 ) -> ProductionActivity:
-    """The same people go on; everything that stops a start stops this too."""
+    """The same people go on at the same station; everything that stops a start stops this too. Somebody who
+    left: the work is closed and started again (REV-1008)."""
     a = find_activity(caller, activity_id)
     order_id = a.batch_operation.work_batch.work_order_id
     with changing(caller, order_id, lambda: _again(caller, a), request_id) as uow:
@@ -375,7 +382,12 @@ def resume_activity(
         number = None
         if a.rework_order_id is not None:
             number = s.number(s.reworks, a.rework_order_id, field="activity_id")
-        facts = read_start_facts(caller, s, s.rows[i][o], members=people, machine=a.machine, rework=number)
+        row = s.rows[i][o]
+        if row.line_id is None:
+            refuse(R7.OPERATION_HAS_NO_LINE, field="activity_id")
+        _station(a.station_id, row.line_id)
+        _active_people(people)
+        facts = read_start_facts(caller, s, row, members=people, machine=a.machine, rework=number)
         check = start_check(facts, policy_in_force())
         _refuse_blockers(check)
         busy = _busy(people)
@@ -527,7 +539,9 @@ def record_scrap(
         reason = active_reason(reason_code_id, "SCRAP")
         s = Store(batch.work_order_id)
         i, o = s.place(a.batch_operation_id)
-        s.book.scrap(i, o, qty, key=posting.posting_key, from_good=from_good, passed=_passed(s, i, passed))
+        stood = _passed(s, i, passed)
+        with keeps_handed(s, i, o):
+            s.book.scrap(i, o, qty, key=posting.posting_key, from_good=from_good, passed=stood)
         within_handed(s, i, s.rows[i][o])
         out = _outside(s.rows[i][o].line_id)
         s.save(
@@ -692,13 +706,14 @@ def complete_rework(
         s = Store(order_id)
         i, o = s.place(rework.batch_operation_id)
         number = s.number(s.reworks, rework.pk, field="rework_order_id")
-        new = s.book.complete_rework(
-            number,
-            returned=returned_qty,
-            scrapped=scrapped_qty,
-            key=posting.posting_key,
-            passed=_passed(s, i, passed),
-        )
+        with keeps_handed(s, i, o):
+            new = s.book.complete_rework(
+                number,
+                returned=returned_qty,
+                scrapped=scrapped_qty,
+                key=posting.posting_key,
+                passed=_passed(s, i, passed),
+            )
         reason = None if not scrapped_qty else active_reason(reason_code_id, "SCRAP")
         out = _outside(s.rows[i][o].line_id)
         s.save(posting, Info(reason_code_id=None if reason is None else reason.pk, outside_shift=out))
@@ -818,7 +833,9 @@ def reverse_entry(
         _reversal_right(caller, entry)
         check_version(op, expected_version)
         s = Store(order_id)
-        s.book.reverse_entry(s.entries.index(entry.pk), key=posting.posting_key)
+        i, o = s.place(op.pk)
+        with keeps_handed(s, i, o):
+            s.book.reverse_entry(s.entries.index(entry.pk), key=posting.posting_key)
         s.save(posting, Info(note=why, outside_shift=_outside(op.line_id)))
         reversed_event(uow, posting, entry.transaction_id, entry.work_batch_id, why)
         return _entry(posting)

@@ -21,7 +21,7 @@ from platform_core.production.refusals import R7
 
 from .phase07_api import WHY, Hall, Person
 from .phase07_calendar import daily_calendar, give_calendar
-from .phase07_floor import Doubles, doubles
+from .phase07_floor import Doubles, days_ago, doubles
 from .test_phase07_floor_services import CHAIN
 from .test_phase07_guards import LINE
 from .test_phase07_shifts import today
@@ -82,8 +82,11 @@ def test_a_shift_its_targets_and_its_handover(doubles: Doubles) -> None:
     at = f"/production/shift-handovers/{given['handover_id']}"
     count = {"counts": [{"batch_operation_id": gate, "counted_qty": 1}], "note": ""}
     h.sup.refused(R7.STATE_NOT_ALLOWED, f"{at}/accept", {"counts": [], "note": ""}, v=given)
-    tomorrow = {**day, "business_date": (today() + dt.timedelta(days=1)).isoformat()}
-    h.sup.do(SHIFTS, tomorrow)
+    for days in (1, -1):
+        other_day = {**day, "business_date": (today() + dt.timedelta(days=days)).isoformat()}
+        h.sup.refused(R7.SHIFT_NOT_TODAY, SHIFTS, other_day)
+    days_ago(m.ShiftInstance.objects.get())
+    h.sup.do(SHIFTS, day)
     h.pm.do(f"{at}/accept", {"counts": [], "note": ""}, v=given, status=403)  # not the next supervisor
     done = h.sup.whole(f"{at}/dispute", count, v=given, other=h.other)
     assert (done["status"], done["same_person"]) == ("DISPUTED", True)
@@ -93,9 +96,59 @@ def test_a_shift_its_targets_and_its_handover(doubles: Doubles) -> None:
     h.other.get(path, 404)
     assert h.other.get(SHIFTS)["items"] == []
     assert len(h.pm.get(SHIFTS, line_id=str(h.line.pk))["items"]) == 2
-    assert [x["shift_instance_id"] for x in h.pm.get(SHIFTS, business_date=today().isoformat())["items"]] == [
+    before = (today() - dt.timedelta(days=1)).isoformat()
+    assert [x["shift_instance_id"] for x in h.pm.get(SHIFTS, business_date=before)["items"]] == [
         s["shift_instance_id"]
     ]
+
+
+def test_a_shift_opened_by_mistake_goes_back(doubles: Doubles) -> None:
+    h = Hall(CHAIN).running(6)
+    calendar = daily_calendar()
+    give_calendar(h.line, calendar)
+    day = {"line_id": str(h.line.pk), "business_date": today().isoformat(), "shift_id": str(calendar.pk)}
+    s = h.sup.do(SHIFTS, day)
+    path = f"{SHIFTS}/{s['shift_instance_id']}/withdraw"
+    h.op.do(path, {"reason": WHY}, v=s, status=403)
+    h.pm.do(path, {"reason": WHY}, v=s, status=403)  # only who opened it
+    done = h.sup.whole(path, {"reason": WHY}, v=s, other=h.other)
+    assert done["status"] == "WITHDRAWN"
+    h.sup.refused(R7.STATE_NOT_ALLOWED, path, {"reason": WHY}, v=done)
+    s = h.pm.do(SHIFTS, day)  # the right person opens it
+    h.sup.refused(R7.SHIFT_ALREADY_OPEN, SHIFTS, day)
+    board = h.sup.get("/production/line-board", line_id=str(h.line.pk))
+    assert {r["shift_instance_id"] for r in board["items"]} == {s["shift_instance_id"]}
+
+
+def test_presence_and_what_a_person_did(doubles: Doubles) -> None:
+    """DEC-120 (c): himself, his supervisor, both managements; nobody else and no figure of pay."""
+    h = Hall(CHAIN).running(6)
+    calendar = daily_calendar()
+    give_calendar(h.line, calendar)
+    day = {"line_id": str(h.line.pk), "business_date": today().isoformat(), "shift_id": str(calendar.pk)}
+    s = h.sup.do(SHIFTS, day)
+    path, member = f"{SHIFTS}/{s['shift_instance_id']}", str(h.p.member.pk)
+    entry = {"member_id": member, "present": True}
+    h.op.do(f"{path}/presence", {"entries": [entry]}, v=s, status=403)
+    h.sup.do(f"{path}/presence", {"entries": [{**entry, "reason": WHY}]}, v=s, status=400)
+    p = h.sup.whole(f"{path}/presence", {"entries": [entry]}, v=s, other=h.other)
+    assert p["entries"] == [entry] and p["row_version"] > s["row_version"]
+    assert h.sup.get(path)["row_version"] == p["row_version"]
+
+    figures = f"{path}/operator-performance"
+    h.op.get(figures, 404)  # he took no part yet
+    a = h.start("cut")
+    h.make(a, 2)
+    (row,) = h.sup.get(figures)["rows"]
+    assert (row["member_id"], row["good_qty"], row["scrap_qty"], row["rework_qty"]) == (member, 2, 0, 0)
+    assert (row["earned_standard_person_min"], row["standard_state"]) == (None, "NOT_DECIDED")
+    assert row["group_work"] is False and row["excluded_stop_min"] == "0"
+    for who in (h.op, h.pm, h.person("management_viewer")):
+        assert [r["good_qty"] for r in who.get(figures)["rows"]] == [2]
+        assert who.last["Cache-Control"] == "no-store"
+    h.other.get(figures, 404)
+    for role in ("planning_manager", "qa_inspector", "it_ops"):
+        h.person(role).get(figures, 403)
 
 
 # =============================================================================================== stops
@@ -319,9 +372,9 @@ def test_other_lists_and_boards_cost_the_same_for_many_rows(doubles: Doubles) ->
              "/production/cutting-board")  # fmt: skip
 
     def add(n: int) -> None:
-        when = (today() + dt.timedelta(days=n)).isoformat()
+        when = today().isoformat()
         body = {"line_id": str(h.line.pk), "business_date": when, "shift_id": str(calendar.pk)}
-        h.sup.do(SHIFTS, body)
+        days_ago(m.ShiftInstance.objects.get(pk=h.sup.do(SHIFTS, body)["shift_instance_id"]), n + 1)
         m.ProductionDowntime.objects.create(
             line=h.line, reason_code=why, started_at=db_now(), recorded_by_id=h.p.sup.user_id
         )

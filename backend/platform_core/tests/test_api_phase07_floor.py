@@ -4,7 +4,6 @@ its release to its receipt (synthetic data, test doubles for the other phases)."
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -18,7 +17,7 @@ from platform_core.production.start import Hold
 
 from .phase07_api import WHY, Hall, Person
 from .phase07_calendar import daily_calendar, give_calendar
-from .phase07_floor import Doubles, doubles, key
+from .phase07_floor import Doubles, days_ago, doubles, key
 from .test_api_phase07_orders import pairs
 from .test_phase07_floor_services import CHAIN, open_shift
 from .test_phase07_guards import LINE
@@ -265,8 +264,8 @@ def test_from_release_to_receipt_over_http(doubles: Doubles) -> None:
     calendar = daily_calendar()
     give_calendar(h.line, calendar)
 
-    def day(n: int) -> dict[str, Any]:
-        when = (today() + timedelta(days=n)).isoformat()
+    def day() -> dict[str, Any]:
+        when = today().isoformat()
         body = {"line_id": str(h.line.pk), "business_date": when, "shift_id": str(calendar.pk)}
         out: dict[str, Any] = h.sup.do("/production/shifts", body)
         return out
@@ -276,7 +275,7 @@ def test_from_release_to_receipt_over_http(doubles: Doubles) -> None:
     confirmed = pairs(h.pm.get(f"{order}/route-check"))
     o = h.pm.do(f"{order}/release", {"confirmed_separate_pairs": confirmed}, v=o)
     h.p.order = m.WorkOrder.objects.get(pk=o["work_order_id"])
-    shift = day(0)
+    shift = day()
     b = h.sup.do(f"{order}/batches", {"planned_qty": 6, "line_id": str(h.line.pk)})
     batch = uuid.UUID(b["work_batch_id"])
     a = h.start("cut")
@@ -323,7 +322,8 @@ def test_from_release_to_receipt_over_http(doubles: Doubles) -> None:
 
     shift = h.sup.get(f"/production/shifts/{shift['shift_instance_id']}")
     given = h.sup.do(f"/production/shifts/{shift['shift_instance_id']}/handover", {"note": ""}, v=shift)
-    day(1)
+    days_ago(m.ShiftInstance.objects.get())
+    day()
     at = f"/production/shift-handovers/{given['handover_id']}/accept"
     assert h.sup.do(at, {"counts": [], "note": ""}, v=given)["same_person"] is True
 

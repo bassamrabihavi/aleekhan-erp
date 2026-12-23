@@ -2,8 +2,11 @@
 DEC-118 (a)).
 
 The window comes from the APPROVED calendar and is never typed. One handover per line and shift: the
-supervisor freezes what is open, the supervisor of the next shift opened on the line accepts or disputes, and
+supervisor freezes what is open, the supervisor of the next working day of the line accepts or disputes, and
 both close the shift. A handover that waits never stops the opening of that next shift.
+
+A shift is opened on its own calendar day only (REV-1001, REV-1002), so no handover is decided on the day of
+its shift. Opened by mistake, it is withdrawn by the same person while nothing hangs on it.
 """
 
 from __future__ import annotations
@@ -15,13 +18,17 @@ from dataclasses import replace
 from decimal import Decimal
 from typing import Any, Final
 
+from django.db.models import Q, QuerySet
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
+from platform_core.engine.context import db_now
 from platform_core.engine.errors import AccessDenied, NotFound
 from platform_core.engine.uow import NothingToDo, UnitOfWork
 from platform_core.planning import calendar_windows
+from platform_core.planning.calendar_windows import local_day
 from platform_core.planning.capacity import load_calendars, revision_on
+from platform_core.workforce.models import ShiftAssignment, WorkforceMember
 
 from .batches import active_line
 from .book import pieces
@@ -31,6 +38,7 @@ from .models import (
     ShiftHandover,
     ShiftHandoverLine,
     ShiftInstance,
+    ShiftPresence,
     ShiftTargetRevision,
 )
 from .p7common import (
@@ -40,10 +48,12 @@ from .p7common import (
     edge7,
     has_action,
     line_scope,
+    policy_in_force,
     reason7,
     record7,
     text7,
     uuid7,
+    yes_no,
 )
 from .reads import open_downtimes, open_wip
 from .refusals import R7, refuse
@@ -94,7 +104,7 @@ def open_shift(
     shift_id: Any,
     request_id: uuid.UUID | None = None,
 ) -> ShiftInstance:
-    """The caller is the supervisor of this shift; he decides on the handover of the one before."""
+    """Today's shift. The caller is its supervisor; he decides on the handover of the working day before."""
     wanted = uuid7(line_id, field="line_id")
 
     def may() -> None:
@@ -105,7 +115,10 @@ def open_shift(
     if not isinstance(business_date, dt.date) or isinstance(business_date, dt.datetime):
         refuse(R7.INVALID, field="business_date")
     with changing(caller, None, may, request_id) as uow:
-        if ShiftInstance.objects.filter(line=line, business_date=business_date, shift_id=shift).exists():
+        if business_date != local_day(db_now()):
+            refuse(R7.SHIFT_NOT_TODAY, field="business_date", detail="a shift is opened on its own day")
+        same = ShiftInstance.objects.filter(line=line, business_date=business_date, shift_id=shift)
+        if same.exclude(status="WITHDRAWN").exists():
             refuse(R7.SHIFT_ALREADY_OPEN)
         revision, start, end = _window(line.calendar_id, business_date, shift)
         row = ShiftInstance.objects.create(
@@ -121,6 +134,45 @@ def open_shift(
         row.refresh_from_db()
         _event(uow, row, "open", "opened", business_date=business_date.isoformat())
     return row
+
+
+def withdraw_shift(
+    caller: Caller,
+    shift_instance_id: Any,
+    *,
+    reason: Any,
+    expected_version: int,
+    request_id: uuid.UUID | None = None,
+) -> ShiftInstance:
+    """A shift opened by mistake: only by the person who opened it, on the same day, while nothing hangs on it
+    (an own wrong entry, as DEC-117 (a)). It then counts as never opened, and the right one can be opened.
+    Nobody else replaces the supervisor of a shift until the employer decides how."""
+    shift, why = find_shift(caller, MANAGE, shift_instance_id), reason7(reason)
+
+    def may() -> None:
+        authorize(caller, MANAGE, line_scope(shift.line_id))
+
+    with changing(caller, None, may, request_id) as uow:
+        shift.refresh_from_db()
+        check_version(shift, expected_version)
+        edge7("production_shift_instance", shift.status, "WITHDRAWN")
+        if shift.supervisor_id != caller.user_id:
+            raise AccessDenied("only the person who opened the shift withdraws it")
+        if shift.business_date != local_day(db_now()):
+            refuse(R7.SHIFT_NOT_TODAY, detail="a shift is withdrawn on its own day")
+        used = [
+            ShiftTargetRevision.objects.filter(shift_instance=shift),
+            ShiftPresence.objects.filter(shift_instance=shift),
+            ShiftHandover.objects.filter(
+                shift_instance__line_id=shift.line_id, decided_at__gte=shift.created_at
+            ),
+        ]
+        if any(rows.exists() for rows in used):
+            refuse(R7.STATE_NOT_ALLOWED, detail="the shift was used: target, presence or a decided handover")
+        _move(caller, shift, "WITHDRAWN")
+        _event(uow, shift, "withdraw", "withdrawn", reason=why)
+        shift.refresh_from_db()
+    return shift
 
 
 # ------------------------------------------------------------------------------------------- target
@@ -175,6 +227,80 @@ def revise_shift_target(
     return out[0]
 
 
+# ------------------------------------------------------------------------------------------- presence
+def _presence(values: Any) -> dict[uuid.UUID, bool]:
+    """Yes or no for each person. Nothing else is taken, above all no reason (DEC-120 (c))."""
+    if isinstance(values, (str, bytes, Mapping)) or not isinstance(values, Iterable):
+        refuse(R7.INVALID, field="entries")
+    out: dict[uuid.UUID, bool] = {}
+    for i, v in enumerate(values):
+        at = f"entries[{i}]"
+        if not isinstance(v, Mapping) or set(v) != {"member_id", "present"}:
+            refuse(R7.INVALID, field=at)
+        member = uuid7(v["member_id"], field=f"{at}.member_id")
+        if member in out:
+            refuse(R7.INVALID, field=at, detail="a person is listed twice")
+        out[member] = yes_no(v["present"], field=f"{at}.present")
+    if not out:
+        refuse(R7.REQUIRED, field="entries")
+    return out
+
+
+def people_of(line_id: uuid.UUID, day: dt.date) -> QuerySet[WorkforceMember]:
+    """Who belongs to the line on this day: it is his home line, or he is assigned to it."""
+    lent = ShiftAssignment.objects.filter(
+        Q(valid_to__isnull=True) | Q(valid_to__gt=day), line_id=line_id, status="ACTIVE", valid_from__lte=day
+    )
+    return WorkforceMember.objects.filter(
+        Q(home_line_id=line_id) | Q(pk__in=lent.values("member_id")), status="ACTIVE"
+    )
+
+
+def record_presence(
+    caller: Caller,
+    shift_instance_id: Any,
+    *,
+    entries: Any,
+    expected_version: int,
+    request_id: uuid.UUID | None = None,
+) -> ShiftInstance:
+    """Who of the people of the line is there. Who is not listed stays as he was, or unknown. The audit names
+    the people, the event nobody, and neither the answer: it is personal and stays in its own row only."""
+    shift, given = find_shift(caller, MANAGE, shift_instance_id), _presence(entries)
+
+    def may() -> None:
+        authorize(caller, MANAGE, line_scope(shift.line_id))
+        policy_in_force().require("DEC-120")
+
+    with changing(caller, None, may, request_id) as uow:
+        shift.refresh_from_db()
+        check_version(shift, expected_version)
+        if shift.status not in ("OPEN", "HANDOVER_PENDING"):
+            refuse(R7.SHIFT_CLOSED)
+        if people_of(shift.line_id, shift.business_date).filter(pk__in=given).count() != len(given):
+            refuse(R7.INVALID, field="entries", detail="somebody is not an active person of this line")
+        known = {p.member_id: p for p in ShiftPresence.objects.filter(shift_instance=shift)}
+        changed = sorted(k for k, yes in given.items() if k not in known or known[k].present != yes)
+        if not changed:
+            raise NothingToDo
+        for member in changed:
+            if member in known:
+                ShiftPresence.objects.filter(pk=known[member].pk).update(
+                    present=given[member], updated_by_id=caller.user_id, updated_at=Now()
+                )
+            else:
+                ShiftPresence.objects.create(
+                    shift_instance=shift,
+                    member_id=member,
+                    present=given[member],
+                    created_by_id=caller.user_id,
+                )
+        ShiftInstance.objects.filter(pk=shift.pk).update(updated_by_id=caller.user_id, updated_at=Now())
+        _event(uow, shift, "record_presence", "presence_recorded", member_ids=[str(k) for k in changed])
+        shift.refresh_from_db()
+    return shift
+
+
 # ------------------------------------------------------------------------------------------- handover
 def _handover_event(uow: UnitOfWork, h: ShiftHandover, verb: str, event: str, before: str) -> None:
     h.refresh_from_db()
@@ -221,6 +347,8 @@ def submit_handover(
     with changing(caller, None, may, request_id) as uow:
         shift.refresh_from_db()
         check_version(shift, expected_version)
+        if db_now() < shift.planned_start_at:
+            refuse(R7.STATE_NOT_ALLOWED, detail="the shift has not begun")
         _move(caller, shift, "HANDOVER_PENDING")
         wip = open_wip(caller, line_id=shift.line_id)
         running = ProductionActivity.objects.filter(
@@ -255,9 +383,10 @@ def submit_handover(
 
 
 def next_shift(shift: ShiftInstance) -> ShiftInstance | None:
-    """The next shift opened on the line; its supervisor receives (DEC-118 (a))."""
-    rows = ShiftInstance.objects.filter(line_id=shift.line_id, planned_start_at__gt=shift.planned_start_at)
-    return rows.order_by("planned_start_at").first()
+    """The first shift opened on the line for a later day; its supervisor receives (DEC-118 (a)). It cannot be
+    opened ahead, so nothing is received on the day of the shift itself."""
+    rows = ShiftInstance.objects.filter(line_id=shift.line_id, business_date__gt=shift.business_date)
+    return rows.exclude(status="WITHDRAWN").order_by("planned_start_at").first()
 
 
 def _counts(values: Any) -> dict[uuid.UUID, int]:
@@ -288,6 +417,7 @@ def decide_handover(
     """Accept or dispute; both close the shift. A dispute records the count of the receiver and changes no
     quantity: differences are corrected by entries."""
     has_action(caller, MANAGE)
+    yes_no(accept, field="accept")
     pk = uuid7(handover_id, field="handover_id")
     row = ShiftHandover.objects.select_related("shift_instance").filter(pk=pk).first()
     if row is None:
@@ -303,13 +433,13 @@ def decide_handover(
         row.refresh_from_db()
         shift.refresh_from_db()
         check_version(row, expected_version)
-        state = "ACCEPTED" if accept is True else "DISPUTED"
+        state = "ACCEPTED" if accept else "DISPUTED"
         edge7("production_shift_handover", row.status, state)
         following = next_shift(shift)
-        if following is None:
-            refuse(R7.STATE_NOT_ALLOWED, detail="the next shift of the line is not opened yet")
+        if following is None or local_day(db_now()) <= shift.business_date:
+            refuse(R7.STATE_NOT_ALLOWED, detail="the shift of the next working day is not opened yet")
         if following.supervisor_id != caller.user_id:
-            raise AccessDenied("only the supervisor of the next shift of the line decides")
+            raise AccessDenied("only the supervisor of the next working day of the line decides")
         lines = {x.batch_operation_id: x for x in ShiftHandoverLine.objects.filter(handover=row)}
         if set(given) - set(lines):
             refuse(R7.INVALID, field="counts", detail="an operation is not part of this handover")
@@ -325,6 +455,6 @@ def decide_handover(
             updated_at=Now(),
         )
         _move(caller, shift, "CLOSED")
-        verb = "accept_handover" if accept is True else "dispute_handover"
+        verb = "accept_handover" if accept else "dispute_handover"
         _handover_event(uow, row, verb, "handed_over", "SUBMITTED")
     return row

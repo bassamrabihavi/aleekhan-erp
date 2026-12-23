@@ -341,6 +341,7 @@ def test_contract_markers_equal_the_engine_rule_gates() -> None:
         "DEC-116",
         "DEC-117",
         "DEC-119",
+        "DEC-120",
     }  # 07.3: test_engine_rules_state
     assert dict(rules.APPROVED_RULE_DECISIONS).keys() - phase07 == {"DEC-015", "DEC-095"}
     assert _decision_status()["DEC-095"] == "APPROVED"

@@ -18,7 +18,8 @@ THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = re
   DEC-118 (N7-7, handover) is APPROVED (a) since 2026-12-23 06:31 UTC; it withheld nothing: ``production.shift.manage`` was
   granted before because ``openShift`` did not wait for it.
   DEC-119 (N7-8, stops) is APPROVED (a) since 2026-12-23 10:34 UTC, therefore ``production.reason_code.approve`` is granted.
-  ``production.performance.read`` still waits for DEC-120. ``maintenance.order.manage`` is withheld: while nobody can open
+  DEC-120 (N7-9, figures of one person) is APPROVED (c) since 2026-12-23 11:29 UTC, therefore ``production.performance.read``
+  is granted, and to ``management_viewer`` too. ``maintenance.order.manage`` is withheld: while nobody can open
   a maintenance order (DEC-124), adding to it, completing and cancelling it wait as well.
 
 Reverse: removes grants and permissions and puts each role back to its earlier version. No role is new, so nobody can lose
@@ -142,7 +143,7 @@ MATRIX: dict[str, tuple[str, ...]] = {
     "production.shift.read": (LSUP, PM, PLM),
     "production.shift.manage": (LSUP, PM),
     "production.shift_target.manage": (PM,),
-    "production.performance.read": (OPT, LSUP, PM),
+    "production.performance.read": (OPT, LSUP, PM, MV),  # management: DEC-120 (c)
     "production.downtime.read": (LSUP, PM, PLM, MNT),
     "production.downtime.record": (LSUP, PM),
     "production.reason_code.read": (OPT, LSUP, PM, MNT, QA),
@@ -175,7 +176,6 @@ WITHHELD: dict[str, tuple[str, ...]] = {
     "production.order.cancel": ("DEC-123",),
     "production.label.issue": ("DEC-018",),
     "production.material.consume": ("DEC-122",),
-    "production.performance.read": ("DEC-120",),
     "production.terminal_device.manage": ("DEC-018",),
     "production.offline_conflict.resolve": ("DEC-018",),
     "production.public_board.read": ("DEC-121",),
