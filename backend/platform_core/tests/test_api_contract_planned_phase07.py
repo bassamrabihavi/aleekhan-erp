@@ -24,6 +24,7 @@ import yaml
 from openapi_spec_validator import validate
 
 from platform_core.production.route import UnitKind, Warning7
+from platform_core.production.separate import SeparateKind
 
 from . import openapi_contract as oc
 
@@ -358,17 +359,36 @@ def test_decided_proposals_are_no_longer_pending() -> None:
             assert f"{item} (a)" in text and "PROVISIONAL" in text and "409 RULE" not in text, op_id
 
 
-def test_a_release_carries_the_confirmed_kits() -> None:
-    body = _by_id()["releaseWorkOrder"]["requestBody"]
-    assert body["required"] is True and "WorkOrderReleaseRequest" in str(body)
-    ids = _schema("WorkOrderReleaseRequest")["properties"]["confirmed_kit_operation_ids"]
-    assert _schema("WorkOrderReleaseRequest")["required"] == ["confirmed_kit_operation_ids"]
-    assert ids["uniqueItems"] is True and "minItems" not in ids  # none is a valid statement
+def test_a_release_carries_the_confirmed_separate_pairs() -> None:
+    op = _by_id()["releaseWorkOrder"]
+    assert op["requestBody"]["required"] is True and "WorkOrderReleaseRequest" in str(op["requestBody"])
+    request = _schema("WorkOrderReleaseRequest")
+    pairs = request["properties"]["confirmed_separate_pairs"]
+    assert request["required"] == ["confirmed_separate_pairs"]
+    assert pairs["uniqueItems"] is True and "minItems" not in pairs  # nothing asked, nothing stated
     check = _schema("WorkOrderRouteCheck")
-    assert {"warnings", "derived_units", "refused_choices", "kits_to_confirm"} <= set(check["required"])
-    assert "confirmed_kits" in _schema("WorkOrder")["required"]
-    assert {"confirmed_by", "confirmed_at"} <= set(_schema("KitConfirmation")["required"])
-    assert "KIT_NOT_CONFIRMED" in _conv()["refusal_reasons"]
+    assert {"warnings", "derived_units", "refused_choices", "separate_pairs_to_confirm"} <= set(
+        check["required"]
+    )
+    assert "confirmed_separate_pairs" in _schema("WorkOrder")["required"]
+    ends = {"first_operation_id", "second_operation_id"}  # as stored: production_work_order_separate_pair
+    assert set(_schema("SeparatePiecePair")["required"]) == ends
+    assert set(_schema("SeparatePieceConfirmation")["required"]) == ends | {"confirmed_by", "confirmed_at"}
+    question = _schema("SeparatePieceQuestion")
+    assert ends < set(question["required"])
+    assert set(question["properties"]["kind"]["enum"]) == {k.value for k in SeparateKind}
+    assert "SEPARATE_PIECES_NOT_CONFIRMED" in " ".join(op["description"].split())
+    assert "SEPARATE_PIECES_NOT_CONFIRMED" in _conv()["refusal_reasons"]
+    assert "KIT_NOT_CONFIRMED" not in str(_conv())
+
+
+def test_attainable_says_when_it_can_be_too_high() -> None:
+    for name in ("WorkBatch", "WorkOrderProgress"):
+        text = _schema(name)["properties"]["attainable_qty"]["description"]
+        assert "too high" in text and "finished_qty never is" in " ".join(text.split())
+
+
+def test_the_codes_of_the_route_check_are_those_of_the_engine() -> None:
     codes = _schema("RouteCheckWarning")["properties"]["code"]["enum"]
     assert set(codes) == {w.value for w in Warning7}
     assert set(_schema("DerivedOperationUnit")["properties"]["unit"]["enum"]) == {u.value for u in UnitKind}

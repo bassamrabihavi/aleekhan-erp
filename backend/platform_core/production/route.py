@@ -11,15 +11,16 @@ operation stays in its unit, whatever part the operation names. So:
 * a common earlier operation that made or joined something: **one unit**. A loss on one branch is a loss for
   all of them;
 * only a common *kit* before them (material: an operation that names no part, before any work on a part):
-  **different units** when they hold different parts and every part of the BOM is accounted for: an operation
-  that does not lie behind both names it, or names an assembly it belongs to. A part nobody names may have
-  been made in the "kit" already, with the others fixed to it;
-* no common operation: different units.
+  **separate pieces** when they hold different parts;
+* no common operation: separate pieces.
 
-**A kit is confirmed by a person.** An operation that names no part although it *cut* one looks the same in
-the graph, and its losses would be counted apart and too high. So the releasing person states for every
-derived kit that nothing was cut or joined there. Without exactly these operation ids the release is refused
-(:func:`check_release_confirmed`, ``KIT_NOT_CONFIRMED``); so is a batch whose choices lead to another kit.
+**Separate pieces are confirmed by a person.** A part that came in ready made can be worked on by both, and an
+operation that names no part may have cut it: the graph looks the same, and the losses would be counted apart
+and too high. So the releasing person confirms every separation the count uses (:mod:`.separate`: parallel
+branches, and several pieces of one product at one operation). Without exactly these pairs the release is
+refused (:func:`check_release_confirmed`, ``SEPARATE_PIECES_NOT_CONFIRMED``); so is a batch whose choices need
+another one. Who cannot confirm a pair lets engineering name the same part, or the assembly, on both sides:
+then they count as one unit.
 
 What is not certain counts as one unit. That is the lower reading, so no unit is counted
 that does not exist; the release warns and names the operations (``COUNTED_AS_ONE_UNIT``).
@@ -38,6 +39,7 @@ from collections.abc import Callable, Collection, Hashable, Iterable, Mapping, S
 from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import StrEnum
+from functools import lru_cache
 from itertools import combinations, islice, pairwise, product
 from math import prod
 from typing import Final
@@ -45,6 +47,7 @@ from typing import Final
 from platform_core.engine.errors import AleekhanError, FieldError
 
 from .refusals import R7, reason_of, refuse
+from .separate import Pair, SeparateLine, Separations, in_id_order, separate_lines
 
 type OpId = Hashable
 type NodeId = Hashable
@@ -64,7 +67,7 @@ class Warning7(StrEnum):
 
     LEFT_RIGHT_NOT_SEPARATE = "LEFT_RIGHT_NOT_SEPARATE"  # a pair counted over one part with an even quantity
     COUNTED_AS_ONE_UNIT = "COUNTED_AS_ONE_UNIT"  # parallel operations; right or too low, never too high
-    PART_WITHOUT_OPERATION = "PART_WITHOUT_OPERATION"  # BOM parts whose naming would settle the line above
+    PART_WITHOUT_OPERATION = "PART_WITHOUT_OPERATION"  # parts no operation names: bought in, forgotten?
     OPERATION_WITHOUT_PART = "OPERATION_WITHOUT_PART"  # the unit was derived (``units``): is that so?
 
 
@@ -136,12 +139,12 @@ class Route:
     place: Mapping[OpId, tuple[Section, int]] = field(default_factory=dict)
     units: Mapping[OpId, UnitKind] = field(default_factory=dict)  # operations that name no part
     assumed: tuple[OpId, ...] = ()  # operations of sections that count as one unit without a statement
-    unnamed: tuple[NodeId, ...] = ()  # BOM parts whose naming would settle it
+    apart: tuple[Pair, ...] = ()  # parallel operations counted as working on separate pieces
 
     @property
-    def kits(self) -> tuple[OpId, ...]:
-        """Operations taken for a kit; only a person can say that nothing was cut or joined there."""
-        return tuple(o for o in self.order if self.units.get(o) == UnitKind.KIT)
+    def several(self) -> tuple[OpId, ...]:
+        """Operations that work on several pieces of one output unit."""
+        return tuple(o for o in self.order if self.m[o] > 1)
 
     def edges(self) -> Iterable[Edge]:
         return ((p, s) for s in self.order for p in self.pred[s])
@@ -329,26 +332,17 @@ def build_route(facts: RouteFacts, decisions: Mapping[OpId, Decision] | None = N
             if m[p] % m[s] and m[s] % m[p]:
                 _stop(R7.PART_RATIO_NOT_WHOLE, [p, s], "one quantity is a whole multiple of the other")
     _stop(R7.OPERATION_ON_BUILT_IN_PART, _work_on_pieces(u, succ), _PIECES)
-    shared = _shared_pairs(order, u, behind, parts)
+    shared, apart = _parallel_pairs(order, u, behind, parts)
     gates = frozenset(o.id for o in ops if o.gate)
     sections = _sections(order, m, pred, succ, gates, shared, after)
     place = {o: (sec, i) for sec in sections for i, br in enumerate(sec.branches) for o in br}
-    for (a, b), missing in shared.items():
+    for (a, b), certain in shared.items():
         if a in place and b in place and place[a][0] is place[b][0] and place[a][1] != place[b][1]:
             continue
-        if missing is None:
-            _stop(R7.SHARED_UNIT_ROUTE_NOT_SUPPORTED, [a, b], "parallel work on the same unit")
-        refuse(
-            R7.OPERATION_UNIT_UNCLEAR,
-            field=f"operation:{a}",
-            detail=_JOIN,
-            extra=tuple(
-                FieldError(f, R7.OPERATION_UNIT_UNCLEAR.value)
-                for f in (f"operation:{b}", *(f"node:{n}" for n in missing or ()))
-            ),
-        )
+        if certain:
+            _stop(R7.SHARED_UNIT_ROUTE_NOT_SUPPORTED, [a, b], _GROUPS)
+        _stop(R7.OPERATION_UNIT_UNCLEAR, [a, b], _JOIN)
     assumed: dict[OpId, None] = {}
-    unnamed: dict[NodeId, None] = {}
     for sec in sections:
         inner = [o for br in sec.branches for o in br]
         nodes = {u[o].node for o in inner}
@@ -357,12 +351,8 @@ def build_route(facts: RouteFacts, decisions: Mapping[OpId, Decision] | None = N
         stated = None not in nodes and (len(nodes) == 1 or inside)
         if not stated:
             assumed.update(dict.fromkeys(inner))
-            for a, b in combinations(inner, 2):
-                unnamed |= dict.fromkeys(shared.get((a, b)) or shared.get((b, a)) or ())
     units = {o: k for o in order if (k := u[o].kind) is not None}
-    return Route(
-        order, m, pred, succ, gates, final, sinks[0], sections, place, units, tuple(assumed), tuple(unnamed)
-    )
+    return Route(order, m, pred, succ, gates, final, sinks[0], sections, place, units, tuple(assumed), apart)
 
 
 _PIECES: Final = (
@@ -370,8 +360,19 @@ _PIECES: Final = (
     "operation is only material that is cut into them, it names no part"
 )
 _JOIN: Final = (
-    "one unit or separate pieces? Name the part, or the assembly, on every operation, and give every part of "
-    "the BOM an operation before the parts are put together"
+    "one unit or separate pieces? Name the part each operation works on; when it is one piece, the same "
+    "part (or the assembly) on both, and one joining operation behind them"
+)
+_GROUPS: Final = (
+    "parallel work on the same unit needs one common operation directly before it and one joining "
+    "operation behind it: add one when it is missing (for example the check of the part). When two "
+    "parallel groups follow each other, put a joining step (for example a check) between them, or put the "
+    "operations in order"
+)
+_STARTS: Final = (
+    "two starts on one part: when both work on the same piece, let one common operation (for example the "
+    "check of that part) come before both and name the part on it, or put them in order; otherwise name "
+    "different parts"
 )
 
 
@@ -468,27 +469,18 @@ def _final_gate(
     return g.id
 
 
-def _shared_pairs(
+def _parallel_pairs(
     order: Sequence[OpId],
     units: Mapping[OpId, _Unit],
     behind: Mapping[OpId, int],
     parts: _Parts,
-) -> dict[tuple[OpId, OpId], tuple[NodeId, ...] | None]:
-    """Pairs of parallel operations that count as one physical unit. The value is ``None`` when they certainly
-    share something made before; otherwise it is not stated, and the value names the BOM parts that no
-    operation of their own names."""
+) -> tuple[dict[Pair, bool], tuple[Pair, ...]]:
+    """Pairs of parallel operations: those that count as one physical unit (True when they certainly share
+    something made before, or name the same part; False when it is not stated), and those that count as
+    working on separate pieces."""
     u = [units[o] for o in order]
     before = [sum(1 << j for j, c in enumerate(order) if behind[c] >> i & 1) for i in range(len(order))]
     made = sum(1 << j for j, x in enumerate(u) if x.kind != UnitKind.KIT)
-    leaves = [
-        n for n in parts.by_id if n != parts.root and not any(x.parent == n for x in parts.by_id.values())
-    ]
-    named = {  # by the part itself or by an assembly it belongs to, the product excepted
-        n: sum(
-            1 << j for j, x in enumerate(u) if x.node not in (None, parts.root) and parts.contains(x.node, n)
-        )
-        for n in leaves
-    }
 
     def holds(i: int, other: int) -> int:
         """The parts of operation i; for a kit those named after it, but not after ``other``."""
@@ -501,7 +493,8 @@ def _shared_pairs(
                 out |= x.holds
         return out
 
-    out: dict[tuple[OpId, OpId], tuple[NodeId, ...] | None] = {}
+    shared: dict[Pair, bool] = {}
+    apart: list[Pair] = []
     for i, a in enumerate(order):
         for j in range(i + 1, len(order)):
             b = order[j]
@@ -509,24 +502,16 @@ def _shared_pairs(
                 continue
             common = before[i] & before[j]
             if common & made:
-                out[(a, b)] = None
+                shared[(a, b)] = True
                 continue
             one, two = holds(i, j), holds(j, i)
-            apart = one and two and not one & two
-            if not common:  # they never were one unit before
-                if one & two or not (one or two):
-                    _stop(
-                        R7.OPERATION_UNIT_UNCLEAR,
-                        [a, b],
-                        "two starts on one unit? Name the parts or put in order",
-                    )
-                continue
-            both = behind[a] & behind[b]
-            missing = tuple(n for n in leaves if not named[n] & ~both)
-            if not apart or missing:
-                same_part = u[i].node is not None and u[i].node == u[j].node
-                out[(a, b)] = None if same_part else missing
-    return out
+            if not common and (one & two or not (one or two)):  # they never were one unit before
+                _stop(R7.OPERATION_UNIT_UNCLEAR, [a, b], _STARTS)
+            if common and (one & two or not (one and two)):
+                shared[(a, b)] = u[i].node is not None and u[i].node == u[j].node
+            else:
+                apart.append((a, b))
+    return shared, tuple(apart)
 
 
 def _sections(
@@ -600,7 +585,12 @@ class ReleaseCheck:
     units: Mapping[OpId, UnitKind] = field(default_factory=dict)  # derived units, to be confirmed
     refused_choices: tuple[RefusedChoice, ...] = ()  # a batch may not choose these
     all_choices_tried: bool = True  # False: more combinations than ``MAX_CHOICES``
-    kits: tuple[OpId, ...] = ()  # to be confirmed at release, over all choices tried
+    separate: tuple[SeparateLine, ...] = ()  # to be confirmed at release, over all choices tried
+
+    @property
+    def pairs(self) -> tuple[Pair, ...]:
+        """What is confirmed and stored, the smaller id first."""
+        return tuple(x.pair for x in self.separate)
 
 
 def _choices(facts: RouteFacts) -> list[dict[OpId, Decision]]:
@@ -652,15 +642,9 @@ def check_release(facts: RouteFacts, *, uom: str) -> ReleaseCheck:
     for n in facts.nodes:
         if n.cut_qty is not None and n.cut_qty != n.path_qty:
             refuse(R7.CUT_QTY_MISMATCH, field=f"node:{n.id}", detail="BOM and cut quantity differ")
-    routes = [build_route(facts, c) for c in _choices(facts)]
-    failed: list[RefusedChoice] = []
-    skips, complete = _skips(facts)
-    for choice in skips:
-        try:
-            routes.append(build_route(facts, choice))
-        except AleekhanError as exc:
-            names = tuple(e.field for e in exc.errors)
-            failed.append(RefusedChoice(choice, reason_of(exc), names))
+    for c in _choices(facts):
+        build_route(facts, c)
+    routes, failed, complete, found = _all_routes(facts)
     by_id = {o.id: o for o in facts.ops}
     multipliers = {o: q for r in reversed(routes) for o, q in r.m.items()}
     warnings: list[tuple[Warning7, tuple[Hashable, ...]]] = []
@@ -683,33 +667,77 @@ def check_release(facts: RouteFacts, *, uom: str) -> ReleaseCheck:
         warnings.append((Warning7.OPERATION_WITHOUT_PART, tuple(loose)))
     if assumed := dict.fromkeys(o for r in routes for o in r.assumed):
         warnings.append((Warning7.COUNTED_AS_ONE_UNIT, tuple(assumed)))
-    if unnamed := dict.fromkeys(n for r in routes for n in r.unnamed):
-        warnings.append((Warning7.PART_WITHOUT_OPERATION, tuple(unnamed)))
-    kits = tuple(dict.fromkeys(o for r in routes for o in r.kits))
+    if unnamed := _without_operation(facts):
+        warnings.append((Warning7.PART_WITHOUT_OPERATION, unnamed))
     return ReleaseCheck(
-        multipliers, routes[0].sections, tuple(warnings), units, tuple(failed), complete, kits
+        multipliers, routes[0].sections, tuple(warnings), units, failed, complete, found.lines
     )
 
 
-_KIT: Final = (
-    "confirm exactly the operations that only handle material: nothing is cut or joined there. If something "
-    "is, name the part or the assembly on the operation instead"
+def _without_operation(facts: RouteFacts) -> tuple[NodeId, ...]:
+    """Parts of the BOM that no operation names, neither themselves nor by an assembly they belong to."""
+    parts = _Parts(facts.nodes)
+    named = {o.node for o in facts.ops} - {None, parts.root}
+    above = {n.parent for n in facts.nodes}
+    return tuple(
+        n.id
+        for n in facts.nodes
+        if n.id not in above and n.id != parts.root and not any(parts.contains(x, n.id) for x in named)
+    )
+
+
+@lru_cache(maxsize=16)
+def _all_routes(facts: RouteFacts) -> tuple[tuple[Route, ...], tuple[RefusedChoice, ...], bool, Separations]:
+    """The routes of every choice tried, what was refused, and every separation they use."""
+    routes: list[Route] = []
+    failed: list[RefusedChoice] = []
+    first = _choices(facts)
+    skips, complete = _skips(facts)
+    for i, choice in enumerate([*first, *skips]):
+        try:
+            routes.append(build_route(facts, choice))
+        except AleekhanError as exc:
+            if i >= len(first):
+                names = tuple(e.field for e in exc.errors)
+                failed.append(RefusedChoice(choice, reason_of(exc), names))
+    ids = {o.id for o in facts.ops if o.kind not in NOT_IN_GRAPH}
+    succ = _bypass(facts, ids)
+    order = _topological([o.id for o in facts.ops if o.id in ids], succ)
+    found = separate_lines(
+        order, succ, {p for r in routes for p in r.apart}, {o for r in routes for o in r.several}
+    )
+    return tuple(routes), tuple(failed), complete, found
+
+
+_SEPARATE: Final = (
+    "confirm exactly the listed pairs: the two sides never work on the same physical piece, and several "
+    "pieces of one product are loose until they are put together. If that is not true, name the same "
+    "part, or the assembly, on both sides, or put the operations in order"
 )
 
 
-def check_release_confirmed(facts: RouteFacts, *, uom: str, confirmed_kits: Collection[OpId]) -> ReleaseCheck:
-    """:func:`check_release` for the release command itself: ``confirmed_kits`` are exactly the derived ones.
-    Every operation that is missing or too many is named."""
+def _stop_pairs(pairs: Iterable[Pair]) -> None:
+    names = [f"pair:{a}:{b}" for a, b in pairs]
+    if names:
+        extra = tuple(FieldError(n, R7.SEPARATE_PIECES_NOT_CONFIRMED.value) for n in names[1:])
+        refuse(R7.SEPARATE_PIECES_NOT_CONFIRMED, field=names[0], detail=_SEPARATE, extra=extra)
+
+
+def check_release_confirmed(facts: RouteFacts, *, uom: str, confirmed_pairs: Iterable[Pair]) -> ReleaseCheck:
+    """:func:`check_release` for the release command itself: ``confirmed_pairs`` are exactly the derived ones,
+    in any order. Every pair that is missing or too many is named."""
     found = check_release(facts, uom=uom)
-    confirmed = tuple(dict.fromkeys(confirmed_kits))
-    missing = [o for o in found.kits if o not in confirmed]
-    _stop(R7.KIT_NOT_CONFIRMED, [*missing, *(o for o in confirmed if o not in found.kits)], _KIT)
+    confirmed = tuple(dict.fromkeys(in_id_order(*p) for p in confirmed_pairs))
+    missing = [p for p in found.pairs if p not in confirmed]
+    _stop_pairs([*missing, *(p for p in confirmed if p not in found.pairs)])
     return found
 
 
-def require_confirmed_kits(route: Route, confirmed_kits: Collection[OpId]) -> None:
-    """For the route a batch chose: more choices can exist than the release tried."""
-    _stop(R7.KIT_NOT_CONFIRMED, [o for o in route.kits if o not in confirmed_kits], _KIT)
+def require_separate_pieces(facts: RouteFacts, route: Route, confirmed_pairs: Collection[Pair]) -> None:
+    """For the route a batch chose: every separation it uses is stated by a confirmed pair. More choices can
+    exist than the release tried; one that needs another separation is refused."""
+    used, unknown = _all_routes(facts)[3].needed(route.apart, route.several)
+    _stop_pairs([*(p for p in used if p not in confirmed_pairs), *unknown])
 
 
 def single_gate_route(gate: OpId) -> Route:

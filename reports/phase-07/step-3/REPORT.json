@@ -1,13 +1,13 @@
 {
   "phase": "PHASE_07",
   "step": "07.3",
-  "commit_sha": "0abc11f",
+  "commit_sha": "PENDING",
   "status": "PARTIAL",
   "scope": [
     "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
     "Part A only: pure domain rules, no database, service, API or UI",
     "WIP-01..WIP-04, engine half; REV-0915, REV-0916 (lock order), REV-0918, REV-0920",
-    "Rework 1: ebb2820. Rework 2: 0abc11f, merged in 2bfe7d2 with 3b38bf9. Integration (section 14): not committed yet"
+    "Rework 1: ebb2820. Rework 2: 0abc11f. Integration: 5267ec3. Rework 3 (REV-0951..0953): not committed yet"
   ],
   "changes": [
     "NEW backend/platform_core/production/ (refusals, policy, route, book, status, start, offline, calibration, locks, machines)",
@@ -16,42 +16,48 @@
     "CHANGED docs/api/planned/phase-07.yaml (12 refusal reasons, shared_unit_rule, closed_order_rule, passed_operation_ids, withdrawn_qty, parallel_operation_ids, calibration tie) and its test",
     "REWORK 1: route.py (unit of operations without a part, skips at release), book.py (route choice), offline.py (passed_operation_ids), policy.py and start.py (N7-5 (a) APPROVED), tests, discovery, decision inputs, packet, planned contract",
     "REWORK 2: route.py (one-unit rule, warnings), policy.py and refusals.py (DEC ids), new tests/phase07_shop.py and test_phase07_engine_routes.py, valid BOMs in all fixtures, discovery, decision inputs, packet, planned contract and its test",
-    "INTEGRATION: confirmed kits at release (refusals, route, book), DEC-114 PROVISIONAL (policy), contract releaseWorkOrder / getWorkOrderRouteCheck, discovery, tests"
+    "INTEGRATION: confirmed kits at release (refusals, route, book), DEC-114 PROVISIONAL (policy), contract releaseWorkOrder / getWorkOrderRouteCheck, discovery, tests",
+    "REWORK 3: NEW production/separate.py; separate pieces confirmed instead of kits (route, book, refusals), PART_WITHOUT_OPERATION only warns, refusal texts, contract, discovery, tests"
   ],
   "migrations": [],
   "test_evidence": [
     {
-      "command": "ruff check . && ruff format --check . (825 files)",
+      "command": "ruff check . && ruff format --check . (827 files)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/ruff.txt"
     },
     {
-      "command": "mypy . (backend, 524 files)",
-      "outcome": "PASS",
+      "command": "mypy . (backend, 525 files; 5 errors only in files of the database part that still use the kit interface)",
+      "outcome": "FAIL",
       "log_path": "reports/phase-07/step-3/logs/mypy.txt"
     },
     {
-      "command": "pytest test_phase07_engine_pure.py test_phase07_engine_properties.py test_phase07_engine_routes.py (215 passed)",
+      "command": "pytest test_phase07_engine_pure.py test_phase07_engine_properties.py test_phase07_engine_routes.py (420 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/pytest-engine-phase07.txt"
     },
     {
-      "command": "PHASE07_PROPERTY_SCALE=20 campaign on 4 cores (58 passed)",
+      "command": "PHASE07_PROPERTY_SCALE=12 campaign on 4 cores (1527 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/pytest-properties-campaign.txt"
     },
     {
-      "command": "pytest test_api_contract_planned_phase07.py (29 passed)",
+      "command": "reviewer's generator and physics with an honest person, 2 x 1500 processes: 0 too high",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/reviewer-oracle-honest-person.txt"
+    },
+    {
+      "command": "pytest test_api_contract_planned_phase07.py (31 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/pytest-contract-planned-phase07.txt"
     },
     {
-      "command": "pytest contract files -m 'not django_db' (115 passed, 1111 deselected)",
+      "command": "pytest contract files -m 'not django_db' (117 passed, 1111 deselected)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/pytest-contract-static-all.txt"
     },
     {
-      "command": "pytest backend -m 'not django_db and not perf' (975 passed, 6 skipped, 7286 deselected)",
+      "command": "pytest backend -m 'not django_db and not perf' (1182 passed, 6 skipped, 7286 deselected)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/pytest-backend-no-db.txt"
     },
@@ -82,7 +88,8 @@
   "risks": [
     "The release check may refuse real routes with unclear operations without a part or several ends; to be counted on real packages",
     "Inside a section the join can record units that are not ready; a count cannot see it",
-    "A false confirmation of a kit gives a count that is too high; the confirming person is recorded"
+    "A false confirmation of separate pieces gives a count that is too high; the confirming person is recorded",
+    "attainable can be too high while the branches of a section worked on different units; finished never is"
   ],
   "evidence_paths": [
     "reports/phase-07/step-3/REPORT.md",

@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_07
 STEP: 07.3 part A (rules without a database)
-COMMIT SHA: 2c03b17 (part A), ebb2820 (Rework 1, reviewed: REWORK); Rework 2 on top of 21130b0: not committed yet
+COMMIT SHA: 2c03b17 (part A), ebb2820 (Rework 1, reviewed: REWORK); 0abc11f (Rework 2), 5267ec3 (section 14, reviewed: REWORK); Rework 3 (section 15): not committed yet
 BRANCH/PR: claude/project-thread-w4pp16 (based on ba99835)
 STATUS: PARTIAL — WORK AHEAD, phase NOT formally started, PHASE_06 not accepted; part B (tables, services) not begun
 TIME OF REPORT (UTC): 2026-12-23
@@ -167,7 +167,8 @@ product now leaves out parts worked on beside it.
 without a part can differ from ebb2820; more routes are refused. Do not keep multipliers computed with ebb2820.
 
 ## 14. Integration with the database part (after merge 2bfe7d2)
-Commits: 3b38bf9 (07.2 part A), 0abc11f (engine Rework 2), 2bfe7d2 (merge). This section is not committed yet.
+Commits: 3b38bf9 (07.2 part A), 0abc11f (engine Rework 2), 2bfe7d2 (merge). Committed as 5267ec3. **The kit
+confirmation of this section is replaced by section 15.**
 
 - **Kits are confirmed.** `releaseWorkOrder` carries `confirmed_kit_operation_ids`, exactly the derived ones; otherwise
   `KIT_NOT_CONFIRMED` names the difference. `getWorkOrderRouteCheck` answers refusal, warnings, derived units, refused choices and
@@ -188,3 +189,49 @@ Commits: 3b38bf9 (07.2 part A), 0abc11f (engine Rework 2), 2bfe7d2 (merge). This
 | backend without database | 975 passed, 6 skipped | `pytest-backend-no-db.txt` |
 | campaign, scale 20, with the new rule | 58 passed | `pytest-properties-campaign.txt` |
 | ruff, format, mypy (524 files), secret scan | pass, 0 findings | `ruff.txt`, `mypy.txt`, `secret_scan.txt` |
+
+## 15. Rework 3 (REV-0951 to 0953)
+| Issue | What was done | Regression test |
+|---|---|---|
+| REV-0951 | The person no longer confirms kits but every place where the count uses *separate pieces* (`separate.py`). Not exactly confirmed: `SEPARATE_PIECES_NOT_CONFIRMED` names missing and extra pairs, at release and per batch | routes 50 to 53, PCK-010 with a ready-made body (58): honest person: not released; everything confirmed: 9 instead of 8; written correctly: 8. Common cutting (54) is confirmed and right |
+| REV-0952 | A BOM part without an operation is the warning `PART_WITHOUT_OPERATION` | routes 01, 05, 08, 11, 21, 30, 32, 33 accepted and right; 03 and 29 right instead of too low |
+| REV-0953 | Text corrected; `attainable_qty` says in the contract that it can be too high inside a section | 5 bodies, 4 zips, 4 handles, mixed: attainable was too high on the way, finished never |
+| Text of the refusal | two parallel groups in a row: "put a joining step (for example a check) between them" | `test_two_parallel_groups_after_one_another_need_a_joining_step` |
+
+**The question.** One line per pair of branches: "from these two operations on, until they come together, the two sides never work on
+the same physical piece". Stored is the first operation of each side. BAG has 5 lines, PCK 4, BLT 2, SHOE 6, each as one line 0.
+**Why it is enough.** Every pair of parallel operations is either one unit inside a section or covered by a line; no line can be
+left out. Argument in `separate.py` and discovery 7.2.1, tested on 120 arbitrary graphs (1 440 in the campaign) and on all named routes.
+
+**Beyond the review: several pieces of one product.** "Paint handle" on a bag that comes in with both handles on counts 2 per bag; one
+handle of bag A and one of bag B are then two bags, the engine said one. No parallel operation is involved, so the pair
+question alone does not cover it. A second kind of line, `PIECES`, names the operation and the one that puts the pieces together. It
+fits the same table, **but these two operations are not parallel: a database guard must not demand that.**
+
+**When the pair is not true** the order is not released. Engineering names the same part, or the assembly, on both sides: one unit. Two
+starts need one common operation first. Limit: that common operation must come *directly* before both. If something else lies
+between (PCK-010, then the slots, then the gluing), the route is refused and the text asks for a check of the body.
+
+**Random processes.** Two oracles, one honest person who answers from the objects:
+
+| 1 500 processes each, 25 runs, physics and final checks of the reviewer | Separate pieces | One ready-made part |
+|---|---|---|
+| too high | **0** | **0** |
+| right in every run | 1 253 | 1 081 |
+| too low, with warning | 0 | 5 |
+| not released, a pair is not true | 0 | 61 |
+| refused, `SHARED_UNIT_ROUTE_NOT_SUPPORTED` / `OPERATION_UNIT_UNCLEAR` | 247 / 0 | 250 / 103 |
+
+The same generator is now in the repository (`random_process`), with a third kind: a ready-made part that several starts take.
+
+| Check | Result | Log |
+|---|---|---|
+| engine (pure, properties, routes) | 420 passed in 58 s | `pytest-engine-phase07.txt` |
+| campaign, scale 12, four cores | 1 527 passed | `pytest-properties-campaign.txt` |
+| reviewer's physics with the honest person | table above | `reviewer-oracle-honest-person.txt` (script not in the repository) |
+| planned contract / static contract | 31 / 117 passed | `pytest-contract-planned-phase07.txt`, `pytest-contract-static-all.txt` |
+| backend without database | 1 182 passed, 6 skipped | `pytest-backend-no-db.txt` |
+| ruff, format (827 files), secret scan | pass, 0 findings | `ruff.txt`, `secret_scan.txt` |
+| mypy (525 files) | **5 errors**, all in `phase07_factories.py`, `test_phase07_guards.py`, `test_phase07_db_equivalence.py`: they still use the kit interface and are changed by the database part | `mypy.txt` |
+
+Database tests were not run here. Measured once: a synthetic route of 283 operations with 20 branches gives 200 lines in 2.0 s.

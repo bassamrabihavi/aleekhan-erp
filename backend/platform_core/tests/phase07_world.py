@@ -34,7 +34,8 @@ from platform_core.production.book import (
     SourceKind,
 )
 from platform_core.production.policy import RECOMMENDED
-from platform_core.production.route import NodeFacts, OpFacts, RouteFacts
+from platform_core.production.route import NodeFacts, OpFacts, RouteFacts, check_release
+from platform_core.production.separate import Pair
 
 B = Bucket
 
@@ -59,15 +60,10 @@ class Made:
         return RouteFacts(tuple(self.ops), tuple(self.deps), tuple(self.nodes.values()))
 
     @property
-    def kits(self) -> list[str]:
-        """What a person confirms: the generator uses an operation without a part and without anything before
-        it, or only such ones before it, for material alone."""
-        out: list[str] = []
-        for o in self.ops:
-            before = [p for p, s in self.deps if s == o.id]
-            if o.node is None and not o.gate and all(p in out for p in before):
-                out.append(str(o.id))
-        return out if any(o.node for o in self.ops) else []
+    def pairs(self) -> tuple[Pair, ...]:
+        """Confirmed at release. Truly separate: here a piece only goes where the route sends it, and every
+        part begins as a piece of its own."""
+        return check_release(self.facts, uom="PIECE").pairs
 
     def part(self, parent: str, m: int) -> str:
         name = f"part{len(self.nodes)}"
@@ -294,7 +290,7 @@ class World:
 
     def __init__(self, made: Made, planned: int, r: random.Random) -> None:
         self.r, self.made, self.planned = r, made, planned
-        self.book = OrderBook(planned, RECOMMENDED, made.kits)
+        self.book = OrderBook(planned, RECOMMENDED, made.pairs)
         self.id = self.book.create_batch(planned, made.facts)
         self.n = 0
         ids = [o.id for o in made.ops]
@@ -551,7 +547,7 @@ class Player:
 
     def __init__(self, made: Made, quantity: int, r: random.Random) -> None:
         self.r, self.made = r, made
-        self.book = OrderBook(quantity, RECOMMENDED, made.kits)
+        self.book = OrderBook(quantity, RECOMMENDED, made.pairs)
         self.n = 0
         self.accepted: Counter[str] = Counter()
         self.refused: Counter[str] = Counter()

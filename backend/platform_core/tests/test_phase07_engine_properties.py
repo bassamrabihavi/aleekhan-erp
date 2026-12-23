@@ -176,7 +176,14 @@ def off(rule: Rule) -> Callable[[pytest.MonkeyPatch], None]:
 
 def blind_to_shared_units(mp: pytest.MonkeyPatch) -> None:
     """The rule before REV-0915: parallel operations on one unit are counted like different parts."""
-    mp.setattr(route_mod, "_shared_pairs", lambda *_: {})
+    old = route_mod._parallel_pairs
+
+    def blind(*args: Any) -> Any:
+        shared, apart = old(*args)
+        return {}, (*apart, *shared)
+
+    mp.setattr(route_mod, "_parallel_pairs", blind)
+    mp.setattr(route_mod, "_all_routes", route_mod._all_routes.__wrapped__)  # no result from before
     mp.setattr(OrderBook, "_where", lambda *_: ())
 
 
