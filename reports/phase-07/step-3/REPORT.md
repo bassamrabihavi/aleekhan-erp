@@ -356,7 +356,7 @@ Races are tested for the cross-phase services only, not for each floor command; 
 6. Closing an order needs the material-return read, so no real order can close before 07.6.
 
 ## 21. Rework 5 (REV-1001 to REV-1010)
-Commit: not committed yet; the first part of it is in the WIP commit 0868475. Migrations 0700 and 0701 edited in place.
+Commit: 26f3c38; the first part of it is in the WIP commit 0868475. Migrations 0700 and 0701 edited in place.
 
 | Issue | Answer |
 |---|---|
