@@ -1524,6 +1524,33 @@ _PHASE06: tuple[EventSpec, ...] = (
         "net requirement run stored (gated by DEC-015 / DEC-017 / DEC-106)",
         {"id": U, "row_count": N},
     ),
+    # 06.6: input-need queue of the warehouse consumer (an upstream change hit an OPEN separation / GAP case;
+    # nothing is changed automatically) and the give-up record of a Rahkaran import retried with backoff
+    *(
+        _spec(
+            f"warehouse.input_need.{v}",
+            WH,
+            "warehouse.input_need",
+            f"warehouse input need {v} (an upstream change hit open warehouse work; never auto-changed)",
+            {
+                "id": U,
+                "kind": CODE,
+                "target_type": CODE,
+                "separation_id": _NU,
+                "gap_case_id": _NU,
+                "serial_id": _NU,
+                "status": CODE,
+            },
+        )
+        for v in ("raised", "resolved", "dismissed")
+    ),
+    _spec(
+        "platform.integration.import_failed",
+        INT,
+        "platform.integration_source",
+        "Rahkaran import gave up after its retries (rolled back, nothing stored); hash and error code only",
+        {"source_code": KEY, "sha256": SHA, "attempts": N, "error_code": CODE},
+    ),
 )
 
 
