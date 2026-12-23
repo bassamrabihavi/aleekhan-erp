@@ -6,7 +6,7 @@ PHASE: PHASE_07
 STEP: 07.3 part A (rules without a database)
 COMMIT SHA: 2c03b17 (part A), ebb2820 (Rework 1, reviewed: REWORK); 0abc11f (Rework 2), 5267ec3 (section 14, reviewed: REWORK); 7f4bf3c (Rework 3, section 15, merge 30a2d6f); section 16: d8c1c8e
 BRANCH/PR: claude/project-thread-w4pp16 (based on ba99835)
-STATUS: PARTIAL — WORK AHEAD, phase NOT formally started, PHASE_06 not accepted; part B (tables, services) not begun
+STATUS: PARTIAL — WORK AHEAD, phase NOT formally started, PHASE_06 not accepted; part B: services in section 20, fe044ff
 TIME OF REPORT (UTC): 2026-12-23
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 MACHINE: cloud-vm, ALEEKHAN_PRIVATE_DIR not set, no PostgreSQL used
@@ -246,7 +246,7 @@ Database tests were not run here. Measured once: a synthetic route of 283 operat
 - Engine and planned contract: 451 passed; backend without a database: 1 182 passed, 6 skipped (`reports/phase-07/step-2/logs/64_rw1_*.log`).
 
 ## 17. Settled units of a reversed receipt (`RECEIPT_REVERSED`)
-Commit: dd86c8f. Design proposed to PHASE_08 and PHASE_09, not confirmed.
+Commit: dd86c8f. Confirmed by PHASE_08 and PHASE_09 by thread message, 2026-12-23 (after this commit).
 - **Gap.** Receipts 60 and 40, the 40 wrong and reversed. Units Quality then sends to rework or scrap had no way out: the disposition cannot
   be reversed while the 60 are received. Reversal of a whole disposition stays as it was.
 - **Engine.** `open_returned_goods(..., source_receipt=)` with the new source kind. `settled` and `dealt_with` (received + settled) stand in
@@ -266,8 +266,8 @@ Commit: dd86c8f. Design proposed to PHASE_08 and PHASE_09, not confirmed.
 
 ## 18. DEC-117 (a) APPROVED; contract fields
 Commit: 48d022b.
-- `policy.APPROVED` holds DEC-117 (a), 2026-12-23 06:06 UTC; only DEC-018 is still "recommended". The engine reverses; **the service checks who and
-  until when** (discovery 7.3.2, contract `reversal_rule`, reason `REVERSAL_WINDOW_CLOSED`). 14 operations still wait for a proposal. DEC-118 is open.
+- `policy.APPROVED` holds DEC-117 (a), 2026-12-23 06:06 UTC; only DEC-018 was still "recommended" then. The engine reverses; **the service checks who and
+  until when** (discovery 7.3.2, contract `reversal_rule`, reason `REVERSAL_WINDOW_CLOSED`). 14 operations still waited for a proposal at this commit; DEC-118 followed (section 19).
 - `WorkBatch` has `fg_settled_qty` and `source_receipt_id`.
 - Discovery section 15: confirmation of both phases, GRADE_ERROR through STORE_BLOCKED, the release record of the good part (asked of PHASE_08, not
   confirmed), and the open point that an order can close as complete although settled scrap was never delivered.
@@ -282,8 +282,75 @@ Commit: b892fc9. No engine change.
 - The three handover operations no longer wait (11 pending operations left). `handover_rule` describes who closes, who decides and the marker.
 - Event `production.shift.handed_over` also carries `same_person`, so that the production manager can be told.
 - Discovery 7.3.2: open point for 07.4 with a proposed rule, not built: which shift an entry belongs to, and what applies when none was opened.
-- DEC-018: the offline part was asked 2026-12-23 06:36 UTC, default (a).
+- DEC-018: the offline part was asked 2026-12-23 06:36 UTC; APPROVED (a) at 06:40 UTC (section 20).
 
 | Check | Result | Log |
 |---|---|---|
 | planned contract | 34 passed | `90_dec118_contract.log` |
+
+## 20. Part B: review leftovers, DEC-146 and the services
+Commit: fe044ff. No HTTP. Nothing of the factory is seeded or assumed.
+
+**Leftovers.** REV-0982, 0983, 0993: texts corrected (step 2 and 3 reports, discovery, decision documents, docstring of
+`WorkOrderSeparatePair`). DEC-018 offline part (a) is in the policy; the replay code stays switched off. REV-0992: step 2, section 17.
+DEC-113 to DEC-117 are open in the approved-rule registry (`engine/rules.py`).
+
+**DEC-146 (a), closes REV-0981 and REV-0991.** `short_qty` counts what a wrong, reversed receipt lost as scrap; closing then needs a reason.
+Only `RECEIPT_REVERSED`, back to a STANDARD batch over reversed receipts. `STORE_BLOCKED` is unchanged (open question below).
+
+**Services** (`production/`, about 5 000 lines; the engine stays the only place for quantity rules).
+
+| Module | Commands |
+|---|---|
+| `interfaces`, `reads` | the nine functions of discovery section 15, inside the caller's transaction |
+| `ports` | Quality, finished goods, material; nothing connected: refused, or start blocked |
+| `orders` | create, route check, release (`check_release_confirmed` before any lock), hold, resume, close |
+| `batches` | create, line, route decision, split, merge |
+| `floor` | start, pause, resume, close; output, scrap, station rework, rework plan / start / completion, QC submission, reversal (DEC-117, strict shift rule) |
+| `approvals` | line split and replacement: request, decision, withdraw / cancel |
+| `transfers` | handover between lines: propose, receive, withdraw |
+| `shifts` | open, target, handover, accept / dispute (DEC-118) |
+| `lists` | reasons: propose, retire; stations: create, change |
+| `waiting` | 18 commands of DEC-018 and DEC-119 to 124 answer `RULE_NOT_APPROVED` after the permission check; `cancel_work_order` (DEC-123) in `orders` |
+
+Handover: complete sets only; the receiving line takes in at most what it accepted from each sending line, also after a split or merge. This is a
+service rule, the database does not repeat it.
+
+**Not built.** Everything of DEC-119 to 124 and about material; labels, devices, offline; bundles (not in the task); HTTP; list and detail reads.
+
+**Existing files touched outside `production/`:** `engine/rules.py`, `engine/events.py`, goldens of events and refusals, `EVENT_CATALOGUE.md`,
+and the pins in `test_engine_rules_state.py` and `test_api_phase06_contract.py` (registry now holds DEC-113 to 117).
+
+| Check | Result | Log |
+|---|---|---|
+| orders, batches, floor | 47 passed | `100_services_orders_floor.log` |
+| approvals, transfers, shifts, lists, store | 45 passed | `100_services_approvals_shifts.log` |
+| walk release to receipt; 6 random runs, services against the bare engine | 7 passed | `100_services_walk.log` |
+| cross-phase services with two-session races | 45 passed | `100_services_interfaces_races.log` |
+| engine and planned contract | 465 passed, 4 failed: `settle()` of the property test closed short orders without the reason DEC-146 asks for | `101_engine_contract.log` |
+| property tests after correcting `settle()`, which now counts the loss itself | 19 passed | `102_engine_properties_rerun.log` |
+| approvals and transfers after a last change (no handover on a closed order) | 11 passed | `102_approvals_rerun.log` |
+| registries; matrix, roles, route parity | 135; 4 540 passed | `101_registries.log`, `101_matrix_roles.log` |
+| backend without a database | 1 199 passed, 6 skipped, 1 failed: pin of the registry | `103_backend_no_db.log` |
+| that file after the pin was extended | 12 passed | `104_backend_no_db_rerun_failed.log` |
+| ruff, format, mypy (559 files), check, makemigrations, secret scan | pass | `103_static.log`, `104_backend_no_db_rerun_failed.log` |
+
+Races are tested for the cross-phase services only, not for each floor command; every writer takes the audit lock and the order first.
+
+**For the employer**
+1. `STORE_BLOCKED` scrap was received but never delivered. Does the reasoning of DEC-146 hold there too?
+2. An order closed while such goods were still in rework stays CLOSED without a reason if they are scrapped later. May the lost pieces be
+   made again? Refused today.
+3. Reversal: with no shift opened only the production manager corrects, and while the shift is open he may not. Opening a shift late opens
+   the window again. Is that wanted?
+4. Only the supervisor starts work for others or with a second person.
+5. DEC-119 to DEC-124, the rest of DEC-018, the SWU number.
+
+**Technical**
+1. The guard of `0020` refuses ALLOCATED to IN_PRODUCTION of a serial, so the first start does not set it.
+2. Shoe lasts and other tools without a register, and operations with two machine classes, cannot start: their state cannot be read.
+3. The skill rule is applied to each person; `min_persons` is not enforced; an operator's `own` grant is not bound to his line.
+4. PHASE_08 must pass `scrap_confirmed=True` for scrap. The phase that calls checks its own right; Production checks `production.batch.read`.
+5. The contract lacks `route_decisions` (create batch), `line_split_request_id` (split) and `from_good` (scrap); `bundle_id` at a start is not
+   stored. `HANDOVER_PENDING` and `WIP_NOT_DISPOSED` have no described use.
+6. Closing an order needs the material-return read, so no real order can close before 07.6.

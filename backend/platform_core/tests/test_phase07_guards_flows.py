@@ -18,7 +18,7 @@ from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.phase01_factories import user
 from platform_core.production import models as m
 from platform_core.production.book import Line, Outcome, Source, SourceKind
-from platform_core.production.status import OrderState, close_order
+from platform_core.production.status import OrderState, close_order, lost_after_receipt
 
 from .phase07_mirror import as_uuid, check_now
 from .test_phase07_guards import Shop, change, erase, refused, start
@@ -513,6 +513,20 @@ def test_settled_units_are_gone_for_their_old_release() -> None:
     settle(s, wrong, 1, "other")
     with transaction.atomic():  # four received and two settled are all six
         change(s.order, **end)()
+        check_now()
+
+
+def test_dec_146_an_order_that_lost_goods_after_a_wrong_receipt_closes_with_a_reason() -> None:
+    s, wrong, _ = wrong_receipt()
+    b = settle(s, wrong, 3)
+    end = {"status": "CLOSED", "closed_by": user(), "closed_at": Now()}
+    change(s.order, **end)  # built only: units in rework are not lost yet
+    s.book.complete_rework(0, scrapped=2, key="lost")
+    s.save()
+    assert (s.book.batches[b].attainable, lost_after_receipt(s.book)) == (1, 2)
+    refused("short_reason", change(s.order, **end))
+    with transaction.atomic():
+        change(s.order, **end, close_reason="synthetic")()
         check_now()
 
 

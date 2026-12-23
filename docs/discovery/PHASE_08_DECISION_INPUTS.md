@@ -99,7 +99,7 @@ Today it is one free text on the whole order (P08-C-04).
 - Factory must supply: the list, and in its own words what critical, major and minor mean.
 - Blocks: `approveDefectCode` (and so recording defects). Provisional safe? Method yes; **list no**.
 
-### N8-3 (P0) — how many pieces are inspected **DECIDED: (a)**
+### N8-3 (P0) — how many pieces are inspected **DECIDED: (a), DEC-145**
 - **Answer of the employer (card, 2026-12-23 06:31 UTC):** every product is inspected until a sampling table of the factory is registered and approved. Do not ask again.
 - Effect: the gate of `approveSamplePlanRevision` is open, with a second person. Without an approved table the inspected quantity is the submitted quantity.
 - (a) **every product is inspected until the factory approves a sampling table; for material the inspector writes down how much he inspected**.
@@ -131,7 +131,7 @@ Today it is one free text on the whole order (P08-C-04).
   `startReturnInspection`, `decideReturnDisposition`, `reverseQcDisposition`, `decideBlockedGoods`.
   Provisional safe? Only after the 07.1 review.
 
-### N8-6 (P1) — non-conformity cases **DECIDED**
+### N8-6 (P1) — non-conformity cases **DECIDED, DEC-147**
 - **Answer of the employer (card, 2026-12-23 10:32 UTC):** a case closes only when at least one corrective action was done and the quality manager, who must not be the person who
   carried it out, verifies its effect with evidence. Do not ask again.
 - Effect: `approveNcrAction`, `verifyNcr`, `closeNcr`, `recordCapaEffectiveness`, `cancelApprovedCapaAction` are open. A preventive action alone does not close a case.
@@ -187,10 +187,10 @@ Today it is one free text on the whole order (P08-C-04).
 | DEC-019 Q7 | P0 | (b) hold, case by case | — | yes | — |
 | N8-1 roles | P0 | **DECIDED: (a) inspectors inspect, the quality manager decides** (2026-12-23 06:06 UTC) | — | — | substitute of the manager |
 | N8-2 defects | P0 | (a) | defect codes | method only | list, meaning of classes |
-| N8-3 sampling | P0 | (a) all pieces first, **DECIDED 2026-12-23 06:31 UTC** | nothing | — | own table, when wanted |
+| N8-3 sampling | P0 | (a) all pieces first, **DECIDED 2026-12-23 06:31 UTC, DEC-145** | nothing | — | own table, when wanted |
 | N8-4 incoming | P1 | (a) compulsory | lot decision | yes | exempt groups |
 | N8-5 hand-over | P0 | (a) exact split | product QC | after the 07.1 review | — |
-| N8-6 cases | P1 | **DECIDED 2026-12-23 10:32 UTC** | nothing | — | substitute of the manager, number format, waiting period |
+| N8-6 cases | P1 | **DECIDED 2026-12-23 10:32 UTC, DEC-147** | nothing | — | substitute of the manager, number format, waiting period |
 | N8-7 effect of calibration | P1 | (a) label, later refuse | — | yes | — (instrument list: N7-13) |
 | N8-8 other permits | P1 | (a) one form | those permits | yes | — |
 | N8-9 evidence | P1 | (a) | — | yes | — |

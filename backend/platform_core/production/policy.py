@@ -6,10 +6,12 @@ Decision ids: DEC-112 to DEC-124 are the PHASE_07 proposals N7-1 to N7-13
 the engine.
 
 * :data:`APPROVED`: decided by the employer.
-* :data:`IN_FORCE`: with the options that are PROVISIONAL by DEC-068. None at the moment: DEC-113, DEC-114 and
-  DEC-115 were APPROVED (a) on 2026-12-23 04:32 UTC, DEC-117 (a) at 06:06 UTC.
+* :data:`IN_FORCE`: with the options that are PROVISIONAL by DEC-068. None at the moment.
 * :data:`RECOMMENDED`: with the options that are only *recommended*. **Not** an approval; for tests and
-  simulations.
+  simulations. None at the moment.
+
+DEC-018 is APPROVED (a) for offline work only (2026-12-23 06:40 UTC, "for now"): nothing is recorded while the
+network of the hall is down. Labels, devices and limits stay open. The code of option (b) stays, switched off.
 
 The services of 07.3 part B build the policy from the approved-rule registry.
 """
@@ -52,9 +54,7 @@ class Policy:
 
 NOTHING_DECIDED: Final = Policy()
 APPROVED: Final = Policy(  # by the employer, 2026-12-22 and 2026-12-23
-    MappingProxyType({"DEC-113": "a", "DEC-114": "a", "DEC-115": "a", "DEC-116": "a", "DEC-117": "a"})
+    MappingProxyType(dict.fromkeys(("DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-018"), "a"))
 )
 IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options}))  # nothing is PROVISIONAL now
-RECOMMENDED: Final = Policy(
-    MappingProxyType({**IN_FORCE.options, "DEC-018": "b"})
-)  # DEC-018 recommended only, NOT approved
+RECOMMENDED: Final = Policy(MappingProxyType({**IN_FORCE.options}))  # nothing is only recommended now

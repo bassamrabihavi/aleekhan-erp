@@ -3,8 +3,8 @@
 A gate is closed unless the employer decided it. The switch is :data:`APPROVED_GATES`, a read-only
 constant that changes only by a reviewed commit (REV-0010: no environment or database toggle). It does not
 use the registry of ``engine/rules.py``, because that one knows only whole ``DEC-###`` ids: DEC-019
-consists of questions that are answered one by one, and the N8 proposals have no DEC id yet. An entry
-"DEC-019" there opens nothing here. At integration the N8 keys are renamed to their DEC ids.
+consists of questions that are answered one by one, and the undecided N8 proposals have no DEC id. An entry
+"DEC-019" there opens nothing here. The keys keep the N8 names (N8-3 is DEC-145, N8-6 is DEC-147).
 
 Open because decided by the employer (DEC-019, no gate): Q1 (same or higher grade is free, products), Q2 for
 products (A+ > A > B > C), Q3 (a standard belongs to one customer, no fallback). Q6 (who approves a permit for
@@ -34,13 +34,13 @@ APPROVED_GATES: Mapping[str, str] = MappingProxyType(
             "longest window of a permit is not decided. Other kinds of permit stay closed (N8-8)"
         ),
         "N8-3": (
-            "employer card, 2026-12-23 06:31 UTC (needs a DEC id): every product is inspected until a "
+            "employer card, 2026-12-23 06:31 UTC (DEC-145): every product is inspected until a "
             "sampling table of the factory is registered and approved. So a second person may approve "
             "a table; without an approved one the inspected quantity is the submitted quantity "
             "(``pure.least_inspected``). No table and no number is shipped"
         ),
         "N8-6": (
-            "employer card, 2026-12-23 10:32 UTC (needs a DEC id): a case closes only when at least one "
+            "employer card, 2026-12-23 10:32 UTC (DEC-147): a case closes only when at least one "
             "corrective action was done and the quality manager, who is not the person who carried it out, "
             "verifies its effect with evidence. Not decided: the number format (INTERIM), a waiting period "
             "before the check (none is enforced), who verifies when the quality manager carried out the "

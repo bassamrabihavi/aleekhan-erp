@@ -22,8 +22,8 @@ Abbreviations: `P08` = PHASE_08.md; `ROLES` = `handoff/05_SECURITY/ROLE_PERMISSI
 `ARCHITECTURE_OVERVIEW_FA.md`; `21_28…`, `45_52…` = the two design-catalogue folders; `WH` = `backend/platform_core/warehouse/`.
 
 **Revision 10 (2026-12-23, integration).** The branches of PHASE_06 (to 0059) and PHASE_07 (0700 - 0703) are merged; the migrations are 0800 - 0803. N8-1 is DEC-143.
-**N8-3 is decided** (employer card, 06:31 UTC): every product is inspected until a sampling table of the factory is registered and approved. The hold read uses the
-public read of PHASE_06. **N8-6 is decided** (employer card, 10:32 UTC): a case closes only when at least one corrective action was done and the quality manager, who did not carry it out,
+**N8-3 is decided** (DEC-145, employer card, 06:31 UTC): every product is inspected until a sampling table of the factory is registered and approved. The hold read uses the
+public read of PHASE_06. **N8-6 is decided** (DEC-147, employer card, 10:32 UTC): a case closes only when at least one corrective action was done and the quality manager, who did not carry it out,
 verifies its effect with evidence. Not part of the answer: number format (INTERIM), a waiting period before the check (none enforced), who verifies when the quality manager acted himself
 (refused). Material grade and the later hold release move from `qa_inspector` to `quality_manager` (request of PHASE_06). The end that a person gave to a standard is kept when a scheduled successor is retired (REV-1260: `planned_effective_to`).
 
@@ -528,8 +528,8 @@ standard 25, defect 9, inspection 21, release 14, NCR 17, deviation 9, overview 
 - Q2 is decided for products: `approveQualityGrade` is open for A+, A, B, C and closed only for the material list. The approval step stays.
 - Q1 is decided: `getReleaseStatus` and `releaseProductHold` are no longer blocked by DEC-019. Operations that apply Q1 or Q2 name it in
   `x-aleekhan-decided-questions`.
-- N8-3 is decided: `approveSamplePlanRevision` is open, with the second person. Without an approved table the inspected quantity is the submitted quantity.
-- N8-6 is decided: plan approval, effect check, verification, closing and the cancelling of an approved action are open.
+- N8-3 is decided (DEC-145): `approveSamplePlanRevision` is open, with the second person. Without an approved table the inspected quantity is the submitted quantity.
+- N8-6 is decided (DEC-147): plan approval, effect check, verification, closing and the cancelling of an approved action are open.
 - Waiting for a proposal (12): N8-2 `approveDefectCode`; N8-4 `decideIncomingInspection`; N8-5
   `startProductInspection`, `decideQcDisposition`, `releaseProductHold`, `withdrawReleaseRecord`, `correctReleaseRecord`,
   `startReturnInspection`, `decideReturnDisposition`, `reverseQcDisposition`, `decideBlockedGoods`; N8-8 `approveDeviationPermit`. `applyProductHold` has no gate: stopping is always possible.
@@ -679,6 +679,6 @@ inspection → product quality.
 - `openapi-draft.yaml`: merge `docs/api/planned/phase-08.yaml`; drop the copies listed in
   `x-aleekhan-conventions.shared_components`; bump the version and `CONTRACT_VERSION`; move the test helpers to `openapi_contract`.
 - `API_RUNTIME.md`, `CHANGELOG.md`: "08.1 planned contract (work-ahead): 97 planned operations, none routed".
-- `control/decisions`: DEC-019 Q1, Q2, Q3 (with materials) and Q6 answers; N8-1 = DEC-143, N8-3 DECIDED (2026-12-23 06:31 UTC); DEC ids for N8-2 … N8-9; asked times of the other questions.
+- `control/decisions`: DEC-019 Q1, Q2, Q3 (with materials) and Q6 answers; N8-1 = DEC-143, N8-3 = DEC-145, N8-6 = DEC-147 (both APPROVED); DEC ids for the other N8 questions; asked times of the other questions.
 - PHASE_06 thread: findings P08-C-05 and P08-C-31 passed on; `eligible(...)` to be wired there. PHASE_05 text l.97 / 256 vs l.258: P08-C-20.
 - PHASE_07 thread: `open_returned_goods_rework`, the lock order, the `disposition_id` link and the hold read are in their text since ebb2820. PHASE_09 thread: the permit row in the lock order and the booking per shipment are agreed (§4.2); still open: closing a blocked-goods disposition short, and the two points at the end of §4.2c.

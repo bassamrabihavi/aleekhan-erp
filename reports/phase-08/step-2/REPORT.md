@@ -252,9 +252,9 @@ Not run: full suite (DEC-083), frontend, Playwright, backup drill and rollback r
 - **Request of PHASE_06:** `qa.material_grade.set` moved from `qa_inspector` to `quality_manager`. `qa.material_hold.release` stays WITHHELD; its recipient (`WITHHELD` in 0803) is
   `quality_manager`. The inspector keeps reading and applying holds.
 - **REV-1263:** both permit approvers read the permit and its consent file. `platform.document.read` / `.download`, cap S2, for `qc_inspector`, `quality_manager`, `commercial_manager`.
-- **N8-3 decided** (card, 06:31 UTC): a sampling table is approved by a second person; without one the inspected quantity is the submitted quantity (`pure.least_inspected`; the database
+- **N8-3 decided** (DEC-145, card, 06:31 UTC): a sampling table is approved by a second person; without one the inspected quantity is the submitted quantity (`pure.least_inspected`; the database
   rule follows with the inspection table).
-- **N8-6 decided** (card, 10:32 UTC): the five operations are open. New rule: at least one **corrective** action worked; a preventive one alone does not close a case. Checked at the
+- **N8-6 decided** (DEC-147, card, 10:32 UTC): the five operations are open. New rule: at least one **corrective** action worked; a preventive one alone does not close a case. Checked at the
   verification and already at the plan approval (otherwise a case could get stuck), in the engine and in the database. The database now also refuses a verifier who did an action for its owner.
   Not decided and left open: number format (INTERIM), a waiting period (none is enforced), who verifies when the quality manager carried out the action (403 `VERIFIER_IS_ACTION_OWNER`).
 - **REV-1260:** new column `quality_spec_revision.planned_effective_to` = the end that a person gave. When a scheduled successor is retired, the earlier revision gets this end back (or

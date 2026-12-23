@@ -7,7 +7,8 @@ listed in ``docs/api/planned/phase-08.yaml`` under the same code.
 
 Rule gates (409 ``RULE_NOT_APPROVED``): one reason per open decision (:data:`GATE_REASON`, switch in
 ``gates.py``). A question of DEC-019 carries ``decision_id`` DEC-019 and names the question in ``detail``.
-The proposals N8-x have no DEC id yet and ``Problem.decision_id`` accepts only ``DEC-###``, so they are named
+The proposals N8-x keep that name as their key (undecided ones have no DEC id) and ``Problem.decision_id``
+accepts only ``DEC-###``, so they are named
 in ``detail`` and leave ``decision_id`` empty (:class:`ProposalNotApproved`, as PHASE_07 does).
 
 ``detail`` texts are generic: never a person, a customer, a code or a quantity.
@@ -150,7 +151,7 @@ REASON_CODE: Final[Mapping[R8, ErrorCode]] = MappingProxyType(
 
 
 class ProposalNotApproved(ConflictError):
-    """RULE_NOT_APPROVED of a proposal that has no DEC id yet (N8-x)."""
+    """RULE_NOT_APPROVED of a proposal named N8-x (no ``decision_id``)."""
 
     code = ErrorCode.RULE_NOT_APPROVED
 

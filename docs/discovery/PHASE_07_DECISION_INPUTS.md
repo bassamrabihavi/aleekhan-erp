@@ -177,9 +177,9 @@ PROPOSED and are not asked here.
 - **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes.
 - **Blocks:** `openMaintenanceOrder`, `registerMeasuringInstrument`, `recordCalibration`.
 
-## 14. DEC-018 (P1, registered, OPEN) — offline work, labels and devices
-- **Status.** OPEN. The offline part was asked 2026-12-23 06:36 UTC, default (a) nothing offline. Labels, devices and limits
-  are asked apart.
+## 14. DEC-018 (P1, registered) — offline work, labels and devices
+- **Status.** Offline part APPROVED (a) by the employer, 2026-12-23 06:40:59 UTC, "for now": nothing is recorded while the hall
+  network is down; (b) may be switched on later. Labels, devices and limits are OPEN and asked apart.
 - **Question.** What may an operator record without a connection, on which device, and are QR labels used?
 - **Facts.** Register: production + IT. WIP-04 demands safe replay. DEC-052: personal accounts, internal network only,
   unknown address = outside; station sign-in with card / PIN (O-C) was left to this decision. Wi-Fi coverage and devices
@@ -209,7 +209,7 @@ PROPOSED and are not asked here.
 | DEC-113 | P0 | APPROVED (a); the SWU number before any SWU is shown | no number | WIP-03 |
 | DEC-117 | P0 | APPROVED (a) | — | undo |
 | DEC-118 | P0 | APPROVED (a) | — | handover |
-| DEC-018 | P1 | 07.4 | (a); (b) as direction | WIP-04 |
+| DEC-018 | P1 | offline APPROVED (a); labels, devices, limits: 07.4 | none for the open parts | WIP-04 |
 | DEC-122 | P1 | 07.4 | (a) | material trace |
 | DEC-119 | P1 | 07.4 | (a), list empty | — |
 | DEC-120 | P1 | 07.5 | (b) only | privacy |

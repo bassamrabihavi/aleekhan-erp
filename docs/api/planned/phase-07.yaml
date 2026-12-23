@@ -456,6 +456,7 @@ paths:
       description: Requires permission `production.order.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). COMPLETED only,
         every finished unit received as finished goods, no open replacement or material return request (WORK_ORDER_NOT_SETTLED).
+        An order that is short needs a reason; goods of a reversed receipt that became scrap make it short (DEC-146 (a) APPROVED).
         If-Match = the row version (ETag) of the resource.
       x-aleekhan-permission: production.order.manage
       parameters:
@@ -4378,8 +4379,11 @@ paths:
       operationId: syncOfflineEvents
       summary: Send events captured offline; one result per event (WIP-04)
       description: 'Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Every event must
-        belong to the signed-in person. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-018) until the decision is approved.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Every
+        event must belong to the signed-in person. DEC-018 offline part (a) APPROVED, 2026-12-23: nothing is recorded
+        while the network of the hall is down, so a sync is refused with OFFLINE_NOT_ALLOWED. Limited offline work
+        (b), its devices and limits are not decided. The open
+        parts stay BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-018).'
       x-aleekhan-permission: production.activity.record
       x-aleekhan-blocked-by:
       - DEC-018
@@ -4470,10 +4474,12 @@ paths:
       - production-terminal
       operationId: resolveOfflineConflict
       summary: Apply or discard a kept event (never its author)
-      description: 'Requires permission `production.offline_conflict.resolve` (deny by default; no role holds it before
-        the PHASE_07 permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match
-        = the row version (ETag) of the resource. BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-018) until the decision
-        is approved.'
+      description: 'Requires permission `production.offline_conflict.resolve` (deny by default; no role holds it before the
+        PHASE_07 permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
+        If-Match = the row version (ETag) of the resource. DEC-018 offline part (a) APPROVED, 2026-12-23: no offline
+        entry exists, so there is nothing to resolve. Limited offline work (b), its devices and limits are not
+        decided. The open
+        parts stay BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-018).'
       x-aleekhan-permission: production.offline_conflict.resolve
       x-aleekhan-blocked-by:
       - DEC-018
@@ -8794,7 +8800,7 @@ components:
     TerminalWork:
       type: object
       additionalProperties: false
-      description: offline_capture_allowed is false until DEC-018 is decided.
+      description: 'offline_capture_allowed is false: DEC-018 offline part (a), APPROVED 2026-12-23.'
       required:
       - items
       - server_time
@@ -9179,7 +9185,7 @@ components:
       type: object
       additionalProperties: false
       description: attainable_qty = output units that can still be or already are released; short_qty = quantity - attainable_qty
-        (scrapped and not replaced).
+        (scrapped and not replaced), plus units of a wrong, reversed receipt that ended as scrap (DEC-146).
       required:
       - work_order_id
       - quantity
@@ -9400,6 +9406,9 @@ x-aleekhan-conventions:
       - DEC-124
       recordCalibration:
       - DEC-124
+    offline_rule: 'DEC-018, offline part (a) APPROVED, 2026-12-23, for now: nothing is recorded while the network of the hall
+      is down; the screen says "not saved". syncOfflineEvents answers OFFLINE_NOT_ALLOWED. Labels, devices and limits are still
+      open, therefore six operations keep DEC-018 as a block.'
     start_blocker_rule: 'Fixed by the handoff (TC/03, TC/06, TC13), never overridden: TOOL_NOT_READY, BATCH_ON_QUALITY_HOLD,
       LOT_ON_QUALITY_HOLD, QUALITY_HOLD_UNKNOWN (the hold read answers UNKNOWN), MACHINE_DOWN, MATERIAL_NOT_ACCEPTED, PACKAGE_NOT_RELEASED,
       OUTPUT_EXCEEDS_INPUT, WORK_ORDER_ON_HOLD, TRANSFER_NOT_RECEIVED. SKILL_NOT_VALID (expired, revoked or learner) blocks
@@ -9449,6 +9458,7 @@ x-aleekhan-conventions:
       <= finished_qty = min(released at the final gate, good output of the last operation) per batch, and <= released per
       submission and disposition. Units of a reversed receipt that Quality sent to rework or scrap are settled -
       everywhere here net received means net received + settled, so they are never received again under the old release.
+      What of them ends as scrap counts in short_qty (DEC-146 (a) APPROVED, 2026-12-23); it is not replaced.
       No undo, scrap or reversal may push finished_qty below it (GOODS_ALREADY_RECEIVED). A
       PARTIALLY_DELIVERED serial does not stop production postings.
     quantity_rule: 'WIP-01: for every edge p -> s of the pinned OPC, intake(s) x units_per_output(p)
@@ -9560,6 +9570,9 @@ x-aleekhan-conventions:
       OFFLINE_LIMITS_NOT_SET: STATE_TRANSITION_NOT_ALLOWED
       OFFLINE_OUT_OF_ORDER: STATE_TRANSITION_NOT_ALLOWED
       OFFLINE_EARLIER_CONFLICT: STATE_TRANSITION_NOT_ALLOWED
+      OPERATION_HAS_NO_LINE: STATE_TRANSITION_NOT_ALLOWED
+      STATION_ON_OTHER_LINE: STATE_TRANSITION_NOT_ALLOWED
+      CODE_ALREADY_USED: STATE_TRANSITION_NOT_ALLOWED
       QUANTITY_NOT_INTEGER: VALIDATION_FAILED
       UOM_MISMATCH: VALIDATION_FAILED
       TOO_MANY_PERSONS: VALIDATION_FAILED

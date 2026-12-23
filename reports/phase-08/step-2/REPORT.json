@@ -245,8 +245,8 @@
     "Proposal: a customer standard may be narrowed by product type, never as a fallback",
     "N8-1 decided (temporary labels: matrix 8.0, DEC-999); 11 cells not settled, narrower right taken: PHASE_08_DISCOVERY.md section 10. N8-3 asked",
     "DEC-143 (N8-1) matrix 8.0",
-    "N8-3 DECIDED 2026-12-23 06:31 UTC (no DEC id yet)",
-    "N8-6 DECIDED 2026-12-23 10:32 UTC (no DEC id yet)"
+    "N8-3 DECIDED 2026-12-23 06:31 UTC (DEC-145)",
+    "N8-6 DECIDED 2026-12-23 10:32 UTC (DEC-147)"
   ],
   "risks": [
     "A customer without approved criteria cannot have products released",

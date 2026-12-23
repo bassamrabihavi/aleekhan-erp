@@ -234,9 +234,15 @@ class WorkOrder(AuditColumns):
 
 
 class WorkOrderSeparatePair(models.Model):
-    """Two operations of which the releasing person states that they never work on the same physical piece
-    (REV-0951). Part of the pinned route: written in the transaction that releases the order, by the person
-    who releases it, and never changed. Which pairs are needed is derived by the engine, not by the database.
+    """A separation of pieces that the count uses and the releasing person confirms (REV-0951, ``separate``):
+
+    * ``PARALLEL``: two parallel operations never work on the same physical piece;
+    * ``PIECES``: one operation works on several pieces of one product, and each piece was made apart by the
+      other operation.
+
+    Both kinds are one pair of operations here; the kind follows from the pinned route. Part of the pinned
+    route: written in the transaction that releases the order, by the person who releases it, never changed.
+    Which pairs are needed is derived by the engine, not by the database.
     A pair has no direction, so it is stored once, the smaller id first."""
 
     id = _pk()

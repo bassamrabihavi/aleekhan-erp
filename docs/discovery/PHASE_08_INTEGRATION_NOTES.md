@@ -117,7 +117,7 @@ The engine: `backend/platform_core/quality/{commands,gates,inputs,machines,pure,
 no permission, no route. Nothing outside `quality/` calls it.
 
 ## 8. Rule gates and their names
-`quality/gates.py`; `APPROVED_GATES` holds DEC-019-Q6 (employer card, 2026-12-23 04:34 UTC), N8-3 (card, 06:31 UTC) and N8-6 (card, 10:32 UTC). Opening one = one reviewed commit that adds its key; before that, compare the code behind it with
+`quality/gates.py`; `APPROVED_GATES` holds DEC-019-Q6 (employer card, 2026-12-23 04:34 UTC), N8-3 = DEC-145 (card, 06:31 UTC) and N8-6 = DEC-147 (card, 10:32 UTC). Opening one = one reviewed commit that adds its key; before that, compare the code behind it with
 the decision (`gates.IMPLEMENTED` = the recommended option, **not approved**). When the N8 proposals get DEC ids: rename the keys in
 `GATE_REASON`, `OPERATION_GATES`, `CONDITIONAL_GATES`, `IMPLEMENTED`; the refusal then carries `decision_id`.
 
@@ -291,7 +291,7 @@ Two new refusal reasons (`GRADE_IS_DECIDED`, `GRADE_IN_USE`, §9), no new top-le
 > right was taken: `PHASE_08_DISCOVERY.md` §10. The owner reads and decides nothing (DEC-003); the exception list of the owner is unchanged.
 
 For the other registers:
-- `control/decisions`: N8-1 = DEC-143. N8-3 DECIDED by card on 2026-12-23 06:31 UTC (needs a DEC id): every product is inspected until a sampling table of the factory is registered and approved. N8-6 DECIDED by card on 2026-12-23 10:32 UTC (needs a DEC id): a case closes only when at least one corrective action was done and the quality manager, who did not carry it out, verifies its effect with evidence. Open: number format, waiting period, who verifies when he acted himself. Open rest of N8-1: who decides when the quality manager himself worked on
+- `control/decisions`: N8-1 = DEC-143. N8-3 = DEC-145 APPROVED (card, 2026-12-23 06:31 UTC): every product is inspected until a sampling table of the factory is registered and approved. N8-6 = DEC-147 APPROVED (card, 2026-12-23 10:32 UTC): a case closes only when at least one corrective action was done and the quality manager, who did not carry it out, verifies its effect with evidence. Open: number format, waiting period, who verifies when he acted himself. Open rest of N8-1: who decides when the quality manager himself worked on
   the case, and the cells of §10.
 - `docs/ops/ROLLBACK.md`: "`0803_phase08_matrix_v80` refuses its reverse (`PHASE08_MATRIX_ROLLBACK_REFUSED`) while `qc_inspector` or `quality_manager` has an assignment, also an ended one.
   Reversing it takes the quality rights away from all roles and puts the four re-used roles back on their previous version."

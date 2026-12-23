@@ -558,6 +558,15 @@ def test_the_day_is_handed_to_the_next_supervisor() -> None:
         assert not body & {"same_person", "given_by", "received_by"}, op_id  # the server sets them
 
 
+def test_nothing_is_recorded_offline_for_now() -> None:
+    """DEC-018, offline part (a) APPROVED; its other parts still block the same six operations."""
+    conv, inputs = _conv(), " ".join(INPUTS.read_text(encoding="utf-8").split())
+    for text in (conv["offline_rule"], _by_id()["syncOfflineEvents"]["description"]):
+        assert "(a) APPROVED" in text and "OFFLINE_NOT_ALLOWED" in text
+    assert "Offline part APPROVED (a)" in inputs
+    assert "until DEC-018 is decided" not in PART_PATH.read_text(encoding="utf-8")
+
+
 def test_units_of_a_reversed_receipt_are_settled() -> None:
     conv, discovery = _conv(), DISCOVERY.read_text(encoding="utf-8")
     assert "source_receipt_id" in discovery.split("open_returned_goods_rework(caller, *,")[1].split("```")[0]

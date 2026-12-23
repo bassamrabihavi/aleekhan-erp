@@ -1,0 +1,6 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_schema.py platform_core/tests/test_engine_rules_state.py platform_core/tests/test_phase01_schema.py platform_core/tests/test_phase01_roles.py
+# base 2dc13b2 + merge of 29db7d5 (uncommitted), 2026-12-23T13:44:29Z
+........................................................................ [ 96%]
+...                                                                      [100%]
+75 passed in 55.11s
+# exit 0
