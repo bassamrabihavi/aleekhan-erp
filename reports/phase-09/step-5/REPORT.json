@@ -1,0 +1,81 @@
+{
+  "phase": "PHASE_09",
+  "step": "09.5",
+  "commit_sha": "e50c8bc",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK-AHEAD: PHASE_09 not formally started",
+    "Page 27 up to DOCUMENT_MATCHED and locations panel",
+    "DEC-148 option (a), provisional",
+    "Private sources NOT read"
+  ],
+  "changes": [
+    "NEW frontend page 27, client, labels, styles, tests, fidelity spec",
+    "CHANGED dispatch engine and API for DEC-148, event catalogue",
+    "CHANGED PHASE_09 notes and decision inputs"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "frontend lint, typecheck, build",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5/logs/01_static.log"
+    },
+    {
+      "command": "vitest (214 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5/logs/02_vitest.log"
+    },
+    {
+      "command": "backend static checks, secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5/logs/03_static_backend.log"
+    },
+    {
+      "command": "Playwright phase09.spec.ts (11 + 1 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5/logs/04_e2e_phase09.log"
+    },
+    {
+      "command": "pytest engine (166 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5/logs/05_pytest_engine.log"
+    },
+    {
+      "command": "pytest API (60 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5/logs/06_pytest_api.log"
+    },
+    {
+      "command": "pytest races (26 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5/logs/07_pytest_races.log"
+    },
+    {
+      "command": "fidelity page 27 >= 95% at four widths",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5/logs/08_fidelity_27.log"
+    },
+    {
+      "command": "full suite, PHASE_06 E2E, full fidelity gate",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "No permission seeded; no-access state proven in E2E: reports/phase-09/step-5/logs/04_e2e_phase09.log"
+  ],
+  "decisions": [
+    "DEC-148 PROVISIONAL (a) by the 2-hour default"
+  ],
+  "risks": [
+    "Mockup not signed off",
+    "A typing error can stop a right document"
+  ],
+  "evidence_paths": [
+    "reports/phase-09/step-5/logs/",
+    "reports/phase-09/step-5/screenshots/",
+    "reports/phase-09/step-5/fidelity/"
+  ],
+  "rollback": "revert the two commits",
+  "review_request": "PASS"
+}
