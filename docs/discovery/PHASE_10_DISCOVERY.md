@@ -93,8 +93,8 @@ Status words as in `CONFLICTS.md`.
 | Supply | material price revisions | own prices | rates, quotes |
 | Commercial | quote drafts, issue after approval | quotes; cost and margin only with permission (P10-C23) | rates, cost breakdown (P10-C21) |
 | HR | skill levels, certificates, training, pay records, pay requests | performance summary | approving its own request |
-| Production | performance context (stoppage reasons, via PHASE_07) | own line's performance | any pay figure |
-| Owner | — | individual pay (MFA, logged) | deciding a pay request without the approver role |
+| Production | performance context (stoppage reasons, via PHASE_07) | own line's performance; the amount of a pay request waiting for the production manager (DEC-022) | any other pay figure |
+| Owner | last stage of a pay change (DEC-022, 2026-12-23) | individual pay (MFA, logged) | a request about himself |
 | Management | — | metrics, aggregate cost | individual pay unless DEC-022 names them |
 | IT admin | — | job health | pay, prices, rates |
 

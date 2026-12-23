@@ -307,7 +307,8 @@ def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v60.GRANTS.items() for role in roles}
     v100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")  # on top of all of them
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v100.GRANTS.items() for role in roles}
-    v40_grants.add(("hr_officer", "hr.labour_rate.run", "SCOPE", ""))  # v10.1 (1005)
+    v101 = import_module("platform_core.migrations.1005_phase10_labour_overhead")
+    v40_grants |= {(role, a, "SCOPE", "") for a, roles in v101.GRANTS.items() for role in roles}
     try:
         _migrate((APP, "0037_phase03_integration"))
         cons = _run_constraints()

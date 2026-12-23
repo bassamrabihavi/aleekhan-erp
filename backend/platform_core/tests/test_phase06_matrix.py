@@ -194,6 +194,7 @@ def test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants() -> None:
         ("BUSINESS", "ACTIVE", "DEC-094", "MIGRATION_SEED")
     }
     later = dict.fromkeys(V100.PREVIOUS_VERSIONS, V100.MATRIX_VERSION)
+    later |= {"owner_admin": "10.1", "production_manager": "10.1"}  # 1005
     assert {c: r.matrix_version for c, r in new.items()} == {c: later.get(c, "6.0") for c in V60.ROLES}
     assert not RoleAssignment.objects.filter(role__code__in=list(V60.ROLES)).exists()  # DEC-003
     versions = dict(
@@ -217,7 +218,7 @@ def test_owner_decides_exactly_the_five_phase06_approvals_and_no_other_technical
     assert phase06 == {
         a for a, codes in V60.GRANTS.items() if "owner_admin" in codes and V60.PERMISSIONS[a][2]
     }
-    assert len(P.OWNER_BA_ACTIONS) == 31
+    assert len(P.OWNER_BA_ACTIONS) == 33  # with the two of 1005
     ba_technical = set(
         RolePermission.objects.filter(role__kind="TECHNICAL", permission__business_approval=True).values_list(
             "role__code", "permission_id"

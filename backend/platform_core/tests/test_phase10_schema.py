@@ -59,6 +59,12 @@ from platform_core.tests.test_phase05_db_races import _second_session_waits_for_
 GUARDS = import_module("platform_core.migrations.1002_phase10_db_guards")
 ROLLBACK = import_module("platform_core.migrations.1003_phase10_rollback_guard")
 MATRIX = import_module("platform_core.migrations.1004_phase10_matrix_v100")
+V101 = import_module("platform_core.migrations.1005_phase10_labour_overhead")
+OWNER_GUARDS = {
+    "platform_role_permission_guard",
+    "platform_role_kind_guard",
+    "platform_permission_ba_guard",
+}
 TABLES = list(GUARDS.PHASE10_TABLES)
 APP = "platform_core"
 BEFORE = (APP, "0057_phase06_count_entry_mark")
@@ -1530,12 +1536,12 @@ P10 = {"1001_phase10_schema", "1002_phase10_db_guards", "1003_phase10_rollback_g
 
 
 def without_v100(catalogue: dict[str, list[tuple[Any, ...]]]) -> dict[str, list[tuple[Any, ...]]]:
-    """The catalogue as the reverse of 1004 leaves it."""
+    """The catalogue as the reverse of 1005 and 1004 leaves it."""
     return {
         "sources": catalogue["sources"],
         "permissions": [p for p in catalogue["permissions"] if p[0] not in MATRIX.PERMISSIONS],
         "roles": [
-            (code, kind, status, MATRIX.PREVIOUS_VERSIONS.get(code, version))
+            (code, kind, status, {**V101.PREVIOUS_VERSIONS, **MATRIX.PREVIOUS_VERSIONS}.get(code, version))
             for code, kind, status, version in catalogue["roles"]
             if code not in MATRIX.ROLES
         ],
@@ -1558,11 +1564,16 @@ def test_migrate_down_and_up_restores_the_same_schema_and_touches_nothing_else()
         _migrate(_leaf())
     assert _snapshot() == full  # empty schema diff
     assert _catalogue() == catalogue
-    # the only difference to 0057 is the PHASE_10 objects: no existing table, trigger or function changed
+    # the only difference to 0057 is the PHASE_10 objects and the list of the owner's approvals in three
+    # functions (1005, DEC-022): no existing table, trigger or other function changed
     own = {*TABLES, "hr_pay_record_period_v"}
     for part, rows in full.items():
         mine = {r[0] for r in rows} - {r[0] for r in down[part]}
-        assert [r for r in rows if r[0] not in mine] == down[part], part
+        old = [r for r in rows if r[0] not in mine]
+        if part == "functions":
+            assert {a[0] for a, b in zip(old, down[part], strict=True) if a != b} == OWNER_GUARDS
+        else:
+            assert old == down[part], part
         assert mine <= own if part != "functions" else all(n.startswith("phase10_") for n in mine), part
 
 

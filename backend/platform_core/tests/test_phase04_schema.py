@@ -269,6 +269,7 @@ def test_dec074_matrix_v40_is_seeded_as_approved() -> None:
     v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
     later = {c: "5.0" for c in v50.PREVIOUS_VERSIONS} | {c: "6.0" for c in v60.PREVIOUS_VERSIONS}
+    later["production_manager"] = "10.1"  # 1005
     assert {c: (r.kind, r.status, r.matrix_version, r.decision_id) for c, r in roles.items()} == {
         c: ("BUSINESS", "ACTIVE", later.get(c, "4.0"), "DEC-074") for c in v40.ROLES
     }

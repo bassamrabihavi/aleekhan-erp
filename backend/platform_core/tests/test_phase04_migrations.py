@@ -220,7 +220,7 @@ def test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matri
     assert _snapshot() == schema_before
     assert _catalogue() == catalogue_before
     owner = {r[0]: r[3] for r in _catalogue()["roles"]}
-    assert owner["owner_admin"] == V100.MATRIX_VERSION  # v4.0 (0042), then v5.0, v6.0, v10.0 (1004)
+    assert owner["owner_admin"] == "10.1"  # v4.0 (0042), then v5.0, v6.0, v10.0 (1004), v10.1 (1005)
 
 
 def test_0042_reverse_is_refused_while_a_user_holds_a_v40_role() -> None:

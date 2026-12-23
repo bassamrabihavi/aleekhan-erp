@@ -1,5 +1,5 @@
 """PHASE_10: permission matrix v10.0 of migration 1004 (P10-D1 (a), PROVISIONAL by the DEC-068 default) and
-v10.1 of 1005 (labour rate runs for the HR officer).
+v10.1 of 1005 (labour rate runs for the HR officer; the approvers of a pay change, DEC-022).
 
 The expected matrix is written out here (:data:`GOLDEN`), apart from the constants of the migration. It is the
 table of docs/security/PHASE_10_PERMISSION_MATRIX.md. Synthetic people and values only.
@@ -34,7 +34,7 @@ from platform_core.tests.phase10_api import OPS, Session, body_for, call, versio
 from platform_core.tests.test_phase04_migrations import _applied, _catalogue, _leaf, _migrate, _snapshot
 from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx  # pytest fixture
 from platform_core.tests.test_phase10_schema import without_v100
-from platform_core.workforce.models import SkillValidity
+from platform_core.workforce.models import SkillValidity, WorkforceMember
 
 V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
 APP = "platform_core"
@@ -53,6 +53,7 @@ COLUMNS = {
     "SM": "supply_manager",
     "OA": "owner_admin",
     "MGT": "management_viewer",
+    "PM": "production_manager",
 }
 NEW = ("cost_officer", "finance_manager", "hr_officer", "hr_manager")
 # permission -> (flags, holders); MBS = fresh MFA, business approval, maker != checker
@@ -77,12 +78,12 @@ GOLDEN: dict[str, tuple[str, str]] = {
     "hr.performance.read": ("", ""),
     "hr.labour_rate.run": ("M", "HRO"),
     "hr.payroll.read": ("M", "HRO HRM OA"),
-    "hr.payroll_request.read": ("M", "HRO HRM"),
+    "hr.payroll_request.read": ("M", "HRO HRM OA PM"),
     "hr.payroll_request.create": ("", "HRO"),
-    "hr.payroll_request.decide": ("MBS", "HRM"),
-    "hr.payroll_performance.decide": ("MBS", ""),
+    "hr.payroll_request.decide": ("MBS", "HRM OA PM"),
+    "hr.payroll_performance.decide": ("MBS", "PM"),
     "hr.payroll_hr.decide": ("MBS", "HRM"),
-    "hr.payroll_management.decide": ("MBS", ""),
+    "hr.payroll_management.decide": ("MBS", "OA"),
     "analytics.metric.read": ("", "OA MGT"),
     "analytics.metric.manage": ("", ""),
     "analytics.metric.approve": ("MBS", ""),
@@ -152,7 +153,8 @@ def test_the_database_holds_the_golden_matrix_and_nobody_is_assigned() -> None:
     assert set(rows.values_list("grant_mode", "max_sensitivity")) == {("SCOPE", "")}
     roles = {r.code: r for r in Role.objects.filter(code__in=list(COLUMNS.values()))}
     versions = {c: r.matrix_version for c, r in roles.items()}
-    assert versions == {c: "10.1" if c == "hr_officer" else "10.0" for c in COLUMNS.values()}  # 1005
+    moved = ("hr_officer", "owner_admin", "production_manager")  # by 1005
+    assert versions == {c: "10.1" if c in moved else "10.0" for c in COLUMNS.values()}
     assert {(roles[c].kind, roles[c].status, roles[c].provenance) for c in NEW} == {
         ("BUSINESS", "ACTIVE", "MIGRATION_SEED")
     }
@@ -163,16 +165,25 @@ def test_the_database_holds_the_golden_matrix_and_nobody_is_assigned() -> None:
 
 
 @db
-def test_pay_is_read_by_hr_and_the_owner_only() -> None:
+def test_pay_is_read_by_hr_and_the_owner_and_decided_by_the_named_roles_only() -> None:
     pay_actions = [a for a in GOLDEN if a.startswith("hr.payroll")]
     rows = RolePermission.objects.filter(permission_id__in=pay_actions)
-    assert set(rows.values_list("role__code", flat=True)) == {"hr_officer", "hr_manager", "owner_admin"}
-    assert set(rows.filter(role__code="owner_admin").values_list("permission_id", flat=True)) == {
-        pay.PAY_READ
-    }
+    assert set(rows.values_list("role__code", flat=True)) == {
+        "hr_officer", "hr_manager", "owner_admin", "production_manager",
+    }  # fmt: skip
+    assert set(rows.filter(permission_id=pay.PAY_READ).values_list("role__code", flat=True)) == {
+        "hr_officer", "hr_manager", "owner_admin",
+    }  # fmt: skip
+    decider = {pay.READ, pay.DECIDE}
+    for code, held in (
+        ("owner_admin", decider | {pay.PAY_READ, "hr.payroll_management.decide"}),
+        ("production_manager", decider | {"hr.payroll_performance.decide"}),
+    ):
+        mine = RolePermission.objects.filter(role__code=code, permission__action__startswith="hr.")
+        assert set(mine.values_list("permission_id", flat=True)) == held
     for role in ("finance_manager", "cost_officer", "it_ops", "security_auditor", "management_viewer",
                  "commercial_officer", "commercial_manager", "supply_officer", "supply_manager",
-                 "production_manager", "line_supervisor", "planning_manager", "unit_manager",
+                 "line_supervisor", "planning_manager", "unit_manager",
                  "employee"):  # fmt: skip
         assert Role.objects.filter(code=role).exists(), role
         assert not RolePermission.objects.filter(
@@ -180,7 +191,7 @@ def test_pay_is_read_by_hr_and_the_owner_only() -> None:
         ).exists()
 
 
-def test_maker_and_checker_are_apart_and_the_owner_approves_nothing_of_phase_10() -> None:
+def test_maker_and_checker_are_apart_and_the_owner_approves_only_the_last_stage_of_pay() -> None:
     pairs = [
         ("costing.rate.propose", "costing.rate.approve"),
         ("costing.material_price.propose", "costing.material_price.approve"),
@@ -195,12 +206,15 @@ def test_maker_and_checker_are_apart_and_the_owner_approves_nothing_of_phase_10(
     assert [r for r, held in HELD.items() if {"costing.quote.manage", "costing.quote.issue"} <= held] == [
         "commercial_manager"
     ]
-    assert not {a for a in HELD["owner_admin"] if "B" in GOLDEN[a][0]}
-    assert not [a for a in P.OWNER_BA_ACTIONS if a.split(".")[0] in ("costing", "hr", "analytics")]
+    last = {pay.DECIDE, "hr.payroll_management.decide"}
+    assert {a for a in HELD["owner_admin"] if "B" in GOLDEN[a][0]} == last
+    assert {a for a in P.OWNER_BA_ACTIONS if a.split(".")[0] in ("costing", "hr", "analytics")} == last
     # nobody can decide more than one stage of a pay request
     stages = set(pay.STAGE_PERMISSION.values())
     assert {r: held & stages for r, held in HELD.items() if held & stages} == {
-        "hr_manager": {"hr.payroll_hr.decide"}
+        "production_manager": {"hr.payroll_performance.decide"},
+        "hr_manager": {"hr.payroll_hr.decide"},
+        "owner_admin": {"hr.payroll_management.decide"},
     }
 
 
@@ -221,7 +235,9 @@ def test_each_role_can_do_its_operations_and_no_other(http: None, settings: Any)
             else:
                 assert got.status_code == 403, (role, op_id, got.content)
     assert set(done) == set(COLUMNS.values())
-    assert done["owner_admin"] == {"getMemberPay", "listMetrics", "queryMetric", "getMetricLineage"}
+    asks = {"listPayChangeRequests", "getPayChangeRequest", "decidePayChangeRequest"}
+    assert done["owner_admin"] == asks | {"getMemberPay", "listMetrics", "queryMetric", "getMetricLineage"}
+    assert done["production_manager"] == asks
     assert not PayAccessLog.objects.exists()  # every person asked for is unknown
 
 
@@ -284,52 +300,148 @@ def test_a_price_and_an_offer_go_through_the_roles(http: None, monkeypatch: pyte
 
 
 @tx
-def test_skills_and_pay_go_through_the_roles_until_an_open_stage(
-    http: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_skill_level_goes_through_the_roles(http: None, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(policy, "SKILL_LEVELS", frozenset(range(1, 6)))  # TEST-ONLY, P10-D6 is open
-    officer, manager, owner, fin = (
-        Session.of(holder(r)) for r in ("hr_officer", "hr_manager", "owner_admin", "finance_manager")
-    )
-    member, skill = f5.member(), f5.resource_class("SKILL")
+    officer, manager = Session.of(holder("hr_officer")), Session.of(holder("hr_manager"))
     sv = SkillValidity.objects.create(
-        member=member, resource_class=skill, skill_status="LEARNER", valid_from=f.D0, proposed_by=user()
-    )
+        member=f5.member(), resource_class=f5.resource_class("SKILL"), skill_status="LEARNER",
+        valid_from=f.D0, proposed_by=user(),
+    )  # fmt: skip
     level = {"skill_validity_id": str(sv.pk), "level": 3, "assessed_on": "2020-01-01"}
     row = officer.do("proposeSkillAssessment", level)
     ask = {"target": row["id"], "version": row["row_version"]}
     officer.fail("decideSkillAssessment", YES, status=403, **ask)
     assert manager.do("decideSkillAssessment", YES, **ask)["status"] == "APPROVED"
 
+
+WHY = {"purpose": "synthetic"}
+
+
+def sent(officer: Session, member: Any, value: str = "321.5", start: str = "2020-01-01") -> Any:
+    """A pay request at the first stage."""
     req = officer.do("createPayChangeRequest", {
-        "member_id": str(member.pk), "proposed_salary_value": "321.5", "effective_from": "2020-01-01",
+        "member_id": str(member.pk), "proposed_salary_value": value, "effective_from": start,
         "reason": "synthetic",
     })  # fmt: skip
-    req = officer.do("submitPayChangeRequest", target=req["id"], version=req["row_version"])
-    everybody = [Session.of(holder(r)) for r in Role.objects.values_list("code", flat=True)]
+    return officer.do("submitPayChangeRequest", target=req["id"], version=req["row_version"])
 
-    def nobody_decides(stage: str) -> None:
-        now = manager.ask("listPayChangeRequests")["items"][0]
-        assert now["stage"] == stage
-        for who in everybody:
-            who.fail("decidePayChangeRequest", YES, status=403, target=now["id"], version=now["row_version"])
 
-    nobody_decides("PERFORMANCE_REVIEW")  # DEC-022: the names are open
-    f.pay_decision(PayChangeRequest.objects.get(pk=req["id"]), "PERFORMANCE_REVIEW")  # TEST-ONLY
-    now = manager.ask("listPayChangeRequests")["items"][0]
-    manager.do("decidePayChangeRequest", YES, target=now["id"], version=now["row_version"])
-    nobody_decides("MANAGEMENT_APPROVAL")
+def decided(who: Session, req: Any, **body: Any) -> Any:
+    return who.do("decidePayChangeRequest", {**YES, **body}, target=req["id"], version=req["row_version"])
 
-    f.pay_record(f.approved_pay_request(member, start=f.D0.replace(year=2021)))
-    why = {"purpose": "synthetic"}
-    for who in (officer, manager, owner):
-        assert who.ask("getMemberPay", why, target=member.pk)["member_id"] == str(member.pk)
-    assert PayAccessLog.objects.count() == 3
-    owner.fail("getPayChangeRequest", why, status=403, target=req["id"])
-    before = AuditEvent.objects.filter(outcome="DENIED").count()
-    fin.fail("getMemberPay", why, status=403, target=member.pk)
-    assert AuditEvent.objects.filter(outcome="DENIED").count() == before + 1
-    assert PayAccessLog.objects.count() == 3
+
+@tx
+def test_a_pay_change_goes_through_the_production_manager_hr_and_the_owner(http: None) -> None:
+    """DEC-022, 2026-12-23: every other role is refused at every stage; each view is logged."""
+    makers = ("hr_officer", "production_manager", "hr_manager", "owner_admin")
+    officer, production, manager, owner = (Session.of(holder(r)) for r in makers)
+    member = f5.member()
+    req = sent(officer, member)
+    everybody = [(r, Session.of(holder(r))) for r in Role.objects.values_list("code", flat=True)]
+    stages = (
+        (production, "production_manager", "PERFORMANCE_REVIEW", "HR_REVIEW"),
+        (manager, "hr_manager", "HR_REVIEW", "MANAGEMENT_APPROVAL"),
+        (owner, "owner_admin", "MANAGEMENT_APPROVAL", "EFFECTIVE"),
+    )
+    for n, (who, role, stage, after) in enumerate(stages, 1):
+        assert req["stage"] == stage
+        for other, session in everybody:
+            if other != role:
+                got = call(session.client, "decidePayChangeRequest", YES, target=req["id"],
+                           version=req["row_version"])  # fmt: skip
+                assert got.status_code in (403, 404), (stage, other, got.content)
+        # the person of an earlier stage and the requester do not decide this one either
+        assert [i["id"] for i in who.ask("listPayChangeRequests")["items"]] == [req["id"]]
+        shown = who.ask("getPayChangeRequest", WHY, target=req["id"])
+        assert (shown["proposed_salary_value"], len(shown["decisions"])) == ("321.5", n - 1)
+        assert PayAccessLog.objects.filter(actor_id=who.who.pk).count() == 1
+        stale = Session.of(who.who, mfa=False)
+        for op_id, body, more in (("getPayChangeRequest", WHY, {}),
+                                  ("decidePayChangeRequest", YES, {"version": req["row_version"]}),
+                                 ):  # fmt: skip
+            stale.fail(op_id, body, status=401, reason="MFA_REQUIRED", target=req["id"], **more)
+        req = decided(who, req)
+        assert req["stage"] == after
+    record = manager.ask("getMemberPay", WHY, target=member.pk)["records"]
+    assert [r["salary_value"] for r in record] == ["321.5"]
+
+
+@tx
+def test_the_production_manager_sees_only_the_amount_that_waits_for_him(http: None) -> None:
+    officer, production, manager, owner = (
+        Session.of(holder(r)) for r in ("hr_officer", "production_manager", "hr_manager", "owner_admin")
+    )
+    member = f5.member()
+    f.pay_record(f.approved_pay_request(member))  # has pay already
+    draft = officer.do("createPayChangeRequest", {
+        "member_id": str(f5.member().pk), "proposed_salary_value": "5", "effective_from": "2020-01-01",
+        "reason": "synthetic",
+    })  # fmt: skip
+    old = PayChangeRequest.objects.get(member=member)
+    req = sent(officer, member, "987.5", "2020-02-01")
+
+    def closed(pk: Any) -> None:
+        denied, seen = AuditEvent.objects.filter(outcome="DENIED").count(), PayAccessLog.objects.count()
+        got = production.fail("getPayChangeRequest", WHY, status=404, target=pk)
+        assert "987.5" not in str(got) and "stage" not in str(got)
+        assert AuditEvent.objects.filter(outcome="DENIED").count() == denied + 1
+        assert PayAccessLog.objects.count() == seen
+
+    assert [i["id"] for i in production.ask("listPayChangeRequests")["items"]] == [req["id"]]
+    assert "proposed_salary_value" not in production.ask("listPayChangeRequests")["items"][0]
+    for hidden in (draft["id"], old.pk):
+        closed(hidden)
+    production.fail("getMemberPay", WHY, status=403, target=member.pk)
+    production.fail("createPayChangeRequest", {}, status=403)
+    assert production.ask("getPayChangeRequest", WHY, target=req["id"])["proposed_salary_value"] == "987.5"
+    req = decided(production, req)
+    closed(req["id"])  # after his decision
+    assert production.ask("listPayChangeRequests")["items"] == []
+    decided(manager, req, decision="REJECT")
+    closed(req["id"])
+    # the owner reads all pay (DEC-022), also of this request
+    assert owner.ask("getPayChangeRequest", WHY, target=req["id"])["stage"] == "REJECTED"
+
+
+@tx
+@pytest.mark.parametrize("role", ["production_manager", "owner_admin"])
+def test_a_request_about_the_decider_himself_waits_for_another_holder_of_the_role(
+    http: None, role: str
+) -> None:
+    officer, production, manager, owner = (
+        Session.of(holder(r)) for r in ("hr_officer", "production_manager", "hr_manager", "owner_admin")
+    )
+    mine = production if role == "production_manager" else owner
+    member = f5.member()
+    WorkforceMember.objects.filter(pk=member.pk).update(user_id=mine.who.pk)
+    req = sent(officer, member)
+    if role == "owner_admin":
+        req = decided(manager, decided(production, req))
+    waits = req["stage"]
+    mine.fail("decidePayChangeRequest", YES, status=403, reason="OWN_RECORD", target=req["id"],
+              version=req["row_version"])  # fmt: skip
+    if role == "production_manager":  # nor does he see the amount; the owner may read all pay
+        mine.fail("getPayChangeRequest", WHY, status=403, reason="OWN_RECORD", target=req["id"])
+        assert not PayAccessLog.objects.exists()
+    for other in (officer, manager, owner if mine is production else production):  # nobody steps in
+        got = call(other.client, "decidePayChangeRequest", YES, target=req["id"], version=req["row_version"])
+        assert got.status_code in (403, 404)
+    assert PayChangeRequest.objects.get(pk=req["id"]).stage == waits
+    assert decided(Session.of(holder(role)), req)["stage"] != waits
+
+
+@tx
+def test_one_person_with_two_roles_decides_one_stage_and_never_his_own_request(http: None) -> None:
+    officer = Session.of(holder("hr_officer"))
+    both = Session.of(holder("production_manager", "owner_admin"))
+    req = decided(both, sent(officer, f5.member()))
+    req = decided(Session.of(holder("hr_manager")), req)
+    both.fail("decidePayChangeRequest", YES, status=403, reason="PAY_STAGE_ALREADY_DECIDED",
+              target=req["id"], version=req["row_version"])  # fmt: skip
+    maker = Session.of(holder("hr_officer", "production_manager"))
+    own = sent(maker, f5.member())
+    maker.fail("decidePayChangeRequest", YES, status=403, reason="APPROVER_IS_MAKER", target=own["id"],
+               version=own["row_version"])  # fmt: skip
 
 
 # ------------------------------------------------------------------------------------------------ migration
@@ -391,6 +503,11 @@ def test_1005_goes_down_and_up_and_not_while_a_run_or_a_charged_overhead_exists(
     try:
         _migrate(before)
         assert not held() and version() == "10.0" and HEAD[1] not in _applied()
+        pay_grants = RolePermission.objects.filter(permission__action__startswith="hr.payroll")
+        assert not pay_grants.filter(role__code="production_manager").exists()
+        assert list(pay_grants.filter(role__code="owner_admin").values_list("permission_id", flat=True)) == [
+            pay.PAY_READ
+        ]
         assert _snapshot() != schema
     finally:
         _migrate(_leaf())

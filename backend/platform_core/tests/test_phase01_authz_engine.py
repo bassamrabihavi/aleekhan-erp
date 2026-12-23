@@ -124,6 +124,9 @@ def test_dec056_exception_counts_only_for_the_owner_ba_grants() -> None:
             "integration.reconciliation.signoff",
             "warehouse.count.approve",
             "supply.requisition.approve",
+            # DEC-022 (matrix v10.1, 1005): the last stage of a pay change
+            "hr.payroll_request.decide",
+            "hr.payroll_management.decide",
         }
     )
     for action in P.OWNER_BA_ACTIONS:

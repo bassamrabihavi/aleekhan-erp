@@ -311,10 +311,10 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         "engineering_approver": "4.0",
         "planning_officer": "6.0",
         "product_data_steward": "4.0",
-        "production_manager": "6.0",
+        "production_manager": "10.1",  # 1005
         **{code: "10.0" for code in phase10_roles},
         "hr_officer": "10.1",  # 1005
-        "owner_admin": "10.0",
+        "owner_admin": "10.1",
         "management_viewer": "10.0",
         "commercial_officer": "10.0",
         "commercial_manager": "10.0",
@@ -369,6 +369,9 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         ("owner_admin", "integration.reconciliation.signoff"),
         ("owner_admin", "warehouse.count.approve"),
         ("owner_admin", "supply.requisition.approve"),
+        # DEC-022 (employer card 2026-12-23), matrix v10.1 (1005): the last stage of a pay change
+        ("owner_admin", "hr.payroll_request.decide"),
+        ("owner_admin", "hr.payroll_management.decide"),
     }
 
 

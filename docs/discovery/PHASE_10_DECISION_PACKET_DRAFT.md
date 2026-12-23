@@ -36,6 +36,9 @@ how tooling, packaging and the fixed cost of an order are charged (until then an
 **Answered by employer card 2026-12-23 10:32 UTC: the production manager, then the employer himself.** Performance stage: role
 of the production manager. HR stage: HR manager (P10-D1). Final management stage: the owner. The option said that the
 production manager sees the amount of the request he decides on; he sees no other pay. Rejected: each person's own supervisor.
+Built in 10.3b (matrix v10.1). Our own choices: he sees the amount only while the request waits at his stage; the owner sees requests
+at every stage, because he may read all pay. **Not asked yet:** who decides a request about the production manager or about the
+owner himself. Today it waits until a second person holds the same role; nobody steps in (matrix document).
 
 ## P10-D1 (P0) — roles
 Asked by card 2026-12-23 00:33 UTC. **PROVISIONAL (DEC-068 default), applied 2026-12-23 02:35 UTC without an answer:

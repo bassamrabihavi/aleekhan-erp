@@ -5,8 +5,13 @@
   was never compared: it gets TRUE (hidden).
 * One overhead card per driver (two would be two rates for one day), an overhead line may say RATE_MISSING
   without a card, and a priced overhead line names the card and number of its rate revision (trigger).
-* Matrix v10.1: ``hr.labour_rate.run`` for ``hr_officer`` (withheld by 1004). Our own choice until the employer
-  answers. Nobody is assigned. Same owner-only bypass as 1004 for the ACTIVE role.
+* Matrix v10.1: ``hr.labour_rate.run`` for ``hr_officer`` (withheld by 1004; our own choice until the employer
+  answers), and the approvers of a pay change (DEC-022, employer card 2026-12-23 10:32 UTC): the performance
+  stage for the existing role ``production_manager``, the management stage for ``owner_admin``, each with the
+  right to list, open and decide a request. ``hr.payroll.read`` is NOT given to the production manager. Nobody
+  is assigned. Same owner-only bypass as 1004 for the ACTIVE roles.
+* ``owner_admin`` is TECHNICAL, so the two business approvals he gets join the explicit exception of DEC-003 in
+  the three guard functions (bodies of 0054, 31 -> 33 pairs), as 0033, 0042, 0049 and 0054 did.
 
 Reverse: **refused** (``PHASE10_LABOUR_ROLLBACK_REFUSED``) while a labour rate run or an OVERHEAD estimate line
 exists: the column decides who may see a rate, and the old CHECK does not know the new lines. Otherwise
@@ -15,15 +20,32 @@ everything of before is restored. Frozen data: no application code is imported.
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from importlib import import_module
 from typing import Any
 
 from django.db import migrations, models
 from django.db.models import Q
 
 MATRIX_VERSION = "10.1"
-PREVIOUS_VERSION = "10.0"
-ROLE = "hr_officer"
-ACTION = "hr.labour_rate.run"
+PREVIOUS_VERSIONS = {"hr_officer": "10.0", "owner_admin": "10.0", "production_manager": "6.0"}
+GRANTS: dict[str, tuple[str, ...]] = {
+    "hr.labour_rate.run": ("hr_officer",),
+    "hr.payroll_request.read": ("production_manager", "owner_admin"),
+    "hr.payroll_request.decide": ("production_manager", "owner_admin"),
+    "hr.payroll_performance.decide": ("production_manager",),
+    "hr.payroll_management.decide": ("owner_admin",),
+}
+_v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+V101_OWNER_BA: str = (
+    _v60.V60_OWNER_BA + ",\n           'hr.payroll_request.decide', 'hr.payroll_management.decide'"
+)
+OWNER_REVERSE_SQL: str = _v60.FORWARD_SQL  # the guard bodies as 0054 left them (byte-identical)
+OWNER_FORWARD_SQL = OWNER_REVERSE_SQL.replace(_v60.V60_OWNER_BA, V101_OWNER_BA).replace(
+    "+ DEC-094 (matrix v6.0): owner_admin holds exactly these 31",
+    "+ DEC-094 + DEC-022 (matrix v10.1): owner_admin holds exactly these 33",
+)
+assert OWNER_FORWARD_SQL.count(V101_OWNER_BA) == 3
+assert "exactly these 33" in OWNER_FORWARD_SQL
 USED = {
     "hr_labour_rate_run": "SELECT EXISTS (SELECT 1 FROM public.hr_labour_rate_run)",
     "costing_estimate_line": "SELECT EXISTS (SELECT 1 FROM public.costing_estimate_line "
@@ -69,8 +91,8 @@ NO_OVERHEAD_RATE = Q(
 
 
 @contextmanager
-def _open_role(schema_editor: Any, version: str) -> Iterator[None]:
-    """The grants of the ACTIVE role may change inside; afterwards it has the matrix ``version``."""
+def _open_roles(schema_editor: Any, versions: dict[str, str]) -> Iterator[None]:
+    """The grants of the ACTIVE roles may change inside; afterwards they have the matrix ``versions``."""
     run = schema_editor.execute
     run("SET CONSTRAINTS ALL IMMEDIATE")
     run("ALTER TABLE platform_role_permission DISABLE TRIGGER trg_role_permission_guard")
@@ -78,27 +100,31 @@ def _open_role(schema_editor: Any, version: str) -> Iterator[None]:
     run("SET CONSTRAINTS ALL IMMEDIATE")  # flush deferred FK checks before ALTER
     run("ALTER TABLE platform_role_permission ENABLE TRIGGER trg_role_permission_guard")
     run("ALTER TABLE platform_role DISABLE TRIGGER trg_role_kind_guard")
-    run("UPDATE platform_role SET matrix_version = %s WHERE code = %s", [version, ROLE])
+    for code, version in versions.items():
+        run("UPDATE platform_role SET matrix_version = %s WHERE code = %s", [version, code])
     run("SET CONSTRAINTS ALL IMMEDIATE")
     run("ALTER TABLE platform_role ENABLE TRIGGER trg_role_kind_guard")
 
 
 def grant(apps: Any, schema_editor: Any) -> None:
     db = schema_editor.connection.alias
-    role = apps.get_model("platform_core", "Role").objects.using(db).get(code=ROLE)
-    with _open_role(schema_editor, MATRIX_VERSION):
-        apps.get_model("platform_core", "RolePermission").objects.using(db).create(
-            role=role, permission_id=ACTION, grant_mode="SCOPE", max_sensitivity=""
-        )
+    roles = {r.code: r for r in apps.get_model("platform_core", "Role").objects.using(db).all()}
+    with _open_roles(schema_editor, dict.fromkeys(PREVIOUS_VERSIONS, MATRIX_VERSION)):
+        for action, codes in GRANTS.items():
+            for code in codes:
+                apps.get_model("platform_core", "RolePermission").objects.using(db).create(
+                    role=roles[code], permission_id=action, grant_mode="SCOPE", max_sensitivity=""
+                )
 
 
 def revoke(apps: Any, schema_editor: Any) -> None:
-    with _open_role(schema_editor, PREVIOUS_VERSION):
-        schema_editor.execute(
-            "DELETE FROM platform_role_permission WHERE permission_action = %s "
-            "AND role_id = (SELECT id FROM platform_role WHERE code = %s)",
-            [ACTION, ROLE],
-        )
+    with _open_roles(schema_editor, PREVIOUS_VERSIONS):
+        for action, codes in GRANTS.items():
+            schema_editor.execute(
+                "DELETE FROM platform_role_permission WHERE permission_action = %s "
+                "AND role_id IN (SELECT id FROM platform_role WHERE code = ANY(%s))",
+                [action, list(codes)],
+            )
 
 
 def forward(apps: Any, schema_editor: Any) -> None:
@@ -152,6 +178,7 @@ class Migration(migrations.Migration):
             ),
         ),
         migrations.RunSQL(sql=GUARD_FWD, reverse_sql=GUARD_REV),
+        migrations.RunSQL(sql=OWNER_FORWARD_SQL, reverse_sql=OWNER_REVERSE_SQL),
         migrations.RunPython(grant, revoke),
         migrations.RunPython(forward, refuse_while_used),  # last here, so first in the reverse
     ]

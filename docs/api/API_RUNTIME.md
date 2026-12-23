@@ -686,7 +686,8 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 44 of 45 op
 
 - **Roles**: matrix v10.1, seeded by migrations 1004 and 1005 ([PHASE_10_PERMISSION_MATRIX.md](../security/PHASE_10_PERMISSION_MATRIX.md);
   P10-D1 (a), PROVISIONAL). No person is assigned to a new role; without a role every operation answers 403. A pay
-  request cannot pass its first stage yet: no role holds the performance review or the management approval.
+  request is decided by the production manager, then the HR manager, then the owner (`owner_admin`). A request about the only
+  holder of the role of its stage waits there (matrix document, "A request about a decider himself").
 - **Order**: rate limit, session, permission (+ fresh MFA), `Idempotency-Key`, `If-Match`, body, engine. A
   permission held outside the GLOBAL scope gives an empty list and 404 elsewhere (also for the list of pay
   requests, because that refusal is audited).
@@ -694,7 +695,9 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 44 of 45 op
   `ETag` and body of the first answer and `Idempotent-Replayed: true`; it needs the present permission and scope.
 - **Pay decisions**: a request that the caller's list hides is 404 like an unknown id, whatever its version or
   stage, and the attempt is audited.
-- **Pay**: a value leaves the server only in the two `POST .../view` operations (purpose in the body, fresh
+- **Pay**: `POST /hr/pay-change-requests/{id}/view` also answers a decider without `hr.payroll.read`, only while the request waits at
+  his stage and is not about himself; otherwise 404 (403 `OWN_RECORD` about himself).
+- A value leaves the server only in the two `POST .../view` operations (purpose in the body, fresh
   MFA, one access-log row per answer). A refused attempt leaves one DENIED audit row, except above the rate
   limit. The body is not logged, cached or hashed without a key; the frames that hold it are marked for error
   reports.

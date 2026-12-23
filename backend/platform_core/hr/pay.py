@@ -2,15 +2,17 @@
 INV-10-07, -08). Pay is the full cost to the employer per Jalali year (P10-D9).
 
 * **Values** exist only encrypted (``vault``) and in the answers of :func:`get_member_pay` and
-  :func:`get_pay_request`. Those two need ``hr.payroll.read`` with a fresh MFA and write
+  :func:`get_pay_request`. Those two need ``hr.payroll.read`` with a fresh MFA (a request also opens for the
+  decider of the stage it is waiting at, and for nobody else without that permission) and write
   ``hr_pay_access_log`` in the transaction of the read: without the row there is no answer. This transaction
   is the outermost one, so nothing can undo the row after the answer. A refused attempt is audited.
   ``reason``, ``note`` and ``purpose`` may quote a value: they stay in their own column.
 * **Stages.** Each stage is decided by one person who is neither the requester nor the writer, nor an earlier
-  decider, nor the member. WHO decides a stage is open (names, DEC-022), so it is a permission:
+  decider, nor the member. WHO decides a stage (DEC-022) is a permission:
   ``hr.payroll_request.decide`` of the contract plus the one of the stage (:data:`STAGE_PERMISSION`). With the
-  contract permission alone an HR person could give the management approval. Migration 1004 gives the HR stage
-  to ``hr_manager`` and the other two to no role, so a request stops at the first stage until they are named.
+  contract permission alone an HR person could give the management approval. Performance: production manager,
+  HR: HR manager, management: owner (matrix v10.1, 1005). A request about the only person who could decide its
+  stage waits there: nobody steps in, another holder of the same role has to be assigned.
 * **Effect.** The pay record is written in the transaction of the last approval when the start date has come,
   otherwise by :func:`apply_due_pay` on that day; ``created_by`` is the person who gave the last approval.
   Requests that could never take effect are refused (start not after the newest record, or equal to that of
@@ -495,15 +497,23 @@ def get_member_pay(
 def get_pay_request(
     caller: Caller, pay_request_id: uuid.UUID, *, purpose: Any, request_id: uuid.UUID | None = None
 ) -> dict[str, Any]:
-    """Needs the permission of the contract and ``hr.payroll.read``: it shows a pay value."""
+    """It shows a pay value, so besides the permission of the contract it needs ``hr.payroll.read``, or the
+    one of the stage the request is waiting at. Whoever has only the latter sees no other request and none
+    about himself, and this one no longer after the stage is decided."""
     with refusal_audited(caller, "hr.pay.read", REQUEST, pay_request_id, request_id):
         authorize(caller, READ)
-        authorize(caller, PAY_READ)
+        stages = [] if _may(caller, PAY_READ) else _stages(caller)
+        if not stages:
+            authorize(caller, PAY_READ)
         why = text(purpose, field="purpose")
         with unit_of_work(caller.context(request_id), require_event=False) as uow:
             req = PayChangeRequest.objects.filter(pk=pay_request_id).first()
-            if req is None:
+            if req is None or (stages and req.stage not in stages):
                 raise NotFound()
+            if stages:
+                authorize(caller, STAGE_PERMISSION[PayStage(req.stage)])  # its fresh MFA
+                not_own(caller, WorkforceMember.objects.get(pk=req.member_id))
+                not_maker(caller, req.requested_by_id, req.created_by_id)
             log_id = _log(uow, caller, req.member_id, why, request_id, req)
             value = vault.unseal(
                 req.proposed_salary_value_encrypted,

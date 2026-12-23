@@ -67,8 +67,8 @@ DECIDE_GENERIC: Final = "platform.workflow.approval.decide"
 OWNER_ROLE: Final = "owner_admin"
 # DEC-056 (matrix v1.1 + v1.2 extension 2026-11-10) + DEC-057 (matrix v2.0, 2026-11-12) + DEC-062 (matrix
 # v3.0, 2026-12-07) + DEC-074 (matrix v4.0 APPROVED, 2026-12-17) + DEC-084 (v5.0) + DEC-094 (v6.0 APPROVED,
-# 2026-12-22): business-approval permissions the owner holds directly (= the 31 pairs of the DB guard,
-# migrations 0033 / 0042 / 0049 / 0054). Never his own request. Not
+# 2026-12-22) + DEC-022 (v10.1, 2026-12-23): business-approval permissions the owner holds directly (= the 33
+# pairs of the DB guard, migrations 0033 / 0042 / 0049 / 0054 / 1005). Never his own request. Not
 # the owner's: ``engineering.die_code.issue``, ``commercial.cliche_artwork.approve``,
 # ``engineering.package.release`` (DEC-062 "only" answers), ``engineering.time_standard.publish`` (DEC-074).
 OWNER_BA_ACTIONS: Final = frozenset(
@@ -109,6 +109,10 @@ OWNER_BA_ACTIONS: Final = frozenset(
         "integration.reconciliation.signoff",
         "warehouse.count.approve",
         "supply.requisition.approve",
+        # DEC-022 (employer card 2026-12-23 10:32 UTC), matrix v10.1 (1005): the last stage of a pay change.
+        # The first of the two is held by every decider and decides nothing without the one of the stage
+        "hr.payroll_request.decide",
+        "hr.payroll_management.decide",
     }
 )
 

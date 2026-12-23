@@ -165,7 +165,7 @@ def test_migration_0027_reverse_is_exact_and_forward_restores_it() -> None:
     # three roles on; 0027 alone writes 2.2 (checked below)
     assert before[2] == {
         **dict.fromkeys(V22.CHANGED_ROLES, "4.0"),
-        "owner_admin": "10.0",
+        "owner_admin": "10.1",
         "management_viewer": "10.0",
     }
     with connection.schema_editor(atomic=True) as editor:

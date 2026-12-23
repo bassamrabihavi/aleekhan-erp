@@ -1624,7 +1624,10 @@ paths:
           $ref: openapi-draft.yaml#/components/responses/RateLimited
       x-aleekhan-additional-permissions:
       - hr.payroll.read
-      description: Shows a pay value, so hr.payroll.read is needed as well. Each call writes one access-log row.
+      description: Shows a pay value, so it needs hr.payroll.read as well, or the permission of the stage the request is
+        waiting at (x-aleekhan-stage-permissions of decidePayChangeRequest). Whoever has only the latter gets 404 for a
+        request at another stage, also after his own decision, and 403 for one about himself. Each answer writes one
+        access-log row.
       x-aleekhan-rate-limit: pay_view
   /hr/pay-change-requests/{pay_request_id}/submit:
     parameters:
