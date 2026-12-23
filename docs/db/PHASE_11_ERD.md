@@ -43,7 +43,7 @@ If it waited in review, its start moves to the publication (1102, added in 11.3)
 
 **Which revision applies at time t:** of the revisions of one scope with status PUBLISHED or SUPERSEDED and `effective_from
 <= t`, the one published last. The old revision therefore stays in effect until the new one starts.
-Which scope wins over another is part of N11-2 (to be confirmed) and is not in the database.
+Which scope wins over another is N11-12 (open, not asked yet) and is not in the database.
 
 ## 2. Migrations
 | Migration | Content | Reverse |

@@ -15,8 +15,8 @@ from django.db.models.functions import Now
 
 from platform_core.engine.context import Actor, RequestContext, db_now
 from platform_core.engine.uow import NothingToDo, unit_of_work_or_nothing
+from platform_core.rules import gates
 from platform_core.rules.p11common import record11
-from platform_core.rules.refusals import ProposalNotDecided
 
 from . import policy
 from .models import (
@@ -35,7 +35,7 @@ BATCH: Final = 500  # TECHNICAL DEFAULT: questions of one pass
 def purge_texts() -> dict[str, int]:
     days = policy.RETENTION_DAYS
     if days is None:
-        raise ProposalNotDecided("N11-6")
+        gates.refuse_ref("N11-6")
     before = db_now() - timedelta(days=days)
     stats = {"questions": 0, "conversations": 0}
     with unit_of_work_or_nothing(RequestContext(Actor.system())) as uow:

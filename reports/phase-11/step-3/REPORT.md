@@ -63,6 +63,18 @@ customer. This makes many flags; to be tried in the UAT.
 - Gateway status: new `stopped_by` (PERSON, COST_REPORT or null). Usage rows: new `excess_count`.
 - New `error_code` value `COST_REPORT_ABOVE_BOUND`.
 
+## 1b. Decision numbers (2026-12-23, after the merge of PHASE_06)
+
+- The gates now know the numbers of the log: N11-1 = DEC-134, N11-2 = DEC-133, N11-3 rest = DEC-135, N11-4 = DEC-136,
+  N11-6 = DEC-137, N11-7 = DEC-138, N11-8 = DEC-139, N11-9 = DEC-140, N11-10 = DEC-141, N11-11 = DEC-142. A test compares them
+  with `control/decisions`.
+- **A refusal names the DEC number** in `decision_id`, with the reason `GOVERNANCE_NOT_OPEN`. `PROPOSAL_NOT_DECIDED` is left for
+  an item without a number.
+- **DEC-133 is in the registry.** It opens the creation of a rule and nothing else.
+- **Which scope wins is N11-12**, a new open proposal with its own gate and without a number. DEC-133 does not open it; a test
+  proves it.
+- The merge changed no file below `backend/` and no contract. Only the decision files, which the new test reads, matter here.
+
 ## 2. Part B: what was built
 
 | Piece | Where |
@@ -85,16 +97,16 @@ PHASE_06 code was not touched.
 
 | Closed | Waits for |
 |---|---|
-| every new operation | the planned permissions (N11-1) |
-| retry; replay and discard of dead letters | N11-8 |
-| store health samples | a retention period. It has no N11 number |
-| start a conversation, ask, confirm | N11-6 and N11-9 |
-| turn the assistant on | N11-9 and N11-6; then a provider, the retention days, a ceiling and a data key |
-| ceiling and tariff | N11-9 |
+| every new operation | the planned permissions (DEC-134, N11-1) |
+| retry; replay and discard of dead letters | DEC-139 (N11-8) |
+| store health samples | DEC-142 (N11-11), a retention period |
+| start a conversation, ask, confirm | DEC-137 (N11-6) and N11-9 |
+| turn the assistant on | DEC-140 (N11-9) and N11-6; then a provider, the retention days, a ceiling and a data key |
+| ceiling and tariff | DEC-140 (N11-9) |
 | approve a tool for a role | DEC-110: answered; its registry line waits for the review of the rework |
 | stock tool | also the PHASE_06 Gate |
-| capacity, downtime, GAP and production tools | N11-10; they cannot even be proposed |
-| note from an answer | N11-7 |
+| capacity, downtime, GAP and production tools | DEC-141 (N11-10); they cannot even be proposed |
+| note from an answer | DEC-138 (N11-7) |
 
 DEC-024 has no gate: there is no code that could stop a job by force.
 
@@ -142,7 +154,7 @@ Run again after the rework:
 |---|---|---|
 | regression tests of R1, assistant races | 180 passed | `pytest-rework-ai-review.txt` |
 | assistant: engine, filter, static | 245 passed | `pytest-rework-ai.txt` |
-| rules, fields, expression, races, planned contract | 191 passed | `pytest-rework-phase11-a.txt` |
+| rules, fields, expression, races, planned contract | 192 passed | `pytest-rework-phase11-a.txt` |
 | schema, monitoring; existing jobs, registry and PHASE_06 rule tests | 358 passed | `pytest-rework-phase11-b.txt` |
 | existing migrations and those of PHASE_11, three databases | 14 + 9 + 11 passed | `pytest-rework-migrations-a.txt`, `-b`, `-c` |
 | migration round trip | ROUNDTRIP OK, exit 0 | `db_roundtrip-rework.txt` |
@@ -177,16 +189,16 @@ the console output of the dead letters had a new field; the code was corrected a
 - **Timers.** No systemd timer exists for `run_rule_simulations`, `run_ai_requests` and `run_housekeeping --queued`.
 - **Provider health** is `UNKNOWN`: a test call would cost money.
 - `docs/integration/EVENT_CATALOGUE.md` needs the new types at integration.
-- **N11-2 is answered** (option (a), 2026-12-23 04:34 UTC). Its number is not in the log, so creating a rule stays closed.
-  The same gate also covers "which scope wins", which the text of the choice does not mention. Confirm this first.
+- **Contract.** `phase-11.yaml` still names the N11 items as pending. In 11.4 they get their numbers, and `createRule` loses
+  its marker (DEC-133 is approved).
 
 ## 8. Questions
 
-1. When two scopes of one rule fit, does the more specific one win (part of N11-2)?
-2. How long are health samples kept? It needs a number in the decision list.
-3. N11-9: provider, account, ceiling, tariff, and Jalali or Gregorian month?
-4. N11-6: how many days are questions and answers kept?
-5. N11-1: who uses the assistant, who turns it on, who approves tools?
+1. When two scopes of one rule fit, does the more specific one win (N11-12)?
+2. How long are health samples kept? (DEC-142)
+3. DEC-140 (N11-9): provider, account, ceiling, tariff, and Jalali or Gregorian month?
+4. DEC-137 (N11-6): how many days are questions and answers kept?
+5. DEC-134 (N11-1): who uses the assistant, who turns it on, who approves tools?
 6. Are the technical limits in `ai/policy.py` acceptable (30 questions an hour, 3 open, 6 calls, 60 s a call)?
 
 ## 9. Rollback

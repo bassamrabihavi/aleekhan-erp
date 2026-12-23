@@ -46,35 +46,34 @@ decides on the committed result of the winner.
 
 | Operation | Needs |
 |---|---|
-| create a rule | N11-2: answered (a) on 2026-12-23, number not in the log yet |
-| approve, reject, publish a rule | DEC-111 |
+| create a rule | DEC-133: approved (a), gate open |
+| approve, reject, publish a rule | DEC-111: approved, gate open |
 | publish a rule, use its result | also the decision the rule names (`decision_id`) |
-| roll a rule back | DEC-111 and N11-3 |
-| two scopes of one rule fit one record | N11-2; which scope wins is still to be confirmed |
-| publish or retire a field; approve, reject, publish, roll back a layout; write values | N11-4 |
-| write values of a serial | N11-4 and N11-1 |
-| repeat a job; replay or discard a dead letter | N11-8 |
-| store health samples | a retention period (`HEALTH_SAMPLE_RETENTION`, no N11 number) |
-| start a conversation, ask, confirm | N11-6 and N11-9 |
-| turn the assistant on | N11-9 and N11-6, then provider, retention days, ceiling, data key |
-| set the ceiling and tariff | N11-9 |
+| roll a rule back | DEC-111 and DEC-135 (N11-3, the open rest) |
+| two scopes of one rule fit one record | N11-12: which scope wins; not asked yet, no number |
+| publish or retire a field; approve, reject, publish, roll back a layout; write values | DEC-136 (N11-4) |
+| write values of a serial | DEC-136 (N11-4) and DEC-134 (N11-1) |
+| repeat a job; replay or discard a dead letter | DEC-139 (N11-8) |
+| store health samples | DEC-142 (N11-11), a retention period |
+| start a conversation, ask, confirm | DEC-137 (N11-6) and DEC-140 (N11-9) |
+| turn the assistant on | DEC-140 (N11-9) and DEC-137 (N11-6), then provider, retention days, ceiling, data key |
+| set the ceiling and tariff | DEC-140 (N11-9) |
 | approve a tool for a role | DEC-110: answered, registry line after the review of the rework |
 | use the stock tool | also `PHASE_06_GATE` |
-| capacity, downtime, GAP, production tools | N11-10: cannot be proposed or used |
-| keep a suggestion as a note | N11-7 |
+| capacity, downtime, GAP, production tools | DEC-141 (N11-10): cannot be proposed or used |
+| keep a suggestion as a note | DEC-138 (N11-7) |
 
 Without a gate: stop of the assistant, cancel, archive, dismiss, reject, revoke. They only take something away.
 Force stop (DEC-024) has no gate either: there is no code behind it.
 
-**Naming an undecided proposal.** `RULE_NOT_APPROVED` carries a `decision_id` of the form `DEC-###`. An N11 item
-has no number, and none is invented. The refusal then has no `decision_id` and names the item in `errors[]`:
-`{"field": "pending_proposal", "code": "N11-4"}`. `PROPOSAL_DECISION` in `rules/gates.py` maps the item to its
-number as soon as the decision log has one.
+**Naming.** A closed gate answers `RULE_NOT_APPROVED` with the reason `GOVERNANCE_NOT_OPEN` and the number in `decision_id`.
+`PROPOSAL_DECISION` in `rules/gates.py` maps each N11 item to its number; a test compares it with the decision log. An
+item without a number (N11-12) has no `decision_id`: the reason is `PROPOSAL_NOT_DECIDED`, and `errors[]` names it:
+`{"field": "pending_proposal", "code": "N11-12"}`. No number is invented.
 
-**Opening a gate** takes two reviewed lines: the number in `PROPOSAL_DECISION`, the decision in
-`engine/rules.APPROVED_RULE_DECISIONS`. DEC-111 is in the registry since the review of 11.3. The line of DEC-110 waits
-until the rework of the filter is reviewed. Every other gate is closed. The planned permissions do
-not exist either, so every call ends with `ACCESS_DENIED`.
+**Opening a gate** takes one reviewed line in `engine/rules.APPROVED_RULE_DECISIONS`. DEC-111 and DEC-133 are there. DEC-110
+waits until the rework of the filter is reviewed. Every other gate is closed. The planned permissions do not exist either,
+so every call ends with `ACCESS_DENIED`.
 
 ## 4. Rules
 

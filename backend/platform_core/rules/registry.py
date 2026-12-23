@@ -8,7 +8,8 @@ these functions like those of every other module.
 
 The permission keys are the planned ones (N11-1 is open). No migration creates them, so today every call ends
 with ``ACCESS_DENIED``. What the rule needs besides: DEC-111 for approve / publish, the decision named by the
-rule in the reviewed registry for publish, N11-3 for a rollback, N11-2 for a new rule (``gates.py``).
+rule in the reviewed registry for publish, DEC-135 (N11-3) for a rollback, DEC-133 (N11-2, approved)
+for a new rule (``gates.py``).
 Publishing changes the content of a rule; it never unlocks a decision (P11-C-02).
 """
 

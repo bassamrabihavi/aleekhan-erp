@@ -4,7 +4,7 @@
   RAM figure (P11-C-14). What nothing measures is ``UNKNOWN``.
 * The measurements are the ones of ``ops/monitoring.py``; the limits are its technical defaults. No name of a
   person or customer, no payload, file name or error text appears.
-* :func:`sample_health` stores one row per subsystem. It is **closed** (gate ``HEALTH_SAMPLE_RETENTION``):
+* :func:`sample_health` stores one row per subsystem. It is **closed** (gate ``N11-11`` = DEC-142):
   samples cannot be deleted and one sample blocks the rollback of 1103, so a retention period and its deletion
   come first.
 """

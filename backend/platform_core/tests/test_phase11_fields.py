@@ -183,8 +183,8 @@ def test_field_and_layout_gates_are_closed_as_delivered(p: w.People, monkeypatch
         partial(put, p.author, c, {"syn_x": "1"}),
     ]
     for call in calls:
-        err = refused(call, "RULE_NOT_APPROVED", R11.PROPOSAL_NOT_DECIDED)
-        assert err.errors[1].code == "N11-4"
+        err = refused(call, "RULE_NOT_APPROVED", R11.GOVERNANCE_NOT_OPEN)
+        assert err.decision_id == "DEC-136"
     # drafting, submitting and looking are open
     layouts.submit_revision(p.author.caller, lay.pk, rev.pk, expected_version=rev.row_version)
     assert values_of(p.author, c) == {}
@@ -538,9 +538,9 @@ def test_serial_values_wait_for_a_permission(p: w.People, monkeypatch: pytest.Mo
     w.grant(w.AUTHOR, "identity.serial.read")
     w.open_gates(monkeypatch, "N11-4")
     err = refused(
-        partial(put, p.author, s, {"syn_x": "1"}, "serial"), "RULE_NOT_APPROVED", R11.PROPOSAL_NOT_DECIDED
+        partial(put, p.author, s, {"syn_x": "1"}, "serial"), "RULE_NOT_APPROVED", R11.GOVERNANCE_NOT_OPEN
     )
-    assert err.errors[1].code == "N11-1"
+    assert err.decision_id == "DEC-134"
     w.open_gates(monkeypatch, "N11-4", "N11-1")
     refused(partial(put, p.author, s, {"syn_x": "1"}, "serial"), STATE, R11.RECORD_NOT_EDITABLE)
 

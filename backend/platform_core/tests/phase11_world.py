@@ -3,8 +3,8 @@
 * :func:`grant_planned`  TEST-ONLY: the planned permission keys (N11-1 is open, no migration creates them) are
   added to the throw-away test database and granted to existing roles, so the engine behind the permission can
   be tried. Who really gets them is the answer to N11-1.
-* :func:`open_gates`     TEST-ONLY: DEC-111 and, per proposal ``N11-x``, an invented decision ``DEC-9xx`` are
-  put into the reviewed registry for one test. The production registry is not changed.
+* :func:`open_gates`     TEST-ONLY: DEC-111 and, per proposal ``N11-x``, its decision (invented if it has
+  none) are put into the reviewed registry for one test. The production registry is not changed.
 """
 
 from __future__ import annotations
@@ -29,18 +29,7 @@ from platform_core.rules import gates, registry
 from platform_core.rules.models import RuleDefinition, RuleRevision
 
 RULE_DECISION = "DEC-999"  # invented; the decision the synthetic rules name
-PROPOSALS = {  # invented numbers
-    "N11-1": "DEC-991",
-    "N11-2": "DEC-992",
-    "N11-3": "DEC-993",
-    "N11-4": "DEC-994",
-    "N11-6": "DEC-986",
-    "N11-7": "DEC-987",
-    "N11-8": "DEC-988",
-    "N11-9": "DEC-989",
-    "HEALTH_SAMPLE_RETENTION": "DEC-981",
-    "PHASE_06_GATE": "DEC-982",
-}
+PROPOSALS = {"N11-12": "DEC-992", "PHASE_06_GATE": "DEC-982"}  # invented; the others have their real number
 AUTHOR, CHECKER, OWNER = "product_data_steward", "code_rule_approver", "owner_admin"
 _PLAIN = (
     "platform.rule.read",
@@ -119,10 +108,9 @@ def world(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def open_gates(monkeypatch: pytest.MonkeyPatch, *refs: str, rule: bool = True) -> None:
     """``refs``: DEC-### or N11-x. ``rule``: also the invented decision the synthetic rules name."""
-    named = {r: PROPOSALS[r] for r in refs if not r.startswith("DEC-")}
-    monkeypatch.setattr(
-        gates, "PROPOSAL_DECISION", MappingProxyType({k: named.get(k) for k in gates.PROPOSAL_DECISION})
-    )
+    real = {k: None if k in PROPOSALS else v for k, v in gates.PROPOSAL_DECISION.items()}
+    named = {r: real[r] or PROPOSALS[r] for r in refs if not r.startswith("DEC-")}
+    monkeypatch.setattr(gates, "PROPOSAL_DECISION", MappingProxyType({**real, **named}))
     decisions = {
         *(r for r in refs if r.startswith("DEC-")),
         *named.values(),
@@ -133,7 +121,7 @@ def open_gates(monkeypatch: pytest.MonkeyPatch, *refs: str, rule: bool = True) -
     )
 
 
-ALL = ("DEC-111", "N11-1", "N11-2", "N11-3", "N11-4")
+ALL = ("DEC-111", "N11-1", "N11-2", "N11-3", "N11-4", "N11-12")
 
 
 @dataclass(frozen=True)

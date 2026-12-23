@@ -40,7 +40,7 @@
       "log_path": "reports/phase-11/step-3/logs/pytest-rework-ai.txt"
     },
     {
-      "command": "pytest rules, fields, expression, races, planned contract (191 passed)",
+      "command": "pytest rules, fields, expression, races, planned contract (192 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-3/logs/pytest-rework-phase11-a.txt"
     },
@@ -138,9 +138,9 @@
     "DEC-111: registry line added in the rework",
     "DEC-110 is answered; its registry line waits for the review of the rework",
     "DEC-023 answered in part (external cloud); the rest is N11-9",
-    "N11-2 is answered, option (a), 2026-12-23 04:34 UTC; its number is not in the log yet, the gate stays closed under the proposal name",
-    "Open: N11-1, N11-3 (rest), which scope of a rule wins (part of N11-2), N11-4, N11-6, N11-7, N11-8, N11-9, N11-10, DEC-024",
-    "Without a number: retention period of the health samples"
+    "DEC-133 (N11-2) APPROVED option (a), 2026-12-23 04:34 UTC: registry line added, opens the creation of a rule only",
+    "Open: DEC-134 (N11-1), DEC-135 (N11-3 rest), DEC-136 (N11-4), DEC-137 (N11-6), DEC-138 (N11-7), DEC-139 (N11-8), DEC-140 (N11-9), DEC-141 (N11-10), DEC-142 (N11-11, retention of health samples), DEC-024; without a number: N11-12 (which scope of a rule wins)",
+    "A refusal names the DEC number; the numbers are compared with the decision log by a test"
   ],
   "risks": [
     "The contract of 11.4 needs new wording: confirmAiQuestion is always required; new fields flagged_items, answer_withheld, stopped_by, excess_count; new error code COST_REPORT_ABOVE_BOUND",

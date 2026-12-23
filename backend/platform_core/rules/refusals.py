@@ -5,9 +5,10 @@ Same style as ``warehouse/refusals.py``: the top-level ``code`` is one of the ca
 of ``x-aleekhan-conventions.refusal_reasons`` in ``docs/api/planned/phase-11.yaml`` keep their name and code;
 the others are additive. Golden: ``tests/golden/phase11_refusals.golden.json``.
 
-A gate that waits for a proposal without a decision number (``N11-x``) raises :class:`ProposalNotDecided`:
+A closed gate names the decision number in ``decision_id``. One that waits for a proposal without a
+decision number (``N11-x``) raises :class:`ProposalNotDecided`:
 ``RULE_NOT_APPROVED`` **without** ``decision_id``, the proposal is named in ``errors[]``
-(``{"field": "pending_proposal", "code": "N11-4"}``). No DEC number is invented.
+(``{"field": "pending_proposal", "code": "N11-12"}``). No DEC number is invented.
 
 ``detail`` texts are generic: never a person, a customer, a field value or an expression.
 """

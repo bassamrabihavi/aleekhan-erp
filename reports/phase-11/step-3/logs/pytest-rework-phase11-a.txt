@@ -1,5 +1,5 @@
 $ pytest platform_core/tests/test_phase11_rules.py platform_core/tests/test_phase11_fields.py platform_core/tests/test_phase11_expression.py platform_core/tests/test_phase11_engine_races.py platform_core/tests/test_phase11_db_races.py platform_core/tests/test_phase11_review_r1.py platform_core/tests/test_api_contract_planned_phase11.py
 ........................................................................ [ 37%]
 ........................................................................ [ 75%]
-...............................................                          [100%]
-191 passed in 166.29s (0:02:46)
+................................................                         [100%]
+192 passed in 165.52s (0:02:45)

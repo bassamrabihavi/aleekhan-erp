@@ -24,7 +24,7 @@ from platform_core.identity import crypto
 from platform_core.ops.models import SubsystemState
 from platform_core.rules import gates
 from platform_core.rules.p11common import authorize, check_version, clean, db_guard, lock, reason_of, record11
-from platform_core.rules.refusals import R11, ProposalNotDecided, refuse
+from platform_core.rules.refusals import R11, refuse
 
 from . import budget, policy
 from .models import AiGateway, AiRequest, AiRequestState, GatewayState
@@ -58,7 +58,8 @@ def status(caller: Caller) -> dict[str, Any]:
 
 
 def _view(g: AiGateway) -> dict[str, Any]:
-    refs = [*gates.closed("enableAiGateway"), *gates.closed("approveAiToolPermission")]
+    closed = [*gates.closed("enableAiGateway"), *gates.closed("approveAiToolPermission")]
+    refs = [gates.decision_of(ref) or ref for ref in closed]
     return {
         "state": g.state,
         "provider_kind": g.provider_kind,
@@ -94,7 +95,7 @@ def enable(
         refuse(R11.AI_PROVIDER_UNKNOWN, field="provider_key", detail="not in the reviewed list of providers")
     days = policy.RETENTION_DAYS
     if days is None or days < 1:  # the decision is there, its value is not in the code yet
-        raise ProposalNotDecided("N11-6", "the retention period is not in the reviewed policy yet")
+        gates.refuse_ref("N11-6", "the retention period is not in the reviewed policy yet")
     if budget.newest() is None:
         refuse(R11.AI_BUDGET_NOT_SET, detail="the owner sets the cost ceiling first")
     crypto.current_key_ref()  # no key, no texts

@@ -145,7 +145,7 @@ def test_what_cannot_be_repeated(world: None, monkeypatch: pytest.MonkeyPatch) -
     assert owned
     assert attempt(failed_run(owned[0])) == ("STATE_TRANSITION_NOT_ALLOWED", ["JOB_OWNED_BY_MODULE"])
     w.open_gates(monkeypatch, *w.ALL)  # N11-8 closed again
-    assert attempt(old) == ("RULE_NOT_APPROVED", ["PROPOSAL_NOT_DECIDED", "N11-8"])
+    assert attempt(old) == ("RULE_NOT_APPROVED", ["GOVERNANCE_NOT_OPEN"])
     assert not JobRun.objects.filter(retry_of__isnull=False).exists()
 
 
@@ -208,7 +208,7 @@ def test_a_dead_letter_needs_gate_version_reason_and_shows_no_content(
     assert attempt(expected_version=99)[0] == "VERSION_CONFLICT"
     assert attempt(reason=" ")[0] == "VALIDATION_FAILED"
     w.open_gates(monkeypatch, *w.ALL)
-    assert attempt() == ("RULE_NOT_APPROVED", ["PROPOSAL_NOT_DECIDED", "N11-8"])
+    assert attempt() == ("RULE_NOT_APPROVED", ["GOVERNANCE_NOT_OPEN"])
 
 
 # -------------------------------------------------------------------------------------- queues and health
@@ -258,10 +258,10 @@ def test_samples_are_closed_until_a_retention_is_decided(
 ) -> None:
     assert code_of(health.sample_health) == (
         "RULE_NOT_APPROVED",
-        ["PROPOSAL_NOT_DECIDED", "HEALTH_SAMPLE_RETENTION"],
+        ["GOVERNANCE_NOT_OPEN"],
     )
     assert not HealthSample.objects.exists()
-    w.open_gates(monkeypatch, *w.ALL, "HEALTH_SAMPLE_RETENTION")
+    w.open_gates(monkeypatch, *w.ALL, "N11-11")
     n = health.sample_health()
     who = holder("employee").caller
     assert health.health_samples(who).count() == n > 10

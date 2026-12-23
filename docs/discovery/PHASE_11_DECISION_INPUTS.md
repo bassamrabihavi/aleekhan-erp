@@ -3,7 +3,8 @@
 Status: PREPARATORY DRAFT; PHASE_11 is not formally started. Nothing here decides anything. Recommendations are proposals.
 No threshold, retention period, price, budget or factory number is given; where one is needed the employer or IT must
 state it. Evidence and ids: `PHASE_11_DISCOVERY.md`. Register rows: `handoff/11_PROJECT_MANAGEMENT/DECISION_REGISTER.csv`
-(DEC-023 P0, answered 2026-12-22; DEC-024 P1 PROPOSED). `N11-x` numbers are temporary.
+(DEC-023 P0, answered 2026-12-22; DEC-024 P1 PROPOSED). `N11-x` names are temporary; the headings give
+the number of the decision log (added 2026-12-23). N11-12 has no number yet.
 
 ## DEC-023 (P0) — where the AI model runs: ANSWERED (b)
 **Exact card text.** Question: «دستیار هوشمند سیستم با کدام مدل کار کند؟ (DEC-023)». Chosen: «سرویس ابری بیرونی».
@@ -41,7 +42,7 @@ stop a runner process from the web.
 
 **Default?** (a) yes; it changes nothing. **Blocks:** `requestJobForceCancel` stays refusal-only in every option until built.
 
-## N11-1 (P0) — who may do what
+## N11-1 = DEC-134 (P0) — who may do what
 **Question.** Who drafts, approves and publishes rules and layouts, who uses and controls the assistant?
 - (a) **Table in Discovery §9: two new roles (rule editor, AI user); `config_approver` approves; the owner switches the
   gateway; IT may stop it. Recommended.** Nobody receives a role automatically.
@@ -58,25 +59,23 @@ author of the rule, also when the author is the owner. The database refuses it b
 Still open: the rest of the table (who drafts, AI users, gateway, operations) and who approves layouts. No right is granted
 by a migration of 11.2; the grants follow with a later matrix. Logged as DEC-111.
 
-## N11-2 (P1) — what the rule engine covers: ANSWERED (a)
+## N11-2 = DEC-133 (P1) — what the rule engine covers: ANSWERED (a)
 **Question.** Does page 47 replace the module rules, how do scopes rank, and which rule is first?
 - (a) **Catalogue of all rules, but rules that already have a home stay there (read-only on page 47); new rules without a
-  home use the registry. The more specific scope wins (style, product, line, unit, factory). Recommended.**
+  home use the registry. Recommended.** (The first version of this text also ranked the scopes; see N11-12.)
 - (b) Move all existing rules into one engine. Consequence: approved and golden-tested code rules must be migrated and
   re-approved.
 - (c) Catalogue only, no registry. Consequence: the Gate item "publish and rollback" is met only by module rules.
 
 **Answer.** Option (a), chosen by the employer on the decision card, 2026-12-23 04:34 UTC. Question: «صفحه قوانین، کدام
 قانون‌ها را مدیریت کند؟». Chosen: «نمایش همه، تغییر جدیدها». Page 47 shows all rules; existing rules are changed only in their
-modules; new rules are made and changed on page 47. The decision number is not in the log yet, so `createRule` stays closed
-under the name N11-2.
+modules; new rules are made and changed on page 47. Logged as DEC-133; `createRule` passes this gate.
 
-**To confirm before the gate opens: which scope wins** (style, product, line, unit, factory). It is part of option (a) above,
-but not of the text of the choice. The same gate name closes this case too (`rules/gates.py`, `scope_precedence`).
+**Not covered: which scope wins.** The card did not mention it. It is a proposal of its own: N11-12.
 
 **Still needed from the employer:** the first real rule and its value. None is proposed here, and it is never a default.
 
-## N11-3 (P0) — approval, publication and rollback of a rule
+## N11-3 = DEC-135 (P0) — approval, publication and rollback of a rule
 - (a) **Second person approves; publication needs passing golden cases and an approved decision; start time is never in the
   past; rollback republishes earlier approved content as a new revision by one authorised person with MFA and reason.
   Recommended.** Results already produced keep their rule version.
@@ -89,7 +88,7 @@ person (a) or two (b). In both cases the author of the restored rule cannot put 
 
 **Default?** (a) for the open part yes. **Blocks:** approve, reject, publish, rollback of rules (as marked in the contract).
 
-## N11-4 (P1) — dynamic fields and form layout
+## N11-4 = DEC-136 (P1) — dynamic fields and form layout
 **Question.** On which forms, who approves, and may a new field be mandatory?
 - (a) **First only customer, product, style, order and serial; second person approves; mandatory applies to records created
   after the start date; confidential (S3) fields are not allowed. Recommended.** Warehouse and production forms follow
@@ -116,7 +115,7 @@ never". Not chosen: the same with customer names; help about the program only.
 
 **Unblocks:** approving the tools of the four categories. The assistant itself still waits for N11-6 and N11-9.
 
-## N11-6 (P1) — keeping questions and answers
+## N11-6 = DEC-137 (P1) — keeping questions and answers
 **Question.** How long, and who may read them?
 - (a) **Text encrypted and readable only by the user; the auditor sees who, when, which tool and the result; text is
   deleted after a period the employer states. Recommended.**
@@ -127,7 +126,7 @@ This covers the copy in the company. The provider's own retention is part of N11
 **Default?** The access rule of (a) yes; the period no. Until it is stated no real question is accepted.
 **Blocks:** `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`.
 
-## N11-7 (P1) — suggestions of the assistant
+## N11-7 = DEC-138 (P1) — suggestions of the assistant
 - (a) **A suggestion is a note with a link to the page; a person acts there with his own permission, and may create a
   task himself with the existing function. Recommended.**
 - (b) A button creates a pre-filled task after the person confirms it. Quicker; the task must be marked as AI-suggested.
@@ -135,7 +134,7 @@ This covers the copy in the company. The provider's own retention is part of N11
 
 No option lets the assistant execute anything. **Default?** (a) yes. **Blocks:** `createAiActionProposal`.
 
-## N11-8 (P1) — retry and failed events on the web
+## N11-8 = DEC-139 (P1) — retry and failed events on the web
 - (a) **Owner and IT may replay a failed event; only the owner may discard one (as decided 2026-11-10); owner and IT may
   re-run housekeeping jobs; DXF, solver and BOM jobs are re-run only in their own pages. MFA and reason. Recommended.**
 - (b) Keep it on the server console only. No new web risk; IT needs server access for each case.
@@ -143,7 +142,7 @@ No option lets the assistant execute anything. **Default?** (a) yes. **Blocks:**
 
 **Default?** (a) yes. **Blocks:** `replayDeadLetter`, `discardDeadLetter`, `retryJob`.
 
-## N11-9 (P0) — provider, account and cost ceiling
+## N11-9 = DEC-140 (P0) — provider, account and cost ceiling
 **Needed from the employer. No default and no recommendation of a provider.** This document does not say which providers are
 suitable or available.
 1. **Provider.** It must be contractually available to the company in its country; confirmed in writing by the provider or
@@ -160,7 +159,7 @@ suitable or available.
 If no provider meets points 1 and 3, the gateway stays OFF and DEC-023 goes back to the employer.
 **Blocks:** `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`, `enableAiGateway`, `setAiBudget`.
 
-## N11-10 (P1, later) — may more data be sent?
+## N11-10 = DEC-141 (P1, later) — may more data be sent?
 **Question.** May available capacity, machine downtime, GAP cases and, once PHASE_07 exists, production status also be sent,
 under the same limits as N11-5? Each one can be answered separately.
 - (a) **No for now; decide after the pilot of the assistant. Recommended.** The assistant says it may not answer such
@@ -170,8 +169,28 @@ under the same limits as N11-5? Each one can be answered separately.
 **Default after 2 hours: none.** Data would leave the company, so only the employer's own word counts.
 **Blocks:** approval of `capacity_available`, `machine_downtime`, `material_gap_status`, `production_status`. Nothing else.
 
+## N11-11 = DEC-142 (P1) — how long are health samples kept?
+**Question.** After how many days is a stored health sample deleted? **Recommendation:** none; IT or the employer states the
+number. A stored sample blocks the rollback of the PHASE_11 database.
+**Default?** no. **Blocks:** storing samples. The live health view works without them.
+
+## N11-12 (P1) — two scopes of one rule fit: which one wins?
+**Question.** A rule has one value for the whole factory and another for one style. Which value applies to that style?
+- (a) **The more specific one: style, then product, line, unit, factory. Recommended.**
+- (b) None: the system stops and asks for a correction, as today.
+- (c) The more general one.
+
+Not asked yet and without a number. DEC-133 does not answer it. **Default?** (a) after it was asked.
+**Blocks:** only the use of a rule when two of its scopes fit the same record; the answer is then `RULE_NOT_APPROVED`.
+
+## Known limit to test in the UAT
+A customer name made only of ordinary words (for example «تولید جدید») is replaced also for a person without the customer
+right. The replacement shows that such a customer exists. The alternative is that the name leaves the company. UAT: a
+person without the right asks about such a name and about an invented one of the same kind; the employer decides whether
+the difference is acceptable.
+
 ## Technical defaults for IT to confirm (not business decisions)
-Health sampling interval and retention, alert receivers, AI limits (rows, calls, time, requests per user). Existing
+Health sampling interval (retention: N11-11), alert receivers, AI limits (rows, calls, time, requests per user). Existing
 monitoring limits stay as they are in `docs/ops/JOB_MONITORING.md`. No value is proposed in this step.
 
 ## Summary
@@ -179,13 +198,15 @@ monitoring limits stay as they are in `docs/ops/JOB_MONITORING.md`. No value is 
 |---|---|---|---|---|
 | DEC-023 | P0 | answered: (b) external cloud service | not applicable | gateway frame with a fake provider |
 | DEC-024 | P1 | (a) no force stop | yes | all |
-| N11-1 | P0 | answered for rules: second person or owner, never the author; rest (a) | rest yes | engine; no page access |
-| N11-2 | P1 | (a) | structure only | catalogue |
-| N11-3 | P0 | approver answered (DEC-111); rest (a) | rest yes | drafts, simulation |
-| N11-4 | P1 | (a) | yes | drafts, preview |
+| N11-1 = DEC-134 | P0 | answered for rules: second person or owner, never the author; rest (a) | rest yes | engine; no page access |
+| N11-2 = DEC-133 | P1 | answered: (a) | not applicable | catalogue, creating rules |
+| N11-3 = DEC-135 | P0 | approver answered (DEC-111); rest (a) | rest yes | drafts, simulation |
+| N11-4 = DEC-136 | P1 | (a) | yes | drafts, preview |
 | N11-5 = DEC-110 | P0 | answered: option 1, without customer names | not applicable | gateway frame, filter, order / serial / plan tools |
-| N11-6 | P1 | (a) | not the period | gateway frame |
-| N11-7 | P1 | (a) | yes | all |
-| N11-8 | P1 | (a) | yes | read views |
-| N11-9 | P0 | none; employer input | **no** | gateway frame |
-| N11-10 | P1 | (a) keep them inside for now | **no** | the tools with the fake provider |
+| N11-6 = DEC-137 | P1 | (a) | not the period | gateway frame |
+| N11-7 = DEC-138 | P1 | (a) | yes | all |
+| N11-8 = DEC-139 | P1 | (a) | yes | read views |
+| N11-9 = DEC-140 | P0 | none; employer input | **no** | gateway frame |
+| N11-10 = DEC-141 | P1 | (a) keep them inside for now | **no** | the tools with the fake provider |
+| N11-11 = DEC-142 | P1 | none; a number of days | **no** | live health view |
+| N11-12 | P1 | (a) more specific scope wins | after it was asked | everything with one fitting scope |

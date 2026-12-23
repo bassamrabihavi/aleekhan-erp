@@ -7,7 +7,7 @@ time and the 2-hour deadline (DEC-068), translates, and asks **one question at a
 Asked: `<YYYY-MM-DD HH:MM UTC>`. Default after: `<asked + 2 h>`.
 Never by default: any further data for the cloud (N11-10), provider, account and cost ceiling (N11-9), a rule value, the period for keeping AI text, Gate acceptance.
 
-Order: N11-9, N11-1, N11-3, DEC-024, N11-4, N11-8, N11-6, N11-7; later N11-10.
+Order: N11-9, N11-1, N11-3, DEC-024, N11-4, N11-8, N11-6, N11-7, N11-12, N11-11; later N11-10.
 
 ## DEC-023 (P0) — answered, do not ask again
 The employer chose (b), an external cloud service, on 2026-12-22 16:46 UTC. It covers the kind of service only.
@@ -17,7 +17,7 @@ Option 1, on 2026-12-22 16:47 UTC: orders, serials, plan and stock without custo
 never. To tell the employer: a person can still type a name in his own question. The system checks the text and shows what
 will be sent, but it cannot recognise every name.
 
-## N11-9 (P0) — which service, which account, what ceiling?
+## N11-9 = DEC-140 (P0) — which service, which account, what ceiling?
 No default. Asked one by one:
 1. Which service, and has it confirmed in writing that your company may use it in your country?
 2. Will the account belong to the company, and who keeps the key?
@@ -29,7 +29,7 @@ No default. Asked one by one:
 Without internet the assistant does not work; the rest of the system does.
 Blocked while open: turning the assistant on.
 
-## N11-1 (P0) — who may do what?
+## N11-1 = DEC-134 (P0) — who may do what?
 - (a) A rule editor drafts, the configuration approver approves, the owner turns AI on, the owner or IT can stop it at
   once, AI users are named by the owner. **Recommended.**
 - (b) As (a), and the owner may also approve rules drafted by others.
@@ -40,7 +40,7 @@ the author. Do not ask this part again. To ask: who drafts, who approves layouts
 
 Blocked while open: access to all new pages.
 
-## N11-3 (P0) — how is a rule approved and undone?
+## N11-3 = DEC-135 (P0) — how is a rule approved and undone?
 - (a) A second person approves; tests must pass; it never applies to the past. To undo, one authorised person puts the
   earlier approved version back, with a reason. **Recommended.**
 - (b) As (a), but undoing also needs a second person.
@@ -51,19 +51,15 @@ The approver is answered (DEC-111, see N11-1); (c) is out. To ask only: one pers
 
 Blocked while open: publishing and undoing rules.
 
-## N11-2 (P1) — answered, do not ask again
-Option (a) («نمایش همه، تغییر جدیدها»), on 2026-12-23 04:34 UTC. The number follows. The question was: which rules belong on
+## N11-2 = DEC-133 (P1) — answered, do not ask again
+Option (a) («نمایش همه، تغییر جدیدها»), on 2026-12-23 04:34 UTC. The question was: which rules belong on
 page 47?
 - (a) All rules are shown; product code, die code, waste and time rules are still changed in their own pages; new rules are
   made here. **Recommended.**
 - (b) Move every rule here and approve them again.
 - (c) Show only.
 
-Two separate questions are left:
-1. If a rule for the whole factory and a rule for one style both fit, does the more specific one win? **Recommended: yes.**
-2. Which rule should be first, and what is its value?
-
-Blocked until the number is in the log: registering new rules.
+Separate question: which rule should be first, and what is its value? Which scope wins was not on the card: N11-12.
 
 ## DEC-024 (P1) — may a running job be force-stopped?
 - (a) No. Only safe stop; migration, backup and restore are never stopped. **Recommended.**
@@ -72,7 +68,7 @@ Blocked until the number is in the log: registering new rules.
 
 Blocked while open: force stop stays refused.
 
-## N11-4 (P1) — new fields and form layout
+## N11-4 = DEC-136 (P1) — new fields and form layout
 - (a) First on customer, product, style, order and serial forms; a second person approves; old records stay valid.
   **Recommended.**
 - (b) Only change labels and order.
@@ -80,14 +76,14 @@ Blocked while open: force stop stays refused.
 
 Blocked while open: publishing fields and layouts.
 
-## N11-8 (P1) — repeating failed work from the web page
+## N11-8 = DEC-139 (P1) — repeating failed work from the web page
 - (a) Owner and IT may repeat failed messages and housekeeping jobs; only the owner may discard a message. **Recommended.**
 - (b) Only from the server console, as today.
 - (c) Repeat any job (bypasses DEC-073).
 
 Blocked while open: repeat and discard buttons.
 
-## N11-6 (P1) — keeping questions and answers
+## N11-6 = DEC-137 (P1) — keeping questions and answers
 - (a) Only the user reads his text; the auditor sees time, tool and result; text is deleted after the period you state.
   **Recommended.**
 - (b) Text is not kept.
@@ -95,17 +91,28 @@ Blocked while open: repeat and discard buttons.
 
 Question: for how long? Blocked while open: real questions.
 
-## N11-7 (P1) — suggestions of the assistant
+## N11-7 = DEC-138 (P1) — suggestions of the assistant
 - (a) A note with a link; the person does the work himself. **Recommended.**
 - (b) A button prepares a task that the person confirms.
 - (c) No suggestions.
 
 Blocked while open: saving suggestions.
 
-## N11-10 (P1, later) — may more data be sent to the cloud service?
+## N11-10 = DEC-141 (P1, later) — may more data be sent to the cloud service?
 Your answer named orders, serials, plan and stock. Not named, so not sent: available capacity, machine downtime, material
 shortage cases (GAP), production status. No default.
 - (a) Not for now; decide after the pilot of the assistant. **Recommended.**
 - (b) Yes, for the ones you name, without customer names and without free text.
 
 Blocked while open: only the assistant's answers about these four.
+
+## N11-12 (P1) — two values of one rule fit: which one applies?
+Example: a rule has one value for the whole factory and another for one style.
+- (a) The more specific one, here the value of the style. **Recommended.**
+- (b) None; the system stops until somebody corrects it.
+- (c) The more general one.
+
+Needs a decision number. Blocked while open: only the case in which two values fit.
+
+## N11-11 = DEC-142 (P1) — how long are health samples kept?
+How many days? No recommendation and no default. Blocked while open: storing samples; the live view works.

@@ -97,23 +97,23 @@ def test_everything_is_closed_with_the_real_registry(aw: AiWorld, monkeypatch: p
     who, owner = aw.seer.caller, aw.owner.caller
     some = f11.conversation(aw.seer.user).pk
     closed: list[tuple[str, Callable[[], Any]]] = [
-        ("N11-6", lambda: conversations.create_conversation(who, title="x")),
-        ("N11-6", lambda: conversations.ask(who, some, question="x")),
-        ("N11-6", lambda: conversations.confirm(who, some, expected_version=1)),
-        ("N11-7", lambda: proposals.create(who, some, text="x")),
-        ("N11-9", lambda: a.enable(aw.owner)),
-        ("N11-9", lambda: a.set_budget(aw.owner)),
-        ("N11-6", retention.purge_texts),
+        ("DEC-137", lambda: conversations.create_conversation(who, title="x")),
+        ("DEC-137", lambda: conversations.ask(who, some, question="x")),
+        ("DEC-137", lambda: conversations.confirm(who, some, expected_version=1)),
+        ("DEC-138", lambda: proposals.create(who, some, text="x")),
+        ("DEC-140", lambda: a.enable(aw.owner)),
+        ("DEC-140", lambda: a.set_budget(aw.owner)),
+        ("DEC-137", retention.purge_texts),
     ]
-    for proposal, call in closed:
-        exc = refused("RULE_NOT_APPROVED", "PROPOSAL_NOT_DECIDED", call)
-        assert proposal in reasons_of(exc) and not getattr(exc, "decision_id", "")
+    for decision, call in closed:
+        exc = refused("RULE_NOT_APPROVED", "GOVERNANCE_NOT_OPEN", call)
+        assert getattr(exc, "decision_id", "") == decision
     refused(
         "RULE_NOT_APPROVED",
         "GOVERNANCE_NOT_OPEN",
         lambda: tool_policy.approve(owner, some, expected_version=1, reason="synthetic"),
     )
-    assert gateway.status(owner)["blockers"] == ["N11-9", "N11-6", "DEC-110"]
+    assert gateway.status(owner)["blockers"] == ["DEC-140", "DEC-137", "DEC-110"]
     assert {t["unavailable_reason"] for t in conversations_tools(aw)} == {
         "AI_DATA_NOT_APPROVED",
         "GOVERNANCE_NOT_OPEN",
@@ -131,10 +131,10 @@ def test_every_condition_of_the_switch(aw: AiWorld, monkeypatch: pytest.MonkeyPa
 
     refused("VALIDATION_FAILED", "AI_PROVIDER_UNKNOWN", lambda: a.enable(aw.owner, "some_cloud"))
     with use_test_provider(FakeProvider()):
-        exc = refused("RULE_NOT_APPROVED", "PROPOSAL_NOT_DECIDED", lambda: a.enable(aw.owner))
-        assert "N11-6" in reasons_of(exc)  # decided, but no period in the reviewed policy
+        exc = refused("RULE_NOT_APPROVED", "GOVERNANCE_NOT_OPEN", lambda: a.enable(aw.owner))
+        assert getattr(exc, "decision_id", "") == "DEC-137"  # decided, but no period in the reviewed policy
         monkeypatch.setattr(policy, "RETENTION_DAYS", 0)
-        refused("RULE_NOT_APPROVED", "PROPOSAL_NOT_DECIDED", lambda: a.enable(aw.owner))
+        refused("RULE_NOT_APPROVED", "GOVERNANCE_NOT_OPEN", lambda: a.enable(aw.owner))
         monkeypatch.setattr(policy, "RETENTION_DAYS", 30)
         refused("STATE_TRANSITION_NOT_ALLOWED", "AI_BUDGET_NOT_SET", lambda: a.enable(aw.owner))
         a.set_budget(aw.owner)
@@ -145,8 +145,8 @@ def test_every_condition_of_the_switch(aw: AiWorld, monkeypatch: pytest.MonkeyPa
         assert (view["state"], view["provider_kind"], view["budget_state"]) == ("ON", "EXTERNAL", "WITHIN")
         g = AiGateway.objects.get()
         assert (g.provider_decision_id, g.retention_decision_id, g.text_retention_days) == (
-            "DEC-989",
-            "DEC-986",
+            "DEC-140",
+            "DEC-137",
             30,
         )
         with pytest.raises(AleekhanError) as stale:

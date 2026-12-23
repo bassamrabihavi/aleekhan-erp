@@ -92,7 +92,12 @@ def propose(
     if tool_key not in TOOLS:
         refuse(R11.INVALID, field="tool_key")
     if tool_key in NOT_APPROVED:
-        refuse(R11.AI_DATA_NOT_APPROVED, field="tool_key", detail="this data was not approved (N11-10)")
+        refuse(
+            R11.AI_DATA_NOT_APPROVED,
+            field="tool_key",
+            detail="this data was not approved",
+            decision_id=gates.decision_of("N11-10") or "",
+        )
     if max_security_class not in ("S0", "S1", "S2"):
         refuse(R11.INVALID, field="max_security_class", detail="S0, S1 or S2")
     role = Role.objects.filter(code=role_code).first() if isinstance(role_code, str) else None

@@ -10,7 +10,7 @@ code/die/stock and all other business rules are locked (PHASE_00 Gate). From PHA
 applied as ``PROVISIONAL (DEC-068 default)`` in ``control/decisions/DECISION_LOG.md`` may be opened here
 as well (the employer's 2-hour default rule; listed in every report and Gate packet, reversible, a later
 answer wins): DEC-015 (PROVISIONAL) and DEC-095 (APPROVED option (c) by the employer). PHASE_11 / 11.3 adds
-DEC-111 (APPROVED by the employer): who approves and publishes a rule.
+DEC-111 (who approves and publishes a rule) and DEC-133 (what page 47 covers), both APPROVED by the employer.
 Governance decisions approved in ``control/`` (e.g. DEC-045 about the backup drill) are not business
 rules and do not belong here.
 """
@@ -41,9 +41,14 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # PHASE_11 / 11.3: DEC-111 (N11-3) APPROVED by the employer (card 2026-12-22 17:29 UTC, DECISION_LOG.md):
     # a rule is approved and published by a second person or the owner, never by one of its authors
     # (rules/common.py, migration 1102). A rule still needs its own decision (``decision_id``) before it is
-    # published or used, and a rollback also waits for the open rest of N11-3. Removing this line closes them.
+    # published or used, and a rollback also waits for DEC-135. Removing this line closes them.
     "DEC-111": "APPROVED second person or owner, never the author (employer 2026-12-22 17:29 UTC); 11.3; "
     "reports/phase-11/step-3/REVIEW.md",
+    # PHASE_11 / 11.3: DEC-133 (N11-2) APPROVED option (a) by the employer (card 2026-12-23 04:34 UTC): page
+    # 47 shows all rules, existing rules are changed only in their modules, new ones in the registry
+    # (rules/catalogue.py, rules/registry.py). It opens the creation of a rule and nothing else; which scope
+    # wins was not on the card (N11-12). Removing this line closes it.
+    "DEC-133": "APPROVED option (a) (employer 2026-12-23 04:34 UTC); 11.3; reports/phase-11/step-3/REVIEW.md",
 }
 APPROVED_RULE_DECISIONS: Final[Mapping[str, str]] = MappingProxyType(_APPROVED_RULE_DECISIONS)
 

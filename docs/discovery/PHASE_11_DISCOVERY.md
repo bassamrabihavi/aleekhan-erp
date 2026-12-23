@@ -12,7 +12,9 @@ are decided. The exact card text is in the decision inputs.
 At 17:29 UTC he answered who approves and publishes a **rule**: a second person or the owner, never its author (approver part of
 N11-1 and N11-3; not layouts). The decision log now has both answers: DEC-110 = N11-5, DEC-111 = N11-3.
 On 2026-12-23 04:34 UTC he answered **N11-2 with option (a)**: page 47 shows all rules, existing rules stay in their modules,
-new ones are changed on page 47. The number follows in the log. Which scope wins is still to be confirmed.
+new ones are changed on page 47. Logged as DEC-133. Which scope wins was not on the card: N11-12, open.
+The other numbers: N11-1 = DEC-134, N11-3 (rest) = DEC-135, N11-4 = DEC-136, N11-6 = DEC-137, N11-7 = DEC-138, N11-8 = DEC-139,
+N11-9 = DEC-140, N11-10 = DEC-141, N11-11 (retention of health samples) = DEC-142. All are open.
 Reworked after the independent review (`reports/phase-11/step-1/REVIEW.md`, REV-1101 … REV-1107).
 
 Pages: 36, 42 (both shared with PHASE_01), 45, 47 (`handoff/08_UI_AND_UX/UI_PAGE_PHASE_MAP.csv` l.37, 43, 46, 48). All
@@ -47,7 +49,7 @@ These three are the only rows with minimum phase 11 in `GLOBAL_ACCEPTANCE_CASES.
 | D7 | Parameters | no | no | complete: `params/service.py` | exists |
 | D8 | Dynamic fields + layout for Customer, Product, Style, Order, Serial | no | no | these entities are PHASE_02; publishing is refused by a CHECK today (`params/models.py` l.277) | **yes** (N11-4) |
 | D9 | The same for lots, receipts, GAP, batches, stations | **yes**, for warehouse forms | **yes**, for production forms | warehouse forms have no page yet (no warehouse page in `frontend/src/pages`); production tables do not exist | **no** |
-| D10 | Rule engine: revision, expression tree, golden cases, approve, publish, rollback | no | no | the revision pattern already exists in four modules (P11-C-01) | **yes** (N11-2, N11-3) |
+| D10 | Rule engine: revision, expression tree, golden cases, approve, publish, rollback | no | no | the revision pattern already exists in four modules (P11-C-01) | **yes** (N11-2 answered; N11-3; N11-12 for two fitting scopes) |
 | D11 | Rule simulation: impact on orders / plan | no | no | PHASE_02 and PHASE_05 data exist | **yes** |
 | D12 | Rule simulation: impact on reservations / output | **yes** | **yes** | reservations are gated by DEC-017, DEC-096, DEC-097 (`warehouse/gates.py`); no production table | **no**: answers `NOT_AVAILABLE` |
 | D13 | Rules owned by warehouse or production | **yes** | **yes** | their rules are reviewed code behind DEC gates, not data (`warehouse/gates.py` OPERATION_GATES) | **no** |

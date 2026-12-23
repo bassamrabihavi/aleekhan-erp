@@ -324,9 +324,9 @@ def test_refusal_reasons_equal_the_reviewed_golden() -> None:
 
 
 def test_an_undecided_proposal_is_named_without_a_decision_number() -> None:
-    exc = refusals.ProposalNotDecided("N11-4")
+    exc = refusals.ProposalNotDecided("N11-12")
     assert str(exc.code) == "RULE_NOT_APPROVED" and not getattr(exc, "decision_id", "")
     assert [(e.field, e.code) for e in exc.errors] == [
         ("", "PROPOSAL_NOT_DECIDED"),
-        ("pending_proposal", "N11-4"),
+        ("pending_proposal", "N11-12"),
     ]

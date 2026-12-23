@@ -3,9 +3,11 @@ data)."""
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import timedelta
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -362,16 +364,11 @@ def test_the_gates_of_a_rule_as_delivered(monkeypatch: pytest.MonkeyPatch) -> No
     who = w.people()
     rev = f.rule_draft()
     calls = _calls(who.owner.caller, rev.rule, rev)
-    err = refused(calls["create"], "RULE_NOT_APPROVED", R11.PROPOSAL_NOT_DECIDED)
-    assert not getattr(err, "decision_id", "")
-    assert [(e.field, e.code) for e in err.errors] == [
-        ("", "PROPOSAL_NOT_DECIDED"),
-        ("pending_proposal", "N11-2"),
-    ]
+    assert calls["create"]().pk  # DEC-133 is in the registry
     for op in ("approve", "reject", "publish"):  # DEC-111 is in the registry; this one is still a draft
         refused(calls[op], "STATE_TRANSITION_NOT_ALLOWED")
-    err = refused(calls["rollback"], "RULE_NOT_APPROVED", R11.PROPOSAL_NOT_DECIDED)
-    assert err.errors[1].code == "N11-3"
+    err = refused(calls["rollback"], "RULE_NOT_APPROVED", R11.GOVERNANCE_NOT_OPEN)
+    assert err.decision_id == "DEC-135"
     # drafting and testing are open
     calls["draft"]()
     calls["golden"]()
@@ -526,13 +523,13 @@ def test_two_fitting_scopes_stop_until_the_order_is_decided(
     here = Place(style_id=style.pk, product_id=product.pk)
     assert evaluate_rule(rule.rule_key, {"syn_input": "1"}, place=here, at=at).value == "6"
     assert evaluate_rule(rule.rule_key, {"syn_input": "1"}, at=at).value == "2"
-    w.open_gates(monkeypatch, "DEC-111", "N11-3")
+    w.open_gates(monkeypatch, "DEC-111", "N11-1", "N11-2", "N11-3", "N11-4")  # N11-2 does not open it
     err = refused(
         lambda: evaluate_rule(rule.rule_key, {"syn_input": "1"}, place=here, at=at),
         "RULE_NOT_APPROVED",
         R11.PROPOSAL_NOT_DECIDED,
     )
-    assert err.errors[1].code == "N11-2"
+    assert err.errors[1].code == "N11-12" and not getattr(err, "decision_id", "")
 
 
 def test_scope_must_exist(p: w.People) -> None:
@@ -713,3 +710,19 @@ def test_module_lookup_is_memoised(p: w.People, django_assert_max_num_queries: A
     found = book.revision(rule.rule_key, effective.NOWHERE)
     with django_assert_max_num_queries(0):
         assert book.revision(rule.rule_key, effective.NOWHERE) is found
+
+
+def test_the_numbers_of_the_proposals_are_those_of_the_decision_log() -> None:
+    import csv
+
+    folder = Path(__file__).resolve().parents[3] / "control/decisions"
+    with (folder / "DECISIONS_ADDENDUM.csv").open(encoding="utf-8", newline="") as fh:
+        topic = {row[0]: " ".join(row) for row in csv.reader(fh) if row}
+    with (folder / "DECISION_LOG.csv").open(encoding="utf-8", newline="") as fh:
+        approved = {row[0] for row in csv.reader(fh) if len(row) > 1 and row[1] == "APPROVED"}
+    numbers = {k: v for k, v in gates.PROPOSAL_DECISION.items() if v is not None}
+    assert set(gates.PROPOSAL_DECISION) - set(numbers) == {"N11-12", "PHASE_06_GATE"}
+    for proposal, number in numbers.items():
+        assert re.search(rf"{proposal}(?![0-9])", topic[number]), (proposal, number)
+        assert gates.is_open(proposal) is (number in approved), (proposal, number)
+    assert gates.is_open("N11-2") and gates.CONDITIONAL_GATES["scope_precedence"] == "N11-12"
