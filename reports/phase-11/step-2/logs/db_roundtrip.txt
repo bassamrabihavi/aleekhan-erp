@@ -795,10 +795,10 @@ Running migrations:
   Applying platform_core.1102_phase11_db_guards... OK
   Applying platform_core.1103_phase11_seed_rollback_guard... OK
 == [5] schema diff (up #1 vs up #2)
-schema diff: EMPTY (40859 lines compared)
+schema diff: EMPTY (40873 lines compared)
 == dropped p11_roundtrip
 ROUNDTRIP OK
 exit 0
-c651c779ba6879b856864890ff399ee4b234e9edde6013d343da8940333bc3fc  schema_up_1.sql
-c651c779ba6879b856864890ff399ee4b234e9edde6013d343da8940333bc3fc  schema_up_2.sql
+7c56ed7c9db8f49d8eca9380d319815a05b9aa4432e4104f54a90ad5f440dfd0  schema_up_1.sql
+7c56ed7c9db8f49d8eca9380d319815a05b9aa4432e4104f54a90ad5f440dfd0  schema_up_2.sql
 0 schema_diff.txt

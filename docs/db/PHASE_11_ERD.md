@@ -54,7 +54,7 @@ Rollback: `python manage.py migrate platform_core 0057_phase06_count_entry_mark`
 | Requirement | How the database enforces it |
 |---|---|
 | Published revisions immutable | content frozen after DRAFT; facts written once; SUPERSEDED and REJECTED are final; no DELETE |
-| Approver differs from author | `author_ids`, kept by trigger, collects creator, every named editor and the submitter; none of them can decide. On a rollback (rules and layouts) the authors of the restored revision, the person who restores and the submitter are included. Dynamic field: creator and editors cannot publish. Tool permission: decider is not the proposer |
+| Approver differs from author | `author_ids`, kept by trigger, collects creator, every named editor (also one named when the row is created) and the submitter; none of them can decide. On a rollback (rules and layouts) the authors of the restored revision, the person who restores and the submitter are included. Dynamic field: creator and editors cannot publish. Tool permission: decider is not the proposer |
 | A rule is approved **and published** by another person (DEC-111 = N11-3, employer 2026-12-22) | every author and editor of its golden cases counts as an author too (own list on each case); no author can be `decided_by` or `published_by`. The check compares persons, not roles, so the owner is refused for a rule he wrote. In a rollback by one person (N11-3 (a), open) no author of the restored rule can publish it; the person who only restores it does not become an author. For layouts the database checks the approver, not the publisher |
 | Expression is a typed tree | `phase11_expr_problem`: closed set of node types, exact keys, number of arguments, at most 32 levels. No column holds program text. Every variable must be a declared input |
 | No cycle | an input named like a rule key is a dependency. Checked at submission and again at publication, under one lock, against all revisions in effect now or later |
@@ -63,7 +63,7 @@ Rollback: `python manage.py migrate platform_core 0057_phase06_count_entry_mark`
 | History stays valid | a mandatory field is a layout entry; no guard of a business table reads layouts or values, and `effective_from` is not before publication. Values of a retired field stay readable and cannot change. A field that is mandatory in a layout in use cannot be retired; publication and retirement at the same moment wait for each other |
 | Values | only for a published field of the same form and an existing record; canonical text checked against type, enum list or referenced record |
 | Gateway | ON only with provider, provider decision number, retention decision number, retention days, person, time and a budget. Configuration changes only while it is not ON. No question is accepted or started and no cost is reserved while it is not ON |
-| Cost ceiling | a reservation is made for today (Tehran) under the newest budget; spent and reserved amounts of the **whole** period count, later days too, and it is refused above the ceiling. The start of the period follows from day and budget (Jalali month computed in SQL); a different value is refused. A question starts only with an amount above 0, on the usage row of the gateway's provider, the newest budget and today, inside what is reserved there and not used by another running question, and not when the ceiling is passed. A running question keeps its reservation. Real spending is always recorded, also above the ceiling |
+| Cost ceiling | a reservation is made for today (Tehran) under the newest budget; spent and reserved amounts of the **whole** period count, later days too, and it is refused above the ceiling. The start of the period follows from day and budget (Jalali month computed in SQL); a different value is refused. A question starts only with an amount above 0, on the usage row of the gateway's provider, the newest budget with its currency and today, inside what is reserved there and not used by another running question, and not when the ceiling is passed. A running question keeps its reservation. Real spending is always recorded, also above the ceiling |
 | Trace | tool calls and sources are append-only. `fields_sent` takes only the names approved for that tool (DEC-110 = N11-5, frozen list compared with the contract by a test), so a tool that is not approved cannot be stored as RETURNED. A source is a `uuid`, a table name of six modules and a version number of at most 9 digits. The other short text columns: §5 |
 | Placeholders | random code per question, linked to the customer or brand row, never a name; removed with the text |
 | Answer | ANSWERED needs a source returned by a tool of the same request |
@@ -84,12 +84,14 @@ DELETE on 4 append-only tables; no UPDATE on placeholders; EXECUTE on 13 helper 
 - that each tool call ran in a `READ ONLY` transaction, that only the fields named in `fields_sent` were really sent, and that the role
   of the user had an active tool permission;
 - that `model_ref`, `provider_key`, `policy_version`, `permission_checked` and the table name of a source are the configured constants.
-  Their patterns stop addresses, sentences and e-mail addresses, but a single Latin word or a key without `/` or `@` still fits. The
+  Their patterns stop sentences, e-mail addresses, URLs and `host:port`. A single Latin word, a bare host name (`api.example.com`) or a
+  key without `/` or `@` still fits. A phone number of up to 9 digits without a leading 0 fits `revision`. The
   engine must never copy provider or user text into them;
 - that a change names its **real** editor. A missing editor is refused; a wrong or repeated one is not recognised;
 - that the cost of a finished question is booked and its reservation given back in the same transaction. Until then its amount
   still stands on the usage row and could carry another question;
-- that a ceiling in a new currency also covers what was spent in the old one;
+- that a ceiling in a new currency also covers what was spent in the old one. (A question cannot start on a cost row in the old
+  currency.)
 - that a mandatory layout field with `READ_ONLY` has a value from elsewhere (allowed, because a built-in field may be filled
   by the system);
 - types and units inside an expression, and the results of the golden cases;

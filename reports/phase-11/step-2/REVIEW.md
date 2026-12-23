@@ -1,3 +1,69 @@
+VERDICT: PASS
+
+(Round 2, advisory content review. PHASE_11 is not formally started, so this is not a formal step status or Gate result. Round 1 (REWORK) is kept below.)
+
+PHASE/STEP: PHASE_11 / 11.2 Database (preparatory), rework 1
+COMMIT: 812c701 (code in f4c6bec; 56640fb only merges the PHASE_06 branch). 908bef2 changes only the sha.
+
+REV-1121 to REV-1128 are closed. No P0 or P1 is left. Two new points remain; REV-1131 should be fixed before 11.3 builds on the author list.
+
+## Round 2
+
+CLOSURE (round 1 probes rerun on 812c701, plus new attempts):
+| Issue | Result |
+|---|---|
+| REV-1121 | closed. The earlier case editor is refused, a change without an editor is refused, and the authors survive a restore. Remainder on INSERT: REV-1131 |
+| REV-1122 | closed. Submitter and original author are refused, rules and layouts |
+| REV-1123 | closed. Refused: no reservation, zero amount, preset amount, raise while running, lower ceiling, release while running (also as a race) |
+| REV-1124 | closed. Refused: other day, backdated day, chosen or moved start. After a change from day to month, yesterday's spending counts |
+| REV-1125 | closed. Rollback refused with an earlier editor; after an allowed round trip creator and last editor are still refused |
+| REV-1126 | closed. All round 1 values refused. Wording remainder: REV-1132 |
+| REV-1127 | closed. Retirement waits for the publication and is then refused |
+| REV-1128 | closed. Four points fixed, two documented in ERD §5 |
+
+Load probe: four sessions reserving, starting and settling for 25 s while the gateway was stopped and restarted: no deadlock; ceiling 100 held (97.5 spent, equal to the charged sum); 0 left reserved.
+
+CHECKS:
+- R01 ✔ Rework touches PHASE_11 files, the grants block and one PHASE_01 test line (editor now named).
+- R02 ✔ Sent fields = the contract list, compared by a test. "A mandatory field in use cannot be retired" is new behaviour; the report says so and links it to N11-4.
+- R03 ✔ Round trip rerun: schema diff EMPTY (40859 lines), nothing left at 0057. Rollback with data refused.
+- R04 ✔ Six own races and the load probe above.
+- R05 ✔ Author rule holds on all update and restore paths; open point REV-1131 (P2).
+- R06 n/a No API. R07 n/a No UI.
+- R08 ✔ roles_check rerun 309 passed, 0 failed; secret scan 0 findings.
+- R09 ✔ No new cross-module write. R10 n/a.
+- R11 ✔ Health-sample limit documented in ERD §2 and §5.
+- R12 ✔ Reruns below. The regression log shows 23 failures before the fix.
+- R13 ✔ ERD and report updated; small wording errors in REV-1132.
+- R14 n/a Left to the employer.
+
+RERUNS (own databases, since dropped):
+| Check | Result |
+|---|---|
+| all PHASE_11 tests (122 + 45) | 167 passed, same as the report |
+| sample of existing group 1 (schema, params / jobs, events, API flows) | 91 passed |
+| existing migrations, PHASE_05 | 5 passed; the other 29 of 34 from the three logs |
+| existing group 2 (260) | log only |
+| ruff, mypy (509 files), makemigrations --check | clean |
+
+NEW ISSUES:
+- REV-1131 [P2] `1102_phase11_db_guards.py:508` and `:656` — A person named as editor at INSERT is not an author. Both triggers take only `created_by` on INSERT. For golden cases the rework introduced this: round 1 code read both columns. — Repro: insert a golden case (or a rule draft) with created_by=A, updated_by=B; submit; B approves and publishes: accepted. ERD §3 says "every named editor". Rated P2 because it needs a create that names two different people. — Expected: add `updated_by` on INSERT when present, for both tables. — Regression test required: yes.
+- REV-1132 [P3] Small points, fix or document:
+  - `ai/models.py:41`, ERD l.87, report l.67: `model_ref` still accepts `api.example.com:443`, so the patterns do not "stop addresses".
+  - `ai/models.py:39`: "shorter than any phone number" is wrong; an 8-digit landline number fits `revision`.
+  - `1102:1098`: the start check compares the budget id, not the currency. A row in currency XTS moved to a budget in XXX can start a question, and the ceiling check does not see its 50 spent. ERD §5 mentions a currency change only in general; comparing the currency here is one more condition.
+  - `1102:692`: `as_of` accepts `2026-99-99T99:99:99Z`.
+
+EMPLOYER ATTENTION:
+- فعلاً تصمیم یا تست تازه‌ای لازم نیست.
+- قاعده «نویسنده قانون هرگز خودش آن را تأیید و منتشر نمی‌کند» و سقف هزینه دستیار، در آزمون‌های دوباره درست کار کردند. یک نکته کوچک درباره ثبت نویسنده مانده که باید پیش از گام بعد اصلاح شود (REV-1131).
+- رفتار تازه: فیلدی که در فرمِ در حال استفاده اجباری است، تا وقتی فرم تازه‌ای بدون آن منتشر و شروع نشود، بازنشسته نمی‌شود. این موضوع همراه تصمیم N11-4 از شما پرسیده می‌شود.
+- این بازبینی مشورتی است؛ فاز ۱۱ هنوز رسماً شروع نشده است.
+
+---
+
+## Round 1 (commit e64ed83)
+
 VERDICT: REWORK
 
 (Advisory content review. PHASE_11 is not formally started, so this is not a formal step status or Gate result.)

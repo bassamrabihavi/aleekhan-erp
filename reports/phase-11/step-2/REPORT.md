@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_11 (NOT formally started; preparatory work)
 STEP: 11.2
-COMMIT SHA: 812c701 (rework of e64ed83 after REVIEW.md)
+COMMIT SHA: PENDING_COMMIT_SHA (follow-ups REV-1131 / REV-1132 on top of 812c701)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: COMPLETE = the preparatory schema is written and tested. No step status, PASS or Gate is claimed.
 TIME OF REPORT (UTC): 2026-12-22
@@ -64,26 +64,27 @@ One health sample is enough for a refusal.
 ## 4. Security evidence
 Least privilege was checked with the real app role (`logs/roles_check.txt`). AI tool calls and sources are append-only. Sent field names must
 be on the approved list of the tool, a source is a `uuid` with a version number. The remaining short text columns of the trace
-(model name, provider key, policy version, permission) refuse addresses and sentences, but a pattern cannot tell a single
-word or a bare key from a model name; the engine must write constants there. No column is meant for the address or key of the
+(model name, provider key, policy version, permission) refuse sentences, URLs and `host:port`, but a pattern cannot tell a single
+word, a bare host name or a bare key from a model name; the engine must write constants there. No column is meant for the address or key of the
 provider. AI texts are stored encrypted; whether they hold only placeholders is an engine check. Synthetic data only.
 Secret scan: no finding.
 
 ## 5. Test evidence
-All runs are from after the rework.
+Runs marked * are from 812c701, before the follow-ups REV-1131 / REV-1132 (reason: §7). All others are from the final code.
 | Command | Result | Log |
 |---|---|---|
 | `ruff check .`, `ruff format --check .` | PASS | `logs/ruff.txt` |
 | `mypy .` (backend) | PASS, 509 files | `logs/mypy.txt` |
 | `makemigrations --check` | no changes | `logs/makemigrations-check.txt` |
 | regression tests on the reviewed schema, **before** the fix | 23 of 23 fail, as intended | `logs/regression-before-fix.txt` |
-| all PHASE_11 tests: guards, review regressions, races, migrations, planned contract | 167 passed | `logs/pytest-phase11.txt` |
-| existing tests 1: params, jobs, ops, events, API flows, BOLA | 148 passed | `logs/pytest-existing-1-params-jobs-ops.txt` |
-| existing tests 2: schema, privacy, PII of phases 01-06 | 260 passed | `logs/pytest-existing-2-schema-privacy.txt` |
-| existing migrations a: PHASE_02 (0029), PHASE_03 | 6 passed | `logs/pytest-existing-3a-migrations.txt` |
-| existing migrations b: PHASE_04, matrix v6.0 | 17 passed | `logs/pytest-existing-3b-migrations.txt` |
-| existing migrations c: PHASE_05, PHASE_06 | 11 passed | `logs/pytest-existing-3c-migrations.txt` |
-| `ops/db/roles_check.sh` | 309 passed, 0 failed | `logs/roles_check.txt` |
+| tests of REV-1131 / REV-1132 on 812c701, **before** the fix | 7 fail; the 2 draft-field cases pass | `logs/regression-before-fix-r2.txt` |
+| all PHASE_11 tests: guards, review regressions, races, migrations, planned contract | 157 + 19 = 176 passed (two databases) | `logs/pytest-phase11-a.txt`, `logs/pytest-phase11-b.txt` |
+| * existing tests 1: params, jobs, ops, events, API flows, BOLA | 148 passed | `logs/pytest-existing-1-params-jobs-ops.txt` |
+| * existing tests 2: schema, privacy, PII of phases 01-06 | 260 passed | `logs/pytest-existing-2-schema-privacy.txt` |
+| * existing migrations a: PHASE_02 (0029), PHASE_03 | 6 passed | `logs/pytest-existing-3a-migrations.txt` |
+| * existing migrations b: PHASE_04, matrix v6.0 | 17 passed | `logs/pytest-existing-3b-migrations.txt` |
+| * existing migrations c: PHASE_05, PHASE_06 | 11 passed | `logs/pytest-existing-3c-migrations.txt` |
+| * `ops/db/roles_check.sh` | 309 passed, 0 failed | `logs/roles_check.txt` |
 | `backend/scripts/db_roundtrip.sh` | PASS; schema before and after identical, nothing left after rollback | `logs/db_roundtrip.txt` |
 | `tools/secret_scan.py` | PASS | `logs/secret_scan.txt` |
 | `REPORT.json` against the schema | PASS | `logs/report-json-schema.txt` |
@@ -125,6 +126,16 @@ Tests without a file name are in `test_phase11_review_r1.py`.
 
 The rule "publish a layout without the field before you retire it" is new behaviour. Without it the race fix would still end in a
 form that nobody can fill. It should be shown to the employer together with N11-4.
+
+### Follow-ups of the second review (VERDICT PASS; REV-1131, REV-1132)
+| Id | Fix | Test (`test_phase11_review_r1.py`) |
+|---|---|---|
+| REV-1131 | a person named in `updated_by` when a rule draft, layout draft, golden case or a restored revision for review is **created** is an author. Draft fields were already right: the first later change adds him | four cases `test_an_editor_named_when_…`; two more for draft fields, which passed before too |
+| REV-1132 | a question does not start on a cost row in another currency; `as_of` must be a real time; `model_ref` refuses `host:port`; comment and ERD §5 now say what the patterns still let through | `test_a_question_does_not_start_on_a_row_in_another_currency`, `test_a_simulation_time_is_a_real_time`, `test_a_model_name_is_not_a_host_with_a_port` |
+
+Not rerun for these edits: the three groups of existing tests, the existing migration tests and `roles_check.sh`. The edits change only
+trigger bodies of PHASE_11 and one CHECK pattern on an empty new table; no table, function signature, grant or migration order changed.
+Their logs are from 812c701.
 
 ## 8. Rollback
 `python manage.py migrate platform_core 0057_phase06_count_entry_mark`, then revert the commit.

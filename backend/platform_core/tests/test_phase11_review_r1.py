@@ -19,7 +19,7 @@ from platform_core.devtools import phase11_factories as f
 from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.devtools.phase01_factories import user
 from platform_core.product_identity.jalali import to_jalali
-from platform_core.rules.models import RuleSimulation
+from platform_core.rules.models import RuleGoldenCase, RuleRevision, RuleSimulation
 from platform_core.tests.test_phase11_schema import CONTRACT, GUARDS, _rows, _update, refused
 
 pytestmark = pytest.mark.django_db
@@ -287,3 +287,93 @@ def test_a_simulation_holds_codes_and_times_not_text() -> None:
     for bad in (none, done):
         with refused("ck_rule_simulation_impacts"):
             _update(sim, impacts=[bad], state="SUCCEEDED", golden_passed=True, finished_at=Now())
+
+
+# ================================================================== second round: REV-1131, REV-1132
+@pytest.mark.parametrize("make", [f.rule_draft, f.layout_draft])
+def test_an_editor_named_when_the_draft_is_created_is_an_author(make: Any) -> None:
+    editor = user()
+    rev = make(updated_by=editor)
+    if isinstance(rev, RuleRevision):
+        f.golden(rev)
+    f.submit(rev)
+    assert set(rev.author_ids) == {str(rev.created_by_id), str(editor.pk)}
+    with refused("decided_by_other"):
+        f.approve(rev, editor)
+    rev.refresh_from_db()
+    f.approve(rev)
+    if isinstance(rev, RuleRevision):
+        with refused("published_by_other"):
+            f.publish(rev, editor)
+
+
+def test_an_editor_named_when_the_golden_case_is_created_is_an_author() -> None:
+    rev, editor = f.rule_draft(), user()
+    RuleGoldenCase.objects.create(
+        revision=rev,
+        case_no=1,
+        inputs={"syn_input": "1"},
+        expected="2",
+        source_ref="synthetic",
+        created_by=rev.created_by,
+        updated_by=editor,
+    )
+    f.submit(rev)
+    with refused("decided_by_other"):
+        f.approve(rev, editor)
+    rev.refresh_from_db()
+    f.approve(rev)
+    with refused("published_by_other"):
+        f.publish(rev, editor)
+
+
+def test_an_editor_named_when_a_restored_revision_goes_to_review_is_an_author() -> None:
+    first, by, editor = f.published_rule(), user(), user()
+    values = f.rollback_values(first, by) | {
+        "status": "IN_REVIEW",
+        "published_by": None,
+        "published_at": None,
+        "submitted_by": by,
+        "submitted_at": Now(),
+        "updated_by": editor,
+    }
+    with refused("decided_by_other"):
+        f.approve(RuleRevision.objects.create(**values), editor)
+
+
+@pytest.mark.parametrize("edited_again", [True, False])
+def test_an_editor_named_when_a_draft_field_is_created_cannot_publish_it(edited_again: bool) -> None:
+    editor = user()
+    fld = f.dynamic_field(published=False, updated_by=editor)
+    if edited_again:
+        _update(fld, label_fa="برچسب دوم", updated_by=user())
+    with refused("ck_dynamic_field_published_by_other"):
+        _update(fld, status="PUBLISHED", published_by=editor, published_at=Now())
+
+
+def test_a_question_does_not_start_on_a_row_in_another_currency() -> None:
+    f.budget("10")
+    f.gateway_on()
+    use = f.usage(reserved_amount=ONE, spent_amount=Decimal("9"))
+    _update(use, budget=f.budget("10", currency="XXX"))
+    with refused("ck_ai_request_usage_row"):
+        _start(f.ai_request(), use, ONE)
+
+
+def test_a_simulation_time_is_a_real_time() -> None:
+    sim = RuleSimulation.objects.create(revision=f.rule_draft(), started_by=user())
+    _update(sim, state="RUNNING")
+    done = {"state": "SUCCEEDED", "golden_passed": True, "finished_at": Now()}
+    row = {"domain": "ORDERS", "availability": "COMPUTED", "affected_count": 1}
+    for bad in ("2026-99-99T99:99:99Z", "2026-02-30T10:00:00Z", "2026-02-20T24:00:00Z"):
+        with refused("ck_rule_simulation_impacts"):
+            _update(sim, impacts=[{**row, "as_of": bad}], **done)
+    _update(sim, impacts=[{**row, "as_of": "2026-02-20T10:00:00.5Z"}], **done)
+
+
+def test_a_model_name_is_not_a_host_with_a_port() -> None:
+    req = f.running_request()
+    for ref in ("api.example.com:443", "localhost:8000"):
+        with refused("ck_ai_request_model_ref"):
+            _update(req, model_ref=ref)
+    _update(req, model_ref="syn-model:7b")

@@ -507,6 +507,9 @@ DECLARE
 BEGIN
     IF TG_OP = 'INSERT' THEN
         NEW.author_ids := jsonb_build_array(NEW.created_by_id::text);
+        IF NEW.updated_by_id IS DISTINCT FROM NEW.created_by_id AND NEW.updated_by_id IS NOT NULL THEN
+            NEW.author_ids := NEW.author_ids || to_jsonb(NEW.updated_by_id::text);
+        END IF;
         IF NEW.restored_from_id IS NULL THEN
             IF NEW.status <> 'DRAFT' THEN
                 RAISE EXCEPTION 'ck_%_starts_as_draft: a new revision starts as DRAFT', TG_TABLE_NAME
@@ -528,9 +531,11 @@ BEGIN
             -- the writers of the restored content stay its authors; who only puts it back is not one, unless it goes
             -- to a second person: then he and the submitter are authors too
             NEW.author_ids := src -> 'author_ids';
-            IF NEW.status <> 'PUBLISHED' AND NOT NEW.author_ids ? NEW.created_by_id::text THEN
-                NEW.author_ids := NEW.author_ids || to_jsonb(NEW.created_by_id::text);
-            END IF;
+            FOREACH col IN ARRAY ARRAY[NEW.created_by_id::text, NEW.updated_by_id::text] LOOP
+                IF NEW.status <> 'PUBLISHED' AND col IS NOT NULL AND NOT NEW.author_ids ? col THEN
+                    NEW.author_ids := NEW.author_ids || to_jsonb(col);
+                END IF;
+            END LOOP;
             IF NEW.submitted_by_id IS NOT NULL AND NOT NEW.author_ids ? NEW.submitted_by_id::text THEN
                 NEW.author_ids := NEW.author_ids || to_jsonb(NEW.submitted_by_id::text);
             END IF;
@@ -655,6 +660,9 @@ BEGIN
     -- everybody who wrote on the case; the submission adds them to the authors of the rule (DEC-111)
     IF TG_OP = 'INSERT' THEN
         NEW.author_ids := jsonb_build_array(NEW.created_by_id::text);
+        IF NEW.updated_by_id IS DISTINCT FROM NEW.created_by_id AND NEW.updated_by_id IS NOT NULL THEN
+            NEW.author_ids := NEW.author_ids || to_jsonb(NEW.updated_by_id::text);
+        END IF;
     ELSE
         NEW.author_ids := OLD.author_ids;
         IF NEW.updated_by_id IS NULL THEN
@@ -689,11 +697,16 @@ BEGIN
             -- a figure exists exactly when it was computed (nothing is estimated)
             OR (i ->> 'availability' = 'COMPUTED') <> (coalesce(i ->> 'affected_count', '') ~ '^[0-9]{1,9}$')
             OR (i ->> 'availability' = 'COMPUTED') <> (i ->> 'as_of' IS NOT NULL)
-            OR coalesce(i ->> 'as_of' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?Z$', false)
+            OR coalesce(i ->> 'as_of' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]([.][0-9]{1,6})?Z$', false)
             OR coalesce(i ->> 'unavailable_reason' !~ '^[A-Z][A-Z0-9_]{1,63}$', false)
             OR (i ->> 'availability' <> 'COMPUTED' AND i ->> 'affected_count' IS NOT NULL) END) THEN
         RAISE EXCEPTION 'ck_rule_simulation_impacts: a figure only for a COMPUTED domain, with its time' USING ERRCODE = 'check_violation';
     END IF;
+    BEGIN  -- the pattern above cannot count the days of a month
+        PERFORM (i ->> 'as_of')::timestamptz FROM jsonb_array_elements(NEW.impacts) i;
+    EXCEPTION WHEN data_exception THEN
+        RAISE EXCEPTION 'ck_rule_simulation_impacts: as_of is not a real time' USING ERRCODE = 'check_violation';
+    END;
     RETURN NEW;
 END;
 $fn$;
@@ -1094,8 +1107,9 @@ BEGIN
         IF NEW.state = 'RUNNING' AND NEW.usage_id IS NOT NULL AND NEW.reserved_amount > 0 THEN
             PERFORM pg_advisory_xact_lock(hashtextextended('phase11.ai_budget', 0));
             SELECT * INTO b FROM public.platform_ai_budget ORDER BY version_no DESC LIMIT 1;
-            IF u.provider_key IS DISTINCT FROM g.provider_key OR u.budget_id IS DISTINCT FROM b.id OR u.day IS DISTINCT FROM public.phase11_ai_today() THEN
-                RAISE EXCEPTION 'ck_ai_request_usage_row: the cost row is not that of the provider, the newest budget and today' USING ERRCODE = 'check_violation';
+            IF u.provider_key IS DISTINCT FROM g.provider_key OR u.budget_id IS DISTINCT FROM b.id
+               OR u.currency IS DISTINCT FROM b.currency OR u.day IS DISTINCT FROM public.phase11_ai_today() THEN
+                RAISE EXCEPTION 'ck_ai_request_usage_row: the cost row is not that of the provider, the newest budget with its currency, and today' USING ERRCODE = 'check_violation';
             END IF;
             IF NEW.reserved_amount + (SELECT coalesce(sum(reserved_amount), 0) FROM public.platform_ai_request
                                        WHERE usage_id = u.id AND state = 'RUNNING' AND id <> NEW.id) > u.reserved_amount THEN

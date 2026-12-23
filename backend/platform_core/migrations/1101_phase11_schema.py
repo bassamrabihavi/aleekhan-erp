@@ -605,7 +605,7 @@ class Migration(migrations.Migration):
                             ("model_ref__isnull", True),
                             (
                                 "model_ref__regex",
-                                "^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}(:[A-Za-z0-9][A-Za-z0-9_.-]{0,38})?$",
+                                "^(?!.*:[0-9]+$)[A-Za-z0-9][A-Za-z0-9_.-]{0,79}(:[A-Za-z0-9][A-Za-z0-9_.-]{0,38})?$",
                             ),
                             _connector="OR",
                         ),

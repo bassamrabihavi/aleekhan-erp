@@ -36,9 +36,9 @@ from platform_core.schema_common import (
 
 # module and table of a record the six approved tools read
 SOURCE_TYPE_PATTERN = r"^(commercial|identity|material|planning|resource|warehouse)\.[a-z][a-z0-9_]{0,48}$"
-SOURCE_REVISION_PATTERN = r"^[1-9][0-9]{0,8}$"  # a version number, shorter than any phone number
-# a model name with an optional tag: no "/", "@" or "://", so no address and no path
-MODEL_REF_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}(:[A-Za-z0-9][A-Za-z0-9_.-]{0,38})?$"
+SOURCE_REVISION_PATTERN = r"^[1-9][0-9]{0,8}$"  # a version number; a short landline number also fits
+# a model name with an optional tag: no "/" or "@", no ":port"; a bare host name still fits
+MODEL_REF_PATTERN = r"^(?!.*:[0-9]+$)[A-Za-z0-9][A-Za-z0-9_.-]{0,79}(:[A-Za-z0-9][A-Za-z0-9_.-]{0,38})?$"
 PLACEHOLDER_PATTERN = r"^(CUSTOMER|BRAND)_[A-Z0-9]{8,32}$"
 CURRENCY_PATTERN = r"^[A-Z]{3}$"
 
