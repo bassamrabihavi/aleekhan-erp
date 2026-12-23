@@ -1,0 +1,10 @@
+# pytest platform_core/tests/test_integration_events.py platform_core/tests/test_schema.py platform_core/tests/test_api_contract_planned.py platform_core/tests/test_api_contract_planned_phase09.py platform_core/tests/test_phase09_rules_pure.py platform_core/tests/test_phase09_schema.py
+# orchestrator, commit f1c1a4c, 2026-12-23T18:44:26Z
+........................................................................ [ 62%]
+............................................                             [100%]
+============================= slowest 3 durations ==============================
+9.09s call     platform_core/tests/test_api_contract_planned_phase09.py::test_fragment_merges_into_the_shared_contract
+4.22s call     platform_core/tests/test_integration_events.py::test_health_endpoint_exposes_integration_freshness
+1.43s call     platform_core/tests/test_phase09_schema.py::test_document_key_is_unique_and_stored_normalised
+116 passed in 30.33s
+exit=0

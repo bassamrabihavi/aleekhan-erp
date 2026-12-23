@@ -1,0 +1,9 @@
+# pytest platform_core/tests/test_phase09_engine_races.py platform_core/tests/test_phase09_db_races.py
+# orchestrator, commit f1c1a4c, 2026-12-23T18:44:26Z
+.....................................                                    [100%]
+============================= slowest 3 durations ==============================
+2.56s call     platform_core/tests/test_phase09_engine_races.py::test_several_lines_in_opposite_order_never_deadlock[chain]
+2.39s call     platform_core/tests/test_phase09_engine_races.py::test_several_lines_in_opposite_order_never_deadlock[rows]
+1.72s setup    platform_core/tests/test_phase09_engine_races.py::test_the_same_key_twice_writes_once[chain]
+37 passed in 105.20s (0:01:45)
+exit=0

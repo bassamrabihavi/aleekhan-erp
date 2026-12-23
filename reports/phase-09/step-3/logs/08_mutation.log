@@ -1,0 +1,67 @@
+# mutation_phase09_engine.py.txt, 4 shards, copy of acef1fb: 52 mutations, 4 survived
+KILLED   no permission check: test_a_command_is_open_to_its_roles_only[cancelSalesDocument]
+KILLED   answer not stored: test_a_command_is_open_to_its_roles_only[cancelSalesDocument]
+KILLED   rows locked in any order: test_a_match_locks_in_the_agreed_order
+KILLED   states of part B open: test_no_step_from_or_to_a_state_of_part_b
+KILLED   conflict taken as the same: test_other_content_under_the_same_number_is_a_conflict_and_changes_nothing[ENTERED]
+SURVIVED similar numbers of every customer: SURVIVED 130 passed in 38.58s
+SURVIVED cancelled shipments block a document: SURVIVED 130 passed in 37.51s
+KILLED   plan: more than ordered: test_a_refused_command_does_not_use_up_its_key
+KILLED   update: not only a DRAFT: test_a_matched_or_cancelled_shipment_is_not_changed
+KILLED   match: line named twice: test_match_refusals
+KILLED   match: order line not live: test_an_order_line_changed_after_the_plan
+KILLED   match: no trace on the document: test_gate_three_and_seven_of_ten_with_one_document
+KILLED   eligible in part A: test_eligibility_is_never_ok_and_names_what_it_did_not_check
+shard 0: mutations 13, survived 2
+KILLED   version not compared: test_key_and_version_are_required
+KILLED   reason not in the payload hash: test_a_command_is_open_to_its_roles_only[cancelSalesDocument]
+KILLED   lock rank not checked: test_lock_order - Run...
+KILLED   database rules not mapped: test_location_refusals[over5-CODE_ALREADY_EXISTS]
+KILLED   cancelled number stays taken: test_similar_and_cancelled_numbers_are_a_warning
+SURVIVED similar numbers not compared: SURVIVED 130 passed in 35.36s
+KILLED   line number twice: test_document_refusals[over8-INVALID]
+KILLED   plan: lines not summed: test_all_drafts_of_a_serial_together_stay_within_the_order
+KILLED   match: state not checked first: test_match_refusals
+KILLED   match: unusable document: test_a_conflict_ends_in_a_cancellation
+KILLED   match: quantities: test_a_command_is_open_to_its_roles_only[matchShipmentDocument]
+KILLED   match: trace on every document: test_gate_three_and_seven_of_ten_with_one_document
+KILLED   lowered order not shown: test_an_order_line_changed_after_the_plan
+shard 1: mutations 13, survived 1
+KILLED   missing version accepted: test_key_and_version_are_required
+KILLED   version not in the payload hash: test_a_command_is_open_to_its_roles_only[cancelSalesDocument]
+KILLED   no row locks in the engine: test_a_match_locks_in_the_agreed_order
+KILLED   missing row not noticed: test_key_and_version_are_required
+KILLED   faster writer not judged: test_one_number_entered_twice_at_the_same_time[rows-10]
+KILLED   no warning for a cancelled number: test_similar_and_cancelled_numbers_are_a_warning
+KILLED   plan: other customer: test_plan_refusals
+KILLED   plan: old order lines not locked: test_a_plan_locks_all_its_order_lines_first
+KILLED   match: line of another shipment: test_match_refusals
+KILLED   match: other serial or customer: test_match_refusals
+KILLED   match: own plan counted twice: test_gate_three_and_seven_of_ten_with_one_document
+KILLED   list without scope: test_reads_are_403_without_the_permission_and_empty_or_404_outside_the_scope
+KILLED   finished serials listed: test_a_finished_serial_is_no_open_commitment[CANCELLED]
+shard 2: mutations 13, survived 0
+KILLED   UPDATE without the person: test_a_command_is_open_to_its_roles_only[cancelSalesDocument]
+KILLED   answer of an identical repeat not stored: test_fg02_the_same_document_twice_is_one_record
+KILLED   no row locks in the engine (races): test_gate_three_and_seven_matched_at_the_same_time[rows]
+KILLED   audit without state: test_audit_and_events_carry_no_content
+KILLED   document serial of another customer: test_document_refusals[over13-DOCUMENT_SERIAL_MISMATCH]
+KILLED   document in use cancelled: test_a_document_is_cancelled_only_while_no_live_shipment_uses_it
+KILLED   plan: order line not live: test_an_order_line_changed_after_the_plan
+KILLED   plan: header not written: test_a_command_is_open_to_its_roles_only[updateShipment]
+KILLED   match: line without a document: test_match_refusals
+KILLED   match: own document: test_the_matcher_did_not_enter_the_document
+SURVIVED match: drawn quantity ignored: SURVIVED 130 passed in 30.71s
+KILLED   read without permission: test_nobody_holds_these_permissions_in_the_product
+KILLED   retired location changes: test_location_life
+shard 3: mutations 13, survived 1
+
+# the 4 survivors again, with the tests of f1c1a4c: 4 of 4 detected
+KILLED   similar numbers of every customer: test_similar_and_cancelled_numbers_are_a_warning
+shard 0: mutations 1, survived 0
+KILLED   similar numbers not compared: test_similar_and_cancelled_numbers_are_a_warning
+shard 1: mutations 1, survived 0
+KILLED   cancelled shipments block a document: test_a_cancelled_shipment_does_not_hold_its_document
+shard 2: mutations 1, survived 0
+KILLED   match: drawn quantity ignored: test_what_another_shipment_drew_is_not_left
+shard 3: mutations 1, survived 0

@@ -1,0 +1,76 @@
+{
+  "phase": "PHASE_09",
+  "step": "09.3",
+  "commit_sha": "f1c1a4c",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK-AHEAD: PHASE_09 not formally started",
+    "Part A only: engine for locations, sales documents, shipment plans up to DOCUMENT_MATCHED, reads",
+    "Not built (part B): receipt, stock, count, pick, departure, proof, return, closeout",
+    "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+  ],
+  "changes": [
+    "NEW backend/platform_core/dispatch/commands.py, inputs.py, refusals.py, services/",
+    "NEW tests phase09_world.py, test_phase09_engine_pure.py, test_phase09_engine_services.py, test_phase09_engine_races.py",
+    "CHANGED engine/events.py, event_catalogue.golden.json, docs/discovery/PHASE_09_INTEGRATION_NOTES.md"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "ruff check . && ruff format --check . && mypy . (526 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3/logs/01_static.log"
+    },
+    {
+      "command": "makemigrations --check --dry-run; manage.py check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3/logs/02_makemigrations_check.log"
+    },
+    {
+      "command": "python tools/secret_scan.py (0 findings)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3/logs/03_secret_scan.log"
+    },
+    {
+      "command": "pytest engine pure and services (132 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3/logs/04_pytest_engine_services.log"
+    },
+    {
+      "command": "pytest engine races and database races (37 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3/logs/05_pytest_engine_races.log"
+    },
+    {
+      "command": "pytest events, schema, planned contracts, rules, PHASE_09 schema (116 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3/logs/06_pytest_related.log"
+    },
+    {
+      "command": "mutation of the engine (48 of 52 detected; the other 4 after added tests)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3/logs/08_mutation.log"
+    },
+    {
+      "command": "full suite, frontend, Playwright, golden tests from factory files",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "Permission, scope and refused-writes-nothing tests: reports/phase-09/step-3/logs/04_pytest_engine_services.log",
+    "No permission seeded, no operation routed",
+    "Synthetic fixtures only"
+  ],
+  "decisions": [
+    "No decision taken. Strict readings: PHASE_09_INTEGRATION_NOTES.md section 14"
+  ],
+  "risks": [
+    "Contract requires numbers that part A cannot give; do not route those reads before part B (notes section 12)",
+    "commands.py repeats quality/commands.py of PHASE_08; one helper after the merge"
+  ],
+  "evidence_paths": [
+    "reports/phase-09/step-3/logs/"
+  ],
+  "rollback": "revert the two commits; no schema or data change",
+  "review_request": "PASS"
+}

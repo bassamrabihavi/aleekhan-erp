@@ -1,0 +1,10 @@
+# pytest platform_core/tests/test_phase09_engine_pure.py platform_core/tests/test_phase09_engine_services.py
+# orchestrator, commit f1c1a4c, 2026-12-23T18:44:26Z
+........................................................................ [ 54%]
+............................................................             [100%]
+============================= slowest 3 durations ==============================
+1.80s call     platform_core/tests/test_phase09_engine_services.py::test_any_sequence_of_steps_keeps_the_sums[2]
+1.74s call     platform_core/tests/test_phase09_engine_services.py::test_any_sequence_of_steps_keeps_the_sums[3]
+1.71s call     platform_core/tests/test_phase09_engine_services.py::test_any_sequence_of_steps_keeps_the_sums[1]
+132 passed in 40.73s
+exit=0
