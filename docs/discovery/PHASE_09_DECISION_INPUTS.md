@@ -44,7 +44,7 @@ Blocks every PHASE_09 operation (deny by default).
 ## N9-2 = DEC-107 (P0) — which Rahkaran documents are needed, and how they are checked
 **ANSWERED by the employer (card, 2026-12-22 17:30 UTC): receipt side (a), only the sales issue is required before
 dispatch; a missing Rahkaran receipt is listed as a warning. This also covers re-inspected returns.
-Commercial enters the sales issue, the warehouse checks it (N9-1). Still open: the two short questions below. In the
+Commercial enters the sales issue, the warehouse checks it (N9-1). In the
 decision log as DEC-107.**
 Facts: no dispatch without ERP documentation (PHASE_09); Rahkaran is read only; no sales export profile exists yet.
 - (a) **Dispatch: a sales issue (حواله) number and quantity per serial is required; Commercial types it, the warehouse
@@ -54,8 +54,9 @@ Facts: no dispatch without ERP documentation (PHASE_09); Rahkaran is read only; 
 - (b) As (a), but goods without a matched Rahkaran receipt cannot be shipped either (as the page 26 picture suggests).
 Difference to know: (a) is looser than (b), and page 26 shows the Rahkaran match before «قابل ارسال».
 - (c) Wait for an import of sales documents from Rahkaran. No typing, but dispatch stops until PHASE_12.
-Questions: is one document issued per truck or per order? Do numbers restart each year?
-Blocks: `enterSalesDocument`, `matchShipmentDocument`, `matchReceiptDocument`, `dispatchShipment`.
+Not asked, because the rules work in every case: a document may cover one truck or a whole order (it is drawn per line by
+as many shipments as needed), and its key is year + number, so numbers may restart each year or not.
+Blocks nothing any more.
 
 ## N9-3 = DEC-128 (P1) — more or fewer pieces than ordered
 **ANSWERED by the employer (card, 2026-12-23 04:31 UTC): option (a).** It confirms the default applied at 00:32 UTC and is the
@@ -116,6 +117,7 @@ Blocks nothing any more.
 Blocks nothing (strict rule built).
 
 ## N9-9 (P1) — content of the delivery proof
+**ANSWERED by the employer (card, 2026-12-23 04:56 UTC): option (a).** It is what the contract already has.
 - (a) **Date, quantity per line, optional file; the receiver's name is optional and visible only to Commercial and the
   warehouse. No telephone number or address.** Recommended.
 - (b) Date and quantity only.

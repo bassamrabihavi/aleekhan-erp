@@ -428,13 +428,10 @@ paths:
       operationId: matchReceiptDocument
       summary: Record the Rahkaran receipt number
       description: 'Requires permission `fg.receipt.match_document` (planned roles: warehouse_officer; no role holds
-        it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED
-        until N9-2 is decided; nothing is written.'
+        it before the matrix is seeded). A record outside the caller''s scope answers 404.'
       x-aleekhan-permission: fg.receipt.match_document
       x-aleekhan-planned-roles:
       - warehouse_officer
-      x-aleekhan-pending-proposal:
-      - N9-2
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1338,14 +1335,12 @@ paths:
       operationId: enterSalesDocument
       summary: Enter a Rahkaran sales issue (evidence only)
       description: 'Requires permission `dispatch.document.enter` (planned roles: commercial_officer, commercial_manager;
-        no role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers
-        409 RULE_NOT_APPROVED until N9-2 is decided; nothing is written. Never changes stock (FG-02).'
+        no role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Never changes
+        stock (FG-02).'
       x-aleekhan-permission: dispatch.document.enter
       x-aleekhan-planned-roles:
       - commercial_officer
       - commercial_manager
-      x-aleekhan-pending-proposal:
-      - N9-2
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1763,13 +1758,11 @@ paths:
       operationId: matchShipmentDocument
       summary: Match the lines to a sales issue
       description: 'Requires permission `dispatch.shipment.match_document` (planned roles: warehouse_officer; no
-        role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409
-        RULE_NOT_APPROVED until N9-2 is decided; nothing is written. The matcher did not enter the document.'
+        role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. The matcher
+        did not enter the document.'
       x-aleekhan-permission: dispatch.shipment.match_document
       x-aleekhan-planned-roles:
       - warehouse_officer
-      x-aleekhan-pending-proposal:
-      - N9-2
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1949,7 +1942,7 @@ paths:
       summary: Record departure; the only command that takes goods out of stock for a customer
       description: 'Requires permission `dispatch.shipment.dispatch` (planned roles: warehouse_officer; no role
         holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED
-        until DEC-019, N9-2, N9-4 is decided; nothing is written. INV-09-04 (including a still valid sales document),
+        until DEC-019, N9-4 is decided; nothing is written. INV-09-04 (including a still valid sales document),
         -05 and -06 are checked again under lock. Deviation permit use is booked in the same transaction (INV-09-11).'
       x-aleekhan-permission: dispatch.shipment.dispatch
       x-aleekhan-planned-roles:
@@ -1957,7 +1950,6 @@ paths:
       x-aleekhan-blocked-by:
       - DEC-019
       x-aleekhan-pending-proposal:
-      - N9-2
       - N9-4
       parameters:
       - $ref: '#/components/parameters/RequestId'

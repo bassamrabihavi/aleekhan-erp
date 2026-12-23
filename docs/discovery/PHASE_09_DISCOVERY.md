@@ -87,7 +87,7 @@ receipt transaction (INV-09-13, revised 17:23 UTC). PHASE_07's committed text
 (1e48a7d) covers the rework of customer returns but does not name these service calls yet: they are agreed in messages
 only. PHASE_09 only hands the goods to QC.
 **Re-inspection request, agreed (17:32 UTC):** sent once per return after the goods are counted into quarantine,
-idempotent on the return id: return id, shipment line id (for a wrong receipt: receipt id instead, asked of PHASE_08 on 2026-12-23), serial id, original QC release ids, counted quantity, unit,
+idempotent on the return id: return id, shipment line id (for a wrong receipt: receipt id instead, agreed with PHASE_08 on 2026-12-23), serial id, original QC release ids, counted quantity, unit,
 origin (REFUSED / AFTER_ACCEPTANCE / the two entry errors), reason, received at; no customer name or contact. Answer: per part a disposition
 (RELEASED / REWORK / SCRAP) and quantity, summing to the counted quantity; a RELEASED part has a new release that names
 the return id (INV-09-10). PHASE_08 reports the employer's grade order A+, A, B, C (17:30 UTC); it holds the ranks,
@@ -157,7 +157,8 @@ release), so 09.2 waits for their tables.
   customer's receipt, reconciliation and store discrepancies do not hold a serial open.
 - **INV-09-08** Every posting command = one transaction with idempotency key, audit row and outbox event.
 - **INV-09-11** A dispatch of a grade that needs a deviation permit books the used quantity through PHASE_08's function in
-  the same transaction, per permit, QC release, and shipment line; a departure recorded by mistake gives it back when its return is authorised. If
+  the same transaction, per permit, QC release, and shipment line; after a departure recorded by mistake PHASE_08
+  gives it back when the return is settled, for the quantity that did not really leave (agreed 2026-12-23). If
   the permit no longer covers the quantity, the dispatch is refused (`GRADE_NOT_ELIGIBLE`). A returned piece needs
   coverage again.
 - **INV-09-12** Goods blocked by QC leave the store only through `issueBlockedStock`, on a PHASE_08 disposition (REWORK or

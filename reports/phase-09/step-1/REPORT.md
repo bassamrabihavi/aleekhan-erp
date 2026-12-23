@@ -104,7 +104,9 @@ N9-3 (DEC-128) answered (a) by the employer at 2026-12-23 04:31 UTC.
 
 ## 13. Employer answers N9-6 (b) and N9-8 (a), 2026-12-23 04:33 UTC (not re-reviewed)
 N9-6 (b) replaces the provisional (a): nothing is reversed in place, a wrong entry goes through a return. `reverseDispatch` is gone,
-`reverseFgReceipt` became `returnFgReceipt`. PHASE_08 is asked to accept a re-inspection request that names a receipt instead of a
-shipment line. N9-8 (a) is the rule already built.
+`reverseFgReceipt` became `returnFgReceipt`. PHASE_08 accepted a re-inspection request that names a receipt instead of a
+shipment line (2026-12-23 05:32 UTC). N9-8 (a) is the rule already built.
 New sales document only for returned and lost goods, answered 04:45 UTC; texts and one contract description.
 N9-11 answered (a) at 04:49 UTC, as recommended; texts only.
+N9-9 answered (a) at 04:56 UTC. The two short questions of N9-2 are dropped: year + number and drawing per line cover every case.
+Every N9 question is answered; the grade gate (DEC-019, N9-4) is PHASE_08's.

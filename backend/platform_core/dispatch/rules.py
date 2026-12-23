@@ -243,7 +243,8 @@ def _normal(text: str) -> str:
 class DocumentKey:
     """Identity of a Rahkaran sales issue; build it with :meth:`of`. The raw text is stored beside it.
 
-    Whether numbers restart yearly is asked in N9-2. Leading zeros are kept: they are reported, not guessed.
+    The year is part of the key, so it does not matter whether numbers restart yearly. Leading zeros are
+    kept: they are reported, not guessed.
     """
 
     fiscal_year: str
