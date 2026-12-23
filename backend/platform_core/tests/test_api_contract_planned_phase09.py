@@ -64,7 +64,7 @@ def test_fragment_merges_into_the_shared_contract() -> None:
 
 
 def test_nothing_is_routed_and_every_path_is_planned() -> None:
-    assert len(ops()) == 48 and len(fragment()["paths"]) == 41
+    assert len(ops()) == 49 and len(fragment()["paths"]) == 42
     for path, item in fragment()["paths"].items():
         assert path.startswith(("/fg/", "/dispatch/"))
         assert (item["x-aleekhan-status"], item["x-aleekhan-step"]) == ("planned", "09.4")
@@ -150,6 +150,14 @@ def test_a_wrong_entry_is_never_reversed_in_place() -> None:
     origins = fragment()["components"]["schemas"]["DispatchReturn"]["properties"]["origin"]["enum"]
     assert {"DISPATCH_ENTRY_ERROR", "RECEIPT_ENTRY_ERROR"} <= set(origins)
     assert "x-aleekhan-pending-proposal" not in by_id()["returnFgReceipt"]
+
+
+def test_wrongly_graded_stock_is_inspected_again_without_touching_the_receipt() -> None:
+    """INV-09-14: a return of origin GRADE_ERROR, only while PHASE_08 holds the release."""
+    op, schemas = by_id()["returnWronglyGradedStock"], fragment()["components"]["schemas"]
+    assert "GRADE_ERROR" in schemas["DispatchReturn"]["properties"]["origin"]["enum"]
+    assert "ON_HOLD" in op["description"] and "receipt" in op["description"]
+    assert set(schemas["FgGradeReturnRequest"]["properties"]) == {"qc_release_id", "reason"}
 
 
 def test_no_typed_counter_or_approver() -> None:

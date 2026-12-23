@@ -1,2 +1,11 @@
-...........                                                              [100%]
-11 passed in 14.63s
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.1.1, pluggy-1.7.0
+django: version: 5.2.20, settings: aleekhan.settings_test (from ini)
+rootdir: /home/user/aleekhan-erp/backend
+configfile: pyproject.toml
+plugins: platformdirs-4.16.0, hypothesis-6.170.4, django-4.14.0
+collected 12 items
+
+platform_core/tests/test_api_contract_planned_phase09.py ............    [100%]
+
+============================= 12 passed in 10.91s ==============================

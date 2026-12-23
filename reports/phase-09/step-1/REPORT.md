@@ -21,7 +21,7 @@ included). PHASE_09.md forbids executing a dependent phase before its Gate; so n
 - `docs/discovery/PHASE_09_DISCOVERY.md` — scope, 16 conflicts C9-x, needs from other phases, tables, 13 invariants,
   quantity rules, state machines, UI binding, 9 risks, Gate trace.
 - `docs/discovery/PHASE_09_DECISION_INPUTS.md` — DEC-020 and N9-1 … N9-12; `…_PACKET_DRAFT_FA.md` for the employer.
-- `docs/api/planned/phase-09.yaml` — 48 planned operations on 41 paths, 63 schemas, step 09.4, not routed.
+- `docs/api/planned/phase-09.yaml` — 49 planned operations on 42 paths, 64 schemas (one operation added after review R4: `returnWronglyGradedStock`, not re-reviewed), step 09.4, not routed.
 - `backend/platform_core/dispatch/rules.py` — pure rules prepared for 09.3; imported by tests only.
 - Tests `test_api_contract_planned_phase09.py` (11), `test_phase09_rules_pure.py` (36).
 Not touched: status file, lock, shared registers, `openapi-draft.yaml`, permission matrix, CHANGELOG.
@@ -34,7 +34,7 @@ None.
 |---|---|---|
 | `ruff check .` + `ruff format --check .` (backend) | PASS | `ruff.txt` |
 | `mypy` on the 4 new Python files | PASS | `mypy.txt` |
-| `pytest test_api_contract_planned_phase09.py` (includes OpenAPI validation of the merged contract) | 11 passed | `pytest-contract-planned-phase09.txt` |
+| `pytest test_api_contract_planned_phase09.py` (includes OpenAPI validation of the merged contract) | 12 passed | `pytest-contract-planned-phase09.txt` |
 | `pytest test_phase09_rules_pure.py` | 36 passed | `pytest-rules-pure.txt` |
 | `tools/secret_scan.py` | findings=0 | `secret_scan.txt` |
 

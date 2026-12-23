@@ -91,12 +91,10 @@ origin (REFUSED / AFTER_ACCEPTANCE / the two entry errors), reason, received at;
 (RELEASED / REWORK / SCRAP) and quantity, summing to the counted quantity; a RELEASED part has a new release that names
 the return id (INV-09-10). PHASE_08 reports the employer's grade order A+, A, B, C (17:30 UTC); it holds the ranks,
 PHASE_09 only calls its function. A count of 0 sends no request; the return closes at the count. The count and the request are one transaction.
-**Proposed to PHASE_08 (2026-12-23 06:24 UTC exchange), not confirmed:** (1) `returnFgReceipt` also sends a notice in its own
-transaction (return id, receipt id, release ids, received quantity), because the counted quantity is not known yet; the
-count ends the notice, also a count of 0. (2) A wrong grade found after a correct receipt: the stock still in the store
-under that release goes into quarantine under a return of origin GRADE_ERROR. PHASE_07 is not called and the receipt
-stays, because the received quantity was right; this also works when part has already left. QC's answer is posted by
-`closeReturn` as for goods from a customer. Until agreed and added to the contract, such goods stay on hold.
+**Agreed with PHASE_08 (2026-12-23 06:27 UTC):** `returnFgReceipt` and `returnWronglyGradedStock` send a notice in their own
+transaction (return id, receipt id if any, release ids, received quantity), because the counted quantity is not known yet.
+From then until the request is decided, or a count of 0 ends the notice, PHASE_08 blocks withdrawal and correction of
+those releases. A wrong grade found after a correct receipt: INV-09-14.
 Agreed at 17:10 UTC: PHASE_08 refuses to withdraw or correct a
 release once goods were received under it (a wrong receipt first goes back as a return, N9-6) or partly dispatched (the rest goes on
 hold). The release unit must equal the order line's unit, else refused. PHASE_08 reports (2026-12-23) that grade criteria
@@ -132,7 +130,7 @@ shoe of a pair is not representable and is refused as a unit).
 | `dispatch_shipment_line` | shipment FK, line_no, serial FK, order_line FK, document_line FK, qty > 0, received_qty, refused_qty, lost_qty | UNIQUE(shipment, line_no); CHECK received + refused + lost ≤ qty (§6.2); later returns are in `dispatch_return` |
 | `dispatch_pick` | shipment_line FK, qc_release FK, location FK, qty > 0 | Σ per line = line qty when PICKED |
 | `dispatch_delivery_proof` | shipment FK (UNIQUE while valid), received_on, document FK NULL, receiver_name_masked | personal data, C9-11 |
-| `dispatch_return`, `dispatch_return_outcome` | return_no, shipment_line FK or receipt FK (exactly one), origin (REFUSED / AFTER_ACCEPTANCE / DISPATCH_ENTRY_ERROR / RECEIPT_ENTRY_ERROR), qty > 0, counted_qty, reason, state, received_by/at; lines after re-inspection: disposition, qty, new qc_release FK NULL | counted ≤ qty; per line and origin: counted (or authorised, before the count) ≤ refused, ≤ received, or ≤ in transit (`return_refusals`); Σ dispositions = counted |
+| `dispatch_return`, `dispatch_return_outcome` | return_no, shipment_line FK, receipt FK or graded qc_release FK (exactly one), origin (REFUSED / AFTER_ACCEPTANCE / DISPATCH_ENTRY_ERROR / RECEIPT_ENTRY_ERROR / GRADE_ERROR), qty > 0, counted_qty, reason, state, received_by/at; lines after re-inspection: disposition, qty, new qc_release FK NULL | counted ≤ qty; per line and origin: counted (or authorised, before the count) ≤ refused, ≤ received, or ≤ in transit (`return_refusals`); Σ dispositions = counted |
 | `dispatch_serial_closeout` | serial FK, seq, action (CLOSE / REOPEN), cause, quantities at that moment, triggered_by | append-only; UNIQUE(serial, seq) |
 
 Provisional migration order: M9-1 schema without foreign keys to PHASE_07/08 is **not** useful (every receipt needs a QC
@@ -156,7 +154,7 @@ release), so 09.2 waits for their tables.
 - **INV-09-06** One document line is one record; Σ drawn from it ≤ its quantity, where a line is drawn from the moment it
   is matched (§6.3); importing or typing it again
   changes nothing if identical and raises a conflict if different. No ERP message posts stock.
-- **INV-09-07** (DEC-020) A serial is CLOSED exactly when outstanding = 0 and no return of its shipment lines is open (a receipt sent back does not count). The system does
+- **INV-09-07** (DEC-020) A serial is CLOSED exactly when outstanding = 0 and no return of its shipment lines is open (a receipt or a wrongly graded release sent back does not count). The system does
   this in the transaction that makes it true and undoes it in the transaction that makes it false (return authorised,
   goods refused or lost, departure found to be a wrong entry, ordered quantity changed; and closed
   again when a return is closed or cancelled and nothing is outstanding). Nobody closes or re-opens by hand. Goods under way count as gone; the
@@ -184,6 +182,12 @@ release), so 09.2 waits for their tables.
   a refusal there undoes everything. Receivable per release = the smaller of what is left of the release and what is left
   of the batch (`receivable_quantity`: packing after the last QC gate can spoil released units). Units spoiled that way
   stay unreceived and are settled as a discrepancy, SPOILED_AFTER_RELEASE. Lock order: batch → QC release → deviation permit → balance (permit added by PHASE_08, 2026-12-23).
+- **INV-09-14** (agreed with PHASE_08, 2026-12-23) A wrong grade found after a correct receipt: PHASE_08 puts the release ON_HOLD, then
+  `returnWronglyGradedStock` moves all its goods still in the store into a return of origin GRADE_ERROR. The received
+  quantity was right, so PHASE_07 is not called and the receipt stays; pieces already shipped keep the old release. After
+  QC, `closeReturn` puts the good part back under its new release; REWORK / SCRAP as for goods from a customer. Fewer
+  pieces counted than the books say open a discrepancy; more are refused. Serial quantities do not change. **Open with
+  PHASE_08:** pieces of that release that were not received yet; the hold blocks their receipt (fails closed).
 - **INV-09-10** Goods that came back are kept under their return, not under the old QC release. They leave quarantine only
   through `closeReturn` with the disposition QC gave, and their new release can never be received again by
   `postFgReceipt`.
@@ -263,7 +267,7 @@ QUARANTINE location without any QC release, so nothing can move or pick them (IN
 result: RELEASED (new release, to storage), REWORK or SCRAP (out of stock). The decision is PHASE_08's. Reworked goods
 come back like new production: QC release, then `postFgReceipt`. A departure or receipt recorded by mistake is
 corrected here too (N9-6 b): origin DISPATCH_ENTRY_ERROR for pieces still in transit, counted in `refused` as far as they are
-found when the return is counted; origin RECEIPT_ENTRY_ERROR for a whole receipt, sent back by the warehouse manager. Only a return of origin AFTER_ACCEPTANCE can be
+found when the return is counted; origin RECEIPT_ENTRY_ERROR for a whole receipt, and GRADE_ERROR for a release (INV-09-14), both sent back by the warehouse manager. Only a return of origin AFTER_ACCEPTANCE can be
 cancelled, which frees its quantity; the others cannot. Goods under a return are outside stock counts; their
 count is the one in `receiveReturn`.
 

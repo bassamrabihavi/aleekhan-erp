@@ -532,6 +532,58 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /fg/grade-returns:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    post:
+      tags:
+      - fg-stock
+      operationId: returnWronglyGradedStock
+      summary: Send the stock of a wrongly graded release through quarantine and QC
+      description: 'Requires permission `fg.receipt.return` (planned roles: warehouse_manager; no role holds it
+        before the matrix is seeded). A record outside the caller''s scope answers 404. Only while PHASE_08 has
+        the release ON_HOLD (else STATE_TRANSITION_NOT_ALLOWED). All goods of the release still in the store leave
+        stock into a return of origin GRADE_ERROR; picked goods must be put back first (STOCK_NOT_AVAILABLE). The
+        receipt and the pieces already shipped are not touched. The caller is not the counter.'
+      x-aleekhan-permission: fg.receipt.return
+      x-aleekhan-planned-roles:
+      - warehouse_manager
+      x-aleekhan-mfa-step-up: true
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgGradeReturnRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchReturn'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /fg/discrepancies:
     x-aleekhan-status: planned
     x-aleekhan-step: '09.4'
@@ -2609,6 +2661,7 @@ components:
       - return_no
       - shipment_line_id
       - receipt_id
+      - graded_release_id
       - serial_id
       - origin
       - qty
@@ -2636,6 +2689,11 @@ components:
           - string
           - 'null'
           format: uuid
+        graded_release_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
         serial_id:
           type: string
           format: uuid
@@ -2646,6 +2704,7 @@ components:
           - AFTER_ACCEPTANCE
           - DISPATCH_ENTRY_ERROR
           - RECEIPT_ENTRY_ERROR
+          - GRADE_ERROR
         qty:
           type: integer
           minimum: 1
@@ -2990,6 +3049,20 @@ components:
             $ref: '#/components/schemas/FgDiscrepancy'
         page:
           $ref: '#/components/schemas/PageMeta'
+    FgGradeReturnRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - qc_release_id
+      - reason
+      properties:
+        qc_release_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
     FgLedgerEntry:
       type: object
       description: Append-only. Direction is given by the kind; qty is always positive.
