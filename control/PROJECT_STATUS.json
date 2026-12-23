@@ -688,22 +688,22 @@
         },
         "06.5": {
           "name": "UI",
-          "state": "IN_PROGRESS",
-          "commit": "b7b5cf2",
+          "state": "PASS",
+          "commit": "b19b437",
           "report": "reports/phase-06/step-5/REPORT.md",
           "review": "reports/phase-06/step-5/REVIEW.md",
           "rework_cycles": 1,
           "started_at": "2026-12-22T19:41:11+00:00",
-          "done_at": null
+          "done_at": "2026-12-23T03:43:12+00:00"
         },
         "06.6": {
           "name": "Integration",
-          "state": "TODO",
+          "state": "IN_PROGRESS",
           "commit": null,
           "report": null,
           "review": null,
           "rework_cycles": 0,
-          "started_at": null,
+          "started_at": "2026-12-23T03:43:13+00:00",
           "done_at": null
         },
         "06.7": {
@@ -6920,7 +6920,34 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "PHASE_09 card asked 00:32 UTC 2026-12-23 unanswered 2h: (a)"
+    },
+    {
+      "at": "2026-12-23T03:21:12+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.5",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "b19b437"
+    },
+    {
+      "at": "2026-12-23T03:43:12+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.5",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-23T03:43:13+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.6",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
     }
   ],
-  "updated_at": "2026-12-23T03:19:35+00:00"
+  "updated_at": "2026-12-23T03:43:13+00:00"
 }
