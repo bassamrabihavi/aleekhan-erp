@@ -1,55 +1,60 @@
-VERDICT: PASS
-PHASE/STEP: PHASE_07 / 07.3 part A — pure production engine (WORK AHEAD, phase not formally started)    COMMIT: 2c03b17 (parent ba99835)
-REVIEWER: aleekhan-reviewer (independent, read-only on code), round 1, 2026-12-22, cloud-vm (no PostgreSQL, ALEEKHAN_PRIVATE_DIR not set).
-MEANING: the rules without a database are good enough to build part B on. It closes no acceptance case, does not pass step 07.3, does not start PHASE_07 and opens no Gate. No P0/P1 is open. Two P2 (REV-0931, REV-0932) must be settled before `releaseWorkOrder` is built in part B; five P3 are open.
+VERDICT: REWORK
+PHASE/STEP: PHASE_07 / 07.3 part A — pure production engine (WORK AHEAD, phase not formally started)    COMMIT: ebb2820 (rework 1; range 2c03b17..ebb2820)
+REVIEWER: aleekhan-reviewer (independent, read-only on code), round 2, 2026-12-22, cloud-vm (no PostgreSQL used, ALEEKHAN_PRIVATE_DIR not set).
+MEANING: REV-0931 to 0937 are closed and the kit definition is right. But ordinary routes are still released **without any warning** and counted too high when parts are siblings in the BOM, which is the only form our own BOM allows for cut parts. One of these cases was right before this rework. Three P1 are open. Do not build `releaseWorkOrder` (part B) on this route check yet.
+
+HISTORY:
+- Round 1 (2c03b17): PASS with REV-0931, 0932 (P2) and 0933 to 0937 (P3). It said "no route is counted too high". **That was wrong:** REV-0941 and REV-0943 were already in 2c03b17 (re-run on that commit), and round 1 did not try sibling parts after a join.
+- Round 2 (ebb2820): REWORK, REV-0941 to 0945.
 
 CHECKS:
-- R01 ✔ `git show --stat 2c03b17`: new package `production/`, its tests, PHASE_07 documents, planned contract, this report, one register file in control/decisions/. handoff/, PROJECT_STATUS.json and openapi-draft.yaml untouched. No existing module imports the package.
-- R02 ✔ Open decisions are an explicit `Policy`; without one the engine answers RULE_NOT_APPROVED (policy.py). No factory value assumed; offline limits not given = every event to the queue (re-run). N7-1 and N7-5 (a) agree with the engine; the employer cards themselves are not in the repository, only the register entry.
-- R03 n/a No table or migration in part A. Concurrency and triggers are not evidenced.
-- R04 ✔ (engine half) atomic, append-only, permanent keys: see BREAK ATTEMPTS. Outbox and audit belong to part B.
-- R05 ✔ Unit, property and mutation tests re-run. No golden test with factory figures (none approved, disclosed). Limits: REV-0931, 0932.
-- R06 ✔ (contract) planned test 27 passed; 12 new reasons in contract, golden file and discovery. Gap: REV-0934.
+- R01 ✔ `git diff --stat 2c03b17 ebb2820`: only `production/`, its tests, PHASE_07 documents, planned contract, reports. handoff/, status file and openapi-draft.yaml untouched.
+- R02 ✔ N7-5 reduced to the approved (a); (b) and (c) answer START_RULE_NOT_APPROVED (policy.py, start.py). Other open items still need a policy.
+- R03 n/a No table or migration in part A.
+- R04 ✘ Too-high count: attainable and finished 9 where 8 bags exist (REV-0941, 0942, 0943).
+- R05 ✘ Repository tests pass, but they cannot see this: the oracle has the same definition, and its BOMs nest parts in a way the real BOM forbids (REV-0941).
+- R06 ✔ (contract) planned contract test passes; `passed_operation_ids` is in the offline event.
 - R07 n/a No UI.
-- R08 ✔ secret_scan findings=0; synthetic data only; refusal texts carry no person or serial.
+- R08 ✔ secret_scan findings=0; synthetic data only.
 - R09 ✔ No Django import and no foreign write in `production/`.
-- R10 n/a No integration.
-- R11 n/a No ops change.
-- R12 ✔ Re-run: ruff pass; mypy 508 files; both engine files + planned contract 152 passed (125 + 27, as reported); backend without DB 879 passed, 6 skipped, as reported; property file at 6 times the runs 17 passed. My wider selection (`not django_db`, without `not perf`) also ran one PHASE_05 performance test, which failed because it needs PostgreSQL; the log shows that perf was left out.
-- R13 ✔ Discovery 7, 8 and the contract updated. Stale lines: REV-0937.
+- R10 n/a. R11 n/a.
+- R12 ✔ Re-run: ruff check and format pass (804 files); mypy 508 files, no issue; engine + planned contract 178 passed (150 + 28, as reported); backend without DB 905 passed, 6 skipped, as reported. The 20-times campaign was not repeated.
+- R13 ✘ Discovery 7.2.1 says "both inside something that was already put together" = same unit, and 7.7 says "every graph the release check accepts is counted exactly". Neither holds for sibling parts.
 - R14 n/a Left to the employer at Gate time.
 
-BREAK ATTEMPTS (own throw-away scripts, not in the repository):
-- 1 500 random orders of 120 commands, 3 routes (parallel paint/stamp, strip to handles to pieces, gate as last operation), legal and illegal commands, all recomputed from the entries. Nothing broken: good output of the last operation never above the order; net receipts ≤ good; balances = entries, none negative; split and merge conserve every operation and bucket; a CLOSED order took no quantity on STANDARD batches; completing rework never raised the creditable quantity; a refused command changed nothing.
-- 8 596 replays of an earlier accepted command (postings, dispositions, receipts and their reversals): no change of state.
-- 4 000 runs with individual bags on 2 – 3 parallel branches, scrap at any place, with and without replacement: waiting units on every edge, attainable and final quantity equal the physical bags each time. The REV-0915 example gives the right answer.
-- Offline: same id once; other content rejected; same device number, older time, wrong clock, work after CLOSE go to the queue.
+ROUND 1 ISSUES:
+- REV-0931 closed: kit starts, common cutting and waiting steps are accepted with the right unit (routes 01, 05, 07 to 12, 14, 21, 30, 31).
+- REV-0932 closed where the parts are named. Where no part is named at all, see REV-0944.
+- REV-0933 closed (own run: switching the branch on or off after use is refused).
+- REV-0934 closed (engine, content hash, contract; repository test read and run).
+- REV-0935 closed (own run: the skip is reported in `refused_choices`).
+- REV-0936 closed (8 + 2 after rework = 8, text agrees). REV-0937 closed.
+- REV-0917 (step 1, DECISION_LOG) not touched by this range.
 
-RELEASE CHECK AGAINST TC/01 (the main practical risk), 32 route forms tried:
-- Accepted: all four families as one line without parts; bag, belt, shoe and pocket routes whose operations name their part (handles 2, uppers / linings / soles 2, zip and pocket sub-assembly, keeper on strap, left and right parts, gate on a part, paint and stamp in parallel, optional steps skipped).
-- Reasonable refusals: several last operations; work on one of two handles after assembly (passes when recorded on the whole bag); 5 slots onto 2 faces (passes with a joining step of quantity 1).
-- **Not reasonable:** a whole-product first step (BAG-010, SHOE-010, common cutting) before work on parts. TC/01 starts every family this way. See REV-0931 and REV-0932.
-- Judgement: no route is counted too high, and engineering can correct each one, so this is no P1. As it stands, many real packages would be stopped or need a change after release (ECR / ECO). How many is unknown.
+INDEPENDENT ORACLE (own throw-away scripts, not in the repository). For each route I wrote by hand what physically goes into and comes out of each operation, without the engine's or the implementer's idea of a unit. 400 random runs per route (200 for some), 2 to 8 pieces, about 25 % loss at any place, then finish, then replace all scrap and finish again. Compared: attainable, finished, one more unit accepted, plan reached after replacement.
+
+| Routes | Result |
+|---|---|
+| 25 routes: bag with kit, lamination, cutting, handles 2, drying; paint and stamp in parallel; 2 pockets with 2 zips each; shoe with parts 2, nested shoe, left and right; belt with 2 colour passes and 2 keepers; belt with only the strap named; wallet with 4 slots; strip into body and 2 handles; glued lining, then parallel body work; two sub-assemblies without a part; check of a set before assembly; separate leather and hardware checks; assembly node named | equal to the pieces in every run |
+| 02, 03, 13, 15, 20, 27, 39: part fixed on a sibling part, then parallel work on both | **too high**, REV-0941 |
+| 26: 2 handles fixed on the body, then work on the handles | **too high**, REV-0941 (exact example, not random runs) |
+| 36: assembly without a part, then zip and lining work in parallel | **too high**, new in this rework, REV-0942 |
+| 38: zip and lining both fixed on the cut body, in parallel | **too high**, REV-0943 |
+| 16: no part named anywhere, body and lining in parallel | too low, warned, REV-0944 |
+| 17, 19, 34, 35: only one of two parallel parts named; glue without a part, then body and lining work; two parallel steps without a part on one of several parts; set check between works on parts | refused; the text says what to correct. Acceptable: each can be read in two ways or needs only the part name |
 
 ISSUES:
-- REV-0931 [P2] backend/platform_core/production/route.py `build_route` (OPERATION_ON_BUILT_IN_PART), `_shared_pairs` (OPERATION_UNIT_UNCLEAR) — an operation without a part is always taken as the finished, assembled product, also at the start of the route. Ordinary routes are refused with a wrong explanation ("one of several parts already built in"), while discovery 7.2.1 promises only a warning for "operations before work on parts". — repro: prep (no part) → cut body (1) and cut handle (2) → assembly → QC → pack: refused. The same for prep → uppers (2) / linings (2), which concerns every shoe, and for a belt sheet lamination before keepers (2). Two WAIT steps without a part (edge drying of body and of handle): OPERATION_UNIT_UNCLEAR. — workarounds that pass: name the part on each operation, or kind SETUP for a material check. — expected fix: before anything was put together, treat a whole-product step as a material set (like the strip), let WAIT take the part of its predecessor; or keep the refusal with its own reason that says what to correct. Correct 7.2.1 either way. — regression test required: the TC/01 routes of all four families, as one line and with parallel part work, as named release cases.
-- REV-0932 [P2] same place, `_shared_pairs` / `_sections` — if all quantities are 1, the same route is accepted but body and lining count as the **same** unit. — repro: prep (no part) → cut body (1), cut lining (1) → assembly, 10 kits; spoil 1 body and 1 lining. 9 bodies and 9 linings exist, the engine refuses the 9th lining and the 9th bag; attainable = 8. Without the prep step it says 9. The release shows OPERATION_WITHOUT_PART, but nothing says that good pieces will be blocked. The property tests cannot see it: the arbitrary-graph test takes its sections from the engine. Not P1: too low, never too high, with a warning. — expected fix: with REV-0931; at least show the sections found at release for confirmation. — regression test required: this example, and an oracle that decides from the parts, not from `route.sections`, which pieces are one unit.
-- REV-0933 [P3] book.py `decide_route` — discovery 7.2 wants the choice before the first quantity of the operation **and its section**; the code looks only at the operation. — repro: cut → a, optional b → join; b skipped, cut 10, scrap 1 at a, then b set to EXECUTE: accepted, b may record 10 although 9 units exist, P07-INV-19 is broken. The finished quantity stayed right in my run. — expected fix: refuse when any operation of a new or changed section has quantity. — regression test required: yes.
-- REV-0934 [P3] offline.py `OfflineEvent`, docs/api/planned/phase-07.yaml `OfflineEvent` — scrap captured offline cannot carry `passed_operation_ids`; inside a section it goes to the queue whenever the place is not clear. Safe, but nowhere stated. — expected fix: add the field, also to the content hash, or state the limit. — regression test required: offline scrap in a section.
-- REV-0935 [P3] route.py `check_release` — alternatives are tried, skipping an optional operation is not. — repro: gate → pack, tag → optional closing step: released, but a batch that skips it gets LAST_OPERATION_UNCLEAR. — expected fix: also try each optional operation skipped and warn. — regression test required: yes.
-- REV-0936 [P3] book.py `creditable_first_pass` against discovery 7.4 — the text counts the first arrival of a unit in GOOD, the code never counts a reworked unit: 8 good + 2 good after rework gives 8, by the text 10. No double credit in either. — expected fix: one wording, settled with N7-2; until then the text should say what the code does. — regression test required: this example.
-- REV-0937 [P3] stale text — REPORT.md and REPORT.json: commit PENDING, N7-1 PROVISIONAL, N7-5 "being asked", control/ "not changed"; discovery lines 117, 121, 480 and 495 still show both as open or provisional. — expected fix: with the next commit. — regression test: none.
+- REV-0941 [P1] backend/platform_core/production/route.py `_units` (`came |= out[p].holds & parts.inside(op.node)`) and `_shared_pairs`; the check OPERATION_ON_BUILT_IN_PART in `build_route` — a part that flows into an operation naming a **sibling** part is forgotten: only parts below the named node are kept. Later parallel work on the two counts as different pieces, although they are one. The real BOM forbids a child under a PART (`engineering/bom.py`, adding a node: "An ASSEMBLY or PART under a non-PART node"), so body, zip, buckle, slot and lining are always siblings. — repro: cut body, cut zip → fix zip [part body] → paint [body] and stitch zip end [zip] in parallel → assembly → QC → pack, all quantities 1, 10 bags; bag A spoiled at paint, bag B at stitching. 8 bags exist; attainable 9, assembly accepts 9, finished 9, release warnings empty. With all scrap replaced the plan is not reached in some runs, because too few new pieces are allowed. Same with buckle on strap, slots on panel, and when an assembly node exists but is not named. In one line: 2 handles fixed on the body, then handle edge [handle, 2]: one handle of bag A and one of bag B spoiled gives 9, 8 bags are whole; with nested nodes this is refused, with siblings it passes. — expected fix: what flows into an operation stays in its unit, whatever the BOM level; or refuse with a text that says to name the assembly node (route 40, assembly named, is counted right). — regression test required: these routes with BOMs that `engineering/bom.py` accepts; the oracle, the random BOMs and FAMILIES must use only such BOMs (FAMILIES cuts the `pocket` that contains the zip, World and PartsView nest parts too).
+- REV-0942 [P1] route.py `_units` rule 4 (`before and later and one.m == 1` → PART) — **regression**. An operation without a part after a single part is taken as that part even when it is the assembly, and `later` counts work on parts that were not there before. — repro: prep → cut body [body] → assembly (no part) → zip [zip] and lining [lining] in parallel → closing step → QC → pack. 2c03b17: one section, 200 of 200 runs right. ebb2820: no section, 46 of 200 runs too high. The warning lists the operation but not that losses are counted separately. — expected fix: with REV-0941; when the later parallel parts come only through this operation, treat them as one unit or refuse. — regression test required: this route.
+- REV-0943 [P1] route.py `_shared_pairs` (not related → no finding) — after a named part, two parallel operations that name two other parts are always read as "cut apart", never as "both fixed on it". The higher reading is taken silently. — repro: cut body [body] → fix zip [zip] and fix lining [lining] in parallel → closing step. 10 bodies, one spoiled at each: 8 exist, engine 9, no warning. The same graph with a strip that is cut into body and handles (route 23) is right with 9. — expected fix: the graph alone cannot tell; refuse with OPERATION_UNIT_UNCLEAR or require a statement by engineering (cut apart, or fixed on). A kit as start stays accepted. — regression test required: both readings.
+- REV-0944 [P3] route.py `_units`, `check_release` — when no operation names a part, parallel body and lining work after a common start still count as one unit (8 instead of 9). Too low, never too high; the warning names only the start. — expected fix: name the parallel operations of such a section in the warning. — regression test required: yes.
+- REV-0945 [P3] REPORT.md 12, discovery 7.2.1 and 7.7 — "all are accepted and counted exactly" and "every graph … counted exactly" are true only for the implementer's own definition and nested BOMs. — expected fix: correct with REV-0941. — regression test: none.
 
-EARLIER ISSUES:
-- REV-0915 closed for real same-unit work (oracle, own run). What is left of it is REV-0932.
-- REV-0916 rule closed (`locks.lock_order`, tested); the concurrency tests stay open for part B.
-- REV-0918 closed in the engine. REV-0920 closed.
-- REV-0917 still open: DECISION_LOG was not changed by this commit.
+WHY P1: round 1 rated the too-low case P2 because it was never too high and was warned. Here a normal route passes silently, one bag that does not exist can be recorded as finished, `short_qty` hides the shortage, and replacement gives too few pieces. No stock is affected yet: nothing uses the engine before part B.
 
-FOR PART B: `create_batch` has no key of its own, so the service must make a repeated request harmless. Before the pilot, run the release check over all released packages and report the number refused.
+FOR PART B (unchanged): `create_batch` has no key of its own; count the refused packages over all released ones before the pilot; the release answer needs fields for warnings, derived units and refused choices.
 
 EMPLOYER ATTENTION:
-- این بخش فقط قواعد محاسبه است؛ هنوز صفحه یا پایگاه داده‌ای برای تست شما ندارد. فاز ۷ هم رسماً شروع نشده است.
-- پیش از پایلوت، مهندسی باید در مسیر تولید هر محصول مشخص کند هر عملیات روی کدام قطعه است (بدنه، دسته، رویه و ...). بدون آن، سامانه شروع بعضی سفارش‌ها را نمی‌پذیرد.
-- طبق انتخاب ثبت‌شده برای N7-5، مهارت افراد خط پایلوت باید پیش از روز اول ثبت شود؛ بدون آن، عملیاتی که مهارت می‌خواهد شروع نمی‌شود.
-- تصمیم‌های N7-2، N7-3، N7-4، N7-6 و DEC-018 هنوز باز هستند و یکی‌یکی از شما پرسیده می‌شوند.
+- فعلا تصمیم تازه‌ای از شما لازم نیست و چیزی برای تست شما آماده نشده است.
+- در بعضی مسیرهای عادی (مثلا وقتی زیپ به بدنه وصل شده و بعد روی هر دو هم‌زمان کار می‌شود) سامانه یک کیف بیشتر از تعداد واقعی می‌شمرد. این بخش برای اصلاح برگشت و هنوز در تولید استفاده نشده است.
+- پیش از پایلوت، مهندسی باید در مسیر هر محصول بنویسد هر عملیات روی کدام قطعه یا کدام مجموعه مونتاژشده انجام می‌شود.
