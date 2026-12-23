@@ -742,6 +742,42 @@
     }
    }
   },
+  "dispatch.sales_document.conflicted": {
+   "event_type": "dispatch.sales_document.conflicted",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.sales_document",
+   "description": "sales document conflicted; evidence only, it never posts stock (FG-02)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "customer_id",
+      "id",
+      "state"
+     ],
+     "properties": {
+      "customer_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
   "dispatch.sales_document.entered": {
    "event_type": "dispatch.sales_document.entered",
    "producer": "platform_core.dispatch",

@@ -27,8 +27,10 @@ from rest_framework.response import Response
 from platform_core.authz.policy import Caller
 from platform_core.dispatch.commands import Outcome
 from platform_core.dispatch.inputs import storable
-from platform_core.dispatch.refusals import R9, refuse
-from platform_core.engine.idempotency import StoredResponse
+from platform_core.dispatch.refusals import R9, error, refuse
+from platform_core.dispatch.services.documents import CONFLICT_DETAIL
+from platform_core.engine.errors import ClientError
+from platform_core.engine.idempotency import StoredResponse, stored_problem
 from platform_core.engine.uow import UnitOfWork
 
 from ..phase01.common import body_of, if_match, utc
@@ -95,6 +97,10 @@ def command(
 
     def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
         out = service(caller, *pk, **arguments, idempotency_key=http_key(view), request_id=rid)
+        if out.refusal is not None:  # refused, but its own write stays (DEC-148): stored, never raised
+            problem = error(out.refusal, field="document_no", detail=CONFLICT_DETAIL)
+            assert isinstance(problem, ClientError)
+            return stored_problem(problem, caller.context(rid))
         audit_noop(uow, action=f"{resource}.repeat", resource_type=resource, resource_id=out.id)
         answer = plain(views([model._default_manager.get(pk=out.id)])[0])
         if with_warnings:

@@ -5,7 +5,7 @@ import { useCallback, useRef, useState } from "react";
 
 import { ApiError } from "../api/client";
 import { newIdempotencyKey, type ApiResponse } from "../api/http";
-import { fingerprint, g9, get9, K9, outcomeUnknown, send9, type SalesDocument, type Write9 } from "../api/phase09";
+import { fingerprint, g9, get9, isDocumentConflict, K9, outcomeUnknown, send9, type SalesDocument, type Write9 } from "../api/phase09";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
 import type { Action } from "./useAction";
@@ -60,8 +60,9 @@ export function useCommand9(): Command9 {
         return out;
       } catch (e) {
         setError(e);
-        // the write may have been stored although the answer was lost: show what the server has now
-        if (outcomeUnknown(e)) void qc.invalidateQueries({ queryKey: K9.all });
+        // the write may have been stored although the answer was lost, or the refusal stopped the first document
+        // (DEC-148): show what the server has now
+        if (outcomeUnknown(e) || isDocumentConflict(e)) void qc.invalidateQueries({ queryKey: K9.all });
         return undefined;
       } finally {
         busy.current = false;

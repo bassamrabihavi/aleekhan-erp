@@ -1,0 +1,30 @@
+
+> aleekhan-frontend@0.0.0 lint
+> eslint --max-warnings=0 .
+
+
+> aleekhan-frontend@0.0.0 typecheck
+> tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json
+
+
+> aleekhan-frontend@0.0.0 build
+> tsc --noEmit -p tsconfig.json && vite build
+
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 182 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 0.48 kB │ gzip:   0.33 kB
+dist/assets/aleekhan-logo-8GxSDCSH.png         61.75 kB
+dist/assets/Vazirmatn_wght_-BeciDpKm.woff2    111.15 kB
+dist/assets/index-CX-uZlLO.css                208.27 kB │ gzip:  30.62 kB
+dist/assets/index-Cg7N75OT.js               1,312.74 kB │ gzip: 318.22 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 534ms
+exit=0

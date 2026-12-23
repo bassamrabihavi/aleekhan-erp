@@ -31,7 +31,7 @@ export const LOCATION_STATUS9: Readonly<Record<string, ToneLabel>> = {
  * eligibility findings of dispatch/rules.py, and the body checks). */
 export const REASON9: Readonly<Record<string, string>> = {
   ERP_DOCUMENT_REQUIRED: "همه ردیف‌های ارسال باید به یک ردیف حواله وصل باشند.",
-  ERP_DOCUMENT_CONFLICT: "این شماره حواله قبلاً با محتوای دیگری ثبت شده است. چیزی ثبت نشد و حواله اول همان‌طور که بود ماند؛ شماره و ردیف‌ها را با راهکاران مقایسه کنید.",
+  ERP_DOCUMENT_CONFLICT: "این شماره حواله قبلاً با محتوای دیگری ثبت شده است. چیزی ثبت نشد و حواله اول هم تا رفع اختلاف متوقف است. شماره و ردیف‌ها را با راهکاران مقایسه کنید؛ برای رفع اختلاف، حواله اول را لغو و حواله درست را دوباره ثبت کنید.",
   DOCUMENT_QTY_EXCEEDED: "مقدار از باقی‌مانده ردیف حواله بیشتر است.",
   DOCUMENT_SERIAL_MISMATCH: "سریال یا مشتری حواله با ارسال یکی نیست.",
   SHIP_EXCEEDS_ORDER: "جمع برنامه‌های ارسال این سریال از مقدار سفارش بیشتر می‌شود.",

@@ -218,7 +218,9 @@ test("the same number: other content is refused, the identical one adds nothing,
   await d.getByLabel(`مقدار سریال ${serial}`).fill("10");
   await d.getByTestId("document-submit").click();
   await expect(co.getByTestId("document-result")).toContainText("چیزی اضافه نشد");
+  await expect(co.getByTestId("document-stopped")).toBeVisible();
   await co.getByTestId("document-close").click();
+  await expect(docRow(co, DOC)).toContainText("متعارض");
   await expect(co.getByTestId("document-row")).toHaveCount(count);
   await expect(docRow(co, DOC)).toContainText("۱۰ از ۱۰");
   d = await fillDocument(co, `00${DOC}`, other, "4");

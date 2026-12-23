@@ -123,6 +123,11 @@ export interface Write9 {
 }
 export const fingerprint = (w: Write9): string => JSON.stringify([w.method, w.path, w.body]);
 
+/** The entry was refused and the first document with this number is stopped now (DEC-148). */
+export function isDocumentConflict(e: unknown): boolean {
+  return e instanceof ApiError && e.fieldErrors.some((f) => f.code === "ERP_DOCUMENT_CONFLICT");
+}
+
 /**
  * True when the outcome of the attempt is unknown, so the retry must carry the SAME Idempotency-Key: no answer (network),
  * a server fault, an answer that breaks the contract, or "the first request is still running". Every other refusal, a 412

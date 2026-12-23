@@ -307,7 +307,8 @@ def check_shipment_eligibility(caller: Caller, shipment_id: Any) -> dict[str, An
             reasons.append(Refusal.SERIAL_NOT_SHIPPABLE)
         if sh.state != ShipmentState.CANCELLED and plan[sl.serial_id] > sl.order_line.quantity:
             reasons.append(Refusal.SHIP_EXCEEDS_ORDER)  # the order was lowered after the plan (C9-8)
-        findings += [{"shipment_line_id": sl.pk, "reason": r.value} for r in reasons]
+        # order and serial can give the same reason
+        findings += [{"shipment_line_id": sl.pk, "reason": r.value} for r in dict.fromkeys(reasons)]
     return {
         "shipment_id": sh.pk,
         "eligible": False,

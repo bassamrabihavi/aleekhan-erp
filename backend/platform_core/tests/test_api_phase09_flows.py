@@ -210,12 +210,17 @@ def test_fg02_the_same_document_again_is_200_and_other_content_409(w: World, ln:
     assert (entry.resource_id, entry.scope) == (first["sales_document_id"], {"effect": "none"})
     r = call(second, operation, None, {**data, "document_no": " syn-7 "}, **headers)
     assert ok(r, operation) == first and r["Idempotent-Replayed"] == "true"
-    with Unchanged():
-        r = call(second, operation, None, document(ln, 9, no="SYN-7"))
-        out = refused(r, operation, 409, "STATE_TRANSITION_NOT_ALLOWED", "ERP_DOCUMENT_CONFLICT")
+    other, headers = document(ln, 9, no="SYN-7"), idem()
+    conflict = (operation, 409, "STATE_TRANSITION_NOT_ALLOWED", "ERP_DOCUMENT_CONFLICT")
+    out = refused(call(second, operation, None, other, **headers), *conflict)
     assert out["errors"][0]["field"] == "document_no"
+    with Unchanged():
+        r = call(second, operation, None, other, **headers)
+        assert refused(r, *conflict) == out and r["Idempotent-Replayed"] == "true"
+        refused(call(second, operation, None, other), *conflict)
+    assert OutboxEvent.objects.filter(event_type="dispatch.sales_document.conflicted").count() == 1
     kept = ok(call(cl(w.co), "getSalesDocument", _doc(first)), "getSalesDocument")
-    assert kept["state"] == "ENTERED"  # as today; what should happen to it is asked
+    assert kept == {**kept, "state": "CONFLICT", "lines": first["lines"]}  # DEC-148: stopped
 
 
 def test_warnings_are_in_the_answer(w: World, ln: CustomerOrderLine) -> None:
@@ -370,7 +375,7 @@ def test_every_reason_arrives_with_its_code_and_without_content(w: World, ln: Cu
     changed = {**taken, "lines": [{**taken["lines"][0], "qty": 8}]}
     cases: list[tuple[str, Any, str, Any, Any]] = [
         ("ERP_DOCUMENT_REQUIRED", wo, m, twin, half),
-        ("ERP_DOCUMENT_CONFLICT", co, "enterSalesDocument", None, changed),
+        ("ERP_DOCUMENT_CONFLICT", co, "enterSalesDocument", None, changed),  # stopped before, see below
         ("DOCUMENT_QTY_EXCEEDED", wo, m, sh, match(sh, small)),
         ("DOCUMENT_SERIAL_MISMATCH", wo, m, sh, match(sh, foreign)),
         ("DOCUMENT_SERIAL_MISMATCH", co, "enterSalesDocument", None, mixed),
@@ -389,6 +394,13 @@ def test_every_reason_arrives_with_its_code_and_without_content(w: World, ln: Cu
     codes = {"APPROVER_IS_MAKER": (403, "SELF_APPROVAL_FORBIDDEN")}
     for reason in ("DOCUMENT_SERIAL_MISMATCH", "CODE_ALREADY_EXISTS", "REQUIRED", "INVALID"):
         codes[reason] = (400, "VALIDATION_FAILED")
+    refused(  # the first conflict is the one that writes
+        call(co, "enterSalesDocument", None, changed),
+        "enterSalesDocument",
+        409,
+        "STATE_TRANSITION_NOT_ALLOWED",
+        "ERP_DOCUMENT_CONFLICT",
+    )
     with Unchanged():
         for reason, c, operation, record, data in cases:
             r = call(c, operation, record, data)

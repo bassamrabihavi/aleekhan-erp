@@ -1572,7 +1572,7 @@ _PHASE09: tuple[EventSpec, ...] = (
             f"sales document {v}; evidence only, it never posts stock (FG-02)",
             _DOCUMENT,
         )
-        for v in ("entered", "matched", "cancelled")
+        for v in ("entered", "matched", "conflicted", "cancelled")
     ),
     *(
         _spec(

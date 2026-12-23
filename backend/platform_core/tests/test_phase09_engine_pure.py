@@ -180,6 +180,7 @@ def test_events_say_nothing_but_ids_and_states() -> None:
         "fg.location.retired",
         "dispatch.sales_document.entered",
         "dispatch.sales_document.matched",
+        "dispatch.sales_document.conflicted",
         "dispatch.sales_document.cancelled",
         "dispatch.shipment.created",
         "dispatch.shipment.updated",

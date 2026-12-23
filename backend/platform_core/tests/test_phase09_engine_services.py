@@ -319,32 +319,52 @@ def test_line_order_and_line_numbers(w: World) -> None:
     ]
 
 
-@pytest.mark.parametrize("state", ["ENTERED", "MATCHED", "CONFLICT"])
-def test_other_content_under_the_same_number_is_a_conflict_and_changes_nothing(w: World, state: str) -> None:
+@pytest.mark.parametrize("change", ["qty", "serial", "line_no", "one_more", "customer"])
+@pytest.mark.parametrize("state", ["ENTERED", "MATCHED"])
+def test_other_content_under_the_same_number_stops_the_first_document(
+    w: World, state: str, change: str
+) -> None:
+    """DEC-148: nothing is entered and the first record is stopped, with a trace of what was refused."""
     a, b = f9.order_lines(2)
-    stranger = f9.order_lines()[0]
-    out = w.call(documents.enter_sales_document, w.co, **_doc(a))
+    enter = documents.enter_sales_document
+    out = w.call(enter, w.co, **_doc(a))
     doc = DispatchSalesDocument.objects.get(pk=out.id)
     dl = DispatchSalesDocumentLine.objects.get(sales_document=doc)
+    sh = f9.shipment_for(a, 3)
     if state == "MATCHED":
-        f9.match(f9.shipment_for(a, 3), [dl])
-    elif state == "CONFLICT":
-        f9.step(doc, w.co.user, "CONFLICT")
+        f9.match(sh, [dl])
     row = {"line_no": 1, "serial_id": a.serial_id, "qty": 10}
-    for other in (
-        [{**row, "qty": 9}],
-        [{**row, "serial_id": b.serial_id}],
-        [{**row, "line_no": 2}],
-        [row, {"line_no": 2, "serial_id": b.serial_id, "qty": 1}],
-    ):
-        refused(
-            lambda o=other: w.call(documents.enter_sales_document, w.co2, **_doc(a, lines=o)),  # type: ignore[misc]
-            R9.ERP_DOCUMENT_CONFLICT,
-        )
-    refused(lambda: w.call(documents.enter_sales_document, w.co2, **_doc(stranger)), R9.ERP_DOCUMENT_CONFLICT)
-    assert _state(doc) == state
-    same = w.call(documents.enter_sales_document, w.co2, **_doc(a))
-    assert same.id == doc.pk and same.unchanged and same.state == state
+    other = {
+        "qty": _doc(a, lines=[{**row, "qty": 9}]),
+        "serial": _doc(a, lines=[{**row, "serial_id": b.serial_id}]),
+        "line_no": _doc(a, lines=[{**row, "line_no": 2}]),
+        "one_more": _doc(a, lines=[row, {"line_no": 2, "serial_id": b.serial_id, "qty": 1}]),
+        "customer": _doc(f9.order_lines()[0]),
+    }[change]
+    again = w.do(enter, w.co2, **other)  # audit, event, replay and changed arguments are checked by ``do``
+    assert (again.id, again.state, again.refusal) == (doc.pk, "CONFLICT", R9.ERP_DOCUMENT_CONFLICT)
+    doc.refresh_from_db()
+    assert (doc.state, doc.updated_by_id) == ("CONFLICT", w.co2.pk)
+    assert DispatchSalesDocument.objects.count() == DispatchSalesDocumentLine.objects.count() == 1
+    entry = AuditEvent.objects.get(action="dispatch.sales_document.conflict")
+    lines = [{**x, "serial_id": str(x["serial_id"])} for x in other["lines"]]
+    assert entry.before == {"state": state} and entry.after == {
+        "state": "CONFLICT",
+        "refused": {"customer_id": str(other["customer_id"]), "lines": lines},
+    }
+    # from now on every other content is refused without a write, the same content gives the stopped record
+    refused(lambda: w.call(enter, w.co, **other), R9.ERP_DOCUMENT_CONFLICT)
+    same = w.call(enter, w.co2, **_doc(a))
+    assert (same.id, same.unchanged, same.state, same.refusal) == (doc.pk, True, "CONFLICT", None)
+    # the way out: free the shipment, cancel the document, enter the right one
+    if state == "MATCHED":
+        found = reads.check_shipment_eligibility(w.wo.caller, sh.pk)["findings"]
+        assert R9.SALES_DOCUMENT_NOT_VALID.value in [f["reason"] for f in found]
+        cancel = documents.cancel_sales_document
+        refused(lambda: w.call(cancel, w.co, doc, reason=NOTE), R9.SALES_DOCUMENT_IN_USE)
+        w.do(shipments.reopen_shipment_draft, w.wo, sh, reason=NOTE)
+    w.do(documents.cancel_sales_document, w.co, doc, reason=NOTE)
+    assert w.do(enter, w.co, **other).warnings == ("NUMBER_OF_CANCELLED_DOCUMENT",)
 
 
 def test_similar_and_cancelled_numbers_are_a_warning(w: World) -> None:

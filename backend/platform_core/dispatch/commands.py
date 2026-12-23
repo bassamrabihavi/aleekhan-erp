@@ -110,8 +110,7 @@ LOCATION: Final = StateMachine(
     "fg.location", frozenset({"ACTIVE", "RETIRED"}), {"ACTIVE": frozenset({"RETIRED"})}
 )
 _D = SalesDocumentState
-# MATCHED is written by the database with the first match; no command writes CONFLICT (integration notes
-# s.14.1).
+# MATCHED is written by the database with the first match; CONFLICT by an entry with other content (DEC-148).
 SALES_DOCUMENT: Final = StateMachine(
     "dispatch.sales_document",
     frozenset(_D.values),
@@ -159,6 +158,9 @@ class Outcome:
     row_version: int
     warnings: tuple[str, ...] = ()
     unchanged: bool = False  # the identical record existed already (contract: 200 instead of 201)
+    refusal: R9 | None = (
+        None  # refused, and the refusal itself wrote something (DEC-148); the caller shows it
+    )
     replayed: bool = False
 
     def as_body(self) -> dict[str, Any]:
@@ -168,6 +170,7 @@ class Outcome:
             "row_version": self.row_version,
             "warnings": list(self.warnings),
             "unchanged": self.unchanged,
+            "refusal": self.refusal.value if self.refusal else None,
         }
 
     @classmethod
@@ -176,7 +179,8 @@ class Outcome:
 
     @classmethod
     def replay(cls, body: Mapping[str, Any]) -> Outcome:
-        given = {**body, "id": uuid.UUID(body["id"]), "warnings": tuple(body["warnings"])}
+        refusal = R9(body["refusal"]) if body.get("refusal") else None
+        given = {**body, "id": uuid.UUID(body["id"]), "warnings": tuple(body["warnings"]), "refusal": refusal}
         return cls(**given, replayed=True)
 
 

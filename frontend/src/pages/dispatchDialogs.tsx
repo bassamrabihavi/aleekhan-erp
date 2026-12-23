@@ -250,7 +250,8 @@ export function DocumentDialog({ shipment, command, onClose }: { shipment: Shipm
   if (done) {
     return (
       <Dialog title={`حواله ${documentNo(done.doc)}`} onClose={onClose} testId="document-done">
-        <p className="notice notice--info" role="status" data-testid="document-result">{done.known ? "این حواله با همین محتوا قبلاً ثبت شده بود؛ چیزی اضافه نشد." : "حواله ثبت شد."} تطبیق آن با ارسال باید به دست شخص دیگری انجام شود.</p>
+        <p className="notice notice--info" role="status" data-testid="document-result">{done.known ? "این حواله با همین محتوا قبلاً ثبت شده بود؛ چیزی اضافه نشد." : "حواله ثبت شد."}{done.doc.state === "CONFLICT" ? "" : " تطبیق آن با ارسال باید به دست شخص دیگری انجام شود."}</p>
+        {done.doc.state === "CONFLICT" ? <p className="notice notice--warning" data-testid="document-stopped">این حواله متوقف است، چون شماره آن با محتوای دیگری هم وارد شده است. برای رفع اختلاف، آن را لغو و حواله درست را دوباره ثبت کنید.</p> : null}
         <DocumentWarnings doc={done.doc} />
         <div className="form__actions"><button type="button" className="btn btn--primary" onClick={onClose} data-testid="document-close">بستن</button></div>
       </Dialog>

@@ -279,6 +279,27 @@ describe("sales issue and match", () => {
       known = true;
     }
   });
+  it("other content under a known number: the refusal says that the first is stopped, and the list is read again", async () => {
+    let turn = 0;
+    const calls = serve(ALL, {
+      "GET /dispatch/commitments": () => page([commit(1)]),
+      "POST /dispatch/sales-documents": () => { turn += 1; return turn === 1 ? refusal(409, "STATE_TRANSITION_NOT_ALLOWED", "ERP_DOCUMENT_CONFLICT", "document_no") : json(doc(1, { state: "CONFLICT", warnings: [] })); },
+    });
+    open();
+    await userEvent.click(await screen.findByTestId("document-new"));
+    const d = await screen.findByTestId("document-dialog");
+    await userEvent.type(within(d).getByTestId("document-year"), "1300");
+    await userEvent.type(within(d).getByTestId("document-no"), "SYN-1");
+    await userEvent.click(await within(d).findByTestId("commitment-add"));
+    await userEvent.type(within(d).getByTestId("line-qty"), "9");
+    const reads = () => calls.filter((c) => c.method === "GET" && c.path.startsWith("/dispatch/sales-documents")).length;
+    const before = reads();
+    await userEvent.click(within(d).getByTestId("document-submit"));
+    expect(await within(d).findByTestId("action-error")).toHaveTextContent("حواله اول هم تا رفع اختلاف متوقف است");
+    await waitFor(() => { expect(reads()).toBeGreaterThan(before); });
+    await userEvent.click(within(d).getByTestId("document-submit"));
+    expect(await screen.findByTestId("document-stopped")).toHaveTextContent("متوقف");
+  });
   it("the author is told before the click that he cannot match, and the refusal of the server is shown", async () => {
     const s = { now: ship(1) };
     const base = `/dispatch/shipments/${s.now.shipment_id}`;

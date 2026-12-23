@@ -3939,7 +3939,7 @@ components:
             - NUMBER_OF_CANCELLED_DOCUMENT
     SalesDocumentCreateRequest:
       type: object
-      description: 'Same document again: identical content returns the existing record (200); other content is ERP_DOCUMENT_CONFLICT.'
+      description: 'Same document again: identical content returns the existing record (200); other content is ERP_DOCUMENT_CONFLICT and puts the first document into the state CONFLICT, which blocks it until it is cancelled (DEC-148).'
       additionalProperties: false
       required:
       - fiscal_year

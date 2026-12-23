@@ -103,7 +103,7 @@ Each is changed by one new migration that re-creates the named function; no data
 
 ## 9. Open points
 1. Solved: a CANCELLED document frees its number (partial UNIQUE), so the right document can be entered after a wrong one.
-2. The contract has no operation to correct an ENTERED document, and none that sets or ends CONFLICT.
+2. The contract has no operation to correct an ENTERED document. CONFLICT is set by an entry with other content (DEC-148).
    (09.3: see §14.1.)
 3. `updateFgLocation` in the contract accepts ACTIVE; the database refuses it for a retired location.
 4. `cancel_reason` (document, shipment), `reopen_reason` and `document_matched_by/at` (shipment) are not in the table of §5 or in the
@@ -152,20 +152,23 @@ Nine commands and seven reads of the contract; `commands.PERMISSION` lists them.
 
 ## 13. Texts for the shared registers (09.3)
 - `docs/integration/EVENT_CATALOGUE.md`, new section "PHASE_09, part A": `fg.location.created | updated | retired` (id, kind, status);
-  `dispatch.sales_document.entered | matched | cancelled` and `dispatch.shipment.created | updated | document_matched | reopened | cancelled` (id, customer_id,
+  `dispatch.sales_document.entered | matched | conflicted | cancelled` and `dispatch.shipment.created | updated | document_matched | reopened | cancelled` (id, customer_id,
   state). None moves stock. DISCOVERY §7.5 names none of the eleven, because it lists only what part B sends; they follow from
   "every write has an audit row and an event" (INV-09-08).
 - `docs/engine/ERROR_CODES.md`: the reasons of `dispatch/refusals.py` with the codes of the fragment.
-- `CHANGELOG.md`: "09.3 Engine, part A (work-ahead): nine commands and seven reads for locations, sales documents and shipment plans; 11 event types.
+- `CHANGELOG.md`: "09.3 Engine, part A (work-ahead): nine commands and seven reads for locations, sales documents and shipment plans; 12 event types.
   No migration, permission or route."
 - Permission matrix at the seed: `fg.location.manage`, `fg.stock.read`, `dispatch.document.enter`, `dispatch.shipment.plan`,
   `dispatch.shipment.match_document`, `dispatch.shipment.read`, planned roles in the fragment. Whoever enters documents must not be the only one who matches.
 
 ## 14. Strict readings and open points of 09.3
-1. **Other content under a known number** is refused (409 `ERP_DOCUMENT_CONFLICT`) and writes nothing, whatever the state of the first record. So **no
-   command writes the state CONFLICT**; it is respected (no match, ends in CANCELLED) for a later import. DISCOVERY says "raises a conflict", R9-4 "conflict
-   record". Consequence: while nobody cancels the first record, it can still be matched, and only the person who got the refusal
-   knows about the difference. The alternative, setting an ENTERED document to CONFLICT, would let one typing error block the right document. A question for 09.4 / PHASE_12.
+1. **Other content under a known number** (DEC-148 option (a), PROVISIONAL by the 2-hour rule since 2026-12-23 21:00 UTC): refused with 409
+   `ERP_DOCUMENT_CONFLICT`, and the first document goes to CONFLICT, also when it is MATCHED. It is not matched any more and the eligibility check
+   names it. Way out: take matched shipments back to DRAFT, cancel the document, enter the right content. The audit row keeps the refused content
+   (ids and quantities); event `dispatch.sales_document.conflicted`. The engine **returns** this refusal (`Outcome.refusal`), it does not raise it,
+   because the state change has to stay. Option (b) = replace the block after `before = doc.state` in `_repeat` by the `refuse` line.
+   Known cost: one typing error stops a right document until it is cancelled and entered again.
+   **Part B:** a departure must refuse a document in CONFLICT.
 2. An identical repeat writes no audit row and no event (contract: "nothing was added"); only its answer is kept for the key.
 3. A plan is allowed while the order is on hold or not released: §7.1 asks for no more than the quantity. The eligibility check shows it.
 4. Whoever may enter documents may cancel any of them, also one entered by somebody else (contract; the database allows it).

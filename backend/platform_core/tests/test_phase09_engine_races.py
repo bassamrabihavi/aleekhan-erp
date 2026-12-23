@@ -168,7 +168,8 @@ def test_one_number_entered_twice_at_the_same_time(w: World, qty: int) -> None:
     if qty == 10:
         assert isinstance(result, Outcome) and result.unchanged, result
     else:
-        _is(result, R9.ERP_DOCUMENT_CONFLICT)
+        assert isinstance(result, Outcome) and result.refusal is R9.ERP_DOCUMENT_CONFLICT, result
+        assert DispatchSalesDocument.objects.get().state == "CONFLICT"
     assert DispatchSalesDocument.objects.count() == DispatchSalesDocumentLine.objects.count() == 1
     assert OutboxEvent.objects.filter(event_type="dispatch.sales_document.entered").count() == 1
 

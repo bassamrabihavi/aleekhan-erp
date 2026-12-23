@@ -1,14 +1,16 @@
 """Rahkaran sales issues (حواله): evidence only, they never post stock (FG-02).
 
-The same number again: identical content gives the existing record and changes nothing; other content is
-refused with ``ERP_DOCUMENT_CONFLICT`` and writes nothing, so the first record stays as it is, whatever its
-state. No command writes the state CONFLICT (strict reading, integration notes s.14.1)."""
+The same number again: identical content gives the existing record and changes nothing. Other content is
+refused with ``ERP_DOCUMENT_CONFLICT`` **and stops the first record** (state CONFLICT, DEC-148 PROVISIONAL):
+nobody knows which entry is right, so it is not matched or shipped any more. It ends in a cancellation; then
+the right content is entered. That refusal has to be stored, so it is not raised: see ``Outcome.refusal``."""
 
 from __future__ import annotations
 
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
+from dataclasses import replace
 from typing import Any, Final
 
 from django.db.models import F, Func, Q, Value
@@ -30,6 +32,7 @@ from ..models import (
 from ..refusals import R9, refuse
 from ..rules import DocumentContent, DocumentKey, DocumentOutcome, ShipmentState, classify_document
 
+CONFLICT_DETAIL: Final = "the number exists with other content"
 SIMILAR_NUMBER: Final = "SIMILAR_NUMBER"
 NUMBER_OF_CANCELLED_DOCUMENT: Final = "NUMBER_OF_CANCELLED_DOCUMENT"
 _LINE_KEYS: Final = ("line_no", "serial_id", "qty")
@@ -111,7 +114,14 @@ def _repeat(cmd: Command, key: DocumentKey, content: DocumentContent) -> Outcome
         is DocumentOutcome.SAME
     ):
         return Outcome.of(doc, warnings=_warnings(doc), unchanged=True)
-    refuse(R9.ERP_DOCUMENT_CONFLICT, field="document_no", detail="the number exists with other content")
+    before = doc.state
+    if before == SalesDocumentState.CONFLICT:  # stopped already, nothing to write
+        refuse(R9.ERP_DOCUMENT_CONFLICT, field="document_no", detail=CONFLICT_DETAIL)
+    cmd.step(SALES_DOCUMENT, doc, SalesDocumentState.CONFLICT)
+    lines = [{"line_no": no, "serial_id": serial, "qty": qty} for no, serial, qty in sorted(content.lines)]
+    refused = {"customer_id": content.customer_id, "lines": lines}
+    cmd.record(doc, "conflict", "conflicted", before=before, new={"refused": refused})
+    return replace(Outcome.of(doc), refusal=R9.ERP_DOCUMENT_CONFLICT)
 
 
 def _warnings(doc: DispatchSalesDocument) -> list[str]:
@@ -128,6 +138,7 @@ def enter_sales_document(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
+    """The caller has to look at ``refusal`` of the answer: with it nothing was entered."""
     arguments = dict(locals())
 
     def work(cmd: Command) -> Outcome:
