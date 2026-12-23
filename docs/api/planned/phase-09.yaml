@@ -30,7 +30,7 @@ x-aleekhan-fragment:
     RETURN_NOT_REINSPECTED: STATE_TRANSITION_NOT_ALLOWED
     SALES_DOCUMENT_NOT_VALID: STATE_TRANSITION_NOT_ALLOWED
     DISPOSITION_QTY_EXCEEDED: VALIDATION_FAILED
-    RECEIPT_ALREADY_REVERSED: STATE_TRANSITION_NOT_ALLOWED
+    RECEIPT_ALREADY_RETURNED: STATE_TRANSITION_NOT_ALLOWED
     SALES_DOCUMENT_IN_USE: STATE_TRANSITION_NOT_ALLOWED
     QTY_BELOW_SHIPPED: STATE_TRANSITION_NOT_ALLOWED
   rules:
@@ -473,7 +473,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-  /fg/receipts/{receipt_id}/reverse:
+  /fg/receipts/{receipt_id}/return:
     x-aleekhan-status: planned
     x-aleekhan-step: '09.4'
     parameters:
@@ -486,18 +486,17 @@ paths:
     post:
       tags:
       - fg-stock
-      operationId: reverseFgReceipt
-      summary: Correct a receipt recorded by mistake
-      description: 'Requires permission `fg.receipt.reverse` (planned roles: warehouse_manager; no role holds it
-        before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED
-        until N9-6 is decided; nothing is written. The whole receipt, only while all its goods are in stock and
-        unpicked (STOCK_NOT_AVAILABLE). The reverser is not the counter.'
-      x-aleekhan-permission: fg.receipt.reverse
+      operationId: returnFgReceipt
+      summary: Send a receipt recorded by mistake through quarantine and QC
+      description: 'Requires permission `fg.receipt.return` (planned roles: warehouse_manager; no role holds it
+        before the matrix is seeded). A record outside the caller''s scope answers 404. Nothing is reversed in place
+        (DEC-129 b). The whole receipt leaves stock into a return of origin RECEIPT_ENTRY_ERROR, only while all
+        its goods are in stock and unpicked (STOCK_NOT_AVAILABLE); then it is counted again and inspected again
+        like any return. The caller is not the counter.'
+      x-aleekhan-permission: fg.receipt.return
       x-aleekhan-planned-roles:
       - warehouse_manager
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N9-6
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -517,7 +516,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/FgReceipt'
+                $ref: '#/components/schemas/DispatchReturn'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -2059,68 +2058,6 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-  /dispatch/shipments/{shipment_id}/reverse-dispatch:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '09.4'
-    parameters:
-    - name: shipment_id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    post:
-      tags:
-      - dispatch
-      operationId: reverseDispatch
-      summary: Correct a departure recorded by mistake
-      description: 'Requires permission `dispatch.shipment.reverse` (planned roles: warehouse_manager; no role holds
-        it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED
-        until N9-6 is decided; nothing is written. Refused after the customer''s receipt.'
-      x-aleekhan-permission: dispatch.shipment.reverse
-      x-aleekhan-planned-roles:
-      - warehouse_manager
-      x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N9-6
-      parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/FgReasonRequest'
-      responses:
-        '200':
-          description: Success
-          headers:
-            X-Request-ID:
-              $ref: '#/components/headers/X-Request-ID'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Shipment'
-        '400':
-          $ref: '#/components/responses/ValidationFailed'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/AccessDenied'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '412':
-          $ref: '#/components/responses/VersionConflict'
-        '422':
-          $ref: '#/components/responses/IdempotencyKeyReused'
-        '428':
-          $ref: '#/components/responses/PreconditionRequired'
-        '429':
-          $ref: '#/components/responses/RateLimited'
   /dispatch/shipments/{shipment_id}/confirm-customer-receipt:
     x-aleekhan-status: planned
     x-aleekhan-step: '09.4'
@@ -2290,7 +2227,8 @@ paths:
       description: 'Requires permission `dispatch.return.authorize` (planned roles: commercial_officer, commercial_manager;
         no role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Per line
         and in any state after departure: at most what the customer is recorded to have received of that line, less
-        its earlier returns (RETURN_EXCEEDS_DELIVERED). Other lines of the shipment need no receipt.'
+        its earlier returns (RETURN_EXCEEDS_DELIVERED). Other lines of the shipment need no receipt. Origin DISPATCH_ENTRY_ERROR
+        corrects a departure recorded by mistake (DEC-129 b): at most the pieces of the line that are still in transit.'
       x-aleekhan-permission: dispatch.return.authorize
       x-aleekhan-planned-roles:
       - commercial_officer
@@ -2511,7 +2449,7 @@ paths:
       summary: Cancel a return that did not arrive
       description: 'Requires permission `dispatch.return.authorize` (planned roles: commercial_officer, commercial_manager;
         no role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Only origin
-        AFTER_ACCEPTANCE; goods refused at delivery must be received.'
+        AFTER_ACCEPTANCE; all other goods must be received and counted.'
       x-aleekhan-permission: dispatch.return.authorize
       x-aleekhan-planned-roles:
       - commercial_officer
@@ -2678,6 +2616,7 @@ components:
       - return_id
       - return_no
       - shipment_line_id
+      - receipt_id
       - serial_id
       - origin
       - qty
@@ -2696,7 +2635,14 @@ components:
           type: string
           maxLength: 32
         shipment_line_id:
-          type: string
+          type:
+          - string
+          - 'null'
+          format: uuid
+        receipt_id:
+          type:
+          - string
+          - 'null'
           format: uuid
         serial_id:
           type: string
@@ -2706,6 +2652,8 @@ components:
           enum:
           - REFUSED
           - AFTER_ACCEPTANCE
+          - DISPATCH_ENTRY_ERROR
+          - RECEIPT_ENTRY_ERROR
         qty:
           type: integer
           minimum: 1
@@ -3020,9 +2968,9 @@ components:
           - GOODS_FOUND
           - CONFIRMED_MISSING
           - SPOILED_AFTER_RELEASE
-          - RECEIPT_REVERSED
+          - RECEIPT_RETURNED
           - null
-          description: RECEIPT_REVERSED is set by the system only.
+          description: RECEIPT_RETURNED is set by the system only.
         reason:
           type:
           - string
@@ -3065,7 +3013,6 @@ components:
       - from_location_id
       - to_location_id
       - shipment_line_id
-      - reverses_entry_id
       - reason
       - recorded_by
       - recorded_at
@@ -3110,11 +3057,6 @@ components:
           - string
           - 'null'
           format: uuid
-        reverses_entry_id:
-          type:
-          - string
-          - 'null'
-          format: uuid
         reason:
           type:
           - string
@@ -3144,8 +3086,8 @@ components:
       enum:
       - RECEIPT
       - MOVE
+      - RECEIPT_RETURN
       - DISPATCH
-      - DISPATCH_REVERSAL
       - ISSUE_REWORK
       - ISSUE_SCRAP
       - RETURN_IN
@@ -3154,7 +3096,6 @@ components:
       - RETURN_SCRAP
       - COUNT_IN
       - COUNT_OUT
-      - REVERSAL
     FgLocation:
       type: object
       additionalProperties: false
@@ -3406,8 +3347,9 @@ components:
       - RECEIVED
       - ERP_MATCHED
       - DISCREPANCY
-      - REVERSED
-      description: 'Derived: REVERSED is final; an open discrepancy wins over the document match.'
+      - RETURNED
+      description: 'Derived: RETURNED (recorded by mistake, sent back through quarantine) is final; an open discrepancy
+        wins over the document match.'
     FgRefusalReason:
       type: string
       enum:
@@ -3431,7 +3373,7 @@ components:
       - RETURN_NOT_REINSPECTED
       - SALES_DOCUMENT_NOT_VALID
       - DISPOSITION_QTY_EXCEEDED
-      - RECEIPT_ALREADY_REVERSED
+      - RECEIPT_ALREADY_RETURNED
       - SALES_DOCUMENT_IN_USE
       - QTY_BELOW_SHIPPED
       description: Field-level codes in Problem.errors[]; top-level ErrorCode is unchanged.
@@ -3687,12 +3629,18 @@ components:
       additionalProperties: false
       required:
       - shipment_line_id
+      - origin
       - qty
       - reason
       properties:
         shipment_line_id:
           type: string
           format: uuid
+        origin:
+          type: string
+          enum:
+          - AFTER_ACCEPTANCE
+          - DISPATCH_ENTRY_ERROR
         qty:
           type: integer
           minimum: 1
@@ -3987,7 +3935,6 @@ components:
                 - RETURN_CLOSED
                 - GOODS_REFUSED
                 - GOODS_LOST
-                - DISPATCH_REVERSED
                 - ORDER_QTY_CHANGED
               net_shipped_qty:
                 type: integer

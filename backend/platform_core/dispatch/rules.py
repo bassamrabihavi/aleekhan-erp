@@ -51,7 +51,7 @@ SHIPMENT_MACHINE: Final = StateMachine(
         _S.DRAFT: frozenset({_S.DOCUMENT_MATCHED, _S.CANCELLED}),
         _S.DOCUMENT_MATCHED: frozenset({_S.PICKED, _S.DRAFT, _S.CANCELLED}),
         _S.PICKED: frozenset({_S.DISPATCHED, _S.DRAFT, _S.CANCELLED}),
-        # The reversal DISPATCHED -> PICKED is added only when N9-6 is decided and has a DEC id to gate it.
+        # No way back from DISPATCHED: a departure recorded by mistake is corrected as a return (DEC-129).
         _S.DISPATCHED: frozenset({_S.CUSTOMER_RECEIVED, _S.RETURN_PENDING}),
         _S.CUSTOMER_RECEIVED: frozenset({_S.RETURN_PENDING, _S.RECONCILED}),
         _S.RETURN_PENDING: frozenset({_S.RECONCILED}),
@@ -74,9 +74,9 @@ def _whole(name: str, value: int, *, minimum: int = 0) -> None:
 class LineFlow:
     """One dispatched shipment line.
 
-    ``refused`` was not accepted at delivery; ``returned`` is what arrived back after acceptance.
-    Refused goods arriving at the factory are never added to ``returned``
-    (DISCOVERY s.6.3), or they would count twice.
+    ``refused`` was not accepted at delivery, or never left and was recorded by mistake (DEC-129).
+    ``returned`` is what arrived back after acceptance. Refused goods arriving at the factory are never
+    added to ``returned`` (DISCOVERY s.6.3), or they would count twice.
     """
 
     shipped: int
@@ -116,7 +116,7 @@ class SerialQuantities:
 
 
 def serial_quantities(ordered: int, lines: Iterable[LineFlow]) -> SerialQuantities:
-    """Quantities of one serial from its DISPATCHED lines (reversed and cancelled ones are not passed)."""
+    """Quantities of one serial from its DISPATCHED lines (cancelled ones are not passed)."""
     _whole("ordered", ordered, minimum=1)
     flows = list(lines)
     received = sum(f.received for f in flows)
@@ -131,15 +131,18 @@ def serial_quantities(ordered: int, lines: Iterable[LineFlow]) -> SerialQuantiti
     return result
 
 
-def return_refusals(received: int, *, already_returned: int, qty: int) -> tuple[Refusal, ...]:
-    """A return after acceptance is judged on its own line; other lines and the shipment state do not matter.
+def return_refusals(available: int, *, already_returned: int, qty: int) -> tuple[Refusal, ...]:
+    """A return is judged on its own line; other lines and the shipment state do not matter.
+
+    ``available`` is what the customer received of the line or, for a departure recorded by mistake, what is
+    still in transit of it.
 
     ``already_returned`` counts every return of the line that is not cancelled, arrived or not.
     """
-    _whole("received", received)
+    _whole("available", available)
     _whole("already_returned", already_returned)
     _whole("qty", qty, minimum=1)
-    return (Refusal.RETURN_EXCEEDS_DELIVERED,) if already_returned + qty > received else ()
+    return (Refusal.RETURN_EXCEEDS_DELIVERED,) if already_returned + qty > available else ()
 
 
 def delivery_status(q: SerialQuantities, *, open_returns: int = 0) -> str | None:

@@ -23,9 +23,8 @@ DISCOVERY = oc.REPO_ROOT / "docs" / "discovery" / "PHASE_09_DISCOVERY.md"
 METHODS = ("get", "post", "patch")
 MFA = {
     "fg.discrepancy.resolve",
-    "fg.receipt.reverse",
+    "fg.receipt.return",
     "fg.count.approve",
-    "dispatch.shipment.reverse",
     "dispatch.shipment.reconcile",
 }
 BLOCKED = {
@@ -65,7 +64,7 @@ def test_fragment_merges_into_the_shared_contract() -> None:
 
 
 def test_nothing_is_routed_and_every_path_is_planned() -> None:
-    assert len(ops()) == 49 and len(fragment()["paths"]) == 42
+    assert len(ops()) == 48 and len(fragment()["paths"]) == 41
     for path, item in fragment()["paths"].items():
         assert path.startswith(("/fg/", "/dispatch/"))
         assert (item["x-aleekhan-status"], item["x-aleekhan-step"]) == ("planned", "09.4")
@@ -143,6 +142,14 @@ def test_returned_goods_leave_quarantine_only_through_close_return() -> None:
     assert "only way out of quarantine" in api["closeReturn"]["description"]
     outcome = fragment()["components"]["schemas"]["ReturnOutcome"]["properties"]
     assert {"disposition", "new_qc_release_id"} <= set(outcome)
+
+
+def test_a_wrong_entry_is_never_reversed_in_place() -> None:
+    """DEC-129 (b): it goes through a return, quarantine and QC."""
+    assert not [oid for oid in by_id() if "reverse" in oid.lower()]
+    origins = fragment()["components"]["schemas"]["DispatchReturn"]["properties"]["origin"]["enum"]
+    assert {"DISPATCH_ENTRY_ERROR", "RECEIPT_ENTRY_ERROR"} <= set(origins)
+    assert "x-aleekhan-pending-proposal" not in by_id()["returnFgReceipt"]
 
 
 def test_no_typed_counter_or_approver() -> None:

@@ -32,7 +32,7 @@ warehouse roles of DEC-094 also run finished goods and dispatch.** Mapping: `war
 question: Commercial issues the sales document (21_28 QA 27), QC alone grades and holds, nobody approves his own entry
 (DEC-032). In the decision log as DEC-108 (b07e5bb).
 Effect to watch: one person can now receive material and ship product. What still separates duties is the second person
-at the sales document, counts, discrepancies and reversals.
+at the sales document, counts, discrepancies and wrong receipts.
 - (a) **New roles `fg_officer` (receive, count, move, pick, dispatch) and `fg_manager` (resolve discrepancies, approve
   counts and opening stock, reverse a dispatch or receipt, reconcile). `fg_officer` also hands goods blocked by QC to rework or scrap, only on QC's
   disposition. Commercial enters the sales document, authorises returns and
@@ -86,13 +86,15 @@ Question: does sending the goods again need a new sales document? Until answered
 Blocks: `authorizeReturn`, `receiveReturn`, `closeReturn`.
 
 ## N9-6 = DEC-129 (P1) — correcting a dispatch or a receipt entered by mistake
-**PROVISIONAL, option (a), DEC-068 default.** Card asked 2026-12-23 00:32 UTC, unanswered, applied 02:37 UTC. The card stays
-open and a later employer answer wins. `DISPATCHED → PICKED` is added to the machine when the decision is approved.
+**ANSWERED by the employer (card, 2026-12-23 04:33 UTC): option (b), not the recommended (a). It replaces the provisional
+(a).** `reverseDispatch` and `reverseFgReceipt` are dropped; a wrong entry goes through a return, quarantine, a new count and QC.
+My reading: Commercial authorises it for a departure (as for every return), the warehouse manager for a receipt, because no
+customer is involved.
 - (a) **Before the customer's receipt, the warehouse manager reverses it with a reason; both entries stay visible.
   After it, only a return.** Recommended.
 - (b) No reversal, always a return.
 The same rule for a wrong receipt count: the manager reverses it while the goods are still in the store.
-Blocks: `reverseDispatch`, `reverseFgReceipt`.
+Blocks nothing any more.
 
 ## N9-7 = DEC-109 (P0) — stock and deliveries from before the system
 **ANSWERED by the employer (card, 2026-12-22 19:54 UTC): option (b), not the recommended (a). It replaces the provisional
@@ -106,6 +108,7 @@ Consequence to manage before the pilot: R9-3 (orders already half delivered).
 Blocks nothing any more.
 
 ## N9-8 (P1) — what may travel together, and swapping between orders
+**ANSWERED by the employer (card, 2026-12-23 04:33 UTC): option (a).** It is the rule already built.
 - (a) **One shipment = one customer, several serials and orders allowed. Goods made for one serial are not given to
   another.** Recommended.
 - (b) As (a), and Commercial may move equal goods between two serials of the same customer.

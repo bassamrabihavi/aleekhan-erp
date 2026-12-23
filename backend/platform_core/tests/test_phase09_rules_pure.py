@@ -83,6 +83,18 @@ def test_a_return_needs_the_receipt_of_its_own_line_only() -> None:
     assert (q.in_transit, q.outstanding, delivery_status(q)) == (1, 2, "PARTIALLY_DELIVERED")
 
 
+def test_a_departure_recorded_by_mistake_is_undone_as_a_return() -> None:
+    """DEC-129: no reversal; the pieces count as refused from the moment the return is authorised."""
+    wrong = LineFlow(10)
+    assert delivery_status(serial_quantities(10, [wrong])) == "CLOSED"
+    assert return_refusals(wrong.in_transit, already_returned=0, qty=10) == ()
+    q = serial_quantities(10, [LineFlow(10, refused=10)])
+    assert (q.in_transit, q.outstanding, delivery_status(q, open_returns=1)) == (0, 10, "PARTIALLY_DELIVERED")
+    assert return_refusals(LineFlow(10, received=4).in_transit, already_returned=0, qty=7) == (
+        Refusal.RETURN_EXCEEDS_DELIVERED,
+    )
+
+
 def test_impossible_quantities_are_refused() -> None:
     with pytest.raises(ValueError, match="INV-09-05"):
         serial_quantities(10, [LineFlow(6), LineFlow(5)])
@@ -248,7 +260,7 @@ def test_shipment_machine() -> None:
     for src, dst in [
         (s.DRAFT, s.DISPATCHED),
         (s.DISPATCHED, s.CANCELLED),
-        (s.DISPATCHED, s.PICKED),  # reversal waits for N9-6
+        (s.DISPATCHED, s.PICKED),  # a wrong entry is a return (DEC-129)
         (s.CUSTOMER_RECEIVED, s.PICKED),
     ]:
         with pytest.raises(StateTransitionNotAllowed):

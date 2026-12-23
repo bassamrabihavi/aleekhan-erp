@@ -21,9 +21,9 @@ included). PHASE_09.md forbids executing a dependent phase before its Gate; so n
 - `docs/discovery/PHASE_09_DISCOVERY.md` — scope, 15 conflicts C9-x, needs from other phases, tables, 13 invariants,
   quantity rules, state machines, UI binding, 9 risks, Gate trace.
 - `docs/discovery/PHASE_09_DECISION_INPUTS.md` — DEC-020 and N9-1 … N9-12; `…_PACKET_DRAFT_FA.md` for the employer.
-- `docs/api/planned/phase-09.yaml` — 49 planned operations on 42 paths, 63 schemas, step 09.4, not routed.
+- `docs/api/planned/phase-09.yaml` — 48 planned operations on 41 paths, 63 schemas, step 09.4, not routed.
 - `backend/platform_core/dispatch/rules.py` — pure rules prepared for 09.3; imported by tests only.
-- Tests `test_api_contract_planned_phase09.py` (10), `test_phase09_rules_pure.py` (34).
+- Tests `test_api_contract_planned_phase09.py` (11), `test_phase09_rules_pure.py` (35).
 Not touched: status file, lock, shared registers, `openapi-draft.yaml`, permission matrix, CHANGELOG.
 
 ## 3. Migrations
@@ -34,14 +34,14 @@ None.
 |---|---|---|
 | `ruff check .` + `ruff format --check .` (backend) | PASS | `ruff.txt` |
 | `mypy` on the 4 new Python files | PASS | `mypy.txt` |
-| `pytest test_api_contract_planned_phase09.py` (includes OpenAPI validation of the merged contract) | 10 passed | `pytest-contract-planned-phase09.txt` |
-| `pytest test_phase09_rules_pure.py` | 34 passed | `pytest-rules-pure.txt` |
+| `pytest test_api_contract_planned_phase09.py` (includes OpenAPI validation of the merged contract) | 11 passed | `pytest-contract-planned-phase09.txt` |
+| `pytest test_phase09_rules_pure.py` | 35 passed | `pytest-rules-pure.txt` |
 | `tools/secret_scan.py` | findings=0 | `secret_scan.txt` |
 
 Not run: the rest of the backend suite, database tests, UI (no existing file was changed).
 
 ## 5. Security
-Every planned operation needs a session and a permission no role holds. 5 permissions need fresh MFA. No price, invoice,
+Every planned operation needs a session and a permission no role holds. 4 permissions need fresh MFA. No price, invoice,
 address or telephone field. Receiver name is optional, masked, never in events.
 
 ## 6. Open
@@ -101,3 +101,8 @@ Logged ids: N9-5 = DEC-125, N9-10 = DEC-126, N9-12 = DEC-127, N9-3 = DEC-128 (pr
 three approved ones lifted.
 N9-6 (a) PROVISIONAL by DEC-068 default since 2026-12-23 02:37 UTC; its contract gate stays.
 N9-3 (DEC-128) answered (a) by the employer at 2026-12-23 04:31 UTC.
+
+## 13. Employer answers N9-6 (b) and N9-8 (a), 2026-12-23 04:33 UTC (not re-reviewed)
+N9-6 (b) replaces the provisional (a): nothing is reversed in place, a wrong entry goes through a return. `reverseDispatch` is gone,
+`reverseFgReceipt` became `returnFgReceipt`. PHASE_08 is asked to accept a re-inspection request that names a receipt instead of a
+shipment line. N9-8 (a) is the rule already built.
