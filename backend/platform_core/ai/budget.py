@@ -6,7 +6,8 @@
   runners.
 * When the question ends, the reservation is given back and the reported use is booked, in the transaction
   that stores the end. A call without a report costs its upper bound; a call that was never sent costs
-  nothing.
+  nothing. A report above the reservation is booked up to the reservation, so one wrong figure cannot use up
+  the period; ``ai/runner.py`` then stops the gateway, and ``usage_rows`` counts it (``excess_count``).
 * There is no ceiling, tariff or currency in the code: until the owner has set them (N11-9) nothing is sent.
 """
 
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, time
 from decimal import ROUND_UP, Decimal
@@ -21,7 +23,7 @@ from typing import Any, Final
 from zoneinfo import ZoneInfo
 
 from django.db import connection
-from django.db.models import F
+from django.db.models import F, Q
 
 from platform_core.authz.policy import Caller, require_owner_admin
 from platform_core.engine.errors import VersionConflict
@@ -135,12 +137,13 @@ def settle(request: AiRequest, cost: Cost) -> None:
     """After the request has left RUNNING, in the same unit of work. A settled request is left alone."""
     if request.usage_id is None or request.charged_amount is not None:
         return
+    booked = min(cost.amount, request.reserved_amount or Decimal(0))
     AiRequest.objects.filter(pk=request.pk).update(
-        charged_amount=cost.amount, input_tokens=cost.input_tokens, output_tokens=cost.output_tokens
+        charged_amount=booked, input_tokens=cost.input_tokens, output_tokens=cost.output_tokens
     )
     AiUsage.objects.filter(pk=request.usage_id).update(
         reserved_amount=F("reserved_amount") - (request.reserved_amount or 0),
-        spent_amount=F("spent_amount") + cost.amount,
+        spent_amount=F("spent_amount") + booked,
         input_tokens=F("input_tokens") + cost.input_tokens,
         output_tokens=F("output_tokens") + cost.output_tokens,
         unreported_count=F("unreported_count") + cost.unreported,
@@ -288,7 +291,10 @@ def usage_rows(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dic
     """Newest day first. ``refused_count`` counts questions that had started; a question the filter refused
     never had a cost row."""
     authorize(caller, READ)
-    rows = AiUsage.objects.order_by("-day", "provider_key", "currency")[offset : offset + min(limit, 100)]
+    rows = list(
+        AiUsage.objects.order_by("-day", "provider_key", "currency")[offset : offset + min(limit, 100)]
+    )
+    excess = _excess(rows)
     return [
         {
             "day": u.day,
@@ -299,8 +305,18 @@ def usage_rows(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dic
             "input_tokens": u.input_tokens,
             "output_tokens": u.output_tokens,
             "unreported_count": u.unreported_count,
+            "excess_count": excess[u.pk],
             "spent_amount": _text(u.spent_amount),
             "currency": u.currency,
         }
         for u in rows
     ]
+
+
+def _excess(rows: list[AiUsage]) -> Counter[uuid.UUID | None]:
+    """Questions booked in full although tokens were reported: only a report above the
+    reservation does that."""
+    found = AiRequest.objects.filter(usage__in=rows, charged_amount=F("reserved_amount"))
+    return Counter(
+        found.filter(Q(input_tokens__gt=0) | Q(output_tokens__gt=0)).values_list("usage_id", flat=True)
+    )

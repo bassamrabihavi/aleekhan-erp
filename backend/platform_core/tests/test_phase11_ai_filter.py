@@ -149,14 +149,14 @@ def test_the_corpus_is_refused_and_nothing_is_ready_to_send(
         "سریال شماره 7731 به موقع می‌رسد؟",
         "Which commitments are late this week?",
         "status of order SO-1405-000001",
-        "سریال 09121234567 چه وضعیتی دارد",  # a serial that looks like a phone number, found locally
+        "وضعیت سریال 09121234567 چیست",  # a serial that looks like a phone number, found locally
     ],
 )
-def test_an_ordinary_question_leaves_unchanged_without_confirmation(
-    text: str, sees: bool, names: o.NameBook
-) -> None:
+def test_an_ordinary_question_is_not_changed(text: str, sees: bool, names: o.NameBook) -> None:
     s = screen(text, names, sees=sees)
-    assert (s.refusal, s.must_confirm, s.outbound) == (None, False, o.canonical(text))
+    assert (s.refusal, s.outbound) == (None, o.canonical(text))
+    if sees:
+        assert s.flags == ()  # nothing to look at; the person confirms the text all the same
 
 
 # -------------------------------------------------------------------------------------------------- names
@@ -175,7 +175,7 @@ def test_an_ordinary_question_leaves_unchanged_without_confirmation(
 )
 def test_a_full_name_becomes_a_placeholder_and_waits_for_the_person(typed: str, names: o.NameBook) -> None:
     s = screen(f"سفارش‌های {typed} کدام دیر است؟", names)
-    assert s.refusal is None and s.must_confirm and s.outbound and s.question
+    assert s.refusal is None and s.outbound and s.question
     [(placeholder, party)] = s.placeholders.items()
     assert party == CUSTOMER and placeholder in s.outbound and placeholder in s.question
     assert not o.mentions_name(s.outbound.replace(placeholder, " ; "), names)
@@ -194,14 +194,14 @@ def test_placeholders_are_random_and_one_per_party(names: o.NameBook) -> None:
 def test_a_part_an_ambiguous_and_a_glued_name_become_the_marker(names: o.NameBook) -> None:
     for text in ("سفارش آلفاپوش", "سفارش‌های مشترک", "سفارش نیلگونی‌ترین", "گزارش سفارش‌نیلگون‌ما"):
         s = screen(text, names)
-        assert s.outbound and s.must_confirm, text
+        assert s.outbound, text
         assert o.MARKER in s.outbound or s.placeholders, text
         assert "آلفاپوش" not in s.outbound and "نیلگون" not in s.outbound, text
 
 
 def test_an_unknown_word_is_shown_to_a_person_who_sees_customers(names: o.NameBook) -> None:
     s = screen("سفارش قلمکار کجاست", names)
-    assert s.must_confirm and s.outbound == "سفارش قلمکار کجاست"
+    assert s.flags == (o.Flag("WORD", "قلمکار"),) and s.outbound == "سفارش قلمکار کجاست"
 
 
 def test_without_the_right_nothing_tells_whether_a_customer_exists(names: o.NameBook) -> None:
@@ -209,9 +209,7 @@ def test_without_the_right_nothing_tells_whether_a_customer_exists(names: o.Name
     for name in ("شرکت آلفاپوش پارس", "نیلگون", "یک نام دیگر", "قلمکار", "آلفاپوش پارس سه چهار"):
         with_customer = screen(f"سفارش {name} کجاست", names, sees=False)
         without = screen(f"سفارش {name} کجاست", empty, sees=False)
-        assert (
-            with_customer.outbound == without.outbound and with_customer.must_confirm == without.must_confirm
-        )
+        assert (with_customer.outbound, with_customer.flags) == (without.outbound, without.flags)
         assert not with_customer.placeholders
         assert "آلفاپوش" not in (with_customer.outbound or "")
     assert screen("سفارش قلمکار نیلگون کجا", names, sees=False).outbound == f"سفارش {o.MARKER} کجا"
@@ -236,12 +234,12 @@ def test_missing_and_foreign_codes_have_one_answer(names: o.NameBook) -> None:
         ("SERIAL", "NOT_FOUND"),
         ("MATERIAL", "NOT_FOUND"),
     ]
-    assert s.outbound == f"سفارش {o.MARKER} و سریال {o.MARKER} و ماده {o.MARKER}" and s.must_confirm
+    assert s.outbound == f"سفارش {o.MARKER} و سریال {o.MARKER} و ماده {o.MARKER}"
 
 
 def test_a_material_code_leaves_only_as_its_id(names: o.NameBook) -> None:
     s = screen("موجودی ماده ML-1001 چقدر است", names)
-    assert s.outbound == f"موجودی ماده {CODES['MATERIAL', 'ML-1001']} چقدر است" and s.must_confirm
+    assert s.outbound == f"موجودی ماده {CODES['MATERIAL', 'ML-1001']} چقدر است"
     assert s.question == "موجودی ماده ML-1001 چقدر است"
 
 

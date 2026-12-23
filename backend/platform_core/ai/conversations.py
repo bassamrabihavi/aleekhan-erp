@@ -2,7 +2,8 @@
 anybody else it does not exist (404).
 
 ``ask`` never sends anything. It filters the text, stores what was typed and exactly what would leave, and
-queues the question or asks for a confirmation; ``ai/runner.py`` sends it. A question the filter refuses is
+waits. **Every** question is sent only after its user has seen that text and confirmed it (``confirm``);
+``ai/runner.py`` sends it. A question the filter refuses is
 stored as REFUSED with its reason. Off, stopped, quota and ceiling are errors: nothing is stored then.
 """
 
@@ -15,7 +16,7 @@ from typing import Any, Final
 
 from django.db.models.functions import Now
 
-from platform_core.authz.policy import Caller
+from platform_core.authz.policy import Caller, RecordScope, can
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import NotFound
 from platform_core.engine.uow import unit_of_work
@@ -33,9 +34,9 @@ from .models import (
     ConversationStatus,
     ToolOutcome,
 )
-from .outbound import load_names, screen_note, screen_question
+from .outbound import canonical, load_names, screen_note, screen_question
 from .policy import LIMITS, POLICY_VERSION, USE
-from .runner import dump_references, load_references, record_request
+from .runner import dump_lookup, load_answer, load_lookup, record_request
 
 CONVERSATION: Final = "platform.ai_conversation"
 AUDIT_READ: Final = "ai.audit.read"
@@ -131,10 +132,7 @@ def ask(
     c = _own_conversation(caller, conversation_id)
     if c.status != ConversationStatus.ACTIVE:
         refuse(R11.STATE_NOT_ALLOWED, field="status", detail="the conversation is archived")
-    if not isinstance(question, str) or not question.strip():
-        refuse(R11.REQUIRED, field="question")
-    if len(question) > LIMITS.max_question_chars:
-        refuse(R11.INVALID, field="question", detail=f"at most {LIMITS.max_question_chars} characters")
+    _check_text(question)
     gateway.require_on()
     budget.require_room()
     screened = screen_question(
@@ -152,14 +150,14 @@ def ask(
     for column, text in (
         ("question", screened.question),
         ("outbound_question", screened.outbound),
-        ("references", dump_references(screened.references) if screened.question else None),
+        ("references", dump_lookup(screened) if screened.question else None),
     ):
         if text is not None:
             key_ref, values[f"{column}_ciphertext"] = texts.seal(text, pk, column, key_ref)
     if screened.refusal is not None:
         values |= {"state": S.REFUSED, "refusal_reason": screened.refusal, "finished_at": db_now()}
     else:
-        values["state"] = S.NEEDS_CONFIRMATION if screened.must_confirm else S.QUEUED
+        values["state"] = S.NEEDS_CONFIRMATION
     with unit_of_work(caller.context(request_id)) as uow:  # its chain lock makes the count exact
         _quota(caller)
         with db_guard():
@@ -177,8 +175,24 @@ def ask(
             before=None,
             references=[f"{x.kind}:{x.outcome}" for x in screened.references],
             placeholder_count=len(screened.placeholders),
+            flag_count=len(screened.flags),
         )
     return r
+
+
+def _check_text(question: object) -> None:
+    """Length first, then one pass over the characters; no pattern sees a text that is too long."""
+    if not isinstance(question, str) or not question.strip():
+        refuse(R11.REQUIRED, field="question")
+    if len(question) > LIMITS.max_question_chars:
+        refuse(R11.INVALID, field="question", detail=f"at most {LIMITS.max_question_chars} characters")
+    if any("\ud800" <= c <= "\udfff" for c in question):
+        refuse(R11.INVALID, field="question", detail="the text holds broken characters")
+    text = canonical(question)
+    if not any(c.isalnum() for c in text):  # invisible characters or signs only
+        refuse(R11.REQUIRED, field="question", detail="no readable text")
+    if len(text) > LIMITS.max_question_chars:  # one sign can stand for a whole phrase
+        refuse(R11.INVALID, field="question", detail=f"at most {LIMITS.max_question_chars} characters")
 
 
 def _quota(caller: Caller) -> None:
@@ -252,7 +266,9 @@ def request(caller: Caller, ai_request_id: uuid.UUID) -> dict[str, Any]:
 
 def _view(caller: Caller, r: AiRequest) -> dict[str, Any]:
     question = texts.reveal(r.question_ciphertext, r.pk, "question", r.key_ref)
-    answer = texts.reveal(r.answer_ciphertext, r.pk, "answer", r.key_ref)
+    references, flags = load_lookup(r)
+    answer, rights = load_answer(r)
+    withheld = not all(can(caller, right, RecordScope()) for right in rights)
     return {
         "request_id": str(r.pk),
         "conversation_id": str(r.conversation_id),
@@ -260,9 +276,12 @@ def _view(caller: Caller, r: AiRequest) -> dict[str, Any]:
         "outbound_question": texts.reveal(
             r.outbound_question_ciphertext, r.pk, "outbound_question", r.key_ref
         ),
-        "references": [{"kind": x.kind, "typed": x.typed, "outcome": x.outcome} for x in load_references(r)],
+        "references": [{"kind": x.kind, "typed": x.typed, "outcome": x.outcome} for x in references],
+        "flagged_items": [{"kind": f.kind, "text": f.text} for f in flags],
         "state": r.state,
-        "answer_text": placeholders.restore(answer, r.pk, caller),
+        # the answer and its sources need the rights of the data they were made of, at every display
+        "answer_text": None if withheld else placeholders.restore(answer, r.pk, caller),
+        "answer_withheld": withheld,
         "sources": [
             {
                 "source_no": s.source_no,
@@ -276,6 +295,7 @@ def _view(caller: Caller, r: AiRequest) -> dict[str, Any]:
             for s in AiSourceReference.objects.filter(request=r)
             .select_related("tool_call")
             .order_by("source_no")
+            if not withheld
         ],
         "refusal_reason": r.refusal_reason,
         "created_at": r.created_at,

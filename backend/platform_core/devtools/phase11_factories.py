@@ -293,6 +293,8 @@ def ai_request(state: str = "QUEUED", **over: Any) -> AiRequest:
         "key_ref": "syn-key",
         "policy_version": "syn-1",
     }
+    if state == "QUEUED":
+        values["confirmed_at"] = Now()
     if state == "REFUSED":
         values |= {"refusal_reason": "PROVIDER_DISABLED", "finished_at": Now()}
     return AiRequest.objects.create(**{**values, **over})

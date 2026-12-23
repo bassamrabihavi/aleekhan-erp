@@ -210,7 +210,7 @@ def test_an_answer_with_source_time_trace_and_cost(aw: AiWorld) -> None:
     # audit and events hold no text
     rows = AuditEvent.objects.filter(resource_type="platform.ai_request", resource_id=str(r.pk))
     verbs = [x.action.rsplit(".", 1)[1] for x in rows.order_by("occurred_at")]
-    assert verbs[0] == "ask" and sorted(verbs[1:]) == ["finish", "start", "tool_call"]
+    assert verbs[0] == "ask" and sorted(verbs[1:]) == ["confirm", "finish", "start", "tool_call"]
     stored = json.dumps([[x.before, x.after, x.reason] for x in rows], ensure_ascii=False)
     events = json.dumps(list(OutboxEvent.objects.values_list("payload", flat=True)), ensure_ascii=False)
     for text in (no, "وضعیت", a.CUSTOMER):

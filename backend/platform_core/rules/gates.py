@@ -11,10 +11,10 @@ environment or database toggle. Two kinds of reference:
 
 What is behind the gates is the *recommended* option of each proposal (:data:`IMPLEMENTED_OPTION`); nothing
 here is a decision. DEC-111 (employer, 2026-12-22: a rule is approved and published by a second person or the
-owner, never by an author) is answered. Its line is still missing in the registry, because the registry takes
-a decision only together with a reviewed implementation: it is added after the review of this step. The same
-holds for DEC-110 (which data the assistant may send). DEC-024 (force stop) has no gate: there is nothing
-behind it that could be opened (``jobs.service.force_kill``).
+owner, never by an author) is answered and in the registry since the review of 11.3. DEC-110 (which data the
+assistant may send) is answered too, but its line waits until the rework of the outbound filter is reviewed.
+DEC-024 (force stop) has no gate: there is nothing behind
+it that could be opened (``jobs.service.force_kill``).
 """
 
 from __future__ import annotations

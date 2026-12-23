@@ -3,6 +3,7 @@
 * Turning on needs every condition: the decisions N11-9 and N11-6, a provider of the reviewed list, a
   retention period, a cost ceiling and a data key. Address and secret are server configuration and never pass
   here.
+* The system itself stops it when a provider reports more than a question can cost (``suspend_for_cost``).
 * The stop needs one permission and a reason: no gate, no MFA, no version. Waiting questions are refused at
   once, a running one before its next call; an answer that arrives later is thrown away.
 """
@@ -11,12 +12,13 @@ from __future__ import annotations
 
 import re
 import uuid
+from decimal import Decimal
 from typing import Any, Final
 
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller, RecordScope, require_record
-from platform_core.engine.context import db_now
+from platform_core.engine.context import Actor, RequestContext, db_now
 from platform_core.engine.uow import NothingToDo, unit_of_work, unit_of_work_or_nothing
 from platform_core.identity import crypto
 from platform_core.ops.models import SubsystemState
@@ -64,8 +66,15 @@ def _view(g: AiGateway) -> dict[str, Any]:
         "provider_health": str(SubsystemState.UNKNOWN),  # nothing measures it; a test call would cost money
         "blockers": [r for r in dict.fromkeys(refs) if _NUMBERED.fullmatch(r)],
         "budget_state": budget.state(),
+        "stopped_by": _stopped_by(g),
         "row_version": g.row_version,
     }
+
+
+def _stopped_by(g: AiGateway) -> str | None:
+    if g.state != GatewayState.SUSPENDED:
+        return None
+    return "PERSON" if g.suspended_by_id is not None else "COST_REPORT"
 
 
 def enable(
@@ -119,15 +128,35 @@ def disable(caller: Caller, *, reason: str, request_id: uuid.UUID | None = None)
         g = lock(AiGateway, 1)
         if g.state != GatewayState.ON:
             raise NothingToDo()
-        AiGateway.objects.filter(pk=1).update(
-            state=GatewayState.SUSPENDED, suspended_by=caller.user_id, suspended_at=Now()
-        )
-        stopped = AiRequest.objects.filter(state=AiRequestState.QUEUED).update(
-            state=AiRequestState.REFUSED, refusal_reason="PROVIDER_DISABLED", finished_at=db_now()
-        )
-        g.refresh_from_db()
-        _record(uow, g, "disable", "suspended", GatewayState.ON, why, refused_questions=stopped)
+        _suspend(uow, g, caller.user_id, why)
     return _view(AiGateway.objects.get())
+
+
+def suspend_for_cost(ai_request_id: uuid.UUID, *, reported: Decimal, bound: Decimal) -> None:
+    """The system stops the gateway: a provider reported more than a question can cost. The owner looks at it
+    and turns it on again. The row has no person, because nobody asked for this stop."""
+    with unit_of_work_or_nothing(RequestContext(Actor.system())) as uow:
+        g = lock(AiGateway, 1)
+        if g.state != GatewayState.ON:
+            raise NothingToDo()
+        _suspend(
+            uow,
+            g,
+            None,
+            "cost report above the reservation",
+            ai_request_id=str(ai_request_id),
+            reported=format(reported, "f"),
+            reserved_bound=format(bound, "f"),
+        )
+
+
+def _suspend(uow: Any, g: AiGateway, by: uuid.UUID | None, why: str, **more: Any) -> None:
+    AiGateway.objects.filter(pk=1).update(state=GatewayState.SUSPENDED, suspended_by=by, suspended_at=Now())
+    stopped = AiRequest.objects.filter(state=AiRequestState.QUEUED).update(
+        state=AiRequestState.REFUSED, refusal_reason="PROVIDER_DISABLED", finished_at=db_now()
+    )
+    g.refresh_from_db()
+    _record(uow, g, "disable", "suspended", GatewayState.ON, why, refused_questions=stopped, **more)
 
 
 def _record(uow: Any, g: AiGateway, verb: str, past: str, before: str, why: str, **more: Any) -> None:

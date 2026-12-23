@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 import uuid
 from collections.abc import Callable
 from datetime import datetime
@@ -307,8 +308,9 @@ def force_kill(
     inside another one (``run_idempotent`` would roll the row back together with the error)."""
     if inside_unit_of_work():
         raise EngineContractError("force_kill records its refusal itself; call it outside a unit of work")
-    run = JobRun.objects.select_related("job_type").filter(pk=run_id).first()
-    refusal = _force_refusal(caller, run, reason, expected_version)
+    run = _find_run(run_id)
+    text, clean = _attempt_reason(reason)
+    refusal = _force_refusal(caller, run, text if clean else "", expected_version)
     with unit_of_work(caller.context(request_id), require_event=False) as uow:
         uow.audit(
             action="platform.ops.job.force_cancel",
@@ -321,10 +323,29 @@ def force_kill(
                 "protected": run.job_type.protected if run else None,
                 "job_type": run.job_type_id if run else None,
                 "state": run.state if run else None,
+                **({} if clean else {"reason_changed": True}),
             },
-            reason=(reason or "").strip()[:500],
+            reason=text,
         )
     raise refusal
+
+
+def _find_run(run_id: object) -> JobRun | None:
+    try:
+        pk = uuid.UUID(str(run_id))
+    except ValueError:
+        return None
+    return JobRun.objects.select_related("job_type").filter(pk=pk).first()
+
+
+def _attempt_reason(reason: object) -> tuple[str, bool]:
+    """The reason as the audit row can keep it, and whether it was usable as typed. The attempt is recorded in
+    every case (P11-INV-10): what cannot be stored becomes a question mark."""
+    if not isinstance(reason, str):
+        return "", False
+    reason = re.sub(r"[\r\n\t]+", " ", reason)
+    kept = "".join("?" if unicodedata.category(c) in ("Cc", "Cs", "Cn", "Co") else c for c in reason[:5000])
+    return kept.strip()[:500], kept == reason
 
 
 def _force_refusal(
@@ -341,7 +362,7 @@ def _force_refusal(
         return refusals.error(
             refusals.R11.JOB_FORCE_CANCEL_PROTECTED, detail="a protected job is never stopped (SEC-02)"
         )
-    if len((reason or "").strip()) < 3:
+    if len(reason) < 3:
         return ValidationFailed("a reason is required", errors=[FieldError("reason", "REQUIRED")])
     if expected_version is not None and run.row_version != expected_version:
         return VersionConflict()

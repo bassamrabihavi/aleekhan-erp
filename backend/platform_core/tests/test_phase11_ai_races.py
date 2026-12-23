@@ -114,15 +114,19 @@ def test_cancel_and_answer_at_the_same_moment(aw: AiWorld) -> None:
         assert row.reserved_amount == 0 and row.spent_amount == r.charged_amount
 
 
-def test_the_quota_holds_for_questions_asked_at_once(aw: AiWorld) -> None:
+def test_the_quota_holds_for_questions_confirmed_at_once(aw: AiWorld) -> None:
     with running(aw):
         talk = a.talk(aw.seer)
+        waiting = [conversations.ask(aw.seer.caller, talk.pk, question=QUESTION) for _ in range(6)]
         results = run_concurrently(
-            lambda _i: conversations.ask(aw.seer.caller, talk.pk, question=QUESTION), 6
+            lambda i: conversations.confirm(
+                aw.seer.caller, waiting[i].pk, expected_version=waiting[i].row_version
+            ),
+            6,
         )
     lost = [x for x in results if isinstance(x, AleekhanError)]
     assert len(lost) == 6 - policy.LIMITS.open_questions and {str(x.code) for x in lost} == {"RATE_LIMITED"}
-    assert AiRequest.objects.count() == policy.LIMITS.open_questions
+    assert AiRequest.objects.filter(state="QUEUED").count() == policy.LIMITS.open_questions
 
 
 def test_two_budgets_at_once_give_one_version(aw: AiWorld) -> None:

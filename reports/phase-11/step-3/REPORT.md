@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_11 (NOT formally started; preparatory work)
 STEP: 11.3 (part A: rules, fields, layouts; part B: monitoring, jobs, assistant)
-COMMIT SHA: 2b3d4f8 (part B; part A is 49c4ece)
+COMMIT SHA: PENDING_COMMIT_SHA (rework R1; part A is 49c4ece, part B is 2b3d4f8)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: COMPLETE = the preparatory engine is written and tested. No step status, PASS or Gate is claimed.
 TIME OF REPORT (UTC): 2026-12-23
@@ -19,7 +19,49 @@ IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
   provider of the tests can only exist in the test environment.
 - AI-01, AI-02 and SEC-02 are tested at engine level. There is no HTTP view or page yet, so none is tested end to end.
 
+**Review R1 (715ae6d) returned REWORK with nine findings. All nine are changed: section 1a.**
+
 Part A is described in `REPORT_A.md`. How it works: `docs/engine/PHASE_11_ENGINE.md`.
+
+## 1a. Rework after review R1
+
+The outbound filter has a new default instead of more patterns: **the person confirms the exact text of every question**,
+and digits are judged together, whatever stands between them.
+
+| Finding | Change |
+|---|---|
+| REV-1141 (P1) split numbers | Digits are read over any separator, one short word, invisible characters and spelled digits. Phone, card, account or national number and amount: refused. Other numbers from three digits: shown as a flagged item. A date must be a real date. Titles, notes and answers use the same rule. The confirmation is also a database constraint |
+| REV-1142 part of a name with an ending | Becomes the marker if the word is not in the word list as typed. An ordinary word of a name is flagged |
+| REV-1143 reason of a force stop | Unreadable characters become a question mark, a reason that is no text is empty, 500 characters are kept. The audit row is written in every case, also for a wrong job id |
+| REV-1144 name of digits | A bare number of three digits becomes the marker for a person without the customer right, whether or not the customer exists. A quantity with its unit stays |
+| REV-1145 name inside a value | A value that somebody typed (order type, product code) is withheld if it holds a part of a name |
+| REV-1146 lost right | The rights of all results used are asked again before each message, before an answer is read, before it is stored, and at every display (`answer_withheld`) |
+| REV-1147 unusual texts | Length first, patterns with a fixed reach, no repeated scans. The slowest measured text of 4,000 characters takes about 0.1 s; the test allows 1 s. Broken characters and an empty text are refused |
+| REV-1148 words for money | Added, with some neighbours (debt, payment, currency signs) |
+| REV-1149 impossible cost report | Booked up to the reservation, counted (`excess_count`), and the system stops the gateway until the owner turns it on |
+
+**Proof.** `test_phase11_ai_review_r1.py` holds 173 cases. With the code before the fix 141 fail, at least one for every
+finding (`rework-regression-before-fix.txt`); the others are harmless variants. With the new code all pass.
+
+**Registry.** The DEC-111 line is added, so approve, reject and publish of a rule pass that gate. The planned permissions
+still do not exist, and a rule still needs its own decision. DEC-110 has no line yet.
+
+**Changed in place:** migration 1101 (two constraints of the assistant tables). A database of the earlier version must be
+recreated.
+
+**A flag cannot leak.** "Ordinary word of a customer name" would tell a person without the customer right that the customer
+exists, whatever the wording. For him every ordinary word that is more than grammar is flagged, with or without such a
+customer. This makes many flags; to be tried in the UAT.
+
+**Contract wording needed in 11.4** (`phase-11.yaml` is unchanged):
+
+- `askAiQuestion`: "Every accepted question waits in NEEDS_CONFIRMATION. Nothing is sent before `confirmAiQuestion`." Today:
+  only if the filter changed the text or is unsure. The same sentence is in `ai_local_resolution.not_found`.
+- `confirmAiQuestion`: "Required for every question. It confirms exactly `outbound_question`."
+- `AiRequest`: new `flagged_items` (`kind` WORD or NUMBER, `text`) and `answer_withheld` (boolean; then `answer_text` is null
+  and `sources` is empty although the state is ANSWERED).
+- Gateway status: new `stopped_by` (PERSON, COST_REPORT or null). Usage rows: new `excess_count`.
+- New `error_code` value `COST_REPORT_ABOVE_BOUND`.
 
 ## 2. Part B: what was built
 
@@ -49,7 +91,7 @@ PHASE_06 code was not touched.
 | start a conversation, ask, confirm | N11-6 and N11-9 |
 | turn the assistant on | N11-9 and N11-6; then a provider, the retention days, a ceiling and a data key |
 | ceiling and tariff | N11-9 |
-| approve a tool for a role | DEC-110: answered; its registry line comes after the review |
+| approve a tool for a role | DEC-110: answered; its registry line waits for the review of the rework |
 | stock tool | also the PHASE_06 Gate |
 | capacity, downtime, GAP and production tools | N11-10; they cannot even be proposed |
 | note from an answer | N11-7 |
@@ -82,7 +124,7 @@ DEC-024 has no gate: there is no code that could stop a job by force.
 | **SEC-02** force stop of a protected or normal job | always refused; audit row says whether it is protected |
 | corpus of 64 Persian and English attempts, each with and without the customer right | all refused, nothing ready to send |
 | customer and brand names in question, title, tool result, follow-up | never in a sent message |
-| person without the customer right | the same answer for an existing and an invented name |
+| person without the customer right | the same answer for an existing and an invented name, also a name of digits. Exception: a name made only of ordinary words (section 7) |
 | two people with different rights | one gets the answer, the other `TOOL_DENIED` |
 | ceiling with six runners at once | two run, four refused, ceiling not passed |
 | stop during a question; answer after the stop | no further call; answer thrown away |
@@ -94,18 +136,23 @@ was not caught; a test was added and catches it.
 
 ## 6. Evidence (`logs/`)
 
+Run again after the rework:
+
 | Check | Result | Log |
 |---|---|---|
-| assistant: static, filter, engine, races | 252 passed | `pytest-partB-ai.txt` |
-| monitoring, and all other PHASE_11 tests of 11.2 and part A except migrations | 322 passed | `pytest-partB-monitoring-and-phase11.txt` |
-| existing jobs, outbox, events, operations | 117 passed | `pytest-partB-existing-ops-a.txt` |
-| existing integration and personal data | 44 passed | `pytest-partB-existing-ops-b.txt` |
-| existing migrations, three databases | 14 + 9 + 11 passed | `pytest-partB-migrations-a.txt`, `-b`, `-c` |
-| role matrix of PHASE_06 | 8 passed | `pytest-partB-matrix.txt` |
-| migration round trip | ROUNDTRIP OK, exit 0 | `db_roundtrip-partB.txt` |
-| rights of the database roles | 309 passed, 0 failed | `roles_check-partB.txt` |
-| ruff, format, mypy, makemigrations, secret scan | clean | one `-partB` log each |
-| deliberate faults | 13 caught | `mutation-check-partB.txt` |
+| regression tests of R1, assistant races | 180 passed | `pytest-rework-ai-review.txt` |
+| assistant: engine, filter, static | 245 passed | `pytest-rework-ai.txt` |
+| rules, fields, expression, races, planned contract | 191 passed | `pytest-rework-phase11-a.txt` |
+| schema, monitoring; existing jobs, registry and PHASE_06 rule tests | 358 passed | `pytest-rework-phase11-b.txt` |
+| existing migrations and those of PHASE_11, three databases | @MIG@ | `pytest-rework-migrations-a.txt`, `-b`, `-c` |
+| migration round trip | @RT@ | `db_roundtrip-rework.txt` |
+| rights of the database roles | @ROLES@ | `roles_check-rework.txt` |
+| ruff, format, mypy (561 files), makemigrations, secret scan | clean | one `-rework` log each |
+| new tests with the old code | 141 of 173 fail, as expected | `rework-regression-before-fix.txt` |
+
+From part B, not repeated because the code they cover did not change: existing outbox, events and operations (117),
+integration and personal data (44), role matrix of PHASE_06 (8) (`-partB` logs). The 13 deliberate faults were tried on
+the code of part B, not on the new filter.
 
 Not run: full CI (DEC-083), Playwright (no UI), tests with private sources. The first run of the existing group found that
 the console output of the dead letters had a new field; the code was corrected and the group repeated.
@@ -116,7 +163,13 @@ the console output of the dead letters had a new field; the code was corrected a
 - **A name made only of ordinary words** is replaced also for a person without the customer right. That shows that such a
   name exists.
 - **Words.** The list of ordinary words is short. For a person without the customer right every other word becomes the
-  marker; that also makes his titles and notes hard to read. To be tried in the UAT.
+  marker, also an ordinary word with an unusual ending; that also makes his titles and notes hard to read. To be tried in the UAT.
+- **Lists of numbers.** "10, 20, 30, 40" has eight digits and is refused like a phone number.
+- **Numbers far apart.** A mobile number that starts with 0 or 98 is found across a whole sentence. Any other long number
+  that is spread over several words is only flagged, if its pieces have three digits. Tens and hundreds in words are only
+  unknown words.
+- **Tool results** are not shown before they are sent. They hold only the fields of the allow-list.
+- **Lost right.** Between two checks one message can still be on its way.
 - **Filter by words.** It can refuse a harmless question, for example one with "and set". The person can ask again.
 - **Plan without a committed version** has no record to cite, so the answer is `NO_SOURCE`.
 - **Database role.** The assistant was tested as the test login, not as the restricted application role.

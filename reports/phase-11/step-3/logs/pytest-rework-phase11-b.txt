@@ -1,0 +1,7 @@
+$ pytest platform_core/tests/test_phase11_schema.py platform_core/tests/test_phase11_monitoring.py platform_core/tests/test_phase01_params_jobs_engine.py platform_core/tests/test_engine_rules_state.py platform_core/tests/test_api_phase06_contract.py platform_core/tests/test_phase06_engine_pure.py
+........................................................................ [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 60%]
+........................................................................ [ 80%]
+......................................................................   [100%]
+358 passed in 162.50s (0:02:42)

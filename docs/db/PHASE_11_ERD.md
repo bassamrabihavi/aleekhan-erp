@@ -33,6 +33,9 @@ platform_ai_conversation (owner) 1-N platform_ai_request N-1 platform_ai_usage (
 platform_ai_tool_permission (PROPOSED > ACTIVE | REJECTED, ACTIVE > REVOKED) -> role
 ```
 
+A question is queued, sent or answered only with `confirmed_at` (`ck_ai_request_confirmed_first`, every question). A stopped
+gateway without `suspended_by` was stopped by the system because of an impossible cost report.
+
 Revision life (rules and layouts): `DRAFT > IN_REVIEW > APPROVED | REJECTED`, `APPROVED > PUBLISHED > SUPERSEDED`.
 A rollback is a **new** revision that names `restored_from` and has the same content.
 It may start as `PUBLISHED` (N11-3 (a)) or as `IN_REVIEW` (N11-3 (b)); DEC-111 does not settle that part.

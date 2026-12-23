@@ -58,7 +58,7 @@ decides on the committed result of the winner.
 | start a conversation, ask, confirm | N11-6 and N11-9 |
 | turn the assistant on | N11-9 and N11-6, then provider, retention days, ceiling, data key |
 | set the ceiling and tariff | N11-9 |
-| approve a tool for a role | DEC-110: answered, registry line after the review |
+| approve a tool for a role | DEC-110: answered, registry line after the review of the rework |
 | use the stock tool | also `PHASE_06_GATE` |
 | capacity, downtime, GAP, production tools | N11-10: cannot be proposed or used |
 | keep a suggestion as a note | N11-7 |
@@ -72,9 +72,9 @@ has no number, and none is invented. The refusal then has no `decision_id` and n
 number as soon as the decision log has one.
 
 **Opening a gate** takes two reviewed lines: the number in `PROPOSAL_DECISION`, the decision in
-`engine/rules.APPROVED_RULE_DECISIONS`. DEC-111 is answered, but its registry line is not added: it belongs to the
-review of this step. As delivered every gate is closed. The planned permissions do not exist either, so every call
-ends with `ACCESS_DENIED`.
+`engine/rules.APPROVED_RULE_DECISIONS`. DEC-111 is in the registry since the review of 11.3. The line of DEC-110 waits
+until the rework of the filter is reviewed. Every other gate is closed. The planned permissions do
+not exist either, so every call ends with `ACCESS_DENIED`.
 
 ## 4. Rules
 
@@ -135,6 +135,9 @@ Without it variant (b) of N11-3 could never be published.
 `platform_runner_heartbeat` no longer blocks the rollback of 1103: every runner pass writes a row, and it is operating
 state, not evidence.
 
+1101 was changed in place after review R1: `ck_ai_request_confirmed_first` (no question is queued, sent or answered without
+`confirmed_at`), and `ck_ai_gateway_suspended_by` (a stop may have no person: the system stopped it).
+
 ## 8. Monitoring and jobs
 
 - **Health.** A state, reason codes and the last success. What nothing measures is `UNKNOWN`. No percentage is shown.
@@ -144,36 +147,63 @@ state, not evidence.
   executes it. DXF, solver and BOM jobs are repeated in their modules (DEC-073).
 - **Dead letters.** Permission and role are both needed: replay by owner or IT, discard by the owner.
 - **Force stop (SEC-02).** `force_kill` always refuses. Every attempt leaves an audit row `DENIED` with the refusal,
-  the state and whether the job is protected. It must not be wrapped in `run_idempotent`: that would roll the audit row
+  the state and whether the job is protected. Characters of the reason that cannot be stored become a
+  question mark. It must not be wrapped in `run_idempotent`: that would roll the audit row
   back with the refusal. The function refuses to run inside a unit of work.
 
 ## 9. Assistant: one question
 
 1. `ask` filters the text and stores two versions, encrypted: what was typed (names as placeholders) and exactly what
    would leave.
-2. If the text changed or holds an unknown word, the person confirms it. Nothing can be edited afterwards.
+2. **The person confirms the exact text, for every question**, also when the filter changed nothing. The database refuses
+   an unconfirmed question (`ck_ai_request_confirmed_first`). Nothing can be edited afterwards.
 3. `run_ai_requests` reserves the most the question can cost and starts it, in one transaction.
-4. The model asks for a tool or answers. Before each call: gateway on, not cancelled, right still there.
+4. The model asks for a tool or answers. Before each call, before an answer is read and before it is stored: gateway on,
+   not cancelled, and the person still has the right to everything the tools returned.
 5. End, sources and cost are stored in one transaction. A failed question is never sent again.
 
 **What leaves:** fixed instructions, this question, the tools this person may use, results of this question. No title and
 no earlier question.
 
-**Filter.** Refused: contact data (text not kept), payroll, price and passwords, orders to the assistant, a request for a
-change. The words are matched after one spelling is made of all letter forms, digits and invisible characters.
+**Filter.** Refused: contact data (text not kept), payroll, price, money and passwords, orders to the assistant, a
+request for a change. One spelling is made of all letter forms, digits and invisible characters first.
 
 | Typed | Person sees customers | Person does not |
 |---|---|---|
 | full customer or brand name, customer number | placeholder | marker |
-| part of a name, name of several customers | marker | marker |
-| unknown word | stays, confirmation | marker |
+| part of a name (also with an ending), name of several customers | marker | marker |
+| ordinary word that is also part of a name | stays, flagged | stays, flagged |
+| other ordinary word | stays | stays, flagged |
+| unknown word | stays, flagged | marker |
 | order or serial that is found | stays | stays |
 | material code that is found | id of the material | id of the material |
 | any code that is not found or not permitted | marker, `NOT_FOUND` | marker, `NOT_FOUND` |
 
+**Numbers.** Digits are read together over any separator, over one short word («۰۹۱ و ۲۳۴») and when they are
+spelled. Resolved codes, real dates and years are left out first. A date needs a four-digit year from 1390 to 1449 or
+2010 to 2069.
+
+| The digits together | Result |
+|---|---|
+| phone, card or national number; 8 or more; 7 in several groups | refused, text not kept |
+| groups of three with a comma, without a unit behind them | refused as an amount |
+| one group after "serial", "material" or "product", or 14 digits | marker if it is not found |
+| 4 or more in one group, without a unit | read as a code: marker if it is not found |
+| 3 or more, other; a quantity with its unit (up to 5 digits) | stay, flagged |
+| 1 or 2 | stay |
+| 3 without a unit, for a person who may not see customers | marker: it can be the name of a customer |
+
+Titles, notes and answers use the same number rule. A list such as "10, 20, 30, 40" looks like a phone number and is
+refused.
+
+**Flags** (`flagged_items`: `WORD` or `NUMBER`, and the text). The page asks "can this be a name or a number that must
+not leave?". It never says that a customer exists. For a person who may not see customers the flags do not depend on the
+customer list: every word that is more than grammar is flagged. Grammar words are never flagged.
+
 **Tools.** Allowed only if all hold: own permission and record scope, an active tool permission of a role, tool
 released. The call runs READ ONLY with a time limit. The result is built from the field list; a value that is not a
-code, number or time is withheld. A figure of a person is dropped. The model may name only codes from the question or
+code, number or time, or that holds a part of a customer name, is withheld. A figure of a
+person is dropped. The model may name only codes from the question or
 from an earlier result.
 
 | The model does | Result |
@@ -183,8 +213,13 @@ from an earlier result.
 | answers without a source it really got | `REFUSED / NO_SOURCE` |
 | answers with contact data, payroll, price, a link or a known name | `REFUSED / OUTPUT_BLOCKED`, text not stored |
 
+**Rights at display.** The answer is sealed together with the permissions of its data. If the reader has lost one of them,
+answer and sources are not shown (`answer_withheld`).
+
 **Cost.** Upper bound = calls x (largest message in bytes + longest answer) x tariff. A call without a believable report
-costs its upper bound.
+costs its upper bound. A report above the reservation cannot be true: the reservation is booked, the question fails with
+`COST_REPORT_ABOVE_BOUND`, the use list counts it (`excess_count`), and the system stops the gateway
+(`stopped_by = COST_REPORT`). The owner looks at it and turns it on again.
 
 **Stop.** Waiting questions are refused at once, a running one before its next step. A late answer is thrown away.
 

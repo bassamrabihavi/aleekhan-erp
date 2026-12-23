@@ -9,7 +9,8 @@ only change through a reviewed commit (no environment toggle can unlock a rule).
 code/die/stock and all other business rules are locked (PHASE_00 Gate). From PHASE_06 / 06.4 a decision
 applied as ``PROVISIONAL (DEC-068 default)`` in ``control/decisions/DECISION_LOG.md`` may be opened here
 as well (the employer's 2-hour default rule; listed in every report and Gate packet, reversible, a later
-answer wins): DEC-015 (PROVISIONAL) and DEC-095 (APPROVED option (c) by the employer) so far.
+answer wins): DEC-015 (PROVISIONAL) and DEC-095 (APPROVED option (c) by the employer). PHASE_11 / 11.3 adds
+DEC-111 (APPROVED by the employer): who approves and publishes a rule.
 Governance decisions approved in ``control/`` (e.g. DEC-045 about the backup drill) are not business
 rules and do not belong here.
 """
@@ -37,6 +38,12 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # 13:33 UTC, DECISION_LOG.md): unlotted opening from the accounted Rahkaran totals now, physical counts in
     # waves (warehouse/postings.post_opening_balance, migration 0056). Removing this line closes the gate.
     "DEC-095": "APPROVED option (c) (employer 2026-12-22 13:33 UTC); 06.4; reports/phase-06/step-4/REPORT.md",
+    # PHASE_11 / 11.3: DEC-111 (N11-3) APPROVED by the employer (card 2026-12-22 17:29 UTC, DECISION_LOG.md):
+    # a rule is approved and published by a second person or the owner, never by one of its authors
+    # (rules/common.py, migration 1102). A rule still needs its own decision (``decision_id``) before it is
+    # published or used, and a rollback also waits for the open rest of N11-3. Removing this line closes them.
+    "DEC-111": "APPROVED second person or owner, never the author (employer 2026-12-22 17:29 UTC); 11.3; "
+    "reports/phase-11/step-3/REVIEW.md",
 }
 APPROVED_RULE_DECISIONS: Final[Mapping[str, str]] = MappingProxyType(_APPROVED_RULE_DECISIONS)
 

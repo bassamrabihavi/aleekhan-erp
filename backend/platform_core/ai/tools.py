@@ -129,6 +129,7 @@ class ToolResult:
     fields_withheld: int = 0
     record_count: int = 0
     pseudonym_count: int = 0
+    rights: tuple[str, ...] = ()  # every business permission the content needed
     values: list[str] = field(default_factory=list)  # the texts in ``data``, for the check of the answer
 
 
@@ -142,6 +143,7 @@ class _Raw:
     sources: list[Source]
     records: int
     names: tuple[tuple[str, str | None, uuid.UUID | None], ...] = ()  # records the model may ask for next
+    more_rights: tuple[str, ...] = ()  # of sections that need more than the permission of the tool
 
 
 def call_tool(
@@ -172,6 +174,7 @@ def call_tool(
             result.outcome = ToolOutcome.FAILED
         else:
             result.outcome = ToolOutcome.RETURNED
+            result.rights = (result.permission, *raw.more_rights)
             for kind, code, pk in raw.names:
                 if pk is not None:
                     known.add(kind, code, pk)
@@ -231,9 +234,11 @@ def _serial(caller: Caller, args: Mapping[str, Any]) -> _Raw:
 
 
 def _tracking(caller: Caller, args: Mapping[str, Any]) -> _Raw:
+    # asked before the read: a right that is given in between is not counted, one that is lost is asked again
+    more = tuple(p for p in (serials.ORDER_READ, serials.CHANGE_READ) if can(caller, p, RecordScope()))
     t = serials.read_serial_tracking(caller, args["serial"], max_rows=LIMITS.max_rows)
     s = t["serial"]
-    return _Raw(t, [Source("identity.serial", s["serial_id"], _revision(s), db_now())], 1)
+    return _Raw(t, [Source("identity.serial", s["serial_id"], _revision(s), db_now())], 1, more_rights=more)
 
 
 def _commitments(caller: Caller, args: Mapping[str, Any]) -> _Raw:
@@ -355,7 +360,8 @@ def _clean(name: str, value: object, names: NameBook) -> tuple[bool, Any]:
     if isinstance(value, uuid.UUID):
         return True, str(value)
     if isinstance(value, str):
-        ok = value_allowed(value, names) and (name not in _CODED or bool(_CODE_WORD.fullmatch(value)))
+        constant = name in _CODED and bool(_CODE_WORD.fullmatch(value))
+        ok = value_allowed(value, names, constant=constant) and (constant or name not in _CODED)
         return ok, value
     if isinstance(value, Mapping):  # commitment_counts: figures only
         counts = {k: v for k, v in value.items() if isinstance(v, int) and _PLAIN_KEY.fullmatch(k)}

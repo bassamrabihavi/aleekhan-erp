@@ -357,7 +357,7 @@ def test_deciding_needs_a_fresh_second_factor(p: w.People) -> None:
     assert calls["get"]()["rule_id"] == str(rule.pk)
 
 
-def test_all_deciding_gates_are_closed_as_delivered(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_gates_of_a_rule_as_delivered(monkeypatch: pytest.MonkeyPatch) -> None:
     w.world(monkeypatch)  # permissions only, no gate opened
     who = w.people()
     rev = f.rule_draft()
@@ -368,9 +368,8 @@ def test_all_deciding_gates_are_closed_as_delivered(monkeypatch: pytest.MonkeyPa
         ("", "PROPOSAL_NOT_DECIDED"),
         ("pending_proposal", "N11-2"),
     ]
-    for op in ("approve", "reject", "publish", "rollback"):
-        assert refused(calls[op], "RULE_NOT_APPROVED", R11.GOVERNANCE_NOT_OPEN).decision_id == "DEC-111"
-    w.open_gates(monkeypatch, "DEC-111")
+    for op in ("approve", "reject", "publish"):  # DEC-111 is in the registry; this one is still a draft
+        refused(calls[op], "STATE_TRANSITION_NOT_ALLOWED")
     err = refused(calls["rollback"], "RULE_NOT_APPROVED", R11.PROPOSAL_NOT_DECIDED)
     assert err.errors[1].code == "N11-3"
     # drafting and testing are open

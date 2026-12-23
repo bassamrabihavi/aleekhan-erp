@@ -25,18 +25,21 @@ GOLDEN_DIR = Path(__file__).parent / "golden"
 # whose implementation was reviewed; a reviewed commit adds a line here (removing it closes the gate again)
 PROVISIONAL_DEC068 = {"DEC-015"}
 # decisions APPROVED by the employer (DECISION_LOG.csv) whose implementation is in the reviewed commit
-APPROVED_BY_EMPLOYER = {"DEC-095"}  # 06.4: option (c), card 2026-12-22 13:33 UTC
+APPROVED_BY_EMPLOYER = {
+    "DEC-095": "APPROVED option (c)",  # 06.4: card 2026-12-22 13:33 UTC
+    "DEC-111": "APPROVED second person or owner, never the author",  # 11.3: card 2026-12-22 17:29 UTC
+}
 
 
 def test_no_business_rule_approved_in_phase_00() -> None:
     """PHASE_00 Gate: code/die/stock and every other business rule stay locked; 06.4 opens only the
     PROVISIONAL (DEC-068 default) DEC-015, labelled as such (not APPROVED), and DEC-095 approved by the
-    employer (option (c)), labelled APPROVED."""
-    assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | APPROVED_BY_EMPLOYER
+    employer (option (c)), labelled APPROVED; 11.3 opens DEC-111 (who approves a rule)."""
+    assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | set(APPROVED_BY_EMPLOYER)
     for decision in PROVISIONAL_DEC068:
         assert rules.APPROVED_RULE_DECISIONS[decision].startswith("PROVISIONAL (DEC-068 default)"), decision
-    for decision in APPROVED_BY_EMPLOYER:
-        assert rules.APPROVED_RULE_DECISIONS[decision].startswith("APPROVED option (c)"), decision
+    for decision, label in APPROVED_BY_EMPLOYER.items():
+        assert rules.APPROVED_RULE_DECISIONS[decision].startswith(label), decision
 
 
 def test_approved_rule_registry_is_immutable_at_runtime() -> None:

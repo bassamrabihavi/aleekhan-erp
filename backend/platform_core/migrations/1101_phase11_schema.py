@@ -613,6 +613,14 @@ class Migration(migrations.Migration):
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
+                            models.Q(("state__in", ["QUEUED", "RUNNING", "ANSWERED"]), _negated=True),
+                            ("confirmed_at__isnull", False),
+                            _connector="OR",
+                        ),
+                        name="ck_ai_request_confirmed_first",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
                             models.Q(("state__in", ["RUNNING", "ANSWERED"]), _negated=True),
                             models.Q(
                                 ("provider_key__isnull", False),
@@ -916,11 +924,11 @@ class Migration(migrations.Migration):
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
-                            models.Q(("suspended_at__isnull", True), ("suspended_by__isnull", True)),
-                            models.Q(("suspended_at__isnull", False), ("suspended_by__isnull", False)),
+                            ("suspended_by__isnull", True),
+                            ("suspended_at__isnull", False),
                             _connector="OR",
                         ),
-                        name="ck_ai_gateway_suspended_pair",
+                        name="ck_ai_gateway_suspended_by",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(

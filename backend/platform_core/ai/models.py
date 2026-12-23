@@ -151,7 +151,11 @@ class AiGateway(models.Model):
                 name="ck_ai_gateway_on_configured",
             ),
             pair_check("ai_gateway", "enabled_pair", "enabled_by", "enabled_at"),
-            pair_check("ai_gateway", "suspended_pair", "suspended_by", "suspended_at"),
+            # no person: the system stopped it because of an impossible cost report
+            CheckConstraint(
+                condition=Q(suspended_by__isnull=True) | Q(suspended_at__isnull=False),
+                name="ck_ai_gateway_suspended_by",
+            ),
             CheckConstraint(
                 condition=~Q(state=GatewayState.SUSPENDED) | Q(suspended_at__isnull=False),
                 name="ck_ai_gateway_suspended",
@@ -353,6 +357,12 @@ class AiRequest(models.Model):
             CheckConstraint(
                 condition=Q(model_ref__isnull=True) | Q(model_ref__regex=MODEL_REF_PATTERN),
                 name="ck_ai_request_model_ref",
+            ),
+            # P11-INV-17: the user has seen and confirmed the exact text of every question that is sent
+            CheckConstraint(
+                condition=~in_values("state", [R.QUEUED, R.RUNNING, R.ANSWERED])
+                | Q(confirmed_at__isnull=False),
+                name="ck_ai_request_confirmed_first",
             ),
             # P11-INV-18: nothing is sent without a provider, the exact text and a reserved upper bound
             CheckConstraint(

@@ -6,8 +6,12 @@ One question::
     loop                send -> the model asks for a tool or answers; every tool is decided and recorded here
     RUNNING -> end      one transaction: answer with sources, refusal or failure, and the cost
 
-* **No transaction is open while the provider works.** Before every call and before the answer is stored it is
-  checked again that the gateway is on, the question was not cancelled and the person may still use it.
+* **No transaction is open while the provider works.** Before every call, before an answer is read and before
+  it is stored it is checked again that the gateway is on, the question was not cancelled, and the person
+  still has the right to use the assistant and to read everything the tools returned.
+* **Only a confirmed question is sent**: the person has seen its exact text.
+* **A cost report above the reservation** cannot be true. The reservation is booked, the rest is not, and the
+  gateway stops until the owner has looked at it.
 * **The model decides nothing.** An unknown, not approved or not permitted tool ends the question: REFUSED
   ``TOOL_DENIED``, recorded. A wrong argument or a slow tool is answered with an error word.
 * **Only this question is sent**: its filtered text and its own tool results; no title, no earlier question.
@@ -26,7 +30,6 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Final
 
-from django.db.models import Q
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller, RecordScope, can
@@ -50,8 +53,11 @@ from .models import (
 )
 from .outbound import (
     PLACEHOLDER_RE,
+    VALUE_TOKEN,
+    Flag,
     NameBook,
     Reference,
+    Screened,
     answer_problem,
     canonical,
     has_confidential_topic,
@@ -73,6 +79,7 @@ from .provider import (
 
 logger = logging.getLogger(__name__)
 RESOURCE: Final = "platform.ai_request"
+COST_ABOVE_BOUND: Final = "COST_REPORT_ABOVE_BOUND"
 Q_ = AiRequestState
 Reason = AiRefusalReason
 _TOOL_NAME = re.compile(r"[a-z][a-z0-9_]{0,40}")
@@ -109,13 +116,16 @@ class _Run:
     sources: dict[int, tuple[AiToolCall, tools.Source]] = field(default_factory=dict)
     values: list[str] = field(default_factory=list)
     provider_calls: int = 0
+    rights: set[str] = field(default_factory=set)  # permissions of all results used so far
+    tools_used: set[str] = field(default_factory=set)
 
 
 # --------------------------------------------------------------------------------------------------- pass
 def run_queued(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
     """One pass: close what is dead or waited too long, then run up to a batch of questions, oldest first."""
     stats = {"swept": sweep(), "picked": 0, "answered": 0, "refused": 0, "failed": 0}
-    ids = AiRequest.objects.filter(state=Q_.QUEUED).order_by("created_at", "id").values_list("pk", flat=True)
+    waiting = AiRequest.objects.filter(state=Q_.QUEUED, confirmed_at__isnull=False)
+    ids = waiting.order_by("created_at", "id").values_list("pk", flat=True)
     for pk in list(ids[: LIMITS.batch]):
         on_step()
         done = run_question(pk, on_step=on_step)
@@ -157,7 +167,7 @@ def _start(request_id: uuid.UUID) -> _Run | None:
     try:
         with unit_of_work_or_nothing(ctx) as uow:
             r = lock(AiRequest, request_id)
-            if r.state != Q_.QUEUED:
+            if r.state != Q_.QUEUED or r.confirmed_at is None:
                 raise NothingToDo()
             provider = gateway.active_provider()
             if provider is None:
@@ -196,32 +206,47 @@ def _start(request_id: uuid.UUID) -> _Run | None:
         tariff=tariff,
         names=load_names(),
         question=question,
-        known=tools.KnownRecords.of(load_references(r)),
+        known=tools.KnownRecords.of(load_lookup(r)[0]),
         issuer=placeholders.Issuer(placeholders.of_request(r.pk)),
         deadline=time.monotonic() + LIMITS.question_timeout_s,
     )
 
 
-def load_references(r: AiRequest) -> list[Reference]:
-    raw = texts.reveal(r.references_ciphertext, r.pk, "references", r.key_ref)
-    return [Reference(k, typed, uuid.UUID(pk) if pk else None) for k, typed, pk in json.loads(raw or "[]")]
+def load_lookup(r: AiRequest) -> tuple[list[Reference], list[Flag]]:
+    """The codes of the question, and what its user was asked to look at."""
+    raw = json.loads(texts.reveal(r.references_ciphertext, r.pk, "references", r.key_ref) or "{}")
+    return (
+        [Reference(k, typed, uuid.UUID(pk) if pk else None) for k, typed, pk in raw.get("codes", [])],
+        [Flag(kind, text) for kind, text in raw.get("flags", [])],
+    )
 
 
-def dump_references(references: tuple[Reference, ...]) -> str:
-    rows = [[r.kind, r.typed, str(r.record_id) if r.record_id else None] for r in references]
-    return json.dumps(rows, ensure_ascii=False)
+def dump_lookup(screened: Screened) -> str:
+    codes = [[r.kind, r.typed, str(r.record_id) if r.record_id else None] for r in screened.references]
+    flags = [[f.kind, f.text] for f in screened.flags]
+    return json.dumps({"codes": codes, "flags": flags}, ensure_ascii=False)
+
+
+def load_answer(r: AiRequest) -> tuple[str | None, list[str]]:
+    """The answer and the permissions of the data it was made of. They are sealed together."""
+    raw = texts.reveal(r.answer_ciphertext, r.pk, "answer", r.key_ref)
+    if raw is None:
+        return None, []
+    stored = json.loads(raw)
+    return stored["text"], stored["rights"]
 
 
 # --------------------------------------------------------------------------------------------- conversation
 def _converse(run: _Run, on_step: Callable[[], None]) -> tuple[str, list[int]]:
     if _forbidden_question(run):  # a customer added since the question was typed is found here
         raise _End(refusal=Reason.OUTPUT_BLOCKED)
-    run.values.extend(re.findall(r"\S+", run.question))
+    run.values.extend(v.rstrip(".:/+-") for v in VALUE_TOKEN.findall(run.question))
     offers = tuple(ToolOffer(t.key, t.description, dict(t.arguments)) for t in tools.usable(run.caller))
     for _ in range(LIMITS.max_provider_calls):
         on_step()
         _still_allowed(run)
         content = _send(run, offers)
+        _still_allowed(run)
         if isinstance(content, FinalAnswer):
             return _checked_answer(run, content)
         _use_tool(run, content)
@@ -239,8 +264,15 @@ def _still_allowed(run: _Run) -> None:
     provider = gateway.active_provider()
     if provider is None or provider.key != run.provider.key:
         raise _End(refusal=Reason.PROVIDER_DISABLED)
-    if not can(run.caller, USE, RecordScope()):
+    if not _rights_left(run):
         raise _End(refusal=Reason.TOOL_DENIED)
+
+
+def _rights_left(run: _Run) -> bool:
+    """Everything that was read for this question may still be read by this person, through these tools."""
+    return all(can(run.caller, right, RecordScope()) for right in (USE, *sorted(run.rights))) and all(
+        tools.closed_for(run.caller, TOOLS[key]) is None for key in run.tools_used
+    )
 
 
 def _send(run: _Run, offers: tuple[ToolOffer, ...]) -> ToolRequest | FinalAnswer:
@@ -267,6 +299,10 @@ def _send(run: _Run, offers: tuple[ToolOffer, ...]) -> ToolRequest | FinalAnswer
         run.cost += most
         raise
     run.cost += _cost(run.tariff, reply.usage, most)
+    bound = run.request.reserved_amount or budget.Cost().amount
+    if run.cost.amount > bound:
+        gateway.suspend_for_cost(run.request.pk, reported=run.cost.amount, bound=bound)
+        raise _End(error_code=COST_ABOVE_BOUND)
     if time.monotonic() - began > limit:
         raise _End(error_code=ProviderTimeout.code)
     if not isinstance(reply.content, ToolRequest | FinalAnswer):
@@ -306,6 +342,9 @@ def _use_tool(run: _Run, wanted: ToolRequest) -> None:
     for source in result.sources:
         run.sources[len(run.sources) + 1] = (call, source)
     run.values.extend(result.values)
+    if result.outcome == ToolOutcome.RETURNED:
+        run.rights.update(result.rights)
+        run.tools_used.add(tool.key)
     body = {"data": result.data} if result.outcome == ToolOutcome.RETURNED else {"error": result.outcome}
     sent_back = {k: v for k, v in arguments.items() if isinstance(v, str) and k in tool.arguments}
     if result.outcome == ToolOutcome.INVALID_ARGUMENTS:
@@ -352,7 +391,11 @@ def _checked_answer(run: _Run, answer: FinalAnswer) -> tuple[str, list[int]]:
     if not isinstance(answer.text, str) or not answer.text.strip():
         raise _End(error_code=ProviderError.code)
     text = "\n".join(canonical(line) for line in answer.text.splitlines()).strip()
-    if not text or len(text) > LIMITS.max_answer_chars or answer_problem(text, run.values, run.names):
+    if (
+        not text
+        or len(text) > LIMITS.max_answer_chars
+        or answer_problem(text, run.values, run.names, sources=len(run.sources))
+    ):
         raise _End(refusal=Reason.OUTPUT_BLOCKED)
     cited = list(dict.fromkeys(answer.sources))[:50] if isinstance(answer.sources, tuple | list) else []
     if not cited or any(type(n) is not int or n not in run.sources for n in cited):
@@ -378,6 +421,8 @@ def _finish(
             return
         if g is not None and (g.state != "ON" or gateway.active_provider() is None):
             answer, refusal = None, Reason.PROVIDER_DISABLED  # stopped while the answer was on its way
+        elif answer is not None and not _rights_left(run):
+            answer, refusal = None, Reason.TOOL_DENIED
         values: dict[str, Any] = {"state": Q_.FAILED, "error_code": error_code}
         if answer is not None:
             for no in cited or []:
@@ -392,7 +437,12 @@ def _finish(
                     as_of=s.as_of,
                     stale=s.stale,
                 )
-            _ref, blob = texts.seal(answer, r.pk, "answer", r.key_ref)
+            _ref, blob = texts.seal(
+                json.dumps({"text": answer, "rights": sorted(run.rights)}, ensure_ascii=False),
+                r.pk,
+                "answer",
+                r.key_ref,
+            )
             values = {"state": Q_.ANSWERED, "answer_ciphertext": blob}
         elif refusal is not None:
             values = {"state": Q_.REFUSED, "refusal_reason": refusal}
@@ -497,10 +547,7 @@ def sweep(*, lease: timedelta = LIMITS.lease, queue_timeout: timedelta = LIMITS.
         AiRequest.objects.filter(state=Q_.RUNNING, started_at__lt=now - lease).values_list("pk", flat=True)
     ):
         done += _close(ctx, pk, (Q_.RUNNING,), error_code="RUN_STALE")
-    waiting = AiRequest.objects.filter(state=Q_.QUEUED).filter(
-        Q(confirmed_at__lt=now - queue_timeout)
-        | Q(confirmed_at__isnull=True, created_at__lt=now - queue_timeout)
-    )
+    waiting = AiRequest.objects.filter(state=Q_.QUEUED).filter(confirmed_at__lt=now - queue_timeout)
     for pk in list(waiting.values_list("pk", flat=True)):
         done += _close(ctx, pk, (Q_.QUEUED,), error_code="QUEUE_TIMEOUT")
     left = AiRequest.objects.filter(
