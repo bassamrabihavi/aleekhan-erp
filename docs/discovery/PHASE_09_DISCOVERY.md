@@ -167,9 +167,12 @@ release), so 09.2 waits for their tables.
 - **INV-09-13** A receipt calls PHASE_07 in the same transaction (`apply_fg_receipt`); sending a wrong receipt back calls
   `reverse_fg_receipt` for the whole receipt, and closing that return books the released part again with
   `apply_fg_receipt` under the new QC release, so pieces that were never there stay receivable;
-  the second call passes the original qc_submission_id (PHASE_07, 2026-12-23). REWORK or SCRAP: PHASE_08 first takes back its
-  RELEASED disposition, which PHASE_07 allows only at net received 0. **Open with both:** a batch with a second, correct
-  receipt never reaches 0. Until solved such a return stays in quarantine (fails closed). `returnFgReceipt` changes no
+  the second call passes the original qc_submission_id (PHASE_07, 2026-12-23). REWORK or SCRAP:
+  **proposed by PHASE_07 (2026-12-23 05:59 UTC), PHASE_08 has not confirmed, not built yet:** no disposition is taken back;
+  PHASE_08 calls `open_returned_goods_rework` with source RECEIPT_REVERSED for the rework and the scrap part, and PHASE_07
+  deducts them from `receivable_quantity`. Works with a second, correct receipt in the batch. Example: 40 sent back, 25
+  good, 5 rework, 10 never there: 35 stay receivable, 25 are booked again, 10 stay open; the 5 come later from the rework
+  batch with its own submission and release. Until built such a return stays in quarantine (fails closed). `returnFgReceipt` changes no
   serial quantity, so it locks no order line;
   a refusal there undoes everything. Receivable per release = the smaller of what is left of the release and what is left
   of the batch (`receivable_quantity`: packing after the last QC gate can spoil released units). Units spoiled that way
