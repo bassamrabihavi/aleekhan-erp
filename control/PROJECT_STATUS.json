@@ -1777,13 +1777,13 @@
       "gate": "Phase-6",
       "domain": "Integration",
       "issue": "مدت اعتبار Snapshot راهکاران و سیاست reimport/تطبیق",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "انبار + IT",
       "phase": "PHASE_06",
       "source": "current import is Excel snapshot",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card in PHASE_06 thread 11:30 UTC 2026-12-23 option (c): warehouse manager accepts each export after checking totals; same-date files flagged; missing items only counted; age limit = technical default 24h (labelled)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T11:41:34+00:00"
     },
     {
       "id": "DEC-017",
@@ -7505,7 +7505,15 @@
       "state": "IN_PROGRESS",
       "note": null,
       "commit": null
+    },
+    {
+      "at": "2026-12-23T11:41:34+00:00",
+      "kind": "decision",
+      "id": "DEC-016",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 11:30 UTC 2026-12-23 option (c): warehouse manager accepts each export after checking totals; same-date files flagged; missing items only counted; age limit = technical default 24h (labelled)"
     }
   ],
-  "updated_at": "2026-12-23T11:28:29+00:00"
+  "updated_at": "2026-12-23T11:41:34+00:00"
 }

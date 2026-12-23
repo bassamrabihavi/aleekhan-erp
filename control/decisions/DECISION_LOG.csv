@@ -213,3 +213,5 @@ DEC-015,APPROVED,APPROVED (employer card PHASE_06),2026-12-23,"(a) confirms prov
 DEC-147,APPROVED,APPROVED (employer card PHASE_08),2026-12-23,"N8-6 (a)"
 DEC-146,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-14 (a)"
 DEC-119,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-8 (a)"
+DEC-016,APPROVED,Bassam (employer),2026-12-23,card in PHASE_06 thread 11:30 UTC 2026-12-23 option (c): warehouse manager accepts each export after checking totals; same-date files flagged; missing items only counted; age limit = technical default 24h (labelled)
+DEC-016,APPROVED,APPROVED (employer card PHASE_06),2026-12-23,"(c) warehouse manager accepts; 24h technical default"

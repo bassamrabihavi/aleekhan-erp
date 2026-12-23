@@ -1,0 +1,64 @@
+{
+  "phase": "PHASE_06",
+  "step": "06.8",
+  "commit_sha": "pending-orchestrator",
+  "status": "COMPLETE",
+  "scope": [
+    "PHASE_06 phase report over steps 06.1-06.8, Trace Map, Gate packet (Persian, with the employer's UAT how-to)",
+    "Acceptance WH-01..WH-05 (P0), BOM-02 and PLAN-01 as consumers; Gate items (a)-(e); pages 18, 19, 20, 24, 43, 44, 49"
+  ],
+  "changes": [
+    "reports/phase-06/PHASE_REPORT.md, PHASE_REPORT.json, TRACE_MAP.md, GATE_PACKET_FA.md",
+    "reports/phase-06/step-8/REPORT.md, REPORT.json, logs/ (openapi_phase06_count.log, phase_diff.log, trace_map_path_check.log, report_schema_check.log)",
+    "no application code, no test, no migration; control/, handoff/, CHANGELOG.md and docs/ untouched"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "full tools/ci_local.sh 13 stages on one commit (DEC-083): CI_RESULT_PENDING",
+      "outcome": "SKIPPED"
+    },
+    {
+      "command": "read-only OpenAPI count: 0.18.0-draft, 85 PHASE_06 operations on 72 paths, 67 implemented, 18 kept PLANNED, 8 implemented operations blocked by open decisions",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/openapi_phase06_count.log"
+    },
+    {
+      "command": "git diff 0e67a4c..HEAD backend+frontend (129 files, +47003/-1598) and git diff 8e328ce..HEAD backend/frontend/ops/tools/docs (empty: no code after 06.7)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/phase_diff.log"
+    },
+    {
+      "command": "TRACE_MAP backticked paths, file::test names, E2E and vitest titles resolved by a script outside the repo",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/trace_map_path_check.log"
+    },
+    {
+      "command": "PHASE_REPORT.json and step-8 REPORT.json validated against handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/report_schema_check.log"
+    }
+  ],
+  "security_evidence": [
+    "no permission, matrix or grant change in 06.8",
+    "no private source read; no password, customer, price or salary data in the documents; UAT users synthetic, passwords handed over separately",
+    "handoff/ and control/ untouched; no test run and no PostgreSQL use by the implementer (full CI running in another worktree)"
+  ],
+  "decisions": [
+    "APPROVED P0 of PHASE_06: DEC-094 (a), DEC-095 (c), DEC-015 (a)",
+    "OPEN P0 blocking the Gate record (operations closed with 409 RULE_NOT_APPROVED): DEC-016 (being asked), DEC-017, DEC-096, DEC-097, DEC-098, DEC-101, DEC-106",
+    "Needed from the employer: matrix v6.1 decision for the WITHHELD grants; confirmation of PROVISIONAL engineering choices and DEC-095 (c) Q1-Q4; mockup sign-off pages 18/19/20/24/43/44/49; security checklist signatures"
+  ],
+  "risks": [
+    "Inconsistencies listed in REPORT.md section 7: stale step-report headers, step-2 REPORT.json review_request outside the schema enum, DEC-015 still labelled PROVISIONAL in engine/rules.py and warehouse/gates.py, WITHHELD rationale overtaken by DEC-015 APPROVED, CHANGELOG without 06.5/06.6, ERD section 11 without 0055-0059",
+    "Full CI result not yet in the documents: CI_RESULT_PENDING"
+  ],
+  "evidence_paths": [
+    "reports/phase-06/TRACE_MAP.md",
+    "reports/phase-06/PHASE_REPORT.md",
+    "reports/phase-06/GATE_PACKET_FA.md",
+    "reports/phase-06/step-8/logs/"
+  ],
+  "rollback": "revert the 06.8 report commit; no application code, no migration",
+  "review_request": "PASS"
+}

@@ -1,0 +1,228 @@
+# command: git diff --shortstat 0e67a4c HEAD -- backend frontend   (0e67a4c = [PHASE_06] Start)
+# HEAD: 79df309
+ 129 files changed, 47003 insertions(+), 1598 deletions(-)
+
+# command: git diff --shortstat 0e67a4c HEAD   (whole repo)
+ 543 files changed, 1080836 insertions(+), 17230 deletions(-)
+
+# command: git diff --stat=200 0e67a4c HEAD -- backend frontend ops tools docs
+ backend/platform_core/api/phase06/__init__.py                                    |     1 +
+ backend/platform_core/api/phase06/bodies.py                                      |   185 +
+ backend/platform_core/api/phase06/common.py                                      |    69 +
+ backend/platform_core/api/phase06/import_views.py                                |   455 ++
+ backend/platform_core/api/phase06/integration_views.py                           |   168 +
+ backend/platform_core/api/phase06/reservation_views.py                           |   397 ++
+ backend/platform_core/api/phase06/serializers.py                                 |   711 +++
+ backend/platform_core/api/phase06/stock_views.py                                 |   411 ++
+ backend/platform_core/api/phase06/urls.py                                        |    90 +
+ backend/platform_core/api/urls.py                                                |     5 +-
+ backend/platform_core/api/views.py                                               |     2 +-
+ backend/platform_core/authz/policy.py                                            |    12 +-
+ backend/platform_core/devtools/engine_fixtures.py                                |     4 +
+ backend/platform_core/devtools/phase06_engine.py                                 |   245 +
+ backend/platform_core/devtools/phase06_factories.py                              |   289 +
+ backend/platform_core/engine/events.py                                           |   189 +-
+ backend/platform_core/engine/redaction.py                                        |    29 +-
+ backend/platform_core/engine/rules.py                                            |    20 +-
+ backend/platform_core/integration/dispatcher.py                                  |     7 +-
+ backend/platform_core/integration/phase06_import.py                              |   878 +++
+ backend/platform_core/integration/phase06_models.py                              |   373 ++
+ backend/platform_core/integration/reconciliation.py                              |   247 +
+ backend/platform_core/management/commands/job_status.py                          |    20 +-
+ backend/platform_core/migrations/0051_phase06_schema.py                          |  4128 +++++++++++++
+ backend/platform_core/migrations/0052_phase06_db_guards.py                       |  1201 ++++
+ backend/platform_core/migrations/0053_phase06_rollback_guard.py                  |    81 +
+ backend/platform_core/migrations/0054_dec094_matrix_v60.py                       |   317 +
+ backend/platform_core/migrations/0055_phase06_snapshot_same_as_of.py             |   113 +
+ backend/platform_core/migrations/0056_phase06_unlotted_opening.py                |   121 +
+ backend/platform_core/migrations/0057_phase06_count_entry_mark.py                |    43 +
+ backend/platform_core/migrations/0058_phase06_integration.py                     |   503 ++
+ backend/platform_core/migrations/0059_phase06_profile_revision_decision_guard.py |    62 +
+ backend/platform_core/models.py                                                  |     9 +
+ backend/platform_core/ops/monitoring.py                                          |   151 +
+ backend/platform_core/supply/material_models.py                                  |   377 ++
+ backend/platform_core/supply/requirements.py                                     |    90 +
+ backend/platform_core/tests/golden/event_catalogue.golden.json                   |  5336 ++++++++++++-----
+ backend/platform_core/tests/golden/phase06_refusals.golden.json                  |    78 +
+ backend/platform_core/tests/phase06_world.py                                     |   360 ++
+ backend/platform_core/tests/test_api_phase02_integration_access.py               |     7 +-
+ backend/platform_core/tests/test_api_phase03_contract.py                         |    10 +-
+ backend/platform_core/tests/test_api_phase04_contract.py                         |     2 +-
+ backend/platform_core/tests/test_api_phase05_contract.py                         |    25 +-
+ backend/platform_core/tests/test_api_phase06_contract.py                         |   660 ++
+ backend/platform_core/tests/test_api_phase06_flows.py                            |   615 ++
+ backend/platform_core/tests/test_engine_rules_state.py                           |    19 +-
+ backend/platform_core/tests/test_perf_phase06.py                                 |   270 +
+ backend/platform_core/tests/test_phase01_authz_engine.py                         |     6 +
+ backend/platform_core/tests/test_phase01_schema.py                               |    31 +-
+ backend/platform_core/tests/test_phase01_step5_backend.py                        |     9 +-
+ backend/platform_core/tests/test_phase01_step7_dec056_v13.py                     |     5 +-
+ backend/platform_core/tests/test_phase02_schema.py                               |     5 +-
+ backend/platform_core/tests/test_phase02_step7_privacy.py                        |     6 +-
+ backend/platform_core/tests/test_phase03_integration_jobs.py                     |     9 +-
+ backend/platform_core/tests/test_phase03_migrations.py                           |     7 +-
+ backend/platform_core/tests/test_phase03_schema.py                               |     6 +-
+ backend/platform_core/tests/test_phase03_step7_privacy.py                        |    11 +-
+ backend/platform_core/tests/test_phase04_migrations.py                           |    21 +-
+ backend/platform_core/tests/test_phase04_schema.py                               |     6 +-
+ backend/platform_core/tests/test_phase05_migrations.py                           |    32 +-
+ backend/platform_core/tests/test_phase05_schema.py                               |     4 +-
+ backend/platform_core/tests/test_phase06_db_races.py                             |   226 +
+ backend/platform_core/tests/test_phase06_engine_pure.py                          |   533 ++
+ backend/platform_core/tests/test_phase06_engine_races.py                         |   342 ++
+ backend/platform_core/tests/test_phase06_engine_services.py                      |  1819 ++++++
+ backend/platform_core/tests/test_phase06_integration.py                          |   921 +++
+ backend/platform_core/tests/test_phase06_matrix.py                               |   292 +
+ backend/platform_core/tests/test_phase06_migrations.py                           |   301 +
+ backend/platform_core/tests/test_phase06_reads.py                                |    75 +
+ backend/platform_core/tests/test_phase06_schema.py                               |  1025 ++++
+ backend/platform_core/tests/test_phase06_step7_ops.py                            |   375 ++
+ backend/platform_core/tests/test_phase06_step7_privacy.py                        |   504 ++
+ backend/platform_core/tests/test_schema.py                                       |     6 +
+ backend/platform_core/warehouse/__init__.py                                      |     2 +
+ backend/platform_core/warehouse/common.py                                        |    42 +
+ backend/platform_core/warehouse/gaps.py                                          |   253 +
+ backend/platform_core/warehouse/gates.py                                         |   182 +
+ backend/platform_core/warehouse/holds.py                                         |   238 +
+ backend/platform_core/warehouse/integration.py                                   |   639 ++
+ backend/platform_core/warehouse/integration_models.py                            |   194 +
+ backend/platform_core/warehouse/machines.py                                      |   104 +
+ backend/platform_core/warehouse/models.py                                        |  1096 ++++
+ backend/platform_core/warehouse/postings.py                                      |  1675 ++++++
+ backend/platform_core/warehouse/pure.py                                          |   542 ++
+ backend/platform_core/warehouse/reads.py                                         |    57 +
+ backend/platform_core/warehouse/refusals.py                                      |   261 +
+ backend/platform_core/warehouse/separations.py                                   |   683 +++
+ backend/platform_core/warehouse/snapshots.py                                     |   372 ++
+ backend/platform_core/warehouse/w6common.py                                      |   220 +
+ backend/scripts/db_roundtrip.sh                                                  |    13 +-
+ docs/api/API_RUNTIME.md                                                          |    91 +
+ docs/api/openapi-draft.yaml                                                      | 35666 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++------------------------------------------
+ docs/db/ERD.md                                                                   |    86 +
+ docs/discovery/CONFLICTS.md                                                      |    11 +
+ docs/discovery/DATA_TABLE.md                                                     |     7 +
+ docs/discovery/MOCK_UI_BINDING.md                                                |     5 +
+ docs/discovery/PHASE_06_DECISION_INPUTS.md                                       |   306 +
+ docs/discovery/PHASE_06_DECISION_PACKET_DRAFT.md                                 |   139 +
+ docs/discovery/PHASE_06_DISCOVERY.md                                             |   508 ++
+ docs/discovery/RISKS.md                                                          |     8 +
+ docs/discovery/STATE_TRANSITIONS.md                                              |     7 +
+ docs/engine/ERROR_CODES.md                                                       |    55 +
+ docs/integration/EVENT_CATALOGUE.md                                              |    62 +-
+ docs/integration/README.md                                                       |    59 +
+ docs/ops/BACKUP_RESTORE.md                                                       |    24 +
+ docs/ops/CI.md                                                                   |    12 +-
+ docs/ops/DB_ROLES.md                                                             |     9 +
+ docs/ops/JOB_MONITORING.md                                                       |    29 +
+ docs/ops/ROLLBACK.md                                                             |    22 +
+ docs/security/PERMISSION_MATRIX_DRAFT.md                                         |    92 +
+ docs/security/PHASE_06_SECURITY_CHECKLIST.md                                     |   141 +
+ frontend/e2e/fidelity/README.md                                                  |    39 +-
+ frontend/e2e/fidelity/config.ts                                                  |    84 +
+ frontend/e2e/fidelity/fidelity.spec.ts                                           |    16 +-
+ frontend/e2e/fidelity/specs/page-18.json                                         |  1251 ++++
+ frontend/e2e/fidelity/specs/page-19.json                                         |  1255 ++++
+ frontend/e2e/fidelity/specs/page-20.json                                         |  1253 ++++
+ frontend/e2e/fidelity/specs/page-24.json                                         |  1264 ++++
+ frontend/e2e/fidelity/specs/page-43.json                                         |  1503 +++++
+ frontend/e2e/fidelity/specs/page-44.json                                         |  1371 +++++
+ frontend/e2e/fidelity/specs/page-49.json                                         |  1380 +++++
+ frontend/e2e/fidelity/tools/p06_fit_css.py                                       |   227 +
+ frontend/e2e/fidelity/tools/p06_hand_specs.py                                    |   297 +
+ frontend/e2e/phase06-helpers.ts                                                  |   109 +
+ frontend/e2e/phase06-seed.ts                                                     |   122 +
+ frontend/e2e/phase06.spec.ts                                                     |   361 ++
+ frontend/scripts/e2e.sh                                                          |     6 +-
+ frontend/src/App.tsx                                                             |    47 +
+ frontend/src/api/phase06.ts                                                      |   532 ++
+ frontend/src/components/ActionError.tsx                                          |     4 +-
+ frontend/src/components/AppShell.tsx                                             |     2 +
+ frontend/src/components/Phase03.tsx                                              |     9 +-
+ frontend/src/lib/labels06.ts                                                     |   281 +
+ frontend/src/lib/nav.ts                                                          |     9 +
+ frontend/src/lib/queries06.ts                                                    |    98 +
+ frontend/src/main.tsx                                                            |     2 +
+ frontend/src/pages/GapPage.tsx                                                   |   250 +
+ frontend/src/pages/ImportsPage.tsx                                               |   483 ++
+ frontend/src/pages/MaterialQaPage.tsx                                            |   315 +
+ frontend/src/pages/ReconciliationPage.tsx                                        |   253 +
+ frontend/src/pages/RequirementsPage.tsx                                          |   171 +
+ frontend/src/pages/SeparationPage.tsx                                            |   330 +
+ frontend/src/pages/StockPage.tsx                                                 |   455 ++
+ frontend/src/pages/engTemplate.tsx                                               |     3 +-
+ frontend/src/pages/phase06Shared.tsx                                             |   162 +
+ frontend/src/pages/stockFilters.ts                                               |    18 +
+ frontend/src/phase06.paging.test.tsx                                             |   306 +
+ frontend/src/phase06.test.tsx                                                    |   113 +
+ frontend/src/styles/phase06-fit.css                                              |  1066 ++++
+ frontend/src/styles/phase06.css                                                  |   619 ++
+ ops/backup/drill.sh                                                              |    27 +
+ ops/backup/drill_seed.py                                                         |    60 +-
+ ops/backup/drill_verify_phase06.py                                               |   175 +
+ ops/backup/rollback_rehearsal.sh                                                 |   123 +-
+ ops/db/grants.sql                                                                |    20 +
+ ops/db/roles_check.sh                                                            |    74 +-
+ tools/ci_local.sh                                                                |     6 +-
+ tools/run_logged.sh                                                              |    41 +
+ 158 files changed, 71014 insertions(+), 15452 deletions(-)
+
+# command: git diff --stat 8e328ce HEAD -- backend frontend ops tools docs   (code diff after the 06.7 code commit)
+# (empty above = no change)
+
+# command: git log --oneline 0e67a4c..HEAD
+79df309 [PHASE_06] DEC-015 APPROVED; 06.7 PASS, 06.8 start; log DEC-119/146/147, DEC-134 partials
+7d3edf3 [PHASE_06][06.7] Report sha
+8e328ce [PHASE_06][06.7] Security & Ops: privacy/permission tests, perf, grants for 0058, drill/rollback, job monitoring, checklist; REV-0661..0663
+ad26c09 [PHASE_06] Log DEC-118/145, DEC-134/023/018 partials, reserve DEC-146; test_schema lists 0058 tables
+7411ffe [PHASE_06][06.6] Review PASS; 06.7 start
+2497956 [PHASE_06][06.6] Report sha
+53b24f7 [PHASE_06][06.6] Integration: warehouse input consumer, import retry/backoff, conflict queue, lot quality read, revision decision guard
+2366dd6 [PHASE_06] Log DEC-109 addition, DEC-113/114/115/117/137/143 APPROVED, reserve DEC-144; sync addendum status
+40e6fe5 [PHASE_06] Log parallel-thread decisions DEC-128..133, DEC-019 notes; reserve DEC-134..142
+c0fb9f4 [PHASE_06] 06.5 PASS, 06.6 start
+f9221c3 [PHASE_06][06.5] Review R2: PASS
+e706d92 [PHASE_06][06.5] Report sha R1
+b19b437 [PHASE_06][06.5] Rework R1: REV-0651..0654 (paging, BOM line picker, KPI labels)
+e7abe7c [PHASE_06] Log DEC-129 (N9-6) PROVISIONAL
+6810efe [PHASE_06][06.5] Review R1: REWORK (REV-0651..0654)
+e0d7d1d [PHASE_06][06.5] Report sha
+b7b5cf2 [PHASE_06][06.5] Warehouse, separation, GAP, requirements, material QA, imports and reconciliation pages
+4635a8c [PHASE_06] Log PHASE_09 decisions DEC-125..128
+f55a4aa [PHASE_06] Log DEC-109 (b), DEC-019 Q3, reserve DEC-112..124 for PHASE_07 (DEC-112, DEC-116 APPROVED)
+8f8c817 [PHASE_06] Calendar holidays/overtime PROVISIONAL default
+b07e5bb [PHASE_06][06.4] PASS (review R2); log parallel-thread decisions DEC-020, DEC-108..111; 06.5 start
+b0874e6 [PHASE_06][06.4] Report sha; IN_REVIEW (R2)
+5e6b1a5 [PHASE_06][06.4] Rework 1: REV-0641 COUNT_STALE on movements after a group count (entry mark 0057, per-material advisory lock, race tests); REV-0642/0643 labelled; grade_text 64
+7c98ab2 [PHASE_06] Log employer answers from parallel threads (DEC-023 partial, DEC-019 Q1/Q2, DEC-107)
+1c051a6 [PHASE_06][06.4] Review R1: REWORK (REV-0641 P1); calendar note
+0277598 [PHASE_06][06.4] Report sha; IN_REVIEW
+b82ce5d [PHASE_06][06.4] Backend/API: 63 PHASE_06 operations routed (contract 0.17.0-draft); DEC-015 provisional gate; DEC-095 (c) unlotted opening + count waves (0056); tests
+8897f46 [PHASE_06] Record employer working days (calendar data)
+ec2cd14 [PHASE_06] Record employer break times (calendar data)
+a77f4c9 [PHASE_06] Correct calendar data: one shift 07:50-17:30
+f4f42af [PHASE_06] Record employer shift hours (calendar data)
+11a0ed3 [PHASE_06] DEC-095 APPROVED (c) by employer
+a8c3920 [PHASE_06] DEC-095 asked
+f57ebbd [PHASE_06][06.3] PASS (review R2); 06.4 start
+4095e67 [PHASE_06][06.3] Report sha; IN_REVIEW (R2)
+3afb13d [PHASE_06][06.3] Rework 1: REV-0631 per-decision gates, REV-0632 full-payload idempotency, REV-0633 labels, REV-0634 DEC-016(c) same-date flagged (0055), REV-0635 paging validation
+4397150 [PHASE_06] DEC-015 PROVISIONAL (DEC-068 default)
+99e43e0 [PHASE_06][06.3] Review R1: REWORK (REV-0631 P1)
+3c57b66 [PHASE_06][06.3] Report sha; IN_REVIEW
+b309221 [PHASE_06][06.3] Domain engine: postings, holds, reservations/separations, GAP, Rahkaran import/snapshot, reconciliation, requirement formula; rule gates; 52 events; tests
+db787eb [PHASE_06] DEC-015 asked
+4d71ef2 [PHASE_06][06.2] PASS (review R2); 06.3 start
+09bb429 [PHASE_06][06.2] Report sha; IN_REVIEW (R2)
+ba9fbb5 [PHASE_06][06.2] Rework 1: REV-0611 refuse reversal of GAP-allocated receipt under lot lock (+race tests); REV-0612/0613 provisional guards documented
+aac3f8b [PHASE_06][06.2] REWORK cycle 1
+ef24ea3 [PHASE_06][06.2] Review R1: REWORK (REV-0611 P1)
+4e05dfd [PHASE_06][06.2] Report sha; IN_REVIEW
+3d3ef04 [PHASE_06][06.2] Database: 0051 schema, 0052 DB guards, 0053 rollback guard, 0054 matrix v6.0 (DEC-094); tests; ERD/CHANGELOG
+adf2702 [PHASE_06] DEC-094 APPROVED (a) by employer card
+2958bd6 Merge remote-tracking branch 'origin/claude/project-thread-5x06hf' into claude/project-thread-gezt1z
+5d53a95 [GOLDEN] Aio-Prog private golden runs PHASE_02/03/04 + REV-0382
+edd2f11 [PHASE_06][06.2] Start; DEC-094 asked
+dbb72fe [PHASE_06] Register DEC-094..106 (N6-1..13) and packet
+76b728f [PHASE_06][06.1] PASS (review)
+880d7c6 [PHASE_06][06.1] Report sha; IN_REVIEW
+1880982 [PHASE_06][06.1] Discovery & contract: PHASE_06 discovery, decision inputs/packet draft, OpenAPI 0.16.0-draft (81 planned ops); move APPROVED decisions to decided-by markers

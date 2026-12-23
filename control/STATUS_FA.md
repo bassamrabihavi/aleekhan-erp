@@ -8,7 +8,7 @@
 - **گام جاری:** 06.8 Report & Review (در حال انجام)
 - **پیشرفت:** 55/120 گام قبول‌شده
 - **آماده تست شما:** 2 مورد
-- **تصمیم P0 باز (کل پروژه):** 12
+- **تصمیم P0 باز (کل پروژه):** 11
 - **شروع پایلوت (PHASE_13):** خوش‌بینانه ۵ بهمن ۱۴۰۵ · مبنا **۱۷ بهمن ۱۴۰۵** · بدبینانه ۱۲ اسفند ۱۴۰۵
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
@@ -23,7 +23,6 @@
 
 | شناسه | اولویت | موضوع | مالک | وضعیت |
 |---|---|---|---|---|
-| DEC-016 | P0 | مدت اعتبار Snapshot راهکاران و سیاست reimport/تطبیق | انبار + IT | OPEN |
 | DEC-017 | P0 | جدول تبدیل واحدها فوت/متر/رول/جفت/عدد با owner | انبار + مهندسی | OPEN |
 | DEC-033 | P1 | نحوه ثبت تأمین ساخت ابزار جدا از خرید ماده | تأمین + مهندسی | PROPOSED |
 | DEC-096 | P0 | شرایط مجاز بودن لات برای سفارش (گرید، مالک، ویژگی) پیش از DEC-019 — N6-3 | کارفرما | OPEN |
@@ -128,6 +127,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-23T11:41:34+00:00` decision id=DEC-016 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 11:30 UTC 2026-12-23 option (c): warehouse manager accepts each export after checking totals; same-date files flagged; missing items only counted; age limit = technical default 24h (labelled)
 - `2026-12-23T11:28:29+00:00` step phase=PHASE_06 step=06.8 state=IN_PROGRESS
 - `2026-12-23T11:28:29+00:00` step phase=PHASE_06 step=06.7 state=PASS
 - `2026-12-23T11:28:29+00:00` decision id=DEC-119 status=APPROVED by=Bassam (employer) note=PHASE_07 card 10:34:20 UTC (a); reason list still open
@@ -142,4 +142,3 @@ flowchart LR
 - `2026-12-23T08:33:08+00:00` decision_added id=DEC-145 status=OPEN
 - `2026-12-23T06:52:37+00:00` step phase=PHASE_06 step=06.7 state=IN_PROGRESS
 - `2026-12-23T06:52:37+00:00` step phase=PHASE_06 step=06.6 state=PASS
-- `2026-12-23T06:40:03+00:00` step phase=PHASE_06 step=06.6 state=IN_REVIEW commit=53b24f7
