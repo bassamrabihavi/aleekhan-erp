@@ -90,7 +90,14 @@ idempotent on the return id: return id, shipment line id (for a wrong receipt: r
 origin (REFUSED / AFTER_ACCEPTANCE / the two entry errors), reason, received at; no customer name or contact. Answer: per part a disposition
 (RELEASED / REWORK / SCRAP) and quantity, summing to the counted quantity; a RELEASED part has a new release that names
 the return id (INV-09-10). PHASE_08 reports the employer's grade order A+, A, B, C (17:30 UTC); it holds the ranks,
-PHASE_09 only calls its function. Agreed at 17:10 UTC: PHASE_08 refuses to withdraw or correct a
+PHASE_09 only calls its function. A count of 0 sends no request; the return closes at the count. The count and the request are one transaction.
+**Proposed to PHASE_08 (2026-12-23 06:24 UTC exchange), not confirmed:** (1) `returnFgReceipt` also sends a notice in its own
+transaction (return id, receipt id, release ids, received quantity), because the counted quantity is not known yet; the
+count ends the notice, also a count of 0. (2) A wrong grade found after a correct receipt: the stock still in the store
+under that release goes into quarantine under a return of origin GRADE_ERROR. PHASE_07 is not called and the receipt
+stays, because the received quantity was right; this also works when part has already left. QC's answer is posted by
+`closeReturn` as for goods from a customer. Until agreed and added to the contract, such goods stay on hold.
+Agreed at 17:10 UTC: PHASE_08 refuses to withdraw or correct a
 release once goods were received under it (a wrong receipt first goes back as a return, N9-6) or partly dispatched (the rest goes on
 hold). The release unit must equal the order line's unit, else refused. PHASE_08 reports (2026-12-23) that grade criteria
 are kept per customer: products of a customer without a registered standard get no grade and no release, so PHASE_09 has
@@ -157,7 +164,7 @@ release), so 09.2 waits for their tables.
 - **INV-09-08** Every posting command = one transaction with idempotency key, audit row and outbox event.
 - **INV-09-11** A dispatch of a grade that needs a deviation permit books the used quantity through PHASE_08's function in
   the same transaction, per permit, QC release, and shipment line; after a departure recorded by mistake PHASE_08
-  gives it back when the return is settled, for the quantity that did not really leave (agreed 2026-12-23). If
+  gives it back with its QC decision on the return, not at our `closeReturn`, for the quantity that did not really leave (agreed 2026-12-23). If
   the permit no longer covers the quantity, the dispatch is refused (`GRADE_NOT_ELIGIBLE`). A returned piece needs
   coverage again.
 - **INV-09-12** Goods blocked by QC leave the store only through `issueBlockedStock`, on a PHASE_08 disposition (REWORK or
@@ -168,7 +175,7 @@ release), so 09.2 waits for their tables.
   `reverse_fg_receipt` for the whole receipt, and closing that return books the released part again with
   `apply_fg_receipt` under the new QC release, so pieces that were never there stay receivable;
   the second call passes the original qc_submission_id (PHASE_07, 2026-12-23). REWORK or SCRAP:
-  **proposed by PHASE_07 (2026-12-23 05:59 UTC), PHASE_08 has not confirmed, not built yet:** no disposition is taken back;
+  **agreed by PHASE_07 and PHASE_08 (2026-12-23), not built yet:** no disposition is taken back;
   PHASE_08 calls `open_returned_goods_rework` with source RECEIPT_REVERSED for the rework and the scrap part, and PHASE_07
   deducts them from `receivable_quantity`. Works with a second, correct receipt in the batch. Example: 40 sent back, 25
   good, 5 rework, 10 never there: 35 stay receivable, 25 are booked again, 10 stay open; the 5 come later from the rework
