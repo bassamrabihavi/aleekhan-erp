@@ -8,7 +8,8 @@ its rules refuse (test_phase07_db_equivalence replays random engine runs against
 engine in the message.
 
 1. Posting: every quantity change belongs to a ``production_posting`` of the same database transaction. Inserting it
-   locks the work order; the row triggers then lock the batch (REV-0916: order, then batches).
+   locks the work order; the row triggers then lock the batch (REV-0916: order, then batches). An UPDATE has its own row
+   before any trigger runs, so a command without a posting locks as ``production.locks`` says (REV-0968).
 2. Ledger: an entry updates the balance, the withdrawn units and the progress of its rework order. A session cannot
    write those (``pg_trigger_depth() >= 2``).
 3. Rules of a batch (P07-INV-02, 03, 15, 16, 17) and of an order (P07-INV-04, closing) are DEFERRED constraint triggers:
@@ -28,7 +29,7 @@ from django.db import migrations
 _p04 = import_module("platform_core.migrations.0040_phase04_db_guards")
 
 APPEND_ONLY = (
-    "production_work_order_kit",
+    "production_work_order_separate_pair",
     "production_posting",
     "production_batch_link",
     "production_quantity_ledger",
@@ -82,7 +83,7 @@ PHASE07_TABLES = (*APPEND_ONLY, *TOUCH, *BUMP, *CLOSE_ONCE, *LISTS, "production_
 # child -> (parent, FK column, open parent states, events)
 OPEN_CHILDREN = {
     # before the release in the same transaction; the deferred check refuses a DRAFT order with such rows
-    "production_work_order_kit": ("production_work_order", "work_order_id", "DRAFT", "INSERT"),
+    "production_work_order_separate_pair": ("production_work_order", "work_order_id", "DRAFT", "INSERT"),
     "production_line_split_request_share": (
         "production_line_split_request",
         "line_split_request_id",
@@ -835,6 +836,37 @@ BEGIN
 END;
 $fn$;
 
+-- P07-INV-07. Lines of the live STANDARD batches, per operation: one line needs nothing. Two or more must all stand in
+-- ONE approved request that names the operation, each with a share not below what is planned on that line. The planned
+-- quantity counts, not the allowance: a replaced unit takes the place of a scrapped one.
+CREATE FUNCTION phase07_check_lines(p_order uuid) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    bad record;
+BEGIN
+    WITH live AS MATERIALIZED (
+        SELECT o.opc_operation_id AS opc, o.line_id AS line, sum(w.planned_qty) AS qty
+          FROM public.production_work_batch w JOIN public.production_batch_operation o ON o.work_batch_id = w.id
+         WHERE w.work_order_id = p_order AND w.batch_kind = 'STANDARD' AND w.status NOT IN ('MERGED', 'CANCELLED')
+           AND o.line_id IS NOT NULL AND o.state <> 'SKIPPED'
+         GROUP BY 1, 2)
+    SELECT m.opc AS a INTO bad FROM (SELECT opc FROM live GROUP BY opc HAVING count(*) > 1) m
+     WHERE NOT EXISTS (
+        SELECT 1 FROM public.production_line_split_request r
+          JOIN public.production_line_split_request_operation x ON x.line_split_request_id = r.id
+         WHERE r.work_order_id = p_order AND r.status = 'APPROVED' AND x.opc_operation_id = m.opc
+           AND NOT EXISTS (
+            SELECT 1 FROM live l WHERE l.opc = m.opc AND NOT EXISTS (
+                SELECT 1 FROM public.production_line_split_request_share s
+                 WHERE s.line_split_request_id = r.id AND s.line_id = l.line AND s.qty >= l.qty)))
+     LIMIT 1;
+    IF FOUND THEN
+        PERFORM public.phase07_refuse('ck_production_batch_operation_one_line', 'PARALLEL_LINE_NEEDS_SPLIT_APPROVAL',
+            format('P07-INV-07, no approved split covers the lines and quantities of %s', bad.a));
+    END IF;
+END;
+$fn$;
+
 -- the whole route against the pinned OPC; which operations share a unit (a missing section) needs the BOM and
 -- stays with the service
 CREATE FUNCTION phase07_check_route(p_batch uuid) RETURNS void
@@ -894,14 +926,6 @@ BEGIN
           JOIN public.phase07_figures(p_batch) s ON s.op = e.successor_id
          WHERE p.m % s.m <> 0 AND s.m % p.m <> 0) THEN
         PERFORM public.phase07_refuse(rule, 'PART_RATIO_NOT_WHOLE', 'one quantity is a whole multiple of the other');
-    END IF;
-    IF EXISTS (
-        SELECT 1 FROM public.production_batch_route_edge e
-          JOIN public.phase07_figures(p_batch) p ON p.op = e.predecessor_id
-          JOIN public.phase07_figures(p_batch) s ON s.op = e.successor_id
-         WHERE s.m > p.m AND NOT EXISTS (SELECT 1 FROM public.production_work_order_kit k
-                                          WHERE k.work_order_id = b.work_order_id AND k.opc_operation_id = p.opc)) THEN
-        PERFORM public.phase07_refuse(rule, 'KIT_NOT_CONFIRMED', 'only a confirmed kit is divided into several pieces');
     END IF;
     IF EXISTS (
         WITH RECURSIVE
@@ -996,23 +1020,24 @@ CREATE CONSTRAINT TRIGGER trg_production_work_order_z_check AFTER UPDATE ON publ
     WHEN (NEW.status IS DISTINCT FROM OLD.status AND NEW.status = 'CLOSED')
     EXECUTE FUNCTION phase07_order_deferred();
 
--- an operation confirmed as a kit: nothing is cut or joined there, says the person who releases the order
-CREATE FUNCTION phase07_kit_deferred() RETURNS trigger
+-- two operations never work on the same physical piece, says the person who releases the order. The second one may be
+-- where the pieces come together (a gate too), so nothing more is asked of the two than that the order has them.
+CREATE FUNCTION phase07_separate_pair_deferred() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM public.production_work_order o JOIN public.engineering_opc_operation p ON p.id = NEW.opc_operation_id
+    IF (SELECT count(*) FROM public.production_work_order o
+          JOIN public.engineering_opc_operation p ON p.opc_revision_id = o.opc_revision_id
          WHERE o.id = NEW.work_order_id AND o.released_by_id = NEW.confirmed_by_id
-           AND p.opc_revision_id = o.opc_revision_id
-           AND p.bom_node_id IS NULL AND NOT p.quality_gate AND p.op_kind <> 'SETUP') THEN
-        PERFORM public.phase07_refuse('ck_production_work_order_kit_content', 'KIT_NOT_CONFIRMED',
-            'confirmed with the release and by who releases, an operation of the pinned OPC that names no part');
+           AND p.id IN (NEW.first_operation_id, NEW.second_operation_id)) <> 2 THEN
+        PERFORM public.phase07_refuse('ck_production_work_order_separate_pair_content', 'INVALID',
+            'confirmed with the release and by who releases, two operations of the pinned OPC');
     END IF;
     RETURN NULL;
 END;
 $fn$;
-CREATE CONSTRAINT TRIGGER trg_production_work_order_kit_z_check AFTER INSERT ON public.production_work_order_kit
-    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION phase07_kit_deferred();
+CREATE CONSTRAINT TRIGGER trg_production_work_order_separate_pair_z_check
+    AFTER INSERT ON public.production_work_order_separate_pair
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION phase07_separate_pair_deferred();
 
 -- --------------------------------------------------------------------------------------------- posting
 CREATE FUNCTION phase07_posting_guard() RETURNS trigger
@@ -1085,6 +1110,12 @@ BEGIN
         PERFORM public.phase07_refuse('ck_production_work_batch_cancelled_empty', 'STATE_NOT_ALLOWED',
             'a batch with units is not cancelled');
     END IF;
+    IF NEW.status = 'CANCELLED' AND OLD.status <> 'CANCELLED' AND EXISTS (
+        SELECT 1 FROM public.production_activity a JOIN public.production_batch_operation o ON o.id = a.batch_operation_id
+         WHERE o.work_batch_id = NEW.id AND a.state <> 'CLOSED') THEN
+        PERFORM public.phase07_refuse('ck_production_work_batch_cancelled_idle', 'BATCH_HAS_OPEN_WORK',
+            'work on the batch is running or paused');
+    END IF;
     RETURN NEW;
 END;
 $fn$;
@@ -1133,6 +1164,7 @@ BEGIN
     END IF;
     PERFORM public.phase07_check_batch(b.id);
     PERFORM public.phase07_check_order(b.work_order_id);
+    PERFORM public.phase07_check_lines(b.work_order_id);
     RETURN NULL;
 END;
 $fn$;
@@ -1196,22 +1228,16 @@ BEGIN
         PERFORM public.phase07_section_unused(OLD.section_fork_id);
         PERFORM public.phase07_section_unused(NEW.section_fork_id);
     END IF;
-    -- P07-INV-07
-    IF NEW.line_id IS NOT NULL AND b.batch_kind = 'STANDARD'
-       AND (TG_OP = 'INSERT' OR NEW.line_id IS DISTINCT FROM OLD.line_id) THEN
+    -- P07-INV-07: the lines are judged at the end of the transaction, under the lock of the order
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.line_id IS NOT NULL THEN
+            PERFORM public.phase07_lock(b.work_order_id, NULL);
+        END IF;
+    ELSIF NEW.line_id IS DISTINCT FROM OLD.line_id OR (NEW.state = 'SKIPPED' AND OLD.state <> 'SKIPPED') THEN
         PERFORM public.phase07_lock(b.work_order_id, NULL);
-        IF EXISTS (
-            SELECT 1 FROM public.production_batch_operation o JOIN public.production_work_batch w ON w.id = o.work_batch_id
-             WHERE w.work_order_id = b.work_order_id AND w.batch_kind = 'STANDARD' AND w.id <> NEW.work_batch_id
-               AND w.status NOT IN ('MERGED', 'CANCELLED') AND o.opc_operation_id = NEW.opc_operation_id
-               AND o.line_id <> NEW.line_id)
-           AND NOT EXISTS (
-            SELECT 1 FROM public.production_line_split_request r
-              JOIN public.production_line_split_request_share s ON s.line_split_request_id = r.id
-              JOIN public.production_line_split_request_operation x ON x.line_split_request_id = r.id
-             WHERE r.work_order_id = b.work_order_id AND r.status = 'APPROVED' AND s.line_id = NEW.line_id
-               AND x.opc_operation_id = NEW.opc_operation_id) THEN
-            PERFORM public.phase07_refuse('ck_production_batch_operation_one_line', 'PARALLEL_LINE_NEEDS_SPLIT_APPROVAL', 'P07-INV-07');
+        IF EXISTS (SELECT 1 FROM public.production_activity WHERE batch_operation_id = NEW.id AND state <> 'CLOSED') THEN
+            PERFORM public.phase07_refuse('ck_production_batch_operation_open_work', 'BATCH_HAS_OPEN_WORK',
+                'the line and the route stay while work is running or paused');
         END IF;
     END IF;
     RETURN NEW;
@@ -1219,6 +1245,22 @@ END;
 $fn$;
 CREATE TRIGGER trg_production_batch_operation_guard BEFORE INSERT OR UPDATE ON public.production_batch_operation
     FOR EACH ROW EXECUTE FUNCTION phase07_operation_guard();
+
+CREATE FUNCTION phase07_operation_lines_deferred() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    PERFORM public.phase07_check_lines(work_order_id) FROM public.production_work_batch WHERE id = NEW.work_batch_id;
+    RETURN NULL;
+END;
+$fn$;
+CREATE CONSTRAINT TRIGGER trg_production_batch_operation_z_line_new AFTER INSERT ON public.production_batch_operation
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.line_id IS NOT NULL)
+    EXECUTE FUNCTION phase07_operation_lines_deferred();
+CREATE CONSTRAINT TRIGGER trg_production_batch_operation_z_line_changed AFTER UPDATE ON public.production_batch_operation
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+    WHEN (NEW.line_id IS NOT NULL AND (NEW.line_id IS DISTINCT FROM OLD.line_id
+          OR (OLD.state = 'SKIPPED' AND NEW.state <> 'SKIPPED')))
+    EXECUTE FUNCTION phase07_operation_lines_deferred();
 
 CREATE FUNCTION phase07_edge_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
@@ -1300,6 +1342,15 @@ BEGIN
         IF r.status = 'PROPOSED' OR (NEW.kind = 'SCRAP' AND r.kind <> 'SCRAP')
            OR (NEW.kind = 'REWORK_OPEN' AND r.kind <> 'REWORK') THEN
             PERFORM public.phase07_refuse('ck_production_quantity_ledger_reason_kind', 'INVALID', 'an approved reason of this kind');
+        END IF;
+    END IF;
+
+    -- a correction, or what was made before the end but came in later, may name finished work
+    IF NEW.activity_id IS NOT NULL AND NEW.kind <> 'REVERSAL' THEN
+        SELECT state INTO st FROM public.production_activity WHERE id = NEW.activity_id FOR SHARE;
+        IF st = 'CLOSED' AND NOT (SELECT captured_offline FROM public.production_posting WHERE id = NEW.transaction_id) THEN
+            PERFORM public.phase07_refuse('ck_production_quantity_ledger_activity_open', 'STATE_NOT_ALLOWED',
+                'the activity is closed, a new one is started');
         END IF;
     END IF;
 
@@ -1405,6 +1456,7 @@ CREATE FUNCTION phase07_ledger_deferred() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     op record;
+    known public.production_batch_link;
 BEGIN
     IF NEW.kind IN ('QC_RELEASE', 'QC_REWORK', 'QC_SCRAP', 'QC_HOLD') AND NOT EXISTS (
         SELECT 1 FROM public.production_qc_disposition_entry WHERE ledger_entry_id = NEW.id) THEN
@@ -1415,6 +1467,18 @@ BEGIN
          WHERE l.transaction_id = NEW.transaction_id AND l.kind = split_part(NEW.kind, '_', 1)
            AND NEW.work_batch_id = CASE split_part(NEW.kind, '_', 2) WHEN 'OUT' THEN l.source_batch_id ELSE l.target_batch_id END) THEN
         PERFORM public.phase07_refuse('ck_production_quantity_ledger_link', 'INVALID', 'P07-INV-06, no split or merge without its link');
+    END IF;
+    -- again behind the last of these entries: the link may have been judged before they were written (REV-0967)
+    IF NEW.kind IN ('SPLIT_OUT', 'SPLIT_IN', 'MERGE_OUT', 'MERGE_IN') AND NOT EXISTS (
+        SELECT 1 FROM public.production_quantity_ledger e
+         WHERE e.work_batch_id = NEW.work_batch_id AND e.entry_no > NEW.entry_no
+           AND e.transaction_id = NEW.transaction_id AND e.kind = NEW.kind) THEN
+        FOR known IN SELECT * FROM public.production_batch_link x
+                  WHERE x.transaction_id = NEW.transaction_id AND x.kind = split_part(NEW.kind, '_', 1)
+                    AND NEW.work_batch_id = CASE split_part(NEW.kind, '_', 2) WHEN 'OUT' THEN x.source_batch_id
+                                                                              ELSE x.target_batch_id END LOOP
+            PERFORM public.phase07_check_link(known);
+        END LOOP;
     END IF;
     IF NEW.kind IN ('SCRAP', 'REWORK_SCRAP') THEN
         SELECT section_fork_id INTO op FROM public.production_batch_operation WHERE id = NEW.batch_operation_id;
@@ -1848,6 +1912,43 @@ CREATE TRIGGER trg_production_batch_link_guard BEFORE INSERT ON public.productio
     FOR EACH ROW EXECUTE FUNCTION phase07_link_guard();
 
 -- P07-INV-06: what goes out of one batch comes into the other
+CREATE FUNCTION phase07_check_link(p public.production_batch_link) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF EXISTS (
+        WITH part AS (SELECT e.kind, o.opc_operation_id AS opc, COALESCE(e.from_bucket, e.to_bucket) AS bucket, sum(e.qty) AS qty
+                     FROM public.production_quantity_ledger e JOIN public.production_batch_operation o ON o.id = e.batch_operation_id
+                    WHERE e.transaction_id = p.transaction_id
+                      AND ((e.kind = p.kind || '_IN' AND e.work_batch_id = p.target_batch_id)
+                           OR (e.kind = p.kind || '_OUT' AND e.work_batch_id IN (
+                               SELECT source_batch_id FROM public.production_batch_link
+                                WHERE transaction_id = p.transaction_id AND kind = p.kind AND target_batch_id = p.target_batch_id)))
+                    GROUP BY 1, 2, 3)
+        SELECT 1 FROM (SELECT * FROM part WHERE kind LIKE '%OUT') a
+          FULL JOIN (SELECT * FROM part WHERE kind LIKE '%IN') z USING (opc, bucket)
+         WHERE a.qty IS DISTINCT FROM z.qty) THEN
+        PERFORM public.phase07_refuse('ck_production_batch_link_conserved', 'INVALID', 'P07-INV-06');
+    END IF;
+    IF p.kind = 'MERGE' THEN
+        RETURN;
+    END IF;
+    IF public.phase07_net_received(p.source_batch_id) > 0 OR NOT public.phase07_same_route(p.source_batch_id, p.target_batch_id) THEN
+        PERFORM public.phase07_refuse('ck_production_batch_link_split', 'SPLIT_UNITS_NOT_FREE', 'received goods, or another route');
+    END IF;
+    IF EXISTS (
+        WITH moved AS (SELECT e.batch_operation_id AS op, sum(e.qty) AS qty FROM public.production_quantity_ledger e
+                        WHERE e.transaction_id = p.transaction_id AND e.kind = 'SPLIT_OUT'
+                          AND e.work_batch_id = p.source_batch_id GROUP BY 1)
+        SELECT 1 FROM moved JOIN public.production_batch_operation o ON o.id = moved.op
+         WHERE moved.qty <> p.qty::bigint * o.units_per_output
+            OR o.id IN (SELECT public.phase07_from_final_gate(p.source_batch_id))
+            OR EXISTS (SELECT 1 FROM public.production_batch_route_edge e
+                        WHERE e.successor_id = o.id AND e.predecessor_id NOT IN (SELECT op FROM moved))) THEN
+        PERFORM public.phase07_refuse('ck_production_batch_link_split', 'SPLIT_POINT_NOT_UNIFORM', 'discovery 7.3.1');
+    END IF;
+END;
+$fn$;
+
 CREATE FUNCTION phase07_link_deferred() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 BEGIN
@@ -1859,37 +1960,7 @@ BEGIN
          WHERE id = NEW.source_batch_id AND status = 'MERGED' AND merged_into_id = NEW.target_batch_id) THEN
         PERFORM public.phase07_refuse('ck_production_batch_link_merged', 'STATE_NOT_ALLOWED', 'the source of a merge is MERGED');
     END IF;
-    IF EXISTS (
-        WITH l AS (SELECT e.kind, o.opc_operation_id AS opc, COALESCE(e.from_bucket, e.to_bucket) AS bucket, sum(e.qty) AS qty
-                     FROM public.production_quantity_ledger e JOIN public.production_batch_operation o ON o.id = e.batch_operation_id
-                    WHERE e.transaction_id = NEW.transaction_id
-                      AND ((e.kind = NEW.kind || '_IN' AND e.work_batch_id = NEW.target_batch_id)
-                           OR (e.kind = NEW.kind || '_OUT' AND e.work_batch_id IN (
-                               SELECT source_batch_id FROM public.production_batch_link
-                                WHERE transaction_id = NEW.transaction_id AND kind = NEW.kind AND target_batch_id = NEW.target_batch_id)))
-                    GROUP BY 1, 2, 3)
-        SELECT 1 FROM (SELECT * FROM l WHERE kind LIKE '%OUT') a
-          FULL JOIN (SELECT * FROM l WHERE kind LIKE '%IN') z USING (opc, bucket)
-         WHERE a.qty IS DISTINCT FROM z.qty) THEN
-        PERFORM public.phase07_refuse('ck_production_batch_link_conserved', 'INVALID', 'P07-INV-06');
-    END IF;
-    IF NEW.kind = 'MERGE' THEN
-        RETURN NULL;
-    END IF;
-    IF public.phase07_net_received(NEW.source_batch_id) > 0 OR NOT public.phase07_same_route(NEW.source_batch_id, NEW.target_batch_id) THEN
-        PERFORM public.phase07_refuse('ck_production_batch_link_split', 'SPLIT_UNITS_NOT_FREE', 'received goods, or another route');
-    END IF;
-    IF EXISTS (
-        WITH moved AS (SELECT e.batch_operation_id AS op, sum(e.qty) AS qty FROM public.production_quantity_ledger e
-                        WHERE e.transaction_id = NEW.transaction_id AND e.kind = 'SPLIT_OUT'
-                          AND e.work_batch_id = NEW.source_batch_id GROUP BY 1)
-        SELECT 1 FROM moved JOIN public.production_batch_operation o ON o.id = moved.op
-         WHERE moved.qty <> NEW.qty::bigint * o.units_per_output
-            OR o.id IN (SELECT public.phase07_from_final_gate(NEW.source_batch_id))
-            OR EXISTS (SELECT 1 FROM public.production_batch_route_edge e
-                        WHERE e.successor_id = o.id AND e.predecessor_id NOT IN (SELECT op FROM moved))) THEN
-        PERFORM public.phase07_refuse('ck_production_batch_link_split', 'SPLIT_POINT_NOT_UNIFORM', 'discovery 7.3.1');
-    END IF;
+    PERFORM public.phase07_check_link(NEW);
     RETURN NULL;
 END;
 $fn$;
@@ -1908,6 +1979,11 @@ BEGIN
                    WHERE x.line_split_request_id = NEW.id AND p.opc_revision_id IS DISTINCT FROM o.opc_revision_id) THEN
         PERFORM public.phase07_refuse('ck_production_line_split_request_content', 'INVALID',
             'two lines or more, and operations of the pinned OPC');
+    END IF;
+    IF (SELECT sum(qty) FROM public.production_line_split_request_share WHERE line_split_request_id = NEW.id)
+       > (SELECT quantity FROM public.production_work_order WHERE id = NEW.work_order_id) THEN
+        PERFORM public.phase07_refuse('ck_production_line_split_request_quantity', 'BATCH_QTY_EXCEEDS_ORDER',
+            'the shares together are not above the order');
     END IF;
     RETURN NULL;
 END;
@@ -1970,6 +2046,7 @@ CREATE FUNCTION phase07_activity_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     b record;
+    place record;
     st text;
 BEGIN
     IF NEW.pause_reason_code_id IS NOT NULL AND (TG_OP = 'INSERT'
@@ -1981,11 +2058,15 @@ BEGIN
     IF NEW.state <> 'RUNNING' OR (TG_OP = 'UPDATE' AND OLD.state = 'RUNNING') THEN
         RETURN NEW;  -- only a start or a resume is judged; running work may always be paused and closed
     END IF;
-    SELECT w.id, w.work_order_id, w.batch_kind, w.status, w.route_frozen, o.state AS op_state INTO b
+    SELECT w.id, w.work_order_id, w.batch_kind, w.status, w.route_frozen INTO b
       FROM public.production_batch_operation o JOIN public.production_work_batch w ON w.id = o.work_batch_id
      WHERE o.id = NEW.batch_operation_id;
     st := public.phase07_lock(b.work_order_id, b.id);
     SELECT status, route_frozen INTO b.status, b.route_frozen FROM public.production_work_batch WHERE id = b.id;
+    -- read behind the lock: the work is done on the line P07-INV-07 judges
+    SELECT o.state AS op_state, o.line_id AS op_line, s.line_id AS station_line INTO place
+      FROM public.production_batch_operation o LEFT JOIN public.production_station s ON s.id = NEW.station_id
+     WHERE o.id = NEW.batch_operation_id;
     IF st = 'ON_HOLD' THEN
         PERFORM public.phase07_refuse('ck_production_activity_order_running', 'WORK_ORDER_ON_HOLD', 'no new start');
     ELSIF st = 'CLOSED' AND b.batch_kind = 'STANDARD' THEN
@@ -1993,8 +2074,13 @@ BEGIN
     ELSIF st NOT IN ('RELEASED', 'IN_PROGRESS') AND b.batch_kind = 'STANDARD' THEN
         PERFORM public.phase07_refuse('ck_production_activity_order_running', 'STATE_NOT_ALLOWED', 'the order does not run');
     END IF;
-    IF b.status IN ('MERGED', 'CANCELLED') OR b.op_state = 'SKIPPED' OR NOT b.route_frozen THEN
+    IF b.status IN ('MERGED', 'CANCELLED') OR place.op_state = 'SKIPPED' OR NOT b.route_frozen THEN
         PERFORM public.phase07_refuse('ck_production_activity_batch_live', 'STATE_NOT_ALLOWED', 'the batch or operation is not worked on');
+    END IF;
+    IF place.op_line IS NULL THEN
+        PERFORM public.phase07_refuse('ck_production_activity_line', 'STATE_NOT_ALLOWED', 'the operation has no line yet');
+    ELSIF place.station_line <> place.op_line THEN
+        PERFORM public.phase07_refuse('ck_production_activity_line', 'INVALID', 'P07-INV-07, the station is on another line');
     END IF;
     IF NEW.rework_order_id IS NOT NULL THEN
         SELECT state INTO st FROM public.production_rework_order WHERE id = NEW.rework_order_id FOR UPDATE;
@@ -2016,6 +2102,10 @@ BEGIN
     IF EXISTS (SELECT 1 FROM public.production_activity a JOIN public.production_activity_participant p ON p.activity_id = a.id
                 WHERE a.id = NEW.id AND a.state <> 'RUNNING' AND p.to_at IS NULL) THEN
         PERFORM public.phase07_refuse('ck_production_activity_time_ended', 'INVALID', 'no person-time runs while the work stands');
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.production_activity a JOIN public.production_activity_participant p ON p.activity_id = a.id
+                WHERE a.id = NEW.id AND p.to_at > a.closed_at) THEN
+        PERFORM public.phase07_refuse('ck_production_activity_time_inside', 'INVALID', 'no person-time after the end of the work');
     END IF;
     RETURN NULL;
 END;
@@ -2127,8 +2217,9 @@ BEGIN
     IF st = 'REVOKED' THEN
         PERFORM public.phase07_refuse('ck_production_offline_event_device', 'DEVICE_REVOKED', 'nothing of a revoked device is kept');
     END IF;
-    IF NEW.result = 'APPLIED' AND EXISTS (
-        SELECT 1 FROM public.production_offline_event WHERE device_id = NEW.device_id AND device_seq >= NEW.device_seq) THEN
+    -- max(): one step from the end of the index. EXISTS (... >= ...) gets a generic plan that reads the table (REV-0969)
+    IF NEW.result = 'APPLIED' AND NEW.device_seq <= (
+        SELECT max(device_seq) FROM public.production_offline_event WHERE device_id = NEW.device_id) THEN
         PERFORM public.phase07_refuse('ck_production_offline_event_order', 'OFFLINE_OUT_OF_ORDER', 'an older event is a conflict');
     END IF;
     IF NEW.result = 'APPLIED' AND EXISTS (
@@ -2142,9 +2233,41 @@ $fn$;
 CREATE TRIGGER trg_production_offline_event_guard BEFORE INSERT ON public.production_offline_event
     FOR EACH ROW EXECUTE FUNCTION phase07_offline_guard();
 
+-- P07-INV-14: the posting an event or a decided conflict names was made with it, for it alone, and has the quantity
+CREATE FUNCTION phase07_offline_posting(p_posting uuid, p_event uuid, p_qty int) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    e record;
+    posted bigint;
+BEGIN
+    SELECT v.kind, v.activity_id, w.work_order_id INTO e FROM public.production_offline_event v
+      JOIN public.production_activity a ON a.id = v.activity_id
+      JOIN public.production_batch_operation o ON o.id = a.batch_operation_id
+      JOIN public.production_work_batch w ON w.id = o.work_batch_id WHERE v.id = p_event;
+    PERFORM public.phase07_posting_check(p_posting, e.work_order_id);
+    SELECT sum(qty) INTO posted FROM public.production_quantity_ledger
+     WHERE transaction_id = p_posting AND activity_id = e.activity_id
+       AND kind IN (CASE e.kind WHEN 'OUTPUT' THEN 'OUTPUT' ELSE 'SCRAP' END,
+                    CASE e.kind WHEN 'OUTPUT' THEN 'REWORK_RETURN' ELSE 'REWORK_SCRAP' END);
+    IF posted IS NULL OR posted <> COALESCE(p_qty, posted)
+       OR NOT (SELECT captured_offline FROM public.production_posting WHERE id = p_posting) THEN
+        PERFORM public.phase07_refuse('ck_production_offline_posting_content', 'INVALID',
+            'a posting captured offline, with the quantity of this activity');
+    END IF;
+    IF (SELECT count(*) FROM public.production_offline_event WHERE transaction_id = p_posting)
+       + (SELECT count(*) FROM public.production_offline_conflict WHERE transaction_id = p_posting) <> 1 THEN
+        PERFORM public.phase07_refuse('ck_production_offline_posting_once', 'INVALID', 'one posting belongs to one event');
+    END IF;
+END;
+$fn$;
+
 CREATE FUNCTION phase07_offline_deferred() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 BEGIN
+    IF NEW.result = 'APPLIED' THEN
+        PERFORM public.phase07_offline_posting(NEW.transaction_id, NEW.id, NULL);
+        RETURN NULL;
+    END IF;
     IF NOT EXISTS (SELECT 1 FROM public.production_offline_conflict WHERE offline_event_id = NEW.id) THEN
         PERFORM public.phase07_refuse('ck_production_offline_event_queued', 'INVALID', 'a conflict waits for a person');
     END IF;
@@ -2152,19 +2275,42 @@ BEGIN
 END;
 $fn$;
 CREATE CONSTRAINT TRIGGER trg_production_offline_event_z_queued AFTER INSERT ON public.production_offline_event
-    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.result = 'CONFLICT') EXECUTE FUNCTION phase07_offline_deferred();
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.result = 'CONFLICT' OR NEW.transaction_id IS NOT NULL)
+    EXECUTE FUNCTION phase07_offline_deferred();
 
 CREATE FUNCTION phase07_offline_conflict_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    e record;
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM public.production_offline_event WHERE id = NEW.offline_event_id AND result = 'CONFLICT') THEN
+    SELECT kind, result, captured_by_id INTO e FROM public.production_offline_event WHERE id = NEW.offline_event_id;
+    IF e.result IS DISTINCT FROM 'CONFLICT' THEN
         PERFORM public.phase07_refuse('ck_production_offline_conflict_event', 'INVALID', 'P07-INV-14, only a CONFLICT is decided');
+    END IF;
+    IF NEW.resolved_by_id = e.captured_by_id THEN
+        PERFORM public.phase07_refuse('ck_production_offline_conflict_other', 'RESOLVER_IS_AUTHOR', 'another person decides');
+    END IF;
+    IF NEW.status = 'APPLIED' AND (NEW.transaction_id IS NOT NULL) <> (e.kind IN ('OUTPUT', 'SCRAP')) THEN
+        PERFORM public.phase07_refuse('ck_production_offline_conflict_quantity', 'INVALID',
+            'applied output or scrap has its posting, nothing else has one');
     END IF;
     RETURN NEW;
 END;
 $fn$;
-CREATE TRIGGER trg_production_offline_conflict_guard BEFORE INSERT ON public.production_offline_conflict
+CREATE TRIGGER trg_production_offline_conflict_guard BEFORE INSERT OR UPDATE ON public.production_offline_conflict
     FOR EACH ROW EXECUTE FUNCTION phase07_offline_conflict_guard();
+
+CREATE FUNCTION phase07_offline_conflict_deferred() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    PERFORM public.phase07_offline_posting(NEW.transaction_id, NEW.offline_event_id, NEW.applied_qty);
+    RETURN NULL;
+END;
+$fn$;
+CREATE CONSTRAINT TRIGGER trg_production_offline_conflict_z_posted AFTER UPDATE ON public.production_offline_conflict
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+    WHEN (NEW.transaction_id IS NOT NULL AND OLD.transaction_id IS NULL)
+    EXECUTE FUNCTION phase07_offline_conflict_deferred();
 
 -- ----------------------------------------------------------------------------------------- maintenance
 CREATE FUNCTION phase07_maintenance_order_guard() RETURNS trigger
@@ -2179,6 +2325,16 @@ END;
 $fn$;
 CREATE TRIGGER trg_maintenance_order_guard BEFORE INSERT ON public.maintenance_order
     FOR EACH ROW EXECUTE FUNCTION phase07_maintenance_order_guard();
+"""
+
+
+# one person is counted once in one activity. The same person in two activities is only flagged (``overlap_flag``)
+PERSON_TIME_FWD = """
+ALTER TABLE public.production_activity_participant ADD CONSTRAINT ex_production_activity_participant_time
+    EXCLUDE USING gist (activity_id WITH =, member_id WITH =, tstzrange(from_at, to_at, '[)') WITH &&);
+"""
+PERSON_TIME_REV = """
+ALTER TABLE public.production_activity_participant DROP CONSTRAINT ex_production_activity_participant_time;
 """
 
 
@@ -2253,5 +2409,6 @@ class Migration(migrations.Migration):
         ),
         migrations.RunSQL(sql=GENERIC_FWD, reverse_sql=GENERIC_REV),
         migrations.RunSQL(sql=COMPOSITE_FWD, reverse_sql=COMPOSITE_REV),
+        migrations.RunSQL(sql=PERSON_TIME_FWD, reverse_sql=PERSON_TIME_REV),
         migrations.RunPython(rename_forward, rename_backward),
     ]

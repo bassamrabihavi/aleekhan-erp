@@ -19,6 +19,7 @@ from platform_core.production import models as m
 from platform_core.production.book import Line, Outcome, Source, SourceKind
 from platform_core.production.status import OrderState, close_order
 
+from .phase07_mirror import check_now
 from .test_phase07_guards import Shop, change, erase, refused, start
 
 pytestmark = pytest.mark.django_db
@@ -127,6 +128,36 @@ def test_a_split_keeps_every_unit_and_names_an_approved_request() -> None:
     refused("line_split_approved", split(1, line_split_request=q))
     with transaction.atomic():
         split(1)()  # the same without the undecided request
+
+
+def test_a_split_stays_whole_when_its_link_was_already_judged() -> None:
+    """REV-0967: the rules of the link run again behind the last entry."""
+    s = Shop(4)
+    s.make("cut", qty=2)
+
+    def split(*, judged: int, back: int) -> Callable[[], Any]:
+        """``judged``: entries out (and in) after the link was judged; ``back``: units that come in."""
+
+        def act() -> None:
+            p = f7.posting(s.order)
+            new, rows = f7.batch(s.order, 1, s.book.batches[0].route, s.m.ops)
+            link(s, "SPLIT", 0, new, 1, transaction=p)
+            change(s.m.batches[0], planned_qty=F("planned_qty") - 1)()
+            check_now()  # nothing has moved yet: a split of units nobody worked on
+            for _ in range(judged):
+                s.entry("SPLIT_OUT", "cut", 1, "GOOD", None, transaction=p)
+            if back:
+                there = {"work_batch": new, "batch_operation": rows["cut"]}
+                s.entry("SPLIT_IN", "cut", back, None, "GOOD", transaction=p, **there)
+
+        return act
+
+    refused("batch_link_conserved", split(judged=1, back=0))
+    refused("batch_link_conserved", split(judged=0, back=1))
+    refused("SPLIT_POINT_NOT_UNIFORM|ceiling", split(judged=2, back=2))
+    with transaction.atomic():
+        split(judged=1, back=1)()
+        check_now()
 
 
 def test_a_batch_with_units_is_not_cancelled() -> None:

@@ -1,0 +1,4 @@
+$ pytest -q --reuse-db platform_core/tests/test_phase07_migrations.py platform_core/tests/test_phase06_migrations.py
+........                                                                 [100%]
+8 passed in 304.97s (0:05:04)
+exit 0

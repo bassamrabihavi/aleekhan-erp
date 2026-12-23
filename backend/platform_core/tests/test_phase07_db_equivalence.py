@@ -69,14 +69,19 @@ def floor_route(r: random.Random) -> Any:
     """A route written about a random process (``phase07_shop``) that an honest person can release: parts,
     assemblies and unnamed operations as an engineer mixes them, with sections of the new unit rule."""
     while True:
-        floor = random_floor(r)
+        floor: Any = random_floor(r)
         assert bom_is_valid(floor)
         try:
-            kits = check_release(floor.facts, uom="PIECE").kits
+            asked = f7.statement(floor.facts)
         except AleekhanError:
             continue
-        if set(kits) <= set(floor.material_steps) and len(floor.ops) <= 12:
-            return SimpleNamespace(facts=floor.facts, kits=kits)
+        if f7.STATEMENT == "pairs":
+            found: Any = check_release(floor.facts, uom="PIECE")
+            honest = set(asked) == set(floor.true_pairs(found.separate))
+        else:
+            honest = set(asked) <= set(floor.material_steps)
+        if honest and len(floor.ops) <= 12:
+            return SimpleNamespace(facts=floor.facts, **{f7.STATEMENT: asked})
 
 
 @pytest.mark.parametrize("seed", SEEDS)

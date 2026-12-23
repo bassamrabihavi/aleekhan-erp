@@ -3,8 +3,10 @@
 THE NUMBERS 0700 - 0703 ARE TEMPORARY: PHASE_07 is work ahead and is renumbered when PHASE_06 is accepted. That is a
 rename of the files plus the ``dependencies`` of each; no other file names them (tests and fixtures look a migration up by
 the part after the number, ``platform_core.devtools.phase07_factories.migration``).
+Until then the four files are also edited in place: a database that applied them is recreated, or goes back to 0057 first
+(REV-0971; today only scratch databases did).
 
-42 tables (docs/discovery/PHASE_07_DISCOVERY.md section 6, docs/db/PHASE_07_ERD.md). Not here, because they reference the
+43 tables (docs/discovery/PHASE_07_DISCOVERY.md section 6, docs/db/PHASE_07_ERD.md). Not here, because they reference the
 warehouse tables of the not yet accepted PHASE_06 (part B): ``production_material_receipt`` with its batches,
 ``production_material_consumption``, ``production_material_return_request``. Ids of PHASE_08 / PHASE_09 are UUID columns
 without a foreign key; their comment says so.
@@ -334,6 +336,70 @@ class Migration(migrations.Migration):
                     models.CheckConstraint(
                         condition=models.Q(("row_version__gte", 1)),
                         name="ck_production_work_order_row_version_pos",
+                    ),
+                ],
+            },
+        ),
+        migrations.CreateModel(
+            name="WorkOrderSeparatePair",
+            fields=[
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                (
+                    "work_order",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.workorder",
+                    ),
+                ),
+                (
+                    "first_operation",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.opcoperation",
+                    ),
+                ),
+                (
+                    "second_operation",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.opcoperation",
+                    ),
+                ),
+                (
+                    "confirmed_by",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                ("confirmed_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+            ],
+            options={
+                "db_table": "production_work_order_separate_pair",
+                "indexes": [
+                    models.Index(fields=["first_operation"], name="ix_pwosp_first_operation"),
+                    models.Index(fields=["second_operation"], name="ix_pwosp_second_operation"),
+                    models.Index(fields=["confirmed_by"], name="ix_pwosp_confirmed_by"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("work_order", "first_operation", "second_operation"),
+                        name="uq_production_work_order_separate_pair",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("first_operation__lt", models.F("second_operation"))),
+                        name="ck_production_work_order_separate_pair_ordered",
                     ),
                 ],
             },
@@ -981,55 +1047,6 @@ class Migration(migrations.Migration):
                         condition=models.Q(("qty__gte", 1)),
                         name="ck_production_line_split_request_share_qty_pos",
                     ),
-                ],
-            },
-        ),
-        migrations.CreateModel(
-            name="WorkOrderKit",
-            fields=[
-                (
-                    "id",
-                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
-                ),
-                ("confirmed_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
-                (
-                    "confirmed_by",
-                    models.ForeignKey(
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.user",
-                    ),
-                ),
-                (
-                    "opc_operation",
-                    models.ForeignKey(
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.opcoperation",
-                    ),
-                ),
-                (
-                    "work_order",
-                    models.ForeignKey(
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.workorder",
-                    ),
-                ),
-            ],
-            options={
-                "db_table": "production_work_order_kit",
-                "indexes": [
-                    models.Index(fields=["opc_operation"], name="ix_pwok_opc_operation"),
-                    models.Index(fields=["confirmed_by"], name="ix_pwok_confirmed_by"),
-                ],
-                "constraints": [
-                    models.UniqueConstraint(
-                        fields=("work_order", "opc_operation"), name="uq_production_work_order_kit"
-                    )
                 ],
             },
         ),
@@ -4685,9 +4702,9 @@ class Migration(migrations.Migration):
             options={
                 "db_table": "production_offline_event",
                 "indexes": [
+                    models.Index(fields=["device", "device_seq"], name="ix_poe_device_seq"),
                     models.Index(fields=["captured_by"], name="ix_poe_captured_by"),
                     models.Index(fields=["activity"], name="ix_poe_activity"),
-                    models.Index(fields=["transaction"], name="ix_poe_transaction"),
                 ],
                 "constraints": [
                     models.UniqueConstraint(
@@ -4713,6 +4730,26 @@ class Migration(migrations.Migration):
                     models.CheckConstraint(
                         condition=models.Q(("payload_hash__regex", "^[0-9a-f]{64}$")),
                         name="ck_production_offline_event_payload_hash",
+                    ),
+                    models.UniqueConstraint(
+                        fields=("transaction",), name="uq_production_offline_event_posting"
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                ("kind__in", ["OUTPUT", "SCRAP"]),
+                                ("result", "APPLIED"),
+                                ("transaction__isnull", False),
+                            ),
+                            models.Q(
+                                models.Q(
+                                    ("kind__in", ["OUTPUT", "SCRAP"]), ("result", "APPLIED"), _negated=True
+                                ),
+                                ("transaction__isnull", True),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_production_offline_event_posted",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
@@ -4808,8 +4845,10 @@ class Migration(migrations.Migration):
             options={
                 "db_table": "production_offline_conflict",
                 "indexes": [
+                    models.Index(
+                        condition=models.Q(("status", "OPEN")), fields=["offline_event"], name="ix_poc_open"
+                    ),
                     models.Index(fields=["resolved_by"], name="ix_poc_resolved_by"),
-                    models.Index(fields=["transaction"], name="ix_poc_transaction"),
                     models.Index(fields=["created_by"], name="ix_poc_created_by"),
                     models.Index(fields=["updated_by"], name="ix_poc_updated_by"),
                 ],
@@ -4848,6 +4887,17 @@ class Migration(migrations.Migration):
                             _connector="OR",
                         ),
                         name="ck_production_offline_conflict_applied",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(("applied_qty__isnull", True), ("transaction__isnull", True)),
+                            models.Q(("applied_qty__isnull", False), ("transaction__isnull", False)),
+                            _connector="OR",
+                        ),
+                        name="ck_production_offline_conflict_posted",
+                    ),
+                    models.UniqueConstraint(
+                        fields=("transaction",), name="uq_production_offline_conflict_posting"
                     ),
                     models.CheckConstraint(
                         condition=models.Q(

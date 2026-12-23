@@ -12,7 +12,7 @@ from __future__ import annotations
 import pkgutil
 import secrets
 import uuid
-from collections.abc import Iterable, Mapping
+from collections.abc import Hashable, Iterable, Mapping
 from datetime import UTC, datetime
 from importlib import import_module
 from typing import Any
@@ -32,9 +32,10 @@ from platform_core.production.models import (
     ProductionReasonCode,
     WorkBatch,
     WorkOrder,
-    WorkOrderKit,
+    WorkOrderSeparatePair,
 )
 from platform_core.production.route import Route, RouteFacts, check_release
+from platform_core.resources.models import LineInstance
 
 from . import phase04_factories as f4
 from . import phase06_factories as f6
@@ -42,6 +43,9 @@ from .phase01_factories import SYN, user
 
 T0 = datetime(2026, 1, 5, 8, 0, tzinfo=UTC)  # synthetic clock, never a factory date
 APP = "platform_core"
+# SWITCH, the one place: what the engine wants confirmed at the release. The engine of this branch still asks
+# for "kits", which the database no longer stores; with ``production.separate`` merged this becomes "pairs".
+STATEMENT = "kits"
 BEFORE = "0057_phase06_count_entry_mark"  # the migration PHASE_07 builds on
 
 
@@ -116,13 +120,24 @@ def draft_order(quantity: int = 10, **over: Any) -> tuple[WorkOrder, TechnicalPa
     return WorkOrder.objects.create(**data), pkg, ser
 
 
+def statement(facts: RouteFacts) -> tuple[Any, ...]:
+    """What the releasing person has to confirm for this route, as the engine takes it."""
+    return tuple(getattr(check_release(facts, uom="PIECE"), STATEMENT))
+
+
 def release(
-    order: WorkOrder, pkg: TechnicalPackage, by: User | None = None, kits: Iterable[OpcOperation] = ()
+    order: WorkOrder,
+    pkg: TechnicalPackage,
+    by: User | None = None,
+    pairs: Iterable[tuple[OpcOperation, OpcOperation]] = (),
 ) -> WorkOrder:
-    """``kits``: the operations the releasing person confirms as kits."""
+    """``pairs``: operations of which the releasing person says that they never share a physical piece."""
     by = by or user()
-    for op in kits:
-        WorkOrderKit.objects.create(work_order=order, opc_operation=op, confirmed_by=by)
+    for pair in pairs:
+        first, second = sorted(pair, key=lambda op: op.pk)
+        WorkOrderSeparatePair.objects.create(
+            work_order=order, first_operation=first, second_operation=second, confirmed_by=by
+        )
     WorkOrder.objects.filter(pk=order.pk).update(
         status="RELEASED",
         technical_package=pkg,
@@ -153,8 +168,8 @@ def opc_of(pkg: TechnicalPackage, facts: RouteFacts) -> dict[Any, OpcOperation]:
 def released_order(facts: RouteFacts, quantity: int = 10) -> tuple[WorkOrder, dict[Any, OpcOperation]]:
     order, pkg, _ = draft_order(quantity)
     ops = opc_of(pkg, facts)
-    kits = check_release(facts, uom="PIECE").kits
-    return release(order, pkg, kits=[ops[o] for o in kits]), ops
+    pairs: tuple[tuple[Hashable, Hashable], ...] = statement(facts) if STATEMENT == "pairs" else ()
+    return release(order, pkg, pairs=[(ops[a], ops[b]) for a, b in pairs]), ops
 
 
 def posting(order: WorkOrder, by: User | None = None, **over: Any) -> ProductionPosting:
@@ -191,9 +206,11 @@ def reason(kind: str = "SCRAP", status: str = "ACTIVE", **over: Any) -> Producti
 
 
 # ---------------------------------------------------------------------------------------------- batches
-def write_route(batch: WorkBatch, route: Route, ops: Mapping[Any, OpcOperation]) -> dict[Any, BatchOperation]:
+def write_route(
+    batch: WorkBatch, route: Route, ops: Mapping[Any, OpcOperation], line: LineInstance | None = None
+) -> dict[Any, BatchOperation]:
     """The rows of the engine's route in ``batch``, new or changed, then frozen. ``ops``: engine id -> OPC
-    row, for a returned-goods batch only the gate is written."""
+    row, for a returned-goods batch only the gate is written. ``line``: where new operations are done."""
     WorkBatch.objects.filter(pk=batch.pk, route_frozen=True).update(route_frozen=False)
     old = {o.opc_operation_id: o for o in BatchOperation.objects.filter(work_batch=batch)}
     wanted = [o for o in ops if o in route.m or batch.batch_kind == "STANDARD"]
@@ -212,6 +229,7 @@ def write_route(batch: WorkBatch, route: Route, ops: Mapping[Any, OpcOperation])
                 is_counted=opc.op_kind != "SETUP",
                 is_quality_gate=opc.quality_gate,
                 is_final_gate=o == route.final,
+                line=line,
             )
         rows[o] = row
     edges: dict[tuple[Any, Any], tuple[Any, int | None]] = {}
@@ -263,7 +281,12 @@ def write_route(batch: WorkBatch, route: Route, ops: Mapping[Any, OpcOperation])
 
 
 def batch(
-    order: WorkOrder, planned: int, route: Route, ops: Mapping[Any, OpcOperation], **over: Any
+    order: WorkOrder,
+    planned: int,
+    route: Route,
+    ops: Mapping[Any, OpcOperation],
+    line: LineInstance | None = None,
+    **over: Any,
 ) -> tuple[WorkBatch, dict[Any, BatchOperation]]:
     data: dict[str, Any] = {
         "batch_no": f"SYN-WB-{_n()}",
@@ -275,7 +298,7 @@ def batch(
     }
     data.update(over)
     row = WorkBatch.objects.create(**data)
-    return row, write_route(row, route, ops)
+    return row, write_route(row, route, ops, line)
 
 
 def returned_goods(source: WorkBatch, source_id: uuid.UUID, *, returned_qty: int, qty: int) -> WorkBatch:

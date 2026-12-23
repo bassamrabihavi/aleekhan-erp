@@ -11,6 +11,7 @@ from typing import Any
 from django.db import connection, transaction
 from django.db.models.functions import Now
 
+from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.phase01_factories import user
 from platform_core.production import status
@@ -52,6 +53,7 @@ def check_now() -> None:
 class Mirror:
     def __init__(self, book: OrderBook, facts: RouteFacts) -> None:
         self.order, self.ops = f7.released_order(facts, book.quantity)
+        self.line = f5.line()  # every operation is done here unless a test moves it
         self.people = {"syn-a": user(), "syn-b": user(), "operator": user()}
         self.reasons = {"SCRAP": f7.reason("SCRAP"), "REWORK_OPEN": f7.reason("REWORK")}
         self.batches: list[WorkBatch] = []
@@ -120,7 +122,7 @@ class Mirror:
                     "source_work_batch": self.batches[b.source_batch],
                     "opening_key": f"syn-{uuid.uuid4()}",
                 }
-            row, rows = f7.batch(self.order, b.planned, b.route, self.ops, **over)
+            row, rows = f7.batch(self.order, b.planned, b.route, self.ops, self.line, **over)
             self.batches.append(row)
             self.rows.append(rows)
             self.planned.append(b.planned)

@@ -95,7 +95,8 @@ def test_every_foreign_key_has_an_index() -> None:
     missing = _rows(
         "SELECT t.relname, c.conname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
         "WHERE c.contype = 'f' AND t.relname = ANY(%s) AND NOT EXISTS ("
-        " SELECT 1 FROM pg_index i WHERE i.indrelid = c.conrelid AND i.indkey[0] = ANY(c.conkey))",
+        " SELECT 1 FROM pg_index i WHERE i.indrelid = c.conrelid AND i.indkey[0] = ANY(c.conkey)"
+        " AND i.indpred IS NULL)",
         [TABLES],
     )
     assert missing == []

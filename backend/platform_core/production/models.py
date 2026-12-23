@@ -233,27 +233,35 @@ class WorkOrder(AuditColumns):
         return self.order_no
 
 
-class WorkOrderKit(models.Model):
-    """An operation the engine takes for a kit, with the person who states that nothing is cut or joined
-    there (``route.check_release_confirmed``). Part of the pinned route: written in the transaction that
-    releases the order, by the person who releases it, and never changed. Which operations need it is derived
-    from the route and the BOM by the engine, not by the database."""
+class WorkOrderSeparatePair(models.Model):
+    """Two operations of which the releasing person states that they never work on the same physical piece
+    (REV-0951). Part of the pinned route: written in the transaction that releases the order, by the person
+    who releases it, and never changed. Which pairs are needed is derived by the engine, not by the database.
+    A pair has no direction, so it is stored once, the smaller id first."""
 
     id = _pk()
     work_order = _fk("platform_core.WorkOrder")
-    opc_operation = _fk("platform_core.OpcOperation")
+    first_operation = _fk("platform_core.OpcOperation")
+    second_operation = _fk("platform_core.OpcOperation")
     confirmed_by = _user_fk(null=False)
     confirmed_at = models.DateTimeField(db_default=Now())
 
     class Meta:
-        db_table = "production_work_order_kit"
+        db_table = "production_work_order_separate_pair"
         constraints = [
-            UniqueConstraint(fields=["work_order", "opc_operation"], name="uq_production_work_order_kit"),
+            UniqueConstraint(
+                fields=["work_order", "first_operation", "second_operation"],
+                name="uq_production_work_order_separate_pair",
+            ),
+            _ck(
+                "production_work_order_separate_pair_ordered",
+                Q(first_operation__lt=F("second_operation")),
+            ),
         ]
-        indexes = _ix("pwok", "opc_operation", "confirmed_by")
+        indexes = _ix("pwosp", "first_operation", "second_operation", "confirmed_by")
 
     def __str__(self) -> str:
-        return str(self.opc_operation_id)
+        return f"{self.first_operation_id} / {self.second_operation_id}"
 
 
 class ProductionPosting(models.Model):
@@ -746,7 +754,8 @@ def _decision(stem: str, undecided: list[str], decided: list[str]) -> list[Check
 
 class LineSplitRequest(AuditColumns):
     """DEC-114 (a), PROVISIONAL: another person approves (planning manager, MFA). Without an APPROVED one no
-    operation of an order runs on two lines (P07-INV-07)."""
+    operation of an order runs on two lines (P07-INV-07). The shares are planned quantities per line, together
+    not above the order; replaced scrap is not counted against them."""
 
     id = _pk()
     work_order = _fk("platform_core.WorkOrder")
@@ -1719,6 +1728,12 @@ class OfflineEvent(models.Model):
             _in("production_offline_event", "kind", EventKind),
             _in("production_offline_event", "result", StoredResult),
             _ck("production_offline_event_payload_hash", Q(payload_hash__regex=SHA256_PATTERN)),
+            # a posting belongs to one event; APPLIED output or scrap without one would be a lost quantity
+            UniqueConstraint(fields=["transaction"], name="uq_production_offline_event_posting"),
+            _ck(
+                "production_offline_event_posted",
+                _exactly_when("transaction", Q(result="APPLIED", kind__in=["OUTPUT", "SCRAP"])),
+            ),
             _ck(
                 "production_offline_event_conflict",
                 Q(result="APPLIED", reason__isnull=True)
@@ -1730,7 +1745,10 @@ class OfflineEvent(models.Model):
                 ),
             ),
         ]
-        indexes = _ix("poe", "captured_by", "activity", "transaction")
+        indexes = [
+            models.Index(fields=["device", "device_seq"], name="ix_poe_device_seq"),
+            *_ix("poe", "captured_by", "activity"),
+        ]
 
     def __str__(self) -> str:
         return str(self.device_event_id)
@@ -1770,10 +1788,16 @@ class OfflineConflict(AuditColumns):
                 "production_offline_conflict_applied",
                 Q(status="APPLIED") | Q(applied_qty__isnull=True, transaction__isnull=True),
             ),
+            _ck("production_offline_conflict_posted", _both("applied_qty", "transaction")),
+            UniqueConstraint(fields=["transaction"], name="uq_production_offline_conflict_posting"),
             _ck("production_offline_conflict_qty", Q(applied_qty__isnull=True) | Q(applied_qty__gte=1)),
             _row_version("production_offline_conflict"),
         ]
-        indexes = [*_ix("poc", "resolved_by", "transaction"), *_audit_indexes("poc")]
+        indexes = [
+            models.Index(fields=["offline_event"], condition=Q(status="OPEN"), name="ix_poc_open"),
+            *_ix("poc", "resolved_by"),
+            *_audit_indexes("poc"),
+        ]
 
     def __str__(self) -> str:
         return f"{self.offline_event_id} [{self.status}]"

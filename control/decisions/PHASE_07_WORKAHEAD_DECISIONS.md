@@ -12,6 +12,7 @@ employer answer wins. A Gate needs APPROVED P0 decisions; a PROVISIONAL one is n
 |---|---|---|---|---|---|
 | N7-1 | P0 | 2026-12-22 17:23 (card) | **APPROVED** (employer card, 2026-12-22 19:55) | (a) | was PROVISIONAL (DEC-068 default) from 19:31 to 19:55; permission matrix v7.0 as in PHASE_07_DISCOVERY.md section 9 |
 | N7-5 | P0 | 2026-12-22 19:39 (card) | **APPROVED** (employer card, 2026-12-22 19:58) | (a) | no skill record = no start; a missing committed plan only warns. Skills of the pilot line must be recorded before day one |
-| N7-4 | P0 | 2026-12-22 20:29 (card) | PROVISIONAL (DEC-068 default), 2026-12-23 00:33 | (a) | no answer after 2 h; production manager approves every replacement, at most the scrapped quantity, no extra cutting |
-| N7-3 | P0 | 2026-12-23 00:33 (card) | PROVISIONAL (DEC-068 default), 2026-12-23 02:38 | (a) | no answer after 2 h; supervisor or planner asks, planning manager approves (another person, MFA) |
-| N7-2 | P0 | 2026-12-23 02:39 (card) | ASKED; default from 04:39 = no SWU shown, rework earns nothing | — | the SWU number itself is never defaulted |
+| N7-4 | P0 | 2026-12-22 20:29 (card) | **APPROVED** (employer card, 2026-12-23 04:32:02) | (a) | was PROVISIONAL from 00:33; production manager approves every replacement, at most the scrapped quantity, no extra cutting |
+| N7-3 | P0 | 2026-12-23 00:33 (card) | **APPROVED** (employer card, 2026-12-23 04:32:15) | (a) | was PROVISIONAL from 02:38; supervisor or planner asks, planning manager approves (another person, MFA) |
+| N7-2 | P0 | 2026-12-23 02:38 (card) | **APPROVED** (employer card, 2026-12-23 04:32:43) | (a) | only first-pass good work earns; rework and setup earn nothing, their time is shown apart. The SWU number is still open: no SWU is shown until the employer gives it |
+| N7-6 | P0 | 2026-12-23 05:35 (card) | ASKED; default (a) from 07:35 | — | who corrects a wrong entry, and until when |

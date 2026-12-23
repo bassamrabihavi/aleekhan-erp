@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
+from datetime import timedelta
 from decimal import Decimal
 from itertools import count
 from typing import Any
@@ -28,7 +29,6 @@ from platform_core.production.route import (
     OpFacts,
     RouteFacts,
     build_route,
-    check_release,
 )
 
 from .phase07_mirror import Mirror, check_now
@@ -69,7 +69,7 @@ class Shop:
     """An engine book and its rows, side by side."""
 
     def __init__(self, quantity: int = 6, *batches: int) -> None:
-        self.book = OrderBook(quantity, RECOMMENDED, check_release(LINE, uom="PIECE").kits)
+        self.book = OrderBook(quantity, RECOMMENDED, f7.statement(LINE))
         for n in batches or (quantity,):
             self.book.create_batch(n, LINE)
         self.m = Mirror(self.book, LINE)
@@ -579,7 +579,7 @@ def test_the_route_is_that_of_the_opc_and_frozen() -> None:
     refused("only the direct ones", rewrite(lambda: m.BatchRouteEdge.objects.create(**extra)))
     refused("NOT_OPTIONAL", rewrite(change(s.row("close"), state="SKIPPED")))
     refused("SHARED_UNIT", rewrite(change(paint, section_branch=1), change(s.row("stamp"), section_branch=1)))
-    refused("KIT_NOT_CONFIRMED", rewrite(change(paint, units_per_output=2)))
+    refused("SHARED_UNIT", rewrite(change(paint, units_per_output=2)))
     more = [change(s.row(o), units_per_output=2) for o in ("cut", "stamp")]
     refused("SHARED_UNIT", rewrite(*more))
     s.make("cut")
@@ -587,77 +587,49 @@ def test_the_route_is_that_of_the_opc_and_frozen() -> None:
     refused("unused", rewrite(change(cut, units_per_output=2)))
 
 
-# one strip of material > two pieces of one part > joined > gate
-KITTED = RouteFacts(
-    (
-        OpFacts("lay"),
-        OpFacts("piece", node="piece"),
-        OpFacts("join", node="root"),
-        OpFacts("gate", "QC", node="root", gate=True),
-    ),
-    (("lay", "piece"), ("piece", "join"), ("join", "gate")),
-    (ROOT, NodeFacts("piece", "root", Decimal(2))),
-)
-
-
-def test_kits_are_confirmed_with_the_release_by_who_releases() -> None:
+def test_separate_pieces_are_confirmed_with_the_release_by_who_releases() -> None:
     order, pkg, _ = f7.draft_order(4)
-    ops = f7.opc_of(pkg, KITTED)
+    ops = f7.opc_of(pkg, LINE)
     other = f4.operation(f7.draft_order(4)[1].released_opc_revision, "syn-other")
     boss, clerk = user(), user()
+    first, second = sorted((ops["paint"], ops["stamp"]), key=lambda o: o.pk)
 
-    def confirm(op: Any, by: Any = boss) -> m.WorkOrderKit:
-        return m.WorkOrderKit.objects.create(work_order=order, opc_operation=op, confirmed_by=by)
+    def confirm(a: Any = first, b: Any = second, by: Any = boss) -> m.WorkOrderSeparatePair:
+        return m.WorkOrderSeparatePair.objects.create(
+            work_order=order, first_operation=a, second_operation=b, confirmed_by=by
+        )
 
-    def released(op: Any, by: Any = boss) -> Callable[[], Any]:
+    def released(*pair: Any, by: Any = boss) -> Callable[[], Any]:
         def act() -> None:
-            confirm(op, by)
+            a, b = sorted(pair or (first, second), key=lambda o: o.pk)
+            confirm(a, b, by)
             f7.release(order, pkg, boss)
 
         return act
 
-    refused("kit_content", lambda: confirm(ops["lay"]))  # a confirmation without a release
-    refused("kit_content", released(ops["lay"], clerk))  # another person than the releasing one
-    refused("kit_content", released(ops["gate"]))
-    refused("kit_content", released(other))
-    named = f4.operation(
-        pkg.released_opc_revision,
-        "syn-named",
-        bom_node=f4.root(
-            f4.bom_revision(
-                pkg.released_opc_revision.style_revision, boss, revision_no=2, change_reason="synthetic"
-            )
-        ),
-    )
-    refused("kit_content", released(named))
+    refused("pair_content", confirm)  # a confirmation without a release
+    refused("pair_content", released(by=clerk))  # another person than the releasing one
+    refused("pair_content", released(first, other))
+    refused("pair_ordered", lambda: confirm(second, first))
+    refused("pair_ordered", lambda: confirm(first, first))
+    refused("uq_production_work_order_separate_pair", lambda: (confirm(), confirm()))
     with transaction.atomic():
-        released(ops["lay"])()
+        released()()
         check_now()
-    row = m.WorkOrderKit.objects.get(work_order=order)
-    assert (row.opc_operation_id, row.confirmed_by_id) == (ops["lay"].pk, boss.pk)
-    refused("kit_open_only", lambda: confirm(ops["piece"]))  # pinned: nothing is added later
+    row = m.WorkOrderSeparatePair.objects.get(work_order=order)
+    assert (row.first_operation_id, row.second_operation_id) == (first.pk, second.pk)
+    late = sorted((ops["cut"], ops["gate"]), key=lambda o: o.pk)
+    refused("open_only", lambda: confirm(*late))  # pinned: nothing is added later
     refused("append", change(row, confirmed_by=clerk))
     refused("append", erase(row))
 
 
-def test_only_a_confirmed_kit_is_divided_into_pieces() -> None:
-    route = build_route(KITTED)
-    assert route.kits == ("lay",) and route.m["piece"] == 2
-    for confirmed in (False, True):
-        order, pkg, _ = f7.draft_order(4)
-        ops = f7.opc_of(pkg, KITTED)
-        with transaction.atomic():
-            f7.release(order, pkg, kits=[ops["lay"]] if confirmed else [])
-            check_now()
-
-        def write(order: Any = order, ops: Any = ops) -> None:
-            f7.batch(order, 4, route, ops)
-
-        if confirmed:
-            write()
-            check_now()
-        else:
-            refused("KIT_NOT_CONFIRMED", write)
+def test_pieces_may_come_together_at_a_gate() -> None:
+    order, pkg, _ = f7.draft_order(4)
+    ops = f7.opc_of(pkg, LINE)
+    with transaction.atomic():
+        f7.release(order, pkg, pairs=[(ops["gate"], ops["cut"])])
+        check_now()
 
 
 def test_a_route_decision_before_the_first_unit() -> None:
@@ -679,33 +651,102 @@ def test_a_route_decision_before_the_first_unit() -> None:
     refused("unused", lambda: f7.write_route(s.m.batches[0], skipped, s.m.ops))
 
 
+def split_request(
+    s: Shop, shares: dict[Any, int], ops: tuple[str, ...] = ("cut",), *, approve: bool = True
+) -> m.LineSplitRequest:
+    q = m.LineSplitRequest.objects.create(work_order=s.order, reason="synthetic", requested_by=user())
+    for ln, qty in shares.items():
+        m.LineSplitShare.objects.create(line_split_request=q, line=ln, qty=qty)
+    for o in ops:
+        m.LineSplitOperation.objects.create(line_split_request=q, opc_operation=s.m.ops[o])
+    if approve:
+        change(q, status="APPROVED", decided_by=user(), decided_at=Now())()
+        check_now()
+    return q
+
+
+def move(s: Shop, batch: int, line: Any, op: str = "cut") -> Callable[[], Any]:
+    return change(s.row(op, batch), line=line)
+
+
 def test_a_second_line_needs_an_approved_split() -> None:
     s = Shop(4, 2, 2)
-    one, two = f5.line(), f5.line()
-    change(s.row("cut", 0), line=one)()
-    refused("P07-INV-07", change(s.row("cut", 1), line=two))
-    change(s.row("cut", 1), line=one)()
-    change(s.row("cut", 1), line=None)()
-    asker = user()
-
-    def ask(lines: list[Any]) -> m.LineSplitRequest:
-        q = m.LineSplitRequest.objects.create(work_order=s.order, reason="synthetic", requested_by=asker)
-        for ln in lines:
-            m.LineSplitShare.objects.create(line_split_request=q, line=ln, qty=2)
-        m.LineSplitOperation.objects.create(line_split_request=q, opc_operation=s.m.ops["cut"])
-        return q
-
-    refused("request_content", lambda: ask([one]))
-    q = ask([one, two])
-    refused("P07-INV-07", change(s.row("cut", 1), line=two))
-    refused("decided_by_other", change(q, status="APPROVED", decided_by=asker, decided_at=Now()))
+    one, two = s.m.line, f5.line()  # both batches stand on ``one``
+    refused("P07-INV-07", move(s, 1, two))
+    move(s, 1, None)()
+    move(s, 1, one)()
+    refused("request_content", lambda: split_request(s, {one: 2}, approve=False))
+    q = split_request(s, {one: 2, two: 2}, approve=False)
+    refused("P07-INV-07", move(s, 1, two))
+    refused("decided_by_other", change(q, status="APPROVED", decided_by=q.requested_by, decided_at=Now()))
     change(q, status="APPROVED", decided_by=user(), decided_at=Now())()
-    change(s.row("cut", 1), line=two)()
-    refused("P07-INV-07", change(s.row("close", 1), line=two)) if change(
-        s.row("close", 0), line=one
-    )() else None
+    move(s, 1, two)()
+    check_now()
+    refused("P07-INV-07", move(s, 1, two, "close"))  # not named in the request
     refused("open_only", lambda: m.LineSplitShare.objects.create(line_split_request=q, line=f5.line(), qty=1))
     refused("terminal|not allowed", change(q, status="WITHDRAWN"))
+
+
+def test_a_split_for_two_lines_lets_no_third_line_run() -> None:
+    """REV-0961: the approval must hold every line that works, not only the new one."""
+    s = Shop(6, 2, 2, 2)
+    a, b, c = s.m.line, f5.line(), f5.line()
+    split_request(s, {b: 2, c: 2})
+    refused("P07-INV-07", move(s, 1, b))  # A is running and is not in the split
+    refused("P07-INV-07", lambda: (move(s, 1, b)(), move(s, 2, c)()))
+    with transaction.atomic():  # A leaves the operation: the approved pair works
+        move(s, 0, None)()
+        move(s, 1, b)()
+        move(s, 2, c)()
+        check_now()
+    refused("P07-INV-07", move(s, 0, a))
+
+
+def test_two_approvals_do_not_add_up_to_three_lines() -> None:
+    s = Shop(6, 2, 2, 2)
+    a, b, c = s.m.line, f5.line(), f5.line()
+    split_request(s, {a: 4, b: 2})
+    split_request(s, {b: 2, c: 2})
+    move(s, 1, b)()
+    check_now()
+    refused("P07-INV-07", move(s, 2, c))
+
+
+def test_a_line_takes_no_more_than_its_share() -> None:
+    """REV-0962: shares within the order, batches within the share of their line."""
+    s = Shop(6, 2, 2, 2)
+    a, b = s.m.line, f5.line()
+    refused("request_quantity", lambda: split_request(s, {a: 999, b: 999}))
+    refused("request_quantity", lambda: split_request(s, {a: 4, b: 3}))
+    split_request(s, {a: 4, b: 2})
+    move(s, 1, b)()
+    check_now()
+    refused("P07-INV-07", move(s, 2, b))  # 4 planned, 2 approved
+    # the quantity on the line also grows by a merge
+    s = Shop(6, 2, 2, 2)
+    a, b = s.m.line, f5.line()
+    split_request(s, {a: 3, b: 2})
+    refused("P07-INV-07", move(s, 1, b))
+    split_request(s, {a: 4, b: 2})
+    move(s, 1, b)()
+    check_now()
+    s.book.merge(1, [0], key="m")
+    refused("P07-INV-07", lambda: s.m.sync(s.book))
+
+
+def test_replaced_scrap_is_not_counted_against_the_share() -> None:
+    s = Shop(4, 2, 2)
+    b = f5.line()
+    split_request(s, {s.m.line: 2, b: 2})
+    move(s, 1, b)()
+    s.make("cut", batch=1)
+    s.book.scrap(1, "cut", 1, key="x", passed=[])
+    s.save()
+    q = s.book.request_replacement([s.book.entries[-1].id], 1, requested_by="syn-a", key="q")
+    s.save()
+    s.book.decide_replacement(q, True, decided_by="syn-b")
+    s.save()
+    s.make("cut", batch=1)  # the third unit taken in there, two are planned
 
 
 # ---------------------------------------------------------------------------------- receipts, sent back
@@ -811,6 +852,90 @@ def test_work_starts_only_on_a_running_order() -> None:
     refused("terminal|not allowed", change(a, state="RUNNING"))
     change(s.order, status="RELEASED")()
     refused("activity_rework", lambda: start(s, pass_kind="REWORK"))
+
+
+def station(line: Any) -> m.ProductionStation:
+    return m.ProductionStation.objects.create(line=line, code="SYN-1", title_fa="syn")
+
+
+def test_work_stands_on_the_line_of_its_operation() -> None:
+    """REV-0963: the station does not lead round the rule of one line."""
+    s = Shop(4, 2, 2)
+    a, b = s.m.line, f5.line()
+    here, there = station(a), station(b)
+    refused("activity_line", lambda: start(s, station=there))
+    move(s, 1, None)()
+    second = s.row("cut", 1)
+    refused("activity_line", lambda: start(s, batch_operation=second))
+    refused("activity_line", lambda: start(s, batch_operation=second, station=there))
+    move(s, 1, a)()
+    work = start(s, batch_operation=second, station=here)
+    for state in ("RUNNING", "PAUSED"):
+        change(work, state=state)()
+        refused("operation_open_work", move(s, 1, b))
+        refused("operation_open_work", move(s, 1, None))
+    change(work, state="CLOSED", closed_at=Now())()
+    move(s, 1, None)()
+    check_now()
+
+
+def test_an_operation_with_running_work_is_not_left_out() -> None:
+    s = Shop()
+    start(s, "polish")
+    batch = s.m.batches[0]
+    refused(
+        "operation_open_work",
+        lambda: (change(batch, route_frozen=False)(), change(s.row("polish"), state="SKIPPED")()),
+    )
+
+
+def test_person_time_is_counted_once() -> None:
+    """REV-0965."""
+    s = Shop()
+    a, other = start(s), start(s, "paint")
+    who, hour = f5.member(), timedelta(hours=1)
+
+    def stretch(frm: int, to: int | None, activity: Any = a, member: Any = who) -> Callable[[], Any]:
+        end = None if to is None else f7.T0 + to * hour
+        return lambda: m.ActivityParticipant.objects.create(
+            activity=activity, member=member, from_at=f7.T0 + frm * hour, to_at=end
+        )
+
+    stretch(0, 2)()
+    refused("participant_time", stretch(1, 3))
+    refused("participant_time", stretch(1, None))
+    stretch(2, 3)()  # goes on at once
+    stretch(1, 3, member=f5.member())()
+    stretch(1, 3, other)()  # in two activities: a flag for the supervisor, no refusal
+    refused("time_inside", change(a, state="CLOSED", closed_at=f7.T0 + 2 * hour))
+    refused("time_inside", lambda: (stretch(3, 9)(), change(a, state="CLOSED", closed_at=f7.T0 + 4 * hour)()))
+    change(a, state="CLOSED", closed_at=f7.T0 + 3 * hour)()
+    check_now()
+
+
+def test_a_batch_with_open_work_is_not_cancelled() -> None:
+    """REV-0966."""
+    s = Shop()
+    batch, a = s.m.batches[0], start(s)
+    refused("cancelled_idle", change(batch, status="CANCELLED"))
+    change(a, state="PAUSED")()
+    refused("cancelled_idle", change(batch, status="CANCELLED"))
+    change(a, state="CLOSED", closed_at=Now())()
+    change(batch, status="CANCELLED")()
+    check_now()
+
+
+def test_closed_work_takes_no_output() -> None:
+    """REV-0966: only what was captured offline before the end, and corrections."""
+    s = Shop()
+    a = start(s)
+    made = s.entry("OUTPUT", "cut", 1, None, "GOOD", activity=a)
+    change(a, state="CLOSED", closed_at=Now())()
+    refused("activity_open", lambda: s.entry("OUTPUT", "cut", 1, None, "GOOD", activity=a))
+    late = f7.posting(s.order, captured_offline=True)
+    s.entry("OUTPUT", "cut", 1, None, "GOOD", activity=a, transaction=late)
+    s.entry("REVERSAL", "cut", 1, "GOOD", None, activity=a, reverses_entry=made)
+    check_now()
 
 
 def test_a_batch_with_running_work_is_not_merged() -> None:
@@ -1045,3 +1170,77 @@ def test_stations_labels_and_instruments() -> None:
     record = calibrate("PASS", day)()
     calibrate("FAIL", None)()
     refused("append|mutation|not allowed", erase(record))
+
+
+def test_an_applied_quantity_has_its_own_posting() -> None:
+    """REV-0964, P07-INV-14: no quantity is reported as saved without a posting, none is counted twice."""
+    s = Shop()
+    a = start(s)
+    device = m.TerminalDevice.objects.create(device_no="SYN-D1", title_fa="syn")
+    numbers = count(1)
+    author = user()
+
+    def event(kind: str = "OUTPUT", post: Any = None, result: str = "APPLIED") -> m.OfflineEvent:
+        return m.OfflineEvent.objects.create(
+            device_event_id=uuid.uuid4(),
+            device=device,
+            device_seq=next(numbers),
+            captured_by=author,
+            kind=kind,
+            activity=a,
+            payload={},
+            payload_hash=f4.sha("syn"),
+            device_time=f7.T0,
+            clock_offset_seconds=0,
+            corrected_time=f7.T0,
+            result=result,
+            reason=None if result == "APPLIED" else "OFFLINE_OUT_OF_ORDER",
+            transaction=post,
+        )
+
+    def posted(qty: int = 1, *, offline: bool = True, activity: Any = a) -> m.ProductionPosting:
+        p = f7.posting(s.order, captured_offline=offline)
+        s.entry("OUTPUT", "cut", qty, None, "GOOD", activity=activity, transaction=p)
+        return p
+
+    refused("event_posted", event)
+    refused("event_posted", lambda: event("PAUSE", posted()))
+    refused("event_posted|event_conflict", lambda: event(post=posted(), result="CONFLICT"))
+    refused("posting_content", lambda: event(post=f7.posting(s.order, captured_offline=True)))
+    refused("posting_content", lambda: event(post=posted(offline=False)))
+    refused("posting_content", lambda: event(post=posted(activity=None)))
+    refused("posting_content", lambda: event("SCRAP", posted()))
+    refused("same_order", lambda: event(post=f7.posting(Shop().order, captured_offline=True)))
+    used = posted()
+    event(post=used)
+    check_now()
+    refused("uq_production_offline_event_posting", lambda: event(post=used))
+
+    c = m.OfflineConflict.objects.create(offline_event=event(result="CONFLICT"))
+    check_now()
+
+    def decide(by: Any = None, status: str = "APPLIED", post: Any = None, qty: int | None = None) -> Any:
+        return change(
+            c,
+            status=status,
+            resolved_by=by or user(),
+            resolved_at=Now(),
+            resolution_reason="synthetic",
+            transaction=post,
+            applied_qty=qty,
+        )()
+
+    refused("conflict_quantity", decide)
+    refused("conflict_posted", lambda: decide(post=posted()))
+    refused("RESOLVER_IS_AUTHOR", lambda: decide(author, post=posted(), qty=1))
+    refused("RESOLVER_IS_AUTHOR", lambda: decide(author, "DISCARDED"))
+    refused("posting_content", lambda: decide(post=posted(2), qty=1))
+    refused("posting_once", lambda: decide(post=used, qty=1))
+    decide(post=posted(2), qty=2)
+    check_now()
+
+    pause = m.OfflineConflict.objects.create(offline_event=event("PAUSE", result="CONFLICT"))
+    end = {"status": "APPLIED", "resolved_by": user(), "resolved_at": Now(), "resolution_reason": "synthetic"}
+    refused("conflict_quantity", lambda: change(pause, transaction=posted(), applied_qty=1, **end)())
+    change(pause, **end)()
+    check_now()

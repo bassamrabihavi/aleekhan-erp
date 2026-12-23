@@ -12,6 +12,7 @@ import pytest
 from django.db import DatabaseError, transaction
 from django.db.models.functions import Now
 
+from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.devtools.phase01_factories import user
@@ -165,3 +166,36 @@ def test_two_orders_open_the_same_returned_unit() -> None:
     again = _whole(lambda: f7.returned_goods(second.m.batches[0], source, returned_qty=1, qty=1))
     _refused(_second_session_waits_for_first(again, opened), "RETURN_EXCEEDS_RETURNED_QTY")
     assert m.WorkBatch.objects.filter(source_id=source).count() == 1
+
+
+def test_two_sessions_take_two_lines_without_a_split() -> None:
+    s = Shop(4, 2, 2)
+    m.BatchOperation.objects.filter(pk__in=[s.row("cut", 0).pk, s.row("cut", 1).pk]).update(line=None)
+
+    def take(batch: int, line: Any) -> Callable[[], Any]:
+        def act() -> None:
+            f7.posting(s.order)  # any lock of the order; the guard takes it as well
+            m.BatchOperation.objects.filter(pk=s.row("cut", batch).pk).update(line=line)
+
+        return act
+
+    _refused(_second_session_waits_for_first(_whole(take(1, f5.line())), take(0, s.m.line)), "P07-INV-07")
+    assert m.BatchOperation.objects.get(pk=s.row("cut", 1).pk).line_id is None
+
+
+def test_work_starts_while_its_operation_moves_to_another_line() -> None:
+    s = Shop(2)
+    other = f5.line()
+    station = m.ProductionStation.objects.create(line=s.m.line, code="SYN-1", title_fa="syn")
+
+    def moved() -> None:
+        f7.posting(s.order)
+        m.BatchOperation.objects.filter(pk=s.row("cut").pk).update(line=other)
+
+    def start() -> Any:
+        return m.ProductionActivity.objects.create(
+            batch_operation=s.row("cut"), pass_kind="FIRST", started_at=f7.T0, station=station
+        )
+
+    _refused(_second_session_waits_for_first(_whole(start), moved), "activity_line")
+    assert not m.ProductionActivity.objects.exists()
