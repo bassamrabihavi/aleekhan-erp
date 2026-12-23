@@ -77,14 +77,14 @@ All runs are from after the rework.
 | `mypy .` (backend) | PASS, 509 files | `logs/mypy.txt` |
 | `makemigrations --check` | no changes | `logs/makemigrations-check.txt` |
 | regression tests on the reviewed schema, **before** the fix | 23 of 23 fail, as intended | `logs/regression-before-fix.txt` |
-| all PHASE_11 tests: guards, review regressions, races, migrations, planned contract | @@P11@@ | `logs/pytest-phase11.txt` |
-| existing tests 1: params, jobs, ops, events, API flows, BOLA | @@E1@@ | `logs/pytest-existing-1-params-jobs-ops.txt` |
-| existing tests 2: schema, privacy, PII of phases 01-06 | @@E2@@ | `logs/pytest-existing-2-schema-privacy.txt` |
-| existing migrations a: PHASE_02 (0029), PHASE_03 | @@M1@@ | `logs/pytest-existing-3a-migrations.txt` |
-| existing migrations b: PHASE_04, matrix v6.0 | @@M2@@ | `logs/pytest-existing-3b-migrations.txt` |
-| existing migrations c: PHASE_05, PHASE_06 | @@M3@@ | `logs/pytest-existing-3c-migrations.txt` |
+| all PHASE_11 tests: guards, review regressions, races, migrations, planned contract | 167 passed | `logs/pytest-phase11.txt` |
+| existing tests 1: params, jobs, ops, events, API flows, BOLA | 148 passed | `logs/pytest-existing-1-params-jobs-ops.txt` |
+| existing tests 2: schema, privacy, PII of phases 01-06 | 260 passed | `logs/pytest-existing-2-schema-privacy.txt` |
+| existing migrations a: PHASE_02 (0029), PHASE_03 | 6 passed | `logs/pytest-existing-3a-migrations.txt` |
+| existing migrations b: PHASE_04, matrix v6.0 | 17 passed | `logs/pytest-existing-3b-migrations.txt` |
+| existing migrations c: PHASE_05, PHASE_06 | 11 passed | `logs/pytest-existing-3c-migrations.txt` |
 | `ops/db/roles_check.sh` | 309 passed, 0 failed | `logs/roles_check.txt` |
-| `backend/scripts/db_roundtrip.sh` | @@RT@@ | `logs/db_roundtrip.txt` |
+| `backend/scripts/db_roundtrip.sh` | PASS; schema before and after identical, nothing left after rollback | `logs/db_roundtrip.txt` |
 | `tools/secret_scan.py` | PASS | `logs/secret_scan.txt` |
 | `REPORT.json` against the schema | PASS | `logs/report-json-schema.txt` |
 
@@ -107,7 +107,7 @@ None: nothing is served.
 - Health samples are append-only and have no deletion rule, because no retention period is decided. The table grows until
   then, and after the first sample the migrations cannot be rolled back. Sampling should start only after that decision.
 - If the currency of the AI budget changes inside a period, the new ceiling counts only spending in the new currency.
-- The existing migration tests took 54 minutes in one process. They now run in three processes.
+- The existing migration tests took 54 minutes in one process. In three processes the longest one takes 29 minutes.
 - At integration: renumber 1101-1103, move the ERD into `ERD.md`.
 
 ### Rework after the independent review (REV-1121 … REV-1128)

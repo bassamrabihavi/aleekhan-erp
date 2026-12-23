@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_11",
   "step": "11.2",
-  "commit_sha": "e64ed83",
+  "commit_sha": "PENDING_COMMIT_SHA",
   "status": "COMPLETE",
   "scope": [
     "PREPARATORY work: PHASE_11 is not formally started; it depends on PHASE_06 (in progress) and PHASE_07 (not started). COMPLETE refers to the preparatory schema only; no step status, PASS or Gate is claimed",
@@ -12,7 +12,8 @@
     "NEW 20 tables; platform_dynamic_field_definition and platform_job_run extended",
     "NEW models rules/, ai/, params/layout_models.py, ops/models.py; devtools/phase11_factories.py",
     "NEW docs/db/PHASE_11_ERD.md",
-    "NEW tests test_phase11_schema.py, test_phase11_db_races.py, test_phase11_migrations.py",
+    "NEW tests test_phase11_schema.py, test_phase11_review_r1.py, test_phase11_db_races.py, test_phase11_migrations.py",
+    "REWORK of e64ed83 after REVIEW.md, REV-1121 ... REV-1128: fix and test per id in REPORT.md section 7; the 23 regression tests fail on the reviewed schema (logs/regression-before-fix.txt) and pass now",
     "CHANGED (additive) ops/db/grants.sql, ops/db/roles_check.sh, backend/scripts/db_roundtrip.sh, ruff.toml; reasons in REPORT.md section 2",
     "CHANGED newest-migration pins, table list and the replaced draft-only CHECK in existing tests, engine/events.py and event_catalogue.golden.json; devtools/engine_fixtures.py re-inserts the gateway row",
     "RECORDED employer answer 2026-12-22 17:29 UTC (approver of rules) in decision inputs, packet draft and Discovery section 9"
@@ -29,7 +30,7 @@
       "log_path": "reports/phase-11/step-2/logs/ruff.txt"
     },
     {
-      "command": "mypy . (backend, 508 files)",
+      "command": "mypy . (backend, 509 files)",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-2/logs/mypy.txt"
     },
@@ -39,7 +40,7 @@
       "log_path": "reports/phase-11/step-2/logs/makemigrations-check.txt"
     },
     {
-      "command": "pytest new PHASE_11 tests: schema/guards, races, migrations, planned contract (144 passed)",
+      "command": "pytest all PHASE_11 tests incl. review regressions, races, migrations, planned contract (167 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-2/logs/pytest-phase11.txt"
     },
@@ -54,9 +55,19 @@
       "log_path": "reports/phase-11/step-2/logs/pytest-existing-2-schema-privacy.txt"
     },
     {
-      "command": "pytest existing 3: migrations of phases 02-06, matrix v6.0 (34 passed)",
+      "command": "pytest existing migrations a: PHASE_02 (0029), PHASE_03 (6 passed)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-2/logs/pytest-existing-3-migrations.txt"
+      "log_path": "reports/phase-11/step-2/logs/pytest-existing-3a-migrations.txt"
+    },
+    {
+      "command": "pytest existing migrations b: PHASE_04, matrix v6.0 (17 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-2/logs/pytest-existing-3b-migrations.txt"
+    },
+    {
+      "command": "pytest existing migrations c: PHASE_05, PHASE_06 (11 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-2/logs/pytest-existing-3c-migrations.txt"
     },
     {
       "command": "ops/db/roles_check.sh (309 passed, 0 failed)",
@@ -81,18 +92,21 @@
   "security_evidence": [
     "Grants checked with the real app role: no DELETE on guarded tables, no UPDATE on append-only tables, no second gateway row",
     "Gateway installed OFF; ON is refused without provider, decision numbers, retention days and budget",
-    "AI trace append-only: names, codes, counts, ids; placeholders are random and removed with the text",
-    "No author approves or publishes a rule, the owner included; checked by person",
+    "AI tool calls and sources append-only; sent field names limited to the DEC-110 list per tool, source = uuid and version number; limits of the other text columns in ERD section 5",
+    "No author, named editor, submitter or golden-case editor approves or publishes a rule, the owner included; checked by person (DEC-111)",
+    "A question starts only inside a real reservation under the ceiling of the whole period",
     "No permission or grant seeded",
-    "No provider address or key has a column"
+    "No column is meant for the address or key of the provider"
   ],
   "decisions": [
-    "N11-1 (b) for rules and the approver part of N11-3, employer 2026-12-22 17:29 UTC: a second person or the owner, never the author; decision log entry at integration",
+    "DEC-111 (= N11-3, approver part; rules only): a second person or the owner, never the author",
+    "DEC-110 (= N11-5): data that may be sent",
     "Open: rest of N11-1 and N11-3, N11-2, N11-4, N11-6 ... N11-10, DEC-024"
   ],
   "risks": [
     "Must be re-checked at the formal start; migrations are renumbered at integration",
-    "Health samples have no deletion rule until a retention period is decided",
+    "Health samples have no deletion rule until a retention period is decided; one sample blocks the rollback",
+    "New behaviour to show with N11-4: a field mandatory in a layout in use cannot be retired",
     "Contract gaps: month calendar of the budget, enum list and reference scope of a dynamic field, type of a literal",
     "Approval of a decision number, content of encrypted text, types and units, golden results, audit and outbox are engine checks of 11.3"
   ],
