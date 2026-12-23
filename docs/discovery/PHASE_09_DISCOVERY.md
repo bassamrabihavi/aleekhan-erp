@@ -84,8 +84,7 @@ review); it also reports the employer's DEC-019 answer of 16:46 UTC: same or hig
 deviation permit. PHASE_09 keeps DEC-019 as a gate until that answer is in the decision log. **PHASE_07 accepted its
 points the same day** (17:02 UTC, branch `claude/project-thread-w4pp16`); its service is called inside our
 receipt transaction (INV-09-13, revised 17:23 UTC). PHASE_07's committed text
-(1e48a7d) covers the rework of customer returns but does not name these service calls yet: they are agreed in messages
-only. PHASE_09 only hands the goods to QC.
+names these services. PHASE_09 only hands the goods to QC.
 **Re-inspection request, agreed (17:32 UTC):** sent once per return after the goods are counted into quarantine,
 idempotent on the return id: return id, shipment line id (for a wrong receipt: receipt id instead, agreed with PHASE_08 on 2026-12-23), serial id, original QC release ids, counted quantity, unit,
 origin (REFUSED / AFTER_ACCEPTANCE / the two entry errors), reason, received at; no customer name or contact. Answer: per part a disposition
@@ -126,7 +125,7 @@ shoe of a pair is not representable and is refused as a unit).
 | `dispatch_shipment_line` | shipment FK, line_no, serial FK, order_line FK, document_line FK, qty > 0, received_qty, refused_qty, lost_qty | UNIQUE(shipment, line_no); CHECK received + refused + lost ≤ qty (§6.2); later returns are in `dispatch_return` |
 | `dispatch_pick` | shipment_line FK, qc_release FK, location FK, qty > 0 | Σ per line = line qty when PICKED |
 | `dispatch_delivery_proof` | shipment FK (UNIQUE while valid), received_on, document FK NULL, receiver_name_masked | personal data, C9-11 |
-| `dispatch_return`, `dispatch_return_outcome` | return_no, shipment_line FK or receipt FK (exactly one), origin (REFUSED / AFTER_ACCEPTANCE / DISPATCH_ENTRY_ERROR / RECEIPT_ENTRY_ERROR), qty > 0, counted_qty, reason, state, received_by/at; lines after re-inspection: disposition, qty, new qc_release FK NULL | counted ≤ qty; Σ qty per origin ≤ refused, or ≤ received, of the line; Σ dispositions = counted |
+| `dispatch_return`, `dispatch_return_outcome` | return_no, shipment_line FK or receipt FK (exactly one), origin (REFUSED / AFTER_ACCEPTANCE / DISPATCH_ENTRY_ERROR / RECEIPT_ENTRY_ERROR), qty > 0, counted_qty, reason, state, received_by/at; lines after re-inspection: disposition, qty, new qc_release FK NULL | counted ≤ qty; per line and origin: counted (or authorised, before the count) ≤ refused, ≤ received, or ≤ in transit (`return_refusals`); Σ dispositions = counted |
 | `dispatch_serial_closeout` | serial FK, seq, action (CLOSE / REOPEN), cause, quantities at that moment, triggered_by | append-only; UNIQUE(serial, seq) |
 
 Provisional migration order: M9-1 schema without foreign keys to PHASE_07/08 is **not** useful (every receipt needs a QC
@@ -150,7 +149,7 @@ release), so 09.2 waits for their tables.
 - **INV-09-06** One document line is one record; Σ drawn from it ≤ its quantity, where a line is drawn from the moment it
   is matched (§6.3); importing or typing it again
   changes nothing if identical and raises a conflict if different. No ERP message posts stock.
-- **INV-09-07** (DEC-020) A serial is CLOSED exactly when outstanding = 0 and no return of it is open. The system does
+- **INV-09-07** (DEC-020) A serial is CLOSED exactly when outstanding = 0 and no return of its shipment lines is open (a receipt sent back does not count). The system does
   this in the transaction that makes it true and undoes it in the transaction that makes it false (return authorised,
   goods refused or lost, departure found to be a wrong entry, ordered quantity changed; and closed
   again when a return is closed or cancelled and nothing is outstanding). Nobody closes or re-opens by hand. Goods under way count as gone; the
@@ -168,6 +167,10 @@ release), so 09.2 waits for their tables.
 - **INV-09-13** A receipt calls PHASE_07 in the same transaction (`apply_fg_receipt`); sending a wrong receipt back calls
   `reverse_fg_receipt` for the whole receipt, and closing that return books the released part again with
   `apply_fg_receipt` under the new QC release, so pieces that were never there stay receivable;
+  the second call passes the original qc_submission_id (PHASE_07, 2026-12-23). REWORK or SCRAP: PHASE_08 first takes back its
+  RELEASED disposition, which PHASE_07 allows only at net received 0. **Open with both:** a batch with a second, correct
+  receipt never reaches 0. Until solved such a return stays in quarantine (fails closed). `returnFgReceipt` changes no
+  serial quantity, so it locks no order line;
   a refusal there undoes everything. Receivable per release = the smaller of what is left of the release and what is left
   of the batch (`receivable_quantity`: packing after the last QC gate can spoil released units). Units spoiled that way
   stay unreceived and are settled as a discrepancy, SPOILED_AFTER_RELEASE. Lock order: batch → QC release → deviation permit → balance (permit added by PHASE_08, 2026-12-23).
@@ -188,7 +191,7 @@ Here "delivered" is what the customer is known to have received; the serial stat
 Example (Gate): ordered 10. Ship 3 → in transit 3, outstanding 7, PARTIALLY_DELIVERED. Ship 7 → outstanding 0, CLOSED.
 Later 2 come back → outstanding 2, PARTIALLY_DELIVERED again until 2 more have left.
 By this arithmetic refused, returned and lost goods are owed again. For returned and refused goods this follows from
-"serial open until fully delivered"; for **lost** goods it is a proposal (N9-12).
+"serial open until fully delivered"; for **lost** goods it is the employer's answer (DEC-127).
 
 All lines of one shipment are judged together: Σ per serial against outstanding, Σ per document line against what is
 left of it.
@@ -200,8 +203,8 @@ left of it.
 | back to draft / cancel before departure | picks freed | − | — | — | — |
 | pick | picked + | — | — | — | — |
 | dispatch | − | — | + | — | − |
-| departure recorded by mistake (N9-6) | — | − | − | — | + |
-| its goods counted into quarantine | + in quarantine | — | — | — | — |
+| departure recorded by mistake, return authorised (N9-6) | — | — | — | — | — |
+| its goods counted | + counted, in quarantine | − counted | − counted | — | + counted |
 | receipt recorded by mistake (N9-6) | − from storage, then + the counted number in quarantine | — | — | — | — |
 | customer received | — | — | − | + | — |
 | refused at delivery | — | — (*) | − | — | + |
@@ -214,7 +217,9 @@ left of it.
 | return closed, rework or scrap | − | — | — | — | — |
 
 (*) Not given back: sending returned, refused or lost goods again needs a further sales document. A departure recorded by
-mistake gives its quantity back, so the same document is used again (employer, 2026-12-23 04:45 UTC). Fewer pieces arriving than authorised: only the counted ones change anything; the rest stays with the
+mistake gives its counted quantity back, so the same document is used again (employer, 2026-12-23 04:45 UTC; "refused"
+goods are my reading, the card named returned and lost ones). Nothing is freed before the count: pieces that are not found
+stay in transit and can be reported as received or lost. Fewer pieces arriving than authorised: only the counted ones change anything; the rest stays with the
 customer (after acceptance) and may be authorised again. Refused pieces that never arrive are lost goods, still
 owed (DEC-127): their return is counted with what arrived (0 is
 allowed) and closed. Pieces nobody has accounted for stay in transit.
@@ -233,7 +238,7 @@ Roles per N9-1, answered (b) by the employer on 2026-12-22: the material warehou
 | DRAFT, DOCUMENT_MATCHED, PICKED | CANCELLED | `cancelShipment` | warehouse officer, Commercial | reason; picks released |
 | DISPATCHED | CUSTOMER_RECEIVED | `confirmCustomerReceipt` | Commercial, warehouse officer | optional (DEC-020), for any lines, repeatable; the state changes when every piece of every line is accounted for and no return is open |
 | DISPATCHED | RETURN_PENDING | `confirmCustomerReceipt` with refused or lost pieces | same | at once, also while other pieces are unaccounted for; the system opens one return with origin REFUSED per refused line |
-| DISPATCHED, CUSTOMER_RECEIVED | RETURN_PENDING | `authorizeReturn` | Commercial | reason; quantity ≤ received of that line less its earlier returns |
+| DISPATCHED, CUSTOMER_RECEIVED | RETURN_PENDING | `authorizeReturn` | Commercial | reason; quantity ≤ what can still come back of that line, per origin: received − returned, or in transit for a wrong entry, less what is authorised and not yet counted |
 | RETURN_PENDING | (stays) | `confirmCustomerReceipt` | same | the rest of the pieces can still be reported |
 | CUSTOMER_RECEIVED, RETURN_PENDING | RECONCILED | `reconcileShipment` | warehouse manager | every piece accounted for; no open return |
 
@@ -247,14 +252,14 @@ other line needs a receipt.
 QUARANTINE location without any QC release, so nothing can move or pick them (INV-09-10). `closeReturn` posts QC's
 result: RELEASED (new release, to storage), REWORK or SCRAP (out of stock). The decision is PHASE_08's. Reworked goods
 come back like new production: QC release, then `postFgReceipt`. A departure or receipt recorded by mistake is
-corrected here too (N9-6 b): origin DISPATCH_ENTRY_ERROR for pieces still in transit, counted in `refused` from the moment it
-is authorised; origin RECEIPT_ENTRY_ERROR for a whole receipt, sent back by the warehouse manager. Only a return of origin AFTER_ACCEPTANCE can be
+corrected here too (N9-6 b): origin DISPATCH_ENTRY_ERROR for pieces still in transit, counted in `refused` as far as they are
+found when the return is counted; origin RECEIPT_ENTRY_ERROR for a whole receipt, sent back by the warehouse manager. Only a return of origin AFTER_ACCEPTANCE can be
 cancelled, which frees its quantity; the others cannot. Goods under a return are outside stock counts; their
 count is the one in `receiveReturn`.
 
 ### 7.3 Serial (dispatch part of STATE_TRANSITIONS §5.4) and order
 Recomputed inside every transaction that changes these quantities: `IN_PRODUCTION → PARTIALLY_DELIVERED`
-once something has left (even if it all came back later); `→ DELIVERED → CLOSED` in one step when INV-09-07 holds;
+once a departure is recorded (also if it all came back or was a wrong entry: intended, the history stays visible); `→ DELIVERED → CLOSED` in one step when INV-09-07 holds;
 `CLOSED → PARTIALLY_DELIVERED` when it no longer holds. The machine of STATE_TRANSITIONS has no way out of CLOSED; PHASE_02 has to add it (C9-6).
 Order (only after C9-14 is solved): PARTIAL_FULFILLED when anything has left, FULFILLED when every live line is CLOSED,
 and back when one re-opens. Closing the order itself was not asked and is not automatic here.

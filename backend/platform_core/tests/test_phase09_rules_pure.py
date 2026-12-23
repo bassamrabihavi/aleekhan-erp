@@ -76,23 +76,41 @@ def test_refused_lost_and_returned_goods_are_owed_again() -> None:
 
 def test_a_return_needs_the_receipt_of_its_own_line_only() -> None:
     """REV9-21: nobody reported the other line; then seven received, two refused, one unknown."""
-    assert return_refusals(5, already_returned=0, qty=2) == ()
-    assert return_refusals(5, already_returned=4, qty=2) == (Refusal.RETURN_EXCEEDS_DELIVERED,)
-    assert return_refusals(0, already_returned=0, qty=1) == (Refusal.RETURN_EXCEEDS_DELIVERED,)
+    line, too_many = LineFlow(5, received=5), (Refusal.RETURN_EXCEEDS_DELIVERED,)
+    assert return_refusals(line, wrong_entry=False, awaiting_count=0, qty=2) == ()
+    assert return_refusals(line, wrong_entry=False, awaiting_count=4, qty=2) == too_many
+    assert return_refusals(LineFlow(5), wrong_entry=False, awaiting_count=0, qty=1) == too_many
     q = serial_quantities(10, [LineFlow(10, received=7, refused=2)])
     assert (q.in_transit, q.outstanding, delivery_status(q)) == (1, 2, "PARTIALLY_DELIVERED")
 
 
-def test_a_departure_recorded_by_mistake_is_undone_as_a_return() -> None:
-    """DEC-129: no reversal; the pieces count as refused from the moment the return is authorised."""
+def test_a_departure_recorded_by_mistake_frees_only_what_is_counted() -> None:
+    """DEC-129 and REV9-26: ten authorised, three found; the other seven stay in transit."""
     wrong = LineFlow(10)
-    assert delivery_status(serial_quantities(10, [wrong])) == "CLOSED"
-    assert return_refusals(wrong.in_transit, already_returned=0, qty=10) == ()
-    q = serial_quantities(10, [LineFlow(10, refused=10)])
-    assert (q.in_transit, q.outstanding, delivery_status(q, open_returns=1)) == (0, 10, "PARTIALLY_DELIVERED")
-    assert return_refusals(LineFlow(10, received=4).in_transit, already_returned=0, qty=7) == (
-        Refusal.RETURN_EXCEEDS_DELIVERED,
-    )
+    assert return_refusals(wrong, wrong_entry=True, awaiting_count=0, qty=10) == ()
+    q = serial_quantities(10, [wrong])
+    assert (q.outstanding, delivery_status(q, open_returns=1)) == (0, "PARTIALLY_DELIVERED")
+    assert ask(1, left=q.outstanding, document=10) == (
+        Refusal.SHIP_EXCEEDS_ORDER,
+    )  # nothing before the count
+
+    q = serial_quantities(10, [LineFlow(10, refused=3)])
+    assert (q.in_transit, q.outstanding) == (7, 3)
+    assert ask(3, left=q.outstanding, document=3) == ()
+    assert ask(4, left=q.outstanding, document=4) == (Refusal.SHIP_EXCEEDS_ORDER,)
+
+
+def test_returns_of_one_line_are_not_subtracted_twice() -> None:
+    """REV9-28: a second wrong-entry return, accepted goods after one, and the uncounted rest of a return."""
+    too_many = (Refusal.RETURN_EXCEEDS_DELIVERED,)
+    line = LineFlow(10, refused=4)
+    assert return_refusals(line, wrong_entry=True, awaiting_count=0, qty=6) == ()
+    assert return_refusals(line, wrong_entry=True, awaiting_count=0, qty=7) == too_many
+    line = LineFlow(10, received=6, refused=4)
+    assert return_refusals(line, wrong_entry=False, awaiting_count=0, qty=6) == ()
+    line = LineFlow(10, received=10, returned=3)  # five authorised, three arrived
+    assert return_refusals(line, wrong_entry=False, awaiting_count=0, qty=2) == ()
+    assert return_refusals(line, wrong_entry=False, awaiting_count=0, qty=8) == too_many
 
 
 def test_impossible_quantities_are_refused() -> None:

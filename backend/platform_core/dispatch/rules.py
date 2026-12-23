@@ -131,18 +131,19 @@ def serial_quantities(ordered: int, lines: Iterable[LineFlow]) -> SerialQuantiti
     return result
 
 
-def return_refusals(available: int, *, already_returned: int, qty: int) -> tuple[Refusal, ...]:
+def return_refusals(
+    line: LineFlow, *, wrong_entry: bool, awaiting_count: int, qty: int
+) -> tuple[Refusal, ...]:
     """A return is judged on its own line; other lines and the shipment state do not matter.
 
-    ``available`` is what the customer received of the line or, for a departure recorded by mistake, what is
-    still in transit of it.
-
-    ``already_returned`` counts every return of the line that is not cancelled, arrived or not.
+    Accepted goods come back from what the customer still has. A departure recorded by mistake (DEC-129) can
+    only concern pieces in transit. ``awaiting_count`` is what is authorised for the same origin and not yet
+    counted: once counted, the counted pieces are in ``line`` and the rest may be authorised again.
     """
-    _whole("available", available)
-    _whole("already_returned", already_returned)
+    _whole("awaiting_count", awaiting_count)
     _whole("qty", qty, minimum=1)
-    return (Refusal.RETURN_EXCEEDS_DELIVERED,) if already_returned + qty > available else ()
+    available = line.in_transit if wrong_entry else line.received - line.returned
+    return (Refusal.RETURN_EXCEEDS_DELIVERED,) if awaiting_count + qty > available else ()
 
 
 def delivery_status(q: SerialQuantities, *, open_returns: int = 0) -> str | None:

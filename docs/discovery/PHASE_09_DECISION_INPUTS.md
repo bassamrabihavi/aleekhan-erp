@@ -85,7 +85,7 @@ Blocks: `pickShipment`, `dispatchShipment`.
 A serial re-opens by itself when a return is authorised (DEC-020); authorising it is Commercial's act, with a reason.
 Second question, ANSWERED by the employer (card, 2026-12-23 04:45 UTC): sending returned or lost goods again needs a new
 sales document; a departure recorded by mistake keeps its own.
-Blocks: `authorizeReturn`, `receiveReturn`, `closeReturn`.
+Blocks nothing any more.
 
 ## N9-6 = DEC-129 (P1) — correcting a dispatch or a receipt entered by mistake
 **ANSWERED by the employer (card, 2026-12-23 04:33 UTC): option (b), not the recommended (a). It replaces the provisional
@@ -109,14 +109,14 @@ Consequence to manage before the pilot: R9-3 (orders already half delivered).
 - (b) Start with new production only; older goods are shipped outside the system.
 Blocks nothing any more.
 
-## N9-8 (P1) — what may travel together, and swapping between orders
+## N9-8 = DEC-130 (P1) — what may travel together, and swapping between orders
 **ANSWERED by the employer (card, 2026-12-23 04:33 UTC): option (a).** It is the rule already built.
 - (a) **One shipment = one customer, several serials and orders allowed. Goods made for one serial are not given to
   another.** Recommended.
 - (b) As (a), and Commercial may move equal goods between two serials of the same customer.
 Blocks nothing (strict rule built).
 
-## N9-9 (P1) — content of the delivery proof
+## N9-9 = DEC-132 (P1) — content of the delivery proof
 **ANSWERED by the employer (card, 2026-12-23 04:56 UTC): option (a).** It is what the contract already has.
 - (a) **Date, quantity per line, optional file; the receiver's name is optional and visible only to Commercial and the
   warehouse. No telephone number or address.** Recommended.
@@ -128,21 +128,19 @@ Blocks nothing beyond DEC-020.
 - (a) **Fewer: the counted number is received and a discrepancy is opened for the rest, resolved by the manager. More:
   refused, back to QC.** Recommended.
 - (b) Nothing is received until both agree.
-Blocks: `postFgReceipt`, `resolveFgDiscrepancy`.
+Blocks nothing any more.
 
-## N9-11 (P2) — periodic count of finished goods
-**ANSWERED by the employer (card, 2026-12-23 04:49 UTC): option (a).** The contract keeps its N9-11 gate until it has a DEC id.
+## N9-11 = DEC-131 (P2) — periodic count of finished goods
+**ANSWERED by the employer (card, 2026-12-23 04:49 UTC): option (a).**
 - (a) **Same as the material count: blind, approved by another person, difference posted with a reason.** Recommended.
-Blocks: `approveFgCount`.
+Blocks nothing any more.
 
 ## N9-12 = DEC-127 (P1) — goods lost on the way
 **ANSWERED by the employer (card, 2026-12-22 20:01 UTC): option (a), still owed.** In the decision log; the contract gate is lifted. The rules already count it this way (`LineFlow.lost`).
 - (a) **Still owed to the customer: the serial stays open and the pieces are produced or sent again, unless the order is
   lowered.** Recommended.
 - (b) Settled with the customer outside the system; the serial counts as complete with a recorded loss.
-Not defaultable, because it is an agreement with the customer. Until answered a lost quantity cannot be recorded; the
-pieces stay "in transit".
-Blocks: `confirmCustomerReceipt` with a lost quantity.
+Blocks nothing any more.
 
 ## Order of asking
-N9-1, N9-2, DEC-020, N9-7, N9-4 (after DEC-019), then N9-10, N9-5, N9-12, N9-3, N9-6, N9-8, N9-9, N9-11.
+All asked and answered except N9-4, which waits for DEC-019 (PHASE_08).

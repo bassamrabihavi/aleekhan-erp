@@ -1093,15 +1093,12 @@ paths:
       operationId: approveFgCount
       summary: Approve and post the differences
       description: 'Requires permission `fg.count.approve` (planned roles: warehouse_manager; no role holds it before
-        the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED until
-        N9-11 is decided; nothing is written. The approver is not a counter; a surplus above what QC released is
-        refused (INV-09-02).'
+        the matrix is seeded). A record outside the caller''s scope answers 404. The approver is not a counter;
+        a surplus above what QC released is refused (INV-09-02).'
       x-aleekhan-permission: fg.count.approve
       x-aleekhan-planned-roles:
       - warehouse_manager
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N9-11
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2218,11 +2215,12 @@ paths:
       summary: Authorise a return (Commercial)
       description: 'Requires permission `dispatch.return.authorize` (planned roles: commercial_officer, commercial_manager;
         no role holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Per line
-        and in any state after departure: at most what the customer is recorded to have received of that line, less
-        its earlier returns (RETURN_EXCEEDS_DELIVERED). Other lines of the shipment need no receipt. Origin DISPATCH_ENTRY_ERROR
-        corrects a departure recorded by mistake (DEC-129 b): at most the pieces of the line that are still in transit.
-        Only this origin gives the sales document its quantity back; returned, refused and lost goods need a further
-        document.'
+        and in any state after departure: at most what can still come back of that line: received less returned,
+        less what is authorised and not yet counted (RETURN_EXCEEDS_DELIVERED). Other lines of the shipment need
+        no receipt. Origin DISPATCH_ENTRY_ERROR corrects a departure recorded by mistake (DEC-129 b): at most the
+        pieces of the line that are still in transit, less what is authorised and not yet counted. Quantities change
+        only when the goods are counted, by the counted number; only this origin then gives the sales document its
+        quantity back; returned, refused and lost goods need a further document.'
       x-aleekhan-permission: dispatch.return.authorize
       x-aleekhan-planned-roles:
       - commercial_officer

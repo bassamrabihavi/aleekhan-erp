@@ -1,3 +1,47 @@
+VERDICT: PASS (round 4, advisory)
+PHASE/STEP: PHASE_09 / 09.1 — Discovery & Contract (work-ahead, phase not formally started)    COMMIT: eeca1c2 (diff against 2859dd9)
+REVIEWER: aleekhan-reviewer (independent, read-only on code), 2026-12-23, cloud, no ALEEKHAN_PRIVATE_DIR, no PostgreSQL. No P0 or P1 open. REV9-26, -27 and -28 (P2) must be closed before 09.2 / 09.3 build on these texts. Rounds 3, 2 and 1 are kept below.
+
+CHECKS (round 4):
+- R01 ✔ `git diff --stat 2859dd9 eeca1c2`: 12 files, all PHASE_09 or this report folder; status file, lock, handoff and shared registers untouched.
+- R02 ✔ Every answer compared with the decision log (branch gezt1z, 40e6fe5): DEC-020, 107, 108, 109 (b), 125 to 128 (a), 129 (b), 130, 131, 132 (a) agree in option and time. The 04:45 answer on new sales documents is only in DECISION_LOG.md:528 (REV9-29 d). DEC-019 is still OPEN there and is still a gate here.
+- R03 ✔ Design only, no migration. Gaps: REV9-26, REV9-28.
+- R04 ✔ No in-place reversal is left in contract or machine (test); a wrong entry is a mirrored return. Gap: REV9-27.
+- R05 ✔ Reviewer probes: a departure recorded by mistake re-opens the serial; opening stock, earlier deliveries and ALLOCATED are gone; DEC-019 gates pick and dispatch. Gaps: REV9-26, REV9-28.
+- R06 ✔ 48 operations, 41 paths, 63 schemas, 4 MFA permissions counted by the reviewer; merged contract validates; roles per permission agree with DEC-108.
+- R07 n/a No UI.
+- R08 ✔ `tools/secret_scan.py` findings=0 (reviewer run); no personal, money or contact data seen in the diff.
+- R09 ✔ No direct write to other modules. The wrong-receipt route does not fit PHASE_07's committed interface: REV9-27.
+- R10 n/a. R11 n/a.
+- R12 ✔ Reviewer re-run: 46 passed (11 + 35), ruff clean, 496 files formatted, mypy clean on 4 files; same as the logs. Full suite, database and UI not run, as declared.
+- R13 ✔ REPORT §11 to §13 match the diff. Stale header and summary: REV9-29.
+- R14 n/a Left to the employer at Gate time.
+
+ROUND 3 ISSUES: REV9-20 closed (`x-aleekhan-planned-roles`, test). REV9-21 closed (return per line, refusal opens its return at once). REV9-22 and REV9-23 no longer apply (DEC-109 b removed both functions). REV9-24 closed (all ids in the log). REV9-25 closed; the consequence of (f) returns as REV9-27.
+
+ISSUES (new):
+- REV9-26 [P2] docs/discovery/PHASE_09_DISCOVERY.md:203, :216-219, :250; docs/api/planned/phase-09.yaml:2222-2225 — a departure "recorded by mistake" gives the whole authorised quantity back to outstanding and to the sales document at authorisation, before anybody counts. The shortfall rule is written for refused goods only ("lost, still owed"). For this origin, pieces that are not found most likely did leave. The permit is treated differently: given back only at settlement, for what did not leave (:159-161). — repro: ordered 10, departure 10, all 10 authorised as DISPATCH_ENTRY_ERROR, only 3 found: outstanding stays 10 and the document has 10 again; `quantity_refusals` for 10 more returns `()`, so up to 17 pieces leave against 10 ordered, against DEC-128 (a). P2, not P1, because nothing is wired and dispatch is gated by DEC-019. — expected fix: on counting, the uncounted part goes back to "in transit" and is drawn from the document again, and the freed quantity cannot be used before the count; or give back only the counted part. Same rule for stock, document, serial and permit. — regression test required: authorised 10, counted 3.
+- REV9-27 [P2] docs/discovery/PHASE_09_DISCOVERY.md:168-171 (INV-09-13), :89-91; REPORT.md §13 — closing a RECEIPT_ENTRY_ERROR return books the released part with `apply_fg_receipt` under the new QC release. PHASE_07's committed interface (branch w4pp16, 1c90978) refuses this: a receipt needs a submission and a disposition of a final gate (PHASE_07_DISCOVERY.md:849-850, `book.py` `receive`, `QC_RELEASE_UNKNOWN`), and a release from a return has neither. REWORK or SCRAP fails too: units sent back must be ≤ the net received quantity of the batch (P07-INV-17, :472), which is 0 after `reverse_fg_receipt` when this was its only receipt. "A refusal there undoes everything", so the return can never be closed and the goods stay in quarantine. PHASE_08's committed text (8c1ff2a, §4.2b, §4.4) still names `reverseDispatch`, a request with a shipment line only, and two origins. The report cites PHASE_08's acceptance in messages, and nothing from PHASE_07. It fails closed. — expected fix: agree the second booking and the rework / scrap case with PHASE_07 (which receipt id, submission and disposition count), record it in §4 as open until both texts are committed. — regression test required (09.3 / 09.6): wrong receipt of 10, 8 found, closed as RELEASED, REWORK and SCRAP.
+- REV9-28 [P2] backend/platform_core/dispatch/rules.py:134-145 — `already_returned` "counts every return of the line that is not cancelled, arrived or not". Used as written it refuses valid returns. (1) `in_transit` is already reduced by an earlier entry-error return, so that is subtracted twice: line of 10, first 4, then 3 of the remaining 6 → `RETURN_EXCEEDS_DELIVERED`. (2) Origins are mixed: received 6, 4 corrected earlier as an entry error, return of 3 accepted pieces → refused. (3) Authorised 5, only 2 arrived, closed: §6.3 (:217-218) says the other 3 may be authorised again; the rule refuses unless the counted quantity is used. The test passes `already_returned=0` for the entry error, so it does not show this. — expected fix: count per origin, the counted quantity once the return is counted and the authorised one before; nothing for pieces still in transit. State the same in the contract (phase-09.yaml:2220-2222) and in the table constraint. — regression test required: the three cases.
+- REV9-29 [P3] stale or incomplete text —
+  (a) PHASE_09_DECISION_INPUTS.md:134, :136 and phase-09.yaml:1097, :1103: the N9-11 gate stays "until it has a DEC id"; it is DEC-131 now. N9-8 (:112) is DEC-130 and N9-9 (:119) is DEC-132; the ids are missing.
+  (b) Same file :88, :131, :143-145: "Blocks", "Not defaultable" and "until answered a lost quantity cannot be recorded" contradict the answers above them. PHASE_09_DISCOVERY.md:191 still calls lost goods "a proposal".
+  (c) PHASE_09_DISCOVERY.md:236 (guard of `authorizeReturn`) and :129 (Σ per origin) omit the limit for DISPATCH_ENTRY_ERROR, "at most what is in transit", which :250 and the contract have.
+  (d) The answer of 04:45 UTC has no row in DECISION_LOG.csv. The card label passed to this review reads «فقط برای کالای برگشتی» and does not name lost goods; the log and these texts do. PHASE_09_DISCOVERY.md:216 also adds refused goods. Say which part is reading.
+  (e) After a departure that never happened, the serial stays PARTIALLY_DELIVERED although nothing left (`ever_shipped`, reviewer probe). State this as intended or correct it.
+  (f) `returnFgReceipt` and its closing touch the serial and the batch, but INV-09-05 orders from the order line and INV-09-13 from the batch; no single order covers both. PHASE_07 also locks the work order first.
+  (g) REPORT.md:6, :8 and REPORT.json:2 still name 00c068f and "have not confirmed"; REPORT.json:14 says "other N9-x open … N9-12 not defaultable", against REPORT.md:112. REPORT.md:21 says 15 conflicts, there are 16; "Every N9 question is answered" is not true for N9-4.
+
+EMPLOYER ATTENTION:
+- شروع رسمی فاز ۹ هنوز ثبت نشده است؛ این کار فقط آماده‌سازی است.
+- برای اطلاع (DEC-109): سفارش‌هایی که قبل از شروع سیستم نصفه تحویل شده‌اند، در سیستم کامل بدهکار دیده می‌شوند. قبل از پایلوت باید روش ورود آن‌ها (مثلاً فقط با تعداد باقی‌مانده) را تأیید کنید.
+- تأیید کوتاه: برای ارسال دوبارهٔ کالای گم‌شده یا پذیرفته‌نشده در محل مشتری هم، مثل کالای برگشتی، حوالهٔ جدید لازم است؟
+- تا ثبت نهایی جدول گرید (DEC-019) هیچ ارسالی ممکن نیست.
+
+---
+
+# Round 3 (commit 2859dd9) — kept as written
+
 VERDICT: PASS (round 3, advisory)
 PHASE/STEP: PHASE_09 / 09.1 — Discovery & Contract (work-ahead, phase not formally started)    COMMIT: 2859dd9 (diff against 00c068f)
 REVIEWER: aleekhan-reviewer (independent, read-only on code), 2026-12-22, cloud, no ALEEKHAN_PRIVATE_DIR, no PostgreSQL. No P0 or P1 open. REV9-20 … REV9-24 (P2) must be closed before 09.2 / 09.3 build on these texts. Rounds 2 and 1 are kept below.

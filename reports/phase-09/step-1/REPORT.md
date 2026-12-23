@@ -3,11 +3,11 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_09   STEP: 09.1
-COMMIT SHA: 00c068f (rework 1; first version 1805452)
+COMMIT SHA: eeca1c2 reviewed in round 4 (first version 1805452); §14 comes after it
 BRANCH: claude/project-thread-3syo2e (base: claude/project-thread-gezt1z at 0277598)
-STATUS: PARTIAL — documents, planned contract and pure rules done; PHASE_07 / 08 have not confirmed the interface;
-        [answered later, see 9]; the phase is not formally started, so no step state is recorded in PROJECT_STATUS.json
-TIME (UTC): 2026-12-22
+STATUS: PARTIAL — documents, planned contract and pure rules done; PHASE_07 / 08 accepted the interface in
+        messages (one point open, §14); the phase is not formally started, so no step state is recorded in PROJECT_STATUS.json
+TIME (UTC): 2026-12-22 / 23
 IMPLEMENTER: Claude Code (this thread's main session)
 MACHINE: cloud, without ALEEKHAN_PRIVATE_DIR
 ```
@@ -18,12 +18,12 @@ Authority to work ahead: employer, project chat 2026-12-22 16:31 and 16:33 UTC (
 included). PHASE_09.md forbids executing a dependent phase before its Gate; so nothing here is wired, migrated or routed.
 
 ## 2. Changes (all new files)
-- `docs/discovery/PHASE_09_DISCOVERY.md` — scope, 15 conflicts C9-x, needs from other phases, tables, 13 invariants,
+- `docs/discovery/PHASE_09_DISCOVERY.md` — scope, 16 conflicts C9-x, needs from other phases, tables, 13 invariants,
   quantity rules, state machines, UI binding, 9 risks, Gate trace.
 - `docs/discovery/PHASE_09_DECISION_INPUTS.md` — DEC-020 and N9-1 … N9-12; `…_PACKET_DRAFT_FA.md` for the employer.
 - `docs/api/planned/phase-09.yaml` — 48 planned operations on 41 paths, 63 schemas, step 09.4, not routed.
 - `backend/platform_core/dispatch/rules.py` — pure rules prepared for 09.3; imported by tests only.
-- Tests `test_api_contract_planned_phase09.py` (11), `test_phase09_rules_pure.py` (35).
+- Tests `test_api_contract_planned_phase09.py` (11), `test_phase09_rules_pure.py` (36).
 Not touched: status file, lock, shared registers, `openapi-draft.yaml`, permission matrix, CHANGELOG.
 
 ## 3. Migrations
@@ -35,7 +35,7 @@ None.
 | `ruff check .` + `ruff format --check .` (backend) | PASS | `ruff.txt` |
 | `mypy` on the 4 new Python files | PASS | `mypy.txt` |
 | `pytest test_api_contract_planned_phase09.py` (includes OpenAPI validation of the merged contract) | 11 passed | `pytest-contract-planned-phase09.txt` |
-| `pytest test_phase09_rules_pure.py` | 35 passed | `pytest-rules-pure.txt` |
+| `pytest test_phase09_rules_pure.py` | 36 passed | `pytest-rules-pure.txt` |
 | `tools/secret_scan.py` | findings=0 | `secret_scan.txt` |
 
 Not run: the rest of the backend suite, database tests, UI (no existing file was changed).
@@ -109,4 +109,13 @@ shipment line (2026-12-23 05:32 UTC). N9-8 (a) is the rule already built.
 New sales document only for returned and lost goods, answered 04:45 UTC; texts and one contract description.
 N9-11 answered (a) at 04:49 UTC, as recommended; texts only.
 N9-9 answered (a) at 04:56 UTC. The two short questions of N9-2 are dropped: year + number and drawing per line cover every case.
-Every N9 question is answered; the grade gate (DEC-019, N9-4) is PHASE_08's.
+Every N9 question is answered except N9-4, which waits for DEC-019 (PHASE_08).
+
+## 14. After review R4 (PASS, advisory)
+| Issue | Change |
+|---|---|
+| REV9-26 | a wrong departure frees nothing before the count, then only the counted pieces; test 10 authorised, 3 found |
+| REV9-27 | PHASE_07 confirmed RELEASED with the original submission; REWORK / SCRAP of a batch with a second receipt is open (INV-09-13), fails closed |
+| REV9-28 | `return_refusals` counts per origin and only what awaits its count; the three cases tested |
+| REV9-29 | texts, DEC-130 … 132 and gates brought up to date |
+These edits are not re-reviewed.
