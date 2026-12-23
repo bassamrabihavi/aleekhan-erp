@@ -9,7 +9,7 @@ note or margin basis. A consumer that needs a figure reads it through the API wi
 
 | Event | Written when | Ids besides `id` |
 |---|---|---|
-| `costing.rate_card.created` | a rate card is created | `resource_class_id` |
+| `costing.rate_card.created` | a rate card is created | `resource_class_id` (null for the overhead card) |
 | `costing.rate_revision.proposed` | a rate is proposed | `card_id`, `revision_no` |
 | `costing.rate_revision.approved` | another person approves it | same |
 | `costing.rate_revision.rejected` | another person rejects it | same |
@@ -41,6 +41,7 @@ note or margin basis. A consumer that needs a figure reads it through the API wi
 | `hr.certificate.revoked` | a certificate is revoked | same |
 | `hr.training_record.created` | a training is recorded | `member_id` |
 | `hr.training_record.completed` | a training in progress gets its result | same |
+| `hr.labour_rate_run.created` | HR has computed a labour rate run | `resource_class_id` |
 | `analytics.metric_revision.proposed` | a metric definition is proposed | `metric_id`, `revision_no` |
 | `analytics.metric_revision.approved` | another person approves it | same |
 | `analytics.metric_revision.rejected` | another person rejects it | same |
@@ -50,7 +51,8 @@ note or margin basis. A consumer that needs a figure reads it through the API wi
 
 **No event about pay.** A pay change request, its decisions, the pay record and every read of pay write audit rows
 (`hr.pay_change_request.*`, `hr.pay_record.create`, `hr.pay.read`) and, for reads, `hr_pay_access_log`; nothing goes to
-the outbox (discovery 6.6). A labour rate run cannot be made yet and has no event type.
+the outbox (discovery 6.6). The event of a labour rate run says neither the member
+count nor whether its rate is hidden, and its audit row (`hr.labour_rate_run.create`) does not either.
 
 Limits today:
 

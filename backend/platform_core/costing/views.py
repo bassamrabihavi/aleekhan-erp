@@ -10,7 +10,7 @@ from typing import Any
 
 from platform_core.engine.redaction import REDACTED
 
-from .access import Access, run_restricted
+from .access import Access, run_hidden
 from .models import (
     CostComponent,
     Estimate,
@@ -22,6 +22,7 @@ from .models import (
     RateCard,
     RateRevision,
 )
+from .policy import HiddenReason
 from .pure import WAITING_UNIT, exact, unit_cost
 
 
@@ -71,16 +72,18 @@ def _period(r: RateRevision | MaterialPriceRevision) -> dict[str, Any]:
 
 
 def rate_revision(r: RateRevision, access: Access) -> dict[str, Any]:
-    """``small_group`` tells how the rate is treated: true below the threshold of P10-D8."""
-    small = run_restricted(r.labour_rate_run)
+    """``hidden_reason`` = why the amount needs ``hr.payroll.read`` (P10-D8), whoever reads; null = it does
+    not. ``small_group`` = the group is below the threshold."""
+    why = run_hidden(r.labour_rate_run)
     out = {
         **_period(r),
         "card_id": str(r.card_id),
         "revision_no": r.revision_no,
         "labour_rate_run_id": _id(r.labour_rate_run_id),
-        "small_group": small,
+        "small_group": why == HiddenReason.SMALL_GROUP,
+        "hidden_reason": why,
     }
-    if small and not access.payroll:
+    if why and not access.payroll:
         del out["amount_rial"]
         out["reason"] = REDACTED
     return out

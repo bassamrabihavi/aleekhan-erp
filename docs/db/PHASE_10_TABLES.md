@@ -4,8 +4,8 @@ Status: built 2026-12-22 from `docs/discovery/PHASE_10_DISCOVERY.md` sections 5 
 Kept apart from `ERD.md` while several phases work in parallel; merged there when the migrations get their final
 numbers. **No data is seeded**: no rate, price, metric or person. Permissions and roles are seeded by 1004 (P10-D1 (a),
 PROVISIONAL: [PHASE_10_PERMISSION_MATRIX.md](../security/PHASE_10_PERMISSION_MATRIX.md)). DEC-021 is answered: (c), labour
-rates are computed from real pay; machine and overhead rates are entered. P10-D9 is answered: (a), pay is the full cost
-to the employer; the minutes it is divided by are open. P10-D8 is PROVISIONAL too, P10-D2 .. D7 are open; DEC-022 is
+rates are computed from real pay; machine and overhead rates are entered, overhead per minute of labour. P10-D9 is answered:
+pay is the full cost to the employer for one whole Jalali year, divided by the attendance minutes of that year. P10-D8 is PROVISIONAL too, P10-D2 .. D7 are open; DEC-022 is
 answered for the owner, the names of the approvers are open.
 
 ## 1. Migrations (temporary numbers, app `platform_core`)
@@ -15,6 +15,7 @@ answered for the owner, the names of the approvers are open.
 | `1002_phase10_db_guards` | exclusion constraints, ciphertext CHECKs, `phase10_*` trigger functions, generic triggers, view `hr_pay_record_period_v`, `fk_` renaming | all removed, names restored |
 | `1003_phase10_rollback_guard` | seeds nothing | **refused** (`PHASE10_ROLLBACK_REFUSED`) while any PHASE_10 row exists |
 | `1004_phase10_matrix_v100` | permission matrix v10.0: 29 permissions, 4 new roles, 40 grants; no person; no schema change | **refused** (`PHASE10_MATRIX_ROLLBACK_REFUSED`) while a person holds a new role |
+| `1005_phase10_labour_overhead` | `hr_labour_rate_run.reveals_pay` with its CHECK; one overhead card per driver; an overhead line may say `RATE_MISSING` without a source, a priced one names the card and number of its rate (trigger); matrix v10.1: `hr.labour_rate.run` for `hr_officer` | **refused** (`PHASE10_LABOUR_ROLLBACK_REFUSED`) while a labour rate run, or an overhead line that is priced or has `RATE_MISSING`, exists |
 
 No existing table, trigger or function is changed (tested: the schema at `0057` is equal before and after).
 To renumber: rename the files, move the dependency of the first one, set `PREVIOUS_VERSIONS` of 1004 to the matrix
@@ -26,8 +27,8 @@ S2 operational, S3 confidential, S4 pay. "Append-only" = UPDATE and DELETE are r
 
 | Table | Content | Class |
 |---|---|---|
-| `costing_rate_card` | code, kind LABOUR / MACHINE / OVERHEAD with its unit; SKILL class, MACHINE_CLASS or driver; one card per class | S3 |
-| `costing_rate_revision` | amount, period, proposer, decider, note; labour rate run (LABOUR only) | S3; **S4** for a small group |
+| `costing_rate_card` | code, kind LABOUR / MACHINE / OVERHEAD with its unit; SKILL class, MACHINE_CLASS or driver; one card per class, one per driver (`LABOUR_MINUTE`, the only approved one: engine) | S3 |
+| `costing_rate_revision` | amount, period, proposer, decider, note; labour rate run (LABOUR only) | S3; **S4** when its run has `small_group` or `reveals_pay` |
 | `costing_material_price_revision` | the same per (material, unit, basis); `valid_until`, supplier | S3 |
 | `costing_estimate` | style, BOM and OPC revision, quantity, `as_of`, completeness, hash, total | S3 |
 | `costing_estimate_line` | append-only; component, source, quantity, rate or price revision, amount or problem | S3 |
@@ -38,7 +39,7 @@ S2 operational, S3 confidential, S4 pay. "Append-only" = UPDATE and DELETE are r
 | `hr_pay_change_decision` | append-only; one per stage and one per person | **S4** |
 | `hr_pay_record` | append-only; the approved ciphertext and start date | **S4** |
 | `hr_pay_access_log` | append-only; reader, member, purpose, time, request | S4 |
-| `hr_labour_rate_run`, `hr_labour_rate_run_input` | append-only; SKILL class, pay date, member count, minutes, hash, rule version, small-group flag; the pay record and minutes of each member. No value, no rate | **S4** |
+| `hr_labour_rate_run`, `hr_labour_rate_run_input` | append-only; SKILL class, pay date, member count, minutes, hash, rule version, small-group flag, `reveals_pay`; the pay record and minutes of each member. No value, no rate | **S4** |
 | `analytics_metric`, `analytics_metric_revision` | code; formula, sources, dimensions, decision / publish / retire stamps | S2 |
 | `analytics_metric_snapshot`, `analytics_metric_lineage` | append-only; value or state per period and dimension values; source rows | S2/S3 |
 
@@ -100,7 +101,10 @@ than the author, one ISSUED per quote. Afterwards only the closing status change
 OVERHEAD revisions must not. A run is of a SKILL class and not of a future date. Each input is the pay record of that
 member in force on `pay_as_of`, one per member. At commit the number of inputs equals `member_count` and their minutes
 add up to `total_minutes`; afterwards the set is closed. `small_group` is true for one member; the size above that is
-P10-D8 and not checked. `input_hash` must cover record ids, minutes and rule, never a pay value: the hash of one value
+P10-D8 and not checked. `reveals_pay` (1005) = the rate is hidden from everybody without `hr.payroll.read`; true for every
+small group (CHECK). The engine decides it once, against the runs that are visible at that moment, and like the row it never
+changes. Rows from before 1005 have true. `total_minutes` and `minutes` are attendance minutes of the whole Jalali year that
+contains `pay_as_of`, because a pay value is for one whole Jalali year. `input_hash` must cover record ids, minutes and rule, never a pay value: the hash of one value
 can be found by trying.
 
 **Metrics.** One PUBLISHED revision per metric. A snapshot belongs to a PUBLISHED revision, uses its dimensions and has
@@ -118,7 +122,8 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
   revision; 10.3 opens this with its rule and test.
 - Coverage of an estimate beyond section 3: which alternative is used and that only one is, optional operations, waiting
   time, the machine and set-up lines of an operation that already has its labour line, several skill classes in one
-  operation (one line per component and source), tooling, packaging, fixed cost and overhead: 10.3.
+  operation (one line per component and source), tooling, packaging and fixed cost: 10.3. That there is an overhead line, and
+  that its minutes are those of the `LABOUR` lines (without set-up): engine.
 - An approved BOM revision without any line: the guard has nothing to look for; the engine names it `BOM_INCOMPLETE`
   (REV-1032, tested).
 - An end date of today or later that an estimate with a later `as_of` already uses.
@@ -148,9 +153,12 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
 - The order of metric snapshots by the time of their sources, and dimensions and sources outside the lists of
   `analytics/policy.py` (both empty while P10-D5 and P10-D7 are open): engine. The database refuses only pay, rate, estimate
   and quote tables. A maximum age of a source is an open rule.
-- That a labour rate equals the result of its run, the minutes, and which members belong to a group
-  (all of them, LEARNER included?): engine, after the minutes basis is decided. Pay is the full cost to the
-  employer (P10-D9 (a)).
+- That a labour rate equals the result of its run, the minutes, which members belong to a group (all active ones with the
+  skill on the day, LEARNER included) and whether `reveals_pay` is right: engine (`hr/labour_runs.py`, `hr/disclosure.py`).
+  A run needs an APPROVED calendar for **every day of the Jalali year**. When a new calendar revision overlaps an approved one, the
+  old one becomes SUPERSEDED as a whole and counts for no day any more. So a revision that starts in the middle of the year leaves
+  the first part of the year without a calendar and every run of that year is refused, with the first missing date, until
+  a revision that covers it is approved. The same holds for a past year whose calendar was replaced.
 - Technical limits of an estimate, so that no result overflows and no refusal depends on a rate or price (engine,
   `costing/pure.check_limits`): at most 10^7 products, whole numbers only; a rate or price of at most 10^9 rial; at most
   10^9 - 1 units of material (in the unit of the price in force) and minutes together. A stored amount above
@@ -158,9 +166,10 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
 - Start day of a time standard against `as_of`, its revalidation flag and its output unit: engine, named problems
   `TIME_STANDARD_MISSING` and `UOM_CONVERSION_MISSING`. A standard that is already superseded is not used for an earlier
   `as_of`.
-- Hiding the rate of a small group (P10-D8, PROVISIONAL: fewer than 3 members): it is stored in clear in
+- Hiding the rate of a small group (P10-D8, PROVISIONAL: fewer than 3 members) or of a run with `reveals_pay`: it is stored in clear in
   `costing_rate_revision` and `costing_estimate_line` and hidden by the engine (`costing/access.py`).
-- Source rows of `OVERHEAD_DRIVER` and `COMPONENT_POLICY` lines: their tables do not exist yet (policy open).
+- Source rows of `COMPONENT_POLICY` lines: their table does not exist yet (policy open). A priced overhead line names the rate
+  card as its source (1005).
 - Class of a rate against the class of the operation, and the unit of a price against the stock unit: engine.
 - Audit and outbox rows, permissions, MFA, "read implies log row": engine and API (10.3, 10.4).
 - Privileges of the database roles (`ops/db/grants.sql`): see the step hand-off; the read-only role would get SELECT

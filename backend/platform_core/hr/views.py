@@ -11,7 +11,7 @@ from typing import Any
 
 from django.views.decorators.debug import sensitive_variables
 
-from platform_core.costing.policy import pay_restricted
+from platform_core.costing.policy import HiddenReason, hidden_reason
 from platform_core.costing.views import _head, _id, _iso, dec
 from platform_core.workforce.models import SkillLevel, SkillStatus, SkillValidity
 
@@ -126,12 +126,30 @@ def member_pay_record(r: PayRecord, value: Decimal, effective_to: dt.date | None
 
 
 def labour_rate_run(r: LabourRateRun) -> dict[str, Any]:
-    """No amount and no member. ``small_group`` as in ``costing.views``: how the rate is treated (P10-D8)."""
+    """The answer to HR: no amount and no member. ``hidden_reason`` as in ``costing.views`` (P10-D8)."""
+    why = _hidden(r)
     return {
         "id": str(r.pk),
         "resource_class_id": str(r.resource_class_id),
         "as_of": _iso(r.pay_as_of),
         "member_count": r.member_count,
-        "small_group": pay_restricted(r.member_count, flagged_small=r.small_group),
+        "small_group": why == HiddenReason.SMALL_GROUP,
+        "hidden_reason": why,
         "rule_version": r.rule_version,
+    }
+
+
+def _hidden(r: LabourRateRun) -> HiddenReason | None:
+    return hidden_reason(r.member_count, flagged_small=r.small_group, reveals_pay=r.reveals_pay)
+
+
+def labour_rate_run_item(r: LabourRateRun) -> dict[str, Any]:
+    """For Finance, to propose a rate from: neither the number of members nor their minutes."""
+    why = _hidden(r)
+    return {
+        "id": str(r.pk),
+        "resource_class_id": str(r.resource_class_id),
+        "as_of": _iso(r.pay_as_of),
+        "hidden": why is not None,
+        "hidden_reason": why,
     }

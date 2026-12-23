@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.1004_phase10_matrix_v100"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.1005_phase10_labour_overhead"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -1538,8 +1538,8 @@ _PHASE10: tuple[EventSpec, ...] = (
         "costing.rate_card.created",
         CST,
         "costing.rate_card",
-        "rate card created",
-        {"id": U, "resource_class_id": U},
+        "rate card created; no class for the overhead card",
+        {"id": U, "resource_class_id": _NU},
     ),
     *(
         _spec(
@@ -1608,6 +1608,13 @@ _PHASE10_HR: tuple[EventSpec, ...] = (
             {"id": U, "member_id": U},
         )
         for v in ("created", "completed")
+    ),
+    _spec(
+        "hr.labour_rate_run.created",
+        HRM,
+        "hr.labour_rate_run",
+        "labour rate run made; no member, count, minutes or outcome",
+        {"id": U, "resource_class_id": U},
     ),
     *(
         _spec(

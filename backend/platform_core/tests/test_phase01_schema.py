@@ -313,6 +313,7 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         "product_data_steward": "4.0",
         "production_manager": "6.0",
         **{code: "10.0" for code in phase10_roles},
+        "hr_officer": "10.1",  # 1005
         "owner_admin": "10.0",
         "management_viewer": "10.0",
         "commercial_officer": "10.0",

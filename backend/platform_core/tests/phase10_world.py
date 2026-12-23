@@ -68,6 +68,13 @@ POLICY = policy.CostPolicy(
 )
 
 
+def with_overhead(base: policy.CostPolicy) -> policy.CostPolicy:
+    """TEST-ONLY: ``base`` with the shipped rule for overhead."""
+    charge = policy.CURRENT.charges[policy.OpenComponent.OVERHEAD]
+    charges = {**base.charges, policy.OpenComponent.OVERHEAD: charge}
+    return policy.CostPolicy(charges=MappingProxyType(charges), setup_batches=base.setup_batches)
+
+
 def close_policy(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(policy, "CURRENT", POLICY)
 

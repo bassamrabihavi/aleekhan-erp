@@ -39,7 +39,6 @@ from platform_core.engine.events import CATALOGUE
 from platform_core.hr import commands, pay, policy, skills, vault, views
 from platform_core.hr.models import (
     Certificate,
-    LabourRateRun,
     PayAccessLog,
     PayChangeRequest,
     PayRecord,
@@ -594,18 +593,8 @@ def test_the_list_shows_the_own_stage_without_values(maker: Who, deciders: list[
 
 
 # ------------------------------------------------------------------------------------------------ labour rate
-def test_a_labour_rate_run_is_refused_and_its_summary_has_no_amount() -> None:
-    run = f.labour_run()
-    count = LabourRateRun.objects.count()
-    hr = w.holder("hr.labour_rate.run")
-    from platform_core.costing import rates
-
-    exc = refused(
-        R10.COSTING_METHOD_NOT_APPROVED, rates.create_labour_rate_run, hr.caller,
-        resource_class_id=run.resource_class_id, as_of="2020-01-01",
-    )  # fmt: skip
-    assert exc.code == ErrorCode.RULE_NOT_APPROVED and LabourRateRun.objects.count() == count
-    matches("LabourRateRunSummary", views.labour_rate_run(run))
+def test_the_summary_of_a_labour_rate_run_has_no_amount() -> None:
+    matches("LabourRateRunSummary", views.labour_rate_run(f.labour_run()))
 
 
 # ------------------------------------------------------------------------------------------------ leaks
@@ -881,5 +870,8 @@ def test_every_hr_and_metric_event_is_documented_and_none_is_about_pay() -> None
 
     doc = (settings.BASE_DIR.parent / "docs/integration/PHASE_10_EVENTS.md").read_text(encoding="utf-8")
     ours = [n for n in CATALOGUE.event_types if n.startswith(("hr.", "analytics."))]
-    assert len(ours) == 15 and [n for n in ours if f"`{n}`" not in doc] == []
-    assert not [n for n in ours if "pay" in n or "rate" in n]
+    assert len(ours) == 16 and [n for n in ours if f"`{n}`" not in doc] == []
+    # a labour rate run says only that it exists and for which class: no count, no rate, not if it is hidden
+    assert [n for n in ours if "pay" in n or "rate" in n] == ["hr.labour_rate_run.created"]
+    (schema,) = CATALOGUE.as_dict()["hr.labour_rate_run.created"]["versions"].values()
+    assert set(schema["properties"]) == {"id", "resource_class_id"}

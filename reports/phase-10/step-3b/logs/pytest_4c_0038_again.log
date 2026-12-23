@@ -1,0 +1,6 @@
+============================= test session starts ==============================
+collecting ... collected 1 item
+
+platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly PASSED [100%]
+
+======================== 1 passed in 200.87s (0:03:20) =========================

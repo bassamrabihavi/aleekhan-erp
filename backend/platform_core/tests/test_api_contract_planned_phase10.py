@@ -126,7 +126,7 @@ def test_paths_do_not_collide_with_the_served_contract_and_one_waits_for_phase_0
     assert planned()["paths"]["/hr/performance-summary"]["get"]["x-aleekhan-planned-reason"]
     names = set(_schemas()) & set(oc.spec()["components"]["schemas"])
     assert not names  # the merge renames nothing
-    assert len(ids) == len(set(ids)) == 44
+    assert len(ids) == len(set(ids)) == 45
     assert not set(ids) & {op["operationId"] for _p, _m, op in oc.operations()}
     for path, item in planned()["paths"].items():
         assert path.startswith(("/costing/", "/hr/", "/analytics/")) and path.isascii(), path
@@ -214,17 +214,21 @@ def test_a_labour_rate_comes_only_from_a_run_and_the_run_answers_without_the_rat
     run = next(op for _p, _m, op in _operations() if op["operationId"] == "createLabourRateRun")
     assert run["x-aleekhan-pending-proposal"] == ["P10-D8", "P10-D9"]
     names = _reachable(run)
-    assert names == {"LabourRateRunCreateRequest", "LabourRateRunSummary"}
+    assert names == {"LabourRateRunCreateRequest", "LabourRateRunSummary", "HiddenReason"}
     assert set(_schemas()["LabourRateRunSummary"]["properties"]) == {
         "id",
         "resource_class_id",
         "as_of",
         "member_count",
         "small_group",
+        "hidden_reason",
         "rule_version",
     }
     revision = _schemas()["CostRateRevision"]
-    assert {"labour_rate_run_id", "small_group"} <= set(revision["required"])
+    assert {"labour_rate_run_id", "small_group", "hidden_reason"} <= set(revision["required"])
+    assert set(_schemas()["LabourRateRunItem"]["properties"]) == {
+        "id", "resource_class_id", "as_of", "hidden", "hidden_reason",
+    }  # fmt: skip
     assert "amount_rial" not in revision["required"]  # absent for a small group, never null
     propose = _schemas()["CostRateRevisionProposeRequest"]
     base = {"effective_from": "2020-01-01", "reason": "synthetic"}

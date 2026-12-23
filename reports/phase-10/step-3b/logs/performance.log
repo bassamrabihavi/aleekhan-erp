@@ -1,0 +1,6 @@
+disclosure.reveals, no database, synthetic groups, threshold 3 (one question = the time a new run waits under the audit chain lock)
+300 people 10 groups of 30 36 months churn 1 visible 177 hidden 183 worst 0.16 last new 0.15 old 0.50
+300 people 10 groups of 60 36 months churn 3 visible 298 hidden 62 worst 5.93 last new 6.31 old 8.92
+300 people 10 groups of 30 60 months churn 1 visible 290 hidden 310 worst 2.79 last new 2.66 old 5.02
+the same algorithm with fractions, 300 people, 600 runs of 60: 13.9 s (rejected)
+whole createLabourRateRun on PostgreSQL, 200 members, identical runs: 1st 0.09 s, 40th 0.11 s

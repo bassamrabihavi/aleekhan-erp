@@ -2,10 +2,11 @@
 
 Design: docs/discovery/PHASE_10_DISCOVERY.md sections 5 to 7, docs/db/PHASE_10_TABLES.md. DEC-021 (c),
 employer 2026-12-22: a labour rate is computed inside HR from the real pay of a skill group and names its
-run (``hr_labour_rate_run``, INV-10-16); machine and overhead rates are entered. P10-D9 (a): pay is the full
-cost to the employer. OPEN: the minutes it is divided by, overhead drivers, tooling / packaging / fixed
+run (``hr_labour_rate_run``, INV-10-16); machine and overhead rates are entered, overhead per minute of
+labour. P10-D9 (a): pay is the full cost to the employer. OPEN: set-up, waiting, tooling / packaging / fixed
 cost, P10-D2 .. D4. The tables hold no rate, price, margin or validity and decide no costing rule. The rate
-of a small group reveals pay: hiding it is P10-D8 (PROVISIONAL, ``policy``) and the task of the API.
+of a small group, or of one that differs little from another, reveals pay: hiding it is P10-D8 (PROVISIONAL,
+``policy``, ``access``).
 
 Guards of migration 1002: resource class kind of a card, no overlapping APPROVED / SUPERSEDED period per key,
 decided content frozen, estimate lines only while the estimate is DRAFT and their exact sources, the total is
@@ -67,6 +68,11 @@ class RateCard(AuditColumns):
                 fields=["resource_class"],
                 condition=Q(resource_class__isnull=False),
                 name="uq_costing_rate_card_class",
+            ),
+            UniqueConstraint(  # the same for the overhead
+                fields=["overhead_driver"],
+                condition=Q(overhead_driver__isnull=False),
+                name="uq_costing_rate_card_driver",
             ),
             CheckConstraint(condition=Q(code__regex=CODE_PATTERN), name="ck_costing_rate_card_code"),
             CheckConstraint(condition=trimmed_nonempty("name_fa"), name="ck_costing_rate_card_name"),
@@ -340,7 +346,8 @@ RATED = [*TIMED, CostComponent.OVERHEAD]
 
 
 class EstimateLine(CreatedColumns):
-    """Append-only while the estimate is DRAFT. ``source_id`` names a row of the table of ``source_kind``."""
+    """Append-only while the estimate is DRAFT. ``source_id`` names a row of the table of ``source_kind``; for
+    OVERHEAD_DRIVER it is the rate card, with the number of the rate revision (1005)."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     estimate = _fk("platform_core.Estimate")
@@ -393,6 +400,13 @@ class EstimateLine(CreatedColumns):
                     source_revision_no__isnull=True,
                     problem__isnull=False,
                     problem__in=SOURCE_MISSING,
+                )
+                | Q(  # no overhead rate in force: there is no card revision to name
+                    source_id__isnull=True,
+                    source_revision_no__isnull=True,
+                    source_kind=LineSourceKind.OVERHEAD_DRIVER,
+                    problem__isnull=False,
+                    problem=EstimateProblem.RATE_MISSING,
                 ),
                 name="ck_costing_estimate_line_source",
             ),

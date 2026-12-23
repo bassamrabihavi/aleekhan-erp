@@ -33,7 +33,7 @@ class R10(StrEnum):
     RATE_CLASS_MISMATCH = "RATE_CLASS_MISMATCH"
     # --- 409 STATE_TRANSITION_NOT_ALLOWED
     STATE_NOT_ALLOWED = "STATE_NOT_ALLOWED"  # 10.3
-    CARD_ALREADY_EXISTS = "CARD_ALREADY_EXISTS"  # 10.3: the code or the resource class has a card
+    CARD_ALREADY_EXISTS = "CARD_ALREADY_EXISTS"  # 10.3: the code, the class or the overhead has a card
     PERIOD_ALREADY_USED = "PERIOD_ALREADY_USED"  # 10.3: an estimate uses the old revision after the new start
     ESTIMATE_INCOMPLETE = "ESTIMATE_INCOMPLETE"
     ESTIMATE_NOT_REVIEWED = "ESTIMATE_NOT_REVIEWED"

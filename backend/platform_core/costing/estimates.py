@@ -49,6 +49,7 @@ from .models import (
     EstimateStatus,
     MaterialPriceRevision,
     PeriodStatus,
+    RateKind,
     RateRevision,
 )
 from .p10common import (
@@ -194,10 +195,19 @@ def collect_inputs(bom: BomRevision, opc: OpcRevision, *, quantity: Decimal, as_
         ],
         rates=[
             RateIn(
-                r.pk, r.card.kind, r.card.resource_class_id, r.amount_rial, r.effective_from, r.effective_to
+                r.pk,
+                r.card.kind,
+                r.card.resource_class_id,
+                r.amount_rial,
+                r.effective_from,
+                r.effective_to,
+                r.card_id,
+                r.revision_no,
             )
             for r in RateRevision.objects.filter(
-                in_force, card__resource_class_id__in=class_ids
+                in_force,
+                models.Q(card__resource_class_id__in=class_ids)
+                | models.Q(card__kind=RateKind.OVERHEAD, card__overhead_driver=policy.OVERHEAD_DRIVER),
             ).select_related("card")
         ],
         units=dict(MaterialUom.objects.values_list("code", "unit_group")),

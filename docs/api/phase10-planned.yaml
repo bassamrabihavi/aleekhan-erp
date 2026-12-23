@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: Aleekhan Factory Platform API - PHASE_10 operations
-  version: 10.4.0-draft
+  version: 10.5.0-draft
   description: |
     DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), PROVISIONAL). No person holds one of the new roles yet; without a role every operation answers 403.
     Kept apart from openapi-draft.yaml while several phases work in parallel; the merge is done with the PHASE_06 thread. No schema name collides with that file.
     Common parameters, headers and responses are references into openapi-draft.yaml. Temporary ids P10-*: docs/discovery/PHASE_10_DISCOVERY.md and PHASE_10_DECISION_PACKET_DRAFT.md.
-    DEC-021 is answered (c) and P10-D9 (a). Operations keep naming them because follow-ups are open: overhead drivers, tooling, packaging and fixed cost (DEC-021) and the minutes basis of the labour rate (P10-D9).
+    DEC-021 is answered (c), overhead is charged per labour minute, and P10-D9 is answered (a) with a pay value for one whole Jalali year. Operations keep naming DEC-021 because follow-ups are open (set-up, waiting, tooling, packaging and fixed cost), and P10-D9 because our own choices in it are not confirmed yet.
     Technical limits, no business rule: at most 10000000 products in one estimate, whole numbers only; a rate or material price of at most 1000000000 rial; at most 999999999 units of material and minutes together in one estimate (400 INVALID on quantity); at most 1000 values in one metric query (400 INVALID on dimensions).
     Every answer is no-store. An operation without a request body refuses a body with fields. A permission held outside the GLOBAL scope gives an empty list and 404 everywhere else.
 security:
@@ -22,6 +22,12 @@ x-aleekhan-refusal-reasons:
   - PAY_START_NOT_AFTER_LATEST
   - METRIC_DIMENSION_NOT_ALLOWED
   - METRIC_SOURCE_NOT_ALLOWED
+  - LABOUR_GROUP_EMPTY
+  - LABOUR_PAY_MISSING
+  - LABOUR_ASSIGNMENT_MISSING
+  - LABOUR_CALENDAR_NOT_APPROVED
+  - LABOUR_SHORT_DAY
+  - LABOUR_NO_MINUTES
   STATE_TRANSITION_NOT_ALLOWED:
   - STATE_NOT_ALLOWED
   - CARD_ALREADY_EXISTS
@@ -82,6 +88,8 @@ paths:
       - costing-rate
       operationId: createCostRateCard
       summary: Create a labour, machine or overhead rate card
+      description: One card per resource class and one overhead card (409 CARD_ALREADY_EXISTS). LABOUR_MINUTE is the
+        only approved overhead driver.
       x-aleekhan-permission: costing.rate.propose
       x-aleekhan-blocked-by:
       - DEC-021
@@ -166,7 +174,8 @@ paths:
       operationId: proposeCostRateRevision
       summary: Propose a rate from a start date
       description: A labour rate comes only from a labour rate run of the class of its card; the server computes
-        the amount and a typed amount is refused (DEC-021 (c), INV-10-16). Machine and overhead rates are entered.
+        the amount and a typed amount is refused (DEC-021 (c), INV-10-16). Machine and overhead rates are entered. When
+        hidden_reason is not null, the proposer does not see the amount without hr.payroll.read.
       x-aleekhan-permission: costing.rate.propose
       x-aleekhan-blocked-by:
       - DEC-021
@@ -220,6 +229,8 @@ paths:
       - costing-rate
       operationId: decideCostRateRevision
       summary: Approve or reject a rate (never by its proposer)
+      description: A labour rate with a hidden_reason is decided WITHOUT seeing its amount. That is possible because it
+        is computed from the run and never typed. A client must say so plainly before the decision.
       x-aleekhan-permission: costing.rate.approve
       x-aleekhan-mfa-step-up: true
       x-aleekhan-blocked-by:
@@ -262,6 +273,42 @@ paths:
           $ref: openapi-draft.yaml#/components/responses/IdempotencyKeyReused
         '428':
           $ref: openapi-draft.yaml#/components/responses/PreconditionRequired
+        '429':
+          $ref: openapi-draft.yaml#/components/responses/RateLimited
+  /costing/labour-rate-runs:
+    get:
+      tags:
+      - costing-rate
+      operationId: listLabourRateRuns
+      summary: List the labour rate runs a rate can be proposed from
+      description: Neither an amount nor the number of members nor their minutes. In the order of the ids.
+      x-aleekhan-permission: costing.rate.read
+      parameters:
+      - $ref: openapi-draft.yaml#/components/parameters/RequestId
+      - $ref: openapi-draft.yaml#/components/parameters/Cursor
+      - $ref: openapi-draft.yaml#/components/parameters/PageSize
+      - name: resource_class_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: openapi-draft.yaml#/components/headers/X-Request-ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabourRateRunItemPage'
+        '400':
+          $ref: openapi-draft.yaml#/components/responses/ValidationFailed
+        '401':
+          $ref: openapi-draft.yaml#/components/responses/AuthenticationRequired
+        '403':
+          $ref: openapi-draft.yaml#/components/responses/AccessDenied
         '429':
           $ref: openapi-draft.yaml#/components/responses/RateLimited
   /costing/material-prices:
@@ -1391,9 +1438,13 @@ paths:
       - hr-payroll
       operationId: createLabourRateRun
       summary: Compute the labour rate of a skill group from real pay
-      description: 'The run is stored without any pay value or amount. The answer does not contain the rate either,
-        because in a small group it is a pay value (P10-C3). Always refused today (409 RULE_NOT_APPROVED): the minutes
-        basis is not decided, and P10-D8 must first be settled for successive runs (REV-1081).'
+      description: 'Pay per Jalali year (full employer cost of a whole year) of every active member with the skill
+        on as_of, learners too, divided by their attendance minutes in the whole Jalali year that contains as_of. The
+        minutes come from the approved calendar and the crew each member is assigned to on as_of, every break deducted,
+        planned absences not. Nothing is guessed: missing data refuse the run (400 LABOUR_*). Every day of the year needs
+        an approved calendar, otherwise detail names the first missing date; a replaced calendar revision does not count. The errors name the members (field member:<id>) only for a caller with hr.payroll.read
+        and a fresh MFA. The run is stored without any pay value or amount and the answer does not contain the rate. Whether
+        the rate is hidden is decided once, with the runs that are visible at that moment (P10-D8, REV-1081).'
       x-aleekhan-permission: hr.labour_rate.run
       x-aleekhan-mfa-step-up: true
       x-aleekhan-blocked-by:
@@ -1436,7 +1487,6 @@ paths:
           $ref: openapi-draft.yaml#/components/responses/PreconditionRequired
         '429':
           $ref: openapi-draft.yaml#/components/responses/RateLimited
-      x-aleekhan-always-refused: COSTING_METHOD_NOT_APPROVED
   /hr/pay-change-requests:
     get:
       tags:
@@ -2305,8 +2355,8 @@ components:
           format: uuid
         overhead_driver:
           type: string
-          minLength: 1
-          maxLength: 128
+          enum:
+          - LABOUR_MINUTE
     CostRateCardPage:
       type: object
       additionalProperties: false
@@ -2321,9 +2371,9 @@ components:
         page:
           $ref: openapi-draft.yaml#/components/schemas/PageMeta
     CostRateRevision:
-      description: labour_rate_run_id is set for labour rates only. While P10-D8 is open amount_rial is absent when
-        small_group is true, for a reader without hr.payroll.read and in the answer of every write (idempotency
-        records store it).
+      description: labour_rate_run_id is set for labour rates only. When hidden_reason is not null, amount_rial is absent
+        for a reader without hr.payroll.read and in the answer of every write (idempotency records store it), and
+        reason is masked (P10-D8). small_group is true exactly when hidden_reason is SMALL_GROUP.
       type: object
       additionalProperties: false
       required:
@@ -2333,6 +2383,7 @@ components:
       - revision_no
       - labour_rate_run_id
       - small_group
+      - hidden_reason
       - effective_from
       - effective_to
       - status
@@ -2394,6 +2445,10 @@ components:
           format: uuid
         small_group:
           type: boolean
+        hidden_reason:
+          oneOf:
+          - $ref: '#/components/schemas/HiddenReason'
+          - type: 'null'
     CostRateRevisionPage:
       type: object
       additionalProperties: false
@@ -2559,7 +2614,9 @@ components:
     EstimateLine:
       description: 'Names its source revision and its price or rate revision (INV-10-03, FIN-01). amount_rial is
         null exactly when problem is set. source_id and source_revision_no are null only when the source itself
-        does not exist (TIME_STANDARD_MISSING, COMPONENT_POLICY_MISSING, BOM_INCOMPLETE); an id is never invented.
+        does not exist (TIME_STANDARD_MISSING, COMPONENT_POLICY_MISSING, BOM_INCOMPLETE, and RATE_MISSING of the overhead);
+        an id is never invented. An overhead line is the overhead rate times the minutes of all LABOUR lines; its source
+        is the rate card with the number of the rate revision.
         opc_operation_id is the operation of the time standard the line names; it is null for every other line,
         also for an operation WITHOUT a usable standard: which one it is, is not stored (gap, needs a column).'
       type: object
@@ -2661,6 +2718,13 @@ components:
           type: string
           minLength: 1
           maxLength: 2000
+    HiddenReason:
+      description: Why a labour rate needs hr.payroll.read. SMALL_GROUP = the group has too few members. COMPARISON =
+        together with other visible rates it would give somebody's pay away. Never who or how much.
+      type: string
+      enum:
+      - SMALL_GROUP
+      - COMPARISON
     LabourRateRunCreateRequest:
       type: object
       additionalProperties: false
@@ -2674,8 +2738,47 @@ components:
         as_of:
           type: string
           format: date
+    LabourRateRunItem:
+      description: What Finance may know of a run. hidden = the amount of a rate from it needs hr.payroll.read.
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - resource_class_id
+      - as_of
+      - hidden
+      - hidden_reason
+      properties:
+        id:
+          type: string
+          format: uuid
+        resource_class_id:
+          type: string
+          format: uuid
+        as_of:
+          type: string
+          format: date
+        hidden:
+          type: boolean
+        hidden_reason:
+          oneOf:
+          - $ref: '#/components/schemas/HiddenReason'
+          - type: 'null'
+    LabourRateRunItemPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabourRateRunItem'
+        page:
+          $ref: openapi-draft.yaml#/components/schemas/PageMeta
     LabourRateRunSummary:
-      description: No amount, no member and no individual value. member_count of one always means small_group.
+      description: The answer to HR. No amount, no member and no individual value. member_count of one always means small_group.
       type: object
       additionalProperties: false
       required:
@@ -2684,6 +2787,7 @@ components:
       - as_of
       - member_count
       - small_group
+      - hidden_reason
       - rule_version
       properties:
         id:
@@ -2700,6 +2804,10 @@ components:
           minimum: 1
         small_group:
           type: boolean
+        hidden_reason:
+          oneOf:
+          - $ref: '#/components/schemas/HiddenReason'
+          - type: 'null'
         rule_version:
           type: string
           minLength: 1
@@ -3350,8 +3458,9 @@ components:
       - REJECTED
       - WITHDRAWN
     PayValueRial:
-      description: S4 confidential pay value in rial, decimal text. Only in responses and requests of hr.payroll
-        operations (INV-10-07).
+      description: S4 confidential pay value in rial, decimal text. It is the full employer cost of one person for
+        one whole Jalali year (P10-D9). Only in responses and
+        requests of hr.payroll operations (INV-10-07).
       type: string
       pattern: ^(0|[1-9][0-9]{0,17})(\.[0-9]{1,4})?$
     PerformanceSummary:

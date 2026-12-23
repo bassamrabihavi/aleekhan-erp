@@ -5,9 +5,11 @@ new start date, on that date, and approves the new one in one transaction; estim
 used. A revision that starts on or before the start of a decided one overlaps and is refused, so a wrong
 approved amount is corrected from a later date.
 
-Closed (DEC-021 follow-ups, ``COSTING_METHOD_NOT_APPROVED``): an OVERHEAD card (no approved driver), a
-labour rate run and with it every proposal of a labour rate, because the minutes a group's pay is divided by
-are not decided.
+* A **machine** and the **overhead** rate are typed in. There is one overhead card, with the one approved
+  driver (``policy.OVERHEAD_DRIVER``); another driver is ``COSTING_METHOD_NOT_APPROVED``.
+* A **labour** rate names a run of HR (``hr/labour_runs``) and is computed here from the records of the run,
+  never typed (INV-10-16). When the rate is hidden, proposer and approver do not see the amount: they decide
+  about the group, the day and the run. The answer says so with ``hidden_reason``.
 """
 
 from __future__ import annotations
@@ -18,16 +20,18 @@ from typing import Any, Final
 
 from django.db.models import Max, Q
 from django.db.models.functions import Now
+from django.views.decorators.debug import sensitive_variables
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.uow import UnitOfWork, unit_of_work
 from platform_core.engineering.opc_models import ResourceClass, ResourceKind
+from platform_core.hr import labour_runs
 from platform_core.hr.models import LabourRateRun
 from platform_core.material.models import MaterialItem, MaterialUom
 from platform_core.planning.common import CODE_PATTERN
 from platform_core.supply.material_models import Supplier
 
-from . import machines
+from . import machines, policy
 from .models import (
     PERIOD_DECIDED,
     MaterialPriceRevision,
@@ -58,7 +62,6 @@ RATE_PROPOSE: Final = "costing.rate.propose"
 RATE_APPROVE: Final = "costing.rate.approve"
 PRICE_PROPOSE: Final = "costing.material_price.propose"
 PRICE_APPROVE: Final = "costing.material_price.approve"
-LABOUR_RUN: Final = "hr.labour_rate.run"
 CARD: Final = "costing.rate_card"
 RATE: Final = "costing.rate_revision"
 PRICE: Final = "costing.material_price"
@@ -67,7 +70,6 @@ _KINDS: Final = {
     RateKind.LABOUR: (RateUnit.PER_PERSON_MINUTE, ResourceKind.SKILL),
     RateKind.MACHINE: (RateUnit.PER_MACHINE_MINUTE, ResourceKind.MACHINE_CLASS),
 }
-_LABOUR_CLOSED: Final = "the minutes the pay of a skill group is divided by are not decided"
 
 
 # ---------------------------------------------------------------------------------------------- cards
@@ -88,19 +90,25 @@ def create_rate_card(
     name = text(name_fa, field="name_fa", max_len=128)
     if kind not in RateKind.values:
         refuse(R10.INVALID, field="kind")
-    if kind == RateKind.OVERHEAD:
-        refuse(
-            R10.COSTING_METHOD_NOT_APPROVED, field="overhead_driver", detail="no overhead driver is approved"
-        )
-    if overhead_driver is not None:
+    overhead = kind == RateKind.OVERHEAD
+    if overhead:
+        if overhead_driver is None:
+            refuse(R10.REQUIRED, field="overhead_driver")
+        if overhead_driver != policy.OVERHEAD_DRIVER:
+            refuse(R10.COSTING_METHOD_NOT_APPROVED, field="overhead_driver", detail="not an approved driver")
+        if resource_class_id is not None:
+            refuse(R10.INVALID, field="resource_class_id", detail="an overhead card names no class")
+    elif overhead_driver is not None:
         refuse(R10.INVALID, field="overhead_driver", detail="only an overhead card names a driver")
-    if resource_class_id is None:
+    elif resource_class_id is None:
         refuse(R10.REQUIRED, field="resource_class_id")
-    unit, class_kind = _KINDS[RateKind(kind)]
     with unit_of_work(caller.context(request_id)) as uow:
-        cls = one(ResourceClass.objects.all(), resource_class_id, field="resource_class_id")
-        if cls.kind != class_kind:
-            refuse(R10.RATE_CLASS_MISMATCH, field="resource_class_id")
+        cls, unit = None, RateUnit.PER_OVERHEAD_DRIVER_UNIT
+        if not overhead:
+            unit, class_kind = _KINDS[RateKind(kind)]
+            cls = one(ResourceClass.objects.all(), resource_class_id, field="resource_class_id")
+            if cls.kind != class_kind:
+                refuse(R10.RATE_CLASS_MISMATCH, field="resource_class_id")
         with db_guard(field="code"):
             card = RateCard.objects.create(
                 code=code,
@@ -108,29 +116,17 @@ def create_rate_card(
                 kind=kind,
                 rate_unit=unit,
                 resource_class=cls,
+                overhead_driver=overhead_driver,
                 created_by_id=caller.user_id,
                 updated_by_id=caller.user_id,
             )
         card.refresh_from_db()
-        write(uow, CARD, "create", "created", card, resource_class_id=cls.pk)
+        write(uow, CARD, "create", "created", card, resource_class_id=cls.pk if cls else None)
     return card
 
 
-# ---------------------------------------------------------------------------------------------- labour
-def create_labour_rate_run(
-    caller: Caller, *, resource_class_id: Any, as_of: Any, request_id: uuid.UUID | None = None
-) -> LabourRateRun:
-    """Refused until the minutes basis is decided; then HR computes it with ``pure.group_rate``.
-
-    DO NOT OPEN before P10-D8 is settled for successive and overlapping runs (REV-1081). The threshold
-    ``policy.SMALL_GROUP_BELOW`` looks at one run alone. Two visible runs of large groups that differ in one
-    member or one pay record, or two classes that share members, give one person's pay by subtraction to a
-    reader without the pay permission. The packet names two ways; neither is chosen."""
-    authorize(caller, LABOUR_RUN)
-    refuse(R10.COSTING_METHOD_NOT_APPROVED, field="resource_class_id", detail=_LABOUR_CLOSED)
-
-
 # ---------------------------------------------------------------------------------------------- proposals
+@sensitive_variables("amount")
 def propose_rate(
     caller: Caller,
     card_id: uuid.UUID,
@@ -146,21 +142,28 @@ def propose_rate(
     why = text(reason, field="reason")
     with unit_of_work(caller.context(request_id)) as uow:
         card = lock(RateCard, card_id)
+        run = None
         if card.kind == RateKind.LABOUR:
             if amount_rial is not None:  # INV-10-16
                 refuse(R10.INVALID, field="amount_rial", detail="a labour rate is never typed in")
-            # REV-1081: the condition at create_labour_rate_run holds for opening this one too
-            refuse(R10.COSTING_METHOD_NOT_APPROVED, field="labour_rate_run_id", detail=_LABOUR_CLOSED)
-        if card.kind == RateKind.OVERHEAD:
-            refuse(R10.COSTING_METHOD_NOT_APPROVED, field="card_id", detail="no overhead driver is approved")
-        if labour_rate_run_id is not None:
-            refuse(R10.INVALID, field="labour_rate_run_id", detail="only a labour rate names a run")
-        amount = decimal_in(amount_rial, field="amount_rial", places=4, at_most=MAX_AMOUNT)
+            if labour_rate_run_id is None:
+                refuse(R10.REQUIRED, field="labour_rate_run_id")
+            run = one(LabourRateRun.objects.all(), labour_rate_run_id, field="labour_rate_run_id")
+            if run.resource_class_id != card.resource_class_id:
+                refuse(R10.RATE_CLASS_MISMATCH, field="labour_rate_run_id")
+            amount = labour_runs.amount(run)
+        else:
+            if labour_rate_run_id is not None:
+                refuse(R10.INVALID, field="labour_rate_run_id", detail="only a labour rate names a run")
+            if card.kind == RateKind.OVERHEAD and card.overhead_driver != policy.OVERHEAD_DRIVER:
+                refuse(R10.COSTING_METHOD_NOT_APPROVED, field="card_id", detail="not an approved driver")
+            amount = decimal_in(amount_rial, field="amount_rial", places=4, at_most=MAX_AMOUNT)
         last = RateRevision.objects.filter(card=card).aggregate(m=Max("revision_no"))["m"] or 0
         rev = RateRevision.objects.create(
             card=card,
             revision_no=last + 1,
             amount_rial=amount,
+            labour_rate_run=run,
             effective_from=start,
             reason=why,
             proposed_by_id=caller.user_id,

@@ -16,8 +16,9 @@ A pay record is strictly append-only, so it has no ``effective_to``: a period en
 record starts (view ``hr_pay_record_period_v``) and periods cannot overlap by construction.
 
 A labour rate run (DEC-021 (c), INV-10-16) names the pay records a group rate was computed from. It stores no
-value. Pay is the full cost to the employer (P10-D9 (a)). OPEN: the minutes it is divided by. The size of a
-small group is P10-D8 (PROVISIONAL: fewer than 3 members, ``costing.policy.SMALL_GROUP_BELOW``).
+value. Pay is the full cost to the employer per Jalali year (P10-D9, ``policy.PAY_PERIOD``), divided by the
+attendance minutes of the working calendar in the Jalali year of ``pay_as_of``. The size of a small group
+is P10-D8 (PROVISIONAL: fewer than 3 members, ``costing.policy.SMALL_GROUP_BELOW``).
 """
 
 from __future__ import annotations
@@ -301,7 +302,9 @@ class PayAccessLog(models.Model):
 class LabourRateRun(CreatedColumns):
     """Immutable. ``input_hash`` covers record ids, minutes and the rule, never a pay value: the hash of one
     value could be found by trying. ``small_group`` is always true for one member; above that the engine sets
-    it from the owner's parameter."""
+    it from the owner's parameter. ``reveals_pay``: with the runs that were visible when this one was made,
+    its rate would give away the pay of fewer persons than that parameter (``hr/disclosure.py``); true for a
+    small group too. Either flag hides the rate."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     resource_class = _fk("platform_core.ResourceClass")  # kind SKILL (trigger 1002)
@@ -311,6 +314,7 @@ class LabourRateRun(CreatedColumns):
     rule_version = models.CharField(max_length=64)
     input_hash = models.CharField(max_length=64)
     small_group = models.BooleanField()
+    reveals_pay = models.BooleanField()
 
     class Meta:
         db_table = "hr_labour_rate_run"
@@ -327,6 +331,9 @@ class LabourRateRun(CreatedColumns):
             CheckConstraint(
                 condition=Q(member_count__gt=1) | Q(small_group=True),
                 name="ck_hr_labour_rate_run_small_group",
+            ),
+            CheckConstraint(
+                condition=Q(small_group=False) | Q(reveals_pay=True), name="ck_hr_labour_rate_run_reveals_pay"
             ),
         ]
         indexes = [

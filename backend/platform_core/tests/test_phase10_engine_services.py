@@ -18,7 +18,7 @@ from django.db import transaction
 from django.db.models.functions import Now
 
 from platform_core.analytics import commands as metric_commands
-from platform_core.costing import commands, estimates, p10common, quotes, rates, read
+from platform_core.costing import commands, estimates, p10common, policy, quotes, rates, read
 from platform_core.costing.models import (
     Estimate,
     EstimateLine,
@@ -50,7 +50,8 @@ from platform_core.engineering.bom_models import BomRevision
 from platform_core.engineering.opc_models import OpcResourceRequirement
 from platform_core.engineering.time_models import TimeStandard
 from platform_core.hr import commands as hr_commands
-from platform_core.hr.models import LabourRateRun, PayAccessLog
+from platform_core.hr import labour_runs
+from platform_core.hr.models import PayAccessLog
 from platform_core.material.models import MaterialUomConversion
 from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
 from platform_core.tests import phase10_world as w
@@ -137,7 +138,8 @@ def test_without_the_permission_every_use_case_is_403_and_nothing_is_written() -
     rev: dict[str, Any] = {"estimate_id": pk, "unit_price_rial": "1", "margin_basis": "x"}
     calls: list[Callable[[], Any]] = [
         lambda: rates.create_rate_card(nobody, code="A", name_fa="x", kind="MACHINE"),
-        lambda: rates.create_labour_rate_run(nobody, resource_class_id=pk, as_of="2020-01-01"),
+        lambda: labour_runs.create_labour_rate_run(nobody, resource_class_id=pk, as_of="2020-01-01"),
+        lambda: labour_runs.list_labour_rate_runs(nobody),
         lambda: rates.propose_rate(nobody, pk, effective_from="2020-01-01", reason="x"),
         lambda: rates.propose_material_price(
             nobody,
@@ -214,26 +216,13 @@ def test_a_card_has_the_class_of_its_kind(maker: Who) -> None:
         R10.COSTING_METHOD_NOT_APPROVED, new, code="SYN-C4", kind="OVERHEAD", overhead_driver="x"
     )
     assert closed.code == ErrorCode.RULE_NOT_APPROVED
-
-
-def test_a_labour_rate_is_never_typed_and_no_run_can_be_made(maker: Who) -> None:
-    card = f.rate_card("LABOUR")
-    new = functools.partial(
-        rates.propose_rate, maker.caller, card.pk, effective_from="2020-01-01", reason="x"
-    )
-    refused(R10.INVALID, new, amount_rial="5")
-    run = f.labour_run(card.resource_class)
-    assert (
-        refused(R10.COSTING_METHOD_NOT_APPROVED, new, labour_rate_run_id=run.pk).code == "RULE_NOT_APPROVED"
-    )
-    hr = w.holder("hr.labour_rate.run")
-    before = LabourRateRun.objects.count()
-    exc = refused(
-        R10.COSTING_METHOD_NOT_APPROVED, rates.create_labour_rate_run, hr.caller,
-        resource_class_id=card.resource_class_id, as_of="2020-01-01",
-    )  # fmt: skip
-    assert exc.code == ErrorCode.RULE_NOT_APPROVED
-    assert LabourRateRun.objects.count() == before and not RateRevision.objects.filter(card=card).exists()
+    refused(R10.REQUIRED, new, code="SYN-C4", kind="OVERHEAD")
+    driver: dict[str, Any] = {"kind": "OVERHEAD", "overhead_driver": policy.OVERHEAD_DRIVER}
+    refused(R10.INVALID, new, code="SYN-C4", resource_class_id=tool.pk, **driver)
+    refused(R10.INVALID, new, code="SYN-C4", kind="LABOUR", overhead_driver=policy.OVERHEAD_DRIVER)
+    card = new(code="SYN-C4", **driver)
+    assert (card.rate_unit, card.resource_class_id) == ("PER_OVERHEAD_DRIVER_UNIT", None)
+    refused(R10.CARD_ALREADY_EXISTS, new, code="SYN-C5", **driver)
 
 
 def _propose_rate(who: Who, card: RateCard, start: str, amount: str = "5") -> RateRevision:
@@ -359,7 +348,13 @@ def test_with_the_shipped_policy_an_estimate_is_incomplete_and_cannot_be_reviewe
     shown = read.get_estimate(paid.caller, est.pk)
     assert shown["total_amount_rial"] is None and shown["unit_cost_rial"] is None
     named = {ln["component"] for ln in shown["lines"] if ln["problem"] == "COMPONENT_POLICY_MISSING"}
-    assert named == {"SETUP_MACHINE", "OVERHEAD", "TOOLING", "PACKAGING", "FIXED_ORDER"}
+    assert named == {"SETUP_MACHINE", "TOOLING", "PACKAGING", "FIXED_ORDER"}
+    (overhead,) = [ln for ln in shown["lines"] if ln["component"] == "OVERHEAD"]
+    assert (overhead["problem"], overhead["source_id"], overhead["input_qty"]) == (
+        "RATE_MISSING",
+        None,
+        "3.75",
+    )
     _q, rev = offer(maker, est)
     assert rev.margin_amount_rial is None
     refused(R10.ESTIMATE_INCOMPLETE, review, checker, rev)

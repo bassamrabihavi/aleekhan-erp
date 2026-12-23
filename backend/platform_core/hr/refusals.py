@@ -1,6 +1,5 @@
 """Refusal reasons of the HR engine (discovery section 8) that ``costing.refusals.R10`` does not have. The
-common ones (REQUIRED, INVALID, STATE_NOT_ALLOWED, APPROVER_IS_MAKER) and the closed labour rate
-(COSTING_METHOD_NOT_APPROVED) come from there."""
+common ones (REQUIRED, INVALID, STATE_NOT_ALLOWED, APPROVER_IS_MAKER) come from there."""
 
 from __future__ import annotations
 
@@ -21,6 +20,13 @@ class H10(StrEnum):
     PAY_STAGE_ALREADY_DECIDED = "PAY_STAGE_ALREADY_DECIDED"  # the same person decided an earlier stage
     OWN_RECORD = "OWN_RECORD"  # nobody writes or decides the own pay, skill, certificate or training
     SKILL_LEVEL_NOT_APPROVED = "SKILL_LEVEL_NOT_APPROVED"  # P10-D6
+    # labour rate run: nothing is guessed, so missing data of one member refuses the run
+    LABOUR_GROUP_EMPTY = "LABOUR_GROUP_EMPTY"
+    LABOUR_PAY_MISSING = "LABOUR_PAY_MISSING"
+    LABOUR_ASSIGNMENT_MISSING = "LABOUR_ASSIGNMENT_MISSING"
+    LABOUR_CALENDAR_NOT_APPROVED = "LABOUR_CALENDAR_NOT_APPROVED"
+    LABOUR_SHORT_DAY = "LABOUR_SHORT_DAY"
+    LABOUR_NO_MINUTES = "LABOUR_NO_MINUTES"
 
 
 REASON_CODE: Final[Mapping[H10, ErrorCode]] = MappingProxyType(
@@ -31,6 +37,12 @@ REASON_CODE: Final[Mapping[H10, ErrorCode]] = MappingProxyType(
         H10.PAY_STAGE_ALREADY_DECIDED: ErrorCode.SELF_APPROVAL_FORBIDDEN,
         H10.OWN_RECORD: ErrorCode.SELF_APPROVAL_FORBIDDEN,
         H10.SKILL_LEVEL_NOT_APPROVED: ErrorCode.RULE_NOT_APPROVED,
+        H10.LABOUR_GROUP_EMPTY: ErrorCode.VALIDATION_FAILED,
+        H10.LABOUR_PAY_MISSING: ErrorCode.VALIDATION_FAILED,
+        H10.LABOUR_ASSIGNMENT_MISSING: ErrorCode.VALIDATION_FAILED,
+        H10.LABOUR_CALENDAR_NOT_APPROVED: ErrorCode.VALIDATION_FAILED,
+        H10.LABOUR_SHORT_DAY: ErrorCode.VALIDATION_FAILED,
+        H10.LABOUR_NO_MINUTES: ErrorCode.VALIDATION_FAILED,
     }
 )
 

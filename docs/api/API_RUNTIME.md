@@ -679,14 +679,14 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   operation grid), `test_api_phase06_flows.py` (DB-backed flows); successor of
   `test_api_contract_planned_phase06.py`.
 
-## PHASE_10 / 10.4 (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.4.0-draft)
+## PHASE_10 / 10.4, 10.3b (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.5.0-draft)
 
-Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 43 of 44 operations are routed;
+Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 44 of 45 operations are routed;
 `GET /hr/performance-summary` waits for PHASE_07 and is not (404). The merge into `openapi-draft.yaml` is open.
 
-- **Roles**: matrix v10.0, seeded by migration 1004 ([PHASE_10_PERMISSION_MATRIX.md](../security/PHASE_10_PERMISSION_MATRIX.md);
+- **Roles**: matrix v10.1, seeded by migrations 1004 and 1005 ([PHASE_10_PERMISSION_MATRIX.md](../security/PHASE_10_PERMISSION_MATRIX.md);
   P10-D1 (a), PROVISIONAL). No person is assigned to a new role; without a role every operation answers 403. A pay
-  request cannot pass its first stage yet: no role holds the performance review or the management approval. `POST /hr/labour-rate-runs` is refused for everybody (409 `RULE_NOT_APPROVED`).
+  request cannot pass its first stage yet: no role holds the performance review or the management approval.
 - **Order**: rate limit, session, permission (+ fresh MFA), `Idempotency-Key`, `If-Match`, body, engine. A
   permission held outside the GLOBAL scope gives an empty list and 404 elsewhere (also for the list of pay
   requests, because that refusal is audited).
@@ -698,6 +698,16 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 43 of 44 op
   MFA, one access-log row per answer). A refused attempt leaves one DENIED audit row, except above the rate
   limit. The body is not logged, cached or hashed without a key; the frames that hold it are marked for error
   reports.
+- **Labour rate runs** (10.3b): `POST /hr/labour-rate-runs` (HR officer, fresh MFA) divides the pay of a group for one whole Jalali
+  year by its attendance minutes in the Jalali year of `as_of`. Missing data are 400 `LABOUR_*`; only a caller with
+  `hr.payroll.read` is told which members (`errors[].field` = `member:<id>`). Every day of the year needs an approved
+  calendar, else `detail` names the first missing date. The answer has no rate. `GET /costing/labour-rate-runs` gives Finance the
+  runs to propose from, without count and minutes.
+- **Hidden labour rates**: `hidden_reason` is `SMALL_GROUP` or `COMPARISON`; then `amount_rial` is absent and `reason` masked for
+  everybody without `hr.payroll.read`, and an estimate or quote that uses the rate has no total and no lines, also not the
+  overhead line. Such a rate is proposed and approved without seeing the amount.
+- **Overhead**: one card with `overhead_driver` = `LABOUR_MINUTE`; its approved rate is charged on the running labour minutes of an
+  estimate. Without a rate in force the estimate has the problem `RATE_MISSING`.
 - Every answer is `no-store`. Fields that the caller may not see are absent.
 - **Known follow-up for the merge, shared code (REV-1124)**: `api/pagination.py` gives 500 on a `page_size` of
   thousands of digits; PHASE_10 checks the length itself until then.

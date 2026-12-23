@@ -401,7 +401,9 @@ def test_minutes_measured_on_a_waiting_operation_are_never_dropped() -> None:
 
 def test_the_shipped_policy_names_every_open_component_and_never_gives_a_total() -> None:
     assert policy.CURRENT.setup_batches is None and policy.SMALL_GROUP_BELOW == 3
-    assert set(policy.CURRENT.charges.values()) == {policy.Charge.NOT_APPROVED}
+    charges = dict(policy.CURRENT.charges)
+    assert charges.pop(policy.OpenComponent.OVERHEAD) == policy.Charge.PER_LABOUR_MINUTE
+    assert set(charges.values()) == {policy.Charge.NOT_APPROVED}
     op_l, op_m = base().operations
     waiting = OperationIn(uid(97), "WAIT", None)
     found = problems(run(policy.CURRENT, operations=(op_l, op_m, waiting)))
@@ -409,7 +411,7 @@ def test_the_shipped_policy_names_every_open_component_and_never_gives_a_total()
     assert sorted(found) == sorted(
         [
             (C.SETUP_MACHINE, missing),
-            (C.OVERHEAD, missing),  # the overhead driver
+            (C.OVERHEAD, P.RATE_MISSING),  # charged, and no rate is approved
             (C.OVERHEAD, missing),  # waiting time
             (C.TOOLING, missing),
             (C.PACKAGING, missing),
@@ -417,6 +419,69 @@ def test_the_shipped_policy_names_every_open_component_and_never_gives_a_total()
         ]
     )
     assert all(ln.amount is None for ln in run(policy.CURRENT).lines if ln.problem)
+
+
+# ------------------------------------------------------------------------------------------------ overhead
+CARD, RATE_O = uid(98), uid(99)
+
+
+def overhead_of(rate: Any = "4", **over: Any) -> tuple[Any, ...]:
+    """The one overhead line of the example, with the shipped rule for it."""
+    rates = tuple(base().rates)
+    if rate is not None:
+        rates += (RateIn(RATE_O, "OVERHEAD", None, D(rate), START, card_id=CARD, revision_no=2),)
+    pol = dataclasses.replace(
+        POLICY, charges={**POLICY.charges, policy.OpenComponent.OVERHEAD: policy.Charge.PER_LABOUR_MINUTE}
+    )
+    result = run(pol, **{"rates": rates, **over})
+    (ln,) = [ln for ln in result.lines if ln.component == C.OVERHEAD]
+    if ln.problem is None:
+        assert (ln.source_id, ln.source_revision_no, ln.rate_id) == (CARD, 2, RATE_O)
+    else:
+        assert (ln.source_id, ln.source_revision_no, ln.rate_id) == (None, None, None) and not result.complete
+    return ln.input_qty, ln.problem, ln.amount, result.total
+
+
+def test_golden_overhead_is_the_rate_times_the_running_labour_minutes() -> None:
+    """3.75 minutes at 4 = 15 on top of 221.8. Set-up labour of 6 minutes a batch is charged as labour (60)
+    and stays out of the driver; a second operation is in it."""
+    op_l, op_m = base().operations
+    assert overhead_of() == (D("3.75"), None, D("15.0000"), D("236.8"))
+    with_setup = dataclasses.replace(op_l, standard=standard(STD_L, person="1.25", sp=6))
+    assert overhead_of(operations=(with_setup, op_m)) == (D("3.75"), None, D("15.0000"), D("296.8"))
+    second = OperationIn(uid(97), "MANUAL", standard(uid(96), person=1), (SKILL,))
+    assert overhead_of(operations=(op_l, second, op_m))[:3] == (D("6.75"), None, D("27.0000"))
+    assert overhead_of("0.33335")[2] == D("1.2501")  # 1.2500625, half up, once
+
+
+def test_overhead_without_a_rate_or_with_unknown_minutes_is_a_problem_and_never_zero() -> None:
+    op_l, op_m = base().operations
+    assert overhead_of(None) == (D("3.75"), P.RATE_MISSING, None, None)
+    late = RateIn(RATE_O, "OVERHEAD", None, D(4), dt.date(2020, 2, 2), card_id=CARD, revision_no=2)
+    assert overhead_of(None, rates=(*base().rates, late))[1] == P.RATE_MISSING
+    assert overhead_of(str(pure.MAX_AMOUNT + 1))[1] == P.RATE_MISSING  # stored before the limit
+    for std in (None, standard(STD_L, person=None)):
+        unknown = dataclasses.replace(op_l, standard=std)
+        assert overhead_of(operations=(unknown, op_m)) == (None, P.TIME_STANDARD_MISSING, None, None)
+    unclear = dataclasses.replace(op_l, optional=True)
+    assert overhead_of(operations=(unclear, op_m))[:2] == (None, P.COMPONENT_POLICY_MISSING)
+    # no labour at all: a known zero, and still not without a rate
+    assert overhead_of(operations=(op_m,))[:3] == (D(0), None, D("0.0000"))
+    assert overhead_of(None, operations=(op_m,))[:2] == (D(0), P.RATE_MISSING)
+    # minutes are known while the labour rate is not: only the labour line lacks a rate
+    only_overhead = (
+        base().rates[1],
+        RateIn(RATE_O, "OVERHEAD", None, D(4), START, card_id=CARD, revision_no=2),
+    )
+    assert overhead_of(None, rates=only_overhead) == (D("3.75"), None, D("15.0000"), None)
+
+
+def test_the_overhead_rate_is_not_in_the_hash_but_its_revision_is() -> None:
+    def hashed(amount: str, pk: uuid.UUID = RATE_O) -> str:
+        rate = RateIn(pk, "OVERHEAD", None, D(amount), START, card_id=CARD, revision_no=2)
+        return run(policy.CURRENT, rates=(*base().rates, rate)).input_hash
+
+    assert hashed("4") == hashed("5") != hashed("4", uid(77))
 
 
 # ------------------------------------------------------------------------------------------------ properties

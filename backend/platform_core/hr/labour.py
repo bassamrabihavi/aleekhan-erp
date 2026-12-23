@@ -1,9 +1,9 @@
-"""Labour rate of a skill group from real pay (DEC-021 (c), P10-D9 (a)): the calculation only.
+"""Labour rate of a skill group from real pay (DEC-021 (c), P10-D9): the pure calculation.
 
-WHICH minutes a member's pay is divided by is not decided, so they are a parameter and no service calls this
-module; ``costing.rates.create_labour_rate_run`` refuses. Whether LEARNER members count is open
-too. From which size a group is small is P10-D8 (PROVISIONAL, ``costing.policy.SMALL_GROUP_BELOW``) and is
-decided where the rate is shown, not here.
+rate = sum of the pay of the members for one period / sum of their attendance minutes in it, rial per
+person-minute. Pay is the full cost to the employer **per Jalali year** (``policy.PAY_PERIOD``). The minutes
+are those of the working calendar with every break deducted; idle time and planned absences are not deducted.
+Which rows are read is decided in ``labour_runs``, who may see the rate in ``costing.access``.
 """
 
 from __future__ import annotations
@@ -13,10 +13,15 @@ import hashlib
 import json
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
+from typing import assert_never
 
 from platform_core.costing.pure import QTY_STEP, ZERO, exact, group_rate
+from platform_core.planning import calendar_windows as cw
+from platform_core.product_identity.jalali import to_jalali
+
+from .policy import PayPeriod
 
 
 @dataclass(frozen=True)
@@ -33,6 +38,29 @@ class RunResult:
     total_minutes: Decimal
     input_hash: str
     amount_rial: Decimal = field(repr=False)  # the rate; for one member it is that person's pay
+
+
+def period_days(period: PayPeriod, as_of: dt.date) -> list[dt.date]:
+    """Every day of the pay period that contains ``as_of``."""
+    if period is not PayPeriod.JALALI_YEAR:
+        assert_never(period)
+    year = to_jalali(as_of)[0]
+    near = (as_of + dt.timedelta(days=n) for n in range(-366, 367))
+    return [d for d in near if to_jalali(d)[0] == year]
+
+
+def attendance_minutes(cal: cw.CalendarDef, day: dt.date, crew: str | None) -> int | None:
+    """Minutes of the shifts that START on ``day``, every break deducted, also one that counts as work for
+    planning. ``None`` = a SHORT_DAY, whose hours the calendar does not give."""
+    ids, short = cw.shifts_on(cal, day, crew)
+    if short:
+        return None
+    windows: list[cw.Window] = []
+    for sid in ids:
+        shift = cal.shifts[sid]
+        breaks = tuple(replace(b, counts_as_work=False) for b in shift.breaks)
+        windows.extend(cw.shift_windows(replace(shift, breaks=breaks), day))
+    return cw.total_minutes(windows)
 
 
 def calculate(

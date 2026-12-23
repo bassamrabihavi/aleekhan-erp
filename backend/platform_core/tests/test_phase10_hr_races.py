@@ -20,10 +20,17 @@ from platform_core.devtools import phase10_factories as f
 from platform_core.devtools.phase02_engine import Who
 from platform_core.engine.errors import AleekhanError, ErrorCode, VersionConflict
 from platform_core.hr import commands, pay, policy, skills
-from platform_core.hr.models import PayChangeDecision, PayChangeRequest, PayRecord, SkillAssessment
+from platform_core.hr.models import (
+    LabourRateRun,
+    PayChangeDecision,
+    PayChangeRequest,
+    PayRecord,
+    SkillAssessment,
+)
 from platform_core.hr.refusals import H10
 from platform_core.tests import phase06_world
 from platform_core.tests import phase10_world as w
+from platform_core.tests import test_phase10_labour as labour
 from platform_core.tests.test_phase05_db_races import _second_session_waits_for_first
 from platform_core.tests.test_phase10_hr_services import approve, judge, propose_pay, submit
 from platform_core.tests.test_phase10_metrics_engine import (
@@ -170,3 +177,18 @@ def test_two_jobs_with_the_same_inputs_store_one_snapshot() -> None:
 
     assert _second_session_waits_for_first(job, job) is False
     assert (MetricSnapshot.objects.count(), MetricLineage.objects.count()) == (1, 2)
+
+
+def test_two_runs_at_once_are_not_both_judged_visible() -> None:
+    """The second run has one person more. Alone each would be visible; it waits, and sees the first."""
+    cal = labour.calendar()
+    one, members = labour.group("1000", "2000", "3000", cal=cal)
+    two = f5.resource_class("SKILL")
+    for m in members:
+        labour.skilled(m, two)
+    labour.person(two, cal, "4000")
+    a, b = labour.hr(), labour.hr()
+    second = _second_session_waits_for_first(lambda: labour.run(b, two), lambda: labour.run(a, one))
+    assert isinstance(second, LabourRateRun), second
+    first = LabourRateRun.objects.get(resource_class=one)
+    assert (first.reveals_pay, second.reveals_pay, second.small_group) == (False, True, False)

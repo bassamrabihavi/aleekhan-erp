@@ -4,7 +4,7 @@
   locks), the caller's ``expected_version`` (412), maker != checker, the state machine, the write, one audit
   row and one catalogued outbox event. Reads that feed a decision happen inside the unit of work, so all
   PHASE_10 writes are serialised by the chain lock and see the newest committed rows (READ COMMITTED).
-* Who holds which permission: matrix v10.0 (migration 1004, P10-D1 (a) PROVISIONAL); without a role every
+* Who holds which permission: matrix v10.1 (1004, 1005; P10-D1 (a) PROVISIONAL); without a role every
   use case answers 403.
 * Audit and event values hold ids, revision numbers and states. A typed reason, note or margin basis may
   quote an amount: it is stored in its own column and never copied into the audit row (P10-C16).
@@ -157,7 +157,10 @@ def document_no(prefix: str) -> str:
 def write(uow: UnitOfWork, resource: str, verb: str, event: str, obj: Any, **payload: Any) -> None:
     """One audit row and one event ``<resource>.<event>``; ``payload`` = ids and revision numbers."""
     before = payload.pop("before", None)
-    ids = {"id": str(obj.pk), **{k: v if isinstance(v, int) else str(v) for k, v in payload.items()}}
+    ids = {
+        "id": str(obj.pk),
+        **{k: v if v is None or isinstance(v, int) else str(v) for k, v in payload.items()},
+    }
     status = getattr(obj, "status", None)
     record(
         uow,
@@ -177,6 +180,7 @@ _DB_RULES: Final[tuple[tuple[str, R10], ...]] = (
     ("_backdated", R10.PERIOD_ALREADY_USED),
     ("uq_costing_rate_card_code", R10.CARD_ALREADY_EXISTS),
     ("uq_costing_rate_card_class", R10.CARD_ALREADY_EXISTS),
+    ("uq_costing_rate_card_driver", R10.CARD_ALREADY_EXISTS),
 )
 
 

@@ -1,4 +1,5 @@
-"""PHASE_10: permission matrix v10.0 of migration 1004 (P10-D1 (a), PROVISIONAL by the DEC-068 default).
+"""PHASE_10: permission matrix v10.0 of migration 1004 (P10-D1 (a), PROVISIONAL by the DEC-068 default) and
+v10.1 of 1005 (labour rate runs for the HR officer).
 
 The expected matrix is written out here (:data:`GOLDEN`), apart from the constants of the migration. It is the
 table of docs/security/PHASE_10_PERMISSION_MATRIX.md. Synthetic people and values only.
@@ -37,7 +38,7 @@ from platform_core.workforce.models import SkillValidity
 
 V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
 APP = "platform_core"
-HEAD = (APP, "1004_phase10_matrix_v100")
+HEAD = (APP, "1005_phase10_labour_overhead")
 BEFORE = (APP, "1003_phase10_rollback_guard")
 DOC = oc.REPO_ROOT / "docs" / "security" / "PHASE_10_PERMISSION_MATRIX.md"
 
@@ -74,7 +75,7 @@ GOLDEN: dict[str, tuple[str, str]] = {
     "hr.skill.manage": ("", "HRO"),
     "hr.skill.approve": ("MBS", "HRM"),
     "hr.performance.read": ("", ""),
-    "hr.labour_rate.run": ("M", ""),
+    "hr.labour_rate.run": ("M", "HRO"),
     "hr.payroll.read": ("M", "HRO HRM OA"),
     "hr.payroll_request.read": ("M", "HRO HRM"),
     "hr.payroll_request.create": ("", "HRO"),
@@ -150,7 +151,8 @@ def test_the_database_holds_the_golden_matrix_and_nobody_is_assigned() -> None:
     assert held == HELD  # every other role holds none
     assert set(rows.values_list("grant_mode", "max_sensitivity")) == {("SCOPE", "")}
     roles = {r.code: r for r in Role.objects.filter(code__in=list(COLUMNS.values()))}
-    assert {r.matrix_version for r in roles.values()} == {"10.0"} and len(roles) == 10
+    versions = {c: r.matrix_version for c, r in roles.items()}
+    assert versions == {c: "10.1" if c == "hr_officer" else "10.0" for c in COLUMNS.values()}  # 1005
     assert {(roles[c].kind, roles[c].status, roles[c].provenance) for c in NEW} == {
         ("BUSINESS", "ACTIVE", "MIGRATION_SEED")
     }
@@ -345,7 +347,6 @@ def test_down_and_up_restores_the_catalogue_and_the_schema() -> None:
     try:
         _migrate(BEFORE)
         assert _catalogue() == without_v100(catalogue)
-        assert _snapshot() == schema  # data only: no guard body changes
         assert full - grants() == {(r, a) for r, held in HELD.items() for a in held}
         assert grants() <= full
     finally:
@@ -363,6 +364,42 @@ def test_down_is_refused_while_a_person_holds_a_new_role(role: str) -> None:
     try:
         with pytest.raises(RuntimeError, match=rf"PHASE10_MATRIX_ROLLBACK_REFUSED: .*{role}"):
             _migrate(BEFORE)
-        assert HEAD[1] in _applied() and Role.objects.filter(code__in=NEW).count() == 4
+        # 1005 went first, then 1004 refused
+        assert "1004_phase10_matrix_v100" in _applied() and HEAD[1] not in _applied()
+        assert Role.objects.filter(code__in=NEW).count() == 4
+    finally:
+        _migrate(_leaf())
+
+
+@tx
+@pytest.mark.usefixtures("phase04_tx")
+def test_1005_goes_down_and_up_and_not_while_a_run_or_a_charged_overhead_exists() -> None:
+    assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+    drop_all_added_kind_counters()
+    schema, catalogue = _snapshot(), _catalogue()
+    before = (APP, "1004_phase10_matrix_v100")
+
+    def held() -> bool:
+        return RolePermission.objects.filter(
+            role__code="hr_officer", permission_id="hr.labour_rate.run"
+        ).exists()
+
+    def version() -> str:
+        return str(Role.objects.get(code="hr_officer").matrix_version)
+
+    assert held() and version() == "10.1"
+    try:
+        _migrate(before)
+        assert not held() and version() == "10.0" and HEAD[1] not in _applied()
+        assert _snapshot() != schema
+    finally:
+        _migrate(_leaf())
+    assert (_snapshot(), _catalogue()) == (schema, catalogue) and held()
+
+    f.labour_run()
+    try:
+        with pytest.raises(RuntimeError, match=r"PHASE10_LABOUR_ROLLBACK_REFUSED: .*hr_labour_rate_run"):
+            _migrate(before)
+        assert HEAD[1] in _applied() and held() and _snapshot() == schema
     finally:
         _migrate(_leaf())

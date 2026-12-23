@@ -11,6 +11,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from platform_core.costing import estimates, quotes, rates, read
+from platform_core.hr import labour_runs
 
 from ..phase01.common import query_uuid
 from .common import Phase10View, listing, versioned, write
@@ -45,6 +46,21 @@ class RateRevisionsView(Phase10View):
 
     def post(self, request: Request, card_id: uuid.UUID) -> Response:
         return write(self, "proposeCostRateRevision", card_id)
+
+
+class LabourRateRunListView(Phase10View):
+    """The runs of HR as Finance may know them, to propose a labour rate from one."""
+
+    required_action = RATE_READ
+
+    def get(self, request: Request) -> Response:
+        caller, cls = self.caller(), query_uuid(request, "resource_class_id")
+        return listing(
+            self,
+            lambda after, limit: labour_runs.list_labour_rate_runs(
+                caller, resource_class_id=cls, after=after, limit=limit
+            ),
+        )
 
 
 class DecideRateView(Phase10View):

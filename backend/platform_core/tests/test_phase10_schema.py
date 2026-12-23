@@ -175,7 +175,8 @@ def test_money_and_pay_columns_are_known_to_the_redaction_guard_and_pay_is_only_
         "pay_change_request_id",
         "pay_record_id",
         "pay_as_of",
-    }  # references and a date, no value
+        "reveals_pay",
+    }  # references, a date and a yes / no, no value
     assert all(is_sensitive_key(n) for n in named), named
     pay = {(c[0], c[1], c[2]) for c in cols if "salary" in c[1]}
     assert pay == {
@@ -654,10 +655,13 @@ def test_a_labour_minute_is_never_priced_with_a_machine_rate_or_the_reverse() ->
         timed(9, "LABOUR", f.rate(f.rate_card("LABOUR")))
     with refused("ck_costing_estimate_line_rate_valid"):
         timed(9, "LABOUR", f.decide(f.rate(f.rate_card("LABOUR"), D1)))
-    driver = {"source_kind": "OVERHEAD_DRIVER", "source_id": uuid.uuid4()}
+    overhead = f.decide(f.rate(f.rate_card("OVERHEAD")))
+    driver = {"source_kind": "OVERHEAD_DRIVER", "source_id": overhead.card_id}
     with refused("ck_costing_estimate_line_rate_kind"):
         timed(9, "OVERHEAD", labour, **driver)
-    timed(9, "OVERHEAD", f.decide(f.rate(f.rate_card("OVERHEAD"))), **driver)
+    with refused("ck_costing_estimate_line_overhead_source"):
+        timed(9, "OVERHEAD", overhead, **{**driver, "source_id": uuid.uuid4()})
+    timed(9, "OVERHEAD", overhead, **driver)
     src = f.approved_inputs()[2]
     with refused("ck_costing_estimate_line_component_input"):
         timed(10, "LABOUR", None, price_revision=f.decide(f.price(src)))
@@ -1545,7 +1549,7 @@ def test_migrate_down_and_up_restores_the_same_schema_and_touches_nothing_else()
     full, catalogue = _snapshot(), _catalogue()
     try:
         _migrate(BEFORE)
-        assert not (P10 | {"1004_phase10_matrix_v100"}) & _applied()
+        assert not (P10 | {"1004_phase10_matrix_v100", "1005_phase10_labour_overhead"}) & _applied()
         down = _snapshot()
         assert _catalogue() == without_v100(catalogue)
         views = _rows("SELECT viewname FROM pg_views WHERE schemaname = 'public' AND viewname ~ '^hr_'")
@@ -1571,7 +1575,7 @@ def test_rollback_is_refused_while_a_row_exists() -> None:
     try:
         with pytest.raises(RuntimeError, match=r"PHASE10_ROLLBACK_REFUSED: .*analytics_metric"):
             _migrate(BEFORE)
-        assert P10 <= _applied()  # 1004 (nobody holds a role of it) went first, then 1003 refused
+        assert P10 <= _applied()  # 1005 and 1004 (nobody holds a role of it) went first, then 1003 refused
         assert Metric.objects.filter(pk=metric.pk).exists()
     finally:
         _migrate(_leaf())

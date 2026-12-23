@@ -1,5 +1,5 @@
 """Pay change requests, pay records and the logged reads of pay (PHASE_10 / 10.3; discovery 6.4, DEC-022,
-INV-10-07, -08). Pay is the full cost to the employer (P10-D9 (a)).
+INV-10-07, -08). Pay is the full cost to the employer per Jalali year (P10-D9).
 
 * **Values** exist only encrypted (``vault``) and in the answers of :func:`get_member_pay` and
   :func:`get_pay_request`. Those two need ``hr.payroll.read`` with a fresh MFA and write

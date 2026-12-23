@@ -32,6 +32,11 @@ of labour, a second person approves it. Rejected: a percentage of the material c
 Blocks: a complete estimate. Follow-up: whether set-up and waiting time are charged;
 how tooling, packaging and the fixed cost of an order are charged (until then an estimate says it is incomplete).
 
+## DEC-022, approvers of a pay change
+**Answered by employer card 2026-12-23 10:32 UTC: the production manager, then the employer himself.** Performance stage: role
+of the production manager. HR stage: HR manager (P10-D1). Final management stage: the owner. The option said that the
+production manager sees the amount of the request he decides on; he sees no other pay. Rejected: each person's own supervisor.
+
 ## P10-D1 (P0) — roles
 Asked by card 2026-12-23 00:33 UTC. **PROVISIONAL (DEC-068 default), applied 2026-12-23 02:35 UTC without an answer:
 option (a)**, roles only. No person is assigned to a role; who holds each role is asked separately. A later answer wins.
@@ -97,8 +102,38 @@ minutes times a productivity factor.
 Blocks: nothing more; the question of successive runs (P10-D8, REV-1081) is answered too.
 
 ### Period of a pay value
-No document says whether the pay value HR enters is for a month or a year. Asked by card 2026-12-23 08:00 UTC: one Jalali month,
-with yearly items as one twelfth (recommended), or one Jalali year. DEC-068 default from 10:00 UTC.
+No document said whether the pay value HR enters is for a month or a year. Asked by card 2026-12-23 08:00 UTC. **Answered by
+employer card 2026-12-23 08:14 UTC: one Jalali year**, not the recommended month. HR enters the full employer cost of a whole
+Jalali year; it is divided by the attendance minutes of the whole year. As the option said, the working calendar of the entire
+year must be approved before a labour rate run is possible.
+
+### Built in 10.3b — our own choices until the employer answers
+Labour rate run (`hr/labour_runs.py`, `hr/disclosure.py`):
+1. **Year of the minutes:** the Jalali year that contains the day of the run, for everybody the whole year.
+2. **Calendar and crew of a person:** those of the day of the run, applied to the whole year. A person who joined, left or changed
+   crew during the year counts with a full year, like the pay value. Without one assignment on that day the run is refused.
+3. **Group:** everybody active who has the approved skill on that day, learners («کارآموز») too; a revoked skill does not count.
+4. **Missing data refuse the run**, nothing is estimated: no pay in force, no approved calendar for some day of the year (the
+   first missing date is named), a short day without hours. Only a person who may see pay is told which members.
+5. **Every break is deducted**, also one that counts as work for planning. **Planned absences and leave are not deducted.**
+6. **The HR officer starts a run**; Finance proposes and approves the rate. A hidden rate is approved without seeing the amount,
+   because it is computed and never typed, and the system says so.
+7. **Finance sees the list of runs**: group, day, hidden or not and the general reason; no number of members and no minutes.
+8. **Comparison (P10-D8, way (i)):** all visible runs are looked at together, not in pairs. A new run is hidden when some
+   combination concerns fewer than 3 persons, once with pay as if it had not changed and once with known general rises. The
+   answer is given when the run is made and never changes. For a threshold above 3 every rate would be hidden until that is built.
+Overhead (`costing/pure.py`):
+9. **Set-up labour is not in the labour minutes** that overhead is charged on, as long as set-up itself is not charged. Without
+   an approved overhead rate an estimate is incomplete; it is never zero.
+
+Known limits, to tell the employer:
+- A calendar changed in the middle of a year: the new revision replaces the old one as a whole, so it must cover the year from its
+  first day, or no run of that year is possible.
+- A Finance reader who is himself a member of a group knows his own pay. With it, a comparison that concerns 3 persons concerns
+  only 2 for him.
+- After a hidden run the next runs of the same group stay hidden, until at least 3 persons differ from the visible one.
+- `COMPARISON` itself tells Finance that few persons differ from a visible run; never who or how much.
+- Finance can estimate: an average of a group of similar people is close to the pay of each.
 
 ## P10-D10 (P1) — fresh prices after an offer has ended
 Not asked yet. **Our own choice until the employer answers: (a), built in 10.3.**

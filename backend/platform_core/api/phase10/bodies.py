@@ -10,6 +10,7 @@ from typing import Final
 
 from platform_core.analytics.metrics import MAX_NAMES, MAX_QUERY_DIMENSIONS
 from platform_core.costing.models import PriceBasis, RateKind
+from platform_core.costing.policy import OVERHEAD_DRIVER
 from platform_core.hr.models import TrainingResult
 from platform_core.planning.common import CODE_PATTERN
 from platform_core.schema_common import ENTITY_TYPE_PATTERN, SYSTEM_KEY_PATTERN
@@ -43,7 +44,7 @@ PHASE10_BODIES: Final[dict[str, dict[str, F]]] = {
         "name_fa": NAME,
         "kind": F("str", required=True, choices=tuple(RateKind.values)),
         "resource_class_id": UUID,
-        "overhead_driver": F("str", min_len=1, max_len=128),
+        "overhead_driver": F("str", choices=(OVERHEAD_DRIVER,)),
     },
     "CostRateRevisionProposeRequest": {
         "labour_rate_run_id": UUID,

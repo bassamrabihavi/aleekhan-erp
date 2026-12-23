@@ -124,7 +124,7 @@ def test_outside_the_global_scope_a_list_is_empty_and_the_rest_404(http: None) -
             empty += 1
         else:
             assert (got.status_code, api.code(got)) == (404, "NOT_FOUND"), (op_id, got.content)
-    assert empty == 8
+    assert empty == 9
     assert world.labour is not None
     assert call(who, "listCostRateRevisions", target=world.labour.card_id).status_code == 404
     assert not PayAccessLog.objects.exists() and not IdempotencyRecord.objects.filter(

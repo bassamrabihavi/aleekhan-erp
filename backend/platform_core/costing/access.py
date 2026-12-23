@@ -2,11 +2,12 @@
 
 * Total, unit cost, margin and margin basis need ``costing.margin.read``; lines need
   ``costing.breakdown.read`` too.
-* **Pay-restricted**: the rate of a small labour group (``policy.pay_restricted``; P10-D8, PROVISIONAL: fewer
-  than 3 members). Its amount needs ``hr.payroll.read`` with a fresh MFA. Whoever sees total and material
-  lines can subtract, and unit cost = price - margin, so for an estimate with such a rate ALL of lines, total,
-  unit cost, margin and margin basis are absent without that permission. Free text next to the rate is masked:
-  it may quote the amount.
+* **Pay-restricted**: the rate of a small labour group (P10-D8, PROVISIONAL: fewer than 3 members), and one
+  that would give somebody's pay away together with other visible rates (``reveals_pay``, decided once when
+  the run is made: ``hr/disclosure.py``). Its amount needs ``hr.payroll.read`` with a fresh MFA. Whoever sees
+  total and material lines can subtract, and unit cost = price - margin, so for an estimate with such a rate
+  ALL of lines, total, unit cost, margin and margin basis are absent without that permission. Free text next
+  to the rate is masked: it may quote the amount.
 * Answers of writes are built with :data:`WRITE`: idempotency records store them, so they hold no cost,
   margin or labour rate, whatever the caller may read.
 * Showing a restricted figure is audited in the same transaction, and for a group of one person also logged in
@@ -29,7 +30,7 @@ from platform_core.product_identity.usecase import GLOBAL_RECORD
 
 from .models import EstimateLine
 from .p10common import outermost
-from .policy import pay_restricted
+from .policy import HiddenReason, hidden_reason
 
 BREAKDOWN: Final = "costing.breakdown.read"
 MARGIN: Final = "costing.margin.read"
@@ -61,8 +62,14 @@ class Access:
 WRITE: Final = Access()
 
 
+def run_hidden(run: LabourRateRun | None) -> HiddenReason | None:
+    if run is None:
+        return None
+    return hidden_reason(run.member_count, flagged_small=run.small_group, reveals_pay=run.reveals_pay)
+
+
 def run_restricted(run: LabourRateRun | None) -> bool:
-    return run is not None and pay_restricted(run.member_count, flagged_small=run.small_group)
+    return run_hidden(run) is not None
 
 
 def restricted_runs(estimate_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, set[uuid.UUID]]:
@@ -75,9 +82,10 @@ def restricted_runs(estimate_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, set[
         "rate_revision__labour_rate_run_id",
         "rate_revision__labour_rate_run__member_count",
         "rate_revision__labour_rate_run__small_group",
+        "rate_revision__labour_rate_run__reveals_pay",
     )
-    for estimate_id, run_id, members, flagged in rows.distinct():
-        if pay_restricted(members, flagged_small=flagged):
+    for estimate_id, run_id, members, small, reveals in rows.distinct():
+        if hidden_reason(members, flagged_small=small, reveals_pay=reveals) is not None:
             out.setdefault(estimate_id, set()).add(run_id)
     return out
 

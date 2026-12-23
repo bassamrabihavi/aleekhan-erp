@@ -70,7 +70,7 @@ def _routes() -> dict[str, Any]:
 def test_the_routes_are_those_of_the_contract_and_ask_for_its_permission() -> None:
     routes = _routes()
     assert set(routes) == {path for _m, path, _op in OPS.values()} == oc.phase10_paths()
-    assert WAITING == {"getPerformanceSummary"} and len(OPS) == 43
+    assert WAITING == {"getPerformanceSummary"} and len(OPS) == 44
     for path, view in routes.items():
         assert issubclass(view, Phase10View), path
         asked = {m: (op_id, op) for op_id, (m, p, op) in OPS.items() if p == path}
@@ -136,6 +136,8 @@ def test_every_costing_operation(http: None, monkeypatch: pytest.MonkeyPatch) ->
     assert two.do("decideCostRateRevision", YES, target=rate["id"], version=1)["status"] == "APPROVED"
     shown = one.ask("listCostRateRevisions", target=card["id"])["items"]
     assert [(r["amount_rial"], r["status"]) for r in shown] == [("5.25", "APPROVED")]
+    (item,) = one.ask("listLabourRateRuns")["items"]  # of the labour rate of the world: one member
+    assert (item["hidden"], item["hidden_reason"]) == (True, "SMALL_GROUP")
 
     line = world.line
     price = one.do("proposeMaterialPrice", {
@@ -206,10 +208,9 @@ def test_every_hr_operation(http: None, monkeypatch: pytest.MonkeyPatch) -> None
     course = one.do("completeTrainingRecord", done, target=course["id"], version=course["row_version"])
     assert course["result"] == "PASSED" and one.ask("listTrainingRecords", query=mine)["items"] == [course]
 
-    # REV-1081: routed, always refused, nothing stored
+    # the runs that work are in test_phase10_labour
     run = {"resource_class_id": str(skill.pk), "as_of": "2020-01-01"}
-    refusal = one.fail("createLabourRateRun", run, status=409, reason="COSTING_METHOD_NOT_APPROVED")
-    assert refusal["code"] == "RULE_NOT_APPROVED"
+    one.fail("createLabourRateRun", run, status=400, reason="LABOUR_GROUP_EMPTY")
     assert one.fail("createLabourRateRun", {}, status=400)
 
     stages = [Session.of(w.holder("hr.payroll_request.decide", p), seen=seen)
@@ -353,7 +354,7 @@ def test_the_lists_are_paged_and_name_the_next_page(http: None) -> None:
     assert sizes == [2, 2, 1] and len(set(ids)) == 5 and ids == sorted(ids)
     assert who.ask("listCostRateCards", query={"page_size": 5})["page"]["next_cursor"] is None  # exactly full
     lists = [i for i, (_m, _p, op) in OPS.items() if "Cursor" in names_of(op)]
-    assert len(lists) == 11
+    assert len(lists) == 12
     for op_id in lists:
         for query in ({"page_size": "0"}, {"page_size": "9" * 5000}, {"page_size": "201"}, {"page_size": "x"},
                       {"cursor": "%%%"}, {"cursor": "x" * 500}, {"cursor": "حقوق"}):  # fmt: skip

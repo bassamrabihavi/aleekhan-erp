@@ -15,6 +15,7 @@ from decimal import Decimal
 from importlib import import_module
 from typing import Any
 
+from django.apps import apps
 from django.db import connection, transaction
 from django.db.models.functions import Now
 
@@ -57,13 +58,15 @@ def _n() -> str:
 
 
 def ensure_phase10_catalogue() -> None:
-    """After a transactional flush: matrix v10.0 of 1004, same frozen values (what it withholds stays
-    ungranted). Call after ``ensure_phase06_catalogue`` (re-used roles -> 10.0)."""
+    """After a transactional flush: matrix v10.0 of 1004 and v10.1 of 1005, same frozen values (what it
+    withholds stays ungranted). Call after ``ensure_phase06_catalogue`` (re-used roles -> 10.0)."""
     from .phase03_factories import _ensure_matrix_v30
 
     v100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
     if not Permission.objects.filter(action__in=list(v100.PERMISSIONS)).exists():
         _ensure_matrix_v30(v100)  # generic: permissions, new roles, grants
+        with connection.schema_editor(atomic=False) as editor:  # and v10.1 of 1005
+            import_module("platform_core.migrations.1005_phase10_labour_overhead").grant(apps, editor)
 
 
 def sha(text: str) -> str:
@@ -298,8 +301,10 @@ def pay_decision(req: PayChangeRequest, stage: str, by: User | None = None, **ov
     return PayChangeDecision.objects.create(**data)
 
 
-def approved_pay_request(member: WorkforceMember | None = None, start: date = D0) -> PayChangeRequest:
-    req = pay_request(member, start)
+def approved_pay_request(
+    member: WorkforceMember | None = None, start: date = D0, value: str = "1"
+) -> PayChangeRequest:
+    req = pay_request(member, start, value)
     submit_pay(req)
     for stage in ("PERFORMANCE_REVIEW", "HR_REVIEW", "MANAGEMENT_APPROVAL"):
         pay_decision(req, stage)
@@ -336,6 +341,7 @@ def labour_run(
         "created_by": user(),
     }
     data.update(over)
+    data.setdefault("reveals_pay", data["small_group"])
     with transaction.atomic():  # the count and the sum are checked at commit
         run = LabourRateRun.objects.create(**data)
         if inputs:

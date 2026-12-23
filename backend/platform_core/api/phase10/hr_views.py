@@ -2,8 +2,8 @@
 10.4, page 38) over the 10.3 engine.
 
 A pay value leaves the server only in the two ``POST .../view`` operations (``hr/pay.py``): they ask for a
-purpose and a fresh MFA and write one access-log row each. The labour rate run is routed and always refused
-(``COSTING_METHOD_NOT_APPROVED``; REV-1081). The performance summary waits for PHASE_07 and is not routed."""
+purpose and a fresh MFA and write one access-log row each. The answer of a labour rate run holds no amount.
+The performance summary waits for PHASE_07 and is not routed."""
 
 from __future__ import annotations
 
@@ -13,8 +13,7 @@ from django.views.decorators.debug import sensitive_variables
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from platform_core.costing import rates
-from platform_core.hr import pay, skills
+from platform_core.hr import labour_runs, pay, skills
 
 from ..phase01.common import query_uuid
 from .bodies import PHASE10_BODIES
@@ -88,7 +87,7 @@ class CompleteTrainingRecordView(Phase10View):
 
 
 class LabourRateRunsView(Phase10View):
-    required_action = rates.LABOUR_RUN
+    required_action = labour_runs.RUN
 
     def post(self, request: Request) -> Response:
         return write(self, "createLabourRateRun")

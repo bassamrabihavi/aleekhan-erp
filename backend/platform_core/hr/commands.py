@@ -17,12 +17,11 @@ from typing import Any, Final
 from django.views.decorators.debug import sensitive_variables
 
 from platform_core.authz.policy import Caller
-from platform_core.costing import rates
 from platform_core.costing.p10common import today
 from platform_core.costing.p10engine import Command, run_command
 from platform_core.engine.idempotency import IdempotentResult
 
-from . import pay, skills, vault, views
+from . import labour_runs, pay, skills, vault, views
 from .models import Certificate, SkillAssessment
 
 
@@ -50,8 +49,7 @@ _COMMANDS: Final[Mapping[str, Command]] = MappingProxyType(
         "revokeCertificate": (skills.revoke_certificate, _certificate, skills.APPROVE),
         "createTrainingRecord": (skills.create_training, views.training, skills.MANAGE),
         "completeTrainingRecord": (skills.complete_training, views.training, skills.MANAGE),
-        # refuses, DEC-021
-        "createLabourRateRun": (rates.create_labour_rate_run, views.labour_rate_run, rates.LABOUR_RUN),
+        "createLabourRateRun": (labour_runs.create_labour_rate_run, views.labour_rate_run, labour_runs.RUN),
         **_PAY,
     }
 )
