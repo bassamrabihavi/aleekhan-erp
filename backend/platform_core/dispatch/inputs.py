@@ -20,9 +20,12 @@ def storable(value: str) -> bool:
     return "\x00" not in value and not any("\ud800" <= c <= "\udfff" for c in value)
 
 
+_BLANK: Final = "\u115f\u1160\u2800\u3164\uffa0"  # letters and symbols without ink (REV-0959)
+
+
 def _visible(value: str) -> int:
     """How many characters a person can see: no space, no control or format character."""
-    return sum(unicodedata.category(c)[0] not in "CZ" for c in value)
+    return sum(unicodedata.category(c)[0] not in "CZ" and c not in _BLANK for c in value)
 
 
 def text(value: Any, *, field: str, max_len: int, min_len: int = 1, multiline: bool = False) -> str:

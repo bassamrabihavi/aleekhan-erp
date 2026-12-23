@@ -230,3 +230,12 @@ def test_contract_documents_and_rules_agree() -> None:
         assert f"`{reason}`" in text, reason
     for oid in re.findall(r"`((?:get|list|post|create|check)[A-Z]\w+)`", text):
         assert oid in by_id(), oid
+
+
+def test_what_adds_up_from_an_order_has_no_upper_limit() -> None:
+    """REV-0955: an order line has no limit in PHASE_02, so an answer must not promise one."""
+    schemas = fragment()["components"]["schemas"]
+    commitment = schemas["OpenCommitment"]["properties"]
+    totals = [commitment["ordered_qty"], commitment["planned_qty"]]
+    totals += schemas["SerialQuantities"]["properties"].values()
+    assert not [q for q in totals if "maximum" in q]

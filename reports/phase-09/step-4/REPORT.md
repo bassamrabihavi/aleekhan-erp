@@ -44,5 +44,17 @@ client sends a new key after it; an identical repeat of a sales document leaves 
 - Existing defect outside this step: a lone surrogate in a text gives 500 in other modules (seen once with `createWarehouseLocation`). For the PHASE_06 thread.
 - Waiting for the employer: what happens to the first document when its number is entered with other content. Today: 409, nothing written.
 
-## 5. Rollback
-Revert the commit. No data or schema change.
+## 5. After the review (R1 PASS, advisory; fixes not re-reviewed)
+| Issue | Result | Test |
+|---|---|---|
+| REV-0955 | totals have no upper limit in the contract | `test_what_adds_up_from_an_order_has_no_upper_limit` |
+| REV-0956 | shared code, older than this phase: handed to the PHASE_06 thread | - |
+| REV-0957 | audit row keeps planned date and location name before and after | `test_create_and_change_a_draft`, `test_location_life` |
+| REV-0958 | open for part B (notes §19) | - |
+| REV-0959 | letters without ink refused | `test_document_refusals` |
+
+Reruns: engine and contract 155 passed, 1 failed (one limit left in the contract, `07_`), contract file after the fix 14 passed (`11_`);
+API 46 passed (`08_`); races 26 passed (`09_`); static checks (`10_after_review_*.log`).
+
+## 6. Rollback
+Revert the commits. No data or schema change.

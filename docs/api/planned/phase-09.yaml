@@ -3651,12 +3651,10 @@ components:
         ordered_qty:
           type: integer
           minimum: 1
-          maximum: 1000000
         planned_qty:
           type: integer
           description: In all shipments that are not cancelled. A plan is no departure.
           minimum: 0
-          maximum: 1000000
         quantities:
           $ref: '#/components/schemas/SerialQuantities'
         dispatchable_qty:
@@ -4123,23 +4121,18 @@ components:
         ordered_qty:
           type: integer
           minimum: 1
-          maximum: 1000000
         in_transit_qty:
           type: integer
           minimum: 0
-          maximum: 1000000
         delivered_qty:
           type: integer
           minimum: 0
-          maximum: 1000000
         net_shipped_qty:
           type: integer
           minimum: 0
-          maximum: 1000000
         outstanding_qty:
           type: integer
           minimum: 0
-          maximum: 1000000
     Shipment:
       type: object
       additionalProperties: false

@@ -13,6 +13,10 @@ from ..models import FgLocation, FgLocationKind, FgLocationStatus
 from ..refusals import R9, refuse
 
 
+def trace(loc: FgLocation) -> dict[str, Any]:
+    return {"code": loc.code, "name_fa": loc.name_fa}
+
+
 def create_location(
     caller: Caller,
     *,
@@ -32,7 +36,7 @@ def create_location(
             name_fa=inputs.text(name_fa, field="name_fa", max_len=100),
             kind=inputs.choice(kind, FgLocationKind.values, field="kind"),
         )
-        cmd.record(loc, "create", "created")
+        cmd.record(loc, "create", "created", new=trace(loc))
         return Outcome.of(loc)
 
     return run("createFgLocation", arguments, work)
@@ -54,7 +58,7 @@ def update_location(
 
     def work(cmd: Command) -> Outcome:
         loc = cmd.versioned(FgLocation, location_id, expected_version, field="location_id")
-        before = loc.status
+        before, old = loc.status, trace(loc)
         if name_fa is None and status is None:
             refuse(R9.REQUIRED, field="name_fa")
         if before != FgLocationStatus.ACTIVE:
@@ -67,10 +71,10 @@ def update_location(
         )
         if retire:
             cmd.step(LOCATION, loc, FgLocationStatus.RETIRED, **values)
-            cmd.record(loc, "retire", "retired", before=before)
+            cmd.record(loc, "retire", "retired", before=before, old=old, new=trace(loc))
         else:
             cmd.update(loc, **values)
-            cmd.record(loc, "update", "updated", before=before)
+            cmd.record(loc, "update", "updated", before=before, old=old, new=trace(loc))
         return Outcome.of(loc)
 
     return run("updateFgLocation", arguments, work)

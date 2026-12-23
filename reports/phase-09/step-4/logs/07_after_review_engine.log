@@ -1,0 +1,14 @@
+# pytest platform_core/tests/test_phase09_engine_pure.py platform_core/tests/test_phase09_engine_services.py platform_core/tests/test_api_contract_planned_phase09.py
+# orchestrator, after REV-0955..0959, 2026-12-23T19:56:29Z
+........................................................................ [ 46%]
+........................................................................ [ 92%]
+...........F                                                             [100%]
+=================================== FAILURES ===================================
+______________ test_what_adds_up_from_an_order_has_no_upper_limit ______________
+platform_core/tests/test_api_contract_planned_phase09.py:241: in test_what_adds_up_from_an_order_has_no_upper_limit
+    assert not [q for q in totals if "maximum" in q]
+E   AssertionError: assert not [{'type': 'integer', 'minimum': 0, 'maximum': 1000000}]
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_contract_planned_phase09.py::test_what_adds_up_from_an_order_has_no_upper_limit
+1 failed, 155 passed in 43.36s
+exit=1

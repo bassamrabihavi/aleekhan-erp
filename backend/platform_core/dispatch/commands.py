@@ -264,11 +264,12 @@ class Command:
         *,
         before: str | None = None,
         reason: str = "",
-        old_lines: list[dict[str, Any]] | None = None,
-        new_lines: list[dict[str, Any]] | None = None,
+        old: Mapping[str, Any] | None = None,
+        new: Mapping[str, Any] | None = None,
     ) -> None:
         """Audit row ``<resource>.<verb>`` and outbox event ``<resource>.<event>``: ids and states. The audit
-        row, never the event, also keeps the lines of a shipment (REV-0950): the tables forget them."""
+        row, never the event, also keeps ``old`` and ``new``: the content that the tables forget (REV-0950,
+        REV-0957)."""
         resource, payload = _describe(obj)
         record(
             self.uow,
@@ -277,14 +278,10 @@ class Command:
             obj=obj,
             event=f"{resource}.{event}",
             payload=payload,
-            before={"state": before, **_lines(old_lines)} if before is not None else None,
-            after={"state": _state_of(obj), **_lines(new_lines)},
+            before={"state": before, **(old or {})} if before is not None else None,
+            after={"state": _state_of(obj), **(new or {})},
             reason=reason,
         )
-
-
-def _lines(lines: list[dict[str, Any]] | None) -> dict[str, Any]:
-    return {} if lines is None else {"lines": lines}
 
 
 def _describe(obj: Any) -> tuple[str, dict[str, Any]]:

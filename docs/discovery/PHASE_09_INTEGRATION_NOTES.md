@@ -170,7 +170,7 @@ Nine commands and seven reads of the contract; `commands.PERMISSION` lists them.
 3. A plan is allowed while the order is on hold or not released: §7.1 asks for no more than the quantity. The eligibility check shows it.
 4. Whoever may enter documents may cancel any of them, also one entered by somebody else (contract; the database allows it).
 5. A person with both roles can plan and match one shipment. Only the author of the document is excluded.
-6. Audit rows have ids and states; those of a shipment also its lines before and after (line, serial, document line, quantity; REV-0950), because
+6. Audit rows have ids and states; those of a shipment also its planned date and lines before and after (line, serial, document line, quantity; REV-0950, REV-0957), those of a location its code and name, because
    the way back to DRAFT and a changed DRAFT remove them from the tables. Events have ids and states only.
 7. `shipment_no` is an interim text `SH-<Jalali year>-<10 hex>`; the format was not asked.
 8. A location code is stored in capital letters, as in PHASE_06.
@@ -215,3 +215,16 @@ Nine commands and seven reads of the contract; `commands.PERMISSION` lists them.
 6. Text with NUL or a lone surrogate is 400 before the shared write. The other modules do not check this: there a lone surrogate reaches the request hash,
    which cannot encode it. Tried once with `createWarehouseLocation` (PHASE_06): 500. Not changed here; one check in the shared body reader would do for all.
 7. What happens to the first document when its number comes again with other content is asked (§14.1). Today: 409, nothing written, the first stays as it is.
+
+## 19. After the review of 09.4 (REV-0955 – 0959)
+- Fixed: 0955 (no upper limit for totals in the contract), 0957 (planned date and location name in the audit row), 0959 (letters without ink).
+- 0956 is shared code and older than this phase: a NUL in a list cursor and JSON nested very deep give 500. For the PHASE_06 thread, with the lone surrogate.
+- 0958 stays for part B: decide whether the version of a sales document rises when `drawn_qty` changes. Until then no 304 for it.
+- For 09.5: a 412 is stored under its key too. After a reload the client must send a **new** `Idempotency-Key`.
+
+## 20. Rights for the calls into PHASE_07 (agreed 2026-12-23, their commit 4407f21)
+Part B connects `production/ports.py` `FinishedGoodsPort` with `ReceiptRights(receive="fg.receipt.post", reverse="fg.receipt.return")`.
+- `apply_fg_receipt` needs `fg.receipt.post` and `production.batch.read`; `reverse_fg_receipt` needs `fg.receipt.return` and `production.batch.read`.
+- `closeReturn` calls `apply_fg_receipt` only for a return of origin RECEIPT_ENTRY_ERROR. Then the person needs `fg.receipt.post` as well as
+  `dispatch.return.receive`; the warehouse officer is planned for both. Check it before anything is written and answer 403.
+- PHASE_07 changed 0700, 0701 and 0703: recreate the test databases after the merge.

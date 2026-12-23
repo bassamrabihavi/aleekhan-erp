@@ -248,6 +248,10 @@ def test_location_life(w: World) -> None:
     assert [e.event_type for e in events] == [
         f"fg.location.{v}" for v in ("created", "updated", "updated", "retired")
     ]
+    names = [NOTE, "نام ساختگی", "نام دوم", "نام سوم"]
+    audit = AuditEvent.objects.filter(resource_id=str(loc.pk)).order_by("resource_version")
+    assert [(a.after or {})["name_fa"] for a in audit] == names  # REV-0957
+    assert [(a.before or {}).get("name_fa") for a in audit] == [None, *names[:-1]]
 
 
 @pytest.mark.parametrize(
@@ -385,6 +389,7 @@ _ROW = {"line_no": 1, "serial_id": "SERIAL", "qty": 1}
         ({"fiscal_year": "130"}, R9.INVALID),
         ({"fiscal_year": None}, R9.REQUIRED),
         ({"document_no": "\u200f"}, R9.INVALID),
+        ({"document_no": "\u3164\u2800"}, R9.INVALID),
         ({"document_no": "x" * 65}, R9.INVALID),
         ({"document_no": "1\x00"}, R9.INVALID),
         ({"document_no": 12}, R9.INVALID),
@@ -459,6 +464,11 @@ def test_create_and_change_a_draft(w: World) -> None:
     update = shipments.update_shipment
     w.do(update, w.wo, sh, planned_date="2030-03-01")
     assert str(sh.planned_date) == "2030-03-01" and len(f9.sh_lines(sh)) == 2
+    seen = AuditEvent.objects.get(action="dispatch.shipment.update")
+    assert ((seen.before or {})["planned_date"], (seen.after or {})["planned_date"]) == (
+        "2030-02-01",
+        "2030-03-01",
+    )
     # only the lines: the version still rises, so a second editor with the old version is refused
     old = sh.row_version
     w.do(update, w.wo2, sh, lines=[{"serial_id": a.serial_id, "qty": 10}])
@@ -667,7 +677,7 @@ def test_audit_and_events_carry_no_content(w: World, ln: CustomerOrderLine) -> N
     ours = AuditEvent.objects.filter(resource_type__startswith="dispatch.")
     assert ours.count() == 5
     for row in ours:
-        kept = {"state", "lines"} if row.resource_type == "dispatch.shipment" else {"state"}
+        kept = {"state", "planned_date", "lines"} if row.resource_type == "dispatch.shipment" else {"state"}
         assert set(row.before or {}) | set(row.after or {}) == kept
         assert row.actor_id in {w.co.pk, w.wo.pk} and row.resource_id
     assert ours.get(action="dispatch.shipment.cancel").reason == NOTE
