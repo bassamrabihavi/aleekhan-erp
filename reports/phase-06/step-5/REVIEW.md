@@ -1,53 +1,43 @@
-VERDICT: REWORK
-PHASE/STEP: PHASE_06 / 06.5 (UI pages 18, 19, 20, 24, 43, 44, 49) COMMIT: b7b5cf2 (branch claude/project-thread-gezt1z; report sha commit e0d7d1d)
+VERDICT: PASS
+PHASE/STEP: PHASE_06 / 06.5 (UI pages 18, 19, 20, 24, 43, 44, 49) — round 2 (rework R1) COMMIT: b19b437 (fix; report sha commit e706d92); round 1: b7b5cf2
 REVIEWER: aleekhan-reviewer (independent, read-only on source) — 2026-12-23
+ROUND 1: REWORK (REV-0651 P1, REV-0652 P2, REV-0653 P3, REV-0654 P3) — superseded by this file; history in git (6810efe)
 
 CHECKS:
-- R01 ✔ Scope: all 7 pages are mapped to PHASE_06 in handoff/08_UI_AND_UX/UI_PAGE_PHASE_MAP.csv (18/19/20/49 PHASE_06; 24/43/44 PHASE_06;PHASE_08/12). Page 24 inspections (PHASE_08) are disabled with a reason (MaterialQaPage.tsx:76,103). `git show --stat b7b5cf2` touches frontend, scripts/e2e.sh and reports only. No backend, migration or OpenAPI change.
-- R02 ✔ No invented rules. Gated ops stay real calls and show the 409 with the decision id (GATED6/WITHHELD6 in api/phase06.ts). Priority/«بحرانی» shown as «—» with the reason (GapPage.tsx:93). Material grades not invented (DEC-096). No price/tax. Free qty comes from the backend, which zeroes non-RELEASED lots (backend/platform_core/warehouse/snapshots.py:367).
-- R03 n/a No DB/migration change in this commit.
-- R04 n/a No serial/stock write path changed. UI writes use send6 with idempotency key + If-Match (api/phase06.ts). E2E STOCK-01 shows cycle count four-eyes on the real backend.
+- R01 ✔ Scope unchanged. `git show --stat b19b437` touches frontend/src (queries06.ts, 7 PHASE_06 pages, engTemplate.tsx `Visual` optional `aside`, phase06.css), the new phase06.paging.test.tsx and reports only. No backend, migration or OpenAPI change.
+- R02 ✔ No new rule. «قبول‌شده امروز» is now "since 00:00 Asia/Tehran" via the existing `tehranMidnight` (MaterialQaPage.tsx, REV-0653). This is a display definition, stated in the KPI note. No business threshold is involved.
+- R03 n/a No DB change.
+- R04 n/a No write path changed.
 - R05 n/a No engine change.
-- R06 ✔ The UI uses openapi 0.17.0-draft ops only. Permission gating per action (PERM6 = matrix v6.0, nav gated by permission). The server stays authoritative: E2E "denied roles" passes against the real backend.
-- R07 ✘ RTL, 4 widths, loading/error/empty/stale states, keyboard and axe are evidenced (my re-run: 11/11 phase06 E2E pass, screenshots reviewed: stock-1440 and separation-390 are RTL and use synthetic data). **But** lists, pickers and KPIs read only the first page and have no pager or truncation notice (REV-0651, P1; same defect class as REV-0344 P1 in 03.5).
-- R08 ✔ No secrets/PII. A grep of reports/phase-06/step-5/{logs,REPORT.*} for home paths, password assignments and e-mail addresses found nothing. No raw/private files in the commit. MFA step-up is used for count approve / mapping approve / sign-off / grade (E2E). The seed-only DEC-016 gate is confined to the seed process (e2e/phase06-seed.ts:61-68,105) and is disclosed in REPORT §5. The server keeps 409 (REC-01).
-- R09 ✔ Frontend only. No direct writes; every mutation goes through the module APIs.
-- R10 ✔ (UI part) Raw cells are a real call, refused with 409 DEC-101 (IMP-01). The stale banner shows FRESH/STALE/UNKNOWN + TECHNICAL_DEFAULT + SAME_AS_OF (E2E test 8, labelled simulated).
-- R11 n/a No ops/SLA change. The fidelity time limit was raised 900→1800 s (fidelity.spec.ts:28). This is a run-time limit only. THRESHOLD, weights and tolerances are not in the diff.
-- R12 ✔ Reproduced myself on this machine. `npm run lint` rc=0. `npm run typecheck` rc=0. `vitest run` 15 files / 186 tests passed. `E2E_DB=rev065_e2e E2E_SPECS=e2e/phase06.spec.ts npm run e2e` gave phase06 11 passed + backend-down 1 passed, rc=0. `E2E_DB=rev065_fid FIDELITY_ENFORCE=1 FIDELITY_OUT=/tmp/rev065/fid npm run fidelity` gave 2 passed, rc=0: 30 pages, every min ≥ 0.95 (new: 49 .953, 18 .953, 19 .952, 20 .952, 24 .951, 43 .954, 44 .967), matching REPORT §3 (DEC-061 satisfied at 1440/1180/768/390). DEC-083 related-only scope respected.
-- R13 ✔ frontend/e2e/fidelity/README.md has a PHASE_06 section. phase06-fit.css is generated, and `p06_fit_css.py --check` is logged (logs/fit_css_check.log). The hand-spec method is the same as PHASE_03/04 (tools/p06_hand_specs.py), and the by-eye boxes are disclosed.
+- R06 ✔ New reads use only documented list params (`cursor`, and `material_id` / `quality_status` on /warehouse/lots: openapi-draft.yaml lots params; backend/platform_core/api/phase06/stock_views.py:105 filters `material_id`).
+- R07 ✔ REV-0651 is closed:
+  - Browsable tables are cursor-paged with `P6Pager` («صفحه N · ردیف‌های بیشتری هست»): StockPage lots, counts, remnants and ledger; GapPage list; MaterialQaPage lot table; ImportsPage batches, staging rows and snapshots.
+  - Whole-list figures and pickers use `useAllPages` / `useAllCount` (lib/queries06.ts): QA and GAP KPIs; separation picker, hold KPI, GAPs and reservations; reconciliation list, findings and snapshot picker; profiles; count Lot picker. These follow `next_cursor` and refuse past the cap (TooManyPages → «—»), never cut.
+  - The page 43 «۲۰ دسته اخیر» KPIs are deliberately recent-only and labelled so.
+  - REV-0652 is closed: `MaterialPicker` names the BOM line and switches the panel (SeparationPage.tsx). The 1440 screenshot shows «ماده منتخب: چرم فرعی 2064a60f».
+  - REV-0653 is closed: labels now match the counts.
+- R08 ✔ A grep of logs/rework1_* and REPORT.* for home paths and password assignments found nothing. Synthetic data only.
+- R09 ✔ Frontend only.
+- R10 ✔ Unchanged from round 1 (raw cells 409 DEC-101, stale banner).
+- R11 n/a
+- R12 ✔ Reproduced on this machine:
+  - `npm run lint` rc=0; `npm run typecheck` rc=0; `vitest run` 16 files / 192 tests passed; `p06_fit_css.py --check` "up to date".
+  - Regression tests: I copied src/phase06.paging.test.tsx into a worktree of b7b5cf2 and it fails there (5 failed / 1 passed). The report says 3/3 for its REV-0651 subset; my run also counts the 2 REV-0652 tests. So the tests catch the old behaviour.
+  - `E2E_DB=rev065r2_e2e E2E_SPECS=e2e/phase06.spec.ts npm run e2e`: 11 passed + backend-down 1 passed, rc=0.
+  - `E2E_DB=rev065r2_fid FIDELITY_ENFORCE=1 FIDELITY_OUT=/tmp/rev065r2/fid npm run fidelity`: 2 passed, rc=0, 30 pages × 4 widths, every min ≥ 95. New pages: 49 95.3, 18 95.3, 19 95.2, 20 95.2, 24 95.0 (390: 95.04), 43 95.4, 44 96.7. Lowest earlier page: 16 95.0 (768: 95.02).
+  - DEC-061 holds at 1440/1180/768/390. Threshold and weights are not in the diff.
+- R13 ✔ REPORT.md §8 documents the rework, including the failed first fidelity run at page 18/390 (93.6) and its fix. REV-0654 is closed: §1 WH-01 now says the single-accounted invariant is backend evidence (06.3/06.4).
 - R14 n/a Left to the employer at Gate time.
 
-ISSUES:
-- REV-0651 [P1] PHASE_06 lists, pickers and KPIs cap silently at one page (no `next_cursor` handling, no pager, no truncation notice). Sites:
-  - frontend/src/pages/StockPage.tsx:75 (stock table, 50 lots), :79 (cycle counts, 20), :83 (remnants, 20), :230 (ledger, 20) and :427. The last one is the cycle-count Lot picker (100): a Lot beyond the first 100 in the location cannot be counted.
-  - MaterialQaPage.tsx:52/:57. The QA lot table and the holds list are capped at 100, and the KPIs «کالا در انتظار بازرسی», «کالا قرنطینه» and «قبول‌شده امروز» are counted from that truncated page (:63-65,:81-83).
-  - GapPage.tsx:47. GAP list capped at 100. The KPIs «GAP باز», «وعده تغییر یافته» and «در انتظار تأیید انبار» are computed from it (:92-95).
-  - SeparationPage.tsx:46 (separations, 50); :65 (the «Hold کیفی» KPI counts held lots only within the first 100 of each status, so it can under-report held material, WH-03 display); :78; :84.
-  - ReconciliationPage.tsx:59 and :70. Findings are capped at 100, so findings past 100 cannot be seen or decided before sign-off.
-  - ImportsPage.tsx:58, :62, :311 and :380.
-  - Repro: seed >100 lots (or >100 GAPs / findings) and open #/qa/materials or #/warehouse/gaps. Only 100 rows show, the KPI shows ≤100, and nothing tells the user more exist. StockPage's `useCount` (:55-59) already does this correctly with fetchAllOptions/TooManyPages.
-  - Expected fix:
-    - Tables get the project Pager (lib/paging + `Pager`, as in ChangesPage.tsx:139) or an explicit «more rows exist» notice.
-    - Pickers (count Lot) use the cursor-following picker (as in ImportsPage.tsx:234-254).
-    - KPIs use either full paging via fetchAllOptions (refusing on TooManyPages) or a server count, and show «—» or «نامشخص» when they can't be counted. Never show a truncated number.
-  - Regression test required: E2E or vitest with a mocked next_cursor for at least the QA KPIs, the GAP list and the count Lot picker, asserting that the second page is reachable and that the KPIs are not truncated.
-- REV-0652 [P2] frontend/src/pages/SeparationPage.tsx:93-95,168-174. The panel «نمای موجودی ماده منتخب» (selected material) always shows free/reserved/GAP for `lines[0]` only. The user cannot select a material, and the panel does not say which material it is.
-  - Repro: a separation with ≥2 BOM lines. The panel shows the figures of line 1 as if they described the selection.
-  - Expected fix: name the material in the panel, or make it follow the selected/hovered row.
-  - Regression test required: vitest asserting the material label/selection.
-- REV-0653 [P3] frontend/src/pages/MaterialQaPage.tsx:83-84. Two KPI labels do not match what is counted.
-  - «کالا قرنطینه» counts ACTIVE holds, not QUARANTINE lots.
-  - «قبول‌شده امروز» is a rolling 24 h window, not "today" (the notes do say «Hold فعال» and «۲۴ ساعت»).
-  - Expected fix: align the label to the count, or the count to the label.
-  - Regression test: none required beyond a label assertion.
-- REV-0654 [P3] reports/phase-06/step-5/REPORT.md §1. WH-01 is in GLOBAL_ACCEPTANCE_CASES.csv as "snapshot imports twice → single accounted snapshot". The report presents WH-01 as the freshness banner. The UI only displays it, and the single-accounted invariant is a backend property (docs/discovery/PHASE_06_DISCOVERY.md:50).
-  - Expected fix: in the report, say what the UI evidences for WH-01 and that the invariant itself is evidenced in 06.3/06.4.
-  - Regression test: n/a.
-
-Re-review scope after the fix: REV-0651 (P1) must be closed with a regression test. Re-run lint, typecheck, vitest, phase06 E2E, and fidelity for 18/19/24/43/44/49 (a pager may change the layout; it must stay ≥95 at 4 widths).
+ISSUES (round 2):
+- REV-0651 / 0652 / 0653 / 0654: CLOSED (evidence above).
+- REV-0655 [P3] frontend/src/pages/StockPage.tsx (lot table filters «Hold» / «نزدیک انقضا»).
+  - The «نزدیک انقضا» sort and the «Hold» client filter (ON_HOLD|QUARANTINE, while the server query is ON_HOLD only) act on the visible 50-row page only. QUARANTINE lots never appear under «Hold», and "nearest expiry" is per page, not global. This predates the rework.
+  - Expected fix: send the filter/sort to the server, or label it «همین صفحه» as the QA search now does.
+  - Regression test: a vitest for the label or the server params. Not blocking.
+- REV-0656 [P3] Fidelity margins are at the threshold edge: page 24 at 390 is 95.04 in my run (the report says 95.1), and page 16 at 768 is 95.02. The run-to-run variation is about ±0.1. No action is required now, but any later layout change on 16/24 must re-run fidelity.
 
 EMPLOYER ATTENTION:
-- تصمیم تجاری جدیدی لازم نیست. اشکال اصلی (REV-0651) فنی است: فهرست‌ها و شمارنده‌های این صفحه‌ها فقط صفحهٔ اول داده (۲۰ تا ۱۰۰ ردیف) را می‌خوانند. وقتی دادهٔ واقعی بیشتر شود، بقیهٔ ردیف‌ها بی‌صدا دیده نمی‌شوند و عددها کمتر از واقعیت نشان داده می‌شوند. این اشکال باید پیش از آزمون کاربری اصلاح شود.
-- آزمون کاربری (UAT) پس از اصلاح پیشنهاد می‌شود: در صفحهٔ کسری‌ها (GAP) یا QA مواد، با فهرست بلند، ردیف‌های صفحهٔ دوم را پیدا کنید.
-- فاصلهٔ امتیاز شباهت به ماکت (fidelity) در صفحه‌های ۱۸، ۱۹، ۲۰ و ۲۴ کم است (حداقل ۹۵٫۱ تا ۹۵٫۳). هم‌اکنون قبول است، ولی تغییرات بعدی ممکن است آن را زیر ۹۵ ببرد.
+- اشکال اصلی دور قبل (خواندن فقط صفحهٔ اول فهرست‌ها) اصلاح شد. فهرست‌ها حالا دکمهٔ صفحهٔ بعد دارند و عددهای خلاصه از کل داده شمرده می‌شوند. تصمیم تجاری تازه‌ای لازم نیست.
+- آزمون کاربری (UAT) پیشنهادی: در صفحهٔ «پرونده GAP» یا «QA مواد» با بیش از ۵۰ ردیف، دکمهٔ صفحهٔ بعد را بزنید و ببینید عدد بالای صفحه با کل فهرست یکی است.
+- امتیاز شباهت به ماکت در صفحهٔ ۲۴ (عرض ۳۹۰) و صفحهٔ ۱۶ (عرض ۷۶۸) دقیقاً روی مرز ۹۵ است. قبول است، ولی هر تغییر ظاهری بعدی در این دو صفحه باید دوباره سنجیده شود.
