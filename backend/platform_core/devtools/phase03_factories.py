@@ -160,6 +160,8 @@ def _ensure_matrix_v30(v30: Any) -> None:
         for code, name in v30.ROLES.items()
     }
     existing = {r.code: r for r in Role.objects.filter(code__in=list(v30.PREVIOUS_VERSIONS))}
+    # the PHASE_08 matrix has cells for the own records; every other grant is SCOPE
+    own: frozenset[tuple[str, str]] = getattr(v30, "OWN_CELLS", frozenset())
     with connection.cursor() as cur:  # test DB owner: same bypass as the migration for ACTIVE roles
         cur.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER trg_role_permission_guard")
         try:
@@ -167,7 +169,8 @@ def _ensure_matrix_v30(v30: Any) -> None:
                 for code in codes:
                     target = new_roles.get(code) or existing.get(code)
                     if target is not None:
-                        RolePermission.objects.create(role=target, permission_id=action, grant_mode="SCOPE")
+                        mode = "OWN" if (action, code) in own else "SCOPE"
+                        RolePermission.objects.create(role=target, permission_id=action, grant_mode=mode)
             cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
         finally:
             cur.execute("ALTER TABLE platform_role_permission ENABLE TRIGGER trg_role_permission_guard")

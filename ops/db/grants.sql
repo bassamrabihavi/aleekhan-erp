@@ -128,6 +128,50 @@ REVOKE DELETE ON warehouse_location, warehouse_material_lot, warehouse_lot_balan
 REVOKE UPDATE, DELETE ON warehouse_stock_ledger, warehouse_receipt, integration_source_cell,
     warehouse_source_snapshot_line, warehouse_gap_receipt_allocation, supply_eta_revision, supply_requirement_run,
     supply_requirement_row FROM :"app";
+-- PHASE_06 / 06.6 (migration 0058, gap found and closed in 06.7): the warehouse input signals are append-only
+-- staging (one row per delivered / dead-lettered upstream event) and an input need is never hard-deleted
+-- (OPEN -> RESOLVED | DISMISSED is final; touch / terminal / immutable / lifecycle triggers)
+REVOKE UPDATE, DELETE ON warehouse_input_signal FROM :"app";
+REVOKE DELETE ON warehouse_input_need FROM :"app";
+
+-- PHASE_07 / 07.2 part A (phase07_schema, phase07_db_guards). Defence in depth on top of the triggers.
+-- no hard delete of an order, batch, operation, balance, request, bundle, activity, shift, station, device, downtime,
+-- maintenance order or instrument; a receipt, label and handover count is only closed once
+REVOKE DELETE ON maintenance_instrument, maintenance_order, maintenance_spare_part_need, production_activity,
+    production_activity_participant, production_batch_operation, production_batch_transfer,
+    production_bundle, production_downtime, production_line_split_request, production_offline_conflict,
+    production_reason_code, production_replacement_request, production_rework_order,
+    production_shift_handover, production_shift_instance, production_shift_presence, production_station,
+    production_terminal_device, production_wip_balance, production_work_batch, production_work_order,
+    production_fg_receipt, production_shift_handover_line, production_bundle_label FROM :"app";
+-- append-only: posting, quantity ledger, links, QC history, request lines, targets, offline events, calibration
+REVOKE UPDATE, DELETE ON maintenance_calibration_record, production_batch_link, production_line_split_request_operation,
+    production_line_split_request_share, production_offline_event, production_posting, production_work_order_separate_pair,
+    production_qc_disposition_entry, production_qc_disposition_reversal, production_qc_submission,
+    production_quantity_ledger, production_quantity_ledger_withdrawal,
+    production_replacement_request_allowance, production_replacement_request_scrap,
+    production_shift_target_revision FROM :"app";
+-- PHASE_08 / 08.2 (work-ahead, quality core). Defence in depth on top of the phase08_* triggers.
+-- no hard delete of any grade, defect code, sampling plan / standard (+ revisions), case, action, defect report or
+-- permit (status ends instead). The rows of a DRAFT revision and the defects of an OPEN case keep DELETE: the
+-- triggers refuse every other change.
+REVOKE DELETE ON quality_grade, quality_defect, quality_sample_plan, quality_sample_plan_revision, quality_spec,
+    quality_spec_revision, quality_ncr, quality_capa_action, quality_defect_report, quality_deviation_permit
+    FROM :"app";
+-- append-only evidence: files, effectiveness checks, permit approvals
+REVOKE UPDATE, DELETE ON quality_ncr_evidence, quality_capa_check, quality_defect_report_evidence,
+    quality_deviation_permit_approval FROM :"app";
+-- the history of a case is written only by the SECURITY DEFINER trigger (owner), never directly
+REVOKE INSERT, UPDATE, DELETE ON quality_ncr_transition FROM :"app";
+-- PHASE_08 / 08.2b (work-ahead): an inspection, release record, hold, return or decision on blocked goods ends by its
+-- state, never by a delete
+REVOKE DELETE ON quality_inspection, quality_release_record, quality_product_hold, quality_return_notice,
+    quality_return_reinspection, quality_blocked_goods_disposition FROM :"app";
+-- values, defects, grades, decisions, reversals, the use of a permit and files are append-only
+REVOKE UPDATE, DELETE ON quality_measurement, quality_inspection_defect, quality_grade_result, quality_disposition,
+    quality_disposition_line, quality_disposition_reversal, quality_deviation_permit_use,
+    quality_return_notice_record, quality_return_disposition, quality_return_disposition_part,
+    quality_product_evidence FROM :"app";
 
 -- PHASE_09 / 09.2 part A (work-ahead, dispatch core). Defence in depth on top of the phase09_* triggers.
 -- no hard delete (status ends instead). Only the lines of a DRAFT shipment keep DELETE: the triggers refuse every other

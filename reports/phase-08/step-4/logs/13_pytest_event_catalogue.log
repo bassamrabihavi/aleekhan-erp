@@ -1,0 +1,5 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_integration_events.py 
+# base 8c1ff2a + uncommitted 08.4 with rework, 2026-12-23T06:22:09Z
+.................                                                        [100%]
+17 passed in 46.39s
+# exit 0

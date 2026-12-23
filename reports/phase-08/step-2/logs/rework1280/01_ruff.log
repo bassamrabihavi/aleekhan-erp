@@ -1,0 +1,5 @@
+# ruff check . && ruff format --check .
+# base 31b1ca7 + uncommitted findings REV-1280..1285, 2026-12-23T15:36:37Z
+All checks passed!
+942 files already formatted
+# exit 0

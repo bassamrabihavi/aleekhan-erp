@@ -23,7 +23,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("platform_core", "0059_phase06_profile_revision_decision_guard"),
+        ("platform_core", "0806_phase08_product_quality_rollback_guard"),
     ]
 
     operations = [

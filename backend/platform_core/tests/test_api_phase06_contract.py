@@ -154,7 +154,9 @@ SUPO, SUPM, DIO, PO, PM, CM = (
     "commercial_manager",
 )
 # matrix v6.0 (DEC-094 APPROVED, PERMISSION_MATRIX_DRAFT section 14) for the routed operations - pinned
-# independently of migration 0054; the five WITHHELD permissions are held by nobody (empty set)
+# independently of migration 0054, with the three cells of the quality manager of matrix v8.0 (DEC-143);
+# the five WITHHELD permissions are held by nobody (empty set)
+QM = "quality_manager"
 GRANTS: dict[str, set[str]] = {
     "warehouse.snapshot.read": {OA, MGT, WHO, WHM, SUPO, SUPM, DIO, PO, PM},
     "warehouse.snapshot.account": {OA, WHM},
@@ -166,7 +168,7 @@ GRANTS: dict[str, set[str]] = {
     "integration.reconciliation.read": {OA, MGT, WHO, WHM, QAI, SUPO, DIO, PO, PM},
     "integration.reconciliation.manage": {WHO, WHM, DIO},
     "integration.reconciliation.signoff": {OA, WHM},
-    "warehouse.stock.read": {OA, MGT, WHO, WHM, QAI, SUPO, SUPM, DIO, PO, PM, CM},
+    "warehouse.stock.read": {OA, MGT, WHO, WHM, QAI, QM, SUPO, SUPM, DIO, PO, PM, CM},
     "warehouse.location.manage": {WHO, WHM},
     "warehouse.receipt.post": set(),
     "warehouse.stock.move": {WHO, WHM},
@@ -174,10 +176,10 @@ GRANTS: dict[str, set[str]] = {
     "warehouse.opening.post": set(),
     "warehouse.count.manage": {WHO, WHM},
     "warehouse.count.approve": {OA, WHM},
-    "qa.material_hold.read": {OA, MGT, WHO, WHM, QAI, SUPO, PO, PM},
+    "qa.material_hold.read": {OA, MGT, WHO, WHM, QAI, QM, SUPO, PO, PM},
     "qa.material_hold.apply": {WHO, WHM, QAI},
     "qa.material_hold.release": set(),
-    "qa.material_grade.set": {QAI},
+    "qa.material_grade.set": {QM},
     "warehouse.reservation.read": {OA, MGT, WHO, WHM, SUPO, PO, PM, CM},
     "warehouse.reservation.request": {WHO, WHM, PO},
     "warehouse.reservation.confirm": {WHO, WHM},
@@ -186,7 +188,7 @@ GRANTS: dict[str, set[str]] = {
     "warehouse.gap.close": {WHO, WHM},
     "supply.requirement.read": {OA, MGT, WHM, SUPO, SUPM, PO},
 }
-GRID_ROLES = (OA, MGT, WHO, WHM, QAI, SUPO, SUPM, DIO, PO, PM, CM, "employee")
+GRID_ROLES = (OA, MGT, WHO, WHM, QAI, QM, SUPO, SUPM, DIO, PO, PM, CM, "employee")
 
 
 def all_phase06_operations() -> list[tuple[str, str, dict[str, Any]]]:
@@ -334,7 +336,8 @@ def test_contract_markers_equal_the_engine_rule_gates() -> None:
     an operation is closed and named by ``x-aleekhan-blocked-by``."""
     assert gates.DECISION_STATE["DEC-015"] == "PROVISIONAL"
     assert gates.DECISION_STATE["DEC-095"] == "APPROVED"
-    assert dict(rules.APPROVED_RULE_DECISIONS).keys() == {"DEC-015", "DEC-095"}
+    phase07 = {"DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117"}  # 07.3: test_engine_rules_state
+    assert dict(rules.APPROVED_RULE_DECISIONS).keys() - phase07 == {"DEC-015", "DEC-095"}
     assert _decision_status()["DEC-095"] == "APPROVED"
     assert _decision_status()["DEC-015"] == "PROVISIONAL"
     ops = _ops()

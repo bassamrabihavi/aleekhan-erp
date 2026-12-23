@@ -1,0 +1,42 @@
+# HALF=0 mutation_phase08_product.py on a copy of the final tree, base 31b1ca7 + uncommitted 08.2b, 2026-12-23T19:50:36Z
+PASS | unchanged copy, every selection
+DETECTED | A 1281 DB: worker verifies | FAILED platform_core/tests/test_phase08_schema.py::test_rev1281_who_worked_on_the_case_neither_checks_nor_verifies_nor_closes
+DETECTED | A 1281 DB: editors forgotten | FAILED platform_core/tests/test_phase08_schema.py::test_rev1281_who_worked_on_the_case_neither_checks_nor_verifies_nor_closes
+MISSED   | A 1281 engine: worker decides | -
+DETECTED | A 1280 any file is served | FAILED platform_core/tests/test_phase08_matrix.py::test_rev1280_the_files_of_a_record_and_no_other_file
+DETECTED | A 1280 not scanned file is served | FAILED platform_core/tests/test_phase08_matrix.py::test_rev1280_the_files_of_a_record_and_no_other_file
+DETECTED | DEC-145 fewer pieces | FAILED platform_core/tests/test_phase08_product_schema.py::test_dec145_every_open_piece_is_inspected_without_a_sampling_table
+MISSED   | DEC-145 a table without a number | -
+DETECTED | INV-01 other required grade | FAILED platform_core/tests/test_phase08_product_schema.py::test_an_inspection_copies_the_order_and_pins_the_standard_in_force
+MISSED   | standard not approved | -
+DETECTED | INV-11 decides on his own inspection | FAILED platform_core/tests/test_phase08_product_schema.py::test_inv11_nobody_decides_on_an_inspection_he_worked_on[_start]
+DETECTED | INV-11 file of a defect forgotten | FAILED platform_core/tests/test_phase08_product_schema.py::test_inv11_nobody_decides_on_an_inspection_he_worked_on[_files_defect]
+DETECTED | INV-11 withdraws his own | FAILED platform_core/tests/test_phase08_product_schema.py::test_inv11_nobody_decides_on_an_inspection_he_worked_on[_start]
+DETECTED | INV-11 blocked goods | FAILED platform_core/tests/test_phase08_product_schema.py::test_inv11_nobody_decides_on_an_inspection_he_worked_on[_start]
+DETECTED | unit free | FAILED platform_core/tests/test_phase08_product_schema.py::test_values_belong_to_the_standard_and_are_judged_by_its_limits
+DETECTED | INV-14 longest validity | FAILED platform_core/tests/test_phase08_product_schema.py::test_inv14_the_calibration_state_is_the_one_of_the_register[days7]
+DETECTED | defect not approved | FAILED platform_core/tests/test_phase08_product_schema.py::test_defects_and_files_of_an_inspection
+DETECTED | grade at a middle gate | FAILED platform_core/tests/test_phase08_product_schema.py::test_a_grade_only_at_the_final_gate_and_only_as_decided
+DETECTED | INV-06 held by the same decision | FAILED platform_core/tests/test_phase08_product_schema.py::test_inv06_a_line_takes_at_most_what_its_source_holds
+DETECTED | released without a final grade | FAILED platform_core/tests/test_phase08_product_schema.py::test_a_grade_only_at_the_final_gate_and_only_as_decided
+DETECTED | INV-24 records stay | FAILED platform_core/tests/test_phase08_product_schema.py::test_inv24_a_decision_is_taken_back_once_and_whole
+DETECTED | reversal without evidence | FAILED platform_core/tests/test_phase08_product_schema.py::test_inv24_a_decision_is_taken_back_once_and_whole
+DETECTED | INV-23 withdrawn although received | FAILED platform_core/tests/test_phase08_product_schema.py::test_inv23_no_withdrawal_while_goods_are_received_or_a_return_holds_the_record
+DETECTED | INV-23 wrong receipt forgotten | FAILED platform_core/tests/test_phase08_product_schema.py::test_a_wrong_receipt_comes_back_under_the_original_decision
+DETECTED | Q1 lower grade without a permit | FAILED platform_core/tests/test_phase08_product_schema.py::test_qc01_a_lower_grade_needs_the_permit_that_fits
+DETECTED | INV-12 window | FAILED platform_core/tests/test_phase08_product_schema.py::test_qc01_a_lower_grade_needs_the_permit_that_fits
+DETECTED | INV-20 permit quantity | FAILED platform_core/tests/test_phase08_product_schema.py::test_inv20_the_releases_of_a_permit_never_exceed_it
+DETECTED | 4.2b give-back ignored | FAILED platform_core/tests/test_phase08_product_schema.py::test_a_wrong_dispatch_gives_the_counted_pieces_back
+DETECTED | correction without evidence | FAILED platform_core/tests/test_phase08_product_schema.py::test_a_correction_replaces_the_whole_quantity
+DETECTED | INV-25 hold lifted too early | FAILED platform_core/tests/test_phase08_product_schema.py::test_inv25_blocked_goods_leave_only_under_the_hold
+DETECTED | INV-20 shipped more than released | FAILED platform_core/tests/test_phase08_product_schema.py::test_a_permit_is_used_within_its_release_record
+MISSED   | 4.2b a refused delivery gives back | -
+DETECTED | wrong receipt not taken back | FAILED platform_core/tests/test_phase08_product_schema.py::test_a_wrong_receipt_comes_back_under_the_original_decision
+DETECTED | INV-21 sum of the parts | FAILED platform_core/tests/test_phase08_product_schema.py::test_inv21_the_parts_of_a_return_sum_to_the_counted_quantity
+DETECTED | part of another record | FAILED platform_core/tests/test_phase08_product_schema.py::test_inv21_the_parts_of_a_return_sum_to_the_counted_quantity
+DETECTED | state of a return | FAILED platform_core/tests/test_phase08_product_schema.py::test_the_state_of_a_return_follows_its_inspection
+DETECTED | blocked without its hold | FAILED platform_core/tests/test_phase08_product_schema.py::test_inv25_blocked_goods_leave_only_under_the_hold
+DETECTED | lock: batch before a withdrawal | FAILED platform_core/tests/test_phase08_product_races.py::test_a_withdrawal_and_a_receipt_wait_for_each_other_on_the_batch
+DETECTED | lock: record before a notice | FAILED platform_core/tests/test_phase08_product_races.py::test_a_notice_and_a_withdrawal_wait_for_each_other_on_the_record
+34 of 38 detected
+# exit 1

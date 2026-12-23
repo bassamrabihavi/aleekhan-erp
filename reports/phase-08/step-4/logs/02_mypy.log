@@ -1,0 +1,4 @@
+# mypy .
+# base 8c1ff2a + uncommitted 08.4 with rework, 2026-12-23T05:41:51Z
+Success: no issues found in 534 source files
+# exit 0

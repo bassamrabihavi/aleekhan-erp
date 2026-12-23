@@ -19,6 +19,10 @@ from openapi_schema_validator import OAS31Validator, oas31_format_checker
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENAPI_PATH = REPO_ROOT / "docs" / "api" / "openapi-draft.yaml"
+# WORK-AHEAD (08.4): operations routed before their phase starts are described in a file of their own;
+# only its path items with this marker count as a second source (the file is merged when the phase starts).
+WORK_AHEAD_PATH = REPO_ROOT / "docs" / "api" / "planned" / "phase-08.yaml"
+WORK_AHEAD_VALUE = "implemented-work-ahead"
 BASE_PATH = "/api/v1"
 HTTP_METHODS = ("get", "put", "post", "patch", "delete", "head", "options")
 # Statuses any endpoint may produce via the framework (unknown method, payload, rate limit, crash).
@@ -56,6 +60,22 @@ def spec_with_phase09() -> dict[str, Any]:
 
 def phase09_paths(status: str) -> set[str]:
     return {p for p, item in phase09_fragment()["paths"].items() if item[PLANNED_MARKER] == status}
+
+
+@functools.cache
+def work_ahead_spec() -> dict[str, Any]:
+    with WORK_AHEAD_PATH.open(encoding="utf-8") as fh:
+        doc: dict[str, Any] = yaml.load(fh, Loader=yaml.CSafeLoader)
+    return doc
+
+
+def work_ahead_paths() -> set[str]:
+    """Routed paths that are not in ``openapi-draft.yaml`` yet."""
+    return {p for p, item in work_ahead_spec()["paths"].items() if item[PLANNED_MARKER] == WORK_AHEAD_VALUE}
+
+
+def _document_of(path: str) -> dict[str, Any]:
+    return work_ahead_spec() if path not in spec()["paths"] and path in work_ahead_paths() else spec()
 
 
 def _resolve(node: dict[str, Any], doc: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -107,14 +127,15 @@ def operations(*, planned: bool | None = None) -> list[tuple[str, str, dict[str,
 
 
 def operation(path: str, method: str) -> dict[str, Any]:
-    op: dict[str, Any] = spec()["paths"][path][method.lower()]
+    op: dict[str, Any] = _document_of(path)["paths"][path][method.lower()]
     return op
 
 
 def validate_response(path: str, method: str, response: Any, doc: dict[str, Any] | None = None) -> None:
     """``response`` is a Django test-client response for ``BASE_PATH + path``. ``doc``: another contract
-    document than ``openapi-draft.yaml`` (:func:`spec_with_phase09`)."""
-    op: dict[str, Any] = (doc or spec())["paths"][path][method.lower()]
+    document than the shared one and the PHASE_08 one (:func:`spec_with_phase09`)."""
+    op: dict[str, Any] = doc["paths"][path][method.lower()] if doc else operation(path, method)
+    doc = doc or _document_of(path)
     status = str(response.status_code)
     if response.status_code == 204:  # 01.4: no content (logout, password change)
         assert status in op["responses"], f"{method} {path}: undeclared 204"

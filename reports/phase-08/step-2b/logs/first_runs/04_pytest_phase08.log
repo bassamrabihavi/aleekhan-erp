@@ -1,0 +1,41 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_*.py platform_core/tests/test_api_phase08_*.py platform_core/tests/test_api_contract_planned_phase08.py platform_core/tests/test_integration_events.py
+# base 31b1ca7 + uncommitted changes of 08.2b, 2026-12-23T16:17:34Z
+........................................................................ [ 21%]
+........................................................................ [ 43%]
+..............................................................FFF....... [ 64%]
+........................................................................ [ 86%]
+..............................................                           [100%]
+=================================== FAILURES ===================================
+_ test_the_reverse_is_refused_while_a_new_role_has_an_assignment[qc_inspector-False] _
+~/aleekhan-erp/backend/platform_core/tests/test_phase08_matrix.py:554: in test_the_reverse_is_refused_while_a_new_role_has_an_assignment
+    assert set(names.MIGRATIONS) <= _applied()
+E   AssertionError: assert {'0800_phase0..._guards', ...} <= {'0001_initia...sources', ...}
+E     
+E     Extra items in the left set:
+E     '0805_phase08_product_quality_guards'
+E     '0806_phase08_product_quality_rollback_guard'
+E     '0804_phase08_product_quality'
+_ test_the_reverse_is_refused_while_a_new_role_has_an_assignment[quality_manager-False] _
+~/aleekhan-erp/backend/platform_core/tests/test_phase08_matrix.py:554: in test_the_reverse_is_refused_while_a_new_role_has_an_assignment
+    assert set(names.MIGRATIONS) <= _applied()
+E   AssertionError: assert {'0800_phase0..._guards', ...} <= {'0001_initia...sources', ...}
+E     
+E     Extra items in the left set:
+E     '0805_phase08_product_quality_guards'
+E     '0806_phase08_product_quality_rollback_guard'
+E     '0804_phase08_product_quality'
+_ test_the_reverse_is_refused_while_a_new_role_has_an_assignment[quality_manager-True] _
+~/aleekhan-erp/backend/platform_core/tests/test_phase08_matrix.py:554: in test_the_reverse_is_refused_while_a_new_role_has_an_assignment
+    assert set(names.MIGRATIONS) <= _applied()
+E   AssertionError: assert {'0800_phase0..._guards', ...} <= {'0001_initia...sources', ...}
+E     
+E     Extra items in the left set:
+E     '0805_phase08_product_quality_guards'
+E     '0806_phase08_product_quality_rollback_guard'
+E     '0804_phase08_product_quality'
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase08_matrix.py::test_the_reverse_is_refused_while_a_new_role_has_an_assignment[qc_inspector-False]
+FAILED platform_core/tests/test_phase08_matrix.py::test_the_reverse_is_refused_while_a_new_role_has_an_assignment[quality_manager-False]
+FAILED platform_core/tests/test_phase08_matrix.py::test_the_reverse_is_refused_while_a_new_role_has_an_assignment[quality_manager-True]
+3 failed, 331 passed in 1644.92s (0:27:24)
+# exit 1

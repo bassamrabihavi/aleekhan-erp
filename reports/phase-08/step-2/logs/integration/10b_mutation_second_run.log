@@ -1,0 +1,5 @@
+# second run of the two missed mutants after correcting their tests
+PASS | unchanged copy, every selection
+DETECTED | active hold ignored | FAILED platform_core/tests/test_phase08_engine_services.py::test_hold_state
+DETECTED | N8-6 no evidence for the verification | FAILED platform_core/tests/test_phase08_engine_services.py::test_a_case_with_a_failed_and_an_impossible_action_is_closed
+2 of 2 detected

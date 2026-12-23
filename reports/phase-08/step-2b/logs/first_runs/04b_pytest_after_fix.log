@@ -1,0 +1,12 @@
+# python -m pytest --create-db -q test_phase08_matrix.py test_phase08_migrations.py test_phase07_migrations.py; base 31b1ca7 + uncommitted 08.2b, 2026-12-23T18:21:54Z
+..........................F...                                           [100%]
+=================================== FAILURES ===================================
+_________ test_reverse_leaves_nothing_and_forward_restores_everything __________
+platform_core/tests/test_phase07_migrations.py:69: in test_reverse_leaves_nothing_and_forward_restores_everything
+    assert took < 90, f"the rollback took {took:.0f} s (about 15 s on 2026-12-23)"
+E   AssertionError: the rollback took 192 s (about 15 s on 2026-12-23)
+E   assert 192.0564079169999 < 90
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_migrations.py::test_reverse_leaves_nothing_and_forward_restores_everything
+1 failed, 29 passed in 2302.88s (0:38:22)
+# exit 1

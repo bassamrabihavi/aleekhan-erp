@@ -1,0 +1,12 @@
+# python -m pytest --create-db -q --tb=short platform_core/tests/test_integration_events.py platform_core/tests/test_outbox_event.py platform_core/tests/test_audit_event.py platform_core/tests/test_log_redaction.py platform_core/tests/test_redaction_persian.py platform_core/tests/test_phase01_step7_privacy.py platform_core/tests/test_phase02_step7_privacy.py platform_core/tests/test_phase03_step7_privacy.py platform_core/tests/test_phase04_step7_privacy.py platform_core/tests/test_phase05_step7_privacy.py platform_core/tests/test_phase04_privacy_grid.py platform_core/tests/test_integration_events.py platform_core/tests/test_phase03_golden_harness.py platform_core/tests/test_phase06_engine_pure.py
+# head b5bf1a5 + uncommitted 08.3 and rework of 08.2, 2026-12-23T03:22:52Z
+........................................................................ [ 18%]
+........................................................................ [ 37%]
+........................................................................ [ 55%]
+........................................................................ [ 74%]
+.............sss........................................................ [ 92%]
+.............................                                            [100%]
+=========================== short test summary info ============================
+SKIPPED [3] platform_core/tests/test_phase03_golden_harness.py:73: ALEEKHAN_PRIVATE_DIR is not set: the PHASE_03 golden harness runs only where the private sources are
+386 passed, 3 skipped in 266.08s (0:04:26)
+exit=0

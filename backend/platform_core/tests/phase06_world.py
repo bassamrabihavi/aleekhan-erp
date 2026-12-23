@@ -39,6 +39,8 @@ from platform_core.devtools import phase03_factories as f3
 from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase06_factories as f6
+from platform_core.devtools import phase07_factories as f7
+from platform_core.devtools import phase08_factories as f8
 from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.devtools.phase01_factories import SYN, user
 from platform_core.devtools.phase02_engine import Who, chain, holder
@@ -48,6 +50,8 @@ from platform_core.identity.models import Role, RolePermission
 from platform_core.material.models import MaterialItem, MaterialUom
 from platform_core.product_identity.models import Serial
 from platform_core.warehouse.models import WarehouseLocation
+
+from .phase08_names import V80
 
 T0 = f6.T0
 
@@ -59,6 +63,8 @@ def catalogue() -> None:
     f4.ensure_phase04_catalogue()
     f5.ensure_phase05_catalogue()
     f6.ensure_phase06_catalogue()
+    f7.ensure_phase07_catalogue()
+    f8.ensure_phase08_catalogue()
 
 
 def grant_withheld() -> None:
@@ -67,10 +73,14 @@ def grant_withheld() -> None:
 
     assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+    cells = {
+        **{a: v60.MATRIX[a] for a in v60.WITHHELD},
+        **V80.WITHHELD,
+    }  # matrix 8.0: the quality manager releases
     todo = [
         (role, action)
-        for action in v60.WITHHELD
-        for role in Role.objects.filter(code__in=v60.MATRIX[action])
+        for action, codes in cells.items()
+        for role in Role.objects.filter(code__in=codes)
         if not RolePermission.objects.filter(role=role, permission_id=action).exists()
     ]
     if not todo:
@@ -113,8 +123,9 @@ class People:
     who2: Who
     whm: Who  # warehouse manager
     whm2: Who
-    qa: Who
-    qa2: Who
+    qa: Who  # inspects and applies holds
+    qm: Who  # quality manager: releases holds and sets the lot grade (matrix 8.0, DEC-143)
+    both: Who  # one person with both roles: still never decides on his own hold
     dio: Who  # data integration officer
     dio2: Who
     supo: Who  # supply officer
@@ -128,7 +139,8 @@ def people() -> People:
         whm=holder("warehouse_manager"),
         whm2=holder("warehouse_manager"),
         qa=holder("qa_inspector"),
-        qa2=holder("qa_inspector"),
+        qm=holder("quality_manager"),
+        both=holder("qa_inspector", "quality_manager"),
         dio=holder("data_integration_officer"),
         dio2=holder("data_integration_officer"),
         supo=holder("supply_officer"),

@@ -1,0 +1,29 @@
+# bash reports/phase-08/step-2/logs/matrix/migrate_roundtrip_phase08.sh
+# base 5dc53cc + uncommitted matrix, 2026-12-23T08:19:49Z
+NOTICE:  database "test_imp_rt" does not exist, skipping
+NOTICE:  database "test_imp_rt_base" does not exist, skipping
+  Applying platform_core.0057_wa08a_quality_core... OK
+  Applying platform_core.0057_wa08b_quality_core_guards... OK
+  Applying platform_core.0057_wa08c_quality_core_rollback_guard... OK
+  Applying platform_core.0057_wa08d_quality_matrix... OK
+Operations to perform:
+  Target specific migration: 0057_phase06_count_entry_mark, from platform_core
+Running migrations:
+  Rendering model states... DONE
+  Unapplying platform_core.0057_wa08d_quality_matrix... OK
+  Unapplying platform_core.0057_wa08c_quality_core_rollback_guard... OK
+  Unapplying platform_core.0057_wa08b_quality_core_guards... OK
+  Unapplying platform_core.0057_wa08a_quality_core... OK
+quality tables at 0057_phase06_count_entry_mark: 0  phase08 functions: 0
+  Applying platform_core.0057_phase06_count_entry_mark... OK
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+  Applying platform_core.0057_wa08a_quality_core... OK
+  Applying platform_core.0057_wa08b_quality_core_guards... OK
+  Applying platform_core.0057_wa08c_quality_core_rollback_guard... OK
+  Applying platform_core.0057_wa08d_quality_matrix... OK
+reversed schema vs fresh 0057_phase06_count_entry_mark: diff 0 lines
+head vs head after round trip: diff 0 lines of 41340; sha256 d30a6da6a64dfc10 d30a6da6a64dfc10
+roles, permissions, grants reversed vs fresh 0057_phase06_count_entry_mark: diff 0 lines of 881
+# exit 0

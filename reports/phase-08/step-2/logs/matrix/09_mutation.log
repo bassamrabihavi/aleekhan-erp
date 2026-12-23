@@ -1,0 +1,17 @@
+# python reports/phase-08/step-2/logs/matrix/mutation_phase08_matrix.py /tmp/p08/copy
+# base 5dc53cc + uncommitted matrix, 2026-12-23T07:14:54Z
+PASS | unchanged copy
+DETECTED | rollback guard off | FAILED platform_core/tests/test_phase08_matrix.py::test_the_reverse_is_refused_while_a_new_role_has_an_assignment[qc_inspector-False]
+DETECTED | ended assignment ignored | FAILED platform_core/tests/test_phase08_matrix.py::test_the_reverse_is_refused_while_a_new_role_has_an_assignment[quality_manager-True]
+DETECTED | inspector approves a grade | FAILED platform_core/tests/test_phase08_matrix.py::test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned
+DETECTED | manager drafts | FAILED platform_core/tests/test_phase08_matrix.py::test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned
+DETECTED | commercial manager without the permit | FAILED platform_core/tests/test_phase08_matrix.py::test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned
+DETECTED | owner gets an approval | FAILED platform_core/tests/test_phase08_matrix.py::test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned
+DETECTED | operator reads all reports | FAILED platform_core/tests/test_phase08_matrix.py::test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned
+DETECTED | no MFA for closing | FAILED platform_core/tests/test_phase08_matrix.py::test_the_owner_gets_no_quality_decision_and_an_active_role_is_frozen
+DETECTED | a later permission is seeded | ERROR platform_core/tests/test_phase08_matrix.py - AssertionError
+DETECTED | previous versions not restored | FAILED platform_core/tests/test_phase08_matrix.py::test_the_reverse_restores_matrix_v60_and_forward_the_same_rows
+DETECTED | grant guard stays off after forward | FAILED platform_core/tests/test_phase08_matrix.py::test_the_owner_gets_no_quality_decision_and_an_active_role_is_frozen
+DETECTED | grant guard stays off after reverse | FAILED platform_core/tests/test_phase08_matrix.py::test_the_reverse_restores_matrix_v60_and_forward_the_same_rows
+12 of 12 detected
+# exit 0

@@ -1,0 +1,30 @@
+# python reports/phase-08/step-2/logs/integration/mutation_phase08_integration.py /tmp/p08/copy
+# base a807093 + merge of 168d950 (uncommitted), 2026-12-23T11:47:05Z
+PASS | unchanged copy, every selection
+DETECTED | REV-1260 own end lost | FAILED platform_core/tests/test_phase08_engine_services.py::test_rev1260_retiring_a_scheduled_revision_gives_the_earlier_one_its_o
+DETECTED | REV-1260 next start ignored | FAILED platform_core/tests/test_phase08_engine_services.py::test_rev1260_retiring_a_scheduled_revision_gives_the_earlier_one_its_o
+DETECTED | REV-1261 end before the start | FAILED platform_core/tests/test_phase08_engine_services.py::test_rev1260_retiring_a_scheduled_revision_gives_the_earlier_one_its_o
+DETECTED | REV-1261 revisions of every standard | FAILED platform_core/tests/test_api_phase08_flows.py::test_rev1261_lists_belong_to_their_parent_and_a_standard_past_its_end_is_not
+DETECTED | REV-1261 revisions of every plan | FAILED platform_core/tests/test_api_phase08_flows.py::test_rev1261_lists_belong_to_their_parent_and_a_standard_past_its_end_is_not
+DETECTED | REV-1261 passed end ignored | FAILED platform_core/tests/test_api_phase08_flows.py::test_rev1261_lists_belong_to_their_parent_and_a_standard_past_its_end_is_not
+DETECTED | REV-1261 closure shows other files | FAILED platform_core/tests/test_api_phase08_flows.py::test_a_case_from_report_to_closure
+DETECTED | REV-1261 foreign consent file | FAILED platform_core/tests/test_api_phase08_flows.py::test_a_permit_needs_two_people_in_two_capacities
+DETECTED | REV-1263 no file for the commercial manager | FAILED platform_core/tests/test_phase08_matrix.py::test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned
+DETECTED | grade stays with the inspector | FAILED platform_core/tests/test_phase08_matrix.py::test_the_material_inspector_loses_only_the_grade
+DETECTED | reverse does not give the grade back | FAILED platform_core/tests/test_phase08_matrix.py::test_the_reverse_restores_matrix_v70_and_forward_the_same_rows
+DETECTED | hold release granted | FAILED platform_core/tests/test_phase08_matrix.py::test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned
+MISSED | active hold ignored | 
+DETECTED | N8-3 less than all without a table | FAILED platform_core/tests/test_phase08_engine_pure.py::test_only_the_decided_gate_is_open_and_every_gate_names_one_decision
+DETECTED | N8-6 gate closed again | FAILED platform_core/tests/test_phase08_matrix.py::test_n86_a_case_is_closed_by_the_quality_manager_who_did_not_act[False]
+DETECTED | N8-6 preventive is enough to close | FAILED platform_core/tests/test_phase08_engine_pure.py::test_verify_rule - As...
+DETECTED | N8-6 plan without a corrective action | FAILED platform_core/tests/test_phase08_engine_pure.py::test_verify_rule - As...
+DETECTED | N8-6 who did it verifies | FAILED platform_core/tests/test_phase08_engine_services.py::test_who_acted_never_checks_verifies_or_cancels
+DETECTED | N8-6 who did it checks | FAILED platform_core/tests/test_phase08_engine_services.py::test_who_acted_never_checks_verifies_or_cancels
+MISSED | N8-6 no evidence for the verification | 
+DETECTED | N8-6 inspector closes | FAILED platform_core/tests/test_phase08_matrix.py::test_n86_a_case_is_closed_by_the_quality_manager_who_did_not_act[False]
+DETECTED | DB: verified without a corrective action | FAILED platform_core/tests/test_phase08_schema.py::test_n86_a_case_needs_a_corrective_action_that_worked
+DETECTED | DB: plan without a corrective action | FAILED platform_core/tests/test_phase08_schema.py::test_n86_a_case_needs_a_corrective_action_that_worked
+DETECTED | DB: who did it for the owner verifies | FAILED platform_core/tests/test_phase08_schema.py::test_inv26_verified_only_when_every_action_is_settled_and_one_is_effective
+DETECTED | DB: closed while the hold is active | FAILED platform_core/tests/test_phase08_matrix.py::test_n86_a_case_is_closed_by_the_quality_manager_who_did_not_act[True]
+23 of 25 detected
+# exit 1

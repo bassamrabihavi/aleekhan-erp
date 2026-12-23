@@ -1,0 +1,349 @@
+{
+  "phase": "PHASE_07",
+  "step": "07.2",
+  "commit_sha": "not committed yet",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
+    "Part A only: production schema, guards and matrix v7.0, without warehouse links",
+    "No service, API or UI",
+    "Commits: 3b38bf9 (part A), 5267ec3 (section 12, reviewed: REWORK), 568c0c6 (rework 1, unfinished), section 13: not committed yet"
+  ],
+  "changes": [
+    "NEW backend/platform_core/production/models.py (43 tables)",
+    "NEW devtools/phase07_factories.py, tests test_phase07_{schema,guards,guards_flows,db_equivalence,db_races,matrix,migrations}.py, phase07_mirror.py",
+    "NEW docs/db/PHASE_07_ERD.md",
+    "CHANGED (additive) platform_core/models.py, ruff.toml, engine/events.py, event_catalogue.golden.json, devtools/engine_fixtures.py, 13 earlier test files, scripts/db_roundtrip.sh, ops/db/grants.sql, ops/db/roles_check.sh",
+    "Engine unchanged; the database work found no engine error",
+    "INTEGRATION (5267ec3): engine 0abc11f merged in 2bfe7d2; production_work_order_kit and the kit rule of the route in 0700/0701; guard and equivalence tests",
+    "REWORK 1 (568c0c6 and not committed yet): REV-0961 to 0971; production_work_order_separate_pair instead of production_work_order_kit; 0700, 0701, 0703 edited in place; start in a COMPLETED order allowed",
+    "DECISIONS: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy.py, 0703, contract, discovery, decision inputs and packet",
+    "SETTLEMENT (section 14, dd86c8f): RECEIPT_REVERSED and source_receipt_id in models, 0700, 0701; factories, mirror, equivalence, guards, races, ERD",
+    "DEC-117 (section 15, 48d022b): 0703 grants production.ledger.reverse; tests",
+    "DEC-118 (section 16, not committed yet): 0701 guard on the receiver of a handover; no grant changed; tests, ERD",
+    "REV-0992 and DEC-146 (section 17, not committed yet): 0701 only; no change to production_qc_submission and production_fg_receipt"
+  ],
+  "migrations": [
+    "0700_phase07_schema (temporary number)",
+    "0701_phase07_db_guards (temporary number)",
+    "0702_phase07_rollback_guard (temporary number)",
+    "0703_phase07_matrix_v70 (temporary number; DEC-112)"
+  ],
+  "test_evidence": [
+    {
+      "command": "ruff check, ruff format --check, mypy (522 files), makemigrations --check, manage.py check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/01_static.log"
+    },
+    {
+      "command": "pytest PHASE_07 schema, matrix, races, guards, equivalence, engine, planned contract, table list, events (306 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/10_pytest_phase07.log"
+    },
+    {
+      "command": "pytest test_phase07_migrations.py (2 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/11_pytest_migrations.log"
+    },
+    {
+      "command": "equivalence seeds 0-199 (204 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/20_equivalence_1.log"
+    },
+    {
+      "command": "equivalence seeds 200-399 (204 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/20_equivalence_2.log"
+    },
+    {
+      "command": "94 rules switched off one at a time: 93 noticed, 1 second net",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/21_rules_switched_off.log"
+    },
+    {
+      "command": "pytest PHASE_01/02 schema, roles, permissions, privacy (4823 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/10_pytest_phase01_02.log"
+    },
+    {
+      "command": "pytest PHASE_03/04 migrations, schema, privacy (156 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/10_pytest_phase03_04.log"
+    },
+    {
+      "command": "pytest PHASE_05/06 migrations, schema, matrix, privacy, races (85 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/10_pytest_phase05_06.log"
+    },
+    {
+      "command": "pytest PHASE_06 schema and races (31 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/13_pytest_phase06_schema_races.log"
+    },
+    {
+      "command": "pytest PHASE_06 engine (140 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/13_pytest_phase06_engine.log"
+    },
+    {
+      "command": "pytest PHASE_01 concurrency (35 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/13_pytest_phase01_concurrency.log"
+    },
+    {
+      "command": "pytest backend -m 'not django_db and not perf' (909 passed, 6 skipped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/12_pytest_backend_no_db.log"
+    },
+    {
+      "command": "ops/db/roles_check.sh (341 passed, 0 failed (rerun, section 12))",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/30_roles_check.log"
+    },
+    {
+      "command": "backend/scripts/db_roundtrip.sh (ROUNDTRIP OK)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/31_db_roundtrip.log"
+    },
+    {
+      "command": "rollback timing: 0.3 s SQL, whole command 36 s",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/32_rollback_timing.log"
+    },
+    {
+      "command": "full CI (DEC-083), UI, golden tests with factory figures",
+      "outcome": "SKIPPED"
+    },
+    {
+      "command": "integration: equivalence (64 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/50_integration_equivalence.log"
+    },
+    {
+      "command": "integration: equivalence, further seeds (184 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/51_integration_equivalence_more.log"
+    },
+    {
+      "command": "integration: guards (41 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/50_integration_guards.log"
+    },
+    {
+      "command": "integration: races, schema, matrix, table list, events (45 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/50_integration_races_schema_matrix.log"
+    },
+    {
+      "command": "integration: PHASE_07 migrations (2 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/50_integration_migrations.log"
+    },
+    {
+      "command": "integration: ruff, format, mypy, makemigrations, check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/50_integration_static.log"
+    },
+    {
+      "command": "rework 1: guards (52 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/60_rw1_guards.log"
+    },
+    {
+      "command": "rework 1: races, schema, matrix, table list, events (47 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/60_rw1_races_schema_matrix.log"
+    },
+    {
+      "command": "rework 1: equivalence (65 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/60_rw1_equivalence_0.log"
+    },
+    {
+      "command": "rework 1: equivalence, further seeds (185 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/60_rw1_equivalence_1000.log"
+    },
+    {
+      "command": "rework 1: PHASE_07 and PHASE_06 migrations, PHASE_06 matrix (16 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/60_rw1_migrations.log"
+    },
+    {
+      "command": "rework 1: 16 rules switched off, all noticed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/61_rw1_rules_switched_off.log"
+    },
+    {
+      "command": "rework 1: load, fsync=off",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/62_rw1_load.log"
+    },
+    {
+      "command": "rework 1: PHASE_01 to 05 schema, roles, privacy (4771 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/63_rw1_phase01_05.log"
+    },
+    {
+      "command": "rework 1: engine and planned contract (451 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/64_rw1_engine_contract.log"
+    },
+    {
+      "command": "rework 1: static contract (117 passed), backend without a database (1182 passed, 6 skipped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/64_rw1_no_db.log"
+    },
+    {
+      "command": "rework 1: ruff, format, mypy, makemigrations, check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/60_rw1_static.log"
+    },
+    {
+      "command": "rework 1: roles check (341 passed, 0 failed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/65_rw1_roles_check.log"
+    },
+    {
+      "command": "rework 1: db_roundtrip.sh (ROUNDTRIP OK)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/66_rw1_db_roundtrip.log"
+    },
+    {
+      "command": "rework 1: secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/67_rw1_secret_scan.log"
+    },
+    {
+      "command": "settlement: guards (57 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/70_settle_guards.log"
+    },
+    {
+      "command": "settlement: races, schema, matrix, table list, events (49 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/71_settle_races_schema_matrix.log"
+    },
+    {
+      "command": "settlement: equivalence (85 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/72_settle_equivalence_0.log"
+    },
+    {
+      "command": "settlement: equivalence, further seeds (245 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/72_settle_equivalence_1000.log"
+    },
+    {
+      "command": "settlement: PHASE_07 and PHASE_06 migrations, PHASE_06 matrix (16 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/73_settle_migrations.log"
+    },
+    {
+      "command": "settlement: db_roundtrip.sh (ROUNDTRIP OK)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/74_settle_db_roundtrip.log"
+    },
+    {
+      "command": "settlement: 13 database rules switched off, all noticed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/75_settle_switched_off_rules.log"
+    },
+    {
+      "command": "settlement: ruff, format, mypy, makemigrations, check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/76_settle_static.log"
+    },
+    {
+      "command": "settlement: backend without a database (1194 passed, 6 skipped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/77_settle_no_db.log"
+    },
+    {
+      "command": "settlement: secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/78_settle_secret_scan.log"
+    },
+    {
+      "command": "DEC-117: guard flows (21 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/80_dec117_guards_flows.log"
+    },
+    {
+      "command": "DEC-117: matrix, PHASE_07 migrations, roles, route parity (4502 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/80_dec117_matrix_migrations.log"
+    },
+    {
+      "command": "DEC-117: ruff, format, mypy, makemigrations, check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/81_dec117_static.log"
+    },
+    {
+      "command": "DEC-118: guards, schema (46 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/90_dec118_guards_schema.log"
+    },
+    {
+      "command": "DEC-118: matrix, PHASE_07 migrations (8 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/90_dec118_matrix_migrations.log"
+    },
+    {
+      "command": "DEC-118: ruff, format, mypy, makemigrations, check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/91_dec118_static.log"
+    },
+    {
+      "command": "section 17: guards, flows, schema (69 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/100_dec146_guards_schema.log"
+    },
+    {
+      "command": "section 17: equivalence (85 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/100_dec146_equivalence.log"
+    },
+    {
+      "command": "section 17: races (13 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/100_dec146_races.log"
+    },
+    {
+      "command": "section 17: PHASE_07 migrations (2 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/100_dec146_migrations.log"
+    },
+    {
+      "command": "section 17: round trip of all migrations",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/100_dec146_roundtrip.log"
+    }
+  ],
+  "security_evidence": [
+    "DELETE, and UPDATE on append-only tables, revoked from the runtime user (roles check)",
+    "Trigger functions with a fixed search_path",
+    "Matrix v7.0: 44 permissions, 9 withheld, no user assigned, owner_admin gets none",
+    "No personal or factory data; nothing seeded; label codes only as hash; no device secret",
+    "Secret scan"
+  ],
+  "decisions": [
+    "DEC-112, DEC-113, DEC-114, DEC-115, DEC-116, DEC-117, DEC-118 APPROVED (a); DEC-146 (a); offline part of DEC-018 (a)",
+    "Open: the SWU number (no SWU figure is shown), DEC-018 labels, devices and limits, DEC-119 to DEC-124"
+  ],
+  "risks": [
+    "Order quantity against the serial, multiplier against the BOM and derived statuses are not checked by the database",
+    "Services must keep the write order of the ERD, section 4",
+    "Migration tests of early phases are slower with 43 more tables",
+    "Postings of one work order run one after another: about 200 to 320 per second, fsync=off",
+    "The database does not check that the confirmed separate pairs are complete; the engine does, called by the service",
+    "Commands without a posting must lock the work order first (ERD section 4)"
+  ],
+  "evidence_paths": [
+    "reports/phase-07/step-2/REPORT.md",
+    "reports/phase-07/step-2/logs/",
+    "docs/db/PHASE_07_ERD.md"
+  ],
+  "rollback": "migrate platform_core 0057 (refused while production rows exist), then revert the files.",
+  "review_request": "PASS"
+}

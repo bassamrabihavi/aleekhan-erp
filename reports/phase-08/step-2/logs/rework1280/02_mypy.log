@@ -1,0 +1,4 @@
+# mypy .
+# base 31b1ca7 + uncommitted findings REV-1280..1285, 2026-12-23T15:36:37Z
+Success: no issues found in 607 source files
+# exit 0

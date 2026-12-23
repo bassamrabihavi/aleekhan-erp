@@ -1,0 +1,4 @@
+# mypy .
+# base 5dc53cc + uncommitted matrix, 2026-12-23T08:19:45Z
+Success: no issues found in 536 source files
+# exit 0

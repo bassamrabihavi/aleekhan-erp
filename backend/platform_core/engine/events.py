@@ -1554,6 +1554,259 @@ _PHASE06: tuple[EventSpec, ...] = (
 )
 
 
+# ------------------------------------------------------------------------------------------------ PHASE_07
+# production services (07.3 part B, work ahead). S1: ids and codes only - no quantity, person, serial
+# number or reason text. Discovery PHASE_07 section 12.
+PR: Final = "platform_core.production"
+_RCP = {"receipt_id": U, "work_batch_id": U, "transaction_id": U}
+# resource -> (what it is, payload, its events)
+_FLOOR: Mapping[str, tuple[str, Mapping[str, F], tuple[str, ...]]] = {
+    "production.work_order": (
+        "work order of one serial",
+        {"work_order_id": U, "serial_id": U},
+        ("created", "released", "held", "resumed", "closed"),
+    ),
+    "production.batch": (
+        "work batch of a work order",
+        {"work_batch_id": U, "serial_id": U},
+        ("created", "started", "line_assigned", "route_decided"),
+    ),
+    "production.line_split": (
+        "request to run operations of one order on several lines",
+        {"line_split_request_id": U, "work_order_id": U, "status": CODE},
+        ("requested", "decided", "withdrawn"),
+    ),
+    "production.activity": (
+        "work of people on one operation of a batch",
+        {"activity_id": U, "batch_operation_id": U},
+        ("started", "paused", "resumed", "closed"),
+    ),
+    "production.replacement": (
+        "request to make scrapped units again",
+        {"replacement_request_id": U, "serial_id": U},
+        ("requested", "approved", "rejected", "cancelled"),
+    ),
+    "production.transfer": (
+        "handover of a batch between lines",
+        {"batch_transfer_id": U, "work_batch_id": U, "status": CODE},
+        ("proposed", "received", "withdrawn"),
+    ),
+    "production.shift": (
+        "shift of a line",
+        {"shift_instance_id": U, "line_id": U},
+        ("opened", "target_revised"),
+    ),
+    "production.reason_code": (
+        "reason in the list of the factory",
+        {"reason_code_id": U, "kind": CODE},
+        ("proposed", "retired"),
+    ),
+    "production.station": ("station of a line", {"station_id": U, "line_id": U}, ("created", "updated")),
+}
+
+_PHASE07: tuple[EventSpec, ...] = (
+    _spec(
+        "production.qc_submission.disposed",
+        PR,
+        "production.qc_submission",
+        "a disposition of Quality was booked on the units of a submission",
+        {"qc_submission_id": U, "work_batch_id": U, "disposition_id": U, "transaction_id": U},
+    ),
+    _spec(
+        "production.quantity_ledger.reversed",
+        PR,
+        "production.quantity_ledger",
+        "ledger entries were taken back by a new posting (QuantityLedgerReversed)",
+        {"transaction_id": U, "reversed_transaction_id": U, "work_batch_id": U},
+    ),
+    _spec(
+        "production.rework.opened",
+        PR,
+        "production.rework",
+        "units were sent to rework at a station or by Quality",
+        {"rework_order_id": U, "qc_submission_id": F("uuid", nullable=True)},
+    ),
+    _spec(
+        "production.returned_goods.opened",
+        PR,
+        "production.returned_goods",
+        "goods that came back opened a batch of their own (rework or scrap)",
+        {
+            "work_batch_id": U,
+            "source_work_batch_id": U,
+            "source_kind": CODE,
+            "source_id": U,
+            "rework_order_id": F("uuid", nullable=True),
+        },
+    ),
+    *(
+        _spec(
+            f"production.fg_receipt.{v}",
+            PR,
+            "production.fg_receipt",
+            f"receipt of finished goods {v} in Production (the receipt itself belongs to PHASE_09)",
+            _RCP,
+        )
+        for v in ("booked", "reversed")
+    ),
+    *(
+        _spec(f"{resource}.{v}", PR, resource, f"{what}: {v.replace('_', ' ')}", fields)
+        for resource, (what, fields, verbs) in _FLOOR.items()
+        for v in verbs
+    ),
+    _spec(
+        "production.batch.split",
+        PR,
+        "production.batch",
+        "units of a batch went into a new batch",
+        {"source_work_batch_id": U, "target_work_batch_id": U, "line_split_request_id": _NU},
+    ),
+    _spec(
+        "production.batch.merged",
+        PR,
+        "production.batch",
+        "a batch went into another one (one event per source)",
+        {"source_work_batch_id": U, "target_work_batch_id": U},
+    ),
+    _spec(
+        "production.operation.output_recorded",
+        PR,
+        "production.operation",
+        "good units of an operation were counted (OperationAccepted, ProductionOperationCompleted)",
+        {"transaction_id": U, "batch_operation_id": U, "work_batch_id": U},
+    ),
+    _spec(
+        "production.scrap.recorded",
+        PR,
+        "production.scrap",
+        "units of an operation were scrapped (ProductionScrapRecorded)",
+        {"transaction_id": U, "batch_operation_id": U, "reason_code_id": U},
+    ),
+    *(
+        _spec(
+            f"production.rework.{v}",
+            PR,
+            "production.rework",
+            f"rework of units: {v}",
+            {"rework_order_id": U, "qc_submission_id": _NU},
+        )
+        for v in ("planned", "completed")
+    ),
+    _spec(
+        "production.qc_submission.submitted",
+        PR,
+        "production.qc_submission",
+        "units were given to Quality (ProductionQcSubmitted)",
+        {"qc_submission_id": U, "work_batch_id": U, "submission_no": N},
+    ),
+    *(
+        _spec(
+            f"production.shift.{v}",
+            PR,
+            "production.shift",
+            f"end of a shift: {v.replace('_', ' ')}",
+            {"shift_instance_id": U, "handover_id": U, "status": CODE, "same_person": F("bool")},
+        )
+        for v in ("handover_submitted", "handed_over")
+    ),
+)
+
+
+# --------------------------------------------------------------------- PHASE_08 / 08.3 (WORK-AHEAD, quality)
+# Ids and states only: never a grade, a name, a defect, a quantity or a text.
+QLT: Final = "platform_core.quality"
+
+
+def _quality(resource: str, fields: Mapping[str, F], **events: str) -> tuple[EventSpec, ...]:
+    aggregate = f"quality.{resource}"
+    return tuple(_spec(f"{aggregate}.{v}", QLT, aggregate, text, fields) for v, text in events.items())
+
+
+_PHASE08: Final[tuple[EventSpec, ...]] = (
+    *_quality(
+        "grade",
+        {"id": U, "status": CODE},
+        proposed="grade code proposed",
+        approved="grade code approved by a second person",
+        retired="grade code retired (final)",
+    ),
+    *_quality("spec", {"id": U}, created="quality standard of a customer created (header)"),
+    *_quality(
+        "spec_revision",
+        {"id": U, "spec_id": U, "status": CODE},
+        drafted="standard revision drafted",
+        changed="draft of a standard revision changed",
+        submitted="standard revision submitted for approval",
+        approved="standard revision approved; the one before it stays in force until this one starts",
+        superseded="standard revision replaced by a newer approved one",
+        window_changed="end of an approved standard revision set or moved by its successor",
+        rejected="standard revision rejected",
+        retired="standard revision retired; in force until now, or never if it had not started",
+    ),
+    *_quality("sample_plan", {"id": U}, created="sampling plan created (header)"),
+    *_quality(
+        "sample_plan_revision",
+        {"id": U, "sample_plan_id": U, "status": CODE},
+        drafted="sampling plan revision drafted",
+        changed="draft of a sampling plan revision changed",
+        submitted="sampling plan revision submitted for approval",
+        approved="sampling plan revision approved by a second person (N8-3)",
+        superseded="sampling plan revision replaced by a newer approved one",
+        rejected="sampling plan revision rejected",
+    ),
+    *_quality(
+        "defect",
+        {"id": U, "status": CODE},
+        proposed="defect code proposed",
+        changed="proposed defect code changed",
+        approved="defect code approved (gated by N8-2)",
+        retired="defect code retired (final)",
+    ),
+    *_quality(
+        "defect_report",
+        {"id": U, "status": CODE, "ncr_id": F("uuid", nullable=True)},
+        created="defect reported from the shop floor (no QC result)",
+        linked="defect report linked to a non-conformity case",
+        dismissed="defect report dismissed with a note",
+    ),
+    *_quality(
+        "ncr",
+        {"id": U, "state": CODE},
+        opened="non-conformity case opened",
+        changed="open case changed",
+        contained="case contained",
+        investigated="root cause recorded",
+        action_approved="action plan approved by a second person (N8-6)",
+        plan_reopened="case back to analysis: an action failed or was cancelled after approval",
+        verified="effect verified by the quality manager (N8-6)",
+        closed="case closed with evidence (N8-6; final)",
+    ),
+    *_quality(
+        "capa_action",
+        {"id": U, "ncr_id": U, "state": CODE},
+        planned="action planned",
+        changed="planned action changed",
+        approved="action approved with its plan",
+        cancelled="action cancelled",
+        done="action done, evidence attached",
+        effective="action checked: effective",
+        not_effective="action checked: not effective, needs an answer",
+    ),
+    *_quality(
+        "deviation_permit",
+        {"id": U, "serial_id": U, "state": CODE},
+        created="deviation permit drafted",
+        changed="draft of a deviation permit changed",
+        submitted="deviation permit submitted for approval",
+        approval_recorded="one of the needed approvals recorded (lower grade: DEC-019 Q6)",
+        approved="deviation permit approved (lower grade: DEC-019 Q6; other kinds gated by N8-8)",
+        rejected="deviation permit rejected",
+        revoked="deviation permit revoked",
+        expired="window of the permit is over (system)",
+    ),
+)
+
+
 # PHASE_09 / 09.3 part A (work-ahead): finished-goods locations, sales documents, shipment plans. S1: ids and
 # states only - never a document number, a quantity, a name, an address or a price (INV-09-09). None of them
 # moves stock.
@@ -1587,7 +1840,9 @@ _PHASE09: tuple[EventSpec, ...] = (
 )
 
 
-CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06, *_PHASE09))
+CATALOGUE: Final = Catalogue(
+    (*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06, *_PHASE07, *_PHASE08, *_PHASE09)
+)
 
 
 def _synthetic_allowed(event_type: str) -> bool:

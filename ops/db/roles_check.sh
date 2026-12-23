@@ -18,7 +18,11 @@
 #      0049 / 0050 objects (matrix v5.0 rows, input signals append-only, repair needs no hard delete) and the
 #      PHASE_05 runtime as the app role (solver run, approval, apply, absence, downtime, input consumer,
 #      run_capacity_solves, job_status); PHASE_06 (06.2): no hard delete, append-only ledgers / raw cells, the
-#      0054 matrix v6.0 rows migration-only (withheld / cross-duty grants refused), no v6.0 role assigned
+#      0054 matrix v6.0 rows migration-only (withheld / cross-duty grants refused), no v6.0 role assigned;
+#      06.7: the 0058 tables (input signals append-only, input needs no hard delete), the 0058 / 0059 guards not
+#      removable, and the PHASE_06 runtime as the app role (seed_phase06, job_status, outbox_status);
+#      PHASE_08 (08.2, work-ahead): no hard delete, append-only evidence, case history written by the database only,
+#      the case / CAPA / permit path as the app role; 08.2b: the same for inspection, decision, release and return
 #      PHASE_09 (09.2 part A, work-ahead): no hard delete, guards not removable, the match / reopen / cancel path as
 #      the app role
 #   4. as the READONLY role: SELECT works, writes are refused
@@ -408,9 +412,11 @@ expect_denied "app: DISABLE commitment guard" "$APP" "ALTER TABLE planning_commi
 expect_denied "app: DROP committed-allocation overlap exclusion" "$APP" "ALTER TABLE planning_committed_allocation DROP CONSTRAINT ex_planning_committed_allocation_overlap"
 expect_denied "app: replace the 0047 schedule version guard function" "$APP" "CREATE OR REPLACE FUNCTION phase05_schedule_version_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
 expect_denied "app: replace the 0047 allocation resource / machine slot check (REV-0521)" "$APP" "CREATE OR REPLACE FUNCTION phase05_allocation_resource_check(text, text, uuid, integer) RETURNS void LANGUAGE plpgsql AS 'BEGIN END'"
-gap05="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(planning|resource|workforce|maintenance)_' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+# the maintenance tables of PHASE_07 (07.2) are probed in their own section
+P07_MAINTENANCE='^maintenance_(order|spare_part_need|instrument|calibration_record)$'
+gap05="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(planning|resource|workforce|maintenance)_' AND c.relname !~ '$P07_MAINTENANCE' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
 if [ -z "$gap05" ]; then record "PHASE_05 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_05 guarded tables: privileges revoked" FAIL "$gap05"; fi
-n05="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(planning|resource|workforce|maintenance)_' AND g.tgname ~ '_(no_delete|append_only)\$'")"
+n05="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(planning|resource|workforce|maintenance)_' AND c.relname !~ '$P07_MAINTENANCE' AND g.tgname ~ '_(no_delete|append_only)\$'")"
 expected05=$(( $(echo $P05_NO_DELETE | wc -w) + $(echo $P05_APPEND_ONLY | wc -w) ))
 if [ "$n05" = "$expected05" ]; then record "PHASE_05 guarded tables = the probed lists ($n05)" PASS; else record "PHASE_05 guarded tables = the probed lists" FAIL "triggers on $n05, probed $expected05"; fi
 echo "== app role: PHASE_06 tables (06.2 grants)"
@@ -421,9 +427,12 @@ P06_NO_DELETE="warehouse_location warehouse_material_lot warehouse_lot_balance w
   warehouse_separation warehouse_separation_line warehouse_reservation warehouse_cycle_count
   warehouse_cycle_count_line warehouse_source_snapshot warehouse_gap_case supply_supplier
   supply_purchase_requisition supply_order supply_order_line integration_import_profile
-  integration_import_profile_revision integration_reconciliation integration_reconciliation_finding"
+  integration_import_profile_revision integration_reconciliation integration_reconciliation_finding
+  warehouse_input_need"
+# 06.7: + the 0058 tables (warehouse input signals append-only, input needs never deleted)
 P06_APPEND_ONLY="warehouse_stock_ledger warehouse_receipt integration_source_cell warehouse_source_snapshot_line
-  warehouse_gap_receipt_allocation supply_eta_revision supply_requirement_run supply_requirement_row"
+  warehouse_gap_receipt_allocation supply_eta_revision supply_requirement_run supply_requirement_row
+  warehouse_input_signal"
 for t in $P06_NO_DELETE; do
   expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
 done
@@ -441,6 +450,73 @@ if [ -z "$gap06" ]; then record "PHASE_06 guarded tables: DELETE (and UPDATE on 
 n06="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P06_RE' AND g.tgname ~ '_(no_delete|append_only)\$'")"
 expected06=$(( $(echo $P06_NO_DELETE | wc -w) + $(echo $P06_APPEND_ONLY | wc -w) ))
 if [ "$n06" = "$expected06" ]; then record "PHASE_06 guarded tables = the probed lists ($n06)" PASS; else record "PHASE_06 guarded tables = the probed lists" FAIL "triggers on $n06, probed $expected06"; fi
+echo "== app role: PHASE_08 tables (08.2 grants, work-ahead)"
+# grants.sql "PHASE_08 / 08.2": no hard delete of a master, revision, case, action, report or permit; evidence, checks
+# and approvals append-only; the case history is written only by its SECURITY DEFINER trigger. The rows of a DRAFT
+# revision and the defects of an OPEN case keep DELETE (triggers).
+P08_NO_DELETE="quality_grade quality_defect quality_sample_plan quality_sample_plan_revision quality_spec
+  quality_spec_revision quality_ncr quality_capa_action quality_defect_report quality_deviation_permit
+  quality_inspection quality_release_record quality_product_hold quality_return_notice quality_return_reinspection
+  quality_blocked_goods_disposition"
+P08_APPEND_ONLY="quality_ncr_transition quality_ncr_evidence quality_capa_check quality_defect_report_evidence
+  quality_deviation_permit_approval quality_measurement quality_inspection_defect quality_grade_result
+  quality_disposition quality_disposition_line quality_disposition_reversal quality_deviation_permit_use
+  quality_return_notice_record quality_return_disposition quality_return_disposition_part quality_product_evidence"
+for t in $P08_NO_DELETE; do
+  expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
+done
+for t in $P08_APPEND_ONLY; do
+  expect_denied "app: UPDATE $t (append-only)" "$APP" "UPDATE $t SET id = id"
+  expect_denied "app: DELETE $t (append-only)" "$APP" "DELETE FROM $t"
+done
+expect_denied "app: INSERT a case history row directly" "$APP" "INSERT INTO quality_ncr_transition (ncr_id, to_state, actor_id) VALUES (gen_random_uuid(), 'OPEN', gen_random_uuid())"
+expect_denied "app: DISABLE the case guard" "$APP" "ALTER TABLE quality_ncr DISABLE TRIGGER USER"
+expect_denied "app: replace the case guard function" "$APP" "CREATE OR REPLACE FUNCTION phase08_ncr_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+expect_denied "app: DROP the sampling range exclusion" "$APP" "ALTER TABLE quality_sample_plan_rule DROP CONSTRAINT ex_quality_sample_plan_rule_range"
+expect_denied "app: TRUNCATE case evidence" "$APP" "TRUNCATE quality_ncr_evidence"
+expect_denied "app: DISABLE the release record guard" "$APP" "ALTER TABLE quality_release_record DISABLE TRIGGER USER"
+expect_denied "app: replace the release record guard function" "$APP" "CREATE OR REPLACE FUNCTION phase08_release_record_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+expect_denied "app: TRUNCATE release records" "$APP" "TRUNCATE quality_release_record CASCADE"
+gap08="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname LIKE 'quality\_%' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+if [ -z "$gap08" ]; then record "PHASE_08 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_08 guarded tables: privileges revoked" FAIL "$gap08"; fi
+n08="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname LIKE 'quality\_%' AND g.tgname ~ '_(no_delete|append_only)\$'")"
+expected08=$(( $(echo $P08_NO_DELETE | wc -w) + $(echo $P08_APPEND_ONLY | wc -w) ))
+if [ "$n08" = "$expected08" ]; then record "PHASE_08 guarded tables = the probed lists ($n08)" PASS; else record "PHASE_08 guarded tables = the probed lists" FAIL "triggers on $n08, probed $expected08"; fi
+# the whole case + CAPA + permit path runs as the app role (every trigger under least privilege)
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from django.db import transaction
+from platform_core.devtools.phase08_factories import seed_quality_core
+with transaction.atomic():
+    counts = seed_quality_core()
+assert counts['closed_cases'] == 1 and counts['history_rows'] == 8 and counts['approved_permits'] == 1, counts
+" >/dev/null 2>"$OUT/app_phase08_runtime.err"
+); then record "app: PHASE_08 standard, case with a failed and an answering action, permit as the app role" PASS; else record "app: PHASE_08 rows as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase08_runtime.err" | tail -n1 | cut -c1-200)"; fi
+# 08.2b: inspection, decision with a permit, hold, blocked goods, wrong dispatch and reversal as the app role.
+# The order line and its released package (test data of earlier phases) are made by the admin first: the factory
+# of the package skips triggers, which the app role must never be able to do
+goods08="$(cd "$ROOT/backend" && PGDATABASE="$DB" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -v 0 -c "
+from django.db import transaction
+from platform_core.devtools.phase08_product_factories import ordered_goods
+with transaction.atomic():
+    line, package = ordered_goods()
+print('GOODS', line.pk, package.pk)
+" 2>"$OUT/app_phase08_product_setup.err" | sed -n 's/^GOODS //p')"
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from django.db import transaction
+from platform_core.devtools.phase08_product_factories import seed_product_quality
+from platform_core.commercial.models import CustomerOrderLine
+from platform_core.engineering.models import TechnicalPackage
+from platform_core.quality.models import QualityGrade
+line, package = '$goods08'.split()
+ordered = (CustomerOrderLine.objects.get(pk=line), TechnicalPackage.objects.get(pk=package))
+grades = {g.code: g for g in QualityGrade.objects.filter(applies_to='PRODUCT', status='APPROVED')}
+with transaction.atomic():
+    counts = seed_product_quality(grades, ordered)
+assert counts == {'records': 4, 'withdrawn': 1, 'given_back': 1, 'issued': 1}, counts
+" >/dev/null 2>"$OUT/app_phase08_product_runtime.err"
+); then record "app: PHASE_08 inspection, decision, release, hold, return and reversal as the app role" PASS; else record "app: PHASE_08 product quality rows as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase08_product_runtime.err" | tail -n1 | cut -c1-200)"; fi
 echo "== app role: PHASE_09 tables (09.2 part A grants, work-ahead)"
 # grants.sql "PHASE_09 / 09.2": no hard delete except the lines of a DRAFT shipment (triggers).
 P09_NO_DELETE="fg_location dispatch_sales_document dispatch_sales_document_line dispatch_shipment"
@@ -474,6 +550,52 @@ expect_denied "app: UPDATE v6.0 permission flags (catalogue is migration-only)" 
 nv60="$(admin -d "$DB" -c "SELECT count(*) FROM platform_permission WHERE decision_id = 'DEC-094' AND matrix_version = '6.0'")"
 na60="$(admin -d "$DB" -c "SELECT count(*) FROM platform_role_assignment a JOIN platform_role r ON r.id = a.role_id WHERE r.decision_id = 'DEC-094'")"
 if [ "$nv60" = "37" ] && [ "$na60" = "0" ]; then record "0054 matrix v6.0: 37 permissions, no user assigned to a v6.0 role" PASS; else record "0054 matrix v6.0 catalogue" FAIL "permissions $nv60, assignments $na60"; fi
+echo "== app role: PHASE_07 tables (07.2 part A grants)"
+P07_NO_DELETE="maintenance_instrument maintenance_order maintenance_spare_part_need production_activity
+  production_activity_participant production_batch_operation production_batch_transfer production_bundle
+  production_downtime production_line_split_request production_offline_conflict production_reason_code
+  production_replacement_request production_rework_order production_shift_handover
+  production_shift_instance production_shift_presence production_station production_terminal_device
+  production_wip_balance production_work_batch production_work_order"
+P07_CLOSE_ONCE="production_fg_receipt production_shift_handover_line production_bundle_label"
+P07_APPEND_ONLY="maintenance_calibration_record production_batch_link production_line_split_request_operation
+  production_line_split_request_share production_offline_event production_posting production_work_order_separate_pair
+  production_qc_disposition_entry production_qc_disposition_reversal production_qc_submission
+  production_quantity_ledger production_quantity_ledger_withdrawal
+  production_replacement_request_allowance production_replacement_request_scrap
+  production_shift_target_revision"
+for t in $P07_NO_DELETE $P07_CLOSE_ONCE; do
+  expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
+done
+for t in $P07_APPEND_ONLY; do
+  expect_denied "app: UPDATE $t (append-only)" "$APP" "UPDATE $t SET id = id"
+  expect_denied "app: DELETE $t (append-only)" "$APP" "DELETE FROM $t"
+done
+expect_ok "app: SELECT PHASE_07 tables" "$APP" "SELECT (SELECT count(*) FROM production_quantity_ledger) + (SELECT count(*) FROM production_wip_balance)"
+expect_denied "app: TRUNCATE quantity ledger" "$APP" "TRUNCATE production_quantity_ledger"
+expect_denied "app: DISABLE balance guard" "$APP" "ALTER TABLE production_wip_balance DISABLE TRIGGER USER"
+P07_RE="^production_|$P07_MAINTENANCE"
+gap07="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P07_RE' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND c.relname <> ALL (string_to_array('$P07_CLOSE_ONCE', ' ')) AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+if [ -z "$gap07" ]; then record "PHASE_07 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_07 guarded tables: privileges revoked" FAIL "$gap07"; fi
+n07="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P07_RE' AND g.tgname ~ '_(no_delete|append_only)\$'")"
+expected07=$(echo $P07_NO_DELETE $P07_CLOSE_ONCE $P07_APPEND_ONLY | wc -w)
+if [ "$n07" = "$expected07" ]; then record "PHASE_07 guarded tables = the probed lists ($n07)" PASS; else record "PHASE_07 guarded tables = the probed lists" FAIL "triggers on $n07, probed $expected07"; fi
+expect_refused "app: grant the withheld v7.0 order cancel (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'production.order.cancel', 'SCOPE', '' FROM platform_role r WHERE r.code = 'production_manager'" ck_role_permission_draft_only
+nv70="$(admin -d "$DB" -c "SELECT count(*) FROM platform_permission WHERE decision_id = 'DEC-112' AND matrix_version = '7.0'")"
+if [ "$nv70" = "44" ]; then record "matrix v7.0: 44 permissions" PASS; else record "matrix v7.0 catalogue" FAIL "permissions $nv70"; fi
+# PHASE_08 quality matrix (N8-1 = DEC-143): the inspector cannot get the decision, the owner no
+# quality approval, and the MFA flag stays; no user is assigned by the migration
+expect_refused "app: grant the quality decision to qc_inspector (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'quality.ncr.close', 'SCOPE', '' FROM platform_role r WHERE r.code = 'qc_inspector'" ck_role_permission_draft_only
+expect_refused "app: grant a quality approval to owner_admin (DEC-003)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'quality.deviation.approve', 'SCOPE', '' FROM platform_role r WHERE r.code = 'owner_admin'" ck_role_permission_draft_only
+expect_denied "app: UPDATE quality permission flags (catalogue is migration-only)" "$APP" "UPDATE platform_permission SET mfa_step_up = false WHERE action = 'quality.deviation.approve'"
+expect_denied "app: DELETE a quality permission" "$APP" "DELETE FROM platform_permission WHERE action = 'quality.deviation.approve'"
+nq80="$(admin -d "$DB" -c "SELECT count(*) || ' ' || count(*) FILTER (WHERE mfa_step_up AND business_approval AND maker_checker) FROM platform_permission WHERE action LIKE 'quality.%' AND matrix_version = '8.0'")"
+nb80="$(admin -d "$DB" -c "SELECT count(*) FROM platform_role_permission g JOIN platform_role r ON r.id = g.role_id JOIN platform_permission p ON p.action = g.permission_action WHERE p.action LIKE 'quality.%' AND p.business_approval AND r.code NOT IN ('quality_manager', 'commercial_manager')")"
+na80="$(admin -d "$DB" -c "SELECT count(*) FROM platform_role_assignment a JOIN platform_role r ON r.id = a.role_id WHERE r.code IN ('qc_inspector', 'quality_manager')")"
+if [ "$nq80" = "28 10" ] && [ "$nb80" = "0" ] && [ "$na80" = "0" ]; then record "quality matrix: 28 permissions, 10 approvals only for the quality and commercial managers, no user assigned" PASS; else record "quality matrix catalogue" FAIL "permissions $nq80, other approvers $nb80, assignments $na80"; fi
+# request of PHASE_06: the lot grade belongs to the quality manager, the hold release still to nobody (DEC-015)
+mq80="$(admin -d "$DB" -c "SELECT coalesce(string_agg(g.permission_action || '=' || r.code, ',' ORDER BY 1), '') FROM (SELECT * FROM platform_role_permission WHERE permission_action IN ('qa.material_grade.set', 'qa.material_hold.release')) g JOIN platform_role r ON r.id = g.role_id")"
+if [ "$mq80" = "qa.material_grade.set=quality_manager" ]; then record "material: lot grade only by the quality manager, hold release withheld" PASS; else record "material grade and hold release" FAIL "$mq80"; fi
 echo "== app role: PHASE_05 objects of 0049-0050 and the PHASE_05 runtime (05.7)"
 # 0049 matrix v5.0 rows are migration-only; 0050 guard triggers are not removable by the app role
 expect_refused "app: grant the v5.0 schedule apply to management_viewer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'planning.schedule.apply', 'GLOBAL', '' FROM platform_role r WHERE r.code = 'management_viewer'" ck_role_permission_draft_only
@@ -496,6 +618,32 @@ for cmd in "run_capacity_solves --status" "run_capacity_solves" "job_status --js
     record "app: manage.py $cmd (05.7)" PASS
   else
     record "app: manage.py $cmd (05.7)" FAIL
+  fi
+done
+
+echo "== app role: PHASE_06 objects of 0058-0059 and the PHASE_06 runtime (06.7)"
+# 0058 / 0059 guard triggers are not removable by the app role
+expect_denied "app: DISABLE input-need lifecycle trigger (0058)" "$APP" "ALTER TABLE warehouse_input_need DISABLE TRIGGER trg_warehouse_input_need_c_lifecycle"
+expect_denied "app: DROP warehouse input-signal append-only trigger (0058)" "$APP" "DROP TRIGGER trg_warehouse_input_signal_append_only ON warehouse_input_signal"
+expect_denied "app: TRUNCATE warehouse input signals (0058)" "$APP" "TRUNCATE warehouse_input_signal"
+expect_denied "app: DROP the profile-revision decision-only trigger (0059)" "$APP" "DROP TRIGGER trg_integration_import_profile_revision_d_decision_only ON integration_import_profile_revision"
+expect_denied "app: replace the 0059 decision-only function" "$APP" "CREATE OR REPLACE FUNCTION phase06_profile_revision_decision_only() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+# the PHASE_06 runtime under least privilege: item import, import profile + approval, Rahkaran stock import with
+# retries (raw cells, staging, STAGED snapshot, conflict item), locations, a move, a QA hold, a blind count
+# approved by another person, the warehouse input consumer (outbox drained), all as the app role
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from platform_core.devtools.phase06_engine import seed_phase06
+counts = seed_phase06(label='roles')
+assert counts['lots'] >= 2 and counts['ledger_entries'] >= 4 and counts['signals'] >= 1, counts
+" >/dev/null 2>"$OUT/app_phase06_runtime.err"
+); then record "app: PHASE_06 import + profile approval + locations + move + hold + count approval + input consumer (06.7) as the app role" PASS; else record "app: PHASE_06 runtime as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase06_runtime.err" | tail -n1 | cut -c1-200)"; fi
+for cmd in "job_status --json" "outbox_status --json"; do
+  # shellcheck disable=SC2086
+  if (cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py $cmd >/dev/null 2>&1); then
+    record "app: manage.py $cmd after the PHASE_06 runtime (06.7)" PASS
+  else
+    record "app: manage.py $cmd after the PHASE_06 runtime (06.7)" FAIL
   fi
 done
 

@@ -1,0 +1,95 @@
+{
+  "phase": "PHASE_08",
+  "step": "08.3",
+  "commit_sha": "bf895c9",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK-AHEAD: PHASE_08 not formally started; 08.2 review findings REV-1220..1226 fixed in the same working tree",
+    "Independent part only: grades, standards, sampling, defects, defect reports, NCR, CAPA, deviation permits, pure rules, hold state read",
+    "Not built: inspections, submissions, dispositions, release records, product holds, returns, API, UI, permission seed",
+    "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+  ],
+  "changes": [
+    "NEW backend/platform_core/quality/{commands,gates,inputs,machines,pure,refusals}.py and quality/services/ (41 commands)",
+    "NEW tests phase08_world.py, test_phase08_engine_pure.py, test_phase08_engine_services.py, test_phase08_engine_races.py, golden/phase08_refusals.golden.json",
+    "CHANGED engine/events.py and event_catalogue.golden.json (49 types added), quality/__init__.py (docstring)",
+    "CHANGED docs/discovery/PHASE_08_INTEGRATION_NOTES.md (sections 8-12)",
+    "CHANGED docs/api/planned/phase-08.yaml (17 refusal reasons, effective_to), docs/discovery/PHASE_08_DISCOVERY.md (5, 6.1)",
+    "REWORK of 08.2 (models, 0057_wa08a, 0057_wa08b, factories, tests): see reports/phase-08/step-2/REPORT.md section 11"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "ruff check . && ruff format --check . from the repository root (826 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/01_ruff.log"
+    },
+    {
+      "command": "mypy . (525 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/02_mypy.log"
+    },
+    {
+      "command": "makemigrations --check --dry-run; manage.py check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/03_makemigrations_check.log"
+    },
+    {
+      "command": "python tools/secret_scan.py (0 findings)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/04_secret_scan.log"
+    },
+    {
+      "command": "pytest 08.2 schema, race, migration and contract tests (89 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2/logs/05_pytest_phase08.log"
+    },
+    {
+      "command": "pytest engine pure, service and race tests (91 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-3/logs/05_pytest_engine.log"
+    },
+    {
+      "command": "pytest events, outbox, audit, redaction, privacy, PHASE_06 pure (386 passed, 3 skipped: private files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-3/logs/07_pytest_events_privacy.log"
+    },
+    {
+      "command": "pytest static contract files -m \"not django_db\" (119 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-3/logs/08_pytest_contract.log"
+    },
+    {
+      "command": "mutation of engine rules in a copy (18 of 18 detected)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-3/logs/09_mutation.log"
+    },
+    {
+      "command": "full suite, engine as restricted role, frontend, Playwright",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "No permission seeded, no operation routed: every command answers 403 outside tests",
+    "Event payloads: ids and states only, pinned by the catalogue golden and a test",
+    "Synthetic fixtures only; logs redacted"
+  ],
+  "decisions": [
+    "Applied: DEC-019 Q1, Q2 (products), Q3 (per customer only)",
+    "Closed gates: DEC-019 Q2 material list, DEC-019 Q6, N8-2, N8-3, N8-6, N8-8",
+    "Behind the gates: recommended options, not approved by the employer",
+    "One person in two capacities on a permit: open, refused"
+  ],
+  "risks": [
+    "A permit cannot name a standard revision that has ended",
+    "Capacity roles rest on N8-1; quality_manager does not exist",
+    "Position of the permit row relative to the stock balance in the lock order is not agreed",
+    "A retired grade code can never be entered again"
+  ],
+  "evidence_paths": [
+    "reports/phase-08/step-3/logs/",
+    "reports/phase-08/step-2/logs/"
+  ],
+  "rollback": "revert the commit; 08.2 migrations as in the step-2 report; no data",
+  "review_request": "PASS"
+}

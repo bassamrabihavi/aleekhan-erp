@@ -1,0 +1,5 @@
+$ pytest -q --reuse-db platform_core/tests/test_engine_rules_state.py platform_core/tests/test_integration_events.py platform_core/tests/test_outbox_event.py platform_core/tests/test_phase06_engine_pure.py
+........................................................................ [ 53%]
+...............................................................          [100%]
+135 passed in 11.50s
+exit 0

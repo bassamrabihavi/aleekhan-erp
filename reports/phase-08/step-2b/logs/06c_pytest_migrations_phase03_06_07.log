@@ -1,0 +1,4 @@
+# python -m pytest --create-db -q test_phase03_migrations.py test_phase06_migrations.py test_phase07_migrations.py; base 31b1ca7 + uncommitted 08.2b, final 0804, 2026-12-23T19:47:08Z
+................                                                         [100%]
+16 passed in 1950.10s (0:32:30)
+# exit 0

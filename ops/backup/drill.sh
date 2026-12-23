@@ -36,6 +36,15 @@
 # / minimal-roster / matrix v5.0 invariants hold; migrations 0046-0050 are recorded; job_status still reads the
 # capacity_solve block (no lost input, open repair needs visible).
 #
+# PHASE_06 / 06.7: the seed also writes PHASE_06 rows (an approved import profile, a synthetic Rahkaran stock
+# workbook imported through the retry path - VALIDATED batch, raw cells without the price column, a STAGED
+# snapshot, a conflict item -, a location tree, two received lots, a move, a QA hold, a blind cycle count approved
+# by another person, the warehouse input signals of the 06.6 consumer); ops/backup/drill_verify_phase06.py runs
+# before the dump and after the restore - same counts, and the ledger = balances / no negative stock / Rahkaran
+# read-only / one batch per file / sensitive column never stored / maker != checker / matrix v6.0 invariants
+# hold; migrations 0051-0059 are recorded; job_status still reads the warehouse_inputs block (no lost input, no
+# import failure).
+#
 # Connection: libpq env (PGHOST/PGPORT/PGUSER/PGPASSWORD or ~/.pgpass); the password is never printed. The
 # dump holds only synthetic rows and is written to a temporary work dir that is deleted at the end (it is
 # never placed in the repository); only its sha256 and size are reported.
@@ -131,6 +140,10 @@ cat "$OUT/phase04_before.json"
 echo "== [1e] PHASE_05 invariants before the dump"
 (cd "$ROOT" && PGDATABASE="$SRC" "$PYTHON" ops/backup/drill_verify_phase05.py) > "$OUT/phase05_before.json" 2>"$WORK/verify05_before.err"   || { echo "FAIL: PHASE_05 invariants of the source"; cat "$OUT/phase05_before.json"; }
 cat "$OUT/phase05_before.json"
+
+echo "== [1f] PHASE_06 invariants before the dump"
+(cd "$ROOT" && PGDATABASE="$SRC" "$PYTHON" ops/backup/drill_verify_phase06.py) > "$OUT/phase06_before.json" 2>"$WORK/verify06_before.err"   || { echo "FAIL: PHASE_06 invariants of the source"; cat "$OUT/phase06_before.json"; }
+cat "$OUT/phase06_before.json"
 
 echo "== [2] fingerprint before"
 fingerprint "$SRC" > "$OUT/fingerprint_before.txt" || { echo "FAIL: fingerprint of $SRC" >&2; exit 1; }
@@ -246,6 +259,20 @@ m05="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'p
 if [ "$m05" = "5" ]; then check "migrations 0046-0050 recorded in the restored DB" PASS; else check "migrations 0046-0050 recorded in the restored DB" FAIL "found $m05"; fi
 c05="$("$PYTHON" -c 'import json,sys; c=json.load(open(sys.argv[1]))["capacity_solve"]; print("%s/%s/%s" % (c["queued"], c["planning_inputs_lost"], int(c["open_repair_needs"] > 0)))' "$WORK/jobs.json" 2>/dev/null)"
 if [ "$c05" = "0/0/1" ]; then check "capacity_solve health readable after restore (no queued run, no lost input, open repair needs visible)" PASS; else check "capacity_solve health after restore" FAIL "queued/lost/needs=$c05"; fi
+# PHASE_06 / 06.7: locations, lots, the stock ledger and balances, holds, counts, the Rahkaran import (profile,
+# batch, raw cells, staged snapshot, conflict) and the 06.6 input signals survive dump + restore
+if (cd "$ROOT" && PGDATABASE="$DST" "$PYTHON" ops/backup/drill_verify_phase06.py) > "$OUT/phase06_after.json" 2>"$WORK/verify06_after.err"; then
+  check "PHASE_06 invariants after restore (balances = ledger, no negative stock, Rahkaran read-only, one batch per file, sensitive column never stored, maker != checker, input signals, matrix v6.0)" PASS
+else
+  check "PHASE_06 invariants after restore" FAIL "see phase06_after.json"
+fi
+b06="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase06_before.json" 2>/dev/null)"
+a06="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase06_after.json" 2>/dev/null)"
+if [ -n "$b06" ] && [ "$b06" = "$a06" ]; then check "PHASE_06 row counts identical before dump / after restore" PASS; else check "PHASE_06 counts identical" FAIL; fi
+m06="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^005[1-9]_'")"
+if [ "$m06" = "9" ]; then check "migrations 0051-0059 recorded in the restored DB" PASS; else check "migrations 0051-0059 recorded in the restored DB" FAIL "found $m06"; fi
+c06="$("$PYTHON" -c 'import json,sys; c=json.load(open(sys.argv[1]))["warehouse_inputs"]; print("%s/%s/%s" % (c["lost_inputs"], c["import"]["failures_since_success"], int(c["consumer"] == "warehouse.material_inputs")))' "$WORK/jobs.json" 2>/dev/null)"
+if [ "$c06" = "0/0/1" ]; then check "warehouse_inputs health readable after restore (no lost input, no import failure)" PASS; else check "warehouse_inputs health after restore" FAIL "lost/failures/consumer=$c06"; fi
 T5="$(ms)"
 
 [ "$FAILS" -eq 0 ] && STATUS="PASS"

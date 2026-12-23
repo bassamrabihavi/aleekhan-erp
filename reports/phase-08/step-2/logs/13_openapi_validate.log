@@ -1,0 +1,13 @@
+# python reports/phase-08/step-2/logs/validate_openapi_phase08.py
+# head b5bf1a5 + uncommitted 08.3 and rework of 08.2, 2026-12-23T03:52:29Z
+phase-08.yaml: valid OpenAPI 3.1.0 0.7.0-planned
+paths 78 operations 97 writes 59
+build order {'INDEPENDENT': 62, 'WAITS_PHASE_06': 11, 'WAITS_PHASE_07': 17, 'WAITS_PHASE_09': 7}
+independent without open rule gate 53
+permissions 41 mfa 16
+openapi-draft.yaml 0.17.0-draft common paths / operation ids: set() set()
+trial merge in memory: valid, 667 operations
+phase-07.yaml at ebb2820 common paths / operation ids / own components: set() set() set() set() set() set() set()
+phase-09.yaml at c578b08 common paths / operation ids / own components: set() set() set() set() set() set() set()
+phase-11.yaml at b2d13ab common paths / operation ids / own components: set() set() set() set() set() set() set()
+exit=0

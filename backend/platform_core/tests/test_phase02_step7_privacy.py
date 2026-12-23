@@ -25,6 +25,7 @@ import pytest
 from django.test import Client
 
 from platform_core.identity.models import Permission, Role, RolePermission
+from platform_core.tests.phase08_names import V80
 
 from . import openapi_contract as oc
 from .phase01_api import code, session_client, with_roles
@@ -133,10 +134,9 @@ def test_migrated_grants_equal_the_seed_constants() -> None:
     v40_roles = set(import_module("platform_core.migrations.0042_dec074_matrix_v40").ROLES)
     v50_roles = set(import_module("platform_core.migrations.0049_dec084_matrix_v50").ROLES)
     v60_roles = set(import_module("platform_core.migrations.0054_dec094_matrix_v60").ROLES)
-    assert (
-        set(Role.objects.values_list("code", flat=True))
-        == set(ROLES) | v30_roles | v40_roles | v50_roles | v60_roles
-    )
+    assert set(Role.objects.values_list("code", flat=True)) == set(
+        ROLES
+    ) | v30_roles | v40_roles | v50_roles | v60_roles | set(V80.ROLES)
     flagged = set(
         Permission.objects.filter(action__regex=SCOPE_ACTION.pattern, mfa_step_up=True)
         .exclude(decision_id="DEC-062")

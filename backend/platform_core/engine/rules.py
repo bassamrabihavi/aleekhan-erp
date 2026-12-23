@@ -37,6 +37,14 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # 13:33 UTC, DECISION_LOG.md): unlotted opening from the accounted Rahkaran totals now, physical counts in
     # waves (warehouse/postings.post_opening_balance, migration 0056). Removing this line closes the gate.
     "DEC-095": "APPROVED option (c) (employer 2026-12-22 13:33 UTC); 06.4; reports/phase-06/step-4/REPORT.md",
+    # PHASE_07 / 07.3 (work ahead): N7-2 to N7-6 APPROVED (a) by the employer, 2026-12-22 / 23
+    # (control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md). Implementation = production/ (policy.IMPLEMENTED),
+    # reviewed in reports/phase-07/step-3/REVIEW.md. Removing a line closes the operations that need it.
+    "DEC-113": "APPROVED option (a) (employer); 07.3; reports/phase-07/step-3/REVIEW.md",
+    "DEC-114": "APPROVED option (a) (employer); 07.3; reports/phase-07/step-3/REVIEW.md",
+    "DEC-115": "APPROVED option (a) (employer); 07.3; reports/phase-07/step-3/REVIEW.md",
+    "DEC-116": "APPROVED option (a) (employer); 07.3; reports/phase-07/step-3/REVIEW.md",
+    "DEC-117": "APPROVED option (a) (employer); 07.3; reports/phase-07/step-3/REVIEW.md",
 }
 APPROVED_RULE_DECISIONS: Final[Mapping[str, str]] = MappingProxyType(_APPROVED_RULE_DECISIONS)
 

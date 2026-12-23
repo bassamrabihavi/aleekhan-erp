@@ -12,14 +12,14 @@ Five tables (`fg_location`, `dispatch_sales_document`, `dispatch_sales_document_
 1. Rename `0900_phase09_dispatch_core`, `0901_phase09_dispatch_core_guards` and `0902_phase09_dispatch_core_rollback_guard` in
    `backend/platform_core/migrations/` to the next free numbers. Keep the form `NNNN_name`:
    `ck_outbox_event_schema_migration_fmt` refuses an outbox row that names a head in another form.
-2. `dependencies`: 0900 → the head at that time (now `0059_phase06_profile_revision_decision_guard`), 0901 → 0900, 0902 → 0901.
+2. `dependencies`: 0900 → the head at that time (now `0806_phase08_product_quality_rollback_guard`), 0901 → 0900, 0902 → 0901.
    If another branch (PHASE_07, PHASE_08) also adds a migration after 0059, Django reports two leaves until 0900 is re-pointed.
-3. `backend/platform_core/tests/phase09_names.py`: `BEFORE`, `CORE`, `GUARDS`, `ROLLBACK_GUARD`. All tests read these.
+3. `backend/platform_core/tests/phase09_names.py`: `CORE`, `GUARDS`, `ROLLBACK_GUARD` (`BEFORE` follows from the dependency). All tests read these.
 4. `backend/platform_core/engine/events.py` `SCHEMA_MIGRATION_HEAD` and `tests/golden/event_catalogue.golden.json`: the new name of 0902,
    or of whatever is the last migration then. `docs/integration/EVENT_CATALOGUE.md` line 10 still names 0059; it is a shared text and was not edited.
 5. The head in `test_phase03/04/05/06_migrations.py` and `test_phase06_matrix.py` is `phase09_names.HEAD`. PHASE_08 has its own
    `phase08_names.HEAD` in the same lines: keep the one that is last.
-6. `backend/scripts/db_roundtrip.sh`: the literal `0059_phase06_…` is the migration before 0900.
+6. `backend/scripts/db_roundtrip.sh` reads the migration before 0900 from its dependency; nothing to change.
 7. Docstrings of the three files (remove "TEMPORARY NAME").
 8. A database that already has the temporary names: reverse to the migration before 0900, then migrate again.
 
@@ -274,3 +274,20 @@ Part B connects `production/ports.py` `FinishedGoodsPort` with `ReceiptRights(re
 - Still open for part B or the permission matrix: the page does not show who stopped a document and what was different (only the audit log has it), and further
   different entries for a stopped document leave no content there.
 - Shared, harmless: the `$` in the shared body check lets a newline at the end of `fiscal_year` pass; the engine checks it again.
+
+## 26. Merge of PHASE_07 and PHASE_08 (2026-12-23, their branch `claude/project-thread-30sdj2` at 6190f9e, which holds PHASE_06 at 0604ec9 and PHASE_07 at 29db7d5)
+- Order of the migrations now: 0700 – 0703, 0800 – 0806, 0900 – 0902. The three migration tests of PHASE_07 and PHASE_08 that name the last migration read
+  `phase09_names.HEAD`; one PHASE_08 test now migrates forward again at its end, because our empty tables above it are reversed first.
+- `tests/openapi_contract.py` keeps both ways of a contract ahead of its phase: `work_ahead_*` (PHASE_08) and `phase09_*`. One way is enough after the numbering.
+- **Do not build on `quality_release_record` yet.** Its review said REWORK (PHASE_08, 2026-12-23 22:22 UTC). Name and UUID key stay, the guards change.
+- What PHASE_08 announced for part B:
+  1. A release named by a return, a permit use or a blocked-goods decision can no longer be withdrawn or corrected.
+  2. For now a return count above the quantity of its notice is refused. `receiveReturn` has to refuse it first, with its own reason.
+  3. One receipt has at most one return of a wrong receipt (we have `RECEIPT_ALREADY_RETURNED`).
+  4. Booking a permit at the departure compares it again with the grade that the order requires at that moment.
+  5. Our duty under the lock of the release: its state is ACTIVE, and received quantity + `closed_for_receipt_quantity` ≤ its quantity.
+- Known failing test that came with the merge and is not ours: `test_phase06_matrix.py::test_withheld_permissions_are_exactly_…`. DEC-015 is APPROVED since
+  2026-12-23, and the test in 0604ec9 still expects it open. PHASE_06 has corrected it on its branch (matrix v6.1, migration 0060); it goes with the next merge of
+  that branch.
+- Not in this merge: PHASE_07 at 3167dac (its HTTP API reviewed, PHASE_06 up to 0060 merged, 0700 depends on 0060; test databases must be created again). It comes
+  with the next merge, together with the corrected release table of PHASE_08.

@@ -1,0 +1,121 @@
+{
+  "phase": "PHASE_08",
+  "step": "08.4",
+  "commit_sha": "fde06c9",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK-AHEAD: PHASE_08 not formally started; independent part only",
+    "58 operations on 43 paths: grades, standards, sampling, defect codes, defect reports, NCR, CAPA, deviation permits",
+    "Decisions built: one factory standard per material (employer card, 2026-12-23 04:32 UTC); DEC-019 Q6, permit for a lower grade needs quality and commercial manager, two people, with consent (card, 04:34 UTC)",
+    "Findings REV-1240 .. REV-1245 of the 08.3 review fixed; PHASE_09 agreement and wrong-entry returns in documents and planned contract only",
+    "Not built: operations on inspections, submissions, dispositions, releases, product holds, returns; UI; permission seed",
+    "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+  ],
+  "changes": [
+    "NEW backend/platform_core/api/phase08/ (common, bodies, serializers, standard_views, case_views, urls); api/urls.py includes it",
+    "NEW tests test_api_phase08_contract.py, test_api_phase08_flows.py",
+    "CHANGED quality/{models,commands,refusals,gates,inputs}.py, services/{standards,grades,permits}.py, devtools/phase08_factories.py, engine/events.py (descriptions), golden files and tests",
+    "CHANGED quality/services/reads.py: visible()",
+    "CHANGED docs/api/planned/phase-08.yaml (implemented-work-ahead, planned reasons, material rule, approveSamplePlanRevision body)",
+    "CHANGED tests/openapi_contract.py, test_api_contract.py, test_api_contract_planned_phase08.py (planned file as second source)",
+    "CHANGED docs/discovery/PHASE_08_{DISCOVERY,DECISION_INPUTS,DECISION_PACKET_DRAFT,INTEGRATION_NOTES}.md; rework notes in the step-2 and step-3 reports"
+  ],
+  "migrations": [
+    "0057_wa08a_quality_core (unmerged, edited in place)",
+    "0057_wa08b_quality_core_guards (unmerged, edited in place: grade guard, permit guards)"
+  ],
+  "test_evidence": [
+    {
+      "command": "ruff check . && ruff format --check . from the repository root",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-4/logs/01_ruff.log"
+    },
+    {
+      "command": "mypy . (534 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-4/logs/02_mypy.log"
+    },
+    {
+      "command": "makemigrations --check --dry-run; manage.py check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-4/logs/03_makemigrations_check.log"
+    },
+    {
+      "command": "pytest new API tests (29 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-4/logs/04_pytest_api_phase08.log"
+    },
+    {
+      "command": "pytest 08.2 and 08.3 tests and planned contract (193 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-4/logs/05_pytest_phase08_schema_engine.log"
+    },
+    {
+      "command": "pytest contract, planned contract, route authorisation, PHASE_06 API (5052 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-4/logs/06_pytest_related_api.log"
+    },
+    {
+      "command": "migrate head -> 0057_phase06 -> head, schema diff 0 lines",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-4/logs/07_migrate_roundtrip.log"
+    },
+    {
+      "command": "ops/db/roles_check.sh (307 passed, 0 failed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-4/logs/08_roles_check.log"
+    },
+    {
+      "command": "mutation of API rules in a copy (9 of 9 detected)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-4/logs/09_mutation.log"
+    },
+    {
+      "command": "pytest PHASE_01-05 contract, BOLA, PHASE_05 privacy (1091 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-4/logs/10_pytest_other_contracts.log"
+    },
+    {
+      "command": "python tools/secret_scan.py",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-4/logs/11_secret_scan.log"
+    },
+    {
+      "command": "mutation of the rules of the rework in a copy (31 of 31 detected)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-4/logs/12_mutation_rework.log"
+    },
+    {
+      "command": "pytest event catalogue (17 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-4/logs/13_pytest_event_catalogue.log"
+    },
+    {
+      "command": "full suite, frontend, Playwright, API as restricted role",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "No permission seeded: every operation answers 403 for every ACTIVE role of the product (test)",
+    "Foreign and unknown record give the same 404; lists show the same set as single reads",
+    "No criterion, name or note in a log line or an event (test)",
+    "Synthetic fixtures only; logs redacted"
+  ],
+  "decisions": [
+    "DECIDED: one factory standard per material (employer card, 2026-12-23 04:32 UTC)",
+    "DECIDED: DEC-019 Q6 (employer card, 2026-12-23 04:34 UTC)",
+    "DECIDED (PHASE_09): wrong dispatch or receipt goes through a return (employer card, 2026-12-23 04:33 UTC)",
+    "Closed gates: DEC-019 Q2 material list, N8-2, N8-3, N8-6, N8-8",
+    "OPEN: longest window of a permit; N8-1 asked"
+  ],
+  "risks": [
+    "No material standard can be approved before the material grade list is decided",
+    "A database that applied the earlier 0057_wa08a must be migrated back first",
+    "PHASE_07 and PHASE_09 texts contradict each other on wrong receipts (DISCOVERY 4.2c nos. 4 and 5)"
+  ],
+  "evidence_paths": [
+    "reports/phase-08/step-4/logs/"
+  ],
+  "rollback": "revert the commit; no data; reverse to 0057_phase06_count_entry_mark where the migration was applied",
+  "review_request": "PASS"
+}

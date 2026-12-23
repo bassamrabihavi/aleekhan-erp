@@ -30,7 +30,10 @@ from typing import Any
 import pytest
 from django.test import Client
 
+from platform_core.devtools import phase07_factories as f7
 from platform_core.identity.models import Permission, Role, RolePermission
+from platform_core.tests.phase08_names import V80
+from platform_core.tests.phase08_names import versions as versions_on_top
 
 from . import openapi_contract as oc
 from .phase01_api import code, session_client, with_roles
@@ -85,7 +88,10 @@ def expected_matrix_versions() -> dict[str, str]:
     # PHASE_03 / 04 roles and are checked by the PHASE_06 matrix tests)
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
     out.update(dict.fromkeys(v60.PREVIOUS_VERSIONS, v60.MATRIX_VERSION))
-    return out
+    # 07.2, DEC-112 (a) APPROVED: matrix v7.0 moved eleven roles on
+    v70 = f7.migration("phase07_matrix_v70")
+    out.update((c, v70.MATRIX_VERSION) for c in v70.PREVIOUS_VERSIONS if c in out)
+    return versions_on_top(out)  # matrix v8.0
 
 
 def _url(path: str) -> str:
@@ -136,10 +142,9 @@ def test_migrated_grants_equal_the_seed_constants() -> None:
     v50_roles = set(import_module("platform_core.migrations.0049_dec084_matrix_v50").ROLES)
     # and the five PHASE_06 roles of 0054 (matrix v6.0, DEC-094)
     v60_roles = set(import_module("platform_core.migrations.0054_dec094_matrix_v60").ROLES)
-    assert (
-        set(Role.objects.values_list("code", flat=True))
-        == set(ROLES) | set(_V40.ROLES) | v50_roles | v60_roles
-    )
+    assert set(Role.objects.values_list("code", flat=True)) == set(ROLES) | set(
+        _V40.ROLES
+    ) | v50_roles | v60_roles | set(V80.ROLES)
     assert not RolePermission.objects.filter(
         role__code__in=list(_V40.ROLES), permission__action__in=PHASE03_ACTIONS
     ).exists()

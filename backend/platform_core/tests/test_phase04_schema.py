@@ -26,6 +26,7 @@ from django.db.models.functions import Now
 from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase03_factories as f3
 from platform_core.devtools import phase04_factories as f
+from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.devtools.phase01_factories import user
 from platform_core.engineering.bom_models import (
@@ -54,6 +55,7 @@ from platform_core.engineering.time_models import (
 from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission, User
 from platform_core.integration.models import IntegrationSource
 from platform_core.material.models import MaterialAlias, MaterialItem, MaterialUom, MaterialUomConversion
+from platform_core.tests.phase08_names import MOVED_ON
 
 pytestmark = pytest.mark.django_db
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
@@ -269,6 +271,8 @@ def test_dec074_matrix_v40_is_seeded_as_approved() -> None:
     v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
     later = {c: "5.0" for c in v50.PREVIOUS_VERSIONS} | {c: "6.0" for c in v60.PREVIOUS_VERSIONS}
+    later |= dict.fromkeys(f7.migration("phase07_matrix_v70").PREVIOUS_VERSIONS, "7.0")  # 07.2 (DEC-112)
+    later |= MOVED_ON  # matrix v8.0
     assert {c: (r.kind, r.status, r.matrix_version, r.decision_id) for c, r in roles.items()} == {
         c: ("BUSINESS", "ACTIVE", later.get(c, "4.0"), "DEC-074") for c in v40.ROLES
     }

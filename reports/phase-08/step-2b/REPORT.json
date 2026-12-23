@@ -1,0 +1,143 @@
+{
+  "phase": "PHASE_08",
+  "step": "08.2",
+  "commit_sha": "ea4ed56",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK-AHEAD: PHASE_08 not formally started",
+    "08.2b: 17 tables of the product part, database rules, rollback guard, rights, tests; no engine, API, event or connected port",
+    "Not built: incoming (lot) inspection (N8-4)",
+    "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+  ],
+  "changes": [
+    "quality/product_models.py, migrations 0804-0806, devtools/phase08_product_factories.py, test_phase08_product_schema.py, test_phase08_product_races.py (new)",
+    "engine/events.py, event catalogue golden file, phase08_names.py, test_phase08_{schema,migrations,matrix}.py, ops/db/grants.sql, ops/db/roles_check.sh, ruff.toml",
+    "Tests of other phases: test_schema.py, test_phase01_schema.py, test_phase07_migrations.py",
+    "docs/discovery/PHASE_08_DISCOVERY.md, PHASE_08_INTEGRATION_NOTES.md sections 20-25"
+  ],
+  "migrations": [
+    "0804_phase08_product_quality",
+    "0805_phase08_product_quality_guards",
+    "0806_phase08_product_quality_rollback_guard"
+  ],
+  "test_evidence": [
+    {
+      "command": "ruff, format",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/01_ruff.log"
+    },
+    {
+      "command": "mypy",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/02_mypy.log"
+    },
+    {
+      "command": "makemigrations --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/03_makemigrations_check.log"
+    },
+    {
+      "command": "PHASE_08: 334 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/04_pytest_phase08.log"
+    },
+    {
+      "command": "product tests after the last changes: 66 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/04b_pytest_product_after_test_changes.log"
+    },
+    {
+      "command": "PHASE_01-03: 273 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/05a_pytest_phase01_03.log"
+    },
+    {
+      "command": "PHASE_04-05: 160 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/05b_pytest_phase04_05.log"
+    },
+    {
+      "command": "PHASE_06: 234 passed, 3 failed; they fail on clean 31b1ca7 too",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-08/step-2b/logs/06a_pytest_phase06.log"
+    },
+    {
+      "command": "PHASE_07: 787 passed, 1 failed (table list; fixed, see next)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-08/step-2b/logs/06b_pytest_phase07.log"
+    },
+    {
+      "command": "migration tests PHASE_03, 06, 07: 16 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/06c_pytest_migrations_phase03_06_07.log"
+    },
+    {
+      "command": "contracts, parity, BOLA: 6073 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/07_pytest_contracts.log"
+    },
+    {
+      "command": "round trip to 0703 and 0057_phase06",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/08_migrate_roundtrip.log"
+    },
+    {
+      "command": "db_roundtrip.sh",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/08b_db_roundtrip.log"
+    },
+    {
+      "command": "roles_check.sh: 418 passed, 0 failed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/09_roles_check.log"
+    },
+    {
+      "command": "mutation half 0: 34 of 38 detected",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-08/step-2b/logs/10_mutation_half0.log"
+    },
+    {
+      "command": "mutation half 1: 38 of 38 detected",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/10_mutation_half1.log"
+    },
+    {
+      "command": "the 4 missed mutants after stronger tests: 4 of 4",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/10b_mutation_missed_again.log"
+    },
+    {
+      "command": "secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/11_secret_scan.log"
+    },
+    {
+      "command": "schema dump before and after the 0804 rewrite: identical",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/12_schema_dump_0804_before_after.log"
+    },
+    {
+      "command": "full suite, frontend, Playwright, golden tests with factory data",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "App role: no DELETE on the 17 tables, no UPDATE on the 11 append-only ones, cannot disable guards: reports/phase-08/step-2b/logs/09_roles_check.log",
+    "Synthetic fixtures only; logs redacted"
+  ],
+  "decisions": [
+    "DEC-145 is a database rule",
+    "DEC-019 Q1, Q3, Q6, DEC-143 applied",
+    "Design decisions to confirm: REPORT.md section 3"
+  ],
+  "risks": [
+    "Return, receipt and shipment line ids have no foreign key until PHASE_09",
+    "closed_for_receipt_quantity gives no room back to a permit: cautious reading, undecided",
+    "Temporary migration numbers"
+  ],
+  "evidence_paths": [
+    "reports/phase-08/step-2b/logs/"
+  ],
+  "rollback": "migrate platform_core 0803_phase08_matrix_v80 (refused while a product quality table holds a row), then revert the commit",
+  "review_request": "PASS"
+}

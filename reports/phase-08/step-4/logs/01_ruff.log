@@ -1,0 +1,5 @@
+# ruff check . && ruff format --check .
+# base 8c1ff2a + uncommitted 08.4 with rework, 2026-12-23T06:21:18Z
+All checks passed!
+842 files already formatted
+# exit 0

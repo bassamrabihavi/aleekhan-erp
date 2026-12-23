@@ -1,0 +1,9 @@
+$ PYTHONPATH=backend python honest.py <from> <to>   (four parts; script outside the repository)
+separate pieces 0 375 {'right': 311, 'refused SHARED_UNIT_ROUTE_NOT_SUPPORTED': 64} []
+ready made 0 375 {'right': 270, 'refused SHARED_UNIT_ROUTE_NOT_SUPPORTED': 59, 'refused: a pair is not true': 21, 'refused OPERATION_UNIT_UNCLEAR': 23, 'TOO LOW': 2} [79, 158]
+separate pieces 375 750 {'refused SHARED_UNIT_ROUTE_NOT_SUPPORTED': 57, 'right': 318} []
+ready made 375 750 {'refused SHARED_UNIT_ROUTE_NOT_SUPPORTED': 61, 'right': 281, 'refused: a pair is not true': 15, 'refused OPERATION_UNIT_UNCLEAR': 17, 'TOO LOW': 1} [692]
+separate pieces 750 1125 {'right': 311, 'refused SHARED_UNIT_ROUTE_NOT_SUPPORTED': 64} []
+ready made 750 1125 {'right': 259, 'refused SHARED_UNIT_ROUTE_NOT_SUPPORTED': 67, 'refused OPERATION_UNIT_UNCLEAR': 39, 'refused: a pair is not true': 10} []
+separate pieces 1125 1500 {'right': 313, 'refused SHARED_UNIT_ROUTE_NOT_SUPPORTED': 62} []
+ready made 1125 1500 {'right': 271, 'refused SHARED_UNIT_ROUTE_NOT_SUPPORTED': 63, 'refused OPERATION_UNIT_UNCLEAR': 24, 'refused: a pair is not true': 15, 'TOO LOW': 2} [1155, 1369]

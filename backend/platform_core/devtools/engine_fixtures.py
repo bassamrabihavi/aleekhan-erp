@@ -202,6 +202,14 @@ def ensure_catalogue() -> None:
     from .phase06_factories import ensure_phase06_catalogue
 
     ensure_phase06_catalogue()
+    # PHASE_07 / 07.2: matrix v7.0 (DEC-112 APPROVED), same frozen values
+    from .phase07_factories import ensure_phase07_catalogue
+
+    ensure_phase07_catalogue()
+    # PHASE_08 (work-ahead): the quality matrix of part d, same frozen values
+    from .phase08_factories import ensure_phase08_catalogue
+
+    ensure_phase08_catalogue()
 
 
 # 04.7: the data seeds of migrations 0003 / 0006 / 0026 that ``ensure_catalogue`` does not cover; re-run with

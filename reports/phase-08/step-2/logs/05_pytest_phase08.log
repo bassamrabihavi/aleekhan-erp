@@ -1,0 +1,6 @@
+# python -m pytest --create-db -q --tb=short platform_core/tests/test_phase08_schema.py platform_core/tests/test_phase08_db_races.py platform_core/tests/test_phase08_migrations.py platform_core/tests/test_api_contract_planned_phase08.py
+# head b5bf1a5 + uncommitted 08.3 and rework of 08.2, 2026-12-23T03:51:02Z
+........................................................................ [ 80%]
+.................                                                        [100%]
+89 passed in 82.53s (0:01:22)
+exit=0

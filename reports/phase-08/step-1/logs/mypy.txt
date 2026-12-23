@@ -1,0 +1,4 @@
+$ /tmp/p08/venv/bin/mypy --cache-dir /tmp/p08/mypy .
+cwd: backend; Python 3.13.18; base commit 2dc4f0d + uncommitted rework 1
+Success: no issues found in 493 source files
+exit=0

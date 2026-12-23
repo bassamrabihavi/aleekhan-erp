@@ -1,0 +1,8 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_*.py platform_core/tests/test_api_phase08_*.py platform_core/tests/test_api_contract_planned_phase08.py platform_core/tests/test_integration_events.py
+# base a807093 + merge of 168d950 (uncommitted), 2026-12-23T12:32:47Z
+........................................................................ [ 27%]
+........................................................................ [ 54%]
+........................................................................ [ 82%]
+..............................................                           [100%]
+262 passed in 261.24s (0:04:21)
+# exit 0

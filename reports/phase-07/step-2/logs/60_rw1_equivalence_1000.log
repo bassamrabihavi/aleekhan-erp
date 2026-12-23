@@ -1,0 +1,3 @@
+$ PHASE07_FIRST_SEED=1000 PHASE07_PROPERTY_SCALE=3 pytest -q -rP --reuse-db platform_core/tests/test_phase07_db_equivalence.py
+{'ck_production_quantity_ledger_edge': 2234, 'refused': 2783, 'accepted': 3885, 'ck_production_wip_balance_qty_nonneg': 217, 'ck_production_quantity_ledger_ceiling': 289, 'ck_production_fg_receipt_finished': 30, 'ck_production_work_batch_sent_back': 2, 'ck_production_work_batch_lifecycle': 11}
+185 passed in 127.73s (0:02:07)

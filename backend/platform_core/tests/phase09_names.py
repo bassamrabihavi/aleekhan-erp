@@ -6,12 +6,15 @@ The names are temporary: the three files are renumbered at the integration
 
 from __future__ import annotations
 
+from importlib import import_module
 from typing import Final
 
 APP: Final = "platform_core"
-BEFORE: Final = "0059_phase06_profile_revision_decision_guard"
 CORE: Final = "0900_phase09_dispatch_core"
+# the last migration before PHASE_09, read from the dependency of its first one (the only place that names it)
+BEFORE: Final[str] = import_module(f"{APP}.migrations.{CORE}").Migration.dependencies[0][1]
 GUARDS: Final = "0901_phase09_dispatch_core_guards"
 ROLLBACK_GUARD: Final = "0902_phase09_dispatch_core_rollback_guard"
 MIGRATIONS: Final = (CORE, GUARDS, ROLLBACK_GUARD)
 HEAD: Final = (APP, ROLLBACK_GUARD)
+TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{GUARDS}").PHASE09_TABLES

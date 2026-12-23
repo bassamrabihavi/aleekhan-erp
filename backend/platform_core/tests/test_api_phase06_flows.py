@@ -203,40 +203,41 @@ def test_receipt_is_gated_by_dec017_then_posts_once_and_only_by_warehouse(
 
 
 # ======================================================================== QA hold: four eyes + MFA
-def test_quality_hold_release_needs_another_inspector_with_fresh_mfa(p: People) -> None:
+def test_quality_hold_release_needs_the_quality_manager_with_fresh_mfa(p: People) -> None:
     lt, _loc, _e = f6.received_lot("5", by=p.who.user)
     H = f"{QA}/material-holds"
     HR = f"{QA}/material-holds/{{quality_hold_id}}/release"
     HG = f"{QA}/material-holds/{{quality_hold_id}}"
-    r = post(cl(p.qa), H, {"material_lot_id": str(lt.pk), "reason": "توقف ساختگی"}, **idem())
+    r = post(cl(p.both), H, {"material_lot_id": str(lt.pk), "reason": "توقف ساختگی"}, **idem())
     hold = ok(r, H, status=201)
     assert MaterialLot.objects.get(pk=lt.pk).quality_status == "ON_HOLD"
     wrote("qa.material_hold.applied")
     url = f"{QA}/material-holds/{hold['quality_hold_id']}/release"
     data = {"disposition": "RELEASE", "note": "آزادسازی ساختگی"}
-    # warehouse may not release (SoD); the applier may not release (four eyes)
+    # neither warehouse nor an inspector may release (SoD); the applier may not release, whatever his roles
     refused(post(cl(p.who), url, data, **if_match(hold["row_version"])), HR, "post", 403, "ACCESS_DENIED")
+    refused(post(cl(p.qa), url, data, **if_match(hold["row_version"])), HR, "post", 403, "ACCESS_DENIED")
     refused(
-        post(cl(p.qa), url, data, **if_match(hold["row_version"])),
+        post(cl(p.both), url, data, **if_match(hold["row_version"])),
         HR,
         "post",
         403,
         "SELF_APPROVAL_FORBIDDEN",
         "APPROVER_IS_MAKER",
     )
-    # another inspector: fresh MFA, then the current version
+    # the quality manager: fresh MFA, then the current version
     refused(
-        post(cl(p.qa2, mfa=False), url, data, **if_match(hold["row_version"])),
+        post(cl(p.qm, mfa=False), url, data, **if_match(hold["row_version"])),
         HR,
         "post",
         401,
         "MFA_REQUIRED",
     )
     refused(
-        post(cl(p.qa2), url, data, **if_match(hold["row_version"] + 1)), HR, "post", 412, "VERSION_CONFLICT"
+        post(cl(p.qm), url, data, **if_match(hold["row_version"] + 1)), HR, "post", 412, "VERSION_CONFLICT"
     )
-    refused(post(cl(p.qa2), url, data, **idem()), HR, "post", 428, "PRECONDITION_REQUIRED")
-    r = post(cl(p.qa2), url, data, **if_match(hold["row_version"]))
+    refused(post(cl(p.qm), url, data, **idem()), HR, "post", 428, "PRECONDITION_REQUIRED")
+    r = post(cl(p.qm), url, data, **if_match(hold["row_version"]))
     out = ok(r, HR)
     assert out["status"] == "RELEASED" and etag(r) == out["row_version"]
     assert MaterialLot.objects.get(pk=lt.pk).quality_status == "RELEASED"
@@ -250,7 +251,7 @@ def test_quality_hold_release_needs_another_inspector_with_fresh_mfa(p: People) 
     lot_now = MaterialLot.objects.get(pk=lt.pk)
     gated(
         post(
-            cl(p.qa),
+            cl(p.qm),
             f"{QA}/material-lots/{lt.pk}/grade",
             {"grade_text": "SYN-A"},
             **if_match(lot_now.row_version),

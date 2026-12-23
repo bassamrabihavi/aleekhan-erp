@@ -1,0 +1,48 @@
+# command: .venv/bin/python -I <script outside the repo: openapi_count.py> docs/api/openapi-draft.yaml (read-only YAML count; no DB, no test)
+# HEAD: 79df309
+# date (UTC): 2026-12-23T11:32:18Z
+implemented_phase06.planned_operations entries: 18
+file: docs/api/openapi-draft.yaml
+info.version: 0.18.0-draft
+all paths: 469
+PHASE_06 tags: ['integration-import', 'integration-reconciliation', 'material-quality', 'supply-material', 'warehouse-gap', 'warehouse-reservation', 'warehouse-snapshot', 'warehouse-stock']
+PHASE_06 operations: 85 on 72 paths
+implemented (not in planned_operations): 67
+kept PLANNED (in planned_operations): 18
+implemented operations with x-aleekhan-blocked-by: 8
+  blocked-by DEC-016 : 2
+  blocked-by DEC-017 : 2
+  blocked-by DEC-096 : 2
+  blocked-by DEC-097 : 1
+  blocked-by DEC-098 : 2
+  blocked-by DEC-101 : 1
+  provisional-by DEC-015 : 9
+planned operationIds:
+   announceSupplyDelivery POST /supply/supply-orders/{supply_order_id}/delivery-notice
+   approvePurchaseRequisition POST /supply/purchase-requisitions/{purchase_requisition_id}/approve
+   cancelPurchaseRequisition POST /supply/purchase-requisitions/{purchase_requisition_id}/cancel
+   cancelSupplyOrder POST /supply/supply-orders/{supply_order_id}/cancel
+   createPurchaseRequisition POST /supply/purchase-requisitions
+   createSupplier POST /supply/suppliers
+   createSupplyOrder POST /supply/supply-orders
+   getPurchaseRequisition GET /supply/purchase-requisitions/{purchase_requisition_id}
+   getSupplyOrder GET /supply/supply-orders/{supply_order_id}
+   listPurchaseRequisitions GET /supply/purchase-requisitions
+   listRequirementRuns GET /supply/requirement-runs
+   listSuppliers GET /supply/suppliers
+   listSupplyOrders GET /supply/supply-orders
+   recordSupplierEta POST /supply/supply-orders/{supply_order_id}/eta-revisions
+   requestErpAdjustment POST /integration/reconciliation-findings/{reconciliation_finding_id}/request-erp-adjustment
+   startRequirementRun POST /supply/requirement-runs
+   updateWarehouseLocation PATCH /warehouse/locations/{warehouse_location_id}
+   validateImportBatch POST /integration/import-batches/{import_batch_id}/validate
+blocked operationIds:
+   accountSourceSnapshot DEC-016
+   cancelGapCase DEC-098
+   closeGapCase DEC-098
+   createReconciliation DEC-016
+   listRawCells DEC-101
+   postMaterialReceipt DEC-017
+   reserveSeparation DEC-017,DEC-097,DEC-096
+   setLotGrade DEC-096
+# exit: 0

@@ -1,0 +1,22 @@
+# python reports/phase-08/step-3/logs/mutation_phase08_engine.py /tmp/p08/mut
+# head b5bf1a5 + uncommitted 08.3 and rework of 08.2, 2026-12-23T03:29:24Z
+DETECTED  lower grade passes: 1 failed, 2 passed in 0.30s
+DETECTED  window end included: 1 failed, 25 passed in 0.27s
+DETECTED  withdrawn release counts: 1 failed, 26 passed in 0.31s
+DETECTED  operation gates ignored: 1 failed in 40.29s
+DETECTED  editor may approve: 1 failed, 13 passed in 5.52s
+DETECTED  version not compared: 1 failed, 5 passed in 3.66s
+DETECTED  permission not asked: 1 failed, 7 passed in 3.48s
+DETECTED  standard without criteria: 1 failed, 18 passed in 8.24s
+DETECTED  material gate ignored: 1 failed in 1.09s
+DETECTED  kind gate ignored: 1 failed, 2 passed in 2.20s
+DETECTED  one person, two capacities: 1 failed, 33 passed in 22.56s
+DETECTED  approval keeps the version: 1 failed, 32 passed in 23.21s
+DETECTED  standard row not locked: 1 failed, 8 passed in 16.06s
+DETECTED  gap before the next standard: 1 failed, 21 passed in 10.47s
+DETECTED  ended standard still valid: 1 failed, 22 passed in 12.19s
+DETECTED  withdrawn successor leaves a gap: 1 failed, 21 passed in 11.87s
+DETECTED  permit on an ended standard: 1 failed, 36 passed in 24.37s
+DETECTED  hold state unknown is clear: 1 failed, 41 passed in 31.87s
+18 of 18 detected
+exit=0

@@ -1,0 +1,5 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase01_schema.py
+# base a807093 + merge of 168d950 (uncommitted), 2026-12-23T11:24:57Z
+...............................                                          [100%]
+31 passed in 51.98s
+# exit 0

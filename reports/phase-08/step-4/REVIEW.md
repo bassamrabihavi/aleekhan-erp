@@ -1,0 +1,35 @@
+VERDICT: PASS (R1; advisory: work-ahead, PHASE_08 not formally started, DEC-036 open; partial scope of 08.4)
+PHASE/STEP: PHASE_08 / 08.4 — Backend / API, independent part, with REV-1240..1245, DEC-019 Q6 and the material standard rule    COMMIT: fde06c9 (report sha 5dc53cc, base 8c1ff2a)
+REVIEWER: aleekhan-reviewer (independent, no source change), 2026-12-23, detached worktree at 5dc53cc; tests, probes and mutations in scratch copies, databases `test_rev*` (dropped afterwards; ALEEKHAN_PRIVATE_DIR not set)
+
+No P0 / P1 / P2. Four P3. This PASS covers the 58 routed operations and the rule changes only. Inspections, dispositions, release records, product holds and returns are not built, so the Gate condition "no lot on hold passes" is not evidenced here.
+
+EARLIER ISSUES: REV-1240, 1241, 1242, 1243 closed (code read, tests reproduced). REV-1244 closed: both points are named under N8-6 in the decision inputs. REV-1245 closed for the change of level; a related defect is REV-1260.
+
+CHECKS:
+- R01 ✔ `git show --stat fde06c9`: quality API and engine, the two 0057_wa08 migrations, tests, PHASE_08 documents, reports. No change in `control/`, `handoff/`, `frontend/`, `openapi-draft.yaml`. Included in `api/urls.py`; every operation answers 403 in the product (test over all ACTIVE roles).
+- R02 ✔ Q6 and the material rule equal the decision log on `origin/claude/project-thread-gezt1z` (40e6fe5, l.526: 04:32 and 04:34 UTC). Only gate DEC-019-Q6 opened (`gates.py:28-36`); other permit kinds stay behind N8-8. No longest window invented; the gap is stated. The N8-1 answer is not in that log yet, see REV-1262.
+- R03 ✔ Reviewer round trip head -> 0057_phase06 -> head: 0 lines of difference both ways. `makemigrations --check`: no changes. CHECK, unique index and guards for the new rules exist in the database. Migrations edited in place, unmerged, declared.
+- R04 ✔ Write, audit, event and idempotency answer in one transaction; version compared under the row lock. Probe: one person with both roles approves in both capacities in parallel: 200 and 412, then 403 `APPROVER_ALREADY_APPROVED`; the permit stays SUBMITTED. Race test for grade retirement against standard approval passes.
+- R05 ✔ Pure, service, race and golden tests pass. Defect in the windows of a standard: REV-1260.
+- R06 ✔ Routes, permissions, bodies and query parameters are compared with the contract; route parity passes. Reviewer probes with broken bodies, NUL, too large numbers, times out of range, bad cursor and filters: 400, no 500. Test gaps: REV-1261.
+- R07 n/a No UI in this step.
+- R08 ✔ 403 without permission, MFA step-up, 404 for foreign and unknown records alike, scope applied to lists (my mutation detected). `secret_scan.py`: findings=0. Events and logs hold ids and states only (test).
+- R09 ✔ Writes only `quality_*` plus audit, outbox and idempotency; other modules are read.
+- R10 n/a No integration code.
+- R11 ✔ Rate limit and request id tested. Not run: the API as the restricted database role (declared, REPORT §5). `roles_check` log: 307 passed, 0 failed (read, not repeated).
+- R12 ✔ Reproduced: ruff and format (842 files); mypy (no error in the project files); 222 passed (29 API tests plus the 193 of log 05); contract, planned contract and BOLA 66 passed; route parity, PHASE_06 contract and event catalogue 5032 passed. Own mutations: 4 of 9 detected, 5 survived (REV-1261). Not repeated: the 40 implementer mutations, PHASE_01-05 contract files, PHASE_06 flows. Full suite not run (DEC-083).
+- R13 ✔ Report, planned contract, discovery and integration notes agree with the code, except the N8-1 state (REV-1262).
+- R14 n/a Left to the employer at Gate time.
+
+ISSUES:
+- REV-1260 [P3] backend/platform_core/quality/services/standards.py:458-462 (`retire_spec_revision`, end of the revision before) — retiring a scheduled revision gives the revision before it the end of the retired one, not the end it had. Wrong in two cases. (1) A planned end is lost: the standard runs on without an end although a second person had ended it. (2) An open standard gets an end nobody decided for it. — repro: (1) `effective_to` = T on revision 1, approve revision 2 of the same standard from T, retire revision 2: revision 1 has `effective_to` NULL. (2) approve revision 2 from T, set its planned end to T+2 days, retire it: revision 1, open before, ends at T+2 days. Both reproduced. — expected fix: restore the end the earlier revision had before the scheduled one was approved, or keep a planned end and say so. — regression test required: both cases. Due before the permission seed.
+- REV-1261 [P3] backend/platform_core/tests/test_api_phase08_flows.py — five rules can be broken without a red test: the list of revisions is not limited to its standard (`standard_views.py:105`; the sampling plan list at :223 has the same form, not mutated); `approved_revision_id` ignores a passed `effective_to` (`serializers.py:111`); closure shows the verification files (`serializers.py:305`); the consent file is not checked for visibility at creation (`permits.py:197`); a planned end before the start of a scheduled standard is not refused by the engine (`standards.py`, `planned <= max(now, r.effective_from)`). The code itself is right in all five. — repro: apply each change and run the two API files and the engine service tests: 79 passed each time. — expected fix: tests with two standards, a standard past its planned end, different files for verification and closure, a foreign consent file, and a planned end before the start. — regression test required: those five, and the sampling plan list.
+- REV-1262 [P3] reports/phase-08/step-4/REPORT.md:59, :118; docs/discovery/PHASE_08_DECISION_INPUTS.md:84-86; docstring in `quality/services/permits.py` — N8-1 is recorded as asked without an answer. According to the coordinator the employer answered at 06:06 UTC, before this commit (06:26): separate inspectors and a quality manager. I could not see that answer in the decision log. — expected fix: enter it in the decision log, then update these places and the packet draft. — regression test required: no.
+- REV-1263 [P3] docs/api/planned/phase-08.yaml (`planned_phase08`, permissions) — nothing says that an approver of a permit must also be able to read it. Approving needs the row version, and the commercial manager has to see the consent. — repro: a commercial manager with `quality.deviation.approve` only (the grants of `phase08_world.py`): `GET /quality/deviation-permits` answers 403. — expected fix: name `quality.deviation.read` and access to the consent file for both approving roles in the N8-1 matrix proposal. — regression test required: with the seed, the commercial manager reads the permit and its file, then approves. Due with the permission seed.
+
+EMPLOYER ATTENTION:
+- هنوز باز: مجوز ارسال با گرید پایین‌تر حداکثر چند روز اعتبار داشته باشد؟ فعلاً سقفی ندارد.
+- هنوز باز: فهرست گرید مواد. تا مشخص نشود، هیچ استاندارد موادی قابل تأیید نیست.
+- هنوز باز: فهرست عیب‌ها، جدول نمونه‌برداری، قواعد بستن پرونده عدم انطباق و مجوزهای غیر از گرید.
+- فعلاً چیزی برای تست شما آماده نیست، چون نقش‌های کیفیت هنوز در سیستم ساخته نشده‌اند.

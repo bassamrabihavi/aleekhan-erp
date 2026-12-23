@@ -34,8 +34,7 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 from platform_core.tests.test_phase05_migrations import without_v60
 
 P05_HEAD = (APP, "0050_phase05_integration")
-# 06.4: 0056 DEC-095 (c) + 0057 REV-0641; 06.6: 0058 + 0059
-HEAD = P09_HEAD  # PHASE_09 / 09.2 (work-ahead) sits on top of 0059
+HEAD = P09_HEAD  # PHASE_07, PHASE_08 and PHASE_09 sit on top
 GUARDS06 = import_module("platform_core.migrations.0052_phase06_db_guards")
 SEED06 = import_module("platform_core.migrations.0053_phase06_rollback_guard")
 GUARDS05 = import_module("platform_core.migrations.0047_phase05_db_guards")

@@ -125,6 +125,28 @@ holder): `migrate platform_core 0045` reverses 0050 and 0049 (matrix v5.0 permis
 and stops at 0048 (`PHASE05_ROLLBACK_REFUSED`); the schema equals a fresh 0048; forward to head has an empty schema
 diff and the PHASE_05 invariants pass with matrix v5.0 again. Pytest twins: `test_phase05_migrations.py`.
 
+## 3f. PHASE_06 migrations 0051-0059 (06.7 rehearsal)
+
+| Migration | Reverse | Data note |
+|---|---|---|
+| 0059 profile-revision decision guard | yes (drops the trigger and its function) | no data |
+| 0058 integration (warehouse input signals, input needs) | yes while both tables are empty; **refused while a signal or a need exists** (`PHASE06_INTEGRATION_ROLLBACK_REFUSED`) | staging evidence and the warehouse queue are never dropped silently |
+| 0057 count entry mark, 0055 same-as-of snapshot guard | yes | column / trigger only |
+| 0056 unlotted opening (DEC-095 (c)) | **refused while an UNLOTTED lot exists** (`PHASE06_UNLOTTED_ROLLBACK_REFUSED`) | nothing is deleted |
+| 0054 matrix v6.0 (DEC-094 APPROVED) | **refused while a user holds a v6.0 role** (`PHASE06_MATRIX_ROLLBACK_REFUSED`) | otherwise grants, the five roles and the 37 permissions are removed, re-used roles go back to their previous version, the 0049 guard bodies are restored |
+| 0051-0053 PHASE_06 tables, guards, rollback guard | **the 0053 reverse is refused while any PHASE_06 row exists** (`PHASE06_ROLLBACK_REFUSED` + table names) | on a running system = restore from backup (section 3 step 4) |
+
+Rehearsal: `ops/backup/rollback_rehearsal.sh` scenarios K and L (PHASE_06 data from `drill_seed.py`). K (engine set
+with warehouse input signals): `migrate platform_core 0050` reverses 0059 and is refused at 0058
+(`PHASE06_INTEGRATION_ROLLBACK_REFUSED`); 0051-0058 stay applied, the schema equals a fresh 0058, every row is kept,
+forward is clean and `ops/backup/drill_verify_phase06.py` passes. L (builder rows only, no signals, no v6.0 role
+holder): `migrate platform_core 0050` reverses 0059-0054 (matrix v6.0 permissions and roles gone, rows kept) and
+stops at 0053 (`PHASE06_ROLLBACK_REFUSED`); the schema equals a fresh 0053; forward to head has an empty schema diff
+and the stock invariants pass with matrix v6.0 again. Scenarios A-J seed no PHASE_06 rows and drain their PHASE_05
+seed without the warehouse consumer (`DRILL_WAREHOUSE_CONSUMER=0`, a system on which PHASE_06 never ran); since head
+is 0059, scenario I stops at 0050 and compares with a fresh 0050. Pytest twins: `test_phase06_migrations.py`,
+`test_phase06_matrix.py`.
+
 ## 4. Frontend rollback
 
 The UI is a static bundle served by the reverse proxy: redeploy the previous `frontend/dist` (its file hashes

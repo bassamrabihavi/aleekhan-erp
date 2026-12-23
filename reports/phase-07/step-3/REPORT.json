@@ -1,0 +1,195 @@
+{
+  "phase": "PHASE_07",
+  "step": "07.3",
+  "commit_sha": "not committed yet",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
+    "Part A: pure domain rules. Part B (section 20): Python services without HTTP and without material",
+    "WIP-01..WIP-04, engine half; REV-0915, REV-0916 (lock order), REV-0918, REV-0920",
+    "Rework 1: ebb2820. Rework 2: 0abc11f. Integration: 5267ec3. Rework 3 (REV-0951..0953): 7f4bf3c, merge 30a2d6f. Section 16: not committed yet"
+  ],
+  "changes": [
+    "NEW backend/platform_core/production/ (refusals, policy, route, book, status, start, offline, calibration, locks, machines)",
+    "NEW tests test_phase07_engine_pure.py, test_phase07_engine_properties.py, helper phase07_world.py, golden phase07_refusals.golden.json",
+    "CHANGED docs/discovery/PHASE_07_DISCOVERY.md (sections 3, 6, 7, 8, 15, 17, 18)",
+    "CHANGED docs/api/planned/phase-07.yaml (12 refusal reasons, shared_unit_rule, closed_order_rule, passed_operation_ids, withdrawn_qty, parallel_operation_ids, calibration tie) and its test",
+    "REWORK 1: route.py (unit of operations without a part, skips at release), book.py (route choice), offline.py (passed_operation_ids), policy.py and start.py (N7-5 (a) APPROVED), tests, discovery, decision inputs, packet, planned contract",
+    "REWORK 2: route.py (one-unit rule, warnings), policy.py and refusals.py (DEC ids), new tests/phase07_shop.py and test_phase07_engine_routes.py, valid BOMs in all fixtures, discovery, decision inputs, packet, planned contract and its test",
+    "INTEGRATION: confirmed kits at release (refusals, route, book), DEC-114 PROVISIONAL (policy), contract releaseWorkOrder / getWorkOrderRouteCheck, discovery, tests",
+    "REWORK 3: NEW production/separate.py; separate pieces confirmed instead of kits (route, book, refusals), PART_WITHOUT_OPERATION only warns, refusal texts, contract, discovery, tests",
+    "INTEGRATION 2: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy, contract, discovery and decision documents; no counting rule changed",
+    "SETTLEMENT (section 17, dd86c8f): settled units of a reversed receipt in book.py, status.py, locks.py; tests, contract, discovery",
+    "DEC-117 (section 18, 48d022b): policy, contract (reversal_rule, fg_settled_qty, source_receipt_id), discovery, decision documents, tests",
+    "DEC-118 (section 19, not committed yet): contract (handover_rule), discovery, decision documents, contract test",
+    "PART B (section 20, not committed yet): NEW services store, ports, p7common, interfaces, reads, orders, batches, facts, shiftread, floor, approvals, transfers, shifts, lists, waiting; events; DEC-146 in status.py; tests"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "ruff check . && ruff format --check . (827 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/ruff.txt"
+    },
+    {
+      "command": "mypy . (backend, 525 files; 5 errors only in files of the database part that still use the kit interface)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-07/step-3/logs/mypy.txt"
+    },
+    {
+      "command": "pytest test_phase07_engine_pure.py test_phase07_engine_properties.py test_phase07_engine_routes.py (420 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/pytest-engine-phase07.txt"
+    },
+    {
+      "command": "PHASE07_PROPERTY_SCALE=12 campaign on 4 cores (1527 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/pytest-properties-campaign.txt"
+    },
+    {
+      "command": "reviewer's generator and physics with an honest person, 2 x 1500 processes: 0 too high",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/reviewer-oracle-honest-person.txt"
+    },
+    {
+      "command": "pytest test_api_contract_planned_phase07.py (31 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/pytest-contract-planned-phase07.txt"
+    },
+    {
+      "command": "pytest contract files -m 'not django_db' (117 passed, 1111 deselected)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/pytest-contract-static-all.txt"
+    },
+    {
+      "command": "pytest backend -m 'not django_db and not perf' (1182 passed, 6 skipped, 7286 deselected)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/pytest-backend-no-db.txt"
+    },
+    {
+      "command": "tools/secret_scan.py (0 findings)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/secret_scan.txt"
+    },
+    {
+      "command": "UI, services, golden tests with factory figures (not part of A / no fixture); database tests: report 07.2",
+      "outcome": "SKIPPED"
+    },
+    {
+      "command": "section 16: engine and planned contract (451 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/64_rw1_engine_contract.log"
+    },
+    {
+      "command": "section 16: mypy (525 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/60_rw1_static.log"
+    },
+    {
+      "command": "section 17: engine and planned contract (463 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/70_settle_engine_contract.log"
+    },
+    {
+      "command": "section 18: engine and planned contract (465 passed), static contract (119 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/80_dec117_engine_contract.log"
+    },
+    {
+      "command": "section 19: planned contract (34 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/90_dec118_contract.log"
+    },
+    {
+      "command": "section 20: services: orders, floor (47 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/100_services_orders_floor.log"
+    },
+    {
+      "command": "section 20: services: approvals, transfers, shifts, lists, store (45 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/100_services_approvals_shifts.log"
+    },
+    {
+      "command": "section 20: walk and services against engine (7 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/100_services_walk.log"
+    },
+    {
+      "command": "section 20: cross-phase services and races (45 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/100_services_interfaces_races.log"
+    },
+    {
+      "command": "section 20: engine and planned contract (465 passed, 4 failed; the property test closed short orders without a reason)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-07/step-3/logs/101_engine_contract.log"
+    },
+    {
+      "command": "section 20: property tests after correction (19 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/102_engine_properties_rerun.log"
+    },
+    {
+      "command": "section 20: approvals after a last change (11 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/102_approvals_rerun.log"
+    },
+    {
+      "command": "section 20: registries (135 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/101_registries.log"
+    },
+    {
+      "command": "section 20: matrix, roles, route parity (4540 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/101_matrix_roles.log"
+    },
+    {
+      "command": "section 20: backend without database (1199 passed, 6 skipped, 1 failed: registry pin)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-07/step-3/logs/103_backend_no_db.log"
+    },
+    {
+      "command": "section 20: the failed file again (12 passed), ruff, format",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/104_backend_no_db_rerun_failed.log"
+    },
+    {
+      "command": "section 20: ruff, format, mypy, check, makemigrations, secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/103_static.log"
+    }
+  ],
+  "security_evidence": [
+    "No personal data; no credit, money or grade figure",
+    "Maker-checker on replacements in the engine (APPROVER_IS_REQUESTER)",
+    "Offline events of another person or a revoked device are rejected",
+    "Secret scan",
+    "Every command: permission, record scope (another line is 404), maker-checker, audit and outbox; covered in the service tests"
+  ],
+  "decisions": [
+    "Explicit Policy input; nothing decided by default",
+    "DEC-112 APPROVED (a), employer, 2026-12-22",
+    "DEC-116 APPROVED (a), employer, 2026-12-22; (b) and (c) not built",
+    "DEC-113, DEC-114, DEC-115, DEC-117, DEC-118 APPROVED (a), employer, 2026-12-23",
+    "DEC-146 (a) and the offline part of DEC-018 (a) APPROVED, employer, 2026-12-23",
+    "Open: the SWU number (no SWU figure is shown), DEC-018 labels, devices and limits, DEC-119 to DEC-124"
+  ],
+  "risks": [
+    "The release check may refuse real routes with unclear operations without a part or several ends; to be counted on real packages",
+    "Inside a section the join can record units that are not ready; a count cannot see it",
+    "A false confirmation of separate pieces gives a count that is too high; the confirming person is recorded",
+    "attainable can be too high while the branches of a section worked on different units; finished never is",
+    "No other phase is connected: no real work starts, no receipt is booked and no order closes until the ports are",
+    "Scrap of STORE_BLOCKED goods does not make an order short (question to the employer)",
+    "The limit of a line to what it accepted is a rule of the services only"
+  ],
+  "evidence_paths": [
+    "reports/phase-07/step-3/REPORT.md",
+    "reports/phase-07/step-3/logs/",
+    "docs/discovery/PHASE_07_DISCOVERY.md"
+  ],
+  "rollback": "Delete the new files and revert the changed ones: no data, no migration.",
+  "review_request": "PASS"
+}

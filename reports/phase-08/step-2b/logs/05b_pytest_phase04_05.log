@@ -1,0 +1,7 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase04_schema.py platform_core/tests/test_phase04_migrations.py platform_core/tests/test_phase04_privacy_grid.py platform_core/tests/test_phase04_step7_privacy.py platform_core/tests/test_phase05_schema.py platform_core/tests/test_phase05_migrations.py platform_core/tests/test_phase05_step7_privacy.py
+# base 31b1ca7 + uncommitted 08.2b, final 0804, 2026-12-23T19:12:13Z
+........................................................................ [ 45%]
+........................................................................ [ 90%]
+................                                                         [100%]
+160 passed in 2094.20s (0:34:54)
+# exit 0

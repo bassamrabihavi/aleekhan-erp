@@ -82,7 +82,7 @@ def _released(p: People, q: str, mat: Any = None, loc: Any = None) -> tuple[Any,
     lt = res.lots[0]
     h = QualityHold.objects.get(lot=lt)
     holds.release_quality_hold(
-        p.qa.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
+        p.qm.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
     )
     return lt, loc, res.entries[0]
 

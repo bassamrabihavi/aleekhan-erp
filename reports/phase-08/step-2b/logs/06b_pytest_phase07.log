@@ -1,0 +1,31 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase07_*.py platform_core/tests/test_api_contract_planned_phase07.py
+# base 31b1ca7 + uncommitted changes of 08.2b, 2026-12-23T16:45:01Z
+........................................................................ [  9%]
+........................................................................ [ 18%]
+........................................................................ [ 27%]
+........................................................................ [ 36%]
+................F....................................................... [ 45%]
+........................................................................ [ 54%]
+........................................................................ [ 63%]
+........................................................................ [ 73%]
+........................................................................ [ 82%]
+........................................................................ [ 91%]
+....................................................................     [100%]
+=================================== FAILURES ===================================
+_________ test_reverse_leaves_nothing_and_forward_restores_everything __________
+~/aleekhan-erp/backend/platform_core/tests/test_phase07_migrations.py:55: in test_reverse_leaves_nothing_and_forward_restores_everything
+    assert gone == {*TABLES, *p08.TABLES}
+E   AssertionError: assert {'maintenance...icipant', ...} == {'maintenance...icipant', ...}
+E     
+E     Extra items in the left set:
+E     'quality_product_evidence'
+E     'quality_return_disposition'
+E     'quality_return_disposition_part'
+E     'quality_return_notice'
+E     'quality_inspection'...
+E     
+E     ...Full output truncated (13 lines hidden), use '-vv' to show
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_migrations.py::test_reverse_leaves_nothing_and_forward_restores_everything
+1 failed, 787 passed in 1218.87s (0:20:18)
+# exit 1

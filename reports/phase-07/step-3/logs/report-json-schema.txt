@@ -1,0 +1,3 @@
+$ (.) validate REPORT.json against handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json
+step-3/REPORT.json valid
+exit=0

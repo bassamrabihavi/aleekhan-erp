@@ -1,0 +1,4 @@
+$ pytest test_phase07_migrations.py
+..                                                                       [100%]
+2 passed in 79.70s (0:01:19)
+exit 0

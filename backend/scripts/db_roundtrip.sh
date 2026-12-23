@@ -69,8 +69,8 @@ echo "platform functions left: $("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_
 # PHASE_04 / 04.2: phase04_* and material_* functions too
 # PHASE_05 / 05.2: phase05_* functions too
 # PHASE_06 / 06.2: phase06_* functions too
-# PHASE_09 / 09.2 (work-ahead): phase09_* functions too
-for fam in platform identity commercial phase02 engineering supply toolroom phase03 phase04 material phase05 phase06 phase09; do
+# PHASE_07 / 07.2: phase07_*, PHASE_08 / 08.2: phase08_* functions, PHASE_09 / 09.2: phase09_* functions too
+for fam in platform identity commercial phase02 engineering supply toolroom phase03 phase04 material phase05 phase06 phase07 phase08 phase09; do
   n="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'public' AND p.proname LIKE '${fam}\_%'" | tr -d '\r')"
   echo "${fam}_% functions left: $n"
   if [ "$n" != "0" ]; then echo "FAIL: ${fam}_% functions left after rollback: $n" >&2; exit 1; fi
@@ -106,14 +106,38 @@ echo "after rollback to 0041: DEC-074 permissions $p04_perms, v4.0 roles $p04_ro
 if [ "$p04_perms" != "0" ] || [ "$p04_roles" != "0" ] || [ "$owner_v4" != "3.0" ] || [ "$rel_guard" != "0" ]; then
   echo "FAIL: rollback to 0041 left PHASE_04 / 04.3 objects" >&2; exit 1
 fi
-# PHASE_09 / 09.2 (work-ahead): rollback to the PHASE_06 head leaves no dispatch table / phase09_* function
+# PHASE_09 / 09.2 (work-ahead): rollback to the PHASE_08 head leaves no dispatch table / phase09_* function
 manage migrate --noinput >/dev/null
-manage migrate platform_core 0059_phase06_profile_revision_decision_guard --noinput
+P09_BEFORE="$(sed -n 's/^ *("platform_core", "\([0-9]*_phase08[a-z0-9_]*\)"),$/\1/p' "$HERE"/platform_core/migrations/0900_*.py)"
+if [ -z "$P09_BEFORE" ]; then echo "FAIL: no PHASE_08 dependency in 0900" >&2; exit 1; fi
+manage migrate platform_core "$P09_BEFORE" --noinput
 p09_tables="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND (tablename LIKE 'dispatch\_%' OR tablename LIKE 'fg\_%')" | tr -d '\r\n')"
 p09_funcs="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc WHERE proname LIKE 'phase09\_%'" | tr -d '\r\n')"
-echo "after rollback to 0059: PHASE_09 tables $p09_tables, functions $p09_funcs"
+echo "after rollback to $P09_BEFORE: PHASE_09 tables $p09_tables, functions $p09_funcs"
 if [ "$p09_tables" != "0" ] || [ "$p09_funcs" != "0" ]; then
-  echo "FAIL: rollback to 0059 left PHASE_09 objects" >&2; exit 1
+  echo "FAIL: rollback to $P09_BEFORE left PHASE_09 objects" >&2; exit 1
+fi
+# PHASE_08 / 08.2 (work-ahead): rollback to the PHASE_07 head leaves no quality_* table / phase08_* function
+manage migrate --noinput >/dev/null
+# its name is read from the dependency of the first quality migration (the only place that names it)
+P08_BEFORE="$(sed -n 's/^ *("platform_core", "\([0-9]*_phase07[a-z0-9_]*\)"),$/\1/p' "$HERE"/platform_core/migrations/0800_*.py)"
+if [ -z "$P08_BEFORE" ]; then echo "FAIL: no PHASE_07 dependency in 0800" >&2; exit 1; fi
+manage migrate platform_core "$P08_BEFORE" --noinput
+p08_tables="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename LIKE 'quality\_%'" | tr -d '\r\n')"
+p08_funcs="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc WHERE proname LIKE 'phase08\_%'" | tr -d '\r\n')"
+echo "after rollback to $P08_BEFORE: PHASE_08 tables $p08_tables, functions $p08_funcs"
+if [ "$p08_tables" != "0" ] || [ "$p08_funcs" != "0" ]; then
+  echo "FAIL: rollback to $P08_BEFORE left PHASE_08 objects" >&2; exit 1
+fi
+# PHASE_07 / 07.2: rollback to the PHASE_06 head (0059) leaves no PHASE_07 table / function / permission
+manage migrate --noinput >/dev/null
+manage migrate platform_core 0059 --noinput
+p07_tables="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND (tablename LIKE 'production\_%' OR tablename IN ('maintenance_order', 'maintenance_spare_part_need', 'maintenance_instrument', 'maintenance_calibration_record'))" | tr -d '\r\n')"
+p07_funcs="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc WHERE proname LIKE 'phase07\_%'" | tr -d '\r\n')"
+p07_perms="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM platform_permission WHERE decision_id = 'DEC-112'" | tr -d '\r\n')"
+echo "after rollback to 0059: PHASE_07 tables $p07_tables, functions $p07_funcs, DEC-112 permissions $p07_perms"
+if [ "$p07_tables" != "0" ] || [ "$p07_funcs" != "0" ] || [ "$p07_perms" != "0" ]; then
+  echo "FAIL: rollback to 0059 left PHASE_07 objects" >&2; exit 1
 fi
 # PHASE_06 / 06.2: rollback to the PHASE_05 head (0050) leaves no PHASE_06 table / view / function
 manage migrate --noinput >/dev/null

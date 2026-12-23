@@ -1090,3 +1090,21 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   text, docstrings, contract description). Tests: services (receipt / issue / return / move / reversal after the
   count -> COUNT_STALE; control; receipt after the replacement stays), races (in-flight receipt vs replacement both
   orders, stock lock alone, two replacements -> second COUNT_STALE), 0057 reverse / forward.
+
+### 06.7 Security & Ops (commit SHAs added by the orchestrator)
+- REV-0661 (06.6 carry-over): the import give-up record (FAILED audit + `platform.integration.import_failed`) of the
+  HTTP path is written after the request transaction rolled back (`phase06_import.import_failure_survives`), so a 503
+  leaves exactly one committed failure row; docstring corrected. REV-0662: SQLSTATE 40001 is not retried inside an
+  outer transaction (the retry would run inside an aborted snapshot); only the top level retries. REV-0663:
+  `tools/run_logged.sh` (every step log starts with the exact command line).
+- Job monitoring: `job_status` `warehouse_inputs` block (consumer delivered / retrying / dead letters, lost inputs,
+  backlog age, open / delivery-failed needs, Rahkaran import failures since the last success) with reasons
+  `WAREHOUSE_INPUT_LOST`, `WAREHOUSE_INPUT_BACKLOG`, `RAHKARAN_IMPORT_FAILED` (`ops/monitoring.py`).
+- Least privilege: `grants.sql` revokes UPDATE / DELETE on `warehouse_input_signal` and DELETE on
+  `warehouse_input_need` (a 06.6 gap found by the baseline roles check); `roles_check.sh` probes the 0058 / 0059
+  guards and runs the PHASE_06 runtime as the app role.
+- Backup / rollback: `devtools/phase06_engine.seed_phase06` (synthetic PHASE_06 set through the engines),
+  `ops/backup/drill_verify_phase06.py`, drill step for PHASE_06, rollback rehearsal scenarios K / L (0051-0059).
+- Tests: `test_phase06_step7_ops.py`, `test_phase06_step7_privacy.py` (30 seeded roles x every PHASE_06 operation,
+  WITHHELD, MFA, four-eyes over HTTP, blind count / raw cell / sensitive column privacy), `test_perf_phase06.py`.
+- Security checklist `docs/security/PHASE_06_SECURITY_CHECKLIST.md` (signatures open).

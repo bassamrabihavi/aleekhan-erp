@@ -1,0 +1,333 @@
+$ pytest -q --reuse-db platform_core/tests/test_phase07_engine_pure.py platform_core/tests/test_phase07_engine_properties.py platform_core/tests/test_phase07_engine_routes.py platform_core/tests/test_api_contract_planned_phase07.py
+........................................................................ [ 15%]
+...............................................................F........ [ 30%]
+....F..FF............................................................... [ 46%]
+........................................................................ [ 61%]
+........................................................................ [ 76%]
+........................................................................ [ 92%]
+.....................................                                    [100%]
+=================================== FAILURES ===================================
+______ test_all_invariants_hold_after_every_step_and_the_order_can_close _______
+
+    @settings(max_examples=250 * SCALE, deadline=None)
+>   @given(SEEDS)
+                  
+
+platform_core/tests/test_phase07_engine_properties.py:151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/tests/test_phase07_engine_properties.py:153: in test_all_invariants_hold_after_every_step_and_the_order_can_close
+    settle(play_order(seed))
+platform_core/tests/test_phase07_engine_properties.py:146: in settle
+    status.close_order(p.book, status.OrderState.IN_PROGRESS, open_material_returns=False)
+platform_core/production/status.py:124: in close_order
+    refuse(R7.REQUIRED, field="reason", detail="the order is short")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+reason = <R7.REQUIRED: 'REQUIRED'>, field = 'reason'
+detail = 'the order is short', extra = ()
+
+    def refuse(reason: R7, *, field: str = "", detail: str = "", extra: tuple[FieldError, ...] = ()) -> NoReturn:
+>       raise error(reason, field=field, detail=detail, extra=extra)
+E       platform_core.engine.errors.ValidationFailed: the order is short
+E       Failing test case: test_all_invariants_hold_after_every_step_and_the_order_can_close(
+E           seed=51,
+E       )
+E       Explanation:
+E           These lines were always and only run by failing test cases:
+E               /home/user/aleekhan-erp/backend/platform_core/production/status.py:124
+
+platform_core/production/refusals.py:241: ValidationFailed
+___ test_a_switched_off_rule_is_noticed[settled_units_can_be_received_again] ___
+
+name = 'settled_units_can_be_received_again'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4e9931fef0>
+
+    @pytest.mark.parametrize("name", MUTATIONS)
+    def test_a_switched_off_rule_is_noticed(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        def run(seed: int) -> None:
+            settle(play_order(seed))
+            if seed % 3 == 0:
+                check_against_units(seed)
+    
+        MUTATIONS[name](monkeypatch)
+        for seed in range(400):
+            try:
+>               run(seed)
+
+platform_core/tests/test_phase07_engine_properties.py:281: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/tests/test_phase07_engine_properties.py:274: in run
+    settle(play_order(seed))
+           ^^^^^^^^^^^^^^^^
+platform_core/tests/test_phase07_engine_properties.py:128: in play_order
+    check_ledger(p.book)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+book = <platform_core.production.book.OrderBook object at 0x7f4e9942da00>
+
+    def check_ledger(book: OrderBook) -> None:
+        stock, lost = ledger_totals(book)
+        assert all(q >= 0 for q in stock.values()), "INV-01 negative bucket"
+        assert all(q >= 0 for q in lost.values()), "INV-19 negative withdrawal"
+        kinds: Counter[Any] = Counter()
+        undone = [e.reverses for e in book.entries if e.reverses is not None]
+        assert len(undone) == len(set(undone)), "INV-08 reversed twice"
+        for e in book.entries:
+            kinds[(e.kind, e.op)] += e.qty
+        for (kind, op), n in kinds.items():
+            if kind == Kind.SPLIT_OUT:
+                assert kinds[(Kind.SPLIT_IN, op)] == n, "INV-06"
+            if kind == Kind.MERGE_OUT:
+                assert kinds[(Kind.MERGE_IN, op)] == n, "INV-06"
+        k: dict[int, Counter[Any]] = defaultdict(Counter)
+        kw: dict[int, Counter[Any]] = defaultdict(Counter)
+        for q in live_requests(book):
+            for entry, n in q.takes:
+                e = book.entries[entry]
+                k[holder(book, e.batch)][e.op] += n
+                for edge in e.withdrawn:
+                    kw[holder(book, e.batch)][edge] += n
+                assert entry not in undone, "INV-15 scrap of an approved replacement was undone"
+        standard = [b for b in book.batches if b.kind == BatchKind.STANDARD]
+        assert sum(b.planned for b in standard) <= book.quantity, "INV-04"
+        received: Counter[int] = Counter()
+        per_disposition: Counter[Any] = Counter()
+        for rec in book.receipts.values():
+            if rec.reversal is None:
+                received[rec.batch] += rec.qty
+                per_disposition[rec.disposition] += rec.qty
+        settled: Counter[int] = Counter()
+        per_source: Counter[Any] = Counter()
+        per_receipt: Counter[Any] = Counter()
+        for x in book.batches:
+            if x.source_kind != SourceKind.ORDER:
+                per_source[(x.source_kind, x.source_id)] += x.planned
+                assert per_source[(x.source_kind, x.source_id)] <= (x.returned_qty or 0), "INV-17 source"
+            assert (x.source_receipt is not None) == (x.source_kind == SourceKind.RECEIPT_REVERSED)
+            if x.source_receipt is not None:
+                rec = book.receipts[x.source_receipt]
+                assert rec.reversal is not None and rec.batch == x.source_batch, "INV-17 settled"
+                assert (x.returned_qty or 0) <= rec.qty, "INV-17 settled"
+                settled[rec.batch] += x.planned
+                per_disposition[rec.disposition] += x.planned
+                per_receipt[rec.id] += x.planned
+                assert per_receipt[rec.id] <= rec.qty, "INV-17 settled above the reversed receipt"
+        for d_id, n in per_disposition.items():
+            d = book.dispositions[d_id]
+            assert d_id not in book.disposition_reversals, "INV-16 received from a reversed decision"
+            assert n <= sum(x.qty for x in d.lines if x.outcome == Outcome.RELEASED), "INV-16 above released"
+        for b in book.batches:
+            r = b.route
+            take = {o: sum(stock[(b.id, o, x)] for x in B) for o in r.order}
+            out = {o: stock[(b.id, o, B.QC_RELEASED if o in r.gates else B.GOOD)] for o in r.order}
+            for o in r.order:
+                assert take[o] <= b.planned * r.m[o] + need(b, k[b.id], kw[b.id], o), "INV-02 ceiling"
+                assert k[b.id][o] <= stock[(b.id, o, B.SCRAP)], "INV-15"
+                for p in r.pred[o]:
+                    assert take[o] * r.m[p] <= (out[p] - lost[(b.id, (p, o))]) * r.m[o], "INV-02 edge"
+            done = min(out[r.last], out[r.final])
+            assert out[r.last] <= b.planned, "INV-03"
+            assert b.finished == done <= b.attainable <= max(b.planned, 0), "finished / attainable"
+            assert received[b.id] + settled[b.id] <= done, "INV-16 received above finished"
+>           assert book.receivable(b.id) == done - received[b.id] - settled[b.id], "receivable"
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           AssertionError: receivable
+
+platform_core/tests/phase07_world.py:244: AssertionError
+
+During handling of the above exception, another exception occurred:
+
+name = 'settled_units_can_be_received_again'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4e9931fef0>
+
+    @pytest.mark.parametrize("name", MUTATIONS)
+    def test_a_switched_off_rule_is_noticed(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        def run(seed: int) -> None:
+            settle(play_order(seed))
+            if seed % 3 == 0:
+                check_against_units(seed)
+    
+        MUTATIONS[name](monkeypatch)
+        for seed in range(400):
+            try:
+                run(seed)
+            except (AssertionError, AleekhanError):  # an honest action that is refused is a finding as well
+                monkeypatch.undo()
+>               run(seed)  # the same run is clean with all rules on
+                ^^^^^^^^^
+
+platform_core/tests/test_phase07_engine_properties.py:284: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/tests/test_phase07_engine_properties.py:274: in run
+    settle(play_order(seed))
+platform_core/tests/test_phase07_engine_properties.py:146: in settle
+    status.close_order(p.book, status.OrderState.IN_PROGRESS, open_material_returns=False)
+platform_core/production/status.py:124: in close_order
+    refuse(R7.REQUIRED, field="reason", detail="the order is short")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+reason = <R7.REQUIRED: 'REQUIRED'>, field = 'reason'
+detail = 'the order is short', extra = ()
+
+    def refuse(reason: R7, *, field: str = "", detail: str = "", extra: tuple[FieldError, ...] = ()) -> NoReturn:
+>       raise error(reason, field=field, detail=detail, extra=extra)
+E       platform_core.engine.errors.ValidationFailed: the order is short
+
+platform_core/production/refusals.py:241: ValidationFailed
+_ test_a_switched_off_rule_is_noticed[settled units not seen per disposition] __
+
+name = 'settled units not seen per disposition'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4e9a2c4080>
+
+    @pytest.mark.parametrize("name", MUTATIONS)
+    def test_a_switched_off_rule_is_noticed(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        def run(seed: int) -> None:
+            settle(play_order(seed))
+            if seed % 3 == 0:
+                check_against_units(seed)
+    
+        MUTATIONS[name](monkeypatch)
+        for seed in range(400):
+            try:
+>               run(seed)
+
+platform_core/tests/test_phase07_engine_properties.py:281: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/tests/test_phase07_engine_properties.py:274: in run
+    settle(play_order(seed))
+platform_core/tests/test_phase07_engine_properties.py:146: in settle
+    status.close_order(p.book, status.OrderState.IN_PROGRESS, open_material_returns=False)
+platform_core/production/status.py:124: in close_order
+    refuse(R7.REQUIRED, field="reason", detail="the order is short")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+reason = <R7.REQUIRED: 'REQUIRED'>, field = 'reason'
+detail = 'the order is short', extra = ()
+
+    def refuse(reason: R7, *, field: str = "", detail: str = "", extra: tuple[FieldError, ...] = ()) -> NoReturn:
+>       raise error(reason, field=field, detail=detail, extra=extra)
+E       platform_core.engine.errors.ValidationFailed: the order is short
+
+platform_core/production/refusals.py:241: ValidationFailed
+
+During handling of the above exception, another exception occurred:
+
+name = 'settled units not seen per disposition'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4e9a2c4080>
+
+    @pytest.mark.parametrize("name", MUTATIONS)
+    def test_a_switched_off_rule_is_noticed(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        def run(seed: int) -> None:
+            settle(play_order(seed))
+            if seed % 3 == 0:
+                check_against_units(seed)
+    
+        MUTATIONS[name](monkeypatch)
+        for seed in range(400):
+            try:
+                run(seed)
+            except (AssertionError, AleekhanError):  # an honest action that is refused is a finding as well
+                monkeypatch.undo()
+>               run(seed)  # the same run is clean with all rules on
+                ^^^^^^^^^
+
+platform_core/tests/test_phase07_engine_properties.py:284: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/tests/test_phase07_engine_properties.py:274: in run
+    settle(play_order(seed))
+platform_core/tests/test_phase07_engine_properties.py:146: in settle
+    status.close_order(p.book, status.OrderState.IN_PROGRESS, open_material_returns=False)
+platform_core/production/status.py:124: in close_order
+    refuse(R7.REQUIRED, field="reason", detail="the order is short")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+reason = <R7.REQUIRED: 'REQUIRED'>, field = 'reason'
+detail = 'the order is short', extra = ()
+
+    def refuse(reason: R7, *, field: str = "", detail: str = "", extra: tuple[FieldError, ...] = ()) -> NoReturn:
+>       raise error(reason, field=field, detail=detail, extra=extra)
+E       platform_core.engine.errors.ValidationFailed: the order is short
+
+platform_core/production/refusals.py:241: ValidationFailed
+___ test_a_switched_off_rule_is_noticed[settled units not seen per receipt] ____
+
+name = 'settled units not seen per receipt'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4e99470440>
+
+    @pytest.mark.parametrize("name", MUTATIONS)
+    def test_a_switched_off_rule_is_noticed(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        def run(seed: int) -> None:
+            settle(play_order(seed))
+            if seed % 3 == 0:
+                check_against_units(seed)
+    
+        MUTATIONS[name](monkeypatch)
+        for seed in range(400):
+            try:
+>               run(seed)
+
+platform_core/tests/test_phase07_engine_properties.py:281: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/tests/test_phase07_engine_properties.py:274: in run
+    settle(play_order(seed))
+platform_core/tests/test_phase07_engine_properties.py:146: in settle
+    status.close_order(p.book, status.OrderState.IN_PROGRESS, open_material_returns=False)
+platform_core/production/status.py:124: in close_order
+    refuse(R7.REQUIRED, field="reason", detail="the order is short")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+reason = <R7.REQUIRED: 'REQUIRED'>, field = 'reason'
+detail = 'the order is short', extra = ()
+
+    def refuse(reason: R7, *, field: str = "", detail: str = "", extra: tuple[FieldError, ...] = ()) -> NoReturn:
+>       raise error(reason, field=field, detail=detail, extra=extra)
+E       platform_core.engine.errors.ValidationFailed: the order is short
+
+platform_core/production/refusals.py:241: ValidationFailed
+
+During handling of the above exception, another exception occurred:
+
+name = 'settled units not seen per receipt'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4e99470440>
+
+    @pytest.mark.parametrize("name", MUTATIONS)
+    def test_a_switched_off_rule_is_noticed(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        def run(seed: int) -> None:
+            settle(play_order(seed))
+            if seed % 3 == 0:
+                check_against_units(seed)
+    
+        MUTATIONS[name](monkeypatch)
+        for seed in range(400):
+            try:
+                run(seed)
+            except (AssertionError, AleekhanError):  # an honest action that is refused is a finding as well
+                monkeypatch.undo()
+>               run(seed)  # the same run is clean with all rules on
+                ^^^^^^^^^
+
+platform_core/tests/test_phase07_engine_properties.py:284: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/tests/test_phase07_engine_properties.py:274: in run
+    settle(play_order(seed))
+platform_core/tests/test_phase07_engine_properties.py:146: in settle
+    status.close_order(p.book, status.OrderState.IN_PROGRESS, open_material_returns=False)
+platform_core/production/status.py:124: in close_order
+    refuse(R7.REQUIRED, field="reason", detail="the order is short")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+reason = <R7.REQUIRED: 'REQUIRED'>, field = 'reason'
+detail = 'the order is short', extra = ()
+
+    def refuse(reason: R7, *, field: str = "", detail: str = "", extra: tuple[FieldError, ...] = ()) -> NoReturn:
+>       raise error(reason, field=field, detail=detail, extra=extra)
+E       platform_core.engine.errors.ValidationFailed: the order is short
+
+platform_core/production/refusals.py:241: ValidationFailed
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_engine_properties.py::test_all_invariants_hold_after_every_step_and_the_order_can_close
+FAILED platform_core/tests/test_phase07_engine_properties.py::test_a_switched_off_rule_is_noticed[settled_units_can_be_received_again]
+FAILED platform_core/tests/test_phase07_engine_properties.py::test_a_switched_off_rule_is_noticed[settled units not seen per disposition]
+FAILED platform_core/tests/test_phase07_engine_properties.py::test_a_switched_off_rule_is_noticed[settled units not seen per receipt]
+4 failed, 465 passed in 90.71s (0:01:30)
+exit 1

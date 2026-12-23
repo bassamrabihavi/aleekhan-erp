@@ -1,0 +1,5 @@
+# bash -c ruff check . && ruff format --check .
+# head b5bf1a5 + uncommitted 08.3 and rework of 08.2, 2026-12-23T03:52:25Z
+All checks passed!
+826 files already formatted
+exit=0

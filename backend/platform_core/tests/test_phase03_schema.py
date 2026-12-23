@@ -25,6 +25,7 @@ from django.db.models.functions import Now
 from platform_core.commercial.models import ClicheArtworkApproval
 from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase03_factories as f
+from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.phase01_factories import SYN, user
 from platform_core.engineering.models import (
     Cliche,
@@ -52,6 +53,7 @@ from platform_core.engineering.models import (
 from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission, User
 from platform_core.integration.models import IntegrationSource
 from platform_core.supply.models import FabricationFollowUp, SupplierPromise
+from platform_core.tests.phase08_names import MOVED_ON
 from platform_core.toolroom.models import ToolInspection, ToolInstance, ToolMovement, ToolReceipt
 
 pytestmark = pytest.mark.django_db
@@ -286,6 +288,10 @@ def test_matrix_v30_seed_equals_section_9_of_the_matrix_document_cell_by_cell() 
     # 0054, DEC-094 = N6-1 (a) APPROVED (section 14): every role re-used by PHASE_06 moved to 6.0
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
     later.update({c: v60.MATRIX_VERSION for c in v60.PREVIOUS_VERSIONS})
+    # 07.2, DEC-112 (a) APPROVED: matrix v7.0 moved eleven roles on
+    v70 = f7.migration("phase07_matrix_v70")
+    later.update({c: v70.MATRIX_VERSION for c in v70.PREVIOUS_VERSIONS})
+    later.update(MOVED_ON)  # matrix v8.0
     assert {c: (r.status, r.matrix_version) for c, r in roles.items()} == {
         c: ("ACTIVE", later.get(c, "3.0")) for c in V30_COLUMNS.values()
     }

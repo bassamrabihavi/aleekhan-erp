@@ -1,0 +1,368 @@
+# PHASE_08 / 08.2 (independent part) — integration notes
+
+Work-ahead: PHASE_08 is not formally started. Built 2026-12-22 / 23 on `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` from
+`PHASE_08_DISCOVERY.md` revision 7 (§4.2a, §4.2b, §5, §6, §11). No shared register was edited; the texts below are pasted by the
+orchestrator when PHASE_06 is accepted and PHASE_08 is started. Evidence: `reports/phase-08/step-2/REPORT.md`.
+
+## 1. What exists
+19 `quality_*` tables, 22 `phase08_*` functions, no quality record, and the permission matrix of the routed operations (file d, §19).
+Since 08.2b also the 17 tables of the product part (0804 - 0806), without engine and operations: §20 - §25.
+
+## 2. Numbers (integrated on 2026-12-23)
+The branch holds PHASE_06 up to 0059 and PHASE_07 with 0700 - 0703. PHASE_08 follows the same convention (hundreds = phase):
+`0800_phase08_quality_core` (depends on `0703_phase07_matrix_v70`), `0801_phase08_quality_core_guards`, `0802_phase08_rollback_guard`,
+`0803_phase08_matrix_v80`, `0804_phase08_product_quality`, `0805_phase08_product_quality_guards`, `0806_phase08_product_quality_rollback_guard`. The former names 0057_wa08a - d appear only in old logs and reports.
+
+If the numbers change once more: `git mv` the files, their `dependencies`, `backend/platform_core/tests/phase08_names.py` (all tests read it),
+`SCHEMA_MIGRATION_HEAD` in `engine/events.py` and its golden file, `ensure_phase08_catalogue` in `devtools/phase08_factories.py`. When PHASE_07 renumbers, only the
+`dependencies` line of our first migration changes: `phase08_names.BEFORE` and `backend/scripts/db_roundtrip.sh` read it from there. A name keeps the form `NNNN_name` (`ck_outbox_event_schema_migration_fmt`). A database that
+applied the old names is reversed first.
+
+Matrix labels: version 8.0, `DECISION` DEC-143 (N8-1), `PREVIOUS_VERSIONS` = what the PHASE_07 matrix leaves (`qa_inspector` and `operator_terminal` 7.0,
+`owner_admin` and `commercial_manager` 6.0). A matrix migration above this one restores its versions in the same way.
+
+## 3. Text for `docs/db/ERD.md` (new section)
+> ## PHASE_08 tables, independent part (step 08.2)
+>
+> Owning module `quality_*`. Every FK is PROTECT and leads an index. Quantities are `numeric(24,6)` or integers, never
+> float. No new 14-digit column (serial and material are FKs). Seeds nothing: no grade, criterion, defect code, sample
+> size, limit, permission or role.
+>
+> ```
+> quality_grade (PRODUCT with rank | MATERIAL without; PROPOSED -> APPROVED -> RETIRED; second person approves;
+>     never retired: A+, A, B, C and a grade that an approved standard uses)
+> quality_defect (code UNIQUE; same life cycle)
+> quality_sample_plan 1-N quality_sample_plan_revision (one APPROVED) 1-N quality_sample_plan_rule
+>     (ranges never overlap: EXCLUDE; a row for every class counts for each class)
+> quality_spec (PRODUCT: one customer, all his products or one product type | MATERIAL: one per material, no customer;
+>     never approved on both product levels)
+>     1-N quality_spec_revision (APPROVED periods never overlap: EXCLUDE; -> sampling revision, -> source document)
+>         1-N quality_spec_characteristic, 1-N quality_spec_grade_criterion -> quality_grade
+> quality_ncr (subject MATERIAL_LOT | SERIAL; OPEN -> CONTAINED -> INVESTIGATED <-> ACTION_APPROVED -> VERIFIED ->
+>     CLOSED; optional warehouse_quality_hold)
+>     1-N quality_ncr_defect -> quality_defect      1-N quality_ncr_transition (append-only, written by the database)
+>     1-N quality_ncr_evidence (append-only, CLEAN document revision)
+>     1-N quality_capa_action (supersedes a NOT_EFFECTIVE action) 1-1 quality_capa_check (append-only)
+> quality_defect_report (optional serial; REPORTED -> LINKED_TO_NCR | DISMISSED) 1-N quality_defect_report_evidence
+> quality_deviation_permit (serial, kind, revision or package, grades only for GRADE_DIFFERENCE, quantity, window;
+>     DRAFT -> SUBMITTED -> APPROVED | REJECTED; APPROVED -> EXPIRED | REVOKED; "used up" is derived, no state)
+>     1-N quality_deviation_permit_approval (append-only)
+> ```
+
+## 4. Text for `CHANGELOG.md`
+> ### 08.2 Database, independent part (work-ahead)
+> - Added: migrations `<a>` (19 `quality_*` tables), `<b>` (22 `phase08_*` functions, triggers, two exclusion
+>   constraints), `<c>` (rollback guard, seeds nothing); models `backend/platform_core/quality/`; test factories
+>   `devtools/phase08_factories.py`; tests `test_phase08_schema.py`, `test_phase08_db_races.py`,
+>   `test_phase08_migrations.py`; PHASE_08 sections of `ops/db/grants.sql`, `ops/db/roles_check.sh`,
+>   `backend/scripts/db_roundtrip.sh`.
+> - Changed: migration head in `engine/events.py`, the event catalogue golden file and the PHASE_03 – 06 migration tests.
+> - Not included: inspections, submissions, dispositions, release record, product holds, returns, permit use ledger,
+>   permissions of operations that are not routed.
+
+## 5. Text for the ops documents
+- `docs/ops/ROLLBACK.md`: "`<c>` refuses its reverse (`PHASE08_ROLLBACK_REFUSED`) while any `quality_*` row exists: the
+  rows are quality evidence. Without rows the reverse to the previous head is clean."
+- `docs/ops/DB_ROLES.md`: "PHASE_08: no DELETE on the ten master, revision, case, action, report and permit tables;
+  evidence, checks and approvals append-only; no INSERT on `quality_ncr_transition` (written by the SECURITY DEFINER
+  trigger `phase08_ncr_history_writer`). The rows of a DRAFT revision and the defects of an OPEN case keep DELETE; the
+  triggers limit it."
+
+## 6. What the later steps must add
+- Permit use ledger and release record: **tables and rules built in 08.2b (§20)**; the text below is kept for the engine step.
+- **Permit use ledger** `quality_deviation_permit_use`: needs the release record (PHASE_07) and the shipment line
+  (PHASE_09). USE stays inside the quantity of the release record. GIVE_BACK is written by our decision on the return of a wrong entry, for the
+  counted quantity, in every state of the permit (DISCOVERY §4.2b); there is no dispatch reversal.
+  **Agreed with PHASE_09 (2026-12-23):** one booking call per shipment with all its lines; permits locked in ascending id; the function never locks an
+  order line, a sales document line or a stock balance.
+- **Release record** (PHASE_07 step): `deviation_permit_id` NULL, immutable, set exactly for a grade lower than required; trigger under the
+  permit row lock: Σ (quantity − given back) of the not withdrawn records that name the permit ≤ permit quantity. `quality.pure.remaining_quantity`
+  knows no given-back quantity yet; it gets it in that step. This is the only formula for what is left
+  (REV-1209); there is no EXHAUSTED state to add (REV-1208). `work_batch_id` NOT NULL.
+- **Batch**: `quality_ncr.subject_kind` WORK_BATCH / QC_SUBMISSION and the batch reference of a defect report widen a
+  CHECK and add nullable FKs.
+- **08.3 lock rule**: a command that changes a case and its actions locks the case row first, then the actions. The
+  child triggers share-lock the case; locking an action first can deadlock with a plan approval.
+- **08.3**: audit and outbox event types (§7 of the discovery), error codes from the rule names in the messages.
+
+- **08.4**: show `content_editors` only to those who read the record (it holds user ids). Every statement that changes content must set `updated_by`;
+  rows of a draft are deleted only after the draft itself was updated in the same transaction (`ck_*_delete_names_editor`).
+
+## 7. Guards that rest on a PROPOSED rule
+Each is changed by one new migration that re-creates the named function or constraint; no data change is needed.
+
+| Rule | Status | Where |
+|---|---|---|
+| Narrowing of a customer's standard by product type; never both levels approved | our proposal | `phase08_spec_guard`, `phase08_spec_revision_guard` (`ck_quality_spec_revision_one_level`) |
+| A grade used by an approved standard is not retired (REV-1241) | our safeguard | `phase08_grade_guard` (`ck_quality_grade_not_in_use`) |
+| Only an APPROVED defect code is recorded on a case | N8-2, proposed | `phase08_ncr_defect_guard` |
+| Way back, plan approver, answer to a failed action, settled actions | our method around the N8-6 answer (decided: a corrective action done, evidence, verifier did not act) | `phase08_ncr_guard`, `phase08_capa_guard` |
+| Permit approver is not the requester; approval capacities of the kinds that are not about a grade | N8-8, proposed | `phase08_*permit*` functions |
+| Second person for grade, defect, sampling and standard approval; nobody decides what he edited | proposed | CHECK constraints, `phase08_editors`, `phase08_child_editor` (`content_editors`) |
+| A permit names a standard revision that is APPROVED and not over, of the customer of the order, of the product type of the serial or of all types, with a period that overlaps the window of the permit | proposed (follows from the match rule) | `phase08_permit_guard` |
+| A sampling row for every class and one for a single class may not cover the same quantity | proposed | `ex_quality_sample_plan_rule_range` |
+
+Decided by the employer: grade order A+ > A > B > C; "same or higher grade is free"; criteria per customer only (DEC-019 Q3, 2026-12-22
+19:55 UTC: `quality_spec.customer_id` compulsory for a product standard, no fallback);
+one factory standard per material, without a customer (employer card, 2026-12-23 04:32 UTC: `ck_quality_spec_customer_by_subject`, `uq_quality_spec_material_scope`).
+A permit for a lower grade needs consent and the approvals QA and COMMERCIAL of two people (DEC-019 Q6, employer card, 2026-12-23 04:34 UTC:
+`ck_quality_deviation_permit_consent`, `…_two_approvers`, `…_approval_two_people`).
+The four product grades are therefore not retired without a new decision (`ck_quality_grade_decided_not_retired`). The grades are entered as PROPOSED
+rows and approved by a second person in the system; no migration records an approval.
+
+---
+
+# PHASE_08 / 08.3 (independent part) — integration notes
+
+The engine: `backend/platform_core/quality/{commands,gates,inputs,machines,pure,refusals}.py` and `quality/services/`. No migration,
+no permission, no route. Nothing outside `quality/` calls it.
+
+## 8. Rule gates and their names
+`quality/gates.py`; `APPROVED_GATES` holds DEC-019-Q6 (employer card, 2026-12-23 04:34 UTC), N8-3 = DEC-145 (card, 06:31 UTC) and N8-6 = DEC-147 (card, 10:32 UTC). Opening one = one reviewed commit that adds its key; before that, compare the code behind it with
+the decision (`gates.IMPLEMENTED` = the recommended option, **not approved**). When the N8 proposals get DEC ids: rename the keys in
+`GATE_REASON`, `OPERATION_GATES`, `CONDITIONAL_GATES`, `IMPLEMENTED`; the refusal then carries `decision_id`.
+
+| Gate | Closes | Refusal reason |
+|---|---|---|
+| DEC-019-Q2-MATERIAL | `approveQualityGrade` (material_grade) | `GRADE_POLICY_NOT_DECIDED` |
+| DEC-019-Q6 (**open**, decided) | nothing any more; `approveDeviationPermit` if the entry is removed | `DEVIATION_POLICY_NOT_DECIDED` |
+| N8-2 | `approveDefectCode` | `DEFECT_MASTER_NOT_DECIDED` |
+| N8-3 (**open**, decided) | nothing any more; `approveSamplePlanRevision` if the entry is removed | `SAMPLING_NOT_DECIDED` |
+| N8-6 (**open**, decided) | nothing any more; `approveNcrAction`, `verifyNcr`, `closeNcr`, `cancelApprovedCapaAction`, `recordCapaEffectiveness` if the entry is removed | `NCR_POLICY_NOT_DECIDED` |
+| N8-8 | `approveDeviationPermit` (kind_not_grade) | `DEVIATION_KIND_NOT_DECIDED` |
+
+A product grade code other than A+ / A / B / C, or with another rank, is refused `PRODUCT_GRADE_NOT_DECIDED` (DEC-019 Q2); it has no switch.
+
+## 9. Text for `docs/engine/ERROR_CODES.md` (section PHASE_08)
+> No new top-level code. The reason is in `errors[].code`; pinned by `tests/golden/phase08_refusals.golden.json`.
+> All are listed in `refusal_reasons` of `docs/api/planned/phase-08.yaml`.
+>
+> | Top-level code | Reasons |
+> |---|---|
+> | `VALIDATION_FAILED` | `REQUIRED`, `INVALID`, `CODE_ALREADY_EXISTS`, `SPEC_SCOPE_ALREADY_EXISTS`, `SAMPLE_RANGES_OVERLAP`, `UNIT_MISMATCH`, `LIMITS_NOT_ORDERED`, `MATERIAL_GRADE_HAS_NO_RANK`, `SUBJECT_REFERENCE_MISMATCH`, `VALIDITY_WINDOW_INVALID`, `DEVIATION_GRADES_MISSING`, `DEVIATION_GRADES_NOT_LOWER`, `DEVIATION_REVISION_MISSING`, `ACTION_OWNER_CANNOT_COMPLETE` |
+> | `STATE_TRANSITION_NOT_ALLOWED` | `STATE_NOT_ALLOWED`, `SPEC_REVISION_IMMUTABLE`, `SPEC_WITHOUT_CRITERIA`, `REVISION_OLDER_THAN_APPROVED`, `SAMPLE_PLAN_EMPTY`, `NO_APPROVED_SPEC`, `SPEC_AMBIGUOUS`, `SPEC_LEVEL_CONFLICT`, `SAMPLE_PLAN_NOT_APPROVED`, `GRADE_NOT_APPROVED`, `GRADE_IS_DECIDED`, `GRADE_IN_USE`, `DEFECT_CODE_NOT_APPROVED`, `LOT_HOLD_NOT_ACTIVE`, `REQUIRED_GRADE_NOT_MAPPED`, `GRADE_NOT_RANKED`, `QUALITY_GRADE_NOT_ELIGIBLE`, `NCR_CONTAINMENT_MISSING`, `NCR_EVIDENCE_MISSING`, `NCR_NOT_VERIFIED`, `NCR_HOLD_STILL_ACTIVE`, `CAPA_ACTION_MISSING`, `CAPA_NOT_EFFECTIVE`, `CAPA_ACTION_NOT_ANSWERED`, `CAPA_ALREADY_ANSWERED`, `DEVIATION_NOT_VALID`, `DEVIATION_DOES_NOT_MATCH`, `DEVIATION_PERMIT_NOT_NAMED`, `DEVIATION_QUANTITY_EXCEEDED`, `DEVIATION_APPROVAL_MISSING`, `DEVIATION_CONSENT_MISSING`, `UPSTREAM_PHASE_NOT_AVAILABLE` |
+> | `FILE_NOT_RELEASED` | `EVIDENCE_NOT_CLEAN` |
+> | `SELF_APPROVAL_FORBIDDEN` | `APPROVER_IS_MAKER`, `CANCELLER_IS_ACTION_OWNER`, `VERIFIER_IS_ACTION_OWNER`, `VERIFIER_WORKED_ON_CASE`, `APPROVER_ALREADY_APPROVED` |
+> | `ACCESS_DENIED` | `DEVIATION_CAPACITY_NOT_HELD` |
+> | `RULE_NOT_APPROVED` | `GRADE_POLICY_NOT_DECIDED`, `PRODUCT_GRADE_NOT_DECIDED`, `DEVIATION_POLICY_NOT_DECIDED`, `DEVIATION_KIND_NOT_DECIDED`, `DEFECT_MASTER_NOT_DECIDED`, `SAMPLING_NOT_DECIDED`, `NCR_POLICY_NOT_DECIDED` |
+
+## 10. Text for `docs/integration/EVENT_CATALOGUE.md` (section PHASE_08)
+> Producer `platform_core.quality`, version 1, S1: ids and states only. `*.approved` of grade, standard, sampling, defect and permit, and the
+> case events keep the names of the discovery §7. There is no `quality.deviation_permit.used`: what is left of a permit is derived.
+>
+> | Event | Payload | Meaning |
+> |---|---|---|
+> | `quality.capa_action.approved` | id, ncr_id, state | action approved with its plan |
+> | `quality.capa_action.cancelled` | id, ncr_id, state | action cancelled |
+> | `quality.capa_action.changed` | id, ncr_id, state | planned action changed |
+> | `quality.capa_action.done` | id, ncr_id, state | action done, evidence attached |
+> | `quality.capa_action.effective` | id, ncr_id, state | action checked: effective |
+> | `quality.capa_action.not_effective` | id, ncr_id, state | action checked: not effective, needs an answer |
+> | `quality.capa_action.planned` | id, ncr_id, state | action planned |
+> | `quality.defect.approved` | id, status | defect code approved (gated by N8-2) |
+> | `quality.defect.changed` | id, status | proposed defect code changed |
+> | `quality.defect.proposed` | id, status | defect code proposed |
+> | `quality.defect.retired` | id, status | defect code retired (final) |
+> | `quality.defect_report.created` | id, ncr_id, status | defect reported from the shop floor (no QC result) |
+> | `quality.defect_report.dismissed` | id, ncr_id, status | defect report dismissed with a note |
+> | `quality.defect_report.linked` | id, ncr_id, status | defect report linked to a non-conformity case |
+> | `quality.deviation_permit.approval_recorded` | id, serial_id, state | one of the needed approvals recorded (lower grade: DEC-019 Q6) |
+> | `quality.deviation_permit.approved` | id, serial_id, state | deviation permit approved (lower grade: DEC-019 Q6; other kinds gated by N8-8) |
+> | `quality.deviation_permit.changed` | id, serial_id, state | draft of a deviation permit changed |
+> | `quality.deviation_permit.created` | id, serial_id, state | deviation permit drafted |
+> | `quality.deviation_permit.expired` | id, serial_id, state | window of the permit is over (system) |
+> | `quality.deviation_permit.rejected` | id, serial_id, state | deviation permit rejected |
+> | `quality.deviation_permit.revoked` | id, serial_id, state | deviation permit revoked |
+> | `quality.deviation_permit.submitted` | id, serial_id, state | deviation permit submitted for approval |
+> | `quality.grade.approved` | id, status | grade code approved by a second person |
+> | `quality.grade.proposed` | id, status | grade code proposed |
+> | `quality.grade.retired` | id, status | grade code retired (final) |
+> | `quality.ncr.action_approved` | id, state | action plan approved by a second person (N8-6) |
+> | `quality.ncr.changed` | id, state | open case changed |
+> | `quality.ncr.closed` | id, state | case closed with evidence (N8-6; final) |
+> | `quality.ncr.contained` | id, state | case contained |
+> | `quality.ncr.investigated` | id, state | root cause recorded |
+> | `quality.ncr.opened` | id, state | non-conformity case opened |
+> | `quality.ncr.plan_reopened` | id, state | case back to analysis: an action failed or was cancelled after approval |
+> | `quality.ncr.verified` | id, state | effect verified by the quality manager (N8-6) |
+> | `quality.sample_plan.created` | id | sampling plan created (header) |
+> | `quality.sample_plan_revision.approved` | id, sample_plan_id, status | sampling plan revision approved by a second person (N8-3) |
+> | `quality.sample_plan_revision.changed` | id, sample_plan_id, status | draft of a sampling plan revision changed |
+> | `quality.sample_plan_revision.drafted` | id, sample_plan_id, status | sampling plan revision drafted |
+> | `quality.sample_plan_revision.rejected` | id, sample_plan_id, status | sampling plan revision rejected |
+> | `quality.sample_plan_revision.submitted` | id, sample_plan_id, status | sampling plan revision submitted for approval |
+> | `quality.sample_plan_revision.superseded` | id, sample_plan_id, status | sampling plan revision replaced by a newer approved one |
+> | `quality.spec.created` | id | quality standard of a customer or of a material created (header) |
+> | `quality.spec_revision.approved` | id, spec_id, status | standard revision approved; the one before it stays in force until this one starts |
+> | `quality.spec_revision.changed` | id, spec_id, status | draft of a standard revision changed |
+> | `quality.spec_revision.drafted` | id, spec_id, status | standard revision drafted |
+> | `quality.spec_revision.rejected` | id, spec_id, status | standard revision rejected |
+> | `quality.spec_revision.retired` | id, spec_id, status | standard revision retired; in force until now, or never if it had not started |
+> | `quality.spec_revision.submitted` | id, spec_id, status | standard revision submitted for approval |
+> | `quality.spec_revision.superseded` | id, spec_id, status | standard revision replaced by a newer approved one |
+> | `quality.spec_revision.window_changed` | id, spec_id, status | end of an approved standard revision set or moved, by its successor or by a planned retirement |
+
+## 11. Text for `CHANGELOG.md`
+> ### 08.3 Domain engine, independent part (work-ahead)
+> - Added: use cases for grade codes, customer standards, sampling plans, defect codes, defect reports, NCR, CAPA and deviation permits; pure
+>   rules for the grade comparison (DEC-019 Q1), the permit match, what is left of a permit and lot eligibility; the hold state read for
+>   PHASE_07; 49 event types; refusal reasons (golden).
+> - Closed until decided: three of the six rule gates (section 8); DEC-019 Q6, N8-3 and N8-6 are decided. Who may use them: 08.4 matrix.
+> - Not included: inspections, submissions, dispositions, release records, product holds, returns, API, UI.
+
+## 12. For the later steps and other phases
+- **08.4 API**: map `If-Match` to `expected_version`. The service stores its own idempotency record under a derived key, so the API layer can keep the
+  same HTTP key. Reads (`services/reads.py`) use `limit` / `offset`; the contract uses a cursor.
+- **Permissions**: §19. `permits.CAPACITY_ROLES` maps QA to `quality_manager` and COMMERCIAL to `commercial_manager` (DEC-019 Q6). `quality.capa.complete`, `quality.defect_report.create` / `.read` work with the grant mode OWN.
+- **Expiry job**: `permits.expire_due` needs a job definition (seed). Validity never depends on it.
+- **PHASE_06**: `pure.eligible(lot, line)` answers exactly as `warehouse.pure.lot_refusal` (tested over all combinations). Not wired.
+  `holds.quality_hold_state` uses the public read `warehouse.reads.lot_quality_status`; an active hold wins over a status that says released.
+- **PHASE_07**: `quality_hold_state(work_batch_id=...)` answers UNKNOWN, which blocks, until product holds exist. The caller needs
+  `qa.material_hold.read` for the lot part: `line_supervisor` and `operator_terminal` do not hold it.
+- **Wrong dispatch or receipt** (employer card, 2026-12-23 04:33 UTC): DISCOVERY §4.2c, all findings closed with PHASE_09 and PHASE_07. The return step must build: the notice (blocks
+  withdrawal, correction and reversal), the request at the count, rework and scrap with RECEIPT_REVERSED and the receipt id, the original disposition on the new release of
+  the good part, and origin GRADE_ERROR (release ON_HOLD). Open: the source_kind of a GRADE_ERROR, and its pieces that were not received yet.
+- **Lock order**, agreed by PHASE_08 and PHASE_09 (2026-12-23): work batch, QC release record, deviation permit, stock balance. Permit booking: §6.
+
+---
+
+# PHASE_08 / 08.4 (independent part) — integration notes
+
+The API: `backend/platform_core/api/phase08/`, 47 paths with 62 operations. Who may use them: §19. Evidence: `reports/phase-08/step-4/REPORT.md`.
+
+## 13. One factory standard per material
+**DECIDED (employer card, 2026-12-23 04:32 UTC):** one factory standard per material, the same for all customers. Product standard: customer compulsory (DEC-019 Q3).
+Material standard: customer NULL, one per material. For `control/decisions`: answer to the sub-question of DEC-019 Q3.
+
+## 14. How the contract tests see the routes
+`test_api_contract.py::test_route_parity_with_openapi` compares every routed url with the implemented paths of `openapi-draft.yaml`, and
+`validate_response` looks an operation up there. `openapi-draft.yaml` and `CONTRACT_VERSION` were not edited, so the smallest change was:
+- `tests/openapi_contract.py`: `docs/api/planned/phase-08.yaml` is a second source, only for its path items marked
+  `x-aleekhan-status: implemented-work-ahead` that are not in the main file. `$ref` is resolved in the file of the operation.
+- `tests/test_api_contract.py`: one line, the parity set includes these paths. A path that stays `planned` still fails when it is routed.
+
+**At the merge into `openapi-draft.yaml`:** move the 43 path items and their components, remove their `x-aleekhan-status`, raise the contract
+version, delete `WORK_AHEAD_*`, `work_ahead_*` and `_document_of` from `openapi_contract.py` and the addition in `test_api_contract.py`, and
+let `test_api_phase08_contract.py` read `oc.spec()`.
+
+## 15. Independent operations that are not routed
+| Operation | Reason |
+|---|---|
+| `getEffectiveQualitySpec` | which revision a running order uses is DEC-019 Q5 (open); no service |
+| `listDeviationUses` | the use ledger needs the release record (PHASE_07) and the shipment line (PHASE_09) |
+| `getQualitySummary`, `listQualityActivity` | no read service in 08.3; most figures need PHASE_07 |
+
+## 16. Text for `docs/api/API_RUNTIME.md` (section PHASE_08)
+> `/quality/…`: grade codes, standards, sampling plans, defect codes, defect reports, NCR, CAPA, deviation permits. Reads: cursor pages, `ETag` on a
+> single record. Writes: `Idempotency-Key`; an existing record also `If-Match`. Closed rules answer 409 `RULE_NOT_APPROVED` with the reason in
+> `errors[0].code`; `decision_id` is filled only for DEC-019, the N8 proposals are named in `detail`.
+> `work_batch_id`, `qc_submission_id`, `inspection_id` and `product_hold_id` are refused with 409 `UPSTREAM_PHASE_NOT_AVAILABLE` while they carry a value.
+
+## 17. Text for `CHANGELOG.md`
+> ### 08.4 API, independent part (work-ahead)
+> - Added: `backend/platform_core/api/phase08/` (47 paths, 62 operations), tests `test_api_phase08_contract.py`, `test_api_phase08_flows.py`.
+> - Changed: a material standard is one per material and has no customer (employer, 2026-12-23); `quality/services/reads.py` `visible()`; the
+>   contract tests read the planned PHASE_08 file for its routed paths; `approveSamplePlanRevision` takes a note only.
+> - Fixed (review of 08.3): a decided grade and a grade in use are not retired; a permit fits the product type and the period of its standard;
+>   a permit for a lower grade is approved by quality and commercial, two people, with consent (DEC-019 Q6, employer 2026-12-23);
+>   broken text and times outside 2000 – 2199 answer 400; `retireQualitySpecRevision` takes a later `effective_to`, so a customer changes the level of
+>   his standards without a gap.
+> - Not included: every operation that needs inspections, submissions, dispositions, release records, product holds or returns; UI.
+
+Two new refusal reasons (`GRADE_IS_DECIDED`, `GRADE_IN_USE`, §9), no new top-level code and no new event type.
+
+## 18. For the later steps
+- **Permit figures**: `reserved_quantity` and `dispatched_quantity` are 0 in `api/phase08/serializers.py` because no release record exists; replace
+  them when it does. `missing_capacities` follows DEC-019 Q6 for a lower grade and the proposal N8-8 for other kinds.
+- **PHASE_07 fields**: remove them from `later=` in `case_views.py` when their tables exist.
+- **Material standards** cannot be approved before the material grade list (DEC-019 Q2) is decided: a standard needs criteria on approved grades.
+- There is no read of the approved standard of a material yet (`approved_standard` asks for a customer); the incoming inspection needs one.
+- **Other phases (proposal, not changed here):** the shared idempotency hash of the request body cannot encode a lone surrogate, so such a text ends as
+  500 in the APIs of other phases. PHASE_08 refuses it first (`api/phase08/common.py`); one check in the shared body handling would serve all.
+
+---
+
+# PHASE_08 — permission matrix (N8-1)
+
+## 19. Text for `docs/security/PERMISSION_MATRIX_DRAFT.md` (new section, after the one of PHASE_07)
+> **Matrix v8.0, DEC-143 (N8-1): employer card, 2026-12-23 06:06 UTC.** Migration `0803_phase08_matrix_v80`: 28 permissions `quality.*` of the 62 routed operations,
+> two new BUSINESS roles `qc_inspector` «بازرس محصول» and `quality_manager` «مدیر کیفیت», no user assigned. Moved on to the version: `owner_admin`,
+> `commercial_manager` (6.0), `qa_inspector`, `operator_terminal` (7.0). No general document right (REV-1280): the consent file of a permit and the files of a case
+> are read through their record (`quality.deviation.read`, `quality.ncr.read`; linked, CLEAN, S2 at most, downloads audited). Grants of earlier versions do not change. The table and the 11 cells where the narrower
+> right was taken: `PHASE_08_DISCOVERY.md` §10. The owner reads and decides nothing (DEC-003); the exception list of the owner is unchanged.
+
+For the other registers:
+- `control/decisions`: N8-1 = DEC-143. N8-3 = DEC-145 APPROVED (card, 2026-12-23 06:31 UTC): every product is inspected until a sampling table of the factory is registered and approved. N8-6 = DEC-147 APPROVED (card, 2026-12-23 10:32 UTC): a case closes only when at least one corrective action was done and the quality manager, who did not carry it out, verifies its effect with evidence. Open: number format, waiting period, who verifies when he worked on the case himself (refused for everybody who did, REV-1281), whether people outside quality may own actions (REV-1282: today refused at the assignment, because they cannot complete them). Open rest of N8-1: who decides when the quality manager himself worked on
+  the case, and the cells of §10.
+- `docs/ops/ROLLBACK.md`: "`0803_phase08_matrix_v80` refuses its reverse (`PHASE08_MATRIX_ROLLBACK_REFUSED`) while `qc_inspector` or `quality_manager` has an assignment, also an ended one.
+  Reversing it takes the quality rights away from all roles and puts the four re-used roles back on their previous version."
+- `CHANGELOG.md`: "Added: permission matrix of the routed quality operations (N8-1); tests `test_phase08_matrix.py`; a PHASE_08 matrix block in `ops/db/roles_check.sh`."
+- PHASE_06 (its request, 2026-12-23): `qa.material_grade.set` moved from `qa_inspector` to `quality_manager`; `qa.material_hold.release` stays WITHHELD and its recipient is
+  `quality_manager` (`WITHHELD` in 0803; DEC-015 is APPROVED since 2026-12-23, the version that grants it waits for the answer of PHASE_06, REV-1286). He also got `warehouse.stock.read` and `qa.material_hold.read`: he decides on both.
+  Text of `openapi-draft.yaml` ("matrix v6.0" of `setLotGrade` and `releaseQualityHold`) and of `PERMISSION_MATRIX_DRAFT.md` section 14 to be updated by the orchestrator.
+- PHASE_06 UI: the refusal text of the grade form names the quality manager; the end-to-end spec QA-01 sets the grade as `quality_manager` (edited, not run here).
+- Every matrix migration above this one must restore its versions in the same way; the migration tests of PHASE_03 – 06 read `phase08_names.V80`.
+
+---
+
+# PHASE_08 / 08.2b (product part) — integration notes
+
+## 20. What exists, and where the built form differs from the design
+17 tables (0804), 30 `phase08_*` functions with their triggers (0805), a rollback guard (0806); models `quality/product_models.py`; factories
+`devtools/phase08_product_factories.py`. **No engine, no operation, no event, no connected port**: `quality_hold_state` still answers UNKNOWN for a batch. Seeds nothing.
+
+- **Incoming (lot) inspection is not built** (N8-4 open).
+- A return names its original records through its notice; there is one list, not two. Every return needs a notice.
+- An inspection copies the required grade of the order, the order version, the standard in force and the sampling table when it is created. The database compares them with the source.
+- The required grade that a permit is compared with is the one that the order asks for at the release, not the copied one.
+- A sampling table is used only when the standard of the customer names it. Without one all open pieces are inspected (DEC-145, `ck_quality_inspection_quantity`).
+- A correction replaces the whole withdrawn or closed quantity and needs a file.
+- `closed_for_receipt_quantity` (wrong grade found while a part is not received): only on a held record of which at least one piece was received; received + closed ≤ quantity.
+  It does not give room back to a permit. That is the cautious reading; nobody decided it.
+- A record that comes from a customer return has no receipt that the database can see, because PHASE_09 has no table.
+- Who worked on an inspection (created, submitted, measured, recorded a defect or file, proposed a grade) does not decide it, reverse it, withdraw or correct its records, or decide on its blocked goods.
+  Whether the person who released a record may also withdraw it is not specified; it is not refused.
+- An invalid calibration is recorded truthfully and refuses nothing (N8-7 open).
+
+## 21. Text for `docs/db/ERD.md` (after §3)
+> ```
+> quality_inspection (PRODUCT -> production_qc_submission | RETURN -> quality_return_reinspection; DRAFT -> SUBMITTED -> DECIDED | CANCELLED; one open per subject;
+>     -> quality_spec_revision, -> quality_sample_plan_revision NULL)
+>     1-N quality_measurement      1-N quality_inspection_defect      1-N quality_grade_result (PROPOSED | FINAL)
+>     1-1 quality_disposition (number per submission) 1-N quality_disposition_line (RELEASED | REWORK | SCRAP | HOLD; from UNDECIDED | HELD)
+>         1-1 quality_disposition_reversal (whole, once)
+> quality_release_record (one grade, one whole quantity, never changes; ACTIVE <-> ON_HOLD -> WITHDRAWN; -> work batch, submission, disposition, inspection,
+>     deviation permit NULL, replaced record NULL; customer_return_id without FK)
+>     1-N quality_product_hold (one ACTIVE)      1-N quality_blocked_goods_disposition (OPEN -> ISSUED)
+>     1-N quality_deviation_permit_use (USE per shipment line | GIVE_BACK per return; append-only; shipment_line_id without FK)
+> quality_return_notice 1-N quality_return_notice_record -> quality_release_record
+> quality_return_reinspection (REQUESTED <-> IN_INSPECTION -> DECIDED; one per return) 1-1 quality_return_disposition 1-N quality_return_disposition_part
+> quality_product_evidence (append-only; CLEAN document revision of one inspection, defect row, reversal, release record or product hold)
+> ```
+
+## 22. Text for `CHANGELOG.md`
+> ### 08.2b Database, product part (work-ahead)
+> - Added: migrations `0804_phase08_product_quality` (17 tables), `0805_phase08_product_quality_guards` (30 functions, triggers), `0806_phase08_product_quality_rollback_guard`;
+>   tests `test_phase08_product_schema.py`, `test_phase08_product_races.py`; the product tables in `ops/db/grants.sql` and `ops/db/roles_check.sh`.
+> - Changed: migration head in `engine/events.py` and the event catalogue golden file; table list of `test_schema.py`.
+> - Not included: engine, operations, events, ports, incoming inspection.
+
+## 23. Text for the ops documents
+- `docs/ops/ROLLBACK.md`: "`0806_phase08_product_quality_rollback_guard` refuses its reverse (`PHASE08_PRODUCT_ROLLBACK_REFUSED`) while a product quality table holds a row. Without rows the reverse is clean. A reverse to below 0803
+  that the matrix refuses (`PHASE08_MATRIX_ROLLBACK_REFUSED`) has by then removed the empty tables of 0804 - 0806: run `migrate` forward again."
+- `docs/ops/DB_ROLES.md`: "Product quality tables: no DELETE on any; measurements, defect rows, grade results, dispositions with their lines and reversals, permit use, notice records, return
+  dispositions with their parts and files are append-only (no UPDATE)."
+
+## 24. For PHASE_07 and PHASE_09
+- **Foreign keys of PHASE_09**: to `quality_release_record.id` (UUID). Our `customer_return_id`, `return_id`, `receipt_id`, `shipment_line_id` are plain ids until their tables exist;
+  the migration that creates those tables, or one of ours after it, adds the keys.
+- **Lock order**: work order, work batch, QC release record, deviation permit, stock balance; several rows of one kind in ascending id. `phase08_lock_batch` takes the order, then the batch.
+- **Receipt** may take at most quantity minus `closed_for_receipt_quantity` of a record.
+- A raw UPDATE of a release record locks the record before the trigger can lock its batch. Two such statements may deadlock; they never give a wrong sum. The engine locks the batch first.
+- The reversal of a disposition has its own UUID; it is the id that the PHASE_07 reversal stores.
+
+## 25. For the later steps
+- Engine: write a disposition, its lines and its records in one transaction; the same for a reversal with its withdrawals and a return decision with its parts. The database refuses anything later.
+- `reserved_quantity` and `dispatched_quantity` of a permit (§18) can now be read from `quality_release_record` and `quality_deviation_permit_use`; not done here.
+- `quality.pure.remaining_quantity` must take the given-back quantity (the database already does).
+- Open for the employer or PHASE_09: does a closed quantity give room back to a permit; may the releaser withdraw his own release; what happens when a return counts more pieces than its notice says (not refused).

@@ -34,6 +34,7 @@ from platform_core.commercial.models import CustomerOrder
 from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase05_factories as f
+from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.phase01_factories import user
 from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission, User
 from platform_core.jobs.models import JobDefinition
@@ -60,6 +61,7 @@ from platform_core.resources.models import (
     CalendarRotationDay,
     CalendarShift,
 )
+from platform_core.tests.phase08_names import versions as versions_on_top
 from platform_core.workforce.models import PlannedAbsence, ShiftAssignment, SkillValidity
 
 from . import openapi_contract as oc
@@ -307,8 +309,9 @@ def test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned() ->
         grants.setdefault(action, set()).add(code)
     assert grants == {a: set(codes) for a, codes in V50.GRANTS.items()}
     new = {r.code: r for r in Role.objects.filter(code__in=list(V50.ROLES))}
+    # 07.2 (DEC-112 (a) APPROVED, matrix v7.0) moved the three PHASE_05 roles on
     assert {(r.kind, r.status, r.matrix_version, r.decision_id) for r in new.values()} == {
-        ("BUSINESS", "ACTIVE", "5.0", "DEC-084")
+        ("BUSINESS", "ACTIVE", "7.0", "DEC-084")
     }
     assert not RoleAssignment.objects.filter(role__code__in=list(V50.ROLES)).exists()  # DEC-003
     versions = dict(
@@ -316,7 +319,9 @@ def test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned() ->
     )
     # 0054 (DEC-094 = N6-1 (a) APPROVED) moved every PHASE_05 re-used role on to 6.0
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
-    assert versions == {c: "6.0" if c in v60.PREVIOUS_VERSIONS else "5.0" for c in V50.PREVIOUS_VERSIONS}
+    later = dict.fromkeys(v60.PREVIOUS_VERSIONS, "6.0")
+    later |= dict.fromkeys(f7.migration("phase07_matrix_v70").PREVIOUS_VERSIONS, "7.0")  # 07.2
+    assert versions == versions_on_top({c: later.get(c, "5.0") for c in V50.PREVIOUS_VERSIONS})  # matrix v8.0
     # nobody else holds a PHASE_05 permission (employee, it_ops, security_auditor, other business roles)
     holders = set().union(*grants.values())
     assert holders == set(V50.ROLES) | set(V50.PREVIOUS_VERSIONS)

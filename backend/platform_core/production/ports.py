@@ -1,0 +1,138 @@
+"""What Production reads from phases whose tables do not exist here (07.3 part B): one small port per owner.
+
+Nothing is connected in this step. A read that decides about goods then refuses
+(``INTERFACE_NOT_CONNECTED``); a fact of the start check is answered with "not known", which blocks the start
+(discovery 8.1). The owning phase connects its port when it is integrated; test doubles exist only in tests.
+
+* :class:`QualityPort` (PHASE_08): the release record behind a receipt, and the hold state of a batch or lot.
+* :class:`FinishedGoodsPort` (PHASE_09): the case of a customer return.
+* :class:`MaterialPort` (07.6, needs the accepted PHASE_06): is the material of a batch accepted, which lots.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Collection, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
+from typing import Any, Protocol
+
+from platform_core.authz.policy import Caller
+
+from .refusals import R7, refuse
+from .start import Hold
+
+
+@dataclass(frozen=True)
+class QcRelease:
+    """The release record of Quality. ``disposition_id``: the RELEASED disposition it belongs to."""
+
+    qc_release_id: uuid.UUID
+    disposition_id: uuid.UUID
+    qc_submission_id: uuid.UUID
+    work_batch_id: uuid.UUID
+
+
+@dataclass(frozen=True)
+class CustomerReturn:
+    return_id: uuid.UUID
+    serial_id: uuid.UUID
+    returned_qty: int
+
+
+class QualityPort(Protocol):
+    def qc_release(self, qc_release_id: uuid.UUID) -> QcRelease | None: ...
+
+    def quality_hold_state(
+        self,
+        caller: Caller,
+        *,
+        work_batch_id: uuid.UUID | None = None,
+        material_lot_id: uuid.UUID | None = None,
+    ) -> Hold: ...
+
+
+class FinishedGoodsPort(Protocol):
+    def customer_return(self, return_id: uuid.UUID) -> CustomerReturn | None: ...
+
+
+class MaterialPort(Protocol):
+    def material_accepted(self, work_batch_id: uuid.UUID) -> bool | None: ...
+
+    def lots(self, work_batch_id: uuid.UUID) -> Collection[uuid.UUID] | None: ...
+
+    def open_returns(self, work_order_id: uuid.UUID) -> bool | None: ...
+
+
+@dataclass(frozen=True)
+class Ports:
+    quality: QualityPort | None = None
+    finished_goods: FinishedGoodsPort | None = None
+    material: MaterialPort | None = None
+
+
+_connected = Ports()
+
+
+def connect(
+    *,
+    quality: QualityPort | None = None,
+    finished_goods: FinishedGoodsPort | None = None,
+    material: MaterialPort | None = None,
+) -> None:
+    """Called once at start-up by the integration of the owning phase; what is not named stays as it is."""
+    global _connected
+    given: dict[str, Any] = {"quality": quality, "finished_goods": finished_goods, "material": material}
+    _connected = replace(_connected, **{k: v for k, v in given.items() if v is not None})
+
+
+@contextmanager
+def connected(ports: Ports) -> Iterator[None]:
+    """Exactly ``ports`` for the duration of the block (tests)."""
+    global _connected
+    before, _connected = _connected, ports
+    try:
+        yield
+    finally:
+        _connected = before
+
+
+def qc_release(qc_release_id: uuid.UUID) -> QcRelease | None:
+    if _connected.quality is None:
+        refuse(R7.INTERFACE_NOT_CONNECTED, field="qc_release_id", detail="Quality is not connected")
+    return _connected.quality.qc_release(qc_release_id)
+
+
+def customer_return(return_id: uuid.UUID) -> CustomerReturn | None:
+    if _connected.finished_goods is None:
+        refuse(
+            R7.INTERFACE_NOT_CONNECTED, field="source_id", detail="finished goods (PHASE_09) is not connected"
+        )
+    return _connected.finished_goods.customer_return(return_id)
+
+
+def batch_hold(caller: Caller, work_batch_id: uuid.UUID) -> Hold:
+    port = _connected.quality
+    return Hold.UNKNOWN if port is None else port.quality_hold_state(caller, work_batch_id=work_batch_id)
+
+
+def material_accepted(work_batch_id: uuid.UUID) -> bool | None:
+    port = _connected.material
+    return None if port is None else port.material_accepted(work_batch_id)
+
+
+def open_returns(work_order_id: uuid.UUID) -> bool | None:
+    """Is a return of material of the order still open? ``None``: cannot be read."""
+    port = _connected.material
+    return None if port is None else port.open_returns(work_order_id)
+
+
+def lot_holds(caller: Caller, work_batch_id: uuid.UUID) -> tuple[Hold, ...]:
+    """The hold state of every lot of the batch; one UNKNOWN when the lots cannot be read."""
+    material, quality = _connected.material, _connected.quality
+    lots = None if material is None else material.lots(work_batch_id)
+    if lots is None:
+        return (Hold.UNKNOWN,)
+    if quality is None:
+        return tuple(Hold.UNKNOWN for _ in lots)
+    return tuple(quality.quality_hold_state(caller, material_lot_id=lot) for lot in sorted(lots))

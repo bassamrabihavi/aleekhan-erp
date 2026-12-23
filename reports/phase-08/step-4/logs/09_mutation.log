@@ -1,0 +1,13 @@
+# python reports/phase-08/step-4/logs/mutation_phase08_api.py /tmp/p08/copy
+# base 8c1ff2a + uncommitted 08.4 with rework, 2026-12-23T06:10:31Z
+DETECTED | wrong read permission | test_exactly_the_marked_operations_are_routed_with_their_permission
+DETECTED | wrong approval permission | test_no_session_no_permission_and_no_mfa
+DETECTED | If-Match not passed on | test_an_unknown_record_is_404_and_a_closed_gate_409_and_nothing_is_500
+DETECTED | later field ignored | test_a_field_of_a_later_phase_is_refused_by_name
+DETECTED | filter dropped | test_a_product_standard_from_draft_to_approved
+DETECTED | list ignores the scope | test_a_unit_scope_reaches_no_quality_record
+DETECTED | list ignores the owner | test_a_foreign_record_and_an_unknown_one_look_the_same
+DETECTED | record scope not checked | test_a_unit_scope_reaches_no_quality_record
+DETECTED | material with a customer | test_a_material_has_one_factory_standard_without_a_customer
+9 of 9 detected
+# exit 0

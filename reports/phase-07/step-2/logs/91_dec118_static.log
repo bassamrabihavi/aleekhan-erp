@@ -1,0 +1,15 @@
+$ ruff check .
+All checks passed!
+exit 0
+$ ruff format --check .
+525 files already formatted
+exit 0
+$ mypy .
+Success: no issues found in 525 source files
+exit 0
+$ python manage.py makemigrations --check --dry-run
+No changes detected
+exit 0
+$ python manage.py check
+System check identified no issues (0 silenced).
+exit 0

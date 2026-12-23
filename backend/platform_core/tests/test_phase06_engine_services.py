@@ -132,7 +132,7 @@ def receive(p: People, mat: MaterialItem, q: str, loc: WarehouseLocation, **line
 def release_lot(p: People, lt: MaterialLot) -> None:
     h = QualityHold.objects.get(lot=lt, status="ACTIVE")
     holds.release_quality_hold(
-        p.qa.caller, h.pk, disposition="RELEASE", note="آزادسازی ساختگی", expected_version=h.row_version
+        p.qm.caller, h.pk, disposition="RELEASE", note="آزادسازی ساختگی", expected_version=h.row_version
     )
 
 
@@ -175,7 +175,7 @@ def test_every_gated_operation_answers_rule_not_approved_and_writes_nothing(
         (lambda: postings.approve_count(p.whm.caller, x, expected_version=1), R6.STOCK_RULE_NOT_APPROVED),
         (
             lambda: holds.release_quality_hold(
-                p.qa.caller, x, disposition="RELEASE", note="ساختگی", expected_version=1
+                p.qm.caller, x, disposition="RELEASE", note="ساختگی", expected_version=1
             ),
             R6.STOCK_RULE_NOT_APPROVED,
         ),
@@ -277,16 +277,16 @@ def test_qa_release_is_four_eyes_and_reject_lot_rejects_every_hold(p: People, ga
     lt, _loc, _e = released_lot(p)
     emitted("qa.material_hold.released")
     emitted("warehouse.material_lot.status_changed", id=str(lt.pk), quality_status="RELEASED")
-    h = holds.apply_quality_hold(p.qa.caller, lot_id=lt.pk, reason="توقف ساختگی")
+    h = holds.apply_quality_hold(p.both.caller, lot_id=lt.pk, reason="توقف ساختگی")
     emitted("qa.material_hold.applied", id=str(h.pk))
     refused(
         lambda: holds.release_quality_hold(
-            p.qa.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
+            p.both.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
         ),
         R6.APPROVER_IS_MAKER,
     )
     holds.release_quality_hold(
-        p.qa2.caller, h.pk, disposition="REJECT_LOT", note="رد ساختگی", expected_version=h.row_version
+        p.qm.caller, h.pk, disposition="REJECT_LOT", note="رد ساختگی", expected_version=h.row_version
     )
     lt.refresh_from_db()
     assert lt.quality_status == "REJECTED"
@@ -296,7 +296,7 @@ def test_qa_release_is_four_eyes_and_reject_lot_rejects_every_hold(p: People, ga
 
 def test_lot_grade_is_set_by_another_person_than_the_lot_creator(p: People, gates_open: None) -> None:
     lt, _loc, _e = released_lot(p)
-    lt2 = holds.set_lot_grade(p.qa.caller, lt.pk, grade_text="SYN-G1", expected_version=lt.row_version)
+    lt2 = holds.set_lot_grade(p.qm.caller, lt.pk, grade_text="SYN-G1", expected_version=lt.row_version)
     assert lt2.grade_text == "SYN-G1"
     ev = emitted("warehouse.material_lot.grade_set", id=str(lt.pk))
     assert "SYN-G1" not in str(ev.payload)  # the grade never travels in an event
@@ -602,7 +602,7 @@ def test_reservation_refuses_held_ineligible_lots_and_holds_suspend_reservations
         R6.RESERVATION_SUSPENDED,
     )
     holds.release_quality_hold(
-        p.qa.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
+        p.qm.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
     )
     r.refresh_from_db()
     assert r.suspended_at is None
@@ -1137,7 +1137,7 @@ def _packet_calls(p: People, lt: MaterialLot, graded_sep: Any) -> list[tuple[str
     x = uuid.uuid4()
     return [
         ("setLotGrade", lambda: holds.set_lot_grade(
-            p.qa.caller, lt.pk, grade_text="SYN-G", expected_version=lt.row_version), "DEC-096"),
+            p.qm.caller, lt.pk, grade_text="SYN-G", expected_version=lt.row_version), "DEC-096"),
         ("closeGapCase", lambda: gaps.close_gap(p.who.caller, x, expected_version=1, note="ساختگی"),
          "DEC-098"),
         ("cancelGapCase", lambda: gaps.cancel_gap(
@@ -1509,7 +1509,7 @@ def test_dec095c_unlotted_opening_from_the_accounted_snapshot_once(p: People, ga
     )  # fmt: skip
     lt.refresh_from_db()
     refused(
-        lambda: holds.set_lot_grade(p.qa.caller, lt.pk, grade_text="SYN-G", expected_version=lt.row_version),
+        lambda: holds.set_lot_grade(p.qm.caller, lt.pk, grade_text="SYN-G", expected_version=lt.row_version),
         R6.STATE_NOT_ALLOWED,
     )
 
@@ -1519,7 +1519,7 @@ def test_dec095c_unlotted_lot_never_serves_a_graded_line(p: People, gates_open: 
     (lt,) = _unlotted(p, x).lots
     h = QualityHold.objects.get(lot=lt)
     holds.release_quality_hold(
-        p.qa.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
+        p.qm.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
     )
     graded, gline = _graded_demand(x["m1"], "3")
     separations.reserve_separation(p.who.caller, graded.pk)
@@ -1645,7 +1645,7 @@ def test_dec095c_replacement_never_uncovers_reserved_unlotted_stock(p: People, g
     (unl,) = _unlotted(p, x).lots
     h = QualityHold.objects.get(lot=unl)
     holds.release_quality_hold(
-        p.qa.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
+        p.qm.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
     )
     _sep, line = f6.demand(m1, "4")
     f6.reserve(line, unl, root, "4")
