@@ -258,6 +258,8 @@ def test_location_life(w: World) -> None:
         ({"name_fa": None}, R9.REQUIRED),
         ({"name_fa": "x" * 101}, R9.INVALID),
         ({"kind": "OTHER"}, R9.INVALID),
+        ({"code": "ß" * 32}, R9.INVALID),  # longer in capital letters (REV-0951)
+        ({"code": "\u200b\u200b"}, R9.INVALID),
         ({"code": "syn-used"}, R9.CODE_ALREADY_EXISTS),
     ],
 )
@@ -665,13 +667,54 @@ def test_audit_and_events_carry_no_content(w: World, ln: CustomerOrderLine) -> N
     ours = AuditEvent.objects.filter(resource_type__startswith="dispatch.")
     assert ours.count() == 5
     for row in ours:
-        assert set(row.before or {}) | set(row.after or {}) == {"state"}
+        kept = {"state", "lines"} if row.resource_type == "dispatch.shipment" else {"state"}
+        assert set(row.before or {}) | set(row.after or {}) == kept
         assert row.actor_id in {w.co.pk, w.wo.pk} and row.resource_id
     assert ours.get(action="dispatch.shipment.cancel").reason == NOTE
     text = repr([e.payload for e in OutboxEvent.objects.all()]) + repr(list(ours.values()))
     customer = ln.order.customer
     for secret in ("SECRET", customer.display_name_fa, customer.customer_no, ln.serial.serial_number):
         assert secret not in text
+
+
+def test_the_audit_keeps_what_was_matched(w: World, ln: CustomerOrderLine) -> None:
+    """REV-0950: the way back to DRAFT clears the links, a changed DRAFT loses its lines."""
+    dl = w.document(ln)
+    sh = w.shipment((ln, 3))
+    first = f9.sh_lines(sh)[0]
+    line = {"id": str(first.pk), "serial_id": str(ln.serial_id), "qty": 3, "document_line_id": None}
+    linked = {**line, "document_line_id": str(dl.pk)}
+    w.do(shipments.match_shipment_document, w.wo, sh, lines=pairs(sh, dl))
+    w.do(shipments.reopen_shipment_draft, w.wo, sh, reason=NOTE)
+    w.do(shipments.update_shipment, w.wo, sh, lines=[{"serial_id": ln.serial_id, "qty": 2}])
+    second = {**line, "id": str(f9.sh_lines(sh)[0].pk), "qty": 2}
+    w.do(shipments.match_shipment_document, w.wo2, sh, lines=pairs(sh, dl))
+    w.do(shipments.cancel_shipment, w.wo, sh, reason=NOTE)
+    seen = [
+        (a.action.rpartition(".")[2], (a.before or {}).get("lines"), (a.after or {}).get("lines"))
+        for a in AuditEvent.objects.filter(resource_id=str(sh.pk)).order_by("resource_version")
+    ]
+    matched_again = {**second, "document_line_id": str(dl.pk)}
+    assert seen == [
+        ("create", None, [line]),
+        ("match_document", None, [linked]),
+        ("reopen", [linked], None),
+        ("update", [line], [second]),
+        ("match_document", None, [matched_again]),
+        ("cancel", [matched_again], None),
+    ]
+
+
+def test_the_reason_of_a_cancelled_document_is_in_its_audit_row(w: World, ln: CustomerOrderLine) -> None:
+    doc = w.document(ln).sales_document
+    w.do(documents.cancel_sales_document, w.co, doc, reason=NOTE)
+    assert AuditEvent.objects.get(action="dispatch.sales_document.cancel").reason == NOTE
+
+
+def test_the_engine_leaves_the_http_key_to_the_api_layer(w: World) -> None:
+    key = uuid.uuid4()
+    w.call(locations.create_location, w.wm, code="SYN-K", name_fa=NOTE, kind="STORAGE", idempotency_key=key)
+    assert IdempotencyRecord.objects.count() == 1 and not IdempotencyRecord.objects.filter(key=key).exists()
 
 
 # ------------------------------------------------------------------------------------------- reads

@@ -229,6 +229,20 @@ def test_a_reason_is_a_real_text(value: Any, code: str) -> None:
     assert inputs.reason(" abc ") == "abc" and len(inputs.reason("x" * 500)) == 500
 
 
+@pytest.mark.parametrize("value", ["\u200b\u200b\u200b", "a\u200b\u200b", "abc\x01"])
+def test_a_reason_can_be_seen(value: str) -> None:
+    with pytest.raises(AleekhanError) as exc:
+        inputs.reason(value)
+    assert [e.code for e in exc.value.errors] == ["INVALID"]
+
+
+def test_persian_text_and_lines_stay_as_they_are() -> None:
+    text = "نمی\u200cشود\nرد"  # half-space and a second line
+    assert inputs.reason(text) == text
+    with pytest.raises(AleekhanError):
+        inputs.text("A\nB", field="code", max_len=32)
+
+
 @pytest.mark.parametrize("value", ["2030-02-30", "20300101", "2030-1-1", 5, dt.datetime(2030, 1, 1), ""])
 def test_a_date_is_a_calendar_day(value: Any) -> None:
     assert _code(inputs.date, value, field="planned_date") == ["INVALID"]

@@ -139,7 +139,8 @@ Nine commands and seven reads of the contract; `commands.PERMISSION` lists them.
   may keep the same key for its own response.
 - Lists: put the cursor on `query_*`, then call `*_views` for the page. The orders are `(-created_at, id)`, locations `(code, id)`. The contract allows 200
   items, `limit` here at most 100 as in `api/pagination.py`.
-- The views have two keys that the contract does not know: `not_available` (shipment line, commitment) and `not_checked` (eligibility). The contract
+- The views have keys that the contract does not know: `not_available` (shipment line, commitment), `not_checked` (eligibility), and in a commitment
+  `planned_qty` and a top-level `ordered_qty` (contract: inside `quantities`). The contract
   requires `quantities`, `dispatchable_qty`, `picks`, `received_qty` … as numbers. **Do not fill them with 0.** Either route these three operations
   only after part B, or add the keys to the fragment and make the fields nullable.
 - `row_version` of a document does not rise when a second shipment draws from it: do not answer 304 from it.
@@ -169,7 +170,8 @@ Nine commands and seven reads of the contract; `commands.PERMISSION` lists them.
 3. A plan is allowed while the order is on hold or not released: §7.1 asks for no more than the quantity. The eligibility check shows it.
 4. Whoever may enter documents may cancel any of them, also one entered by somebody else (contract; the database allows it).
 5. A person with both roles can plan and match one shipment. Only the author of the document is excluded.
-6. Audit rows have ids and states only. Which quantities a DRAFT had before a change is therefore not kept anywhere.
+6. Audit rows have ids and states; those of a shipment also its lines before and after (line, serial, document line, quantity; REV-0950), because
+   the way back to DRAFT and a changed DRAFT remove them from the tables. Events have ids and states only.
 7. `shipment_no` is an interim text `SH-<Jalali year>-<10 hex>`; the format was not asked.
 8. A location code is stored in capital letters, as in PHASE_06.
 9. A number of a sales document that is similar to a **cancelled** one gives no warning, only exactly the same number does.

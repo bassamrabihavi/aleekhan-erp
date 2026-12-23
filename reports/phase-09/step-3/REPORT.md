@@ -54,5 +54,16 @@ Similar numbers on a page with several customers or numbers; a cancelled shipmen
 repeat writes no audit row; a plan is allowed while the order is on hold; quantities of a changed DRAFT are not kept in the audit row.
 Our default, told to the employer and not confirmed: the number of a cancelled document may be entered again, with a warning.
 
-## 7. Rollback
-Revert the two commits. No data or schema change.
+## 7. After the review (R1 PASS, advisory; fixes not re-reviewed)
+| Issue | Fix | Test |
+|---|---|---|
+| REV-0950 | audit rows of a shipment keep its lines (ids, quantity) before and after; events unchanged | `test_the_audit_keeps_what_was_matched` |
+| REV-0951 | length of a location code checked after capital letters | `test_location_refusals` |
+| REV-0952 | notes §12 and two docstrings corrected | - |
+| REV-0953 | reason in the audit row of a cancelled document; HTTP key stays free | two new tests |
+| REV-0954 | control characters and invisible text refused | `test_a_reason_can_be_seen` and others |
+
+Reruns: engine 141 passed (`09_`), engine races 26 passed (`10_`), static checks and secret scan (`11_`), pure file after a style fix (`12_after_review_*.log`).
+
+## 8. Rollback
+Revert the commits of this step. No data or schema change.

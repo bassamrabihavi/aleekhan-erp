@@ -54,6 +54,21 @@
     {
       "command": "full suite, frontend, Playwright, golden tests from factory files",
       "outcome": "SKIPPED"
+    },
+    {
+      "command": "after the review: engine pure and services (141 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3/logs/09_after_review_engine.log"
+    },
+    {
+      "command": "after the review: engine races (26 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3/logs/10_after_review_races.log"
+    },
+    {
+      "command": "after the review: ruff, mypy, secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3/logs/11_after_review_static.log"
     }
   ],
   "security_evidence": [

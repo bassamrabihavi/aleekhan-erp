@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import unicodedata
 import uuid
 from collections.abc import Mapping
 from typing import Any, Final
@@ -19,7 +20,14 @@ def storable(value: str) -> bool:
     return "\x00" not in value and not any("\ud800" <= c <= "\udfff" for c in value)
 
 
-def text(value: Any, *, field: str, max_len: int, min_len: int = 1) -> str:
+def _visible(value: str) -> int:
+    """How many characters a person can see: no space, no control or format character."""
+    return sum(unicodedata.category(c)[0] not in "CZ" for c in value)
+
+
+def text(value: Any, *, field: str, max_len: int, min_len: int = 1, multiline: bool = False) -> str:
+    """Stripped text. The half-space of Persian stays; control characters and text that nobody can see are
+    refused (REV-0954)."""
     if value is None:
         refuse(R9.REQUIRED, field=field)
     if not isinstance(value, str) or not storable(value):
@@ -29,11 +37,15 @@ def text(value: Any, *, field: str, max_len: int, min_len: int = 1) -> str:
         refuse(R9.REQUIRED, field=field, detail=f"at least {min_len} characters")
     if len(out) > max_len:
         refuse(R9.INVALID, field=field, detail=f"at most {max_len} characters")
+    if any(unicodedata.category(c) == "Cc" and not (multiline and c in "\r\n\t") for c in out):
+        refuse(R9.INVALID, field=field, detail="control characters are not allowed")
+    if _visible(out) < min_len:
+        refuse(R9.INVALID, field=field, detail=f"at least {min_len} visible characters")
     return out
 
 
 def reason(value: Any) -> str:
-    return text(value, field="reason", max_len=500, min_len=3)
+    return text(value, field="reason", max_len=500, min_len=3, multiline=True)
 
 
 def uid(value: Any, *, field: str) -> uuid.UUID:

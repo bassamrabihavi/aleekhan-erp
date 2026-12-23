@@ -110,7 +110,8 @@ LOCATION: Final = StateMachine(
     "fg.location", frozenset({"ACTIVE", "RETIRED"}), {"ACTIVE": frozenset({"RETIRED"})}
 )
 _D = SalesDocumentState
-# MATCHED is written by the database with the first match; no command writes CONFLICT (integration notes s.9).
+# MATCHED is written by the database with the first match; no command writes CONFLICT (integration notes
+# s.14.1).
 SALES_DOCUMENT: Final = StateMachine(
     "dispatch.sales_document",
     frozenset(_D.values),
@@ -255,8 +256,19 @@ class Command:
         edge(machine, _state_of(obj), target)
         self.update(obj, **{"state" if hasattr(obj, "state") else "status": target}, **values)
 
-    def record(self, obj: Any, verb: str, event: str, *, before: str | None = None, reason: str = "") -> None:
-        """Audit row ``<resource>.<verb>`` and outbox event ``<resource>.<event>``: ids and states only."""
+    def record(
+        self,
+        obj: Any,
+        verb: str,
+        event: str,
+        *,
+        before: str | None = None,
+        reason: str = "",
+        old_lines: list[dict[str, Any]] | None = None,
+        new_lines: list[dict[str, Any]] | None = None,
+    ) -> None:
+        """Audit row ``<resource>.<verb>`` and outbox event ``<resource>.<event>``: ids and states. The audit
+        row, never the event, also keeps the lines of a shipment (REV-0950): the tables forget them."""
         resource, payload = _describe(obj)
         record(
             self.uow,
@@ -265,10 +277,14 @@ class Command:
             obj=obj,
             event=f"{resource}.{event}",
             payload=payload,
-            before={"state": before} if before is not None else None,
-            after={"state": _state_of(obj)},
+            before={"state": before, **_lines(old_lines)} if before is not None else None,
+            after={"state": _state_of(obj), **_lines(new_lines)},
             reason=reason,
         )
+
+
+def _lines(lines: list[dict[str, Any]] | None) -> dict[str, Any]:
+    return {} if lines is None else {"lines": lines}
 
 
 def _describe(obj: Any) -> tuple[str, dict[str, Any]]:

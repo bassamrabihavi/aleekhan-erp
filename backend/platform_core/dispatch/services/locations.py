@@ -25,9 +25,10 @@ def create_location(
     arguments = dict(locals())
 
     def work(cmd: Command) -> Outcome:
+        given = inputs.text(code, field="code", max_len=32).upper()  # as in PHASE_06
         loc = cmd.create(
             FgLocation,
-            code=inputs.text(code, field="code", max_len=32).upper(),  # as in PHASE_06
+            code=inputs.text(given, field="code", max_len=32),  # capital letters can be longer (REV-0951)
             name_fa=inputs.text(name_fa, field="name_fa", max_len=100),
             kind=inputs.choice(kind, FgLocationKind.values, field="kind"),
         )

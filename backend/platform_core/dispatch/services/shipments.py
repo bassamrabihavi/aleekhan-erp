@@ -50,6 +50,20 @@ def planned(serial_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, int]:
         return {row[0]: int(row[1]) for row in cur.fetchall()}
 
 
+def trace(sh: DispatchShipment) -> list[dict[str, Any]]:
+    """The lines for the audit row: ids and quantities as they are now."""
+    rows = DispatchShipmentLine.objects.filter(shipment=sh).order_by("line_no")
+    return [
+        {
+            "id": str(sl.pk),
+            "serial_id": str(sl.serial_id),
+            "qty": sl.qty,
+            "document_line_id": str(sl.document_line_id) if sl.document_line_id else None,
+        }
+        for sl in rows
+    ]
+
+
 def _asked(value: Any) -> list[tuple[uuid.UUID, int]]:
     return [
         (
@@ -122,7 +136,7 @@ def create_shipment(
         number = f"SH-{jalali_year_tehran(db_now()):04d}-{secrets.token_hex(5).upper()}"
         sh = cmd.create(DispatchShipment, shipment_no=number, customer_id=customer, planned_date=when)
         _write_lines(cmd, sh, asked)
-        cmd.record(sh, "create", "created")
+        cmd.record(sh, "create", "created", new_lines=trace(sh))
         return Outcome.of(sh)
 
     return run("createShipment", arguments, work)
@@ -149,11 +163,12 @@ def update_shipment(
         sh = cmd.versioned(DispatchShipment, shipment_id, expected_version, field="shipment_id")
         if sh.state != ShipmentState.DRAFT:
             refuse(R9.STATE_NOT_ALLOWED, field="state", detail="only a DRAFT is changed")
+        old = trace(sh)
         # always written, also for the lines alone: it names the person and raises the version
         cmd.update(sh, planned_date=when or sh.planned_date)
         if asked is not None:
             _write_lines(cmd, sh, asked)
-        cmd.record(sh, "update", "updated", before=sh.state)
+        cmd.record(sh, "update", "updated", before=sh.state, old_lines=old, new_lines=trace(sh))
         return Outcome.of(sh)
 
     return run("updateShipment", arguments, work)
@@ -250,7 +265,9 @@ def match_shipment_document(
             if doc.state == SalesDocumentState.ENTERED:
                 doc.refresh_from_db()
                 cmd.record(doc, "match", "matched", before=SalesDocumentState.ENTERED.value)
-        cmd.record(sh, "match_document", "document_matched", before=ShipmentState.DRAFT.value)
+        cmd.record(
+            sh, "match_document", "document_matched", before=ShipmentState.DRAFT.value, new_lines=trace(sh)
+        )
         return Outcome.of(sh)
 
     return run("matchShipmentDocument", arguments, work)
@@ -271,9 +288,9 @@ def reopen_shipment_draft(
     def work(cmd: Command) -> Outcome:
         why = inputs.reason(reason)
         sh = cmd.versioned(DispatchShipment, shipment_id, expected_version, field="shipment_id")
-        before = sh.state
+        before, old = sh.state, trace(sh)
         cmd.step(SHIPMENT_MACHINE, sh, ShipmentState.DRAFT, reopen_reason=why)
-        cmd.record(sh, "reopen", "reopened", before=before, reason=why)
+        cmd.record(sh, "reopen", "reopened", before=before, reason=why, old_lines=old)
         return Outcome.of(sh)
 
     return run("reopenShipmentDraft", arguments, work)
@@ -294,9 +311,9 @@ def cancel_shipment(
     def work(cmd: Command) -> Outcome:
         why = inputs.reason(reason)
         sh = cmd.versioned(DispatchShipment, shipment_id, expected_version, field="shipment_id")
-        before = sh.state
+        before, old = sh.state, trace(sh)
         cmd.step(SHIPMENT_MACHINE, sh, ShipmentState.CANCELLED, cancel_reason=why)
-        cmd.record(sh, "cancel", "cancelled", before=before, reason=why)
+        cmd.record(sh, "cancel", "cancelled", before=before, reason=why, old_lines=old)
         return Outcome.of(sh)
 
     return run("cancelShipment", arguments, work)

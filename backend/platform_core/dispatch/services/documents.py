@@ -2,7 +2,7 @@
 
 The same number again: identical content gives the existing record and changes nothing; other content is
 refused with ``ERP_DOCUMENT_CONFLICT`` and writes nothing, so the first record stays as it is, whatever its
-state. No command writes the state CONFLICT (strict reading, integration notes s.9)."""
+state. No command writes the state CONFLICT (strict reading, integration notes s.14.1)."""
 
 from __future__ import annotations
 
