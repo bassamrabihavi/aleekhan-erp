@@ -159,7 +159,7 @@ quality core, but not the QC release record. So 09.2 is built in two parts:
 - **INV-09-06** One document line is one record; Σ drawn from it ≤ its quantity, where a line is drawn from the moment it
   is matched (§6.3); importing or typing it again
   changes nothing if identical and raises a conflict if different. No ERP message posts stock. A CANCELLED document is out of
-  this comparison: its number may be entered again (our default, the user is warned; it never was used for a live shipment).
+  this comparison: its number may be entered again (our default, the user is warned; no live shipment uses it).
 - **INV-09-07** (DEC-020) A serial is CLOSED exactly when outstanding = 0 and no return of its shipment lines is open (a receipt or a wrongly graded release sent back does not count). The system does
   this in the transaction that makes it true and undoes it in the transaction that makes it false (return authorised,
   goods refused or lost, departure found to be a wrong entry, ordered quantity changed; and closed

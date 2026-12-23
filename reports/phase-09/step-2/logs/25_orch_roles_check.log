@@ -1,5 +1,5 @@
 == server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
-== throw-away database aleekhan_roles_check, roles owner/app/ro with suffix 83dff706 (NOLOGIN, no password)
+== throw-away database aleekhan_roles_check, roles owner/app/ro with suffix 4b61bab5 (NOLOGIN, no password)
 NOTICE:  database "aleekhan_roles_check" does not exist, skipping
 == migrate as the owner role
 PASS all tables owned by the owner role
@@ -306,5 +306,5 @@ PASS all platform triggers enabled
 PASS audit triggers enabled  (trg_audit_event_append_only=O,trg_audit_event_no_truncate=O)
 PASS audit rows written by app are intact (2)
 == roles check: passed=288 failed=2
-== cleanup: drop aleekhan_roles_check and roles *_83dff706
+== cleanup: drop aleekhan_roles_check and roles *_4b61bab5
 exit=1

@@ -28,6 +28,8 @@ echo "-- isolation level check removed (race tests)"
 P="'PERFORM public.phase09_require_read_committed();'"
 lock "shipment guard: read committed" phase09_shipment_guard "s.replace($P, '')"
 lock "shipment line guard: read committed" phase09_shipment_line_guard "s.replace($P, '')"
+lock "document guard: read committed" phase09_sales_document_guard "s.replace($P, '')"
+lock "document line guard: read committed" phase09_sales_document_line_guard "s.replace($P, '')"
 echo "mutations: $n, survived: $bad"
 python -m pytest --reuse-db -q $S $C 2>&1 | tail -1
 exit $bad

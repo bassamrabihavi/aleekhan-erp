@@ -1,0 +1,9 @@
+# pytest platform_core/tests/test_phase03_migrations.py
+# orchestrator, after REV-0941..0946, 2026-12-23T10:56:37Z
+.....                                                                    [100%]
+============================= slowest 3 durations ==============================
+169.27s call     platform_core/tests/test_phase03_migrations.py::test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix
+151.61s call     platform_core/tests/test_phase03_migrations.py::test_0034_widens_the_counter_kinds_and_reverses_cleanly
+141.04s call     platform_core/tests/test_phase03_migrations.py::test_0035_reissue_columns_guard_and_reverse
+5 passed in 796.98s (0:13:16)
+exit=0

@@ -4,6 +4,7 @@ COMMITTED). Synthetic data only; raw rows, no engine."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -42,12 +43,15 @@ def test_sums_are_refused_outside_read_committed(level: str) -> None:
     """REV-0942: with an old snapshot a sum misses what was committed while the session waited."""
     (ln,) = f.order_lines()
     dl, sh, by = f.document_for(ln), f.shipment_for(ln), user()
-    empty = f.shipment(ln.order.customer)
-    for act in (
+    empty, doc = f.shipment(ln.order.customer), dl.sales_document
+    acts: tuple[Callable[[], Any], ...] = (
         lambda: f.shipment_line(empty, ln, 1),
         lambda: f.match(sh, [dl], by),
         lambda: f.cancel(sh, by),
-    ):
+        lambda: f.document_line(doc, ln, no=2),
+        lambda: f.cancel(doc, by),  # REV-0947: the match of another session would be missed
+    )
+    for act in acts:
         with pytest.raises(IntegrityError, match="ck_phase09_read_committed"), transaction.atomic():
             with connection.cursor() as cur:
                 cur.execute(f"SET TRANSACTION ISOLATION LEVEL {level}")

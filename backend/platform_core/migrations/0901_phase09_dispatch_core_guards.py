@@ -6,7 +6,7 @@ qualified with ``public.``, immutability -> SQLSTATE 23001, invariant -> 23514, 
 Reused: ``platform_touch_row``, ``platform_reject_mutation``, ``platform_reject_terminal_update``,
 ``platform_immutable_columns`` (0002 / 0008), ``phase03_state_guard`` (0031).
 
-1. Row version / ``updated_at`` on every table; every UPDATE names its person (``updated_by``). No DELETE except the lines
+1. Row version / ``updated_at`` on every table; an UPDATE without a person (``updated_by``) is refused. No DELETE except the lines
    of a DRAFT shipment. A document line is never removed, because a DELETE names nobody (REV-0941): its author corrects
    it, or the document is cancelled and entered again.
 2. Life cycles. The shipment edges are those of ``dispatch.rules.SHIPMENT_MACHINE``. **Part A refuses every entry into
@@ -27,7 +27,7 @@ Reused: ``platform_touch_row``, ``platform_reject_mutation``, ``platform_reject_
 Lock order: shipment -> order lines -> documents -> document lines, rows of one kind in id order. A command that writes
 lines must lock their parent first, and all order lines in id order: PostgreSQL locks an updated line before its trigger
 runs. A wrong order ends in a deadlock error, never in a wrong sum. The sums need READ
-COMMITTED, the project default; plans and transitions in any other isolation level are refused (REV-0942).
+COMMITTED, the project default; documents, plans and transitions in any other isolation level are refused (REV-0942, 0947).
 
 Frozen data: this file must not import application code (only the frozen helpers of migration 0040).
 """
@@ -203,7 +203,7 @@ CREATE FUNCTION phase09_require_read_committed() RETURNS void
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 BEGIN
     IF current_setting('transaction_isolation') <> 'read committed' THEN
-        RAISE EXCEPTION 'ck_phase09_read_committed: dispatch quantities are changed only in READ COMMITTED (it is %)',
+        RAISE EXCEPTION 'ck_phase09_read_committed: dispatch documents and quantities are changed only in READ COMMITTED (it is %)',
             current_setting('transaction_isolation') USING ERRCODE = 'check_violation';
     END IF;
 END;
@@ -250,6 +250,7 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     in_use boolean;
 BEGIN
+    PERFORM public.phase09_require_read_committed();
     IF NEW.state = OLD.state THEN
         IF NEW.state = 'ENTERED' AND NEW.updated_by_id IS DISTINCT FROM NEW.entered_by_id THEN
             RAISE EXCEPTION 'ck_dispatch_sales_document_author_only: only the person who entered a document corrects it'
@@ -289,6 +290,7 @@ DECLARE
     who uuid;
     d record;
 BEGIN
+    PERFORM public.phase09_require_read_committed();
     IF NEW.drawn_qty <> public.phase09_document_line_drawn(NEW.id) THEN
         RAISE EXCEPTION 'ck_dispatch_sales_document_line_drawn_exact: drawn_qty is exactly what live matched shipment lines draw, written by the database'
             USING ERRCODE = 'check_violation';

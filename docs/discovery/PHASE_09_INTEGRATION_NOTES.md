@@ -84,7 +84,8 @@ branch). They can stay side by side.
 - Way back to DRAFT: `state`, `reopen_reason`, `updated_by`. The database clears the match and the links.
 - A sales document line is never removed: its author corrects it, or the document is cancelled and entered again.
 - Dispatch commands run in READ COMMITTED (the project default); the database refuses any other level.
-- Store the person in every statement (`updated_by`); the database knows nobody else.
+- Write the person in every statement (`updated_by`) and test it: an UPDATE that leaves the column out keeps the previous person and passes
+  (REV-0948). The database knows nobody else.
 - The database checks the form of `document_no`, not that it was made from `document_no_raw`. Always use `DocumentKey.of`.
 
 ## 8. Guards that rest on a strict reading

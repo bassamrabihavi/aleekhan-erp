@@ -2,6 +2,6 @@ All checks passed!
 514 files already formatted
 Success: no issues found in 514 source files
 No changes detected
-secret_scan: rules=11 text_files=3838 (tracked + untracked non-ignored) env_values_checked=0
+secret_scan: rules=11 text_files=3839 (tracked + untracked non-ignored) env_values_checked=0
 secret_scan: history scan skipped (pass --history)
 secret_scan: findings=0 -> PASS

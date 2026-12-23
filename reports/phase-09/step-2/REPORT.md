@@ -102,12 +102,26 @@ Points 2 and 3 are **not** fixed: they are rights of PHASE_06, whose security st
 ## 9. Rollback
 `python manage.py migrate platform_core 0059_phase06_profile_revision_decision_guard` (refused while a row exists), then revert the commit.
 
-## 10. Verification by the orchestrator (2026-12-23, after the partial UNIQUE)
-| Command | Outcome | Log |
+## 10. Rework after review round 1 (advisory PASS at dbc940b)
+| Issue | Done |
+|---|---|
+| REV-0941 | a sales document line is never deleted (trigger and grants); its author corrects it, or the document is cancelled and entered again |
+| REV-0942 | plans and shipment transitions are refused in any isolation level but READ COMMITTED (tested for the other two) |
+| REV-0943 | `DocumentKey` maps the Arabic kaf / yeh to the Persian ones and changes only a-z; the CHECK refuses the same characters |
+| REV-0944 | the freed number of a CANCELLED document is written into INV-09-06 as our default, with a warning to the user |
+| REV-0945 | the logs of §11 replace the failed and partial ones |
+| REV-0946 | every row names its creator and an UPDATE without a person is refused (`ck_…_creator_named`, `ck_…_actor_named`) |
+| REV-0947 (round 2) | both document guards refuse any other isolation level too |
+| REV-0948 | an UPDATE that omits `updated_by` keeps the old person: rule for the 09.3 engine, integration notes §7 |
+| REV-0949 | INV-09-06 corrected |
+
+## 11. Final checks by the orchestrator (2026-12-23, code of 3147ab4; they replace the results of §5)
+| Check | Outcome | Log |
 |---|---|---|
-| ruff, mypy (514 files), `makemigrations --check`, secret scan | PASS | terminal only, no log kept |
-| new tests + PHASE_09 pure / contract | 96 passed | `20_orch_phase09.log` |
+| ruff, format, mypy (514 files), `makemigrations --check`, secret scan | PASS | `26_orch_static.log` |
+| PHASE_09 tests | 99 passed | `20_orch_phase09.log` |
 | `test_schema`, integration events, PHASE_06 matrix | 30 passed | `21_orch_related.log` |
-| PHASE_03 – 06 migration tests | see log | `22_orch_…`, `23_orch_…` |
-| `db_roundtrip.sh` | see log | `24_orch_db_roundtrip.log` |
-| `roles_check.sh` | 287 passed, 2 failed: the two PHASE_06 tables of migration 0058, fixed by PHASE_06 in its 06.7 | `25_orch_roles_check.log` |
+| PHASE_03, 04, 05 + 06 migration tests | @M@ | `22_…`, `23_…`, `27_…` |
+| `db_roundtrip.sh` | @R@ | `24_orch_db_roundtrip.log` |
+| mutation check | @X@ | `11_mutation.log` |
+| `roles_check.sh` | 288 passed, 2 failed: two PHASE_06 tables of migration 0058, fixed by PHASE_06 in its 06.7 | `25_orch_roles_check.log` |

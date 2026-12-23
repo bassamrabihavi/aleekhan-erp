@@ -1,18 +1,21 @@
-# bash ~/aleekhan-erp/reports/phase-09/step-2/logs/mutation_phase09.sh
-# head 5640843 + uncommitted 09.2 part A, 2026-12-23T07:56:19Z
-36 passed in 59.69s
+# after REV-0947
+37 passed in 72.43s (0:01:12)
 -- every trigger of the five tables dropped, one at a time
+KILLED   trg_dispatch_sales_document_a_actor: test_every_row_and_every_change_name_a_person
 KILLED   trg_dispatch_sales_document_a_terminal: test_document_states_are_those_of_the_contract_and_follow_the_edges
 KILLED   trg_dispatch_sales_document_b_immutable: test_identity_columns_never_change[dispatch_sales_document]
 KILLED   trg_dispatch_sales_document_c_lifecycle: test_document_states_are_those_of_the_contract_and_follow_the_edges
 KILLED   trg_dispatch_sales_document_d_frozen: test_a_matched_document_and_a_matched_shipment_are_frozen
 KILLED   trg_dispatch_sales_document_d_step_columns: test_document_states_are_those_of_the_contract_and_follow_the_edges
 KILLED   trg_dispatch_sales_document_g_guard: test_document_states_are_those_of_the_contract_and_follow_the_edges
+KILLED   trg_dispatch_sales_document_line_a_actor: test_every_row_and_every_change_name_a_person
 KILLED   trg_dispatch_sales_document_line_b_immutable: test_a_line_never_moves_to_another_document_or_shipment
 KILLED   trg_dispatch_sales_document_line_g_guard: test_document_line_rules
+KILLED   trg_dispatch_sales_document_line_no_delete: test_no_hard_delete_and_row_version_moves
 KILLED   trg_dispatch_sales_document_line_touch: test_no_hard_delete_and_row_version_moves
 KILLED   trg_dispatch_sales_document_no_delete: test_no_hard_delete_and_row_version_moves
 KILLED   trg_dispatch_sales_document_touch: test_no_hard_delete_and_row_version_moves
+KILLED   trg_dispatch_shipment_a_actor: test_every_row_and_every_change_name_a_person
 KILLED   trg_dispatch_shipment_a_closed: test_part_a_refuses_every_state_that_needs_a_pick[PICKED]
 KILLED   trg_dispatch_shipment_a_terminal: test_shipment_columns_fit_the_state
 KILLED   trg_dispatch_shipment_b_immutable: test_identity_columns_never_change[dispatch_shipment]
@@ -21,12 +24,14 @@ KILLED   trg_dispatch_shipment_d_frozen: test_shipment_columns_fit_the_state
 KILLED   trg_dispatch_shipment_d_step_columns: test_shipment_columns_fit_the_state
 KILLED   trg_dispatch_shipment_draw: test_fg01_one_document_of_ten_for_shipments_of_three_and_seven
 KILLED   trg_dispatch_shipment_g_guard: test_a_cancelled_or_reduced_order_line_is_not_shipped
+KILLED   trg_dispatch_shipment_line_a_actor: test_every_row_and_every_change_name_a_person
 KILLED   trg_dispatch_shipment_line_b_immutable: test_a_line_never_moves_to_another_document_or_shipment
 KILLED   trg_dispatch_shipment_line_g_guard: test_shipment_line_rules
 KILLED   trg_dispatch_shipment_line_link: test_a_draft_names_no_document_line_at_commit
 KILLED   trg_dispatch_shipment_line_touch: test_no_hard_delete_and_row_version_moves
 KILLED   trg_dispatch_shipment_no_delete: test_no_hard_delete_and_row_version_moves
 KILLED   trg_dispatch_shipment_touch: test_no_hard_delete_and_row_version_moves
+KILLED   trg_fg_location_a_actor: test_every_row_and_every_change_name_a_person
 KILLED   trg_fg_location_a_terminal: test_location_rules - Asse...
 KILLED   trg_fg_location_b_immutable: test_identity_columns_never_change[fg_location]
 KILLED   trg_fg_location_c_lifecycle: test_location_rules - Fail...
@@ -39,6 +44,11 @@ KILLED   shipment guard: order lines and document lines: test_a_match_waits_for_
 KILLED   shipment line guard: shipment: test_a_line_added_during_a_match_waits_and_is_refused
 KILLED   shipment line guard: order line: test_two_shipments_never_plan_more_than_the_order_of_one_serial
 KILLED   document line guard: document: test_a_document_line_added_during_a_match_waits_and_is_refused
-mutations: 36, survived: 0
-45 passed in 25.65s
+-- isolation level check removed (race tests)
+KILLED   shipment guard: read committed: test_sums_are_refused_outside_read_committed[REPEATABLE READ]
+KILLED   shipment line guard: read committed: test_sums_are_refused_outside_read_committed[REPEATABLE READ]
+KILLED   document guard: read committed: test_sums_are_refused_outside_read_committed[REPEATABLE READ]
+KILLED   document line guard: read committed: test_sums_are_refused_outside_read_committed[REPEATABLE READ]
+mutations: 46, survived: 0
+48 passed in 40.88s
 exit=0
