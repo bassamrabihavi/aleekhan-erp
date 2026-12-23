@@ -7,7 +7,7 @@ time and the 2-hour deadline (DEC-068), translates, and asks **one question at a
 Asked: `<YYYY-MM-DD HH:MM UTC>`. Default after: `<asked + 2 h>`.
 Never by default: any further data for the cloud (N11-10), provider, account and cost ceiling (N11-9), a rule value, the period for keeping AI text, Gate acceptance.
 
-Order: N11-9, N11-1, N11-3, DEC-024, N11-4, N11-8, N11-7, N11-12, N11-11; later N11-10.
+Order: N11-9, N11-1, N11-3, DEC-024, N11-8, N11-7, N11-12, N11-11; later N11-10.
 
 ## DEC-023 (P0) — answered, do not ask again
 The employer chose (b), an external cloud service, on 2026-12-22 16:46 UTC. It covers the kind of service only.
@@ -71,13 +71,14 @@ Separate question: which rule should be first, and what is its value? Which scop
 
 Blocked while open: force stop stays refused.
 
-## N11-4 = DEC-136 (P1) — new fields and form layout
+## N11-4 = DEC-136 (P1) — new fields and form layout — answered, do not ask again
+Answer 2026-12-23 11:30 UTC: (a). A second person approves layouts and new fields, never the author.
 - (a) First on customer, product, style, order and serial forms; a second person approves; old records stay valid.
   **Recommended.**
 - (b) Only change labels and order.
 - (c) All forms together, after warehouse and production are ready.
 
-Blocked while open: publishing fields and layouts.
+Not part of the answer: no confidential (S3) fields, a limit of our design. Not asked: may the owner be the second person?
 
 ## N11-8 = DEC-139 (P1) — repeating failed work from the web page
 - (a) Owner and IT may repeat failed messages and housekeeping jobs; only the owner may discard a message. **Recommended.**

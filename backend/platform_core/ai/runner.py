@@ -52,6 +52,7 @@ from .models import (
     ToolOutcome,
 )
 from .outbound import (
+    BREAK,
     PLACEHOLDER_RE,
     VALUE_TOKEN,
     Flag,
@@ -63,7 +64,7 @@ from .outbound import (
     has_confidential_topic,
     load_names,
     mentions_name,
-    without_system_ids,
+    replace_system_ids,
 )
 from .policy import INSTRUCTIONS, LIMITS, TOOLS, USE
 from .provider import (
@@ -257,7 +258,7 @@ def _converse(run: _Run, on_step: Callable[[], None]) -> tuple[str, list[int]]:
 def _forbidden_question(run: _Run) -> bool:
     """The text is judged once more, without what the system put in it: placeholders and ids of codes."""
     text = PLACEHOLDER_RE.sub(" ; ", run.question)
-    if has_confidential_topic(without_system_ids(text, _system_ids(run))):
+    if has_confidential_topic(replace_system_ids(text, _system_ids(run), BREAK)):
         return True
     return mentions_name(text, run.names)
 

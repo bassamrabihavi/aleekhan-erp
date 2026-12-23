@@ -155,7 +155,7 @@ class TestCommitted:
         catalogue_rows()
         c = session_client(role_with(contract_permissions(), OWNER))
         blocked = [o for o in OPS if "x-aleekhan-blocked-by" in o[2]]
-        assert len(blocked) == 18
+        assert len(blocked) == 11
         before = OutboxEvent.objects.count()
         for o in blocked:
             r = call(c, o)

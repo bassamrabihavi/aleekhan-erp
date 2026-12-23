@@ -139,3 +139,41 @@ Open:
 - Someone who loses the owner role between the check of the API and the write is refused, but without an audit row.
 - The answers of 08:14, 10:41 and 11:04 UTC were sent to the PHASE_06 thread and are not in the decision log yet.
 - Question: how is the owner told about an automatic stop?
+
+## 10. Second follow-up (preparatory)
+
+Commit: PENDING_COMMIT_SHA (base ea65dde). No migration, no permission key, no grant; the assistant stays OFF and nothing
+calls a real provider. Contract `0.7.0-unmerged`, policy version 11.3-5.
+
+| Item | Change |
+|---|---|
+| REV-1165 | Answers and notes are judged twice: with the known ids as a break, and with a space in their place. `_` is no edge of an id. In a note a name glued to an id is taken off it and replaced like every name; an amount or phone number glued to it refuses the note |
+| REV-1166 | A list after a code word is read as numbers only if every item is one, so the question of the review is refused and stored, not 500 |
+| Refused tool revocation | Audited like the switch (`platform.ai_tool_permission.revoke`, `DENIED`), also for an unknown id. Shared code in `ai/owner_only.py` |
+| DEC-136 (employer, 2026-12-23 11:30 UTC, option (a)) | Open: publish and retire a field; approve, reject, publish and roll back a layout; change form values. Values of a serial still wait for DEC-134 |
+| Its four rules | Five forms only; the approver of a layout and the publisher of a field never worked on it, without an exception for the owner; a duty counts only for records made after its start. New: a duty that was dropped and came back starts again. No S3 field: our design limit, not his words |
+| Effective layout | Each field also has `label_fa`, `datatype`, `allowed_values`, `reference_scope`; `required` and `order` were there. New schema `EffectiveLayoutField` |
+
+| Group | Result | Log |
+|---|---|---|
+| PHASE_11 HTTP: contract, flows, hardening | 81 passed | `followup2-pytest-api-phase11.txt` |
+| assistant engine, filter, reviews, system ids | 991 passed | `followup2-pytest-assistant.txt` |
+| contracts, route parity, rule state | 5338 passed, **1 failed** | `followup2-pytest-contracts.txt` |
+| fields, rules, monitoring, races, schema, jobs | 311 passed, **1 failed** | `followup2-pytest-engine.txt` |
+| 9 deliberate faults | 7 caught; the 2 author checks are not, because the database refuses the author too, with the same reason | `followup2-deliberate-faults.txt` |
+| ruff, mypy, Django check, missing migrations, secret scan, OpenAPI validation, report schema | clean | `followup2-*.txt` of the same name |
+
+**The two failures wait for the decision log**, where DEC-136 is still open. In a temporary copy with a made-up APPROVED row for
+DEC-136 both files pass (60 tests, `none_log_row` in the log of the faults):
+
+- `test_api_contract_planned_phase11.py::test_blocked_operations_are_refused_and_decided_ones_are_logged`
+- `test_phase11_rules.py::test_the_numbers_of_the_proposals_are_those_of_the_decision_log`
+
+After these runs only a comment in `engine/rules.py` was wrapped. Skipped: full CI (DEC-083), Playwright, tests with private
+sources, migrations up/down (none changed). `makemigrations --check` has no database to compare with.
+
+Open:
+- The filter is stricter now: figures that no tool returned, separated only by an id, can be refused in an answer.
+- One person can roll back a layout (its content was approved before) or retire a field. The answer does not speak about either.
+- Module fields have no options in the effective layout; their lists stay with the module. The preview still has no labels.
+- The open points of section 9 stay, except the audit of a refused revocation.

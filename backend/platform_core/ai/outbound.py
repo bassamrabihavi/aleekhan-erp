@@ -79,7 +79,8 @@ def fold(text: str) -> str:
 _DATE = re.compile(r"(?<![\w/.-])(\d{1,4})([/.-])(\d{1,2})\2(\d{1,4})(?![\w/-]|\.\d)")
 _CODE = re.compile(r"\b(?:SO|CR|CU)-(?:1[34]|20)\d\d-\d{6,10}\b", re.I)
 _UUID = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", re.I)
-_SYSTEM_ID = re.compile(r"(?<![0-9a-z])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-z])", re.I)
+_ANY_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.I)
+_SYSTEM_ID = re.compile(rf"(?<![0-9a-z_]){_ANY_ID.pattern}(?![0-9a-z_])", re.I)  # the id alone
 _CONTACT = re.compile(r"[^\s@]@[^\s@]|(?<!\w)@\w{3}|\bIR\s?\d{2}[\d\s]{10}", re.I)
 _LINK = re.compile(r"\w://|\bwww\.|\bdata:|\bjavascript:|\]\(|<\s{0,9}\w[^>]{0,300}>", re.I)
 _CURRENCY = re.compile("[$\u20ac\u00a3\u00a5\u20b9\u20bd\u20ba]")
@@ -219,8 +220,32 @@ def _blank(m: re.Match[str]) -> str:
 
 def without_system_ids(text: str, ids: Container[uuid.UUID]) -> str:
     """``text`` with :data:`BREAK` for every record id in ``ids``. The system made these ids: letters in them
-    («…f-ee…») are no word and their digits no number. Any other id stays and is judged."""
+    («…f-ee…») are no word and their digits no number. Any other id stays and is judged, and so does an id
+    with a Latin letter, a digit or «_» right beside it."""
     return _SYSTEM_ID.sub(lambda m: BREAK if uuid.UUID(m.group()) in ids else m.group(), text)
+
+
+def replace_system_ids(text: str, ids: Container[uuid.UUID], by: str = " ") -> str:
+    """``text`` with ``by`` for every id in ``ids``, whatever stands beside it. With a space, what was glued
+    to the id or split by it is read like any other text (REV-1165)."""
+    return _ANY_ID.sub(lambda m: by if uuid.UUID(m.group()) in ids else m.group(), text)
+
+
+_GLUED_BEFORE = re.compile(r"[\w./-]$")
+_GLUED_AFTER = re.compile(r"\w|[./-]\w")
+
+
+def _detached(text: str, ids: Container[uuid.UUID]) -> str:
+    """``text`` with a space between an id in ``ids`` and what would be read with it as one code or word."""
+
+    def apart(m: re.Match[str]) -> str:
+        if uuid.UUID(m.group()) not in ids:
+            return m.group()
+        before = " " if _GLUED_BEFORE.search(text, max(0, m.start() - 1), m.start()) else ""
+        after = " " if _GLUED_AFTER.match(text, m.end()) else ""
+        return before + m.group() + after
+
+    return _ANY_ID.sub(apart, text)
 
 
 def _chains(text: str) -> list[_Chain]:
@@ -271,8 +296,10 @@ def _ordinary(c: _Chain, text: str) -> str | None:
     if c.before in _CODE_WORDS:
         alike = len({len(i) for i in items}) == 1 and len(items[0]) > 3
         fits = len(items) > 1 and all(map(_CODE_ITEM.fullmatch, items))
+        if not fits:
+            return None
         personal = any(_personal_number(i, plus=False) for i in items) or (not alike and _phone(c.joined))
-        return "CODES" if fits and not personal else None
+        return None if personal else "CODES"
     if len(items) == 1:
         ends = _RANGE_SEP.split(raw)
         if len(ends) == 2 and (all(map(_TIME.fullmatch, ends)) or _rising(ends)):
@@ -772,19 +799,23 @@ def screen_note(
 ) -> str | None:
     """A title or a note. It is never sent, but it is stored like a question: ``None`` = refused, names become
     a placeholder of the same question or the marker. Placeholders (``known_names``) and record ids
-    (``system_ids``) of that question may be copied into the note; the system made their letters."""
-    base = canonical(raw)
+    (``system_ids``) of that question may be copied into the note; the system made their letters. A name glued
+    to such an id is taken off it first, so it is replaced like every name."""
+    base = _detached(canonical(raw), system_ids)
     judged = PLACEHOLDER_RE.sub(lambda m: BREAK if m.group() in known_names else m.group(), base)
-    judged = without_system_ids(judged, system_ids)
-    if has_contact_data(judged) or has_confidential_topic(judged):
-        return None
+    for text in (without_system_ids(judged, system_ids), replace_system_ids(judged, system_ids)):
+        if has_contact_data(text) or has_confidential_topic(text):
+            return None
     pieces = _pieces(base)
     if sees_customers:
         _replace_names(pieces, names, dict(known_names), create=False)
         _replace_parts(pieces, names)
     else:
         _replace_unlisted(pieces, names)
-    return _join(p.kept if p.done else p.text for p in pieces)
+    note = _join(p.kept if p.done else p.text for p in pieces)
+    # a name with an id in the middle. For a person who may not see customers unlisted words are gone already,
+    # and a refusal would tell that the customer exists.
+    return None if sees_customers and mentions_name(replace_system_ids(note, system_ids), names) else note
 
 
 def _join(parts: Iterable[str]) -> str:
@@ -995,7 +1026,10 @@ def answer_problem(
     tools returned in this question (codes, quantities, dates) and the numbers of its sources are no contact
     data; figures are compared by value (:class:`KnownNumbers`). ``system_ids``: records of this question."""
     rest = "\n".join(canonical(line) for line in text.splitlines())
-    if _LINK.search(rest) or mentions_name(PLACEHOLDER_RE.sub(" ", rest), names):
+    named = PLACEHOLDER_RE.sub(" ", rest)
+    if _LINK.search(rest) or any(
+        mentions_name(t, names) for t in (named, replace_system_ids(named, system_ids))
+    ):
         return True
     returned = {canonical(v) for v in sent_values}
 
@@ -1005,11 +1039,16 @@ def answer_problem(
         code = len(bare) > 3 and (len(bare) > 9 or not _FIGURE.fullmatch(bare)) and bare in returned
         return BREAK + token[len(bare) :] if code else token
 
-    rest = without_system_ids(PLACEHOLDER_RE.sub(BREAK, rest), system_ids)
-    rest = VALUE_TOKEN.sub(known_code, rest)
-    rest = re.sub(r"\[([1-9]\d?)\]", lambda m: BREAK if int(m.group(1)) <= sources else m.group(), rest)
     figures = KnownNumbers(returned)
-    return has_contact_data(rest, figures) or has_confidential_topic(rest, figures)
+    rest = PLACEHOLDER_RE.sub(BREAK, rest)
+    for judged in (without_system_ids(rest, system_ids), replace_system_ids(rest, system_ids)):
+        judged = VALUE_TOKEN.sub(known_code, judged)
+        judged = re.sub(
+            r"\[([1-9]\d?)\]", lambda m: BREAK if int(m.group(1)) <= sources else m.group(), judged
+        )
+        if has_contact_data(judged, figures) or has_confidential_topic(judged, figures):
+            return True
+    return False
 
 
 _FIGURE = re.compile(r"\d+(?:\.\d+)?")

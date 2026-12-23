@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import json
+import uuid
 from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
@@ -15,7 +16,7 @@ import pytest
 from django.conf import settings
 from django.test import Client, override_settings
 
-from platform_core.ai import gateway, runner
+from platform_core.ai import gateway, runner, tool_policy
 from platform_core.ai.models import AiGateway, AiToolPermission
 from platform_core.ai.provider import Usage
 from platform_core.authz.policy import Caller
@@ -272,8 +273,21 @@ def test_only_the_owner_revokes_a_tool(aw: AiWorld) -> None:
         path = f"/admin/ai/tool-permissions/{row.pk}/revoke"
         template = "/admin/ai/tool-permissions/{tool_permission_id}/revoke"
         version = if_match(row.row_version)
-        it = session_client(role_with(["ai.tool_policy.revoke"], "it_ops"))
-        refused(post(it, path, WHY, **version), template, "post", 403, "ACCESS_DENIED")
+        it, without = role_with(["ai.tool_policy.revoke"], "it_ops"), role_with([])
+        for n, c in enumerate((session_client(it), stale(it), session_client(without)), start=1):
+            refused(post(c, path, WHY, **version), template, "post", 403, "ACCESS_DENIED")
+            rows = denied("platform.ai_tool_permission.revoke")
+            assert len(rows) == n and rows[-1].resource_id == str(row.pk)
+            assert rows[-1].after == {"refused_with": "ACCESS_DENIED", "state": "ACTIVE"}
+        assert [x.actor_id for x in rows] == [it.pk, it.pk, without.pk]
+        nowhere = f"/admin/ai/tool-permissions/{uuid.uuid4()}/revoke"
+        refused(post(session_client(it), nowhere, WHY, **version), template, "post", 403, "ACCESS_DENIED")
+        last = denied("platform.ai_tool_permission.revoke")[-1]
+        assert last.after == {"refused_with": "ACCESS_DENIED", "state": None}
+        with pytest.raises(AccessDenied):  # also for a caller that is not the API
+            tool_policy.revoke(Caller(it.pk), row.pk, expected_version=row.row_version, reason="synthetic")
+        assert len(denied("platform.ai_tool_permission.revoke")) == 5
+        assert not IdempotencyRecord.objects.exists()
         row.refresh_from_db()
         assert row.status == "ACTIVE"
         ok(post(session_client(aw.owner.user), path, WHY, **version), template)

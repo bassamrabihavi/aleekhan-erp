@@ -100,7 +100,7 @@ DELETE on 4 append-only tables; no UPDATE on placeholders; EXECUTE on 13 helper 
   by the system);
 - types and units inside an expression, and the results of the golden cases;
 - that a layout field without a dynamic definition is a real built-in field of the form;
-- which roles may write, approve or publish (the approver of rules is decided, the grants follow with a later matrix), publication of S3 fields (N11-4), housekeeping-only retry (N11-8);
+- which roles may write, approve or publish (the approver of rules is decided, the grants follow with a later matrix), publication of S3 fields (design limit), housekeeping-only retry (N11-8);
 - audit and outbox rows of each change; the deletion job for AI texts.
 
 **Health samples** are append-only, the retention period is undecided, and no job may delete them today. So the table only grows, and after

@@ -188,16 +188,12 @@ class DismissNoteView(AssistantView):
 
 
 # ------------------------------------------------------------------------------------------ administration
-class GatewayView(Phase11View):
-    required_action = gateway.READ
-
-    def get(self, request: Request) -> Response:
-        return versioned(gateway.status(self.caller()))
-
-
-class _SwitchView(Phase11View):
+class _OwnerView(Phase11View):
     """Only the owner, and every refused attempt is audited. This is asked here, before ``run_idempotent``
     opens the unit of work that would take the audit row back."""
+
+    def require_owner(self, caller: Caller) -> None:
+        raise NotImplementedError
 
     def check_permissions(self, request: Request) -> None:
         refused: AccessDenied | MfaRequired | None = None
@@ -206,10 +202,23 @@ class _SwitchView(Phase11View):
         except (AccessDenied, MfaRequired) as exc:
             refused = exc
         caller = getattr(principal_of(request), "caller", None)
-        if request.method == "POST" and isinstance(caller, Caller) and self.required_action:
-            gateway.require_switch(caller, self.required_action, request_id=self.rid())
+        if request.method == "POST" and isinstance(caller, Caller):
+            self.require_owner(caller)
         if refused is not None:
             raise refused
+
+
+class GatewayView(Phase11View):
+    required_action = gateway.READ
+
+    def get(self, request: Request) -> Response:
+        return versioned(gateway.status(self.caller()))
+
+
+class _SwitchView(_OwnerView):
+    def require_owner(self, caller: Caller) -> None:
+        assert self.required_action is not None
+        gateway.require_switch(caller, self.required_action, request_id=self.rid())
 
 
 class EnableGatewayView(_SwitchView):
@@ -303,9 +312,12 @@ class RejectToolPermissionView(_DecideToolView):
     service = tool_policy.reject
 
 
-class RevokeToolPermissionView(_DecideToolView):
+class RevokeToolPermissionView(_OwnerView, _DecideToolView):
     required_action = tool_policy.REVOKE
     service = tool_policy.revoke
+
+    def require_owner(self, caller: Caller) -> None:
+        tool_policy.require_revoker(caller, self.kwargs["tool_permission_id"], request_id=self.rid())
 
 
 class BudgetView(Phase11View):
