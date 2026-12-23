@@ -51,12 +51,12 @@ stop a runner process from the web.
 
 **Default?** (a) yes, no user is assigned. **Blocks:** every new PHASE_11 page and action.
 
-**Answered in part: who approves and publishes a rule.** Exact card text. Question: «چه کسی قانون جدید سیستم را تأیید و منتشر
+**Answered in part: who approves and publishes a rule (DEC-111, logged as N11-3).** Exact card text. Question: «چه کسی قانون جدید سیستم را تأیید و منتشر
 کند؟». Chosen: «نفر دوم یا مالک», 2026-12-22 17:29 UTC. Consequence text of that option: «شما هم می‌توانید تأیید کنید، ولی نه
 قانونی را که خودتان نوشته‌اید.» This is option (b) for **rules only**: a second person or the owner approves and publishes, never an
 author of the rule, also when the author is the owner. The database refuses it by person (migration 1102).
 Still open: the rest of the table (who drafts, AI users, gateway, operations) and who approves layouts. No right is granted
-by a migration of 11.2; the grants follow with a later matrix. The decision log entry follows at integration.
+by a migration of 11.2; the grants follow with a later matrix. Logged as DEC-111.
 
 ## N11-2 (P1) — what the rule engine covers
 **Question.** Does page 47 replace the module rules, how do scopes rank, and which rule is first?
@@ -76,7 +76,7 @@ by a migration of 11.2; the grants follow with a later matrix. The decision log 
 - (b) As (a) but rollback also needs a second person. Safer against misuse, slower in an incident.
 - (c) Author may publish alone. Contradicts DEC-032.
 
-**Answered in part (card of N11-1, 2026-12-22 17:29 UTC):** the approver and publisher is a second person or the owner, never the
+**Answered in part = DEC-111 (2026-12-22 17:29 UTC):** the approver and publisher is a second person or the owner, never the
 author; option (c) is therefore out. **Still open:** start time, golden cases as a condition, and whether a rollback needs one
 person (a) or two (b). In both cases the author of the restored rule cannot put it back alone.
 
@@ -92,10 +92,10 @@ person (a) or two (b). In both cases the author of the restored rule cannot put 
 
 **Default?** (a) yes. **Blocks:** publish / retire field, approve / reject / publish / rollback layout, change values.
 
-## N11-5 (P0) — which data may be sent to the cloud provider: ANSWERED (option 1)
+## N11-5 = DEC-110 (P0) — which data may be sent to the cloud provider: ANSWERED (option 1)
 **Exact card text.** Question: «چه داده‌ای اجازه دارد به سرویس ابری دستیار فرستاده شود؟». Chosen: «سفارش و برنامه، بی‌نام».
 Consequence text of that option: «سفارش، سریال، برنامه و موجودی بدون نام مشتری؛ قیمت، حقوق و تماس هرگز.» The short label names
-orders and plan only; serials and stock come from the consequence text. The DEC id and log entry follow at integration.
+orders and plan only; serials and stock come from the consequence text. Logged as DEC-110.
 **Answer (2026-12-22 16:47 UTC), translated:** "orders, serials, plan and stock without customer names; price, payroll and contact data
 never". Not chosen: the same with customer names; help about the program only.
 
@@ -174,9 +174,9 @@ monitoring limits stay as they are in `docs/ops/JOB_MONITORING.md`. No value is 
 | DEC-024 | P1 | (a) no force stop | yes | all |
 | N11-1 | P0 | answered for rules: second person or owner, never the author; rest (a) | rest yes | engine; no page access |
 | N11-2 | P1 | (a) | structure only | catalogue |
-| N11-3 | P0 | approver answered (as N11-1); rest (a) | rest yes | drafts, simulation |
+| N11-3 | P0 | approver answered (DEC-111); rest (a) | rest yes | drafts, simulation |
 | N11-4 | P1 | (a) | yes | drafts, preview |
-| N11-5 | P0 | answered: option 1, without customer names | not applicable | gateway frame, filter, order / serial / plan tools |
+| N11-5 = DEC-110 | P0 | answered: option 1, without customer names | not applicable | gateway frame, filter, order / serial / plan tools |
 | N11-6 | P1 | (a) | not the period | gateway frame |
 | N11-7 | P1 | (a) | yes | all |
 | N11-8 | P1 | (a) | yes | read views |

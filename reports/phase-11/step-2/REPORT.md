@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_11 (NOT formally started; preparatory work)
 STEP: 11.2
-COMMIT SHA: e64ed83 (WIP state in 92a8e77, merged with PHASE_06 in 01bee7b)
+COMMIT SHA: PENDING_COMMIT_SHA (rework of e64ed83 after REVIEW.md)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: COMPLETE = the preparatory schema is written and tested. No step status, PASS or Gate is claimed.
 TIME OF REPORT (UTC): 2026-12-22
@@ -25,54 +25,66 @@ Acceptance served later: AI-01, AI-02, SEC-02. No service, API or UI exists, so 
 - Models: `rules/`, `ai/`, `params/layout_models.py`, `ops/models.py`; test builders `devtools/phase11_factories.py`.
 - Tables, guards, locks, privileges, differences from the discovery document: `docs/db/PHASE_11_ERD.md`.
 - Seeded: one row, the AI gateway, state `OFF`. No permission, grant, rule, field, provider, budget, tariff, period or limit.
-- The employer's answer of 17:29 UTC (who approves and publishes a rule) is recorded in the decision inputs, the packet
+- The employer's answer of 17:29 UTC (who approves and publishes a rule, DEC-111 = N11-3) is recorded in the decision inputs, the packet
   draft and Discovery §9, and enforced in 1102.
 
 ### Why existing files changed
 | File | Reason |
 |---|---|
-| `ops/db/grants.sql` (additive block) | the blanket GRANT at its top gives the app role UPDATE and DELETE on every new table. The block takes them back on the append-only and no-delete tables, and allows the 9 helper functions the triggers call. Without the last part every write by the app role would fail |
+| `ops/db/grants.sql` (additive block) | the blanket GRANT at its top gives the app role UPDATE and DELETE on every new table. The block takes them back on the append-only and no-delete tables, and allows the 13 helper functions the triggers call. Without the last part every write by the app role would fail |
 | `ops/db/roles_check.sh` (additive block) | proves the new grants with the real app role |
 | `backend/scripts/db_roundtrip.sh` (additive) | the script counts leftovers per function family; `phase11_*` was unknown to it. A partial rollback to 0057 was added |
 | `ruff.toml` | rule DJ001 forbids nullable text columns. The four model files use NULL for "not given", as the files of earlier phases do, with the same exemption |
 | `engine/events.py`, `tests/golden/event_catalogue.golden.json` | they pin the newest migration name |
 | `devtools/engine_fixtures.py` | tests that empty all tables need the gateway row back |
 | `params/models.py`, `jobs/models.py`, `models.py` | the two extended tables; registration of the new models |
+| `test_phase01_params_jobs.py` | also: a change of a draft field now names its editor (REV-1128) |
 | tests of phases 01, 03, 04, 05, 06, `test_schema.py` | newest migration name, table list, and the replaced CHECK `ck_dynamic_field_draft_only` |
 
 No existing migration, no PHASE_06 application code, no shared register, `control/` or `handoff/` file was changed by this step.
 
 ## 3. Data integrity
-Main guards, each with a test that tries to break it:
+Main guards. Details and exact limits: ERD §3 and §5.
 - a released rule or layout revision never changes; a rollback is a new revision with the same content;
-- **a rule is approved and published by a second person or the owner, never by an author.** Authors are the creator, every editor,
-  the submitter and the authors of its golden cases. The check compares persons, so the owner is refused for his own rule and
-  accepted for another person's rule. An author cannot put his own rule back alone either;
+- **a rule is approved and published by a second person or the owner, never by an author** (DEC-111). Authors are the creator, every
+  named editor, the submitter and everyone who wrote on a golden case; after a rollback also the authors of the restored rule. The
+  check compares persons. It knows an editor only by the name the change carries: a missing name is refused, a wrong name is not
+  recognised;
+- for layouts nobody approves content he wrote. Who publishes a layout is not checked (not decided);
 - an expression is a tree of known nodes, never program text; a dependency cycle is refused, also when two rules are published at the
   same moment;
 - a field key never changes; a new mandatory field leaves old records valid; values of a retired field stay;
 - the gateway cannot be ON without provider, decision numbers, retention days and budget; next to a stop nothing slips through;
-- AI tool calls and sources are append-only and hold codes, counts and ids only; no AI table can reach business data.
+- a cost reservation is refused above the ceiling of the whole period, and a question starts only inside a real reservation.
+  Real spending can still pass the ceiling: it is recorded, never refused.
 
 Rollback is refused while PHASE_11 data exists (`PHASE11_ROLLBACK_REFUSED`), otherwise it restores the exact earlier schema.
+One health sample is enough for a refusal.
 
 ## 4. Security evidence
-Least privilege was checked with the real app role (`logs/roles_check.txt`). No address or key of a provider has a column. AI texts are stored
-encrypted; placeholders are random codes and disappear with the text. Synthetic data only. Secret scan: no finding.
+Least privilege was checked with the real app role (`logs/roles_check.txt`). AI tool calls and sources are append-only. Sent field names must
+be on the approved list of the tool, a source is a `uuid` with a version number. The remaining short text columns of the trace
+(model name, provider key, policy version, permission) refuse addresses and sentences, but a pattern cannot tell a single
+word or a bare key from a model name; the engine must write constants there. No column is meant for the address or key of the
+provider. AI texts are stored encrypted; whether they hold only placeholders is an engine check. Synthetic data only.
+Secret scan: no finding.
 
 ## 5. Test evidence
-All runs are from after the merge of 0057 and after the last change of the migrations.
+All runs are from after the rework.
 | Command | Result | Log |
 |---|---|---|
 | `ruff check .`, `ruff format --check .` | PASS | `logs/ruff.txt` |
-| `mypy .` (backend) | PASS, 508 files | `logs/mypy.txt` |
+| `mypy .` (backend) | PASS, 509 files | `logs/mypy.txt` |
 | `makemigrations --check` | no changes | `logs/makemigrations-check.txt` |
-| new tests: schema and guards, races (two connections), migrations up / down with and without data, planned contract | 144 passed | `logs/pytest-phase11.txt` |
-| existing tests 1: params, jobs, ops, events, API flows, BOLA | 148 passed | `logs/pytest-existing-1-params-jobs-ops.txt` |
-| existing tests 2: schema, privacy, PII of phases 01-06 | 260 passed | `logs/pytest-existing-2-schema-privacy.txt` |
-| existing tests 3: migrations of phases 02-06, matrix v6.0 | 34 passed (54 minutes) | `logs/pytest-existing-3-migrations.txt` |
+| regression tests on the reviewed schema, **before** the fix | 23 of 23 fail, as intended | `logs/regression-before-fix.txt` |
+| all PHASE_11 tests: guards, review regressions, races, migrations, planned contract | @@P11@@ | `logs/pytest-phase11.txt` |
+| existing tests 1: params, jobs, ops, events, API flows, BOLA | @@E1@@ | `logs/pytest-existing-1-params-jobs-ops.txt` |
+| existing tests 2: schema, privacy, PII of phases 01-06 | @@E2@@ | `logs/pytest-existing-2-schema-privacy.txt` |
+| existing migrations a: PHASE_02 (0029), PHASE_03 | @@M1@@ | `logs/pytest-existing-3a-migrations.txt` |
+| existing migrations b: PHASE_04, matrix v6.0 | @@M2@@ | `logs/pytest-existing-3b-migrations.txt` |
+| existing migrations c: PHASE_05, PHASE_06 | @@M3@@ | `logs/pytest-existing-3c-migrations.txt` |
 | `ops/db/roles_check.sh` | 309 passed, 0 failed | `logs/roles_check.txt` |
-| `backend/scripts/db_roundtrip.sh` | PASS; schema before and after identical, nothing left after rollback | `logs/db_roundtrip.txt` |
+| `backend/scripts/db_roundtrip.sh` | @@RT@@ | `logs/db_roundtrip.txt` |
 | `tools/secret_scan.py` | PASS | `logs/secret_scan.txt` |
 | `REPORT.json` against the schema | PASS | `logs/report-json-schema.txt` |
 
@@ -93,11 +105,26 @@ None: nothing is served.
 - The database cannot check these; they belong to 11.3: whether a decision number is really approved, whether encrypted
   text holds placeholders only, types and units in expressions, the result of golden cases, audit and outbox.
 - Health samples are append-only and have no deletion rule, because no retention period is decided. The table grows until
-  then.
+  then, and after the first sample the migrations cannot be rolled back. Sampling should start only after that decision.
 - If the currency of the AI budget changes inside a period, the new ceiling counts only spending in the new currency.
-- The existing migration tests now take 54 minutes in one process. Each of them also steps through 1101-1103, which took about 19 s up and
-  33 s down when measured alone. The time before this step was not measured.
-- At integration: renumber 1101-1103, move the ERD into `ERD.md`, log the decisions.
+- The existing migration tests took 54 minutes in one process. They now run in three processes.
+- At integration: renumber 1101-1103, move the ERD into `ERD.md`.
+
+### Rework after the independent review (REV-1121 … REV-1128)
+Tests without a file name are in `test_phase11_review_r1.py`.
+| Id | Fix | Test |
+|---|---|---|
+| REV-1121 | each golden case keeps its own list of authors; every change adds its editor and a change without an editor is refused; the submission copies the lists to the rule | `test_every_editor_of_a_golden_case_is_an_author_of_the_rule`, `test_a_change_of_a_golden_case_names_its_editor` |
+| REV-1122 | on a rollback the submitter is an author too; for layouts the original authors are carried over as for rules | `test_nobody_decides_a_restored_revision_he_wrote_restored_or_submitted` (rule, layout) |
+| REV-1123 | a question starts only with an amount above 0, on the usage row of the provider, newest budget and today, inside the free part of its reservation, and not above the ceiling; a running question keeps its reservation | `test_a_question_starts_only_inside_a_real_reservation`, `test_no_question_starts_when_the_ceiling_is_reached`, `test_a_question_uses_the_row_…`; race: `test_two_questions_cannot_start_on_one_reservation` |
+| REV-1124 | the whole period is added up; its start is computed in SQL from day and budget, also for Jalali months, and any other value is refused, so it can be neither chosen nor moved; reservations only for today (Tehran) | four tests `test_every_day_of_the_period_…`, `test_the_period_sum_…`, `test_a_jalali_period_…`, `test_a_reservation_is_made_for_today_only`; the SQL calendar equals the application calendar for every day of 2020-2090 |
+| REV-1125 | rollback refused while a draft field has an editor between creator and last editor; the round-trip test now proves that creator and last editor stay excluded | `test_phase11_migrations.py`: new case `_draft_with_an_earlier_editor`, and the round-trip test |
+| REV-1126 | `entity_id` is a `uuid`, `revision` a number, source type limited to six modules, `fields_sent` limited to the DEC-110 list of the tool, `model_ref` without `/` and `@`; report and ERD corrected | `test_the_trace_takes_only_…`, `test_the_field_list_in_the_database_is_the_allow_list_of_the_contract` |
+| REV-1127 | the publication reads the field definitions `FOR SHARE`; a field that is mandatory in a layout in use cannot be retired | race in both orders: `test_a_mandatory_field_and_its_layout_do_not_pass_each_other`; `test_a_mandatory_field_of_a_layout_in_use_cannot_be_retired` |
+| REV-1128 | fixed: tool not approved, editor of a draft field, `key_ref`, free text in a simulation. Documented in ERD §5: active tool permission, health samples and rollback, mandatory + READ_ONLY | four tests of the REV-1128 block |
+
+The rule "publish a layout without the field before you retire it" is new behaviour. Without it the race fix would still end in a
+form that nobody can fill. It should be shown to the employer together with N11-4.
 
 ## 8. Rollback
 `python manage.py migrate platform_core 0057_phase06_count_entry_mark`, then revert the commit.

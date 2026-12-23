@@ -184,6 +184,7 @@ class RuleGoldenCase(AuditColumns):
     inputs = models.JSONField(default=dict)
     expected = models.CharField(max_length=100, blank=True)
     source_ref = models.CharField(max_length=200)
+    author_ids = models.JSONField(default=list)  # creator and every editor, trigger-maintained
 
     class Meta:
         db_table = "platform_rule_golden_case"
@@ -193,6 +194,7 @@ class RuleGoldenCase(AuditColumns):
             CheckConstraint(condition=_json_is_object("inputs"), name="ck_rule_golden_case_inputs_object"),
             CheckConstraint(condition=trimmed_nonempty("source_ref"), name="ck_rule_golden_case_source"),
             CheckConstraint(condition=Q(created_by__isnull=False), name="ck_rule_golden_case_author"),
+            CheckConstraint(condition=_json_array("author_ids"), name="ck_rule_golden_case_author_ids"),
             _row_version("rule_golden_case"),
         ]
         indexes = _audit_indexes("rulegold")

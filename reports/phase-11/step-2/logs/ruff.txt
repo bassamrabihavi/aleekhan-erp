@@ -1,4 +1,4 @@
 $ ruff check . && ruff format --check .
 All checks passed!
-804 files already formatted
+807 files already formatted
 exit 0

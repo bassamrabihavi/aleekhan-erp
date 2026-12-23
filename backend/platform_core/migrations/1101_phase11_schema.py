@@ -603,7 +603,10 @@ class Migration(migrations.Migration):
                     models.CheckConstraint(
                         condition=models.Q(
                             ("model_ref__isnull", True),
-                            ("model_ref__regex", "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,119}$"),
+                            (
+                                "model_ref__regex",
+                                "^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}(:[A-Za-z0-9][A-Za-z0-9_.-]{0,38})?$",
+                            ),
                             _connector="OR",
                         ),
                         name="ck_ai_request_model_ref",
@@ -613,6 +616,7 @@ class Migration(migrations.Migration):
                             models.Q(("state__in", ["RUNNING", "ANSWERED"]), _negated=True),
                             models.Q(
                                 ("provider_key__isnull", False),
+                                ("reserved_amount__gt", 0),
                                 ("reserved_amount__isnull", False),
                                 ("started_at__isnull", False),
                                 ("usage__isnull", False),
@@ -1171,7 +1175,7 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 ("entity_type", models.CharField(max_length=64)),
-                ("entity_id", models.CharField(max_length=64)),
+                ("entity_id", models.UUIDField()),
                 ("revision", models.CharField(blank=True, max_length=64, null=True)),
                 ("as_of", models.DateTimeField()),
                 ("stale", models.BooleanField()),
@@ -1188,22 +1192,20 @@ class Migration(migrations.Migration):
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
-                            ("entity_type__regex", "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){1,4}$"),
-                            ("entity_type__regex", "^[a-z][a-z0-9_]{2,63}$"),
-                            _connector="OR",
+                            (
+                                "entity_type__regex",
+                                "^(commercial|identity|material|planning|resource|warehouse)\\.[a-z][a-z0-9_]{0,48}$",
+                            )
                         ),
                         name="ck_ai_source_reference_type",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
-                            ("entity_id__regex", "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"),
-                            models.Q(
-                                ("revision__isnull", True),
-                                ("revision__regex", "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"),
-                                _connector="OR",
-                            ),
+                            ("revision__isnull", True),
+                            ("revision__regex", "^[1-9][0-9]{0,8}$"),
+                            _connector="OR",
                         ),
-                        name="ck_ai_source_reference_ids_only",
+                        name="ck_ai_source_reference_revision",
                     ),
                 ],
             },
@@ -2562,6 +2564,7 @@ class Migration(migrations.Migration):
                 ("inputs", models.JSONField(default=dict)),
                 ("expected", models.CharField(blank=True, max_length=100)),
                 ("source_ref", models.CharField(max_length=200)),
+                ("author_ids", models.JSONField(default=list)),
             ],
             options={
                 "db_table": "platform_rule_golden_case",
@@ -2592,6 +2595,19 @@ class Migration(migrations.Migration):
                     ),
                     models.CheckConstraint(
                         condition=models.Q(("created_by__isnull", False)), name="ck_rule_golden_case_author"
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            django.db.models.lookups.Exact(
+                                models.Func(
+                                    models.F("author_ids"),
+                                    function="jsonb_typeof",
+                                    output_field=models.CharField(),
+                                ),
+                                models.Value("array"),
+                            ),
+                        ),
+                        name="ck_rule_golden_case_author_ids",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(("row_version__gte", 1)),

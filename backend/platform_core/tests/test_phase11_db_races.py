@@ -12,12 +12,12 @@ import pytest
 from django.db import IntegrityError
 from django.db.models.functions import Now
 
-from platform_core.ai.models import AiBudget, AiUsage
+from platform_core.ai.models import AiBudget, AiRequest, AiUsage
 from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase11_factories as f
 from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.devtools.phase01_factories import user
-from platform_core.params.layout_models import DynamicFieldValue, DynamicFieldValueSet
+from platform_core.params.layout_models import DynamicFieldValue, DynamicFieldValueSet, FormLayoutRevision
 from platform_core.params.models import DynamicFieldDefinition
 from platform_core.rules.models import RuleGoldenCase, RuleRevision
 from platform_core.tests.test_phase05_db_races import _second_session_waits_for_first as waits
@@ -111,3 +111,50 @@ def test_a_value_next_to_the_retirement_of_its_field_is_refused() -> None:
 
     _lost(waits(write, retire), "ck_dynamic_field_value_published")
     assert not DynamicFieldValue.objects.exists()
+
+
+@pytest.mark.parametrize("retire_first", [True, False])
+def test_a_mandatory_field_and_its_layout_do_not_pass_each_other(retire_first: bool) -> None:
+    """REV-1127: publication reads the definition ``FOR SHARE``; whoever comes second is refused."""
+    fld, by = f.dynamic_field(), user()
+    rev = f.layout_draft(fields=[f.entry(fld.field_key, required=True)])
+    f.submit(rev)
+    f.approve(rev)
+
+    def retire() -> None:
+        DynamicFieldDefinition.objects.filter(pk=fld.pk).update(
+            status="RETIRED", retired_by=by, retired_at=Now()
+        )
+
+    def publish() -> None:
+        FormLayoutRevision.objects.filter(pk=rev.pk).update(
+            status="PUBLISHED", published_by=by, published_at=Now()
+        )
+
+    if retire_first:
+        _lost(waits(publish, retire), "ck_form_layout_revision_field_published")
+    else:
+        _lost(waits(retire, publish), "ck_dynamic_field_not_mandatory")
+    fld.refresh_from_db()
+    rev.refresh_from_db()
+    assert (fld.status, rev.status) == (
+        ("RETIRED", "APPROVED") if retire_first else ("PUBLISHED", "PUBLISHED")
+    )
+
+
+def test_two_questions_cannot_start_on_one_reservation() -> None:
+    """REV-1123: the start locks the usage row."""
+    f.gateway_on()
+    use = f.usage(reserved_amount=Decimal("1"))
+    first, second = f.ai_request(), f.ai_request()
+
+    def start(req: AiRequest) -> None:
+        AiRequest.objects.filter(pk=req.pk).update(
+            state="RUNNING",
+            started_at=Now(),
+            provider_key=f.PROVIDER,
+            usage=use,
+            reserved_amount=Decimal("1"),
+        )
+
+    _lost(waits(lambda: start(second), lambda: start(first)), "ck_ai_request_reserved")

@@ -12,7 +12,7 @@ import re
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 from importlib import import_module
 from pathlib import Path
@@ -292,8 +292,8 @@ def test_golden_cases_are_frozen_after_the_draft() -> None:
     rev = f.rule_draft()
     case = f.golden(rev)
     with refused("ck_rule_golden_case_inputs"):
-        _update(case, inputs={"syn_input": 1})
-    _update(case, expected="3")
+        _update(case, inputs={"syn_input": 1}, updated_by=user())
+    _update(case, expected="3", updated_by=user())
     f.submit(rev)
     for change in (
         lambda: _update(case, expected="4"),
@@ -352,7 +352,7 @@ def test_the_author_list_cannot_be_forged(draft: Any) -> None:
 
 
 def test_no_author_approves_or_publishes_a_rule_not_even_the_owner() -> None:
-    """Employer, 2026-12-22: a second person or the owner, never the author of the rule."""
+    """DEC-111 (= N11-3): a second person or the owner, never the author of the rule."""
     owner, editor, submitter, tester = user(), user(), user(), user()
     assignment(owner, "owner_admin", None)
     rev = f.rule_draft(author=owner)
@@ -834,16 +834,14 @@ def test_reservations_stop_at_the_ceiling_but_spending_is_always_recorded() -> N
         _update(use, reserved_amount=Decimal("1"))
 
 
-def test_a_month_ceiling_adds_up_the_days_of_the_period() -> None:
+def test_a_month_period_cannot_be_shortened() -> None:
+    """The sum over the period: ``test_phase11_review_r1.py``."""
     f.budget("10", period="MONTH", month_calendar="GREGORIAN")
     f.gateway_on()
-    first = date(2030, 1, 1)
-    f.usage(day=date(2030, 1, 3), period_started_on=first, reserved_amount=Decimal("7"))
-    with refused("ck_ai_usage_ceiling"):
-        f.usage(period_started_on=first, reserved_amount=Decimal("4"))
-    with refused("ck_ai_usage_period"):  # the period cannot be shortened to hide earlier use
-        f.usage(period_started_on=f.DAY, reserved_amount=Decimal("4"))
-    f.usage(day=date(2030, 2, 1), period_started_on=date(2030, 2, 1), reserved_amount=Decimal("4"))
+    first = f.today().replace(day=1)
+    with refused("ck_ai_usage_period"):
+        f.usage(period_started_on=first + timedelta(days=1), reserved_amount=Decimal("4"))
+    f.usage(period_started_on=first, reserved_amount=Decimal("4"))
 
 
 # ================================================================================ AI requests
@@ -855,7 +853,7 @@ def test_no_question_is_taken_or_sent_while_the_gateway_is_not_on() -> None:
         "REFUSED", question_ciphertext=None, outbound_question_ciphertext=None
     ).pk  # is stored
     f.gateway_on()
-    use = f.usage()
+    use = f.usage(reserved_amount=Decimal("1"))
     waiting = f.ai_request("NEEDS_CONFIRMATION")
     with refused("ck_ai_request_confirmed"):
         _update(waiting, state="QUEUED")
@@ -928,9 +926,9 @@ def test_trace_rows_are_append_only_and_hold_names_codes_and_ids_only() -> None:
     with refused("ck_ai_tool_call_nothing_sent"):
         f.tool_call(req, 2, outcome="DENIED")
     with refused("ck_ai_tool_call_tool_key"):
-        f.tool_call(req, 2, tool_key="payroll_lookup")
-    for values in ({"entity_id": "نام ساختگی"}, {"entity_id": "two words"}, {"revision": "a b"}):
-        with refused("ck_ai_source_reference_ids_only"):
+        f.tool_call(req, 2, tool_key="payroll_lookup", outcome="DENIED", record_count=0, fields_sent=[])
+    for values in ({"revision": "نام"}, {"revision": "a b"}):
+        with refused("ck_ai_source_reference_revision"):
             f.source(req, call, 2, **values)
     _update(req, state="FAILED", error_code="PROVIDER_UNREACHABLE", finished_at=Now())
     with refused("request_open"):

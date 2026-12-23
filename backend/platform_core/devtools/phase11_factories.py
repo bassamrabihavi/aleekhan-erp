@@ -9,6 +9,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
+from django.db.models import F
 from django.db.models.functions import Now
 from django.utils import timezone
 
@@ -27,6 +28,7 @@ from platform_core.ai.models import (
 from platform_core.identity.models import Role, User
 from platform_core.params.layout_models import FormLayout, FormLayoutRevision
 from platform_core.params.models import DynamicFieldDefinition
+from platform_core.product_identity.jalali import TEHRAN
 from platform_core.rules.models import RuleDefinition, RuleGoldenCase, RuleRevision
 
 from .phase01_factories import user
@@ -34,11 +36,15 @@ from .phase01_factories import user
 _seq = itertools.count(1)
 SEALED = b"synthetic-sealed-bytes"
 PROVIDER = "syn_provider"
-DAY = date(2030, 1, 15)
 
 
 def key(prefix: str = "syn") -> str:
     return f"{prefix}_{secrets.token_hex(4)}"
+
+
+def today() -> date:
+    """The day of the budget: Tehran, as in 1102."""
+    return timezone.localtime(timezone.now(), TEHRAN).date()
 
 
 def later(hours: int = 1) -> Any:
@@ -294,11 +300,11 @@ def ai_request(state: str = "QUEUED", **over: Any) -> AiRequest:
 
 def usage(**over: Any) -> AiUsage:
     values: dict[str, Any] = {
-        "day": DAY,
+        "day": today(),
         "provider_key": PROVIDER,
         "currency": "XTS",
         "budget": AiBudget.objects.order_by("-version_no").first(),
-        "period_started_on": DAY,
+        "period_started_on": today(),
     }
     return AiUsage.objects.create(**{**values, **over})
 
@@ -307,8 +313,8 @@ def running_request(**over: Any) -> AiRequest:
     """Gateway ON, the upper bound reserved, the request RUNNING."""
     if AiGateway.objects.get().state != "ON":
         gateway_on()
-    use = AiUsage.objects.filter(day=DAY).first() or usage()
-    AiUsage.objects.filter(pk=use.pk).update(reserved_amount=Decimal("1"))
+    use = AiUsage.objects.filter(day=today()).first() or usage()
+    AiUsage.objects.filter(pk=use.pk).update(reserved_amount=F("reserved_amount") + 1)
     req = ai_request(**over)
     _set(
         req,

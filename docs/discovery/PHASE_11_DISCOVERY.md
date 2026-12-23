@@ -8,9 +8,9 @@ Updated the same day: the employer answered **DEC-023 with (b), external cloud s
 the kind of provider only. He then answered **N11-5 with option 1** (16:47 UTC): orders, serials, plan and stock without
 customer names may be sent; price, payroll and contact data never. It is read narrowly: what the card did not name is not
 approved (N11-10). Still open: retention (N11-6), provider, account and cost ceiling (N11-9). Nothing is sent until these
-are decided. The decision log entries follow at integration; the exact card text is in the decision inputs.
+are decided. The exact card text is in the decision inputs.
 At 17:29 UTC he answered who approves and publishes a **rule**: a second person or the owner, never its author (approver part of
-N11-1 and N11-3; not layouts).
+N11-1 and N11-3; not layouts). The decision log now has both answers: DEC-110 = N11-5, DEC-111 = N11-3.
 Reworked after the independent review (`reports/phase-11/step-1/REVIEW.md`, REV-1101 … REV-1107).
 
 Pages: 36, 42 (both shared with PHASE_01), 45, 47 (`handoff/08_UI_AND_UX/UI_PAGE_PHASE_MAP.csv` l.37, 43, 46, 48). All
@@ -256,7 +256,7 @@ The matrix version number is the coordinator's. No migration of 11.2 grants anyt
 |---|---|---|
 | `platform.rule.read` | | OA, IT, AUD, CFGA, MGT, RED |
 | `platform.rule.draft`, `platform.rule.simulate` | | RED (simulate also CFGA) |
-| `platform.rule.approve`, `platform.rule.publish` | MFA, BA, SoD | CFGA **and OA** (employer, 2026-12-22 17:29 UTC: a second person or the owner, never an author of the rule; checked by person in the database) |
+| `platform.rule.approve`, `platform.rule.publish` | MFA, BA, SoD | CFGA **and OA** (DEC-111, 2026-12-22 17:29 UTC: a second person or the owner, never an author of the rule; checked by person in the database) |
 | `platform.config.layout.read` | | OA, IT, CFGA, RED |
 | `platform.config.layout.draft` | | RED |
 | `platform.config.layout.approve`, `.publish`, `platform.config.field.publish` | MFA, BA, SoD | CFGA; OA only if the employer says so (the answer above covers rules only) |

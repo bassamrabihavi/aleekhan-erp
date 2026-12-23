@@ -1,6 +1,6 @@
 $ ops/db/roles_check.sh
 == server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
-== throw-away database p11_roles, roles owner/app/ro with suffix db5a8116 (NOLOGIN, no password)
+== throw-away database p11_roles, roles owner/app/ro with suffix 4840b312 (NOLOGIN, no password)
 NOTICE:  database "p11_roles" does not exist, skipping
 == migrate as the owner role
 PASS all tables owned by the owner role
@@ -326,5 +326,5 @@ PASS all platform triggers enabled
 PASS audit triggers enabled  (trg_audit_event_append_only=O,trg_audit_event_no_truncate=O)
 PASS audit rows written by app are intact (2)
 == roles check: passed=309 failed=0
-== cleanup: drop p11_roles and roles *_db5a8116
+== cleanup: drop p11_roles and roles *_4840b312
 exit 0

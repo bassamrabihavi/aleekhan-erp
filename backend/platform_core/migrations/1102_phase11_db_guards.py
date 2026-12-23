@@ -7,9 +7,10 @@ message; generic functions of 0002 / 0008 / 0031 / 0047 are reused).
 1. ``updated_at`` / ``row_version`` on every mutable table; no DELETE of a new row except a runner heartbeat and the
    placeholders of a request whose text was deleted. Append-only: budget versions, tool calls, sources, health samples.
 2. Rule and layout revisions: lifecycle DRAFT -> IN_REVIEW -> APPROVED -> PUBLISHED -> SUPERSEDED (IN_REVIEW ->
-   REJECTED); content frozen after DRAFT; ``author_ids`` collects creator, editors and submitter, none of them decides;
-   for a rule also the authors of its golden cases, and none of them publishes it either, the owner included
-   (employer, 2026-12-22: a second person or the owner, never the author);
+   REJECTED); content frozen after DRAFT; ``author_ids`` collects creator, editors and submitter, and
+   on a rollback the authors of the restored revision; none of them decides. For a rule also every author and editor
+   of its golden cases, and none of them publishes it either, the owner included
+   (DEC-111 = N11-3, employer 2026-12-22: a second person or the owner, never the author);
    ``published_at`` is the statement time; a revision with ``restored_from`` repeats a released revision of the same
    owner exactly and is the only one that may skip DRAFT (N11-3 / N11-4 decide whether it also skips the review).
 3. Rule expression: closed tree (``phase11_expr_problem``): known operators, number of arguments, text literals, no
@@ -18,16 +19,19 @@ message; generic functions of 0002 / 0008 / 0031 / 0047 are reused).
    advisory lock, on publication. **Not checkable here** (11.3): type and unit of each node, golden-case evaluation,
    whether the decision is approved in the registry of code.
 4. Layout: closed field list; before review and publication: no hidden mandatory field, a condition names other
-   fields of the layout, a dynamic field is PUBLISHED for the same scope. Built-in field names are checked by the engine.
+   fields of the layout, a dynamic field is PUBLISHED for the same scope (read FOR SHARE) and is not retired while it is
+   mandatory in a layout in use. Built-in field names are checked by the engine.
 5. Dynamic field: DRAFT -> PUBLISHED -> RETIRED, frozen once published, publisher is no author; values only for a
    PUBLISHED field, existing record and canonical text; values survive the retirement. Nothing re-validates old records.
 6. AI: gateway edges and budget; requests start only while it is ON, texts are written once and can only be deleted,
-   an answer needs a source; trace rows only while the request runs; reservation under the ceiling (advisory lock).
+   an answer needs a source; trace rows only while the request runs, with field names of the DEC-110 list only;
+   reservations are made for today, under the ceiling of the whole period (advisory lock); a call starts only inside one.
 7. Job retry: a finished, unsuccessful run of the same unprotected type. No force stop exists.
 
 Frozen data: this file must not import application code (only the frozen helpers of migration 0040).
 """
 
+import json
 from importlib import import_module
 from typing import Any
 
@@ -66,6 +70,78 @@ APPEND_ONLY = (
 DELETABLE = ("platform_runner_heartbeat", "platform_ai_pseudonym")  # the second one by its own guard
 TOUCH = tuple(t for t in PHASE11_TABLES if t not in APPEND_ONLY and t != "platform_ai_pseudonym")
 NO_DELETE = tuple(t for t in PHASE11_TABLES if t not in APPEND_ONLY and t not in DELETABLE)
+
+# DEC-110 (N11-5): what may be sent, per tool = `ai_outbound_allow_list` of the contract (frozen copy, compared by a
+# test). The placeholder fields are sent as random codes. A new field or tool is a new decision and a new migration.
+OUTBOUND_FIELDS: dict[str, tuple[str, ...]] = {
+    "order_lookup": (
+        "order_no",
+        "order_type",
+        "order_date",
+        "requested_due_date",
+        "status",
+        "lines.line_no",
+        "lines.product_code",
+        "lines.quantity",
+        "lines.uom",
+        "lines.requested_due_date",
+        "lines.status",
+        "lines.serial_number",
+        "customer_id",
+        "brand_id",
+    ),
+    "serial_lookup": (
+        "serial_id",
+        "serial_number",
+        "line_no",
+        "product_code",
+        "status",
+        "allocated_at",
+        "customer_id",
+    ),
+    "serial_tracking": (
+        "serial.serial_id",
+        "serial.serial_number",
+        "serial.product_code",
+        "serial.status",
+        "order_versions.version",
+        "order_versions.reason",
+        "order_versions.created_at",
+        "events.occurred_at",
+        "events.kind",
+    ),
+    "commitment_status": (
+        "items.serial_id",
+        "items.version_no",
+        "items.committed_date",
+        "items.requested_due_date",
+        "items.firmness",
+        "items.status",
+        "items.unverified_constraints",
+    ),
+    "planning_overview": (
+        "as_of",
+        "active_serial_count",
+        "commitment_counts",
+        "line_load.line_id",
+        "line_load.demand_person_min",
+        "line_load.available_person_min",
+        "line_load.demand_machine_min",
+        "line_load.available_machine_min",
+        "bottlenecks.resource_kind",
+        "bottlenecks.load_minutes",
+        "bottlenecks.available_minutes",
+    ),
+    "stock_availability": (
+        "material_id",
+        "balances.on_hand_qty",
+        "balances.reserved_qty",
+        "balances.free_qty",
+        "balances.uom",
+        "snapshot.as_of",
+        "snapshot.freshness",
+    ),
+}
 
 _REVISION_EDGES = (
     ">DRAFT",
@@ -449,13 +525,14 @@ BEGIN
                         USING ERRCODE = 'check_violation';
                 END IF;
             END LOOP;
-            IF TG_TABLE_NAME = 'platform_rule_revision' THEN
-                -- the writers of the restored rule stay its authors; who only puts it back is not one, unless he
-                -- submits it to a second person
-                NEW.author_ids := src -> 'author_ids';
-                IF NEW.status <> 'PUBLISHED' AND NOT NEW.author_ids ? NEW.created_by_id::text THEN
-                    NEW.author_ids := NEW.author_ids || to_jsonb(NEW.created_by_id::text);
-                END IF;
+            -- the writers of the restored content stay its authors; who only puts it back is not one, unless it goes
+            -- to a second person: then he and the submitter are authors too
+            NEW.author_ids := src -> 'author_ids';
+            IF NEW.status <> 'PUBLISHED' AND NOT NEW.author_ids ? NEW.created_by_id::text THEN
+                NEW.author_ids := NEW.author_ids || to_jsonb(NEW.created_by_id::text);
+            END IF;
+            IF NEW.submitted_by_id IS NOT NULL AND NOT NEW.author_ids ? NEW.submitted_by_id::text THEN
+                NEW.author_ids := NEW.author_ids || to_jsonb(NEW.submitted_by_id::text);
             END IF;
         END IF;
     ELSE
@@ -481,7 +558,7 @@ BEGIN
         RAISE EXCEPTION 'ck_%_decided_by_other: an author, editor or submitter cannot decide the revision (DEC-032)', TG_TABLE_NAME
             USING ERRCODE = 'check_violation';
     END IF;
-    -- employer, 2026-12-22 (N11-1 (b), rules only): a second person or the owner, never the author, whatever role he has
+    -- DEC-111 (= N11-3, rules only): a second person or the owner, never the author, whatever role he has
     IF TG_TABLE_NAME = 'platform_rule_revision' AND NEW.published_by_id IS NOT NULL AND NEW.author_ids ? NEW.published_by_id::text THEN
         RAISE EXCEPTION 'ck_%_published_by_other: an author of the rule cannot publish it', TG_TABLE_NAME
             USING ERRCODE = 'check_violation';
@@ -528,7 +605,7 @@ CREATE FUNCTION phase11_rule_revision_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     problem text;
-    who uuid;
+    who text;
 BEGIN
     IF TG_OP = 'INSERT' OR OLD.status = 'DRAFT' THEN
         IF NOT public.phase11_inputs_ok(NEW.inputs) THEN
@@ -552,10 +629,10 @@ BEGIN
             RAISE EXCEPTION 'ck_rule_revision_no_cycle: the rule would depend on itself (RULE_EXPRESSION_CYCLE)' USING ERRCODE = 'check_violation';
         END IF;
         -- who wrote a golden case is an author too (the cases are frozen from now on)
-        FOR who IN SELECT DISTINCT w FROM public.platform_rule_golden_case, unnest(ARRAY[created_by_id, updated_by_id]) w
-                    WHERE revision_id = NEW.id AND w IS NOT NULL LOOP
-            IF NOT NEW.author_ids ? who::text THEN
-                NEW.author_ids := NEW.author_ids || to_jsonb(who::text);
+        FOR who IN SELECT DISTINCT w FROM public.platform_rule_golden_case c, jsonb_array_elements_text(c.author_ids) w
+                    WHERE c.revision_id = NEW.id LOOP
+            IF NOT NEW.author_ids ? who THEN
+                NEW.author_ids := NEW.author_ids || to_jsonb(who);
             END IF;
         END LOOP;
     END IF;
@@ -575,6 +652,18 @@ CREATE TRIGGER trg_platform_rule_revision_h_content BEFORE INSERT OR UPDATE ON p
 CREATE FUNCTION phase11_golden_case_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 BEGIN
+    -- everybody who wrote on the case; the submission adds them to the authors of the rule (DEC-111)
+    IF TG_OP = 'INSERT' THEN
+        NEW.author_ids := jsonb_build_array(NEW.created_by_id::text);
+    ELSE
+        NEW.author_ids := OLD.author_ids;
+        IF NEW.updated_by_id IS NULL THEN
+            RAISE EXCEPTION 'ck_rule_golden_case_editor: a change of a golden case names its editor' USING ERRCODE = 'check_violation';
+        END IF;
+        IF NOT NEW.author_ids ? NEW.updated_by_id::text THEN
+            NEW.author_ids := NEW.author_ids || to_jsonb(NEW.updated_by_id::text);
+        END IF;
+    END IF;
     IF jsonb_typeof(NEW.inputs) <> 'object' OR EXISTS (SELECT 1 FROM jsonb_each(NEW.inputs) e
                 WHERE e.key !~ '^[a-z][a-z0-9_]{2,63}$' OR jsonb_typeof(e.value) <> 'string' OR length(e.value #>> '{}') > 100) THEN
         RAISE EXCEPTION 'ck_rule_golden_case_inputs: inputs map a system key to a text of at most 100 characters' USING ERRCODE = 'check_violation';
@@ -600,6 +689,8 @@ BEGIN
             -- a figure exists exactly when it was computed (nothing is estimated)
             OR (i ->> 'availability' = 'COMPUTED') <> (coalesce(i ->> 'affected_count', '') ~ '^[0-9]{1,9}$')
             OR (i ->> 'availability' = 'COMPUTED') <> (i ->> 'as_of' IS NOT NULL)
+            OR coalesce(i ->> 'as_of' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?Z$', false)
+            OR coalesce(i ->> 'unavailable_reason' !~ '^[A-Z][A-Z0-9_]{1,63}$', false)
             OR (i ->> 'availability' <> 'COMPUTED' AND i ->> 'affected_count' IS NOT NULL) END) THEN
         RAISE EXCEPTION 'ck_rule_simulation_impacts: a figure only for a COMPUTED domain, with its time' USING ERRCODE = 'check_violation';
     END IF;
@@ -673,11 +764,14 @@ BEGIN
                 RAISE EXCEPTION 'ck_form_layout_revision_condition: the condition of % names other fields of the layout', f ->> 'field_key' USING ERRCODE = 'check_violation';
             END IF;
         END LOOP;
-        FOR d IN SELECT k.field_key FROM public.platform_dynamic_field_definition k
+        -- FOR SHARE, all definitions and in one order: a retirement waits for this layout or this layout sees it
+        FOR d IN SELECT k.field_key, k.status, k.entity_scope FROM public.platform_dynamic_field_definition k
                   WHERE k.field_key IN (SELECT x ->> 'field_key' FROM jsonb_array_elements(NEW.fields) x)
-                    AND (k.status <> 'PUBLISHED' OR k.entity_scope <> v_scope) LOOP
-            RAISE EXCEPTION 'ck_form_layout_revision_field_published: % is not a published field of this form (LAYOUT_FIELD_NOT_PUBLISHED)', d.field_key
-                USING ERRCODE = 'check_violation';
+                  ORDER BY k.id FOR SHARE LOOP
+            IF d.status <> 'PUBLISHED' OR d.entity_scope <> v_scope THEN
+                RAISE EXCEPTION 'ck_form_layout_revision_field_published: % is not a published field of this form (LAYOUT_FIELD_NOT_PUBLISHED)', d.field_key
+                    USING ERRCODE = 'check_violation';
+            END IF;
         END LOOP;
     END IF;
     RETURN NEW;
@@ -696,6 +790,22 @@ BEGIN
         NEW.author_ids := '[]'::jsonb;
     ELSE
         NEW.author_ids := OLD.author_ids;
+        IF NEW.status = 'DRAFT' AND NEW.updated_by_id IS NULL
+           AND (to_jsonb(NEW) - ARRAY['author_ids', 'updated_at', 'row_version', 'updated_by_id'])
+               IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['author_ids', 'updated_at', 'row_version', 'updated_by_id']) THEN
+            RAISE EXCEPTION 'ck_dynamic_field_editor: a change of the draft names its editor' USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.status = 'RETIRED' AND OLD.status = 'PUBLISHED' AND EXISTS (
+            SELECT 1 FROM public.platform_form_layout_revision r, jsonb_array_elements(r.fields) x
+             WHERE r.status IN ('PUBLISHED', 'SUPERSEDED') AND x ->> 'field_key' = NEW.field_key
+               AND ((x ->> 'required')::boolean OR coalesce(jsonb_typeof(x -> 'required_if'), 'null') <> 'null')
+               AND NOT EXISTS (  -- a later layout of the form has taken over already
+                    SELECT 1 FROM public.platform_form_layout_revision s
+                     WHERE s.layout_id = r.layout_id AND s.published_at > r.published_at
+                       AND s.effective_from <= statement_timestamp())) THEN
+            RAISE EXCEPTION 'ck_dynamic_field_not_mandatory: % is mandatory in a layout in use; publish a layout without it first', NEW.field_key
+                USING ERRCODE = 'check_violation';
+        END IF;
         IF OLD.status = 'DRAFT' THEN
             -- drafts of PHASE_01 have an empty list: creator and last editor are added here
             FOREACH who IN ARRAY ARRAY[OLD.created_by_id, OLD.updated_by_id]
@@ -849,12 +959,57 @@ $fn$;
 CREATE TRIGGER trg_platform_ai_budget_guard BEFORE INSERT ON public.platform_ai_budget
     FOR EACH ROW EXECUTE FUNCTION phase11_ai_budget_guard();
 
--- Reservation = the only thing that lets a call start. Spending afterwards is always recorded, also above the ceiling.
+-- First day of the period of a day, and the first day after it. The Jalali month is the 33-year arithmetic of the
+-- calendar module (product_identity/jalali.py); a test compares both day by day for 2020 to 2090.
+CREATE FUNCTION phase11_ai_period(p_period text, p_calendar text, p_day date, OUT first_day date, OUT next_first date)
+LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    probe date := p_day;
+    starts date[] := '{}';
+    n integer;
+BEGIN
+    IF p_period = 'DAY' THEN
+        first_day := p_day;
+        next_first := p_day + 1;
+    ELSIF p_calendar = 'GREGORIAN' THEN
+        first_day := date_trunc('month', p_day::timestamp)::date;
+        next_first := (date_trunc('month', p_day::timestamp) + interval '1 month')::date;
+    ELSE
+        FOR i IN 1..2 LOOP
+            n := ((probe - DATE '1600-03-20') % 12053) % 1461;  -- 33-year cycle, then 4-year cycle
+            IF n >= 366 THEN
+                n := (n - 1) % 365;
+            END IF;
+            starts := starts || (probe - (CASE WHEN n < 186 THEN n % 31 ELSE (n - 186) % 30 END));
+            probe := starts[1] + 31;  -- always inside the next month
+        END LOOP;
+        first_day := starts[1];
+        next_first := starts[2];
+    END IF;
+END;
+$fn$;
+
+-- Spent and reserved in the whole period of the day, days after it included; p_except = a row counted by the caller
+CREATE FUNCTION phase11_ai_period_used(p_budget uuid, p_day date, p_except uuid) RETURNS numeric
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT coalesce(sum(u.spent_amount + u.reserved_amount), 0)
+      FROM public.platform_ai_budget b
+     CROSS JOIN LATERAL public.phase11_ai_period(b.period, b.month_calendar, p_day) p
+      JOIN public.platform_ai_usage u ON u.currency = b.currency AND u.day >= p.first_day AND u.day < p.next_first
+     WHERE b.id = p_budget AND u.id IS DISTINCT FROM p_except;
+$fn$;
+
+CREATE FUNCTION phase11_ai_today() RETURNS date
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT (statement_timestamp() AT TIME ZONE 'Asia/Tehran')::date;
+$fn$;
+
+-- Cost lock order: usage row, gateway row, budget lock (this trigger runs with the usage row locked on UPDATE).
+-- Reserving is limited; spending afterwards is always recorded, also above the ceiling.
 CREATE FUNCTION phase11_ai_usage_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     b record;
-    used numeric;
     col text;
 BEGIN
     IF TG_OP = 'UPDATE' THEN
@@ -863,6 +1018,16 @@ BEGIN
                 RAISE EXCEPTION 'ck_ai_usage_only_grows: % cannot fall', col USING ERRCODE = 'restrict_violation';
             END IF;
         END LOOP;
+        IF NEW.reserved_amount < OLD.reserved_amount AND NEW.reserved_amount < (
+            SELECT coalesce(sum(reserved_amount), 0) FROM public.platform_ai_request WHERE usage_id = NEW.id AND state = 'RUNNING') THEN
+            RAISE EXCEPTION 'ck_ai_usage_running: the reservation of a running question is not given back' USING ERRCODE = 'check_violation';
+        END IF;
+    END IF;
+    -- the period follows from day and budget; nobody chooses or moves it
+    SELECT p.first_day INTO b FROM public.platform_ai_budget x
+     CROSS JOIN LATERAL public.phase11_ai_period(x.period, x.month_calendar, NEW.day) p WHERE x.id = NEW.budget_id;
+    IF FOUND AND NEW.period_started_on <> b.first_day THEN
+        RAISE EXCEPTION 'ck_ai_usage_period: the period start does not fit day and budget' USING ERRCODE = 'check_violation';
     END IF;
     IF NEW.reserved_amount > (CASE WHEN TG_OP = 'UPDATE' THEN OLD.reserved_amount ELSE 0 END) THEN
         -- FOR SHARE: once a stop has committed, no reservation made next to it can still slip through
@@ -875,16 +1040,10 @@ BEGIN
         IF b.id IS DISTINCT FROM NEW.budget_id OR b.currency <> NEW.currency THEN
             RAISE EXCEPTION 'ck_ai_usage_current_budget: a reservation uses the newest budget and its currency' USING ERRCODE = 'check_violation';
         END IF;
-        IF NEW.period_started_on <> (CASE
-                WHEN b.period = 'DAY' THEN NEW.day
-                WHEN b.month_calendar = 'GREGORIAN' THEN date_trunc('month', NEW.day)::date
-                ELSE NEW.period_started_on END)
-           OR NEW.day - NEW.period_started_on > 30 THEN
-            RAISE EXCEPTION 'ck_ai_usage_period: the period start does not fit the budget' USING ERRCODE = 'check_violation';
+        IF NEW.day <> public.phase11_ai_today() THEN
+            RAISE EXCEPTION 'ck_ai_usage_today: a reservation is made for the current day' USING ERRCODE = 'check_violation';
         END IF;
-        SELECT coalesce(sum(spent_amount + reserved_amount), 0) INTO used FROM public.platform_ai_usage
-         WHERE currency = NEW.currency AND day BETWEEN NEW.period_started_on AND NEW.day AND id <> NEW.id;
-        IF used + NEW.spent_amount + NEW.reserved_amount > b.ceiling_amount THEN
+        IF public.phase11_ai_period_used(b.id, NEW.day, NEW.id) + NEW.spent_amount + NEW.reserved_amount > b.ceiling_amount THEN
             RAISE EXCEPTION 'ck_ai_usage_ceiling: the cost ceiling would be passed (AI_BUDGET_REACHED)' USING ERRCODE = 'check_violation';
         END IF;
     END IF;
@@ -901,6 +1060,9 @@ BEGIN
     IF (to_jsonb(NEW) -> TG_ARGV[0]) IS DISTINCT FROM (to_jsonb(OLD) -> TG_ARGV[0]) AND (to_jsonb(NEW) ->> TG_ARGV[0]) IS NOT NULL THEN
         RAISE EXCEPTION 'ck_ai_text_write_once: %.% can only be deleted', TG_TABLE_NAME, TG_ARGV[0] USING ERRCODE = 'restrict_violation';
     END IF;
+    IF NEW.key_ref <> OLD.key_ref AND (to_jsonb(NEW) ->> TG_ARGV[0]) IS NOT NULL THEN
+        RAISE EXCEPTION 'ck_ai_text_write_once: %.key_ref stays with its text', TG_TABLE_NAME USING ERRCODE = 'restrict_violation';
+    END IF;
     RETURN NEW;
 END;
 $fn$;
@@ -913,8 +1075,13 @@ CREATE FUNCTION phase11_ai_request_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     g record;
+    u record;
+    b record;
     closed boolean;
 BEGIN
+    IF NEW.state = 'RUNNING' AND TG_OP = 'UPDATE' AND OLD.state <> 'RUNNING' THEN
+        SELECT * INTO u FROM public.platform_ai_usage WHERE id = NEW.usage_id FOR NO KEY UPDATE;  -- first lock, see above
+    END IF;
     IF NEW.state IN ('NEEDS_CONFIRMATION', 'QUEUED', 'RUNNING') AND (TG_OP = 'INSERT' OR NEW.state <> OLD.state) THEN
         SELECT state, provider_key INTO g FROM public.platform_ai_gateway WHERE id = 1 FOR SHARE;
         IF g.state IS DISTINCT FROM 'ON' THEN
@@ -922,6 +1089,21 @@ BEGIN
         END IF;
         IF NEW.state = 'RUNNING' AND NEW.provider_key IS DISTINCT FROM g.provider_key THEN
             RAISE EXCEPTION 'ck_ai_request_one_provider: only the provider of the gateway is called (P11-INV-14)' USING ERRCODE = 'check_violation';
+        END IF;
+        -- P11-INV-18: the call starts inside a real reservation; a missing usage or amount is refused by ck_ai_request_started
+        IF NEW.state = 'RUNNING' AND NEW.usage_id IS NOT NULL AND NEW.reserved_amount > 0 THEN
+            PERFORM pg_advisory_xact_lock(hashtextextended('phase11.ai_budget', 0));
+            SELECT * INTO b FROM public.platform_ai_budget ORDER BY version_no DESC LIMIT 1;
+            IF u.provider_key IS DISTINCT FROM g.provider_key OR u.budget_id IS DISTINCT FROM b.id OR u.day IS DISTINCT FROM public.phase11_ai_today() THEN
+                RAISE EXCEPTION 'ck_ai_request_usage_row: the cost row is not that of the provider, the newest budget and today' USING ERRCODE = 'check_violation';
+            END IF;
+            IF NEW.reserved_amount + (SELECT coalesce(sum(reserved_amount), 0) FROM public.platform_ai_request
+                                       WHERE usage_id = u.id AND state = 'RUNNING' AND id <> NEW.id) > u.reserved_amount THEN
+                RAISE EXCEPTION 'ck_ai_request_reserved: the upper bound of the call is not reserved' USING ERRCODE = 'check_violation';
+            END IF;
+            IF public.phase11_ai_period_used(b.id, u.day, NULL) > b.ceiling_amount THEN
+                RAISE EXCEPTION 'ck_ai_request_ceiling: the cost ceiling is reached (AI_BUDGET_REACHED)' USING ERRCODE = 'check_violation';
+            END IF;
         END IF;
     END IF;
     IF TG_OP = 'INSERT' THEN
@@ -981,6 +1163,12 @@ CREATE TRIGGER trg_platform_ai_request_text_deleted AFTER UPDATE ON public.platf
     FOR EACH ROW WHEN (OLD.text_deleted_at IS NULL AND NEW.text_deleted_at IS NOT NULL)
     EXECUTE FUNCTION phase11_ai_request_text_deleted();
 
+-- field names that may be sent, per tool (OUTBOUND_FIELDS)
+CREATE FUNCTION phase11_ai_outbound_fields() RETURNS jsonb
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT '@@OUTBOUND@@'::jsonb;
+$fn$;
+
 -- TG_ARGV = request states in which a row of this table may be added
 CREATE FUNCTION phase11_ai_child_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
@@ -992,8 +1180,9 @@ BEGIN
     IF NOT (r.state = ANY (TG_ARGV)) OR r.text_deleted_at IS NOT NULL THEN
         RAISE EXCEPTION 'ck_%_request_open: no row is added while the request is %', TG_TABLE_NAME, r.state USING ERRCODE = 'check_violation';
     END IF;
-    IF TG_TABLE_NAME = 'platform_ai_tool_call' AND NOT public.phase11_text_array_ok(n -> 'fields_sent', 50, '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){0,3}$') THEN
-        RAISE EXCEPTION 'ck_ai_tool_call_field_names: at most 50 distinct field names, never values' USING ERRCODE = 'check_violation';
+    IF TG_TABLE_NAME = 'platform_ai_tool_call' AND (NOT public.phase11_text_array_ok(n -> 'fields_sent', 50, '.')
+        OR (n ->> 'outcome' = 'RETURNED' AND NOT coalesce(n -> 'fields_sent' <@ (public.phase11_ai_outbound_fields() -> (n ->> 'tool_key')), false))) THEN
+        RAISE EXCEPTION 'ck_ai_tool_call_field_names: only field names approved for this tool (DEC-110), each once' USING ERRCODE = 'check_violation';
     END IF;
     IF TG_TABLE_NAME = 'platform_ai_source_reference' AND NOT EXISTS (
         SELECT 1 FROM public.platform_ai_tool_call
@@ -1024,7 +1213,7 @@ END;
 $fn$;
 CREATE TRIGGER trg_platform_ai_pseudonym_keep BEFORE UPDATE OR DELETE ON public.platform_ai_pseudonym
     FOR EACH ROW EXECUTE FUNCTION phase11_ai_pseudonym_keep();
-"""
+""".replace("@@OUTBOUND@@", json.dumps(OUTBOUND_FIELDS))
 
 _TRIGGERS_OF_FUNCTIONS = (
     ("trg_platform_ai_pseudonym_keep", "platform_ai_pseudonym"),
@@ -1055,10 +1244,14 @@ _TRIGGERS_OF_FUNCTIONS = (
 _FUNCTIONS = (
     "phase11_ai_pseudonym_keep()",
     "phase11_ai_child_guard()",
+    "phase11_ai_outbound_fields()",
     "phase11_ai_request_text_deleted()",
     "phase11_ai_request_guard()",
     "phase11_ai_title_guard()",
     "phase11_ai_usage_guard()",
+    "phase11_ai_today()",
+    "phase11_ai_period_used(uuid, date, uuid)",
+    "phase11_ai_period(text, text, date)",
     "phase11_ai_budget_guard()",
     "phase11_ai_gateway_guard()",
     "phase11_job_retry_guard()",

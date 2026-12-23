@@ -1,5 +1,6 @@
-$ pytest -q --reuse-db platform_core/tests/test_phase11_schema.py platform_core/tests/test_phase11_db_races.py platform_core/tests/test_phase11_migrations.py platform_core/tests/test_api_contract_planned_phase11.py
-........................................................................ [ 50%]
-........................................................................ [100%]
-144 passed in 238.00s (0:03:57)
+$ pytest -q --reuse-db platform_core/tests/test_phase11_schema.py platform_core/tests/test_phase11_review_r1.py platform_core/tests/test_phase11_db_races.py platform_core/tests/test_phase11_migrations.py platform_core/tests/test_api_contract_planned_phase11.py
+........................................................................ [ 43%]
+........................................................................ [ 86%]
+.......................                                                  [100%]
+167 passed in 246.93s (0:04:06)
 exit 0

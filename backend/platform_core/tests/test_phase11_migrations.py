@@ -11,7 +11,8 @@ from typing import Any
 
 import pytest
 from django.conf import settings
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
+from django.db.models.functions import Now
 
 from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase11_factories as f
@@ -76,9 +77,13 @@ def test_reverse_without_data_and_forward_restore_the_same_schema_and_keep_the_p
     assert _snapshot() == schema
     assert _catalogue() == catalogue
     assert _rows(GATEWAY) == [(1, "OFF", "NONE", None, 1)]
-    # the editors of before the round trip are still kept away from the publication
+    # creator and last editor of before the round trip are still kept away from the publication
     draft.refresh_from_db()
-    assert draft.status == "DRAFT"
+    for who in (draft.created_by, draft.updated_by):
+        with pytest.raises(IntegrityError, match="ck_dynamic_field_published_by_other"), transaction.atomic():
+            DynamicFieldDefinition.objects.filter(pk=draft.pk).update(
+                status="PUBLISHED", published_by=who, published_at=Now()
+            )
 
 
 def _change_gateway() -> None:
@@ -95,9 +100,17 @@ def _retry_run() -> None:
     _job_run(kind, "QUEUED", retry_of=_job_run(kind))
 
 
+def _draft_with_an_earlier_editor() -> None:
+    """REV-1125: PHASE_01 knows creator and last editor only; the one between would be forgotten."""
+    draft = f.dynamic_field(published=False)
+    for label in ("برچسب دوم", "برچسب سوم"):
+        DynamicFieldDefinition.objects.filter(pk=draft.pk).update(label_fa=label, updated_by=user())
+
+
 @pytest.mark.parametrize(
     ("table", "use"),
     [
+        ("platform_dynamic_field_definition", _draft_with_an_earlier_editor),
         ("platform_rule_definition", f.rule),
         ("platform_form_layout", f.layout),
         (

@@ -12,7 +12,7 @@ Order: N11-9, N11-1, N11-3, N11-2, DEC-024, N11-4, N11-8, N11-6, N11-7; later N1
 ## DEC-023 (P0) — answered, do not ask again
 The employer chose (b), an external cloud service, on 2026-12-22 16:46 UTC. It covers the kind of service only.
 
-## N11-5 (P0) — answered, do not ask again
+## N11-5 = DEC-110 (P0) — answered, do not ask again
 Option 1, on 2026-12-22 16:47 UTC: orders, serials, plan and stock without customer names; price, payroll and contact data
 never. To tell the employer: a person can still type a name in his own question. The system checks the text and shows what
 will be sent, but it cannot recognise every name.
@@ -35,7 +35,7 @@ Blocked while open: turning the assistant on.
 - (b) As (a), and the owner may also approve rules drafted by others.
 - (c) Only existing roles.
 
-Answered for **rules**, 2026-12-22 17:29 UTC («نفر دوم یا مالک»): a second person or the owner approves and publishes, never
+Answered for **rules** (DEC-111), 2026-12-22 17:29 UTC («نفر دوم یا مالک»): a second person or the owner approves and publishes, never
 the author. Do not ask this part again. To ask: who drafts, who approves layouts, who uses and controls the assistant.
 
 Blocked while open: access to all new pages.
@@ -46,7 +46,7 @@ Blocked while open: access to all new pages.
 - (b) As (a), but undoing also needs a second person.
 - (c) The author publishes alone (contradicts DEC-032).
 
-The approver is answered (see N11-1); (c) is out. To ask only: one person or two for undoing, and the two conditions
+The approver is answered (DEC-111, see N11-1); (c) is out. To ask only: one person or two for undoing, and the two conditions
 (tests must pass, never in the past).
 
 Blocked while open: publishing and undoing rules.

@@ -154,7 +154,7 @@ def test_dynamic_fields_are_drafts_with_immutable_key() -> None:
         DynamicFieldDefinition.objects.filter(pk=f.pk).update(status="ACTIVE")
     with db_refuses("immutable_column"):
         DynamicFieldDefinition.objects.filter(pk=f.pk).update(field_key="syn_other")
-    DynamicFieldDefinition.objects.filter(pk=f.pk).update(label_fa="برچسب تازه")
+    DynamicFieldDefinition.objects.filter(pk=f.pk).update(label_fa="برچسب تازه", updated_by=user())
 
 
 # ---------------------------------------------------------------------------------------------- jobs

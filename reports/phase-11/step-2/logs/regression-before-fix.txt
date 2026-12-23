@@ -1,0 +1,99 @@
+# regression tests of REVIEW.md on the reviewed schema (e64ed83), before the fix: all fail as expected
+FFFFFFFFFFFFFFFFFFF                                                      [100%]
+=================================== FAILURES ===================================
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   psycopg.errors.UndefinedFunction: function phase11_ai_period_used(uuid, date, unknown) does not exist
+    LINE 1: SELECT phase11_ai_period_used('f1bd5f95c51a4a818ab434a6c31fa...
+                   ^
+    HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+
+The above exception was the direct cause of the following exception:
+E   django.db.utils.ProgrammingError: function phase11_ai_period_used(uuid, date, unknown) does not exist
+    LINE 1: SELECT phase11_ai_period_used('f1bd5f95c51a4a818ab434a6c31fa...
+                   ^
+    HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+/tmp/p11venv/v/lib/python3.12/site-packages/psycopg/cursor.py:117: django.db.utils.ProgrammingError: function phase11_ai_period_used(uuid, date, unknown) does not exist
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   psycopg.errors.UndefinedFunction: function phase11_ai_period(unknown, unknown, date) does not exist
+    LINE 1: ...te, '2090-12-31'::date::date, '1 day') d, LATERAL phase11_ai...
+                                                                 ^
+    HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+
+The above exception was the direct cause of the following exception:
+E   django.db.utils.ProgrammingError: function phase11_ai_period(unknown, unknown, date) does not exist
+    LINE 1: ...te, '2090-12-31'::date::date, '1 day') d, LATERAL phase11_ai...
+                                                                 ^
+    HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+/tmp/p11venv/v/lib/python3.12/site-packages/psycopg/cursor.py:117: django.db.utils.ProgrammingError: function phase11_ai_period(unknown, unknown, date) does not exist
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   AttributeError: module 'platform_core.migrations.1102_phase11_db_guards' has no attribute 'OUTBOUND_FIELDS'
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_review_r1.py:227: AttributeError: module 'platform_core.migrations.1102_phase11_db_guards' has no attribute 'OUTBOUND_FIELDS'
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase11_review_r1.py::test_every_editor_of_a_golden_case_is_an_author_of_the_rule
+FAILED platform_core/tests/test_phase11_review_r1.py::test_a_change_of_a_golden_case_names_its_editor
+FAILED platform_core/tests/test_phase11_review_r1.py::test_nobody_decides_a_restored_revision_he_wrote_restored_or_submitted[published_rule]
+FAILED platform_core/tests/test_phase11_review_r1.py::test_nobody_decides_a_restored_revision_he_wrote_restored_or_submitted[published_layout]
+FAILED platform_core/tests/test_phase11_review_r1.py::test_a_question_starts_only_inside_a_real_reservation
+FAILED platform_core/tests/test_phase11_review_r1.py::test_no_question_starts_when_the_ceiling_is_reached
+FAILED platform_core/tests/test_phase11_review_r1.py::test_a_question_uses_the_row_of_its_provider_budget_and_day
+FAILED platform_core/tests/test_phase11_review_r1.py::test_every_day_of_the_period_counts_also_a_later_one
+FAILED platform_core/tests/test_phase11_review_r1.py::test_the_period_sum_covers_both_directions_and_stops_at_its_borders
+FAILED platform_core/tests/test_phase11_review_r1.py::test_a_jalali_period_has_one_start_that_cannot_be_chosen_or_moved
+FAILED platform_core/tests/test_phase11_review_r1.py::test_a_reservation_is_made_for_today_only
+FAILED platform_core/tests/test_phase11_review_r1.py::test_the_jalali_month_in_sql_equals_the_calendar_of_the_application
+FAILED platform_core/tests/test_phase11_review_r1.py::test_the_trace_takes_only_listed_field_names_record_ids_and_numbers
+FAILED platform_core/tests/test_phase11_review_r1.py::test_the_field_list_in_the_database_is_the_allow_list_of_the_contract
+FAILED platform_core/tests/test_phase11_review_r1.py::test_a_mandatory_field_of_a_layout_in_use_cannot_be_retired
+FAILED platform_core/tests/test_phase11_review_r1.py::test_no_returned_call_of_a_tool_that_is_not_approved
+FAILED platform_core/tests/test_phase11_review_r1.py::test_a_change_of_a_draft_field_names_its_editor
+FAILED platform_core/tests/test_phase11_review_r1.py::test_the_key_reference_stays_with_its_text
+FAILED platform_core/tests/test_phase11_review_r1.py::test_a_simulation_holds_codes_and_times_not_text
+19 failed in 3.24s
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+E   AssertionError: the second session did not wait for the first (finished with None)
+    assert False
+~/aleekhan-erp/backend/platform_core/tests/test_phase05_db_races.py:112: AssertionError: the second session did not wait for the first (finished with None)
+E   AssertionError: the second session did not wait for the first (finished with None)
+    assert False
+~/aleekhan-erp/backend/platform_core/tests/test_phase05_db_races.py:112: AssertionError: the second session did not wait for the first (finished with None)
+E   AssertionError: the second session did not wait for the first (finished with None)
+    assert False
+~/aleekhan-erp/backend/platform_core/tests/test_phase05_db_races.py:112: AssertionError: the second session did not wait for the first (finished with None)
+E   Failed: DID NOT RAISE RuntimeError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_migrations.py:130: Failed: DID NOT RAISE RuntimeError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase11_db_races.py::test_a_mandatory_field_and_its_layout_do_not_pass_each_other[True]
+FAILED platform_core/tests/test_phase11_db_races.py::test_a_mandatory_field_and_its_layout_do_not_pass_each_other[False]
+FAILED platform_core/tests/test_phase11_db_races.py::test_two_questions_cannot_start_on_one_reservation
+FAILED platform_core/tests/test_phase11_migrations.py::test_reverse_is_refused_while_phase11_is_used[platform_dynamic_field_definition-_draft_with_an_earlier_editor]
+4 failed, 15 deselected in 33.81s

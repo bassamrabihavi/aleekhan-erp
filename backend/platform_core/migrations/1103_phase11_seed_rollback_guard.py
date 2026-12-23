@@ -5,7 +5,8 @@ role or grant (N11-1), rule or golden case (N11-2 / N11-3), layout or field (N11
 provider, budget, tariff or ceiling (N11-9), tool permission, monitoring limit.
 
 Reverse: **refused** (``PHASE11_ROLLBACK_REFUSED``) while the reverse of 1101 would lose data: any row of a PHASE_11
-table except the untouched gateway row, a dynamic field that is not a plain PHASE_01 draft, or a job run that is a
+table except the untouched gateway row, a dynamic field that is not a plain PHASE_01 draft
+or has an editor between its creator and its last editor, or a job run that is a
 retry. Otherwise it does nothing: the gateway row disappears with its table.
 Frozen data: this file must not import application code.
 """
@@ -41,6 +42,9 @@ OTHER_USE = {
     "platform_ai_gateway": "row_version > 1 OR state <> 'OFF' OR provider_kind <> 'NONE'",
     "platform_dynamic_field_definition": (
         "status <> 'DRAFT' OR allowed_values IS NOT NULL OR reference_scope IS NOT NULL"
+        # an earlier editor of a draft: PHASE_01 keeps creator and last editor only, he could publish it afterwards
+        " OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(author_ids) a"
+        " WHERE a IS DISTINCT FROM created_by_id::text AND a IS DISTINCT FROM updated_by_id::text)"
     ),
     "platform_job_run": "retry_of_id IS NOT NULL",
 }

@@ -147,7 +147,8 @@ REVOKE UPDATE ON platform_ai_pseudonym FROM :"app";
 GRANT EXECUTE ON FUNCTION phase11_text_array_ok(jsonb, integer, text), phase11_canonical_ok(text, text),
     phase11_entity_table(text), phase11_entity_exists(text, uuid), phase11_expr_problem(jsonb, integer),
     phase11_expr_variables(jsonb), phase11_inputs_ok(jsonb), phase11_rule_cycle(uuid, jsonb),
-    phase11_layout_fields_problem(jsonb) TO :"app";
+    phase11_layout_fields_problem(jsonb), phase11_ai_period(text, text, date),
+    phase11_ai_period_used(uuid, date, uuid), phase11_ai_today(), phase11_ai_outbound_fields() TO :"app";
 
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";

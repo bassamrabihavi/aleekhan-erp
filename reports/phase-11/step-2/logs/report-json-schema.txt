@@ -1,3 +1,0 @@
-$ jsonschema validate REPORT.json against handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json
-REPORT.json valid
-exit 0

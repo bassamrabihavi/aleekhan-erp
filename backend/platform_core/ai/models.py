@@ -34,8 +34,11 @@ from platform_core.schema_common import (
     trimmed_nonempty,
 )
 
-REFERENCE_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"  # an id or revision, never a name or a sentence
-MODEL_REF_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,119}$"
+# module and table of a record the six approved tools read
+SOURCE_TYPE_PATTERN = r"^(commercial|identity|material|planning|resource|warehouse)\.[a-z][a-z0-9_]{0,48}$"
+SOURCE_REVISION_PATTERN = r"^[1-9][0-9]{0,8}$"  # a version number, shorter than any phone number
+# a model name with an optional tag: no "/", "@" or "://", so no address and no path
+MODEL_REF_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}(:[A-Za-z0-9][A-Za-z0-9_.-]{0,38})?$"
 PLACEHOLDER_PATTERN = r"^(CUSTOMER|BRAND)_[A-Z0-9]{8,32}$"
 CURRENCY_PATTERN = r"^[A-Z]{3}$"
 
@@ -55,7 +58,7 @@ class AiTool(models.TextChoices):
     PRODUCTION_STATUS = "production_status", "Production status"
 
 
-# N11-5 (employer, 2026-12-22): orders, serials, plan and stock. The other four wait for N11-10.
+# DEC-110 (= N11-5, employer, 2026-12-22): orders, serials, plan and stock. The other four wait for N11-10.
 APPROVED_TOOLS = [
     AiTool.ORDER_LOOKUP,
     AiTool.SERIAL_LOOKUP,
@@ -359,6 +362,7 @@ class AiRequest(models.Model):
                     provider_key__isnull=False,
                     usage__isnull=False,
                     reserved_amount__isnull=False,
+                    reserved_amount__gt=0,
                 ),
                 name="ck_ai_request_started",
             ),
@@ -462,7 +466,7 @@ class AiSourceReference(models.Model):
     source_no = models.IntegerField()
     tool_call = _fk("platform_core.AiToolCall")  # its tool_key is the contract ``tool_key``
     entity_type = models.CharField(max_length=64)
-    entity_id = models.CharField(max_length=64)
+    entity_id = models.UUIDField()
     revision = models.CharField(max_length=64, null=True, blank=True)
     as_of = models.DateTimeField()
     stale = models.BooleanField()
@@ -473,13 +477,11 @@ class AiSourceReference(models.Model):
             UniqueConstraint(fields=["request", "source_no"], name="uq_ai_source_reference_no"),
             CheckConstraint(condition=Q(source_no__gte=1), name="ck_ai_source_reference_no_pos"),
             CheckConstraint(
-                condition=Q(entity_type__regex=PERMISSION_PATTERN) | Q(entity_type__regex=SYSTEM_KEY_PATTERN),
-                name="ck_ai_source_reference_type",
+                condition=Q(entity_type__regex=SOURCE_TYPE_PATTERN), name="ck_ai_source_reference_type"
             ),
             CheckConstraint(
-                condition=Q(entity_id__regex=REFERENCE_PATTERN)
-                & (Q(revision__isnull=True) | Q(revision__regex=REFERENCE_PATTERN)),
-                name="ck_ai_source_reference_ids_only",
+                condition=Q(revision__isnull=True) | Q(revision__regex=SOURCE_REVISION_PATTERN),
+                name="ck_ai_source_reference_revision",
             ),
         ]
         indexes = [models.Index(fields=["tool_call"], name="ix_aisrc_tool_call")]
