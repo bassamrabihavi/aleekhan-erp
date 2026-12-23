@@ -1106,7 +1106,14 @@ def test_every_catalogued_phase06_event_is_asserted_in_this_file() -> None:
         )
     ]
     assert len(phase06) >= 50
-    missing = [e for e in phase06 if f'emitted("{e}"' not in src]
+    # 06.6: the input-need events are asserted by the integration tests (outbox row + payload there)
+    integ = (Path(__file__).parent / "test_phase06_integration.py").read_text(encoding="utf-8")
+    missing = [
+        e
+        for e in phase06
+        if f'emitted("{e}"' not in src
+        and not (e.startswith("warehouse.input_need.") and f'event_type="{e}"' in integ)
+    ]
     assert missing == [], missing
 
 

@@ -34,7 +34,8 @@ P04_HEAD = (APP, "0045_phase04_integration")
 P05_SEED = (APP, "0048_phase05_seed_catalogue")
 # PHASE_06 0051-0054 (06.2) sit on top: empty in these tests, they reverse first (refused while PHASE_06 data
 # or a v6.0 role holder exists - test_phase06_migrations.py)
-HEAD = (APP, "0057_phase06_count_entry_mark")  # 06.4: 0056 DEC-095 (c) + 0057 REV-0641
+# 06.4: 0056 DEC-095 (c) + 0057 REV-0641; 06.6: 0058 + 0059
+HEAD = (APP, "0059_phase06_profile_revision_decision_guard")
 GUARDS05 = import_module("platform_core.migrations.0047_phase05_db_guards")
 SEED05 = import_module("platform_core.migrations.0048_phase05_seed_catalogue")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")

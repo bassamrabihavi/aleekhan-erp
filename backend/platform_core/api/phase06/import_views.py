@@ -200,14 +200,14 @@ class ImportBatchesView(Phase06View):
                 refuse(R6.INVALID, field="document_revision_id", detail="a CLEAN xlsx document revision")
             if doc.sha256 != data["expected_sha256"]:
                 refuse(R6.INVALID, field="expected_sha256", detail="the file is not the expected one")
-            res = imp.import_stock_workbook(
+            res = imp.import_stock_workbook_with_retry(  # 06.6: retries + backoff on transient failures
                 caller,
                 rev.profile_id,
                 content=load_document_bytes(doc),
                 original_name=doc.original_name,
                 source_as_of=data.get("source_as_of"),
                 request_id=rid,
-            )
+            ).result
             b = ImportBatch.objects.select_related("source").get(pk=res.batch.pk)
             return stored(201 if res.created else 200, S.import_batch(b), b.row_version)
 

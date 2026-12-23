@@ -474,6 +474,9 @@ from platform_core.resources import models as _resources_models  # noqa: E402,F4
 from platform_core.supply import material_models as _supply_material_models  # noqa: E402,F401
 from platform_core.supply import models as _supply_models  # noqa: E402,F401
 from platform_core.toolroom import models as _toolroom_models  # noqa: E402,F401
+
+# PHASE_06 / 06.6: warehouse input signals + input needs (warehouse integration).
+from platform_core.warehouse import integration_models as _warehouse_integration_models  # noqa: E402,F401
 from platform_core.warehouse import models as _warehouse_models  # noqa: E402,F401
 from platform_core.workflow import models as _workflow_models  # noqa: E402,F401
 from platform_core.workforce import models as _workforce_models  # noqa: E402,F401

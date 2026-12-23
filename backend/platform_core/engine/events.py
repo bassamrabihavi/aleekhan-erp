@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.0057_phase06_count_entry_mark"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.0059_phase06_profile_revision_decision_guard"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -1523,6 +1523,33 @@ _PHASE06: tuple[EventSpec, ...] = (
         "supply.requirement_run",
         "net requirement run stored (gated by DEC-015 / DEC-017 / DEC-106)",
         {"id": U, "row_count": N},
+    ),
+    # 06.6: input-need queue of the warehouse consumer (an upstream change hit an OPEN separation / GAP case;
+    # nothing is changed automatically) and the give-up record of a Rahkaran import retried with backoff
+    *(
+        _spec(
+            f"warehouse.input_need.{v}",
+            WH,
+            "warehouse.input_need",
+            f"warehouse input need {v} (an upstream change hit open warehouse work; never auto-changed)",
+            {
+                "id": U,
+                "kind": CODE,
+                "target_type": CODE,
+                "separation_id": _NU,
+                "gap_case_id": _NU,
+                "serial_id": _NU,
+                "status": CODE,
+            },
+        )
+        for v in ("raised", "resolved", "dismissed")
+    ),
+    _spec(
+        "platform.integration.import_failed",
+        INT,
+        "platform.integration_source",
+        "Rahkaran import gave up after its retries (rolled back, nothing stored); hash and error code only",
+        {"source_code": KEY, "sha256": SHA, "attempts": N, "error_code": CODE},
     ),
 )
 

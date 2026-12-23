@@ -1,7 +1,7 @@
 {
- "_note": "Golden event catalogue (PHASE_01 / 01.6). Generated from platform_core/engine/events.py and reviewed: every outbox event type of PHASE_00 + PHASE_01 (+ PHASE_02 / 02.2: identity.serial.allocated; + PHASE_02 / 02.3: the identity.* / commercial.* engine events; + 02.4: planning rejection, external references; + 02.6: batch applied / apply failed, product class imported, legacy codes registered) with producer module, aggregate type, sensitivity (S1: ids, status codes, counts only), current and accepted schema versions and the JSON Schema of each payload version. A change of this file is a contract change (new version + reviewed commit). 02.8 Gate follow-up: commercial.change_request.expired (DEC-059 amendment 2026-11-17). PHASE_03 / 03.3: the engineering.* / supply.* / toolroom.* / commercial.cliche_artwork.* domain-engine events (DEC-007/008/009/029/062/063/064). PHASE_03 / 03.6: engineering.extraction_run.requeued (DEC-073 PROVISIONAL). PHASE_04 / 04.3: the material.* / engineering.bom_revision.* / opc_revision.* / time_* / package.released|superseded / production_sheet.* domain-engine events (DEC-010/011/031/074-080 PROVISIONAL). PHASE_04 / 04.4: engineering.material_role.* / bom_attribute.* / resource_class.changed / operation_template.* / waste_rule.* / bom_import.staged / time_study.changed (reference data and DRAFT edits behind the routed operations). PHASE_04 / 04.6: engineering.bom_import.validated|failed (legacy BOM dry run) and engineering.bom_column_map.confirmed|rejected (DEC-031 (a); apply stays closed). PHASE_05 / 05.3: the planning.* / resource.calendar* domain-engine events (programs, forecast consumption, calendars, scenarios, solver runs, schedule versions, commitments, transfers, estimates, FastTrack; DEC-013/014/034/084-093 PROVISIONAL; REV-0524). PHASE_05 / 05.4: resource.line.created|changed, workforce.member|skill|absence|shift_assignment.* and maintenance.machine|downtime.* (line register, roster, machine register behind the routed operations; DEC-084 PROVISIONAL). PHASE_05 / 05.6: planning.repair_need.raised|resolved|dismissed (repair-need queue of the committed schedule raised by the planning input consumer; never an automatic repair). PHASE_06 / 06.3: the warehouse.* / qa.material_hold.* / integration.import_profile* / integration.reconciliation* / platform.integration.source_cells_stored / supply.requirement_run.computed domain-engine events (receipts, moves, returns, reversals, counts, opening, QA holds, lots, separations, reservations, GAP cases, Rahkaran snapshots, import profiles, reconciliation, requirement run; S1, never a quantity, code, name, grade or price; DEC-015/016/017/095-106 PROVISIONAL). Human-readable copy: docs/integration/EVENT_CATALOGUE.md.",
+ "_note": "Golden event catalogue (PHASE_01 / 01.6). Generated from platform_core/engine/events.py and reviewed: every outbox event type of PHASE_00 + PHASE_01 (+ PHASE_02 / 02.2: identity.serial.allocated; + PHASE_02 / 02.3: the identity.* / commercial.* engine events; + 02.4: planning rejection, external references; + 02.6: batch applied / apply failed, product class imported, legacy codes registered) with producer module, aggregate type, sensitivity (S1: ids, status codes, counts only), current and accepted schema versions and the JSON Schema of each payload version. A change of this file is a contract change (new version + reviewed commit). 02.8 Gate follow-up: commercial.change_request.expired (DEC-059 amendment 2026-11-17). PHASE_03 / 03.3: the engineering.* / supply.* / toolroom.* / commercial.cliche_artwork.* domain-engine events (DEC-007/008/009/029/062/063/064). PHASE_03 / 03.6: engineering.extraction_run.requeued (DEC-073 PROVISIONAL). PHASE_04 / 04.3: the material.* / engineering.bom_revision.* / opc_revision.* / time_* / package.released|superseded / production_sheet.* domain-engine events (DEC-010/011/031/074-080 PROVISIONAL). PHASE_04 / 04.4: engineering.material_role.* / bom_attribute.* / resource_class.changed / operation_template.* / waste_rule.* / bom_import.staged / time_study.changed (reference data and DRAFT edits behind the routed operations). PHASE_04 / 04.6: engineering.bom_import.validated|failed (legacy BOM dry run) and engineering.bom_column_map.confirmed|rejected (DEC-031 (a); apply stays closed). PHASE_05 / 05.3: the planning.* / resource.calendar* domain-engine events (programs, forecast consumption, calendars, scenarios, solver runs, schedule versions, commitments, transfers, estimates, FastTrack; DEC-013/014/034/084-093 PROVISIONAL; REV-0524). PHASE_05 / 05.4: resource.line.created|changed, workforce.member|skill|absence|shift_assignment.* and maintenance.machine|downtime.* (line register, roster, machine register behind the routed operations; DEC-084 PROVISIONAL). PHASE_05 / 05.6: planning.repair_need.raised|resolved|dismissed (repair-need queue of the committed schedule raised by the planning input consumer; never an automatic repair). PHASE_06 / 06.3: the warehouse.* / qa.material_hold.* / integration.import_profile* / integration.reconciliation* / platform.integration.source_cells_stored / supply.requirement_run.computed domain-engine events (receipts, moves, returns, reversals, counts, opening, QA holds, lots, separations, reservations, GAP cases, Rahkaran snapshots, import profiles, reconciliation, requirement run; S1, never a quantity, code, name, grade or price; DEC-015/016/017/095-106 PROVISIONAL). Human-readable copy: docs/integration/EVENT_CATALOGUE.md. (+ PHASE_06 / 06.6: warehouse input-need queue, Rahkaran import give-up record.)",
  "source_system": "aleekhan-erp",
- "schema_migration_head": "platform_core.0057_phase06_count_entry_mark",
+ "schema_migration_head": "platform_core.0059_phase06_profile_revision_decision_guard",
  "catalogue": {
   "commercial.change_request.applied": {
    "event_type": "commercial.change_request.applied",
@@ -10872,6 +10872,47 @@
     }
    }
   },
+  "platform.integration.import_failed": {
+   "event_type": "platform.integration.import_failed",
+   "producer": "platform_core.integration",
+   "aggregate_type": "platform.integration_source",
+   "description": "Rahkaran import gave up after its retries (rolled back, nothing stored); hash and error code only",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "attempts",
+      "error_code",
+      "sha256",
+      "source_code"
+     ],
+     "properties": {
+      "attempts": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "error_code": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "sha256": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{64}$"
+      },
+      "source_code": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]{0,99}$"
+      }
+     }
+    }
+   }
+  },
   "platform.integration.source_cells_stored": {
    "event_type": "platform.integration.source_cells_stored",
    "producer": "platform_core.integration",
@@ -12592,6 +12633,237 @@
        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
       },
       "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "warehouse.input_need.dismissed": {
+   "event_type": "warehouse.input_need.dismissed",
+   "producer": "platform_core.warehouse",
+   "aggregate_type": "warehouse.input_need",
+   "description": "warehouse input need dismissed (an upstream change hit open warehouse work; never auto-changed)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "gap_case_id",
+      "id",
+      "kind",
+      "separation_id",
+      "serial_id",
+      "status",
+      "target_type"
+     ],
+     "properties": {
+      "gap_case_id": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "separation_id": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "serial_id": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "target_type": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "warehouse.input_need.raised": {
+   "event_type": "warehouse.input_need.raised",
+   "producer": "platform_core.warehouse",
+   "aggregate_type": "warehouse.input_need",
+   "description": "warehouse input need raised (an upstream change hit open warehouse work; never auto-changed)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "gap_case_id",
+      "id",
+      "kind",
+      "separation_id",
+      "serial_id",
+      "status",
+      "target_type"
+     ],
+     "properties": {
+      "gap_case_id": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "separation_id": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "serial_id": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "target_type": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "warehouse.input_need.resolved": {
+   "event_type": "warehouse.input_need.resolved",
+   "producer": "platform_core.warehouse",
+   "aggregate_type": "warehouse.input_need",
+   "description": "warehouse input need resolved (an upstream change hit open warehouse work; never auto-changed)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "gap_case_id",
+      "id",
+      "kind",
+      "separation_id",
+      "serial_id",
+      "status",
+      "target_type"
+     ],
+     "properties": {
+      "gap_case_id": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "separation_id": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "serial_id": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "target_type": {
        "type": "string",
        "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
       }
