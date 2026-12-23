@@ -1,8 +1,8 @@
 # bash ../ops/db/roles_check.sh ~/aleekhan-erp/reports/phase-08/step-2/logs/roles_check
-# head 57ab5f8 + uncommitted 08.2 work-ahead, 2026-12-23T00:51:45Z
+# head b5bf1a5 + uncommitted 08.3 and rework of 08.2, 2026-12-23T03:26:50Z
 == server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
-== throw-away database p08_roles_check, roles owner/app/ro with suffix d3c63617 (NOLOGIN, no password)
-NOTICE:  database "p08_roles_check" does not exist, skipping
+== throw-away database aleekhan_roles_check, roles owner/app/ro with suffix 232a1881 (NOLOGIN, no password)
+NOTICE:  database "aleekhan_roles_check" does not exist, skipping
 == migrate as the owner role
 PASS all tables owned by the owner role
 == app role: allowed runtime path
@@ -325,5 +325,5 @@ PASS all platform triggers enabled
 PASS audit triggers enabled  (trg_audit_event_append_only=O,trg_audit_event_no_truncate=O)
 PASS audit rows written by app are intact (2)
 == roles check: passed=307 failed=0
-== cleanup: drop p08_roles_check and roles *_d3c63617
+== cleanup: drop aleekhan_roles_check and roles *_232a1881
 exit=0

@@ -273,7 +273,7 @@ quantities of products as positive integers with PIECE / PAIR, other values `num
 |---|---|---|---|
 | `quality_grade` | code, name_fa, applies_to, rank NULL, status, approved_by | UNIQUE(applies_to, code); partial UNIQUE(rank) for APPROVED PRODUCT; CHECK MATERIAL ⇒ rank NULL; rank frozen after approval (trigger); approved_by ≠ created_by | `phase08_quality_core` |
 | `quality_spec` | code, subject, **customer FK NOT NULL**, product_class FK NULL (PRODUCT only), material FK (MATERIAL only) | UNIQUE(code); UNIQUE(customer, product_class) with NULL as a value; UNIQUE(customer, material); CHECK references fit the subject; product_class is a product type (trigger); §5.1 | core |
-| `quality_spec_revision` | spec FK, revision_no, status, sample_plan_revision FK NULL, source document FK | UNIQUE(spec, revision_no); one APPROVED per spec (partial UNIQUE); one level per customer (trigger, §5.1); decided_by ≠ created_by and ≠ submitted_by; immutable after DRAFT (trigger) | core |
+| `quality_spec_revision` | spec FK, revision_no, status, sample_plan_revision FK NULL, source document FK | effective_from / effective_to; UNIQUE(spec, revision_no); periods in force of one spec never overlap (EXCLUDE, §6.1); one level per customer in a period (trigger, §5.1); decided_by ≠ author, submitter or any editor; immutable after DRAFT (trigger) | core |
 | `quality_spec_characteristic`, `…_grade_criterion` | revision FK, no, target / lower / upper / uom; grade FK, text | UNIQUE(revision, no); CHECK lower ≤ target ≤ upper where present; UOM when a limit exists | core |
 | `quality_sample_plan`, `…_revision`, `…_rule` | quantity range, sample size, accept / reject | UNIQUE(plan, revision_no); no overlapping range (exclusion); as revision above | core |
 | `quality_defect` | code, severity, status | UNIQUE(code); severity frozen after approval (trigger) | core |
@@ -349,6 +349,11 @@ Invariants:
 ### 6.1 Spec and sampling revision — PROPOSED
 `DRAFT → IN_REVIEW → APPROVED → SUPERSEDED | RETIRED`; `IN_REVIEW → REJECTED` (a new revision follows). Same pattern as
 `TechnicalPackage` (STATE_EVENT l.5).
+- **No gap (standards).** In force = APPROVED and effective_from ≤ now < effective_to (null = open). A revision approved with a later start ends the one
+  before it at that start; until then the old one stays APPROVED and in force. A start now ends it at once (SUPERSEDED). Retiring a revision that has not
+  started gives the one before it its old end back. A revision whose period is over is written SUPERSEDED by the next approval; reads use the period only.
+- **Second person (all of §6.1, §6.2, permit, action plan).** Nobody decides content he wrote, edited or submitted. The database records the editors of the
+  record and of its rows (`content_editors`) and refuses the decision (REV-1220).
 ### 6.2 Grade code, defect code — PROPOSED
 `PROPOSED → APPROVED → RETIRED`.
 ### 6.3 Inspection — PROPOSED

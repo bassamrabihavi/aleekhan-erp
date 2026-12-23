@@ -9,13 +9,18 @@ the message). Reused: ``platform_touch_row``, ``platform_reject_mutation``, ``pl
 1. Row version / ``updated_at`` on every mutable table; no DELETE, except the rows of a DRAFT revision and the
    defects of an OPEN case. Append-only: evidence, case history, effectiveness checks, permit approvals.
 2. Life cycles (section 6). ``phase08_frozen_content``: content changes only in its open state **and not in the same
-   statement as a transition**, so an approver never approves something he changed himself.
+   statement as a transition**. ``phase08_editors``: everybody who wrote the content (row or child rows) is kept in
+   ``content_editors`` by the database, and none of them decides it (REV-1220: grade, defect, sampling plan, standard,
+   permit, action plan). A DELETE of a child row carries no person, so the parent is touched first in the same
+   transaction. The database knows only the person that a statement names (``created_by`` / ``updated_by``).
    ``phase08_set_on_transition``: who / when / note columns of a step are written by that step only, never rewritten.
 3. Standards belong to one customer (DEC-019 Q3, employer 2026-12-22 19:55 UTC; NOT NULL). An optional product type
    narrows it (our proposal): a customer never has APPROVED revisions on the standard for all products and on one per
    product type at the same time, so none is a fallback for another. A criterion names a grade of the same subject and
    a characteristic of the same revision; an APPROVED standard rests on APPROVED grades and an APPROVED sampling plan.
-   Ranges of one sampling table and class never overlap (exclusion constraint).
+   Windows (effective_from, effective_to) of one standard never overlap; a successor with a later start leaves the
+   revision before it in force until then. Ranges of one sampling table never overlap within a class, and a row for
+   every class never overlaps a row for one class (REV-1224).
 4. NCR (6.6, P08-INV-10 / -11 / -26; guards proposed as N8-6): containment by an ACTIVE hold of the same lot or a
    reason; plan approval needs a PLANNED action and an approver who is not author, planner or owner; the way back only
    when an action failed or was cancelled after approval; VERIFIED only when every action is EFFECTIVE, CANCELLED or
@@ -24,7 +29,8 @@ the message). Reused: ``platform_touch_row``, ``platform_reject_mutation``, ``pl
 5. CAPA (6.7): planned only while the case is INVESTIGATED; an answer names a NOT_EFFECTIVE action of the same case;
    DONE needs evidence; a result needs a check by somebody who neither owned nor did the action.
 6. Permit (6.8, section 4.2a): both grades APPROVED product grades, the accepted one lower than the required one;
-   APPROVED needs an approval by another person than the requester. "Used up" is derived from the release records that
+   APPROVED needs an approval by nobody who wrote or submitted it, an open window, a standard revision that is APPROVED
+   for the customer of the serial's order and a package of the serial (REV-1222). "Used up" is derived from the release records that
    name the permit, never stored (REV-1208 / -1209); they and the use ledger wait for PHASE_07 and PHASE_09.
 7. Evidence, source and consent files are CLEAN document revisions (P08-INV-13).
 
@@ -70,6 +76,16 @@ APPEND_ONLY = (
     "quality_deviation_permit_approval",
 )
 # child -> (parent revision, FK column): inserted, changed and deleted only while the revision is DRAFT
+# table -> (state column, open state, column of the person who decides the content; "" = ruled elsewhere)
+EDITORS = {
+    "quality_grade": ("status", "PROPOSED", "approved_by_id"),
+    "quality_defect": ("status", "PROPOSED", "approved_by_id"),
+    "quality_sample_plan_revision": ("status", "DRAFT", "decided_by_id"),
+    "quality_spec_revision": ("status", "DRAFT", "decided_by_id"),
+    "quality_ncr": ("state", "OPEN", ""),
+    "quality_capa_action": ("state", "PLANNED", "approved_by_id"),
+    "quality_deviation_permit": ("state", "DRAFT", ""),
+}
 DRAFT_CHILDREN = {
     "quality_sample_plan_rule": ("quality_sample_plan_revision", "sample_plan_revision_id"),
     "quality_spec_characteristic": ("quality_spec_revision", "spec_revision_id"),
@@ -229,6 +245,8 @@ STEPS: dict[str, tuple[str, str, dict[str, str]]] = {
         },
     ),
 }
+# window of a standard: ruled by phase08_spec_revision_guard, not by the frozen content
+FREE = {"quality_spec_revision": ("effective_to",)}
 # table -> document columns that must name a CLEAN revision
 CLEAN_FILES = {
     "quality_spec_revision": "source_document_revision_id",
@@ -266,11 +284,17 @@ def _generic_sql() -> tuple[str, str]:
     for (t, col), edges in LIFECYCLES.items():
         add(f"trg_{t}_c_lifecycle", t, "BEFORE INSERT OR UPDATE", f"phase03_state_guard({args(col, *edges)})")
     for t, (col, open_state, steps) in STEPS.items():
-        frozen = args(col, open_state, col, *steps, *_VOL)
+        frozen = args(col, open_state, col, *steps, *FREE.get(t, ()), *_VOL)
         add(f"trg_{t}_d_frozen", t, "BEFORE UPDATE", f"phase08_frozen_content({frozen})")
         pairs = args(col, *(v for item in steps.items() for v in item))
         add(f"trg_{t}_d_step_columns", t, "BEFORE UPDATE", f"phase08_set_on_transition({pairs})")
+    for t, (col, open_state, decider) in EDITORS.items():
+        call = f"phase08_editors({args(col, open_state, decider)})"
+        add(f"trg_{t}_g_editors", t, "BEFORE INSERT OR UPDATE", call)
     for t, (parent, fk) in DRAFT_CHILDREN.items():
+        # before e_draft_only: it takes the stronger lock of the parent row first
+        call = f"phase08_child_editor({args(parent, fk, 'status', 'DRAFT')})"
+        add(f"trg_{t}_d_editor", t, "BEFORE INSERT OR UPDATE OR DELETE", call)
         add(
             f"trg_{t}_e_draft_only",
             t,
@@ -328,6 +352,75 @@ BEGIN
 END;
 $fn$;
 
+-- REV-1220. TG_ARGV[0] = state column, [1] = the open state, [2] = column of the decider ('' = ruled elsewhere).
+-- Every write of a row that is and stays open counts as an edit by its updated_by.
+CREATE FUNCTION phase08_editors() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    decider uuid;
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        NEW.content_editors := array_remove(ARRAY[NEW.created_by_id], NULL);
+        RETURN NEW;
+    END IF;
+    IF NEW.content_editors IS DISTINCT FROM OLD.content_editors THEN
+        RAISE EXCEPTION 'ck_%_editors_database_only: the editors of a row are recorded by the database', TG_TABLE_NAME
+            USING ERRCODE = 'restrict_violation';
+    END IF;
+    IF to_jsonb(OLD) ->> TG_ARGV[0] = TG_ARGV[1] AND to_jsonb(NEW) ->> TG_ARGV[0] = TG_ARGV[1] THEN
+        IF NEW.updated_by_id IS NULL THEN
+            RAISE EXCEPTION 'ck_%_editor_named: an edit names its person (updated_by)', TG_TABLE_NAME
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.updated_by_id <> ALL (OLD.content_editors) THEN
+            NEW.content_editors := OLD.content_editors || NEW.updated_by_id;
+        END IF;
+    ELSIF TG_ARGV[2] <> '' THEN
+        decider := (to_jsonb(NEW) ->> TG_ARGV[2])::uuid;
+        IF decider IS DISTINCT FROM (to_jsonb(OLD) ->> TG_ARGV[2])::uuid AND decider = ANY (OLD.content_editors)
+           AND decider <> OLD.created_by_id THEN  -- the author has his own CHECK
+            RAISE EXCEPTION 'ck_%_decided_by_editor: who edited the content does not decide it', TG_TABLE_NAME
+                USING ERRCODE = 'check_violation';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+
+-- REV-1220, rows below an open row. TG_ARGV = parent table, FK column, state column of the parent, its open state.
+CREATE FUNCTION phase08_child_editor() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    r jsonb := CASE WHEN TG_OP = 'DELETE' THEN to_jsonb(OLD) ELSE to_jsonb(NEW) END;
+    pid uuid := (r ->> TG_ARGV[1])::uuid;
+    who uuid := (r ->> CASE WHEN TG_OP = 'UPDATE' THEN 'updated_by_id' ELSE 'created_by_id' END)::uuid;
+    is_open boolean;
+    touched timestamptz;
+    editors uuid[];
+BEGIN
+    EXECUTE format('SELECT %I = $2, updated_at, content_editors FROM public.%I WHERE id = $1 FOR NO KEY UPDATE', TG_ARGV[2], TG_ARGV[0])
+        INTO is_open, touched, editors USING pid, TG_ARGV[3];
+    IF is_open IS TRUE AND TG_OP = 'DELETE' THEN
+        IF touched < transaction_timestamp() THEN
+            RAISE EXCEPTION 'ck_%_delete_names_editor: a row is removed after its % was written in the same transaction (updated_by = who removes)',
+                TG_TABLE_NAME, TG_ARGV[0] USING ERRCODE = 'check_violation';
+        END IF;
+    ELSIF is_open IS TRUE THEN
+        IF who IS NULL THEN
+            RAISE EXCEPTION 'ck_%_editor_named: a row names the person who writes it', TG_TABLE_NAME
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF who <> ALL (editors) THEN
+            EXECUTE format('UPDATE public.%I SET updated_by_id = $2 WHERE id = $1', TG_ARGV[0]) USING pid, who;
+        END IF;
+    END IF;
+    IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+
 -- P08-INV-13: a referenced file passed the scan (SEC-03, DEC-053)
 CREATE FUNCTION phase08_clean_file() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
@@ -344,10 +437,18 @@ END;
 $fn$;
 
 -- ------------------------------------------------------------------------------------------ standards
--- one range per quantity, sampling table and defect class (NULL class = every class)
+-- one rule per quantity and defect class. A row for every class (NULL) covers all three, so it never overlaps a row
+-- for one class either (REV-1224)
 ALTER TABLE public.quality_sample_plan_rule ADD CONSTRAINT ex_quality_sample_plan_rule_range
-    EXCLUDE USING gist (sample_plan_revision_id WITH =, (coalesce(severity, '')) WITH =,
+    EXCLUDE USING gist (sample_plan_revision_id WITH =,
+                        (CASE severity WHEN 'CRITICAL' THEN int4range(1, 2) WHEN 'MAJOR' THEN int4range(2, 3)
+                                       WHEN 'MINOR' THEN int4range(3, 4) ELSE int4range(1, 4) END) WITH &&,
                         int8range(quantity_from, quantity_to, '[]') WITH &&);
+
+-- at every moment at most one revision of a standard is (or was) in force; an empty window was never in force
+ALTER TABLE public.quality_spec_revision ADD CONSTRAINT ex_quality_spec_revision_in_force
+    EXCLUDE USING gist (spec_id WITH =, tstzrange(effective_from, effective_to) WITH &&)
+    WHERE (effective_from IS NOT NULL);
 
 CREATE FUNCTION phase08_spec_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
@@ -390,18 +491,30 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     s record;
 BEGIN
-    IF NEW.status = 'APPROVED' AND OLD.status <> 'APPROVED' THEN
+    IF NEW.effective_to < NEW.effective_from THEN  -- the CHECK of the same name, before the ranges below are built
+        RAISE EXCEPTION 'ck_quality_spec_revision_effective_window: a window does not end before it starts'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.effective_to IS DISTINCT FROM OLD.effective_to AND (
+        OLD.status <> 'APPROVED' OR OLD.effective_to < transaction_timestamp() OR NEW.effective_to < transaction_timestamp()) IS TRUE THEN
+        RAISE EXCEPTION 'ck_quality_spec_revision_window_not_rewritten: only an APPROVED revision gets an end, and never one in the past'
+            USING ERRCODE = 'restrict_violation';
+    END IF;
+    IF NEW.status = 'APPROVED' AND (OLD.status <> 'APPROVED' OR NEW.effective_to IS DISTINCT FROM OLD.effective_to) THEN
         SELECT customer_id, subject, product_class_id INTO s FROM public.quality_spec WHERE id = NEW.spec_id;
         IF s.subject = 'PRODUCT' THEN
             -- approvals of one customer run one after the other (two different standards share no other row)
             PERFORM 1 FROM public.identity_customer WHERE id = s.customer_id FOR NO KEY UPDATE;
             IF EXISTS (SELECT 1 FROM public.quality_spec_revision r JOIN public.quality_spec o ON o.id = r.spec_id
-                        WHERE o.customer_id = s.customer_id AND o.subject = 'PRODUCT' AND r.status = 'APPROVED'
+                        WHERE o.customer_id = s.customer_id AND o.subject = 'PRODUCT' AND r.effective_from IS NOT NULL
+                          AND tstzrange(r.effective_from, r.effective_to) && tstzrange(NEW.effective_from, NEW.effective_to)
                           AND (o.product_class_id IS NULL) <> (s.product_class_id IS NULL)) THEN
-                RAISE EXCEPTION 'ck_quality_spec_revision_one_level: this customer has an approved standard for all products or per product type, never both (no fallback, DEC-019 Q3)'
+                RAISE EXCEPTION 'ck_quality_spec_revision_one_level: this customer has an approved standard for all products or per product type, never both at one time (no fallback, DEC-019 Q3)'
                     USING ERRCODE = 'check_violation';
             END IF;
         END IF;
+    END IF;
+    IF NEW.status = 'APPROVED' AND OLD.status <> 'APPROVED' THEN
         IF NEW.sample_plan_revision_id IS NOT NULL AND NOT EXISTS (
             SELECT 1 FROM public.quality_sample_plan_revision
              WHERE id = NEW.sample_plan_revision_id AND status = 'APPROVED' FOR SHARE) THEN
@@ -457,10 +570,10 @@ BEGIN
             RAISE EXCEPTION 'ck_quality_ncr_plan_has_action: the plan needs at least one PLANNED action (N8-6)'
                 USING ERRCODE = 'check_violation';
         END IF;
-        IF step_by = NEW.created_by_id OR EXISTS (
+        IF step_by = ANY (NEW.content_editors) OR EXISTS (
             SELECT 1 FROM public.quality_capa_action
-             WHERE ncr_id = NEW.id AND state = 'PLANNED' AND step_by IN (owner_id, created_by_id)) THEN
-            RAISE EXCEPTION 'ck_quality_ncr_plan_approved_by_other: the approver is not the author, a planner or an owner of the plan (N8-6)'
+             WHERE ncr_id = NEW.id AND state = 'PLANNED' AND (step_by = owner_id OR step_by = ANY (content_editors))) THEN
+            RAISE EXCEPTION 'ck_quality_ncr_plan_approved_by_other: the approver neither wrote the case or the plan nor owns an action (N8-6)'
                 USING ERRCODE = 'check_violation';
         END IF;
     END IF;
@@ -483,7 +596,9 @@ BEGIN
         END IF;
     END IF;
     IF (NEW.state = 'VERIFIED' AND NOT EXISTS (
-            SELECT 1 FROM public.quality_ncr_evidence WHERE ncr_id = NEW.id AND stage = 'VERIFICATION'))
+            -- of this round: added after the plan that is verified was approved (REV-1221)
+            SELECT 1 FROM public.quality_ncr_evidence WHERE ncr_id = NEW.id AND stage = 'VERIFICATION' AND added_at > (
+                SELECT max(at) FROM public.quality_ncr_transition WHERE ncr_id = NEW.id AND to_state = 'ACTION_APPROVED')))
        OR (NEW.state = 'CLOSED' AND NOT EXISTS (
             SELECT 1 FROM public.quality_ncr_evidence WHERE ncr_id = NEW.id AND stage = 'CLOSURE')) THEN
         RAISE EXCEPTION 'ck_quality_ncr_evidence_required: % needs its evidence (QC-03, P08-INV-10)', NEW.state
@@ -549,8 +664,9 @@ CREATE FUNCTION phase08_ncr_defect_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     st text;
+    subject text;
 BEGIN
-    SELECT state INTO st FROM public.quality_ncr
+    SELECT state, CASE subject_kind WHEN 'MATERIAL_LOT' THEN 'MATERIAL' ELSE 'PRODUCT' END INTO st, subject FROM public.quality_ncr
      WHERE id = CASE WHEN TG_OP = 'DELETE' THEN OLD.ncr_id ELSE NEW.ncr_id END FOR SHARE;
     IF st IS DISTINCT FROM 'OPEN' THEN
         RAISE EXCEPTION 'ck_quality_ncr_defect_open_only: the defects of a case change only while it is OPEN (it is %)', st
@@ -563,9 +679,15 @@ BEGIN
         RAISE EXCEPTION 'ck_quality_ncr_defect_approved: only an APPROVED defect code is recorded (N8-2)'
             USING ERRCODE = 'check_violation';
     END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.quality_defect WHERE id = NEW.defect_id AND applies_to IN (subject, 'BOTH')) THEN
+        RAISE EXCEPTION 'ck_quality_ncr_defect_subject: the defect code is not for the subject of the case (%)', subject
+            USING ERRCODE = 'check_violation';
+    END IF;
     RETURN NEW;
 END;
 $fn$;
+CREATE TRIGGER trg_quality_ncr_defect_editor BEFORE INSERT OR DELETE ON public.quality_ncr_defect
+    FOR EACH ROW EXECUTE FUNCTION phase08_child_editor('quality_ncr', 'ncr_id', 'state', 'OPEN');
 CREATE TRIGGER trg_quality_ncr_defect_guard BEFORE INSERT OR DELETE ON public.quality_ncr_defect
     FOR EACH ROW EXECUTE FUNCTION phase08_ncr_defect_guard();
 
@@ -660,6 +782,7 @@ DECLARE
     st text;
 BEGIN
     SELECT state INTO st FROM public.quality_ncr WHERE id = NEW.ncr_id FOR SHARE;
+    NEW.added_at := statement_timestamp();  -- same clock as the case history; never given by the caller
     IF st = 'CLOSED' OR (NEW.stage = 'VERIFICATION' AND st <> 'ACTION_APPROVED') OR (NEW.stage = 'CLOSURE' AND st <> 'VERIFIED') THEN
         RAISE EXCEPTION 'ck_quality_ncr_evidence_stage_state: % evidence is not added while the case is %', NEW.stage, st
             USING ERRCODE = 'check_violation';
@@ -718,6 +841,30 @@ BEGIN
         RAISE EXCEPTION 'ck_quality_deviation_permit_has_approval: APPROVED needs a recorded approval (the compulsory set is DEC-019 Q6)'
             USING ERRCODE = 'check_violation';
     END IF;
+    IF TG_OP = 'UPDATE' AND NEW.state = 'APPROVED' AND OLD.state <> 'APPROVED' THEN
+        IF NEW.valid_to <= statement_timestamp() THEN
+            RAISE EXCEPTION 'ck_quality_deviation_permit_window_open: a permit is not approved after its window'
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.spec_revision_id IS NOT NULL THEN
+            PERFORM 1 FROM public.quality_spec_revision r JOIN public.quality_spec s ON s.id = r.spec_id
+              JOIN public.commercial_customer_order o ON o.customer_id = s.customer_id
+              JOIN public.commercial_customer_order_line l ON l.order_id = o.id
+             WHERE r.id = NEW.spec_revision_id AND l.serial_id = NEW.serial_id AND s.subject = 'PRODUCT'
+               AND r.status = 'APPROVED' AND (r.effective_to IS NULL OR r.effective_to > statement_timestamp())
+               FOR SHARE OF r;
+            IF NOT FOUND THEN
+                RAISE EXCEPTION 'ck_quality_deviation_permit_standard_usable: the permit names an APPROVED standard revision of the customer of the order'
+                    USING ERRCODE = 'check_violation';
+            END IF;
+        END IF;
+        IF NEW.technical_package_id IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM public.engineering_technical_package p JOIN public.identity_serial i ON i.style_revision_id = p.style_revision_id
+             WHERE p.id = NEW.technical_package_id AND i.id = NEW.serial_id) THEN
+            RAISE EXCEPTION 'ck_quality_deviation_permit_package_of_serial: the permit names a package of its serial'
+                USING ERRCODE = 'check_violation';
+        END IF;
+    END IF;
     IF NEW.state = 'EXPIRED' AND statement_timestamp() < NEW.valid_to THEN
         RAISE EXCEPTION 'ck_quality_deviation_permit_window_over: a permit expires only after its window'
             USING ERRCODE = 'check_violation';
@@ -733,13 +880,13 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     p record;
 BEGIN
-    SELECT state, created_by_id, submitted_by_id INTO p FROM public.quality_deviation_permit WHERE id = NEW.permit_id FOR SHARE;
+    SELECT state, submitted_by_id, content_editors INTO p FROM public.quality_deviation_permit WHERE id = NEW.permit_id FOR SHARE;
     IF p.state IS DISTINCT FROM 'SUBMITTED' THEN
         RAISE EXCEPTION 'ck_quality_deviation_permit_approval_submitted: only a SUBMITTED permit is approved (it is %)', p.state
             USING ERRCODE = 'check_violation';
     END IF;
-    IF NEW.approved_by_id IN (p.created_by_id, p.submitted_by_id) THEN
-        RAISE EXCEPTION 'ck_quality_deviation_permit_approval_by_other: the requester does not approve the permit'
+    IF NEW.approved_by_id = p.submitted_by_id OR NEW.approved_by_id = ANY (p.content_editors) THEN
+        RAISE EXCEPTION 'ck_quality_deviation_permit_approval_by_other: who wrote or submitted the permit does not approve it'
             USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
@@ -764,6 +911,7 @@ DROP TRIGGER IF EXISTS trg_quality_capa_check_guard ON public.quality_capa_check
 DROP FUNCTION IF EXISTS phase08_capa_check_guard();
 DROP TRIGGER IF EXISTS trg_quality_capa_action_guard ON public.quality_capa_action;
 DROP FUNCTION IF EXISTS phase08_capa_guard();
+DROP TRIGGER IF EXISTS trg_quality_ncr_defect_editor ON public.quality_ncr_defect;
 DROP TRIGGER IF EXISTS trg_quality_ncr_defect_guard ON public.quality_ncr_defect;
 DROP FUNCTION IF EXISTS phase08_ncr_defect_guard();
 DROP TRIGGER IF EXISTS trg_quality_ncr_transition_guard ON public.quality_ncr_transition;
@@ -781,7 +929,10 @@ DROP FUNCTION IF EXISTS phase08_criterion_guard();
 DROP TRIGGER IF EXISTS trg_quality_spec_guard ON public.quality_spec;
 DROP FUNCTION IF EXISTS phase08_spec_guard();
 ALTER TABLE public.quality_sample_plan_rule DROP CONSTRAINT IF EXISTS ex_quality_sample_plan_rule_range;
+ALTER TABLE public.quality_spec_revision DROP CONSTRAINT IF EXISTS ex_quality_spec_revision_in_force;
 DROP FUNCTION IF EXISTS phase08_clean_file();
+DROP FUNCTION IF EXISTS phase08_child_editor();
+DROP FUNCTION IF EXISTS phase08_editors();
 DROP FUNCTION IF EXISTS phase08_set_on_transition();
 DROP FUNCTION IF EXISTS phase08_frozen_content();
 """

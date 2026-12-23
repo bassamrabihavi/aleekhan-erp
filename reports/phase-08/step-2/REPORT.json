@@ -8,14 +8,16 @@
     "Independent part only: grades, defects, sampling plans, customer standards, NCR/CAPA, defect reports, deviation permits (19 tables)",
     "Not built: inspections, submissions, dispositions, release record, product holds, returns, permission seed, permit use ledger",
     "08.1 documents and planned contract updated: DEC-019 Q3, REV-1208, REV-1209, source_kind/source_id, new production only",
-    "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+    "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set",
+    "REWORK after REVIEW.md (REV-1220..1226) and gap-free standard periods: uncommitted on b5bf1a5, REPORT.md section 11"
   ],
   "changes": [
     "NEW backend/platform_core/quality/ (common.py, models.py)",
     "NEW devtools/phase08_factories.py; tests phase08_names.py, test_phase08_schema.py, test_phase08_db_races.py, test_phase08_migrations.py",
     "CHANGED models.py, engine/events.py, event_catalogue.golden.json, test_schema.py, test_phase03/04/05/06_migrations.py, test_phase06_matrix.py, ops/db/grants.sql, ops/db/roles_check.sh, backend/scripts/db_roundtrip.sh, ruff.toml",
     "CHANGED docs/discovery/PHASE_08_DISCOVERY.md (revision 7), PHASE_08_DECISION_INPUTS.md, PHASE_08_DECISION_PACKET_DRAFT.md, docs/api/planned/phase-08.yaml (0.7.0-planned), test_api_contract_planned_phase08.py",
-    "NEW docs/discovery/PHASE_08_INTEGRATION_NOTES.md"
+    "NEW docs/discovery/PHASE_08_INTEGRATION_NOTES.md",
+    "REWORK: quality/models.py, 0057_wa08a, 0057_wa08b, phase08_factories.py, test_phase08_schema.py, test_phase08_db_races.py (content_editors, effective_to, 2 exclusion constraints)"
   ],
   "migrations": [
     "0057_wa08a_quality_core",
@@ -24,12 +26,12 @@
   ],
   "test_evidence": [
     {
-      "command": "ruff check . && ruff format --check . (505 files)",
+      "command": "ruff check . && ruff format --check . from the repository root (826 files)",
       "outcome": "PASS",
       "log_path": "reports/phase-08/step-2/logs/01_ruff.log"
     },
     {
-      "command": "mypy . (505 files)",
+      "command": "mypy . (525 files)",
       "outcome": "PASS",
       "log_path": "reports/phase-08/step-2/logs/02_mypy.log"
     },
@@ -44,7 +46,7 @@
       "log_path": "reports/phase-08/step-2/logs/04_secret_scan.log"
     },
     {
-      "command": "pytest new schema, race, migration and contract tests (76 passed)",
+      "command": "pytest 08.2 schema, race, migration and contract tests (89 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-08/step-2/logs/05_pytest_phase08.log"
     },
@@ -54,7 +56,7 @@
       "log_path": "reports/phase-08/step-2/logs/06_pytest_related.log"
     },
     {
-      "command": "pytest PHASE_03-06 migration tests (25 passed)",
+      "command": "pytest PHASE_03-06 migration tests (25 passed; run of df5bbc5, not repeated: no migration name changed)",
       "outcome": "PASS",
       "log_path": "reports/phase-08/step-2/logs/07_pytest_migrations_phase03_06.log"
     },
@@ -74,7 +76,7 @@
       "log_path": "reports/phase-08/step-2/logs/10_db_roundtrip.log"
     },
     {
-      "command": "mutation of rule triggers and row locks (19 of 19 detected)",
+      "command": "mutation of rule triggers and row locks (37 of 37 detected)",
       "outcome": "PASS",
       "log_path": "reports/phase-08/step-2/logs/11_mutation.log"
     },

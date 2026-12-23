@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import hashlib
 import secrets
-from datetime import UTC, datetime
+import time
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from django.db.models.functions import Now
@@ -144,6 +145,7 @@ def characteristic(rev: QualitySpecRevision, no: int = 1, **over: Any) -> Qualit
         "characteristic_no": no,
         "name_fa": f"مشخصه ساختگی {SYN}",
         "kind": "VISUAL",
+        "created_by": rev.created_by,
     }
     data.update(over)
     return QualitySpecCharacteristic.objects.create(**data)
@@ -157,6 +159,7 @@ def criterion(
         "criterion_no": no,
         "grade": gr,
         "criterion_fa": f"معیار ساختگی {SYN}",
+        "created_by": rev.created_by,
     }
     data.update(over)
     return QualitySpecGradeCriterion.objects.create(**data)
@@ -185,8 +188,24 @@ def submit(rev: Any, by: User | None = None) -> Any:
 
 
 def approve_revision(rev: Any, by: User | None = None, **cols: Any) -> Any:
+    """A standard is in force from now unless ``effective_from`` says otherwise."""
     by = by or user()
+    if isinstance(rev, QualitySpecRevision):
+        cols.setdefault("effective_from", Now())
     return step(rev, by, "APPROVED", decided_by=by, decided_at=Now(), **cols)
+
+
+def end_revision(rev: Any, state: str, by: User | None = None) -> Any:
+    """SUPERSEDED / RETIRED; the window of a standard ends now."""
+    cols = {"effective_to": Now()} if isinstance(rev, QualitySpecRevision) else {}
+    return step(rev, by or user(), state, **cols)
+
+
+def usable_standard(serial: Serial) -> QualitySpecRevision:
+    """The APPROVED standard of the customer of the serial (made once per customer)."""
+    of_customer = {"spec__customer": serial.customer, "spec__subject": "PRODUCT", "status": "APPROVED"}
+    found = QualitySpecRevision.objects.filter(**of_customer).first()
+    return found or approve_revision(submit(spec_revision(spec(customer=serial.customer))))
 
 
 # ------------------------------------------------------------------------------------------- NCR / CAPA
@@ -343,7 +362,7 @@ def permit(
     if "serial" not in data:
         data["serial"] = a_serial()
     if "spec_revision" not in data and "technical_package" not in data:
-        data["spec_revision"] = spec_revision()
+        data["spec_revision"] = usable_standard(data["serial"])
     return QualityDeviationPermit.objects.create(**data)
 
 
@@ -353,6 +372,20 @@ def approval(
     return QualityDeviationPermitApproval.objects.create(
         permit=dp, capacity=capacity, note=NOTE, approved_by=by or user()
     )
+
+
+def permit_past_its_window(required: QualityGrade | None = None, accepted: QualityGrade | None = None) -> Any:
+    """APPROVED inside its (very short) window, which is over when this returns."""
+    now = datetime.now(UTC)
+    dp = approve_permit(
+        submit(
+            permit(
+                required, accepted, valid_from=now - timedelta(days=1), valid_to=now + timedelta(seconds=1.5)
+            )
+        )
+    )
+    time.sleep(max(0.0, (dp.valid_to - datetime.now(UTC)).total_seconds() + 0.05))
+    return dp
 
 
 def approve_permit(dp: QualityDeviationPermit) -> QualityDeviationPermit:
@@ -382,7 +415,7 @@ def seed_quality_core() -> dict[str, int]:
     check(complete(second))
     close(verify(case))
 
-    approve_permit(submit(permit(grades["A+"], grades["A"], spec_revision=rev)))
+    approve_permit(submit(permit(grades["A+"], grades["A"])))
     return {
         "closed_cases": QualityNcr.objects.filter(state="CLOSED").count(),
         "history_rows": QualityNcrTransition.objects.filter(ncr=case).count(),

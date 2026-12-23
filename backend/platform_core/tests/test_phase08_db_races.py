@@ -76,8 +76,9 @@ def test_a_verification_waits_for_a_cancellation_and_sees_that_nothing_is_effect
 
 def test_a_defect_added_during_containment_waits_and_is_refused() -> None:
     case, d = f.ncr(), f.defect()
+    by = case.created_by  # an editor already, so only the row lock makes him wait, not an update of the case
     result = _second_session_waits_for_first(
-        lambda: QualityNcrDefect.objects.create(ncr=case, defect=d), lambda: f.contain(case)
+        lambda: QualityNcrDefect.objects.create(ncr=case, defect=d, created_by=by), lambda: f.contain(case)
     )
     _refused(result, "ck_quality_ncr_defect_open_only")
 
@@ -101,3 +102,39 @@ def test_two_standards_of_one_customer_on_different_levels_are_never_both_approv
     )
     _refused(result, "ck_quality_spec_revision_one_level")
     assert QualitySpecRevision.objects.filter(status="APPROVED").count() == 1
+
+
+def test_two_revisions_of_one_standard_are_never_both_in_force() -> None:
+    sp, by, other = f.spec(), user(), user()
+    first, second = (f.submit(f.spec_revision(sp, n)) for n in (1, 2))
+    result = _second_session_waits_for_first(
+        lambda: f.approve_revision(second, other), lambda: f.approve_revision(first, by)
+    )
+    _refused(result, "ex_quality_spec_revision_in_force")
+    assert QualitySpecRevision.objects.filter(status="APPROVED").count() == 1
+
+
+def test_a_row_is_removed_only_by_a_named_editor() -> None:
+    """REV-1220: a DELETE names nobody, so the parent is written first in the same transaction."""
+    remover = user()
+    rev, case = f.spec_revision(), f.ncr()
+    row = f.characteristic(rev)
+    link = QualityNcrDefect.objects.create(ncr=case, defect=f.defect(), created_by=user())
+    for child, parent in ((row, rev), (link, case)):
+        with pytest.raises(IntegrityError, match="_delete_names_editor"):
+            type(child).objects.filter(pk=child.pk).delete()
+        with transaction.atomic():
+            type(parent).objects.filter(pk=parent.pk).update(updated_by=remover)
+            type(child).objects.filter(pk=child.pk).delete()
+        parent.refresh_from_db()
+        assert remover.pk in parent.content_editors
+
+
+def test_a_permit_approval_waits_for_the_retirement_of_its_standard() -> None:
+    dp, by = f.submit(f.permit()), user()
+    f.approval(dp, by=by)
+    result = _second_session_waits_for_first(
+        lambda: f.step(dp, by, "APPROVED", approved_at=Now()),
+        lambda: f.end_revision(dp.spec_revision, "RETIRED"),
+    )
+    _refused(result, "ck_quality_deviation_permit_standard_usable")

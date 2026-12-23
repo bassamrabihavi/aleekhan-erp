@@ -1527,7 +1527,102 @@ _PHASE06: tuple[EventSpec, ...] = (
 )
 
 
-CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06))
+# --------------------------------------------------------------------- PHASE_08 / 08.3 (WORK-AHEAD, quality)
+# Ids and states only: never a grade, a name, a defect, a quantity or a text.
+QLT: Final = "platform_core.quality"
+
+
+def _quality(resource: str, fields: Mapping[str, F], **events: str) -> tuple[EventSpec, ...]:
+    aggregate = f"quality.{resource}"
+    return tuple(_spec(f"{aggregate}.{v}", QLT, aggregate, text, fields) for v, text in events.items())
+
+
+_PHASE08: Final[tuple[EventSpec, ...]] = (
+    *_quality(
+        "grade",
+        {"id": U, "status": CODE},
+        proposed="grade code proposed",
+        approved="grade code approved by a second person",
+        retired="grade code retired (final)",
+    ),
+    *_quality("spec", {"id": U}, created="quality standard of a customer created (header)"),
+    *_quality(
+        "spec_revision",
+        {"id": U, "spec_id": U, "status": CODE},
+        drafted="standard revision drafted",
+        changed="draft of a standard revision changed",
+        submitted="standard revision submitted for approval",
+        approved="standard revision approved; the one before it stays in force until this one starts",
+        superseded="standard revision replaced by a newer approved one",
+        window_changed="end of an approved standard revision set or moved by its successor",
+        rejected="standard revision rejected",
+        retired="standard revision retired; in force until now, or never if it had not started",
+    ),
+    *_quality("sample_plan", {"id": U}, created="sampling plan created (header)"),
+    *_quality(
+        "sample_plan_revision",
+        {"id": U, "sample_plan_id": U, "status": CODE},
+        drafted="sampling plan revision drafted",
+        changed="draft of a sampling plan revision changed",
+        submitted="sampling plan revision submitted for approval",
+        approved="sampling plan revision approved (gated by N8-3)",
+        superseded="sampling plan revision replaced by a newer approved one",
+        rejected="sampling plan revision rejected",
+    ),
+    *_quality(
+        "defect",
+        {"id": U, "status": CODE},
+        proposed="defect code proposed",
+        changed="proposed defect code changed",
+        approved="defect code approved (gated by N8-2)",
+        retired="defect code retired (final)",
+    ),
+    *_quality(
+        "defect_report",
+        {"id": U, "status": CODE, "ncr_id": F("uuid", nullable=True)},
+        created="defect reported from the shop floor (no QC result)",
+        linked="defect report linked to a non-conformity case",
+        dismissed="defect report dismissed with a note",
+    ),
+    *_quality(
+        "ncr",
+        {"id": U, "state": CODE},
+        opened="non-conformity case opened",
+        changed="open case changed",
+        contained="case contained",
+        investigated="root cause recorded",
+        action_approved="action plan approved (gated by N8-6)",
+        plan_reopened="case back to analysis: an action failed or was cancelled after approval",
+        verified="case verified (gated by N8-6)",
+        closed="case closed with evidence (gated by N8-6; final)",
+    ),
+    *_quality(
+        "capa_action",
+        {"id": U, "ncr_id": U, "state": CODE},
+        planned="action planned",
+        changed="planned action changed",
+        approved="action approved with its plan",
+        cancelled="action cancelled",
+        done="action done, evidence attached",
+        effective="action checked: effective",
+        not_effective="action checked: not effective, needs an answer",
+    ),
+    *_quality(
+        "deviation_permit",
+        {"id": U, "serial_id": U, "state": CODE},
+        created="deviation permit drafted",
+        changed="draft of a deviation permit changed",
+        submitted="deviation permit submitted for approval",
+        approval_recorded="one of the needed approvals recorded (gated by DEC-019 Q6)",
+        approved="deviation permit approved (gated by DEC-019 Q6; other kinds also N8-8)",
+        rejected="deviation permit rejected",
+        revoked="deviation permit revoked",
+        expired="window of the permit is over (system)",
+    ),
+)
+
+
+CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06, *_PHASE08))
 
 
 def _synthetic_allowed(event_type: str) -> bool:

@@ -1,0 +1,107 @@
+"""Reads of the quality records for 08.4: permission first, record scope (404 / not in the list), checked
+paging (400 for a wrong ``limit`` or ``offset``, as REV-0635). They return model rows, which the API
+renders."""
+
+from __future__ import annotations
+
+from collections.abc import Collection
+from dataclasses import dataclass
+from typing import Any, Final
+
+from django.db import models
+from django.db.models import Q
+
+from platform_core.authz.policy import Caller, RecordScope, can, require_permission, require_record
+from platform_core.engine.errors import NotFound
+
+from .. import inputs
+from ..common import CatalogueStatus, QualityRevisionStatus
+from ..models import (
+    CapaState,
+    DefectReportStatus,
+    DeviationState,
+    NcrState,
+    QualityCapaAction,
+    QualityDefect,
+    QualityDefectReport,
+    QualityDeviationPermit,
+    QualityGrade,
+    QualityNcr,
+    QualitySamplePlan,
+    QualitySamplePlanRevision,
+    QualitySpec,
+    QualitySpecRevision,
+)
+from ..refusals import R8, refuse
+
+MAX_LIMIT: Final = 100
+
+
+@dataclass(frozen=True)
+class _Read:
+    model: type[models.Model]
+    permission: str
+    state: str = ""  # state column, "" = none
+    states: Collection[str] = ()
+    owner: str = ""  # column of the person who counts as owner for a grant of mode OWN
+
+
+READS: Final[dict[str, _Read]] = {
+    "grade": _Read(QualityGrade, "quality.grade.read", "status", CatalogueStatus.values),
+    "spec": _Read(QualitySpec, "quality.spec.read"),
+    "spec_revision": _Read(QualitySpecRevision, "quality.spec.read", "status", QualityRevisionStatus.values),
+    "sample_plan": _Read(QualitySamplePlan, "quality.sample_plan.read"),
+    "sample_plan_revision": _Read(
+        QualitySamplePlanRevision, "quality.sample_plan.read", "status", QualityRevisionStatus.values
+    ),
+    "defect": _Read(QualityDefect, "quality.defect.read", "status", CatalogueStatus.values),
+    # an operator sees only his own reports (contract listDefectReports)
+    "defect_report": _Read(
+        QualityDefectReport,
+        "quality.defect_report.read",
+        "status",
+        DefectReportStatus.values,
+        "created_by_id",
+    ),
+    "ncr": _Read(QualityNcr, "quality.ncr.read", "state", NcrState.values),
+    "capa_action": _Read(QualityCapaAction, "quality.ncr.read", "state", CapaState.values, "owner_id"),
+    "deviation_permit": _Read(
+        QualityDeviationPermit, "quality.deviation.read", "state", DeviationState.values
+    ),
+}
+
+
+def get_record(caller: Caller, kind: str, record_id: Any) -> Any:
+    read = READS[kind]
+    require_permission(caller, read.permission)
+    obj = read.model._default_manager.filter(pk=inputs.ident(record_id, "id")).first()
+    if obj is None:
+        raise NotFound()
+    owners = frozenset({getattr(obj, read.owner)}) if read.owner else frozenset()
+    require_record(caller, read.permission, RecordScope(owners=owners))
+    return obj
+
+
+def list_records(
+    caller: Caller, kind: str, *, state: Any = None, limit: Any = 50, offset: Any = 0
+) -> list[Any]:
+    """Newest first. The list shows exactly what :func:`get_record` would return one by one."""
+    read = READS[kind]
+    require_permission(caller, read.permission)
+    size = inputs.integer(limit, "limit")
+    if size > MAX_LIMIT:
+        refuse(R8.INVALID, field="limit", detail=f"limit is at most {MAX_LIMIT}")
+    start = inputs.integer(offset, "offset", low=0)
+    where = Q()
+    if state is not None:
+        if not read.state:
+            refuse(R8.INVALID, field="state", detail="these records have no state")
+        where &= Q(**{read.state: inputs.choice(state, "state", read.states)})
+    if not can(caller, read.permission, RecordScope()):
+        if not read.owner:
+            return []
+        if not can(caller, read.permission, RecordScope(owners=frozenset({caller.user_id}))):
+            return []
+        where &= Q(**{read.owner: caller.user_id})
+    rows = read.model._default_manager.filter(where).order_by("-created_at", "-pk")
+    return list(rows[start : start + size])

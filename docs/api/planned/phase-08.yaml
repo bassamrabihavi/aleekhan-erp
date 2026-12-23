@@ -607,13 +607,15 @@ paths:
       tags:
       - quality-standard
       operationId: approveQualitySpecRevision
-      summary: Approve a revision (second person); the previous one becomes SUPERSEDED
+      summary: Approve a revision (second person); the previous one stays in force until this one starts
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.spec.approve` (PROPOSED, N8-1:
         no role holds it yet; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never the
         maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). The
         criteria are those of the customer the standard belongs to (DEC-019 Q3); they come from the factory and are never
         supplied by the system. Refused (409, SPEC_LEVEL_CONFLICT) while the same customer has an approved standard on the
-        other level (all products / per product type).'
+        other level (all products / per product type) in the same period. effective_from is now when not given and never
+        past. No gap: with a later start the previous revision stays APPROVED and in force until that time (its
+        effective_to); with a start now it becomes SUPERSEDED. Nobody who wrote, edited or submitted the revision decides it.'
       x-aleekhan-permission: quality.spec.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -5611,6 +5613,7 @@ components:
       - change_reason
       - source_document_revision_id
       - effective_from
+      - effective_to
       - submitted_by
       - decided_by
       - decided_at
@@ -5656,6 +5659,12 @@ components:
           - 'null'
           format: uuid
         effective_from:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        effective_to:
+          description: End of the period in force, exclusive; null = open. In force = APPROVED and effective_from <= now <
+            effective_to. The periods of one standard never overlap.
           oneOf:
           - $ref: '#/components/schemas/UtcTimestamp'
           - type: 'null'
@@ -9818,6 +9827,13 @@ x-aleekhan-conventions:
       - DEC-019
     refusal_reasons:
       STATE_TRANSITION_NOT_ALLOWED:
+      - STATE_NOT_ALLOWED
+      - SPEC_WITHOUT_CRITERIA
+      - REVISION_OLDER_THAN_APPROVED
+      - SAMPLE_PLAN_EMPTY
+      - GRADE_NOT_APPROVED
+      - CAPA_ALREADY_ANSWERED
+      - DEVIATION_CONSENT_MISSING
       - SPEC_REVISION_IMMUTABLE
       - NO_APPROVED_SPEC
       - SPEC_AMBIGUOUS
@@ -9861,6 +9877,12 @@ x-aleekhan-conventions:
       - DEVIATION_APPROVAL_MISSING
       - UPSTREAM_PHASE_NOT_AVAILABLE
       VALIDATION_FAILED:
+      - REQUIRED
+      - INVALID
+      - CODE_ALREADY_EXISTS
+      - SPEC_SCOPE_ALREADY_EXISTS
+      - SAMPLE_RANGES_OVERLAP
+      - DEVIATION_GRADES_NOT_LOWER
       - QUANTITY_SUM_MISMATCH
       - UNIT_MISMATCH
       - HELD_UNITS_ALREADY_HELD
@@ -9872,6 +9894,7 @@ x-aleekhan-conventions:
       - DEVIATION_GRADES_MISSING
       - DEVIATION_REVISION_MISSING
       SELF_APPROVAL_FORBIDDEN:
+      - APPROVER_ALREADY_APPROVED
       - APPROVER_IS_MAKER
       - CANCELLER_IS_ACTION_OWNER
       - VERIFIER_IS_ACTION_OWNER
@@ -9880,6 +9903,8 @@ x-aleekhan-conventions:
       - QC_RESULT_NOT_BY_PLANNING
       - DEVIATION_CAPACITY_NOT_HELD
       RULE_NOT_APPROVED:
+      - PRODUCT_GRADE_NOT_DECIDED
+      - DEVIATION_KIND_NOT_DECIDED
       - GRADE_POLICY_NOT_DECIDED
       - SAMPLING_NOT_DECIDED
       - DEFECT_MASTER_NOT_DECIDED
@@ -9887,6 +9912,8 @@ x-aleekhan-conventions:
       - DEVIATION_POLICY_NOT_DECIDED
       - QC_HANDOVER_NOT_DECIDED
       - INCOMING_POLICY_NOT_DECIDED
+      FILE_NOT_RELEASED:
+      - EVIDENCE_NOT_CLEAN
     warehouse_rule: PHASE_08 writes no warehouse table and offers no stock posting. A lot is released, held or rejected only
       by the PHASE_06 services apply_quality_hold / release_quality_hold; the lot grade text only by set_lot_grade.
     production_rule: 'PHASE_08 posts no production ledger entry. decideQcDisposition calls production.services.qc.apply_quality_disposition(caller,

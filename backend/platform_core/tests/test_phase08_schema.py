@@ -90,6 +90,9 @@ def _rows(sql: str, params: list[Any] | None = None) -> list[tuple[Any, ...]]:
 
 
 def _set(obj: Any, **cols: Any) -> None:
+    """An edit by the author unless ``updated_by`` says otherwise (an edit names its person, REV-1220)."""
+    if hasattr(obj, "updated_by_id"):
+        cols.setdefault("updated_by", obj.created_by or user())
     type(obj).objects.filter(pk=obj.pk).update(**cols)
 
 
@@ -278,6 +281,9 @@ def test_defect_severity_is_frozen_by_the_approval() -> None:
     f.approve_code(d)
     with refused("ck_quality_defect_frozen"):
         _set(d, severity="MINOR")
+    for change in ({"approved_by": user()}, {"approved_at": f.T1}):
+        with refused("ck_quality_defect_step_columns"):
+            _set(d, **change)
     with refused("uq_quality_defect_code"):
         f.defect(code=d.code)
     with refused("ck_quality_defect_severity"):
@@ -336,7 +342,7 @@ def test_a_customer_standard_is_for_all_products_or_per_type_so_none_is_a_fallba
     f.approve_revision(
         f.submit(f.spec_revision(f.spec(customer=f2.customer(), product_class=f2.product_type())))
     )
-    f.step(whole, user(), "RETIRED")  # the way from one level to the other: nothing applies in between
+    f.end_revision(whole, "RETIRED")  # the way from one level to the other: nothing applies in between
     f.approve_revision(bags)
     f.approve_revision(belts)
     with refused("ck_quality_spec_revision_one_level"):
@@ -369,9 +375,10 @@ def test_revision_lifecycle_second_person_and_one_approved(make: Callable[..., A
     with refused(f"uq_{table}_no"):
         make(**parent)
     nxt = f.submit(make(**parent, no=2))
-    with refused(f"uq_{table}_one_approved"):
+    one = "ex_quality_spec_revision_in_force" if "sp" in parent else f"uq_{table}_one_approved"
+    with refused(one):
         f.approve_revision(nxt)
-    f.step(rev, user(), "SUPERSEDED")
+    f.end_revision(rev, "SUPERSEDED")
     f.approve_revision(nxt)
     with refused("terminal_immutable"):
         _set(rev, status="APPROVED")
@@ -445,16 +452,23 @@ def test_sampling_ranges_never_overlap_within_one_class() -> None:
 
     def rule(no: int, lo: int, hi: int | None, **over: Any) -> QualitySamplePlanRule:
         return QualitySamplePlanRule.objects.create(
-            sample_plan_revision=rev, rule_no=no, quantity_from=lo, quantity_to=hi, **over
+            sample_plan_revision=rev, rule_no=no, quantity_from=lo, quantity_to=hi, created_by=user(), **over
         )
 
     rule(1, 1, 10, severity="MAJOR", accept_max=0, reject_min=1)
     rule(2, 1, 10, severity="MINOR")  # another class: allowed
     rule(3, 11, None, severity="MAJOR")
-    rule(4, 1, 10)
-    for lo, hi, sev in ((10, 12, "MAJOR"), (500, 600, "MAJOR"), (5, 5, None)):
+    rule(4, 11, 20, severity="MINOR")
+    # REV-1224: a row for every class covers the three classes, in both directions
+    for lo, hi, sev in ((10, 12, "MAJOR"), (500, 600, "MAJOR"), (5, 5, None), (20, 30, None)):
         with refused("ex_quality_sample_plan_rule_range"):
             rule(9, lo, hi, severity=sev)
+    wide = f.sample_plan_revision()
+    every = {"sample_plan_revision": wide, "created_by": user(), "quantity_from": 1, "quantity_to": 10}
+    QualitySamplePlanRule.objects.create(rule_no=1, sample_size=5, **every)
+    for sev in ("CRITICAL", "MAJOR", "MINOR"):
+        with refused("ex_quality_sample_plan_rule_range"):
+            QualitySamplePlanRule.objects.create(rule_no=2, sample_size=20, severity=sev, **every)
     with refused("ck_quality_sample_plan_rule_range"):
         rule(9, 20, 19, severity="CRITICAL")
     with refused("ck_quality_sample_plan_rule_accept_reject"):
@@ -462,7 +476,11 @@ def test_sampling_ranges_never_overlap_within_one_class() -> None:
     with refused("ck_quality_sample_plan_rule_sample_size_pos"):
         rule(9, 1, 2, severity="CRITICAL", sample_size=0)
     QualitySamplePlanRule.objects.create(  # another revision has its own table
-        sample_plan_revision=f.sample_plan_revision(), rule_no=1, quantity_from=1, severity="MAJOR"
+        sample_plan_revision=f.sample_plan_revision(),
+        rule_no=1,
+        quantity_from=1,
+        severity="MAJOR",
+        created_by=user(),
     )
 
 
@@ -591,18 +609,18 @@ def test_containment_needs_an_active_hold_of_the_same_lot_or_a_reason() -> None:
 
 def test_ncr_defects_are_approved_codes_and_change_only_while_open() -> None:
     case, d = f.ncr(), f.defect()
-    row = QualityNcrDefect.objects.create(ncr=case, defect=d)
+    row = QualityNcrDefect.objects.create(ncr=case, defect=d, created_by=user())
     with refused("uq_quality_ncr_defect"):
-        QualityNcrDefect.objects.create(ncr=case, defect=d)
+        QualityNcrDefect.objects.create(ncr=case, defect=d, created_by=user())
     with refused("ck_quality_ncr_defect_approved"):
-        QualityNcrDefect.objects.create(ncr=case, defect=f.defect(approved=False))
+        QualityNcrDefect.objects.create(ncr=case, defect=f.defect(approved=False), created_by=user())
     with refused("immutable_column"):
         _set(row, defect=f.defect())
     row.delete()
-    QualityNcrDefect.objects.create(ncr=case, defect=d)
+    QualityNcrDefect.objects.create(ncr=case, defect=d, created_by=user())
     f.contain(case)
     with refused("ck_quality_ncr_defect_open_only"):
-        QualityNcrDefect.objects.create(ncr=case, defect=f.defect())
+        QualityNcrDefect.objects.create(ncr=case, defect=f.defect(), created_by=user())
     with refused("ck_quality_ncr_defect_open_only"):
         QualityNcrDefect.objects.filter(ncr=case).delete()
 
@@ -799,7 +817,7 @@ def test_defect_report_triage() -> None:
 # ======================================================================================== deviation permit
 def test_permit_grades_go_with_the_kind_and_a_revision_is_compulsory() -> None:
     g = f.product_grades()
-    ser, rev = f.a_serial(), f.spec_revision()
+    ser, rev = f.a_serial(), f.spec_revision()  # a draft may still name a draft standard
     base: dict[str, Any] = {"serial": ser, "spec_revision": rev}
     f.permit(g["A+"], g["B"], **base)
     f.permit(**base)
@@ -861,8 +879,7 @@ def test_permit_flow_second_person_window_and_used_up_is_no_state() -> None:
     f.step(dp, by, "REVOKED", revoked_by=by, revoked_at=Now(), revoke_reason=f.NOTE)
     with refused("terminal_immutable"):
         _set(dp, state="APPROVED")
-    old = f.permit(valid_from=now - timedelta(days=2), valid_to=now - timedelta(days=1))
-    f.step(f.approve_permit(f.submit(old)), user(), "EXPIRED")
+    f.step(f.permit_past_its_window(), user(), "EXPIRED")
     assert QualityDeviationPermit.objects.filter(state="EXPIRED").count() == 1
 
 
@@ -880,3 +897,203 @@ def test_consent_file_is_clean() -> None:
     with refused("FILE_NOT_RELEASED"):
         _set(dp, customer_consent_document_revision=f.clean_file(user(), clean=False))
     _set(dp, customer_consent_document_revision=f.clean_file(user()))
+
+
+# ======================================================================================rework of the review
+def test_rev1220_nobody_decides_a_code_he_edited() -> None:
+    """The first probe of REV-1220: B changes A's proposal, then approves it."""
+    a, b, c = user(), user(), user()
+    for obj, change, table in (
+        (f.grade("A+", maker=a), {"name_fa": "نام ساختگی دیگر"}, "quality_grade"),
+        (f.defect(approved=False, created_by=a), {"severity": "MAJOR"}, "quality_defect"),
+    ):
+        _set(obj, updated_by=b, **change)
+        _set(obj, updated_by=c, **change)  # B is not the last editor any more
+        for who in (b, c):
+            with refused(f"ck_{table}_decided_by_editor"):
+                f.approve_code(obj, who)
+        obj.refresh_from_db()
+        assert obj.content_editors == [a.pk, b.pk, c.pk]
+        with refused(f"ck_{table}_editors_database_only"):
+            _set(obj, content_editors=[])
+        with refused(f"ck_{table}_editor_named"):
+            _set(obj, updated_by=None, **change)
+        f.approve_code(obj)
+        with refused(f"ck_{table}_frozen"):
+            _set(obj, content_editors=[])
+
+
+def test_rev1220_nobody_decides_a_revision_whose_rows_he_wrote() -> None:
+    """The second probe: B writes criteria, characteristics or sampling rows of A's draft, A submits."""
+    grade = f.product_grades()["A"]
+    a = user()
+
+    def char(rev: Any, who: Any) -> Any:
+        return f.characteristic(rev, created_by=who)
+
+    def crit(rev: Any, who: Any) -> Any:
+        return f.criterion(rev, grade, created_by=who)
+
+    def rule(rev: Any, who: Any) -> Any:
+        return QualitySamplePlanRule.objects.create(
+            sample_plan_revision=rev, rule_no=1, quantity_from=1, created_by=who
+        )
+
+    for make, write, column in (
+        (f.spec_revision, char, "name_fa"),
+        (f.spec_revision, crit, "criterion_fa"),
+        (f.sample_plan_revision, rule, "sample_size"),
+    ):
+        rev, b, c, d = make(created_by=a), user(), user(), user()
+        table = rev._meta.db_table
+        row = write(rev, b)
+        _set(row, updated_by=c, **{column: 3 if column == "sample_size" else "متن ساختگی"})
+        _set(rev, updated_by=d, change_reason="دلیل ساختگی دیگر")
+        with refused("_editor_named"):
+            write(make(created_by=a), None)
+        f.submit(rev, a)
+        for who in (b, c, d):
+            with refused(f"ck_{table}_decided_by_editor"):
+                f.approve_revision(rev, who)
+            with refused(f"ck_{table}_decided_by_editor"):
+                f.step(rev, who, "REJECTED", decided_by=who, decided_at=Now(), decision_reason=f.NOTE)
+        f.approve_revision(rev)
+
+
+def test_rev1220_nobody_approves_a_permit_he_edited() -> None:
+    """The third probe: B raises the quantity of A's draft, A submits, B approves."""
+    a, b = user(), user()
+    dp = f.permit(created_by=a)
+    _set(dp, updated_by=b, quantity=5000)
+    f.submit(dp, a)
+    with refused("ck_quality_deviation_permit_approval_by_other"):
+        f.approval(dp, by=b)
+    f.approve_permit(dp)
+
+
+def test_rev1220_nobody_approves_a_plan_he_edited() -> None:
+    """The fourth probe: B rewrites a planned action. The same for the content of the case."""
+    b, c, d = user(), user(), user()
+    case = f.ncr()
+    _set(case, updated_by=c, severity="MAJOR")
+    QualityNcrDefect.objects.create(ncr=case, defect=f.defect(), created_by=d)
+    case.refresh_from_db()
+    f.investigate(f.contain(case))
+    _set(f.action(case), updated_by=b, description_fa="شرح ساختگی دیگر")
+    for who in (b, c, d):
+        with refused("ck_quality_ncr_plan_approved_by_other"):
+            f.approve_plan(case, who)
+    f.approve_plan(case)
+    _commit_checks()
+
+
+def test_rev1221_verification_needs_a_file_of_the_current_plan() -> None:
+    case = f.investigated()
+    first = f.action(case)
+    f.approve_plan(case)
+    first.refresh_from_db()
+    early = f.evidence(case, "VERIFICATION", added_at=f.T1)  # the time is set by the database
+    early.refresh_from_db()
+    assert early.added_at < f.T1
+    f.check(f.complete(first), "NOT_EFFECTIVE")
+    f.back_to_analysis(case)
+    second = f.action(case, 2, supersedes=first)
+    f.approve_plan(case)
+    second.refresh_from_db()
+    f.check(f.complete(second))
+    with refused("ck_quality_ncr_evidence_required"):
+        f.verify(case, with_evidence=False)
+    f.verify(case)
+
+
+def test_rev1222_an_approved_permit_is_usable() -> None:
+    ser = f.a_serial()
+    draft = f.spec_revision(f.spec(customer=ser.customer))
+    foreign = f.approve_revision(f.submit(f.spec_revision()))
+    material = f.approve_revision(
+        f.submit(
+            f.spec_revision(f.spec(customer=ser.customer, subject="MATERIAL", material=f6.material()[0]))
+        )
+    )
+    for rev in (draft, foreign, material):
+        with refused("ck_quality_deviation_permit_standard_usable"):
+            f.approve_permit(f.submit(f.permit(serial=ser, spec_revision=rev)))
+    f.approve_revision(f.submit(draft))
+    f.approve_permit(f.submit(f.permit(serial=ser, spec_revision=draft)))
+    waiting = f.submit(f.permit(serial=ser, spec_revision=draft))
+    f.end_revision(draft, "RETIRED")
+    with refused("ck_quality_deviation_permit_standard_usable"):
+        f.approve_permit(waiting)
+    now = datetime.now(UTC)
+    over = f.permit(valid_from=now - timedelta(days=2), valid_to=now - timedelta(days=1))
+    with refused("ck_quality_deviation_permit_window_open"):
+        f.approve_permit(f.submit(over))
+    other = f6.released_package(f.a_serial().style_revision, user(), user())
+    with refused("ck_quality_deviation_permit_package_of_serial"):
+        f.approve_permit(f.submit(f.permit(serial=ser, technical_package=other)))
+    own = f6.released_package(ser.style_revision, user(), user())
+    f.approve_permit(f.submit(f.permit(serial=ser, technical_package=own)))
+
+
+def test_rev1223_a_new_row_names_no_approver() -> None:
+    by = user()
+    for given in ({"approved_by": by}, {"approved_at": Now()}, {"approved_by": by, "approved_at": Now()}):
+        with refused("ck_quality_grade_approved"):
+            f.grade("A+", **given)
+        with refused("ck_quality_defect_approved"):
+            f.defect(approved=False, **given)
+
+
+def test_rev1225_a_defect_code_fits_the_subject_of_the_case() -> None:
+    lot = f6.lot(f6.material()[0], user())
+    on_lot, on_serial = f.ncr(subject_kind="MATERIAL_LOT", material_lot=lot), f.ncr()
+    for case, fits, wrong in ((on_lot, "MATERIAL", "PRODUCT"), (on_serial, "PRODUCT", "MATERIAL")):
+        for scope in (fits, "BOTH"):
+            QualityNcrDefect.objects.create(ncr=case, defect=f.defect(applies_to=scope), created_by=user())
+        with refused("ck_quality_ncr_defect_subject"):
+            QualityNcrDefect.objects.create(ncr=case, defect=f.defect(applies_to=wrong), created_by=user())
+
+
+def test_rev1225_an_approved_standard_has_a_start_and_windows_never_overlap() -> None:
+    sp = f.spec()
+    first, second, third = (f.submit(f.spec_revision(sp, n)) for n in (1, 2, 3))
+    with refused("ck_quality_spec_revision_effective_approved"):
+        f.approve_revision(first, effective_from=None)
+    f.approve_revision(first, effective_from=f.T0)
+    with refused("ex_quality_spec_revision_in_force"):  # the first one has no end yet
+        f.approve_revision(second, effective_from=f.T1)
+    with refused("ck_quality_spec_revision_effective_window"):
+        _set(first, effective_to=f.T0 - timedelta(days=1))
+    with refused("ck_quality_spec_revision_effective_window"):
+        f.step(first, user(), "SUPERSEDED")  # an ended revision says when it ended
+    _set(first, effective_to=f.T1)
+    f.approve_revision(second, effective_from=f.T1)  # no gap: the first one stays APPROVED until then
+    assert QualitySpecRevision.objects.filter(spec=sp, status="APPROVED").count() == 2
+    with refused("ex_quality_spec_revision_in_force"):
+        f.approve_revision(third, effective_from=f.T0)
+    with refused("ex_quality_spec_revision_in_force"):
+        _set(first, effective_to=None)
+    with refused("ck_quality_spec_revision_window_not_rewritten"):
+        _set(third, effective_to=f.T1)
+    running = f.approve_revision(f.submit(f.spec_revision()), effective_from=datetime(2020, 1, 1, tzinfo=UTC))
+    with refused("ck_quality_spec_revision_window_not_rewritten"):
+        _set(running, effective_to=datetime(2020, 6, 1, tzinfo=UTC))
+
+
+def test_rev1226_step_columns_of_an_action_and_a_permit_are_written_once() -> None:
+    case = f.investigated()
+    act = f.action(case)
+    f.approve_plan(case)
+    act.refresh_from_db()
+    f.complete(act)
+    for change in (
+        {"completion_note": "یادداشت ساختگی دیگر"},
+        {"approved_by": user()},
+        {"approved_at": f.T1},
+    ):
+        with refused("ck_quality_capa_action_step_columns"):
+            _set(act, **change)
+    dp = f.approve_permit(f.submit(f.permit()))
+    for change in ({"approved_at": f.T1}, {"submitted_by": user()}, {"submitted_at": f.T1}):
+        with refused("ck_quality_deviation_permit_step_columns"):
+            _set(dp, **change)

@@ -57,7 +57,7 @@ Touched at DB level: QC-03 (no closure without evidence and verification), QC-01
 Append-only: evidence, history, checks, approvals. No DELETE on masters, revisions, cases, actions, reports, permits.
 
 ## 5. Verification (`reports/phase-08/step-2/logs/`, PostgreSQL 16.16 local, related tests only, DEC-083)
-All runs are after the last code edit. The contract test was run again after the last edit of the contract (row 5).
+The table is the first version (commit df5bbc5). Its logs were replaced by those of the rework, except row 7; the current results are in §11.
 | # | Command | Outcome | Log |
 |---|---|---|---|
 | 1 | `ruff check .`, `ruff format --check .` | PASS, 505 files | `01_ruff.log` |
@@ -93,7 +93,8 @@ Not run: full suite, frontend, Playwright (no UI), golden tests (no factory crit
 1. No style column on the standard (table and contract).
 2. An approved product grade must have a rank; the plan approver is also not the case author; the checker is also not the doer.
 3. One effectiveness check per action; `criterion_no` added; evidence rows name the action or check they belong to.
-4. Content never changes in the same statement as a transition, so nobody approves what he changed himself. The PHASE_06 profile revisions use the older
+4. Content never changes in the same statement as a transition. (The first version concluded that nobody approves what he changed himself. That was
+   wrong, REV-1220: an earlier edit was not seen. Corrected in §11.) The PHASE_06 profile revisions use the older
    `phase03_frozen_content`, which allows it (finding for PHASE_06).
 5. Migration name `0057_wa08…` instead of `0057p08a…`: `ck_outbox_event_schema_migration_fmt` accepts only `NNNN_name`.
 6. No audit / outbox event types yet (08.3, as PHASE_06 did).
@@ -109,3 +110,47 @@ Not run: full suite, frontend, Playwright (no UI), golden tests (no factory crit
 
 ## 10. Rollback
 `python manage.py migrate platform_core 0057_phase06_count_entry_mark` (refused while a `quality_*` row exists), then revert the commit.
+
+## 11. Rework after REVIEW.md (REV-1220 – REV-1226, uncommitted, base b5bf1a5)
+Changed: `quality/models.py`, `0057_wa08a_quality_core`, `0057_wa08b_quality_core_guards`, `devtools/phase08_factories.py`, `test_phase08_schema.py`,
+`test_phase08_db_races.py`. The migration names did not change, so the PHASE_03 – 06 migration run was not repeated (row 7 of §5 is still the old run).
+
+| Issue | Change | Tests |
+|---|---|---|
+| REV-1220 | New column `content_editors` on grade, defect, sampling and standard revision, case, action and permit. The database adds everybody who writes the content or a child row, and refuses the decision of anybody in the list (`ck_*_decided_by_editor`; the approvals of a permit and of a plan check it too). A child row must name its writer. A row is removed only after its parent was written in the same transaction, so the remover is known | `test_rev1220_*` (the four probes), race test for the removal |
+| REV-1221 | VERIFIED needs a verification file added after the last plan approval; the database sets the time | `test_rev1221_*` |
+| REV-1222 | A permit is approved only while its window is not over and its named standard is a product standard, APPROVED, not ended, of the customer of the serial's order. A named package must be one of the serial's style revision | `test_rev1222_*`, race with a retirement |
+| REV-1223 | Grade and defect: approver columns are set exactly when the row is not PROPOSED | `test_rev1223_*` |
+| REV-1224 | A sampling row for every class may not overlap a row for one class (refused, not "the specific one wins") | sampling range test |
+| REV-1225 | A MATERIAL defect is refused on a serial case and the reverse. `effective_from` is compulsory at approval | `test_rev1225_*` |
+| REV-1226 | Step columns of an action and a permit are written once; the defect code was added after the wider mutation run found the same gap | `test_rev1226_*`, `test_defect_severity_is_frozen_by_the_approval` |
+| No gap between standards (coordinator) | New `effective_to`. Periods of one standard never overlap (`ex_quality_spec_revision_in_force`, instead of "one APPROVED"). The old revision stays APPROVED and in force until the new one starts | `test_rev1225_an_approved_standard_...`, race of two approvals |
+
+REV-1227 is for the orchestrator (decision log).
+
+**Limits that remain.** The database knows only the person a statement names (`created_by` / `updated_by`); a wrong name is not detected. That the approver
+column equals `updated_by` is not enforced. For rejecting or revoking a permit the editors are excluded by the engine only.
+
+**Consequence of REV-1222.** Goods inspected under a revision that has ended since cannot get a new permit that names it.
+
+Results after the last edit of the code; `logs/`:
+| Check | Outcome | Log |
+|---|---|---|
+| `ruff check .`, `ruff format --check .` from the repository root | PASS, 826 files | `01_ruff.log` |
+| `mypy .` | PASS, 525 files | `02_mypy.log` |
+| `makemigrations --check --dry-run`, `check` | PASS, no changes | `03_makemigrations_check.log` |
+| `tools/secret_scan.py` | PASS, 0 findings | `04_secret_scan.log` |
+| new schema, race, migration and contract tests | PASS, 89 passed | `05_pytest_phase08.log` |
+| `test_schema`, PHASE_06 schema / races / matrix, integration events | PASS, 65 passed | `06_pytest_related.log` |
+| head → `0057_phase06_count_entry_mark` → head | PASS, 0 lines; head equal, 0 of 41282 lines | `08_migrate_roundtrip.log` |
+| `ops/db/roles_check.sh` | PASS, 307 passed, 0 failed | `09_roles_check.log` |
+| `backend/scripts/db_roundtrip.sh` | PASS, ROUNDTRIP OK, schema diff empty | `10_db_roundtrip.log`, `roundtrip/` |
+| mutation: 33 triggers (now with the step-column triggers), 4 lock removals | PASS, 37 of 37 detected | `11_mutation.log` |
+| OpenAPI validation and collision check | PASS | `13_openapi_validate.log` |
+| static contract tests | PASS, 119 passed | `12_pytest_contract_static.log` |
+
+The first mutation run of the rework missed two: the step columns of a defect code (test added) and the row lock in `phase08_ncr_defect_guard`. The new
+editor trigger takes the same lock before it, so one lock alone is not needed; the script now removes both together. The race test then had to use the
+author of the case as the writer, because for any other writer the update of the case waits by itself.
+Logs 06, 08 and 09 are from before the last changes, which touched only `test_phase08_schema.py` and `test_phase08_db_races.py`.
+Database objects now: 19 tables, 20 `phase08_*` functions, 105 triggers, two exclusion constraints (§2 gives the first version).

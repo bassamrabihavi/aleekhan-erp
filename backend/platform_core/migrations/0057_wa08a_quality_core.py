@@ -17,6 +17,7 @@ Reverse: drops the tables (the ``0057_wa08c`` reverse refuses first while any of
 
 import uuid
 
+import django.contrib.postgres.fields
 import django.db.models.deletion
 import django.db.models.functions.datetime
 import django.db.models.functions.text
@@ -58,6 +59,19 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 ("row_version", models.BigIntegerField(db_default=1)),
+                (
+                    "content_editors",
+                    django.contrib.postgres.fields.ArrayField(
+                        base_field=models.UUIDField(),
+                        db_default=models.Value(
+                            [],
+                            django.contrib.postgres.fields.ArrayField(
+                                base_field=models.UUIDField(), size=None
+                            ),
+                        ),
+                        size=None,
+                    ),
+                ),
                 (
                     "id",
                     models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
@@ -113,6 +127,22 @@ class Migration(migrations.Migration):
                     models.Index(fields=["updated_by"], name="ix_qdefect_updated_by"),
                 ],
                 "constraints": [
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                models.Q(("status", "PROPOSED"), _negated=True),
+                                ("approved_at__isnull", False),
+                                ("approved_by__isnull", False),
+                            ),
+                            models.Q(
+                                ("status", "PROPOSED"),
+                                ("approved_at__isnull", True),
+                                ("approved_by__isnull", True),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_defect_approved",
+                    ),
                     models.UniqueConstraint(fields=("code",), name="uq_quality_defect_code"),
                     models.CheckConstraint(
                         condition=models.Q(
@@ -199,6 +229,19 @@ class Migration(migrations.Migration):
                 ),
                 ("row_version", models.BigIntegerField(db_default=1)),
                 (
+                    "content_editors",
+                    django.contrib.postgres.fields.ArrayField(
+                        base_field=models.UUIDField(),
+                        db_default=models.Value(
+                            [],
+                            django.contrib.postgres.fields.ArrayField(
+                                base_field=models.UUIDField(), size=None
+                            ),
+                        ),
+                        size=None,
+                    ),
+                ),
+                (
                     "id",
                     models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
                 ),
@@ -245,6 +288,22 @@ class Migration(migrations.Migration):
                     models.Index(fields=["updated_by"], name="ix_qgrade_updated_by"),
                 ],
                 "constraints": [
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                models.Q(("status", "PROPOSED"), _negated=True),
+                                ("approved_at__isnull", False),
+                                ("approved_by__isnull", False),
+                            ),
+                            models.Q(
+                                ("status", "PROPOSED"),
+                                ("approved_at__isnull", True),
+                                ("approved_by__isnull", True),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_grade_approved",
+                    ),
                     models.UniqueConstraint(fields=("applies_to", "code"), name="uq_quality_grade_code"),
                     models.UniqueConstraint(
                         condition=models.Q(("applies_to", "PRODUCT"), ("status", "APPROVED")),
@@ -336,6 +395,19 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 ("row_version", models.BigIntegerField(db_default=1)),
+                (
+                    "content_editors",
+                    django.contrib.postgres.fields.ArrayField(
+                        base_field=models.UUIDField(),
+                        db_default=models.Value(
+                            [],
+                            django.contrib.postgres.fields.ArrayField(
+                                base_field=models.UUIDField(), size=None
+                            ),
+                        ),
+                        size=None,
+                    ),
+                ),
                 (
                     "id",
                     models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
@@ -836,6 +908,19 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 ("row_version", models.BigIntegerField(db_default=1)),
+                (
+                    "content_editors",
+                    django.contrib.postgres.fields.ArrayField(
+                        base_field=models.UUIDField(),
+                        db_default=models.Value(
+                            [],
+                            django.contrib.postgres.fields.ArrayField(
+                                base_field=models.UUIDField(), size=None
+                            ),
+                        ),
+                        size=None,
+                    ),
+                ),
                 (
                     "id",
                     models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
@@ -1736,6 +1821,19 @@ class Migration(migrations.Migration):
                 ),
                 ("row_version", models.BigIntegerField(db_default=1)),
                 (
+                    "content_editors",
+                    django.contrib.postgres.fields.ArrayField(
+                        base_field=models.UUIDField(),
+                        db_default=models.Value(
+                            [],
+                            django.contrib.postgres.fields.ArrayField(
+                                base_field=models.UUIDField(), size=None
+                            ),
+                        ),
+                        size=None,
+                    ),
+                ),
+                (
                     "id",
                     models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
                 ),
@@ -2213,6 +2311,19 @@ class Migration(migrations.Migration):
                 ),
                 ("row_version", models.BigIntegerField(db_default=1)),
                 (
+                    "content_editors",
+                    django.contrib.postgres.fields.ArrayField(
+                        base_field=models.UUIDField(),
+                        db_default=models.Value(
+                            [],
+                            django.contrib.postgres.fields.ArrayField(
+                                base_field=models.UUIDField(), size=None
+                            ),
+                        ),
+                        size=None,
+                    ),
+                ),
+                (
                     "id",
                     models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
                 ),
@@ -2265,6 +2376,7 @@ class Migration(migrations.Migration):
                 ),
                 ("change_reason", models.CharField(max_length=500)),
                 ("effective_from", models.DateTimeField(blank=True, null=True)),
+                ("effective_to", models.DateTimeField(blank=True, null=True)),
                 (
                     "submitted_by",
                     models.ForeignKey(
@@ -2303,21 +2415,39 @@ class Migration(migrations.Migration):
                     models.Index(fields=["updated_by"], name="ix_qsrev_updated_by"),
                 ],
                 "constraints": [
-                    models.UniqueConstraint(
-                        fields=("spec", "revision_no"), name="uq_quality_spec_revision_no"
-                    ),
-                    models.UniqueConstraint(
-                        condition=models.Q(("status", "APPROVED")),
-                        fields=("spec",),
-                        name="uq_quality_spec_revision_one_approved",
-                    ),
                     models.CheckConstraint(
                         condition=models.Q(
-                            ("effective_from__isnull", True),
-                            ("status__in", ["APPROVED", "SUPERSEDED", "RETIRED"]),
+                            models.Q(
+                                ("status__in", ["APPROVED", "SUPERSEDED", "RETIRED"]),
+                                ("effective_from__isnull", False),
+                            ),
+                            models.Q(
+                                models.Q(
+                                    ("status__in", ["APPROVED", "SUPERSEDED", "RETIRED"]), _negated=True
+                                ),
+                                ("effective_from__isnull", True),
+                            ),
                             _connector="OR",
                         ),
                         name="ck_quality_spec_revision_effective_approved",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                ("effective_to__isnull", True),
+                                models.Q(("status__in", ["SUPERSEDED", "RETIRED"]), _negated=True),
+                            ),
+                            models.Q(
+                                ("effective_from__isnull", False),
+                                ("effective_to__isnull", False),
+                                ("effective_to__gte", models.F("effective_from")),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_spec_revision_effective_window",
+                    ),
+                    models.UniqueConstraint(
+                        fields=("spec", "revision_no"), name="uq_quality_spec_revision_no"
                     ),
                     models.CheckConstraint(
                         condition=models.Q(("revision_no__gte", 1)),
@@ -2452,6 +2582,19 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 ("row_version", models.BigIntegerField(db_default=1)),
+                (
+                    "content_editors",
+                    django.contrib.postgres.fields.ArrayField(
+                        base_field=models.UUIDField(),
+                        db_default=models.Value(
+                            [],
+                            django.contrib.postgres.fields.ArrayField(
+                                base_field=models.UUIDField(), size=None
+                            ),
+                        ),
+                        size=None,
+                    ),
+                ),
                 (
                     "id",
                     models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),

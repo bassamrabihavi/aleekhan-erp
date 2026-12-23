@@ -1,8 +1,7 @@
 # bash scripts/db_roundtrip.sh /tmp/p08/roundtrip
-# head 57ab5f8 + uncommitted 08.2 work-ahead, 2026-12-23T00:53:39Z
+# head b5bf1a5 + uncommitted 08.3 and rework of 08.2, 2026-12-23T03:37:27Z
 == server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
-== drop/create throw-away database p08_roundtrip
-NOTICE:  database "p08_roundtrip" does not exist, skipping
+== drop/create throw-away database aleekhan_roundtrip
 tables in empty DB: 0
 == [1] migrate up from empty DB
 Operations to perform:
@@ -796,7 +795,7 @@ Running migrations:
   Applying platform_core.0057_wa08b_quality_core_guards... OK
   Applying platform_core.0057_wa08c_quality_core_rollback_guard... OK
 == [5] schema diff (up #1 vs up #2)
-schema diff: EMPTY (41063 lines compared)
-== dropped p08_roundtrip
+schema diff: EMPTY (41282 lines compared)
+== dropped aleekhan_roundtrip
 ROUNDTRIP OK
 exit=0

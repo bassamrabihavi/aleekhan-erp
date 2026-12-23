@@ -17,8 +17,9 @@ from __future__ import annotations
 
 import uuid
 
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
-from django.db.models import CheckConstraint, F, Q, UniqueConstraint
+from django.db.models import CheckConstraint, F, Q, UniqueConstraint, Value
 from django.db.models.functions import Now
 
 from platform_core.engineering.models import _audit_indexes, _fk, _row_version, _user_fk
@@ -50,8 +51,19 @@ def _limit() -> models.DecimalField:  # type: ignore[type-arg]
     return models.DecimalField(max_digits=24, decimal_places=6, null=True, blank=True)
 
 
+class EditedColumns(AuditColumns):
+    """``content_editors``: everybody who wrote the content of the row or of its child rows, in order of the
+    first edit. Written only by the database (triggers of the guard migration, REV-1220). Nobody in this list
+    approves the content."""
+
+    content_editors = ArrayField(models.UUIDField(), db_default=Value([], ArrayField(models.UUIDField())))
+
+    class Meta:
+        abstract = True
+
+
 # ------------------------------------------------------------------------------------------- catalogues
-class QualityGrade(AuditColumns):
+class QualityGrade(EditedColumns):
     """A grade code. PRODUCT grades have a rank (1 = highest), frozen by the approval; MATERIAL grades have
     none (DEC-096). An unknown, unapproved or unranked grade always means "refuse" (P08-INV-04)."""
 
@@ -88,6 +100,13 @@ class QualityGrade(AuditColumns):
                 | Q(rank__isnull=False),
                 name="ck_quality_grade_approved_product_ranked",
             ),
+            # a PROPOSED row carries no approver: nobody fills in a name in advance (REV-1223)
+            set_exactly_when(
+                "ck_quality_grade_approved",
+                ~Q(status=CatalogueStatus.PROPOSED),
+                "approved_by",
+                "approved_at",
+            ),
             decided_by_other(
                 "quality_grade", [CatalogueStatus.APPROVED, CatalogueStatus.RETIRED], decider="approved_by"
             ),
@@ -109,7 +128,7 @@ class DefectScope(models.TextChoices):
     BOTH = "BOTH", "Both"
 
 
-class QualityDefect(AuditColumns):
+class QualityDefect(EditedColumns):
     """Defect master; the list and the meaning of the classes come from the factory (N8-2, open)."""
 
     id = _uuid()
@@ -136,6 +155,13 @@ class QualityDefect(AuditColumns):
             status_check("quality_defect", "applies_to", DefectScope.values),
             status_check("quality_defect", "severity", DefectSeverity.values),
             status_check("quality_defect", "status", CatalogueStatus.values),
+            # a PROPOSED row carries no approver: nobody fills in a name in advance (REV-1223)
+            set_exactly_when(
+                "ck_quality_defect_approved",
+                ~Q(status=CatalogueStatus.PROPOSED),
+                "approved_by",
+                "approved_at",
+            ),
             decided_by_other(
                 "quality_defect", [CatalogueStatus.APPROVED, CatalogueStatus.RETIRED], decider="approved_by"
             ),
@@ -201,7 +227,7 @@ def _revision_constraints(stem: str) -> list[CheckConstraint]:
     ]
 
 
-class QualitySamplePlanRevision(AuditColumns):
+class QualitySamplePlanRevision(EditedColumns):
     id = _uuid()
     sample_plan = _fk("platform_core.QualitySamplePlan")
     revision_no = models.IntegerField()
@@ -349,8 +375,16 @@ class QualitySpec(AuditColumns):
         return self.code
 
 
-class QualitySpecRevision(AuditColumns):
-    """A version of a standard: frozen when it leaves DRAFT, never applied backwards (P08-INV-02)."""
+_ENDED = [QualityRevisionStatus.SUPERSEDED, QualityRevisionStatus.RETIRED]
+_IN_FORCE = [QualityRevisionStatus.APPROVED, *_ENDED]
+
+
+class QualitySpecRevision(EditedColumns):
+    """A version of a standard: frozen when it leaves DRAFT, never applied backwards (P08-INV-02).
+
+    In force = APPROVED and ``effective_from`` <= now < ``effective_to``. The windows of one standard never
+    overlap (exclusion constraint of the guard migration). A successor with a later start only sets the end of
+    the revision before it, which stays APPROVED and in force until then: no gap."""
 
     id = _uuid()
     spec = _fk("platform_core.QualitySpec")
@@ -362,6 +396,7 @@ class QualitySpecRevision(AuditColumns):
     source_document_revision = _fk("platform_core.DocumentRevision", null=True)  # scan CLEAN (trigger)
     change_reason = models.CharField(max_length=500)
     effective_from = models.DateTimeField(null=True, blank=True)  # given with the approval
+    effective_to = models.DateTimeField(null=True, blank=True)  # NULL = no end; equal to the start = never
     submitted_by = _user_fk()
     submitted_at = models.DateTimeField(null=True, blank=True)
     decided_by = _user_fk()
@@ -372,15 +407,14 @@ class QualitySpecRevision(AuditColumns):
         db_table = "quality_spec_revision"
         constraints = [
             UniqueConstraint(fields=["spec", "revision_no"], name="uq_quality_spec_revision_no"),
-            UniqueConstraint(
-                fields=["spec"],
-                condition=Q(status=QualityRevisionStatus.APPROVED),
-                name="uq_quality_spec_revision_one_approved",
+            # the approval says from when; only approved revisions have a window (REV-1225)
+            set_exactly_when(
+                "ck_quality_spec_revision_effective_approved", states("status", _IN_FORCE), "effective_from"
             ),
             CheckConstraint(
-                condition=Q(effective_from__isnull=True)
-                | states("status", [s for s in DECIDED_REVISION if s != QualityRevisionStatus.REJECTED]),
-                name="ck_quality_spec_revision_effective_approved",
+                condition=(Q(effective_to__isnull=True) & ~states("status", _ENDED))
+                | (all_set("effective_from", "effective_to") & Q(effective_to__gte=F("effective_from"))),
+                name="ck_quality_spec_revision_effective_window",
             ),
             *_revision_constraints("quality_spec_revision"),
         ]
@@ -502,7 +536,7 @@ _PLAN_APPROVED = [NcrState.ACTION_APPROVED, NcrState.VERIFIED, NcrState.CLOSED]
 _VERIFIED = [NcrState.VERIFIED, NcrState.CLOSED]
 
 
-class QualityNcr(AuditColumns):
+class QualityNcr(EditedColumns):
     """A non-conformity case. CLOSED only from VERIFIED, with evidence (QC-03, P08-INV-10); never deleted."""
 
     id = _uuid()
@@ -709,7 +743,7 @@ class CapaKind(models.TextChoices):
 _CAPA_DONE = [CapaState.DONE, CapaState.EFFECTIVE, CapaState.NOT_EFFECTIVE]
 
 
-class QualityCapaAction(AuditColumns):
+class QualityCapaAction(EditedColumns):
     """A corrective / preventive action of a case. A NOT_EFFECTIVE action stays and is answered by a new one
     that names it (``supersedes``); at most one live answer per action."""
 
@@ -1002,7 +1036,7 @@ class DeviationCapacity(models.TextChoices):
     COMMERCIAL = "COMMERCIAL", "Commercial (customer consent)"
 
 
-class QualityDeviationPermit(AuditColumns):
+class QualityDeviationPermit(EditedColumns):
     """Permit limited to one serial, a quantity, a revision and a time window. It covers exactly its accepted
     grade (P08-INV-12); a permit of another kind names no grade.
 

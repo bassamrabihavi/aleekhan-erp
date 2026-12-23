@@ -1,11 +1,5 @@
-# python -m pytest --create-db -q platform_core/tests/test_schema.py platform_core/tests/test_phase06_schema.py platform_core/tests/test_phase06_db_races.py platform_core/tests/test_phase06_matrix.py platform_core/tests/test_integration_events.py --tb=short --durations=5
-# head 57ab5f8 + uncommitted 08.2 work-ahead, 2026-12-23T00:45:54Z
+# python -m pytest --create-db -q --tb=short platform_core/tests/test_schema.py platform_core/tests/test_phase06_schema.py platform_core/tests/test_phase06_db_races.py platform_core/tests/test_phase06_matrix.py platform_core/tests/test_integration_events.py
+# head b5bf1a5 + uncommitted 08.3 and rework of 08.2, 2026-12-23T03:22:48Z
 .................................................................        [100%]
-============================= slowest 5 durations ==============================
-64.46s setup    platform_core/tests/test_schema.py::test_seed_row_present_and_singleton
-35.37s call     platform_core/tests/test_phase06_matrix.py::test_0054_reverse_restores_matrix_v50_and_forward_restores_v60
-33.35s call     platform_core/tests/test_phase06_matrix.py::test_0054_reverse_is_refused_while_a_user_holds_a_v60_role
-2.97s call     platform_core/tests/test_phase06_schema.py::test_no_phase06_data_is_seeded_and_the_v60_roles_are_held_by_nobody
-1.48s call     platform_core/tests/test_integration_events.py::test_every_literal_event_type_in_the_code_is_catalogued
-65 passed in 183.81s (0:03:03)
+65 passed in 124.60s (0:02:04)
 exit=0
