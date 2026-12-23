@@ -75,3 +75,16 @@ DEC-108,P1,Phase-9,Dispatch,انبار محصول و ارسال با همان ن
 DEC-109,P1,Phase-9,Dispatch,موجودی محصول پیش از سیستم شمرده و تحویل‌های قبلی سریال‌های باز ثبت شود، با تأیید نفر دوم — N9-7,OPEN,parallel thread 2026-12-22,کارفرما,PHASE_09
 DEC-110,P0,Phase-11,AI,داده مجاز برای سرویس ابری دستیار: سفارش، سریال، برنامه و موجودی بدون نام مشتری؛ قیمت، حقوق و تماس هرگز — N11-5,OPEN,parallel thread 2026-12-22,کارفرما,PHASE_11
 DEC-111,P1,Phase-11,Governance,قانون جدید را نفر دوم یا مالک تأیید و منتشر می‌کند، هرگز نویسنده آن — N11-3,OPEN,parallel thread 2026-12-22,کارفرما,PHASE_11
+DEC-112,P0,Phase-7,Production,مجوزهای تولید: هر کس در نقش خود؛ هیچ‌کس درخواست خود را تأیید نمی‌کند — N7-1,OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-113,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-2 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-114,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-3 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-115,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-4 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-116,P0,Phase-7,Production,بدون سابقه مهارت کار شروع نمی‌شود؛ نبود برنامه تعهدشده فقط هشدار — N7-5,OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-117,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-6 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-118,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-7 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-119,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-8 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-120,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-9 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-121,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-10 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-122,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-11 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-123,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-12 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-124,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-13 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07

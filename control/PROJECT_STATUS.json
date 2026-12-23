@@ -3079,13 +3079,13 @@
       "gate": "Phase-9",
       "domain": "Dispatch",
       "issue": "موجودی محصول پیش از سیستم شمرده و تحویل‌های قبلی سریال‌های باز ثبت شود، با تأیید نفر دوم — N9-7",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_09",
       "source": "parallel thread 2026-12-22",
-      "resolution": "PHASE_09 card asked 17:35 UTC unanswered 2h: option (a); later answer wins",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-22T19:41:11+00:00"
+      "resolution": "PHASE_09 card 19:54 UTC option (b): new production only; pre-system finished goods ship outside the system (replaces PROVISIONAL (a))",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T00:32:21+00:00"
     },
     {
       "id": "DEC-110",
@@ -3114,6 +3114,188 @@
       "resolution": "PHASE_11 card 17:29 UTC: second person or owner, never the author",
       "decided_by": "Bassam (employer)",
       "decided_at": "2026-12-22T19:41:11+00:00"
+    },
+    {
+      "id": "DEC-112",
+      "priority": "P0",
+      "gate": "Phase-7",
+      "domain": "Production",
+      "issue": "مجوزهای تولید: هر کس در نقش خود؛ هیچ‌کس درخواست خود را تأیید نمی‌کند — N7-1",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread 2026-12-22",
+      "resolution": "PHASE_07 card 19:55 UTC option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T00:32:22+00:00"
+    },
+    {
+      "id": "DEC-113",
+      "priority": "P1",
+      "gate": "Phase-7",
+      "domain": "Production",
+      "issue": "پیشنهاد فاز ۷ — N7-2 (رزرو شماره؛ متن در PHASE_07 thread)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-114",
+      "priority": "P1",
+      "gate": "Phase-7",
+      "domain": "Production",
+      "issue": "پیشنهاد فاز ۷ — N7-3 (رزرو شماره؛ متن در PHASE_07 thread)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-115",
+      "priority": "P1",
+      "gate": "Phase-7",
+      "domain": "Production",
+      "issue": "پیشنهاد فاز ۷ — N7-4 (رزرو شماره؛ متن در PHASE_07 thread)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-116",
+      "priority": "P0",
+      "gate": "Phase-7",
+      "domain": "Production",
+      "issue": "بدون سابقه مهارت کار شروع نمی‌شود؛ نبود برنامه تعهدشده فقط هشدار — N7-5",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread 2026-12-22",
+      "resolution": "PHASE_07 card 19:58 UTC option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T00:32:22+00:00"
+    },
+    {
+      "id": "DEC-117",
+      "priority": "P1",
+      "gate": "Phase-7",
+      "domain": "Production",
+      "issue": "پیشنهاد فاز ۷ — N7-6 (رزرو شماره؛ متن در PHASE_07 thread)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-118",
+      "priority": "P1",
+      "gate": "Phase-7",
+      "domain": "Production",
+      "issue": "پیشنهاد فاز ۷ — N7-7 (رزرو شماره؛ متن در PHASE_07 thread)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-119",
+      "priority": "P1",
+      "gate": "Phase-7",
+      "domain": "Production",
+      "issue": "پیشنهاد فاز ۷ — N7-8 (رزرو شماره؛ متن در PHASE_07 thread)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-120",
+      "priority": "P1",
+      "gate": "Phase-7",
+      "domain": "Production",
+      "issue": "پیشنهاد فاز ۷ — N7-9 (رزرو شماره؛ متن در PHASE_07 thread)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-121",
+      "priority": "P1",
+      "gate": "Phase-7",
+      "domain": "Production",
+      "issue": "پیشنهاد فاز ۷ — N7-10 (رزرو شماره؛ متن در PHASE_07 thread)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-122",
+      "priority": "P1",
+      "gate": "Phase-7",
+      "domain": "Production",
+      "issue": "پیشنهاد فاز ۷ — N7-11 (رزرو شماره؛ متن در PHASE_07 thread)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-123",
+      "priority": "P1",
+      "gate": "Phase-7",
+      "domain": "Production",
+      "issue": "پیشنهاد فاز ۷ — N7-12 (رزرو شماره؛ متن در PHASE_07 thread)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-124",
+      "priority": "P1",
+      "gate": "Phase-7",
+      "domain": "Production",
+      "issue": "پیشنهاد فاز ۷ — N7-13 (رزرو شماره؛ متن در PHASE_07 thread)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread 2026-12-22",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
     }
   ],
   "ready_for_test": [
@@ -6469,7 +6651,109 @@
       "state": "IN_PROGRESS",
       "note": null,
       "commit": null
+    },
+    {
+      "at": "2026-12-23T00:32:21+00:00",
+      "kind": "decision",
+      "id": "DEC-109",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_09 card 19:54 UTC option (b): new production only; pre-system finished goods ship outside the system (replaces PROVISIONAL (a))"
+    },
+    {
+      "at": "2026-12-23T00:32:21+00:00",
+      "kind": "decision_added",
+      "id": "DEC-112",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:21+00:00",
+      "kind": "decision_added",
+      "id": "DEC-113",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:21+00:00",
+      "kind": "decision_added",
+      "id": "DEC-114",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:22+00:00",
+      "kind": "decision_added",
+      "id": "DEC-115",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:22+00:00",
+      "kind": "decision_added",
+      "id": "DEC-116",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:22+00:00",
+      "kind": "decision_added",
+      "id": "DEC-117",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:22+00:00",
+      "kind": "decision_added",
+      "id": "DEC-118",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:22+00:00",
+      "kind": "decision_added",
+      "id": "DEC-119",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:22+00:00",
+      "kind": "decision_added",
+      "id": "DEC-120",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:22+00:00",
+      "kind": "decision_added",
+      "id": "DEC-121",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:22+00:00",
+      "kind": "decision_added",
+      "id": "DEC-122",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:22+00:00",
+      "kind": "decision_added",
+      "id": "DEC-123",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:22+00:00",
+      "kind": "decision_added",
+      "id": "DEC-124",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:22+00:00",
+      "kind": "decision",
+      "id": "DEC-112",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card 19:55 UTC option (a)"
+    },
+    {
+      "at": "2026-12-23T00:32:22+00:00",
+      "kind": "decision",
+      "id": "DEC-116",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card 19:58 UTC option (a)"
     }
   ],
-  "updated_at": "2026-12-22T19:41:11+00:00"
+  "updated_at": "2026-12-23T00:32:22+00:00"
 }
