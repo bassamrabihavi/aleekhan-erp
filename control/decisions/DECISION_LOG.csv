@@ -217,3 +217,7 @@ DEC-016,APPROVED,Bassam (employer),2026-12-23,card in PHASE_06 thread 11:30 UTC 
 DEC-016,APPROVED,APPROVED (employer card PHASE_06),2026-12-23,"(c) warehouse manager accepts; 24h technical default"
 DEC-097,APPROVED,Bassam (employer),2026-12-23,card in PHASE_06 thread 11:46 UTC 2026-12-23 option (a): warehouse reserves specific rolls/lots per serial (system suggests nearest expiry then oldest); missing = shortage; order of two serials as warehouse confirms; release needs a reason
 DEC-097,APPROVED,APPROVED (employer card PHASE_06),2026-12-23,"N6-4 (a)"
+DEC-136,APPROVED,Bassam (employer),2026-12-23,"PHASE_11 card 11:30 UTC 2026-12-23 (a): base forms first (customer, product, style, order, serial), second-person approval, mandatory field only for new records"
+DEC-096,PROVISIONAL,DEC-068 default,2026-12-23,"card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins"
+DEC-136,APPROVED,APPROVED (employer card PHASE_11),2026-12-23,"N11-4 (a)"
+DEC-096,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N6-3 (a) exact match"

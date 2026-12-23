@@ -2897,13 +2897,13 @@
       "gate": "Phase-6",
       "domain": "Inventory",
       "issue": "شرایط مجاز بودن لات برای سفارش (گرید، مالک، ویژگی) پیش از DEC-019 — N6-3",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_06",
       "source": "06.1 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-23T18:39:48+00:00"
     },
     {
       "id": "DEC-097",
@@ -3457,13 +3457,13 @@
       "gate": "Phase-11",
       "domain": "Admin",
       "issue": "پیشنهاد فاز ۱۱ — N11-4: فرم‌ها (رزرو شماره)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_11",
       "source": "PHASE_11 thread 2026-12-23",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_11 card 11:30 UTC 2026-12-23 (a): base forms first (customer, product, style, order, serial), second-person approval, mandatory field only for new records",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T18:39:48+00:00"
     },
     {
       "id": "DEC-137",
@@ -7521,7 +7521,23 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "card in PHASE_06 thread 11:46 UTC 2026-12-23 option (a): warehouse reserves specific rolls/lots per serial (system suggests nearest expiry then oldest); missing = shortage; order of two serials as warehouse confirms; release needs a reason"
+    },
+    {
+      "at": "2026-12-23T18:39:48+00:00",
+      "kind": "decision",
+      "id": "DEC-136",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_11 card 11:30 UTC 2026-12-23 (a): base forms first (customer, product, style, order, serial), second-person approval, mandatory field only for new records"
+    },
+    {
+      "at": "2026-12-23T18:39:48+00:00",
+      "kind": "decision",
+      "id": "DEC-096",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins"
     }
   ],
-  "updated_at": "2026-12-23T15:19:25+00:00"
+  "updated_at": "2026-12-23T18:39:48+00:00"
 }
