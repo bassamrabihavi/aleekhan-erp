@@ -356,6 +356,12 @@ def test_similar_and_cancelled_numbers_are_a_warning(w: World) -> None:
     assert zero.warnings == year.warnings == ("SIMILAR_NUMBER",)
     view = reads.get_sales_document(w.wo.caller, zero.id)
     assert set(view["similar_document_ids"]) == {first.id, year.id}
+    # on one page with every other document each keeps to its own customer and its own number
+    alike = {
+        v["sales_document_id"]: set(v["similar_document_ids"])
+        for v in reads.list_sales_documents(w.wo.caller)
+    }
+    assert alike[zero.id] == {first.id, year.id} and alike[foreign.id] == alike[old.id] == set()
 
     doc = DispatchSalesDocument.objects.get(pk=old.id)
     w.do(documents.cancel_sales_document, w.co2, doc, reason=NOTE)
@@ -417,6 +423,13 @@ def test_a_document_is_cancelled_only_while_no_live_shipment_uses_it(w: World, l
     out = w.do(cancel, w.co2, doc, reason=NOTE)
     assert out.state == "CANCELLED" and (doc.cancel_reason, doc.updated_by_id) == (NOTE, w.co2.pk)
     refused(lambda: w.call(cancel, w.co, doc, reason=NOTE), R9.STATE_NOT_ALLOWED)
+
+
+def test_a_cancelled_shipment_does_not_hold_its_document(w: World, ln: CustomerOrderLine) -> None:
+    dl = w.document(ln)
+    w.do(shipments.cancel_shipment, w.wo, _matched(w, ln, 3, dl), reason=NOTE)
+    out = w.do(documents.cancel_sales_document, w.co, dl.sales_document, reason=NOTE)
+    assert out.state == "CANCELLED"
 
 
 def test_a_conflict_ends_in_a_cancellation(w: World, ln: CustomerOrderLine) -> None:
@@ -562,6 +575,17 @@ def test_match_refusals(w: World) -> None:
     refused(lambda: match(good), R9.SALES_DOCUMENT_NOT_VALID)
     match(pairs(sh, w.document(a), db))
     refused(lambda: match(good), R9.STATE_NOT_ALLOWED)
+
+
+def test_what_another_shipment_drew_is_not_left(w: World, ln: CustomerOrderLine) -> None:
+    dl = w.document(ln, 5)
+    _matched(w, ln, 3, dl)
+    sh = w.shipment((ln, 3))
+    refused(
+        lambda: w.call(shipments.match_shipment_document, w.wo, sh, lines=pairs(sh, dl)),
+        R9.DOCUMENT_QTY_EXCEEDED,
+    )
+    assert f9.drawn(dl) == 3
 
 
 def test_two_lines_on_one_document_line_are_summed(w: World, ln: CustomerOrderLine) -> None:
