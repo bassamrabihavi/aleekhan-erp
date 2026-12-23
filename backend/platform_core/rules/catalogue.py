@@ -108,5 +108,9 @@ MODULE_RULES: Final[Mapping[uuid.UUID, ModuleRule]] = MappingProxyType({r.rule_i
 MODULE_KEYS: Final = frozenset(r.rule_key for r in _RULES)
 
 
+def rules_of(group: str | None = None) -> list[ModuleRule]:
+    return [r for r in _RULES if group is None or r.group == group]
+
+
 def module_views(group: str | None = None) -> list[dict[str, Any]]:
-    return [r.view() for r in _RULES if group is None or r.group == group]
+    return [r.view() for r in rules_of(group)]

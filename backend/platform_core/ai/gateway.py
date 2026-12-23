@@ -70,6 +70,7 @@ def _view(g: AiGateway) -> dict[str, Any]:
         "blockers": [r for r in dict.fromkeys(refs) if _NUMBERED.fullmatch(r)],
         "budget_state": budget.state(),
         "stopped_by": _stopped_by(g),
+        "text_retention_days": g.text_retention_days,
         "row_version": g.row_version,
     }
 
@@ -124,14 +125,23 @@ def enable(
 
 
 def disable(caller: Caller, *, reason: str, request_id: uuid.UUID | None = None) -> dict[str, Any]:
-    """Always possible. Stopping a gateway that is not on changes nothing and is no error."""
+    """Always possible. Stopping a gateway that is not on changes nothing and is no error; the attempt is
+    audited, without an event."""
     require_record(caller, DISABLE, RecordScope())  # no MFA here: a stop only takes access away
     why = reason_of(reason)
-    with unit_of_work_or_nothing(caller.context(request_id)) as uow:
+    with unit_of_work(caller.context(request_id), require_event=False) as uow:
         g = lock(AiGateway, 1)
-        if g.state != GatewayState.ON:
-            raise NothingToDo()
-        _suspend(uow, g, caller.user_id, why)
+        if g.state == GatewayState.ON:
+            _suspend(uow, g, caller.user_id, why)
+        else:
+            uow.audit(
+                action="platform.ai_gateway.disable",
+                resource_type=RESOURCE,
+                resource_id=str(g.pk),
+                resource_version=g.row_version,
+                after={"state": g.state, "changed": False},
+                reason=why,
+            )
     return _view(AiGateway.objects.get())
 
 

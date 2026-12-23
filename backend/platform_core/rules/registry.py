@@ -21,6 +21,8 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any, Final
 
+from django.db import models
+
 from platform_core.authz.policy import Caller
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import NotFound
@@ -142,6 +144,24 @@ def list_rules(caller: Caller, *, group: str | None = None) -> list[dict[str, An
     return sorted(views, key=lambda v: (v["group"], v["rule_key"]))
 
 
+def rule_page(
+    caller: Caller, *, group: str | None = None, after: tuple[str, str] | None = None, limit: int = 25
+) -> tuple[list[dict[str, Any]], tuple[str, str] | None]:
+    """One page of :func:`list_rules` and the (family, key) to continue after. Only the page is evaluated."""
+    authorize(caller, READ)
+    if group is not None and group not in RuleGroup.values:
+        refuse(R11.INVALID, field="group")
+    own = {
+        (r.group, r.rule_key): r
+        for r in RuleDefinition.objects.filter(**({} if group is None else {"group": group}))
+    }
+    modules = {(v.group, v.rule_key): v for v in catalogue.rules_of(group)}
+    keys = [k for k in sorted({*own, *modules}) if after is None or k > after]
+    page = keys[:limit]
+    rows = [rule_view(own[k]) if k in own else modules[k].view() for k in page]
+    return rows, page[-1] if len(keys) > limit else None
+
+
 def get_rule(caller: Caller, rule_id: uuid.UUID) -> dict[str, Any]:
     authorize(caller, READ)
     if rule_id in catalogue.MODULE_RULES:
@@ -149,13 +169,16 @@ def get_rule(caller: Caller, rule_id: uuid.UUID) -> dict[str, Any]:
     return rule_view(_own(rule_id))
 
 
-def list_revisions(caller: Caller, rule_id: uuid.UUID) -> list[dict[str, Any]]:
+def revision_rows(caller: Caller, rule_id: uuid.UUID) -> models.QuerySet[RuleRevision]:
+    """Newest first; the view pages through it."""
     authorize(caller, READ)
     if rule_id in catalogue.MODULE_RULES:
-        return []  # kept and shown in the owning module
-    return [
-        revision_view(r) for r in RuleRevision.objects.filter(rule=_own(rule_id)).order_by("-revision_no")
-    ]
+        return RuleRevision.objects.none()  # kept and shown in the owning module
+    return RuleRevision.objects.filter(rule=_own(rule_id)).order_by("-revision_no")
+
+
+def list_revisions(caller: Caller, rule_id: uuid.UUID) -> list[dict[str, Any]]:
+    return [revision_view(r) for r in revision_rows(caller, rule_id)]
 
 
 def get_revision(caller: Caller, rule_id: uuid.UUID, revision_id: uuid.UUID) -> dict[str, Any]:

@@ -54,8 +54,14 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # PHASE_11 / 11.3: DEC-133 (N11-2) APPROVED option (a) by the employer (card 2026-12-23 04:34 UTC): page
     # 47 shows all rules, existing rules are changed only in their modules, new ones in the registry
     # (rules/catalogue.py, rules/registry.py). It opens the creation of a rule and nothing else; which scope
-    # wins was not on the card (N11-12). Removing this line closes it.
+    # wins was not on the card (N11-12 = DEC-144). Removing this line closes it.
     "DEC-133": "APPROVED option (a) (employer 2026-12-23 04:34 UTC); 11.3; reports/phase-11/step-3/REVIEW.md",
+    # PHASE_11 / 11.4: DEC-137 (N11-6) APPROVED option (a) by the employer (card 2026-12-23 06:07 UTC,
+    # DECISION_LOG.md): questions and answers are kept 90 days, then the text is deleted; only the user reads
+    # it (ai/retention.py, ai/policy.py RETENTION_DAYS, ai/conversations.py). It does not turn the assistant
+    # on: that also needs DEC-140, a provider, a ceiling and the permissions. Removing this line closes it.
+    "DEC-137": "APPROVED option (a) 90 days (employer 2026-12-23 06:07 UTC); 11.4; "
+    "reports/phase-11/step-3/REVIEW.md",
 }
 APPROVED_RULE_DECISIONS: Final[Mapping[str, str]] = MappingProxyType(_APPROVED_RULE_DECISIONS)
 

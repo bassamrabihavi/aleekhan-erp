@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter
-from datetime import timedelta
+from collections.abc import Sequence
+from datetime import datetime, timedelta
 from typing import Any, Final
 
+from django.db import models
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller, RecordScope, can
@@ -82,9 +84,14 @@ def _own_request(caller: Caller, request_id: uuid.UUID) -> AiRequest:
     return r
 
 
-def conversations(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
+def conversation_rows(caller: Caller) -> models.QuerySet[AiConversation]:
+    """Own conversations, newest first; the view pages through it."""
     authorize(caller, USE)
-    rows = AiConversation.objects.filter(owner_id=caller.user_id).order_by("-created_at", "id")
+    return AiConversation.objects.filter(owner_id=caller.user_id).order_by("-created_at", "id")
+
+
+def conversations(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
+    rows = conversation_rows(caller)
     return [conversation_view(c) for c in rows[offset : offset + min(limit, 100)]]
 
 
@@ -250,21 +257,26 @@ def cancel(
 
 
 # -------------------------------------------------------------------------------------------------- views
+def request_rows(caller: Caller, conversation_id: uuid.UUID) -> models.QuerySet[AiRequest]:
+    """The questions of an own conversation, oldest first; the view pages through it."""
+    authorize(caller, USE)
+    c = _own_conversation(caller, conversation_id)
+    return AiRequest.objects.filter(conversation=c).order_by("created_at", "id")
+
+
 def requests(
     caller: Caller, conversation_id: uuid.UUID, *, limit: int = 100, offset: int = 0
 ) -> list[dict[str, Any]]:
-    authorize(caller, USE)
-    c = _own_conversation(caller, conversation_id)
-    rows = AiRequest.objects.filter(conversation=c).order_by("created_at", "id")
-    return [_view(caller, r) for r in rows[offset : offset + min(limit, 100)]]
+    rows = request_rows(caller, conversation_id)
+    return [request_view(caller, r) for r in rows[offset : offset + min(limit, 100)]]
 
 
 def request(caller: Caller, ai_request_id: uuid.UUID) -> dict[str, Any]:
     authorize(caller, USE)
-    return _view(caller, _own_request(caller, ai_request_id))
+    return request_view(caller, _own_request(caller, ai_request_id))
 
 
-def _view(caller: Caller, r: AiRequest) -> dict[str, Any]:
+def request_view(caller: Caller, r: AiRequest) -> dict[str, Any]:
     question = texts.reveal(r.question_ciphertext, r.pk, "question", r.key_ref)
     references, flags = load_lookup(r)
     answer, rights = load_answer(r)
@@ -333,11 +345,25 @@ def trace(caller: Caller, ai_request_id: uuid.UUID) -> dict[str, Any]:
     }
 
 
-def audit_rows(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
-    """All questions of all users as metadata. An auditor sees no text (N11-6)."""
+def audit_query(
+    caller: Caller, *, from_time: datetime | None = None, to_time: datetime | None = None
+) -> models.QuerySet[AiRequest]:
+    """The questions of all users, newest first, without their encrypted texts; the view pages through it."""
     authorize(caller, AUDIT_READ)
-    all_rows = AiRequest.objects.select_related("conversation").order_by("-created_at", "id")
-    rows = list(all_rows[offset : offset + min(limit, 100)])
+    rows = AiRequest.objects.select_related("conversation").order_by("-created_at", "id")
+    if from_time is not None:
+        rows = rows.filter(created_at__gte=from_time)
+    if to_time is not None:
+        rows = rows.filter(created_at__lt=to_time)
+    return rows.only("id", "state", "refusal_reason", "created_at", "conversation__owner_id")
+
+
+def audit_rows(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
+    return audit_views(list(audit_query(caller)[offset : offset + min(limit, 100)]))
+
+
+def audit_views(rows: Sequence[AiRequest]) -> list[dict[str, Any]]:
+    """Metadata only. An auditor sees no text (DEC-137)."""
     calls = AiToolCall.objects.filter(request__in=rows).values_list("request_id", "outcome")
     total = Counter(pk for pk, _outcome in calls)
     denied = Counter(pk for pk, outcome in calls if outcome == ToolOutcome.DENIED)

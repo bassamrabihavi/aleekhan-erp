@@ -1,10 +1,13 @@
 openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
-  title: Aleekhan PHASE_11 planned API (preparatory draft)
-  version: 0.4.0-planned
-  description: PREPARATORY DRAFT. PHASE_11 is not formally started (depends on PHASE_06, in progress, and PHASE_07,
-    not started). Nothing is routed; no step status, PASS or Gate is claimed.
+  title: Aleekhan PHASE_11 API (preparatory, not merged into the main contract)
+  version: 0.5.0-unmerged
+  description: ENGINE BUILT, NOT MERGED. The operations of this file are implemented (11.4) and routed, but the
+    file is not part of openapi-draft.yaml and of its CONTRACT_VERSION. PHASE_11 is not formally started (depends
+    on PHASE_06, in progress, and PHASE_07, not started); no step status, PASS or Gate is claimed. Permissions marked
+    PROPOSED do not exist before DEC-134, so these operations answer 403 to everybody; the closed rule gates come
+    after that.
   license:
     name: Proprietary - internal use only
     identifier: LicenseRef-Proprietary
@@ -26,16 +29,15 @@ tags:
   description: Gateway switch, tool policy, usage and audit metadata (page 45, administrators).
 paths:
   /admin/rules:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     get:
       tags:
       - rules
       operationId: listRules
       summary: Rule catalogue (registry rules and read-only views of module rules)
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.read
-      description: Requires permission `platform.rule.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `platform.rule.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). A module rule shows where it is kept, not its content.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
@@ -64,12 +66,12 @@ paths:
       - rules
       operationId: createRule
       summary: Register a rule key without a value
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.draft
-      x-aleekhan-pending-proposal:
-      - N11-2
-      description: Requires permission `platform.rule.draft` (PROPOSED, N11-1; deny by default, no role holds it).
-        Answers 409 RULE_NOT_APPROVED until N11-2 is decided. The key is immutable and names its deciding decision.
+      x-aleekhan-decided-by:
+      - DEC-133
+      description: 'Requires permission `platform.rule.draft` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Its rule gate DEC-133 is open. The key is immutable and names its deciding decision. The key is
+        refused when an existing rule uses it as an input (RULE_KEY_USED_AS_INPUT).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -106,8 +108,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/rules/{rule_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/RuleId'
     get:
@@ -115,9 +116,9 @@ paths:
       - rules
       operationId: getRule
       summary: One rule
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.read
-      description: Requires permission `platform.rule.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `platform.rule.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -143,8 +144,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/rules/{rule_id}/effective:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/RuleId'
     get:
@@ -152,9 +152,12 @@ paths:
       - rules
       operationId: getEffectiveRule
       summary: Published revision effective at a time and scope
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.read
-      description: Requires permission `platform.rule.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      x-aleekhan-blocked-in-part-by:
+        DEC-144: 'Two scopes of one rule fit the record: which one wins is open.'
+      description: 'Requires permission `platform.rule.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). A rule of origin MODULE answers 409 RULE_OWNED_BY_MODULE. When more than one scope fits, the answer
+        is 409 RULE_NOT_APPROVED (decision_id DEC-144).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/AtTime'
@@ -177,11 +180,12 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/rules/{rule_id}/revisions:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/RuleId'
     get:
@@ -189,9 +193,9 @@ paths:
       - rules
       operationId: listRuleRevisions
       summary: Revision history
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.read
-      description: Requires permission `platform.rule.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `platform.rule.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
@@ -221,10 +225,9 @@ paths:
       - rules
       operationId: draftRuleRevision
       summary: New DRAFT revision
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.draft
-      description: Requires permission `platform.rule.draft` (PROPOSED, N11-1; deny by default, no role holds it).
-        Refused for origin MODULE.
+      description: 'Requires permission `platform.rule.draft` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Refused for origin MODULE.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -263,8 +266,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/rules/{rule_id}/revisions/{revision_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/RuleId'
     - $ref: '#/components/parameters/RevisionId'
@@ -273,9 +275,9 @@ paths:
       - rules
       operationId: getRuleRevision
       summary: One revision
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.read
-      description: Requires permission `platform.rule.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `platform.rule.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -305,9 +307,9 @@ paths:
       - rules
       operationId: updateRuleRevision
       summary: Change a DRAFT revision
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.draft
-      description: Requires permission `platform.rule.draft` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `platform.rule.draft` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -349,8 +351,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/rules/{rule_id}/revisions/{revision_id}/diff:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/RuleId'
     - $ref: '#/components/parameters/RevisionId'
@@ -359,9 +360,9 @@ paths:
       - rules
       operationId: getRuleRevisionDiff
       summary: Difference to another revision
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.read
-      description: Requires permission `platform.rule.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `platform.rule.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/BaseRevision'
@@ -386,8 +387,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/rules/{rule_id}/revisions/{revision_id}/golden-cases:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/RuleId'
     - $ref: '#/components/parameters/RevisionId'
@@ -396,10 +396,10 @@ paths:
       - rules
       operationId: addRuleGoldenCases
       summary: Attach golden cases to a DRAFT
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.draft
-      description: Requires permission `platform.rule.draft` (PROPOSED, N11-1; deny by default, no role holds it).
-        Approved synthetic or anonymised cases only.
+      description: 'Requires permission `platform.rule.draft` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Approved synthetic or anonymised cases only. A number that exists is refused; changeRuleGoldenCases
+        changes it.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -440,9 +440,57 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+    patch:
+      tags:
+      - rules
+      operationId: changeRuleGoldenCases
+      summary: Change golden cases of a DRAFT
+      x-aleekhan-permission: platform.rule.draft
+      description: 'Requires permission `platform.rule.draft` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). A case with an existing case_no is overwritten, one with a new case_no is added; the others stay.
+        The audit row names the numbers. Approved synthetic or anonymised cases only.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleGoldenCasesRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleRevision'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /admin/rules/{rule_id}/revisions/{revision_id}/simulate:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/RuleId'
     - $ref: '#/components/parameters/RevisionId'
@@ -451,10 +499,10 @@ paths:
       - rules
       operationId: simulateRuleImpact
       summary: Run golden cases and the available impact adapters
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.simulate
-      description: Requires permission `platform.rule.simulate` (PROPOSED, N11-1; deny by default, no role holds
-        it). Reads business data, writes only the simulation record.
+      description: 'Requires permission `platform.rule.simulate` (PROPOSED, DEC-134; not in the catalogue, nobody
+        holds it: 403). Reads business data, writes only the simulation record. 202: a runner of the server computes
+        it.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -490,8 +538,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/rule-simulations/{simulation_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/SimulationId'
     get:
@@ -499,10 +546,9 @@ paths:
       - rules
       operationId: getRuleSimulation
       summary: Simulation result
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.simulate
-      description: Requires permission `platform.rule.simulate` (PROPOSED, N11-1; deny by default, no role holds
-        it).
+      description: 'Requires permission `platform.rule.simulate` (PROPOSED, DEC-134; not in the catalogue, nobody
+        holds it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -528,8 +574,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/rules/{rule_id}/revisions/{revision_id}/submit-review:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/RuleId'
     - $ref: '#/components/parameters/RevisionId'
@@ -538,10 +583,9 @@ paths:
       - rules
       operationId: submitRuleRevision
       summary: DRAFT to IN_REVIEW
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.draft
-      description: Requires permission `platform.rule.draft` (PROPOSED, N11-1; deny by default, no role holds it).
-        Refused unless all golden cases pass and the expression validates.
+      description: 'Requires permission `platform.rule.draft` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Refused unless all golden cases pass and the expression validates.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -583,8 +627,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/rules/{rule_id}/revisions/{revision_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/RuleId'
     - $ref: '#/components/parameters/RevisionId'
@@ -593,13 +636,12 @@ paths:
       - rules
       operationId: approveRuleRevision
       summary: IN_REVIEW to APPROVED
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N11-3
-      description: Requires permission `platform.rule.approve` (PROPOSED, N11-1; deny by default, no role holds
-        it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-3 is decided. The author never decides (SELF_APPROVAL_FORBIDDEN).
+      x-aleekhan-decided-by:
+      - DEC-111
+      description: 'Requires permission `platform.rule.approve` (PROPOSED, DEC-134; not in the catalogue, nobody
+        holds it: 403). Fresh MFA step-up. Its rule gate DEC-111 is open. The author never decides (SELF_APPROVAL_FORBIDDEN).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -641,8 +683,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/rules/{rule_id}/revisions/{revision_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/RuleId'
     - $ref: '#/components/parameters/RevisionId'
@@ -651,13 +692,12 @@ paths:
       - rules
       operationId: rejectRuleRevision
       summary: IN_REVIEW to REJECTED
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N11-3
-      description: Requires permission `platform.rule.approve` (PROPOSED, N11-1; deny by default, no role holds
-        it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-3 is decided. The author never decides (SELF_APPROVAL_FORBIDDEN).
+      x-aleekhan-decided-by:
+      - DEC-111
+      description: 'Requires permission `platform.rule.approve` (PROPOSED, DEC-134; not in the catalogue, nobody
+        holds it: 403). Fresh MFA step-up. Its rule gate DEC-111 is open. The author never decides (SELF_APPROVAL_FORBIDDEN).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -699,8 +739,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/rules/{rule_id}/revisions/{revision_id}/publish:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/RuleId'
     - $ref: '#/components/parameters/RevisionId'
@@ -709,14 +748,13 @@ paths:
       - rules
       operationId: publishRuleRevision
       summary: APPROVED to PUBLISHED
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N11-3
-      description: Requires permission `platform.rule.publish` (PROPOSED, N11-1; deny by default, no role holds
-        it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-3 is decided. The deciding decision must
-        be in the reviewed approved-rule registry; publishing never unlocks a decision.
+      x-aleekhan-decided-by:
+      - DEC-111
+      description: 'Requires permission `platform.rule.publish` (PROPOSED, DEC-134; not in the catalogue, nobody
+        holds it: 403). Fresh MFA step-up. Its rule gate DEC-111 is open. The deciding decision must be in the reviewed
+        approved-rule registry; publishing never unlocks a decision.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -758,8 +796,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/rules/{rule_id}/rollback:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/RuleId'
     post:
@@ -767,13 +804,15 @@ paths:
       - rules
       operationId: rollbackRule
       summary: Republish the content of an earlier published revision as a new revision
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.rule.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N11-3
-      description: Requires permission `platform.rule.publish` (PROPOSED, N11-1; deny by default, no role holds
-        it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-3 is decided. History is never edited.
+      x-aleekhan-blocked-by:
+      - DEC-135
+      x-aleekhan-decided-by:
+      - DEC-111
+      description: 'Requires permission `platform.rule.publish` (PROPOSED, DEC-134; not in the catalogue, nobody
+        holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-135) until it is approved.
+        History is never edited.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -815,15 +854,13 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/health/subsystems:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     x-aleekhan-extends-resource: /admin/health
     get:
       tags:
       - ops-monitoring
       operationId: getSubsystemHealth
       summary: State of each subsystem
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.ops.health.read
       description: Requires the existing permission `platform.ops.health.read` (deny by default).
       parameters:
@@ -847,15 +884,13 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/health/history:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     x-aleekhan-extends-resource: /admin/health
     get:
       tags:
       - ops-monitoring
       operationId: listHealthSamples
       summary: Stored health samples
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.ops.health.read
       description: Requires the existing permission `platform.ops.health.read` (deny by default).
       parameters:
@@ -884,14 +919,12 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/queues:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     get:
       tags:
       - ops-monitoring
       operationId: listQueues
       summary: State of each queue
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.ops.job.read
       description: Requires the existing permission `platform.ops.job.read` (deny by default).
       parameters:
@@ -915,8 +948,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/queues/{queue_key}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/QueueKey'
     get:
@@ -924,7 +956,6 @@ paths:
       - ops-monitoring
       operationId: getQueue
       summary: One queue
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.ops.job.read
       description: Requires the existing permission `platform.ops.job.read` (deny by default).
       parameters:
@@ -950,17 +981,15 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/dead-letters:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     get:
       tags:
       - ops-monitoring
       operationId: listDeadLetters
       summary: Events that exhausted their retries
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.ops.dead_letter.read
-      description: Requires permission `platform.ops.dead_letter.read` (PROPOSED, N11-1; deny by default, no role
-        holds it).
+      description: 'Requires permission `platform.ops.dead_letter.read` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
@@ -984,8 +1013,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/dead-letters/{event_id}/replay:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/EventId'
     post:
@@ -993,13 +1021,13 @@ paths:
       - ops-monitoring
       operationId: replayDeadLetter
       summary: DEAD_LETTER to PENDING
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.ops.dead_letter.replay
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N11-8
-      description: Requires permission `platform.ops.dead_letter.replay` (PROPOSED, N11-1; deny by default, no role
-        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-8 is decided.
+      x-aleekhan-blocked-by:
+      - DEC-139
+      description: 'Requires permission `platform.ops.dead_letter.replay` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-139) until it is
+        approved.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1041,8 +1069,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/dead-letters/{event_id}/discard:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/EventId'
     post:
@@ -1050,14 +1077,13 @@ paths:
       - ops-monitoring
       operationId: discardDeadLetter
       summary: DEAD_LETTER to DISCARDED (terminal)
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.ops.dead_letter.discard
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N11-8
-      description: Requires permission `platform.ops.dead_letter.discard` (PROPOSED, N11-1; deny by default, no
-        role holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-8 is decided. Owner only (employer
-        decision 2026-11-10, REV-0133).
+      x-aleekhan-blocked-by:
+      - DEC-139
+      description: 'Requires permission `platform.ops.dead_letter.discard` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-139) until it is
+        approved. Owner only (employer decision 2026-11-10, REV-0133).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1099,8 +1125,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/jobs/{job_id}/retry:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/JobId'
     x-aleekhan-extends-resource: /admin/jobs/{job_id}
@@ -1109,14 +1134,14 @@ paths:
       - ops-monitoring
       operationId: retryJob
       summary: Queue a new run of a FAILED or CANCELLED housekeeping job
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.ops.job.retry
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N11-8
-      description: 'Requires permission `platform.ops.job.retry` (PROPOSED, N11-1; deny by default, no role holds
-        it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-8 is decided. A module-owned job (DXF, solver,
-        BOM dry run) answers JOB_OWNED_BY_MODULE: it is retried only through its module.'
+      x-aleekhan-blocked-by:
+      - DEC-139
+      description: 'Requires permission `platform.ops.job.retry` (PROPOSED, DEC-134; not in the catalogue, nobody
+        holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-139) until it is approved.
+        A module-owned job (DXF, solver, BOM dry run) answers JOB_OWNED_BY_MODULE: it is retried only through its
+        module. The answer is the new run with its own id; the failed run stays as it is.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1158,8 +1183,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/jobs/{job_id}/request-force-cancel:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/JobId'
     x-aleekhan-extends-resource: /admin/jobs/{job_id}
@@ -1168,15 +1192,15 @@ paths:
       - ops-monitoring
       operationId: requestJobForceCancel
       summary: 'REFUSAL ONLY: force stop is not available'
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.ops.job.force_cancel
       x-aleekhan-mfa-step-up: true
       x-aleekhan-blocked-by:
       - DEC-024
-      description: Requires permission `platform.ops.job.force_cancel` (PROPOSED, N11-1; deny by default, no role
-        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED while DEC-024 is open. Has no success answer.
-        A protected job answers 409 JOB_PROTECTED (SEC-02); every other job answers 409 RULE_NOT_APPROVED. Each
-        refused attempt is audited with its reason.
+      description: 'Requires permission `platform.ops.job.force_cancel` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED while DEC-024 is open. Has no success
+        answer. A protected job answers 409 JOB_PROTECTED (SEC-02); every other job answers 409 RULE_NOT_APPROVED.
+        Each refused attempt is audited with its reason. A refused caller is audited too. A repeated Idempotency-Key
+        is a new attempt, never a replay.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1206,9 +1230,92 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /admin/dynamic-fields/{field_key}/options:
+    x-aleekhan-merged-into-main-contract: false
+    x-aleekhan-extends-resource: /admin/dynamic-fields/{field_key}
+    parameters:
+    - $ref: '#/components/parameters/FieldKey'
+    get:
+      tags:
+      - form-layout
+      operationId: getDynamicFieldOptions
+      summary: Options of an ENUM or REFERENCE field
+      x-aleekhan-permission: platform.config.field.read
+      description: Requires the existing permission `platform.config.field.read` (deny by default).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DynamicFieldOptions'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    patch:
+      tags:
+      - form-layout
+      operationId: setDynamicFieldOptions
+      summary: Set the options of an ENUM or REFERENCE field
+      x-aleekhan-permission: platform.config.field.define
+      description: Requires the existing permission `platform.config.field.define` (deny by default). ENUM needs
+        allowed_values, REFERENCE needs reference_scope. Only while the field is a DRAFT.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DynamicFieldOptionsRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DynamicFieldOptions'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /admin/dynamic-fields/{field_key}/publish:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/FieldKey'
     x-aleekhan-extends-resource: /admin/dynamic-fields/{field_key}
@@ -1217,13 +1324,13 @@ paths:
       - form-layout
       operationId: publishDynamicField
       summary: DRAFT to PUBLISHED
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.field.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N11-4
-      description: Requires permission `platform.config.field.publish` (PROPOSED, N11-1; deny by default, no role
-        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-4 is decided.
+      x-aleekhan-blocked-by:
+      - DEC-136
+      description: 'Requires permission `platform.config.field.publish` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-136) until it is
+        approved.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1265,8 +1372,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/dynamic-fields/{field_key}/retire:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/FieldKey'
     x-aleekhan-extends-resource: /admin/dynamic-fields/{field_key}
@@ -1275,13 +1381,13 @@ paths:
       - form-layout
       operationId: retireDynamicField
       summary: PUBLISHED to RETIRED (values are kept)
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.field.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N11-4
-      description: Requires permission `platform.config.field.publish` (PROPOSED, N11-1; deny by default, no role
-        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-4 is decided.
+      x-aleekhan-blocked-by:
+      - DEC-136
+      description: 'Requires permission `platform.config.field.publish` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-136) until it is
+        approved.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1323,17 +1429,15 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/form-layouts:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     get:
       tags:
       - form-layout
       operationId: listFormLayouts
       summary: Layout per entity form
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.layout.read
-      description: Requires permission `platform.config.layout.read` (PROPOSED, N11-1; deny by default, no role
-        holds it).
+      description: 'Requires permission `platform.config.layout.read` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
@@ -1356,9 +1460,52 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - form-layout
+      operationId: createFormLayout
+      summary: Create the layout of one form (without a revision)
+      x-aleekhan-permission: platform.config.layout.draft
+      description: 'Requires permission `platform.config.layout.draft` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). One layout per form; only the forms customer, product, style, order and serial. Nothing
+        changes on a page before a revision is published.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormLayoutCreateRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormLayout'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /admin/form-layouts/{layout_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/LayoutId'
     get:
@@ -1366,10 +1513,9 @@ paths:
       - form-layout
       operationId: getFormLayout
       summary: One layout
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.layout.read
-      description: Requires permission `platform.config.layout.read` (PROPOSED, N11-1; deny by default, no role
-        holds it).
+      description: 'Requires permission `platform.config.layout.read` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -1395,8 +1541,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/form-layouts/{layout_id}/revisions:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/LayoutId'
     get:
@@ -1404,10 +1549,9 @@ paths:
       - form-layout
       operationId: listFormLayoutRevisions
       summary: Revision history
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.layout.read
-      description: Requires permission `platform.config.layout.read` (PROPOSED, N11-1; deny by default, no role
-        holds it).
+      description: 'Requires permission `platform.config.layout.read` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
@@ -1437,10 +1581,9 @@ paths:
       - form-layout
       operationId: draftFormLayoutRevision
       summary: New DRAFT revision
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.layout.draft
-      description: Requires permission `platform.config.layout.draft` (PROPOSED, N11-1; deny by default, no role
-        holds it).
+      description: 'Requires permission `platform.config.layout.draft` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1479,8 +1622,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/form-layouts/{layout_id}/revisions/{revision_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/LayoutId'
     - $ref: '#/components/parameters/RevisionId'
@@ -1488,11 +1630,10 @@ paths:
       tags:
       - form-layout
       operationId: getFormLayoutRevision
-      summary: One revision (also the preview source)
-      x-aleekhan-status: planned
+      summary: One revision
       x-aleekhan-permission: platform.config.layout.read
-      description: Requires permission `platform.config.layout.read` (PROPOSED, N11-1; deny by default, no role
-        holds it).
+      description: 'Requires permission `platform.config.layout.read` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -1522,10 +1663,9 @@ paths:
       - form-layout
       operationId: updateFormLayoutRevision
       summary: Reorder or change a DRAFT
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.layout.draft
-      description: Requires permission `platform.config.layout.draft` (PROPOSED, N11-1; deny by default, no role
-        holds it).
+      description: 'Requires permission `platform.config.layout.draft` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1567,8 +1707,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/form-layouts/{layout_id}/revisions/{revision_id}/diff:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/LayoutId'
     - $ref: '#/components/parameters/RevisionId'
@@ -1577,10 +1716,9 @@ paths:
       - form-layout
       operationId: getFormLayoutRevisionDiff
       summary: Difference to another revision
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.layout.read
-      description: Requires permission `platform.config.layout.read` (PROPOSED, N11-1; deny by default, no role
-        holds it).
+      description: 'Requires permission `platform.config.layout.read` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/BaseRevision'
@@ -1605,8 +1743,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/form-layouts/{layout_id}/revisions/{revision_id}/validation:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/LayoutId'
     - $ref: '#/components/parameters/RevisionId'
@@ -1615,10 +1752,9 @@ paths:
       - form-layout
       operationId: getFormLayoutValidation
       summary: Problems that block submission
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.layout.read
-      description: Requires permission `platform.config.layout.read` (PROPOSED, N11-1; deny by default, no role
-        holds it).
+      description: 'Requires permission `platform.config.layout.read` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). '
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -1641,9 +1777,50 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /admin/form-layouts/{layout_id}/revisions/{revision_id}/preview:
+    x-aleekhan-merged-into-main-contract: false
+    parameters:
+    - $ref: '#/components/parameters/LayoutId'
+    - $ref: '#/components/parameters/RevisionId'
+    post:
+      tags:
+      - form-layout
+      operationId: previewFormLayout
+      summary: How the form of a revision looks for the caller with trial values
+      x-aleekhan-permission: platform.config.layout.read
+      description: 'Requires permission `platform.config.layout.read` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403) and the read permission of the module of the form. Side-effect free: nothing is stored,
+        no Idempotency-Key.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LayoutPreviewRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LayoutPreview'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /admin/form-layouts/{layout_id}/revisions/{revision_id}/submit-review:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/LayoutId'
     - $ref: '#/components/parameters/RevisionId'
@@ -1652,10 +1829,9 @@ paths:
       - form-layout
       operationId: submitFormLayoutRevision
       summary: DRAFT to IN_REVIEW
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.layout.draft
-      description: Requires permission `platform.config.layout.draft` (PROPOSED, N11-1; deny by default, no role
-        holds it).
+      description: 'Requires permission `platform.config.layout.draft` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1697,8 +1873,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/form-layouts/{layout_id}/revisions/{revision_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/LayoutId'
     - $ref: '#/components/parameters/RevisionId'
@@ -1707,13 +1882,13 @@ paths:
       - form-layout
       operationId: approveFormLayoutRevision
       summary: IN_REVIEW to APPROVED
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.layout.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N11-4
-      description: Requires permission `platform.config.layout.approve` (PROPOSED, N11-1; deny by default, no role
-        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-4 is decided. The author never decides.
+      x-aleekhan-blocked-by:
+      - DEC-136
+      description: 'Requires permission `platform.config.layout.approve` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-136) until it is
+        approved. The author never decides.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1755,8 +1930,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/form-layouts/{layout_id}/revisions/{revision_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/LayoutId'
     - $ref: '#/components/parameters/RevisionId'
@@ -1765,13 +1939,13 @@ paths:
       - form-layout
       operationId: rejectFormLayoutRevision
       summary: IN_REVIEW to REJECTED
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.layout.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N11-4
-      description: Requires permission `platform.config.layout.approve` (PROPOSED, N11-1; deny by default, no role
-        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-4 is decided. The author never decides.
+      x-aleekhan-blocked-by:
+      - DEC-136
+      description: 'Requires permission `platform.config.layout.approve` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-136) until it is
+        approved. The author never decides.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1813,8 +1987,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/form-layouts/{layout_id}/revisions/{revision_id}/publish:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/LayoutId'
     - $ref: '#/components/parameters/RevisionId'
@@ -1823,13 +1996,13 @@ paths:
       - form-layout
       operationId: publishFormLayoutRevision
       summary: APPROVED to PUBLISHED
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.layout.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N11-4
-      description: Requires permission `platform.config.layout.publish` (PROPOSED, N11-1; deny by default, no role
-        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-4 is decided.
+      x-aleekhan-blocked-by:
+      - DEC-136
+      description: 'Requires permission `platform.config.layout.publish` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-136) until it is
+        approved.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1871,8 +2044,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/form-layouts/{layout_id}/rollback:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/LayoutId'
     post:
@@ -1880,13 +2052,13 @@ paths:
       - form-layout
       operationId: rollbackFormLayout
       summary: Republish an earlier published layout as a new revision
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.layout.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N11-4
-      description: Requires permission `platform.config.layout.publish` (PROPOSED, N11-1; deny by default, no role
-        holds it). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-4 is decided.
+      x-aleekhan-blocked-by:
+      - DEC-136
+      description: 'Requires permission `platform.config.layout.publish` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-136) until it is
+        approved.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1928,17 +2100,16 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /form-layouts/effective:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     get:
       tags:
       - form-layout
       operationId: getEffectiveFormLayout
       summary: Published layout for the current user
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.layout.use
-      description: Requires permission `platform.config.layout.use` (PROPOSED, N11-1; deny by default, no role holds
-        it). Fields the user may not see are absent.
+      description: 'Requires permission `platform.config.layout.use` (PROPOSED, DEC-134; not in the catalogue, nobody
+        holds it: 403). Fields the user may not see are absent. revision_id null: no layout is in force and the
+        form of the module stays as it is.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/EntityScopeQuery'
@@ -1963,8 +2134,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /dynamic-field-values/{entity_scope}/{entity_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/EntityScope'
     - $ref: '#/components/parameters/EntityId'
@@ -1973,10 +2143,9 @@ paths:
       - form-layout
       operationId: getDynamicFieldValues
       summary: Values of published fields on one record
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.field_value.read
-      description: Requires permission `platform.config.field_value.read` (PROPOSED, N11-1; deny by default, no
-        role holds it). Also needs the read permission of the owning module for the record; otherwise 404.
+      description: 'Requires permission `platform.config.field_value.read` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). Also needs the read permission of the owning module for the record; otherwise 404.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -2006,13 +2175,15 @@ paths:
       - form-layout
       operationId: updateDynamicFieldValues
       summary: Change values on one record
-      x-aleekhan-status: planned
       x-aleekhan-permission: platform.config.field_value.update
-      x-aleekhan-pending-proposal:
-      - N11-4
-      description: Requires permission `platform.config.field_value.update` (PROPOSED, N11-1; deny by default, no
-        role holds it). Answers 409 RULE_NOT_APPROVED until N11-4 is decided. Also needs the update permission of
-        the owning module for the record.
+      x-aleekhan-blocked-by:
+      - DEC-136
+      x-aleekhan-blocked-in-part-by:
+        DEC-134: 'entity_scope serial: no permission to change a serial exists.'
+      description: 'Requires permission `platform.config.field_value.update` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). Answers 409 RULE_NOT_APPROVED (decision_id DEC-136) until it is approved. Also needs
+        the update permission of the owning module for the record. The answer holds ids and the version only: values
+        are not kept in the idempotency record. A serial answers 409 RULE_NOT_APPROVED (decision_id DEC-134).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2034,7 +2205,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DynamicFieldValueSet'
+                $ref: '#/components/schemas/DynamicFieldValuesRef'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -2054,16 +2225,15 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /ai/conversations:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     get:
       tags:
       - ai-assistant
       operationId: listAiConversations
       summary: Own conversations
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.assistant.use
-      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `ai.assistant.use` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
@@ -2093,15 +2263,14 @@ paths:
       - ai-assistant
       operationId: createAiConversation
       summary: Start a conversation
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.assistant.use
-      x-aleekhan-pending-proposal:
-      - N11-6
-      - N11-9
+      x-aleekhan-blocked-by:
+      - DEC-140
       x-aleekhan-decided-by:
-      - DEC-023
-      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
-        Answers 409 RULE_NOT_APPROVED until N11-6, N11-9 is decided.
+      - DEC-137
+      description: 'Requires permission `ai.assistant.use` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Answers 409 RULE_NOT_APPROVED (decision_id DEC-140) until it is approved. The answer holds ids,
+        status and version only: no text is kept in the idempotency record.'
       x-aleekhan-writes:
       - platform_ai_conversation
       parameters:
@@ -2126,7 +2295,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AiConversation'
+                $ref: '#/components/schemas/AiConversationRef'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -2142,8 +2311,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /ai/conversations/{conversation_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/ConversationId'
     get:
@@ -2151,10 +2319,9 @@ paths:
       - ai-assistant
       operationId: getAiConversation
       summary: One conversation
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.assistant.use
-      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
-        Own records only; another user record is 404.
+      description: 'Requires permission `ai.assistant.use` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Own records only; another user record is 404.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -2182,8 +2349,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /ai/conversations/{conversation_id}/archive:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/ConversationId'
     post:
@@ -2191,10 +2357,10 @@ paths:
       - ai-assistant
       operationId: archiveAiConversation
       summary: Archive a conversation
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.assistant.use
-      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
-        Own records only; another user record is 404.
+      description: 'Requires permission `ai.assistant.use` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Own records only; another user record is 404. The answer holds ids, status and version only: no
+        text is kept in the idempotency record.'
       x-aleekhan-writes:
       - platform_ai_conversation
       parameters:
@@ -2214,7 +2380,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AiConversation'
+                $ref: '#/components/schemas/AiConversationRef'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -2234,8 +2400,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /ai/conversations/{conversation_id}/requests:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/ConversationId'
     get:
@@ -2243,10 +2408,9 @@ paths:
       - ai-assistant
       operationId: listAiRequests
       summary: Questions of a conversation
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.assistant.use
-      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
-        Own records only; another user record is 404.
+      description: 'Requires permission `ai.assistant.use` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Own records only; another user record is 404.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
@@ -2278,18 +2442,18 @@ paths:
       - ai-assistant
       operationId: askAiQuestion
       summary: Ask a question
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.assistant.use
-      x-aleekhan-pending-proposal:
-      - N11-6
-      - N11-9
+      x-aleekhan-blocked-by:
+      - DEC-140
       x-aleekhan-decided-by:
-      - DEC-023
-      description: 'Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
-        Answers 409 RULE_NOT_APPROVED until N11-6, N11-9 is decided. Own records only; another user record is 404.
-        Typed order, serial and material codes are resolved locally first. The question then passes the local outbound
-        filter; if the filter changed the text or is unsure, the request waits in NEEDS_CONFIRMATION and nothing
-        is sent. Each question is sent alone: no earlier question or answer goes with it.'
+      - DEC-137
+      description: 'Requires permission `ai.assistant.use` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Answers 409 RULE_NOT_APPROVED (decision_id DEC-140) until it is approved. Own records only; another
+        user record is 404. Typed order, serial and material codes are resolved locally first. The question then
+        passes the local outbound filter; a question that passes always waits in NEEDS_CONFIRMATION: nothing is
+        sent before its user has seen the exact text and confirmed it (confirmAiQuestion). flagged_items lists the
+        words and numbers the user should look at. Each question is sent alone: no earlier question or answer goes
+        with it.'
       x-aleekhan-writes:
       - platform_ai_request
       - platform_ai_pseudonym
@@ -2336,25 +2500,23 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /ai/requests/{request_id}/confirm-send:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/AiRequestId'
     post:
       tags:
       - ai-assistant
       operationId: confirmAiQuestion
-      summary: Send the filtered question after the user has seen it
-      x-aleekhan-status: planned
+      summary: Send the filtered question after its user has seen the exact text (needed for every question)
       x-aleekhan-permission: ai.assistant.use
-      x-aleekhan-pending-proposal:
-      - N11-6
-      - N11-9
+      x-aleekhan-blocked-by:
+      - DEC-140
       x-aleekhan-decided-by:
-      - DEC-023
-      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
-        Answers 409 RULE_NOT_APPROVED until N11-6, N11-9 is decided. Own records only; another user record is 404.
-        NEEDS_CONFIRMATION to QUEUED. If-Match ties the confirmation to the exact text shown.
+      - DEC-137
+      description: 'Requires permission `ai.assistant.use` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Answers 409 RULE_NOT_APPROVED (decision_id DEC-140) until it is approved. Own records only; another
+        user record is 404. NEEDS_CONFIRMATION to QUEUED. If-Match ties the confirmation to the exact text shown.
+        A runner of the server sends it; a question that waited too long is not sent any more.'
       x-aleekhan-writes:
       - platform_ai_request
       - platform_ai_pseudonym
@@ -2398,8 +2560,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /ai/requests/{request_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/AiRequestId'
     get:
@@ -2407,10 +2568,9 @@ paths:
       - ai-assistant
       operationId: getAiRequest
       summary: State, answer and sources
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.assistant.use
-      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
-        Own records only; another user record is 404.
+      description: 'Requires permission `ai.assistant.use` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Own records only; another user record is 404.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -2438,8 +2598,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /ai/requests/{request_id}/trace:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/AiRequestId'
     get:
@@ -2447,10 +2606,9 @@ paths:
       - ai-assistant
       operationId: getAiTrace
       summary: Tool calls behind the answer
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.assistant.use
-      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
-        Own records only; another user record is 404.
+      description: 'Requires permission `ai.assistant.use` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Own records only; another user record is 404.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -2476,8 +2634,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /ai/requests/{request_id}/cancel:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/AiRequestId'
     post:
@@ -2485,10 +2642,10 @@ paths:
       - ai-assistant
       operationId: cancelAiRequest
       summary: Stop a running request
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.assistant.use
-      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
-        Own records only; another user record is 404.
+      description: 'Requires permission `ai.assistant.use` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Own records only; another user record is 404. Also a question that waits for its confirmation
+        or in the queue.'
       x-aleekhan-writes:
       - platform_ai_request
       parameters:
@@ -2528,16 +2685,15 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /ai/tools:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     get:
       tags:
       - ai-assistant
       operationId: listMyAiTools
       summary: Tools the current user may use
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.assistant.use
-      description: Requires permission `ai.assistant.use` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `ai.assistant.use` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -2561,8 +2717,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /ai/requests/{request_id}/action-proposals:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/AiRequestId'
     post:
@@ -2570,13 +2725,13 @@ paths:
       - ai-assistant
       operationId: createAiActionProposal
       summary: Keep a suggestion of an answer as a note
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.proposal.create
-      x-aleekhan-pending-proposal:
-      - N11-7
-      description: Requires permission `ai.proposal.create` (PROPOSED, N11-1; deny by default, no role holds it).
-        Answers 409 RULE_NOT_APPROVED until N11-7 is decided. Executes nothing. A task is created only by a person
-        through the existing createTask.
+      x-aleekhan-blocked-by:
+      - DEC-138
+      description: 'Requires permission `ai.proposal.create` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Answers 409 RULE_NOT_APPROVED (decision_id DEC-138) until it is approved. Executes nothing. A
+        task is created only by a person through the existing createTask. The answer holds ids, status and version
+        only: no text is kept in the idempotency record.'
       x-aleekhan-writes:
       - platform_ai_action_proposal
       parameters:
@@ -2601,7 +2756,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AiActionProposal'
+                $ref: '#/components/schemas/AiActionProposalRef'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -2619,16 +2774,15 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /ai/action-proposals:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     get:
       tags:
       - ai-assistant
       operationId: listAiActionProposals
       summary: Own notes
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.proposal.create
-      description: Requires permission `ai.proposal.create` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `ai.proposal.create` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Own records only.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
@@ -2654,8 +2808,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /ai/action-proposals/{proposal_id}/dismiss:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/ProposalId'
     post:
@@ -2663,10 +2816,10 @@ paths:
       - ai-assistant
       operationId: dismissAiActionProposal
       summary: OPEN to DISMISSED
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.proposal.create
-      description: Requires permission `ai.proposal.create` (PROPOSED, N11-1; deny by default, no role holds it).
-        Own records only; another user record is 404.
+      description: 'Requires permission `ai.proposal.create` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Own records only; another user record is 404. The answer holds ids, status and version only: no
+        text is kept in the idempotency record.'
       x-aleekhan-writes:
       - platform_ai_action_proposal
       parameters:
@@ -2692,7 +2845,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AiActionProposal'
+                $ref: '#/components/schemas/AiActionProposalRef'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -2712,16 +2865,15 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/ai/gateway:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     get:
       tags:
       - ai-administration
       operationId: getAiGateway
       summary: Gateway state (OFF by default)
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.gateway.read
-      description: Requires permission `ai.gateway.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `ai.gateway.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -2747,23 +2899,23 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/ai/gateway/enable:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     post:
       tags:
       - ai-administration
       operationId: enableAiGateway
       summary: Turn a configured provider on
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.gateway.enable
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N11-9
+      x-aleekhan-blocked-by:
+      - DEC-140
       x-aleekhan-decided-by:
-      - DEC-023
-      description: Requires permission `ai.gateway.enable` (PROPOSED, N11-1; deny by default, no role holds it).
-        Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-9 is decided. Refused while no cost ceiling is
-        set (setAiBudget). Provider address and secret come from server configuration, never from this API.
+      - DEC-137
+      description: 'Requires permission `ai.gateway.enable` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-140) until it is approved. Refused
+        while no cost ceiling is set (setAiBudget). Provider address and secret come from server configuration,
+        never from this API. text_retention_days must be the approved period (DEC-137). The list of providers is
+        part of the program and is empty before DEC-140: any key answers 400 AI_PROVIDER_UNKNOWN.'
       x-aleekhan-writes:
       - platform_ai_gateway
       parameters:
@@ -2807,17 +2959,15 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/ai/gateway/disable:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     post:
       tags:
       - ai-administration
       operationId: disableAiGateway
       summary: Emergency stop of all AI calls
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.gateway.disable
-      description: 'Requires permission `ai.gateway.disable` (PROPOSED, N11-1; deny by default, no role holds it).
-        Always allowed, no If-Match and no MFA: it only removes access.'
+      description: 'Requires permission `ai.gateway.disable` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403). Always allowed, no If-Match and no MFA: it only removes access.'
       x-aleekhan-writes:
       - platform_ai_gateway
       parameters:
@@ -2858,16 +3008,15 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/ai/tools:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     get:
       tags:
       - ai-administration
       operationId: listAiToolCatalogue
       summary: All tools with availability
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.tool_policy.read
-      description: Requires permission `ai.tool_policy.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `ai.tool_policy.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -2891,16 +3040,15 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/ai/tool-permissions:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     get:
       tags:
       - ai-administration
       operationId: listAiToolPermissions
       summary: Tool permissions per role
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.tool_policy.read
-      description: Requires permission `ai.tool_policy.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `ai.tool_policy.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
@@ -2930,10 +3078,9 @@ paths:
       - ai-administration
       operationId: proposeAiToolPermission
       summary: Propose a tool for a role
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.tool_policy.propose
-      description: Requires permission `ai.tool_policy.propose` (PROPOSED, N11-1; deny by default, no role holds
-        it).
+      description: 'Requires permission `ai.tool_policy.propose` (PROPOSED, DEC-134; not in the catalogue, nobody
+        holds it: 403).'
       x-aleekhan-writes:
       - platform_ai_tool_permission
       parameters:
@@ -2974,8 +3121,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/ai/tool-permissions/{tool_permission_id}:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/ToolPermissionId'
     get:
@@ -2983,9 +3129,9 @@ paths:
       - ai-administration
       operationId: getAiToolPermission
       summary: One tool permission
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.tool_policy.read
-      description: Requires permission `ai.tool_policy.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `ai.tool_policy.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -3013,8 +3159,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/ai/tool-permissions/{tool_permission_id}/approve:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/ToolPermissionId'
     post:
@@ -3022,12 +3167,14 @@ paths:
       - ai-administration
       operationId: approveAiToolPermission
       summary: PROPOSED to ACTIVE
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.tool_policy.approve
       x-aleekhan-mfa-step-up: true
-      description: Requires permission `ai.tool_policy.approve` (PROPOSED, N11-1; deny by default, no role holds
-        it). Fresh MFA step-up. The proposer never decides. A tool outside the approved outbound categories answers
-        409 RULE_NOT_APPROVED (AI_DATA_NOT_APPROVED).
+      x-aleekhan-decided-by:
+      - DEC-110
+      description: 'Requires permission `ai.tool_policy.approve` (PROPOSED, DEC-134; not in the catalogue, nobody
+        holds it: 403). Fresh MFA step-up. The proposer never decides. A tool outside the approved outbound categories
+        answers 409 RULE_NOT_APPROVED (AI_DATA_NOT_APPROVED). A tool that waits for the PHASE_06 Gate answers 409
+        RULE_NOT_APPROVED without a decision_id.'
       x-aleekhan-writes:
       - platform_ai_tool_permission
       parameters:
@@ -3073,8 +3220,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/ai/tool-permissions/{tool_permission_id}/reject:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/ToolPermissionId'
     post:
@@ -3082,12 +3228,10 @@ paths:
       - ai-administration
       operationId: rejectAiToolPermission
       summary: PROPOSED to REJECTED
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.tool_policy.approve
       x-aleekhan-mfa-step-up: true
-      description: Requires permission `ai.tool_policy.approve` (PROPOSED, N11-1; deny by default, no role holds
-        it). Fresh MFA step-up. The proposer never decides. A tool outside the approved outbound categories answers
-        409 RULE_NOT_APPROVED (AI_DATA_NOT_APPROVED).
+      description: 'Requires permission `ai.tool_policy.approve` (PROPOSED, DEC-134; not in the catalogue, nobody
+        holds it: 403). Fresh MFA step-up. The proposer never decides.'
       x-aleekhan-writes:
       - platform_ai_tool_permission
       parameters:
@@ -3133,8 +3277,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/ai/tool-permissions/{tool_permission_id}/revoke:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     parameters:
     - $ref: '#/components/parameters/ToolPermissionId'
     post:
@@ -3142,10 +3285,9 @@ paths:
       - ai-administration
       operationId: revokeAiToolPermission
       summary: ACTIVE to REVOKED, effective at the next tool call
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.tool_policy.revoke
-      description: Requires permission `ai.tool_policy.revoke` (PROPOSED, N11-1; deny by default, no role holds
-        it).
+      description: 'Requires permission `ai.tool_policy.revoke` (PROPOSED, DEC-134; not in the catalogue, nobody
+        holds it: 403).'
       x-aleekhan-writes:
       - platform_ai_tool_permission
       parameters:
@@ -3191,16 +3333,15 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/ai/budget:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     get:
       tags:
       - ai-administration
       operationId: getAiBudget
       summary: Cost ceiling, provider tariff and use in the current period
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.usage.read
-      description: Requires permission `ai.usage.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `ai.usage.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds it:
+        403).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -3230,14 +3371,13 @@ paths:
       - ai-administration
       operationId: setAiBudget
       summary: Set the cost ceiling and the provider tariff
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.budget.set
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - N11-9
-      description: Requires permission `ai.budget.set` (PROPOSED, N11-1; deny by default, no role holds it). Fresh
-        MFA step-up. Answers 409 RULE_NOT_APPROVED until N11-9 is decided. Owner only, with a reason; old and new
-        values are audited and earlier versions are kept.
+      x-aleekhan-blocked-by:
+      - DEC-140
+      description: 'Requires permission `ai.budget.set` (PROPOSED, DEC-134; not in the catalogue, nobody holds it:
+        403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-140) until it is approved. Owner
+        only, with a reason; old and new values are audited and earlier versions are kept.'
       x-aleekhan-writes:
       - platform_ai_budget
       parameters:
@@ -3281,16 +3421,15 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/ai/usage:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     get:
       tags:
       - ai-administration
       operationId: listAiUsage
       summary: Daily counts, tokens and cost
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.usage.read
-      description: Requires permission `ai.usage.read` (PROPOSED, N11-1; deny by default, no role holds it).
+      description: 'Requires permission `ai.usage.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds it:
+        403). day_from and day_to are both needed; the days are those of Asia/Tehran.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
@@ -3318,18 +3457,16 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/ai/requests:
-    x-aleekhan-status: planned
-    x-aleekhan-step: '11.4'
+    x-aleekhan-merged-into-main-contract: false
     get:
       tags:
       - ai-administration
       operationId: listAiRequestAudit
       summary: Request metadata for the auditor
-      x-aleekhan-status: planned
       x-aleekhan-permission: ai.audit.read
       x-aleekhan-mfa-step-up: true
-      description: Requires permission `ai.audit.read` (PROPOSED, N11-1; deny by default, no role holds it). Fresh
-        MFA step-up.
+      description: 'Requires permission `ai.audit.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds it:
+        403). Fresh MFA step-up. No text of a question or an answer (DEC-137).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
@@ -3745,13 +3882,14 @@ components:
           - LINE
           - PRODUCT
           - STYLE
-          description: Mockup hierarchy; precedence between levels is N11-2.
+          description: Which of two fitting scopes wins is open (DEC-144).
         entity_id:
           type:
           - string
           - 'null'
           format: uuid
           description: null only for FACTORY.
+      description: scope_entity_id of getEffectiveRule selects by the same id.
     RuleExpression:
       type: object
       additionalProperties: false
@@ -3785,7 +3923,9 @@ components:
           - string
           - 'null'
           maxLength: 100
-          description: LITERAL only; canonical decimal / ISO date / text, never a JSON number.
+          description: 'LITERAL only: canonical text (decimal, whole number, true / false, ISO date, text), never
+            a JSON number. Its type is not declared: it follows from the place (the other operand, the result type),
+            and text that does not fit is refused.'
         variable:
           type:
           - string
@@ -3915,6 +4055,7 @@ components:
         decision_id:
           type: string
           pattern: ^DEC-[0-9]{3}$
+          description: The decision that carries the rule; publishing needs it in the reviewed approved-rule registry.
         reason:
           type: string
           minLength: 1
@@ -3936,6 +4077,7 @@ components:
           additionalProperties:
             type: string
             maxLength: 100
+          maxProperties: 50
         expected:
           type: string
           minLength: 0
@@ -4650,6 +4792,24 @@ components:
             $ref: '#/components/schemas/FormLayoutRevision'
         page:
           $ref: '#/components/schemas/PageMeta'
+    FormLayoutCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - entity_scope
+      - label_fa
+      - reason
+      properties:
+        entity_scope:
+          $ref: '#/components/schemas/EntityScope'
+        label_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
     FormLayoutDraftRequest:
       type: object
       additionalProperties: false
@@ -4725,6 +4885,75 @@ components:
           type: integer
           const: 0
           description: A new required field never invalidates an existing record.
+    LayoutPreviewRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - values
+      properties:
+        values:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/DynamicFieldValue'
+    LayoutPreviewField:
+      type: object
+      additionalProperties: false
+      required:
+      - field_key
+      - zone_key
+      - display_order
+      - required
+      - required_if
+      - access
+      - required_now
+      properties:
+        field_key:
+          $ref: '#/components/schemas/SystemKey'
+        zone_key:
+          $ref: '#/components/schemas/SystemKey'
+        display_order:
+          type: integer
+          minimum: 1
+          maximum: 500
+        required:
+          type: boolean
+        required_if:
+          oneOf:
+          - $ref: '#/components/schemas/RuleExpression'
+          - type: 'null'
+        access:
+          type: string
+          enum:
+          - HIDDEN
+          - READ_ONLY
+          - EDITABLE
+          description: May only narrow what the owning module permission allows.
+        required_now:
+          type: boolean
+          description: Demanded with the trial values.
+    LayoutPreview:
+      type: object
+      additionalProperties: false
+      required:
+      - revision_id
+      - fields
+      - problems
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+        fields:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/LayoutPreviewField'
+        problems:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/LayoutProblem'
+      description: Fields the caller may not see are absent.
     EffectiveFormLayout:
       type: object
       additionalProperties: false
@@ -4805,6 +5034,78 @@ components:
         row_version:
           type: integer
           minimum: 1
+    DynamicFieldOptions:
+      type: object
+      additionalProperties: false
+      required:
+      - field_key
+      - datatype
+      - status
+      - allowed_values
+      - reference_scope
+      - row_version
+      properties:
+        field_key:
+          $ref: '#/components/schemas/SystemKey'
+        datatype:
+          type: string
+          enum:
+          - STRING
+          - INTEGER
+          - DECIMAL
+          - BOOLEAN
+          - DATE
+          - ENUM
+          - REFERENCE
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - RETIRED
+        allowed_values:
+          type:
+          - array
+          - 'null'
+          maxItems: 200
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+          description: ENUM only.
+        reference_scope:
+          oneOf:
+          - $ref: '#/components/schemas/EntityScope'
+          - type: 'null'
+          description: 'REFERENCE only: the form whose records may be named.'
+        row_version:
+          type: integer
+          minimum: 1
+    DynamicFieldOptionsRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      properties:
+        allowed_values:
+          type:
+          - array
+          - 'null'
+          maxItems: 200
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+          description: ENUM only; null or absent for another datatype.
+        reference_scope:
+          oneOf:
+          - $ref: '#/components/schemas/EntityScope'
+          - type: 'null'
+          description: 'REFERENCE only: the form whose records may be named.'
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
     DynamicFieldValue:
       type: object
       additionalProperties: false
@@ -4842,6 +5143,23 @@ components:
         row_version:
           type: integer
           minimum: 1
+    DynamicFieldValuesRef:
+      type: object
+      additionalProperties: false
+      required:
+      - entity_scope
+      - entity_id
+      - row_version
+      properties:
+        entity_scope:
+          $ref: '#/components/schemas/EntityScope'
+        entity_id:
+          type: string
+          format: uuid
+        row_version:
+          type: integer
+          minimum: 1
+      description: 'Ids only: the stored idempotency response holds no value.'
     DynamicFieldValuesUpdate:
       type: object
       additionalProperties: false
@@ -4850,9 +5168,11 @@ components:
       properties:
         values:
           type: array
+          minItems: 1
           maxItems: 200
           items:
             $ref: '#/components/schemas/DynamicFieldValue'
+          description: A key twice is refused (DUPLICATE).
         reason:
           type: string
           minLength: 1
@@ -4936,6 +5256,26 @@ components:
         row_version:
           type: integer
           minimum: 1
+    AiConversationRef:
+      type: object
+      additionalProperties: false
+      required:
+      - conversation_id
+      - status
+      - row_version
+      properties:
+        conversation_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - ARCHIVED
+        row_version:
+          type: integer
+          minimum: 1
+      description: 'Ids only: the stored idempotency response holds no title.'
     AiConversationPage:
       type: object
       additionalProperties: false
@@ -5017,8 +5357,7 @@ components:
           maxLength: 64
         entity_id:
           type: string
-          minLength: 1
-          maxLength: 64
+          format: uuid
         revision:
           type:
           - string
@@ -5054,6 +5393,22 @@ components:
           - NOT_FOUND
       description: Result of the local lookup before sending. NOT_FOUND is the same answer for a missing, ambiguous,
         out-of-scope or not permitted record.
+    AiFlaggedItem:
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - text
+      properties:
+        kind:
+          type: string
+          enum:
+          - WORD
+          - NUMBER
+        text:
+          type: string
+          minLength: 1
+          maxLength: 4000
     AiRequest:
       type: object
       additionalProperties: false
@@ -5063,8 +5418,10 @@ components:
       - question
       - outbound_question
       - references
+      - flagged_items
       - state
       - answer_text
+      - answer_withheld
       - sources
       - refusal_reason
       - created_at
@@ -5095,6 +5452,13 @@ components:
           maxItems: 20
           items:
             $ref: '#/components/schemas/AiLocalReference'
+        flagged_items:
+          type: array
+          maxItems: 4000
+          items:
+            $ref: '#/components/schemas/AiFlaggedItem'
+          description: 'What the user should look at before he confirms: words and numbers the filter does not know.
+            Shown to him only.'
         state:
           $ref: '#/components/schemas/AiRequestState'
         answer_text:
@@ -5105,6 +5469,10 @@ components:
           description: Stored with placeholders. A placeholder becomes a name only at display time and only when
             the reader holds identity.customer.read for that record; otherwise the placeholder is shown. Plain text;
             the client never renders HTML, links or images from it.
+        answer_withheld:
+          type: boolean
+          description: 'True when the reader no longer holds the permissions of the data the answer was made of:
+            answer_text is null and sources is empty.'
         sources:
           type: array
           maxItems: 50
@@ -5125,7 +5493,8 @@ components:
           - string
           - 'null'
           maxLength: 64
-          description: For example PROVIDER_UNREACHABLE. A failed question is never sent later by itself.
+          description: For example PROVIDER_UNREACHABLE, QUEUE_TIMEOUT or COST_REPORT_ABOVE_BOUND. A failed question
+            is never sent later by itself.
         row_version:
           type: integer
           minimum: 1
@@ -5296,6 +5665,26 @@ components:
           type: integer
           minimum: 1
       description: A note for a person. No operation executes, approves or converts it.
+    AiActionProposalRef:
+      type: object
+      additionalProperties: false
+      required:
+      - proposal_id
+      - status
+      - row_version
+      properties:
+        proposal_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - OPEN
+          - DISMISSED
+        row_version:
+          type: integer
+          minimum: 1
+      description: 'Ids only: the stored idempotency response holds no text.'
     AiActionProposalPage:
       type: object
       additionalProperties: false
@@ -5336,6 +5725,8 @@ components:
       - provider_health
       - blockers
       - budget_state
+      - stopped_by
+      - text_retention_days
       - row_version
       properties:
         state:
@@ -5363,7 +5754,9 @@ components:
           maxItems: 10
           items:
             type: string
-            pattern: ^(DEC-[0-9]{3}|N11-[0-9]+)$
+            pattern: ^DEC-[0-9]{3}$
+          description: Open decisions that keep the assistant off. A condition without a number (PHASE_06 Gate)
+            is not listed.
         budget_state:
           type: string
           enum:
@@ -5371,6 +5764,21 @@ components:
           - WITHIN
           - REACHED
           description: NOT_SET and REACHED refuse every question.
+        stopped_by:
+          oneOf:
+          - type: string
+            enum:
+            - PERSON
+            - COST_REPORT
+            description: 'COST_REPORT: the provider reported a use above the possible bound; the program stopped
+              the assistant by itself.'
+          - type: 'null'
+        text_retention_days:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          description: Days a question and its answer are kept (DEC-137); null before the first enable.
         row_version:
           type: integer
           minimum: 1
@@ -5380,6 +5788,7 @@ components:
       additionalProperties: false
       required:
       - period
+      - month_calendar
       - ceiling_amount
       - currency
       - input_price
@@ -5399,7 +5808,15 @@ components:
             enum:
             - DAY
             - MONTH
-            description: Chosen by the owner; the calendar of MONTH is part of N11-9.
+            description: Chosen by the owner.
+          - type: 'null'
+        month_calendar:
+          oneOf:
+          - type: string
+            enum:
+            - JALALI
+            - GREGORIAN
+            description: Calendar of the period MONTH, chosen by the owner; null for DAY. Days are those of Asia/Tehran.
           - type: 'null'
         ceiling_amount:
           oneOf:
@@ -5429,6 +5846,7 @@ components:
           - type: integer
             minimum: 1
             description: Number of tokens the two prices refer to, as in the price list of the provider.
+            maximum: 2147483647
           - type: 'null'
         period_started_at:
           oneOf:
@@ -5483,7 +5901,15 @@ components:
           enum:
           - DAY
           - MONTH
-          description: Chosen by the owner; the calendar of MONTH is part of N11-9.
+          description: Chosen by the owner. MONTH needs month_calendar.
+        month_calendar:
+          oneOf:
+          - type: string
+            enum:
+            - JALALI
+            - GREGORIAN
+            description: Calendar of the period MONTH, chosen by the owner; null for DAY. Days are those of Asia/Tehran.
+          - type: 'null'
         ceiling_amount:
           type: string
           maxLength: 32
@@ -5503,6 +5929,7 @@ components:
           type: integer
           minimum: 1
           description: Number of tokens the two prices refer to, as in the price list of the provider.
+          maximum: 2147483647
         reason:
           type: string
           minLength: 3
@@ -5512,10 +5939,16 @@ components:
       additionalProperties: false
       required:
       - provider_key
+      - text_retention_days
       - reason
       properties:
         provider_key:
           $ref: '#/components/schemas/SystemKey'
+        text_retention_days:
+          type: integer
+          minimum: 1
+          maximum: 3650
+          description: 'Only the approved period is accepted (DEC-137: 90 days).'
         reason:
           type: string
           minLength: 3
@@ -5620,6 +6053,7 @@ components:
       - input_tokens
       - output_tokens
       - unreported_count
+      - excess_count
       - spent_amount
       - currency
       properties:
@@ -5636,6 +6070,7 @@ components:
         refused_count:
           type: integer
           minimum: 0
+          description: Refused after the runner had started. A question the filter refused never had a cost row.
         failed_count:
           type: integer
           minimum: 0
@@ -5650,6 +6085,11 @@ components:
           minimum: 0
           description: Calls for which the provider reported no usage; they are charged at their reserved upper
             bound.
+        excess_count:
+          type: integer
+          minimum: 0
+          description: Questions whose reported use was above the possible bound; charged at the bound, and the
+            assistant stops (stopped_by COST_REPORT).
         spent_amount:
           type: string
           maxLength: 32
@@ -5703,7 +6143,7 @@ components:
           minimum: 0
         created_at:
           $ref: '#/components/schemas/UtcTimestamp'
-      description: Metadata only; question and answer text are not shown to an auditor (N11-6).
+      description: Metadata only; question and answer text are not shown to an auditor (DEC-137).
     AiAuditPage:
       type: object
       additionalProperties: false
@@ -5907,8 +6347,11 @@ components:
           - string
           - 'null'
 x-aleekhan-conventions:
-  status: PREPARATORY DRAFT. PHASE_11 is not formally started (depends on PHASE_06, in progress, and PHASE_07, not
-    started). Nothing is routed; no step status, PASS or Gate is claimed.
+  status: ENGINE BUILT, NOT MERGED. The operations of this file are implemented (11.4) and routed, but the file
+    is not part of openapi-draft.yaml and of its CONTRACT_VERSION. PHASE_11 is not formally started (depends on
+    PHASE_06, in progress, and PHASE_07, not started); no step status, PASS or Gate is claimed. Permissions marked
+    PROPOSED do not exist before DEC-134, so these operations answer 403 to everybody; the closed rule gates come
+    after that.
   step: '11.4'
   tags:
   - rules
@@ -5917,8 +6360,16 @@ x-aleekhan-conventions:
   - ai-assistant
   - ai-administration
   relation_to_main_contract: Conventions of docs/api/openapi-draft.yaml apply. Shared components are restated here
-    so the file is self-contained; the contract test compares them with the main file. Step 11.4 merges these paths
-    into the main file.
+    so the file is self-contained; the contract test compares them with the main file. The merge into the main file
+    (and its CONTRACT_VERSION) waits for the formal start of the phase; until then the route parity test reads both
+    files.
+  implemented_phase11:
+    step: '11.4'
+    merged_into_main_contract: false
+    routes: backend/platform_core/api/phase11/urls.py
+    not_routed: []
+    permissions: 'PROPOSED, DEC-134 OPEN: not in the permission catalogue, held by nobody. platform.ops.health.read,
+      platform.ops.job.read and platform.config.field.* exist and work for their holders.'
   restated_components:
     parameters:
     - Cursor
@@ -5956,59 +6407,67 @@ x-aleekhan-conventions:
   - /admin/health
   - /admin/jobs/{job_id}
   blocked_by_decisions:
+    rollbackRule:
+    - DEC-135
+    replayDeadLetter:
+    - DEC-139
+    discardDeadLetter:
+    - DEC-139
+    retryJob:
+    - DEC-139
     requestJobForceCancel:
     - DEC-024
-  pending_new_decisions:
-    createRule:
-    - N11-2
-    approveRuleRevision:
-    - N11-3
-    rejectRuleRevision:
-    - N11-3
-    publishRuleRevision:
-    - N11-3
-    rollbackRule:
-    - N11-3
-    replayDeadLetter:
-    - N11-8
-    discardDeadLetter:
-    - N11-8
-    retryJob:
-    - N11-8
     publishDynamicField:
-    - N11-4
+    - DEC-136
     retireDynamicField:
-    - N11-4
+    - DEC-136
     approveFormLayoutRevision:
-    - N11-4
+    - DEC-136
     rejectFormLayoutRevision:
-    - N11-4
+    - DEC-136
     publishFormLayoutRevision:
-    - N11-4
+    - DEC-136
     rollbackFormLayout:
-    - N11-4
+    - DEC-136
     updateDynamicFieldValues:
-    - N11-4
+    - DEC-136
     createAiConversation:
-    - N11-6
-    - N11-9
+    - DEC-140
     askAiQuestion:
-    - N11-6
-    - N11-9
+    - DEC-140
     confirmAiQuestion:
-    - N11-6
-    - N11-9
+    - DEC-140
     createAiActionProposal:
-    - N11-7
+    - DEC-138
     enableAiGateway:
-    - N11-9
+    - DEC-140
     setAiBudget:
-    - N11-9
+    - DEC-140
+  blocked_in_part_by_decisions:
+    getEffectiveRule:
+      DEC-144: 'Two scopes of one rule fit the record: which one wins is open.'
+    updateDynamicFieldValues:
+      DEC-134: 'entity_scope serial: no permission to change a serial exists.'
+  proposal_decisions:
+    N11-1: DEC-134
+    N11-2: DEC-133
+    N11-3: DEC-135
+    N11-4: DEC-136
+    N11-5: DEC-110
+    N11-6: DEC-137
+    N11-7: DEC-138
+    N11-8: DEC-139
+    N11-9: DEC-140
+    N11-10: DEC-141
+    N11-11: DEC-142
+    N11-12: DEC-144
   sub_collections:
   - action-proposals
   - golden-cases
   - requests
   - revisions
+  side_effect_free_operations:
+  - previewFormLayout
   if_match_exempt:
     disableAiGateway: 'Emergency stop: it only removes access and must work with a stale page.'
   if_match_on_create:
@@ -6034,11 +6493,12 @@ x-aleekhan-conventions:
       consequence: پاسخ‌ها قوی‌ترند، ولی بخشی از داده کارخانه به بیرون از شرکت فرستاده می‌شود.
     answered_at: '2026-12-22T16:46:00Z'
     still_open:
-    - N11-6
-    - N11-9
-    note: The decision log entry follows at integration. The main contract accepts x-aleekhan-decided-by only for
-      APPROVED decisions, so the log entry must exist before the merge in 11.4.
+    - DEC-140
+    note: 'Answered on the card but not in the decision log yet, so no operation names DEC-023 in
+      x-aleekhan-decided-by. It fixes the kind of provider only. Provider, account, terms and ceiling are DEC-140
+      (OPEN); the period of the texts is DEC-137 (APPROVED: 90 days, read by their user only).'
   outbound_data_decision:
+    decision_id: DEC-110
     proposal_id: N11-5
     answer: (1) orders, serials, plan and stock without customer names; price, payroll and contact data never
     card_fa:
@@ -6152,10 +6612,10 @@ x-aleekhan-conventions:
     - SERIAL_CANCELLED
     rule: Everything not listed is withheld, also when the source operation later gets a new field.
   ai_outbound_not_approved:
-    capacity_available: Not named on the card; only capacity inside the plan view is covered. N11-10
-    machine_downtime: Not named on the card. N11-10
-    material_gap_status: Not named on the card. N11-10
-    production_status: Not named on the card, and PHASE_07 does not exist yet. N11-10
+    capacity_available: Not named on the card; only capacity inside the plan view is covered. DEC-141
+    machine_downtime: Not named on the card. DEC-141
+    material_gap_status: Not named on the card. DEC-141
+    production_status: Not named on the card, and PHASE_07 does not exist yet. DEC-141
   ai_outbound_rule:
     egress: Only the server calls the provider, at one address from server configuration. No redirect, no second
       provider, no call from the browser.
@@ -6170,20 +6630,21 @@ x-aleekhan-conventions:
       exists. No placeholder is issued for it.
     history: Each question is sent alone. No earlier question, answer, tool result or conversation title is sent.
     free_text: No factory free-text field is sent.
-    user_question: Filtered locally; blocked when it contains contact, payroll or price data; confirmed by the user
-      when the filter changed it or is unsure.
+    user_question: Filtered locally; blocked when it contains contact, payroll or price data; every question is
+      confirmed by its user, who sees the exact text and the flagged items.
     offline: The request fails with PROVIDER_UNREACHABLE; nothing is queued for later.
     budget: 'No ceiling set or ceiling reached: refused before sending (ai_budget_rule).'
-    open: Nothing is sent until N11-6 and N11-9 are decided.
+    open: Nothing is sent until DEC-140 is decided.
   ai_budget_rule:
     set_by: 'setAiBudget: owner only, MFA step-up, reason, audited with old and new values.'
     measured_by: 'Token usage reported by the provider for each call, multiplied by the tariff the owner entered.
-      No usage reported: the reserved upper bound is charged.'
+      No usage reported: the reserved upper bound is charged. A report above the possible bound is charged at the
+      bound, the question fails with COST_REPORT_ABOVE_BOUND and the assistant stops itself.'
     before_sending: 'The upper bound of the call is reserved in one transaction with a row lock. Spent + reserved
       + this call above the ceiling: refused with BUDGET_REACHED, nothing is sent.'
     at_the_ceiling: Every question is refused until the next period or a new budget by the owner. It does not only
       warn.
-    values: None proposed; the owner enters them (N11-9).
+    values: None proposed; the owner enters them (DEC-140).
   ai_local_resolution:
     when: Before anything is sent, and again for a code the model passes to a tool.
     resolvers:
@@ -6212,23 +6673,23 @@ x-aleekhan-conventions:
       and the material name; such a hit does not count.
     access: 'Runs as the asking user: permission and record scope are checked at every lookup.'
     not_found: Missing, ambiguous, out of scope and not permitted give the same NOT_FOUND. Nothing is guessed; the
-      request waits in NEEDS_CONFIRMATION.
+      user sees it before he confirms.
     tool_ids: A tool accepts only an id resolved or returned within the same request.
     output: Rows of the list operations are never sent; only the id is used.
   ai_tool_execution:
     read_functions:
       order_lookup:
-        exists: commercial.orders.get_order
-        needed: a variant without the representative name
+        exists: commercial.reads.read_order
+        needed: null
       serial_lookup:
-        exists: null
-        needed: read function in product_identity (logic is in SerialView)
+        exists: product_identity.reads.read_serial
+        needed: null
       serial_tracking:
-        exists: null
-        needed: read function in product_identity (logic is in SerialTrackingView)
+        exists: product_identity.reads.read_serial_tracking
+        needed: null
       commitment_status:
-        exists: null
-        needed: read function in planning (logic is in CommitmentsView)
+        exists: planning.reads.read_commitments
+        needed: null
       planning_overview:
         exists: planning.read_models.control_tower
         needed: null
@@ -6236,14 +6697,14 @@ x-aleekhan-conventions:
         exists: warehouse.snapshots.stock_availability
         needed: null
       resolve_order:
-        exists: null
-        needed: exact lookup by order_no in commercial
+        exists: commercial.reads.find_order
+        needed: null
       resolve_serial:
-        exists: null
-        needed: exact lookup by serial_number in product_identity
+        exists: product_identity.reads.find_serial
+        needed: null
       resolve_material:
-        exists: null
-        needed: exact lookup by code in material
+        exists: material.reads.find_material
+        needed: null
     rule: The gateway calls only these functions, through one adapter module. Each call runs in a PostgreSQL READ
       ONLY transaction, so a write of any table fails in the database. The gateway writes platform_ai_* and audit
       rows in its own transaction before and after the call, also when the call fails.
@@ -6329,6 +6790,44 @@ x-aleekhan-conventions:
     AI_DATA_NOT_APPROVED: RULE_NOT_APPROVED
     AI_BUDGET_NOT_SET: STATE_TRANSITION_NOT_ALLOWED
     AI_BUDGET_REACHED: STATE_TRANSITION_NOT_ALLOWED
+    REQUIRED: VALIDATION_FAILED
+    INVALID: VALIDATION_FAILED
+    ALREADY_EXISTS: VALIDATION_FAILED
+    NO_CHANGE: VALIDATION_FAILED
+    RULE_TYPE_MISMATCH: VALIDATION_FAILED
+    RULE_INPUT_INVALID: VALIDATION_FAILED
+    RULE_SCOPE_INVALID: VALIDATION_FAILED
+    RULE_KEY_USED_AS_INPUT: VALIDATION_FAILED
+    LAYOUT_REQUIRED_HIDDEN: VALIDATION_FAILED
+    LAYOUT_MANDATORY_MISSING: VALIDATION_FAILED
+    LAYOUT_CONDITION_INVALID: VALIDATION_FAILED
+    LAYOUT_EFFECTIVE_IN_PAST: VALIDATION_FAILED
+    FORM_NOT_SUPPORTED: VALIDATION_FAILED
+    FIELD_KEY_IS_BUILTIN: VALIDATION_FAILED
+    FIELD_OPTIONS_INVALID: VALIDATION_FAILED
+    FIELD_CLASS_NOT_ALLOWED: VALIDATION_FAILED
+    FIELD_NOT_EDITABLE: VALIDATION_FAILED
+    FIELD_VALUE_INVALID: VALIDATION_FAILED
+    FIELD_REQUIRED: VALIDATION_FAILED
+    AI_PROVIDER_UNKNOWN: VALIDATION_FAILED
+    STATE_NOT_ALLOWED: STATE_TRANSITION_NOT_ALLOWED
+    RULE_GOLDEN_MISSING: STATE_TRANSITION_NOT_ALLOWED
+    REVISION_OUTDATED: STATE_TRANSITION_NOT_ALLOWED
+    NOTHING_TO_RESTORE: STATE_TRANSITION_NOT_ALLOWED
+    RULE_DIVISION_BY_ZERO: STATE_TRANSITION_NOT_ALLOWED
+    RULE_RESULT_OUT_OF_RANGE: STATE_TRANSITION_NOT_ALLOWED
+    FIELD_MANDATORY_IN_USE: STATE_TRANSITION_NOT_ALLOWED
+    RECORD_NOT_EDITABLE: STATE_TRANSITION_NOT_ALLOWED
+    APPROVER_IS_AUTHOR: SELF_APPROVAL_FORBIDDEN
+    PUBLISHER_IS_AUTHOR: SELF_APPROVAL_FORBIDDEN
+    RULE_NOT_IN_FORCE: RULE_NOT_APPROVED
+    GOVERNANCE_NOT_OPEN: RULE_NOT_APPROVED
+    PROPOSAL_NOT_DECIDED: RULE_NOT_APPROVED
+  refusal_reasons_note: Stable machine codes in errors[].code. A closed gate names its decision in decision_id;
+    the PHASE_06 Gate, a condition without a number, is named in errors[] (field pending_proposal).
+  rate_limits: 'Per person, set by the server: general; assistant; sending text to the assistant (narrow); costly
+    computations. 429 carries Retry-After. disableAiGateway has the general limit only. The engine also limits the
+    questions per hour and the open questions of a person (AI_QUOTA_EXCEEDED).'
   out_of_scope_phase_11:
   - any AI write to orders, engineering, stock, production, quality, HR or configuration
   - force stop of a job before DEC-024

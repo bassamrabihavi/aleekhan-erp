@@ -1,0 +1,122 @@
+{
+  "phase": "PHASE_11",
+  "step": "11.4",
+  "commit_sha": "PENDING_COMMIT_SHA",
+  "status": "COMPLETE",
+  "scope": [
+    "PREPARATORY work: PHASE_11 is not formally started. COMPLETE refers to the preparatory API only; no step status, PASS or Gate is claimed",
+    "HTTP views for everything that 11.3 built: 77 operations on 64 paths, none left unrouted",
+    "Contract file phase-11.yaml brought in line with the engine; not merged into openapi-draft.yaml",
+    "Gate of DEC-137 opened, N11-12 mapped to DEC-144"
+  ],
+  "changes": [
+    "NEW backend/platform_core/api/phase11/ (bodies, common, rule_views, layout_views, ops_views, ai_views, urls)",
+    "CHANGED (additive) api/urls.py one include; api/throttling.py three limits; settings.py and .env.example three rates",
+    "CHANGED (additive) read functions for pages in rules/, params/, ops/, ai/",
+    "CHANGED ai/gateway.py: stopping an assistant that is not on is audited instead of an error 500",
+    "CHANGED engine/rules.py (DEC-137), rules/gates.py (DEC-144)",
+    "CHANGED docs/api/planned/phase-11.yaml 0.5.0-unmerged; NEW docs/api/PHASE_11_RUNTIME.md; docs/engine/PHASE_11_ENGINE.md, docs/db/PHASE_11_ERD.md",
+    "NEW tests test_api_phase11_contract, test_api_phase11_flows, helper phase11_api; CHANGED planned contract test, route parity test, expected decision lists"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "pytest PHASE_11 HTTP contract and flows (64 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/pytest-api-phase11.txt"
+    },
+    {
+      "command": "pytest route parity, main and planned contracts, permissions of every route, settings (5229 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/pytest-contract-and-permissions.txt"
+    },
+    {
+      "command": "pytest PHASE_06 contract, registry state, platform API (173 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/pytest-phase06-contract.txt"
+    },
+    {
+      "command": "pytest assistant engine and review tests (841 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/pytest-phase11-assistant.txt"
+    },
+    {
+      "command": "pytest rules, fields, monitoring, races, jobs (203 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/pytest-phase11-engine.txt"
+    },
+    {
+      "command": "pytest BOLA of PHASE_01, login, idempotency (44 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/pytest-existing-bola-and-auth.txt"
+    },
+    {
+      "command": "four deliberate faults, all caught",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/mutation-check.txt"
+    },
+    {
+      "command": "ruff check . && ruff format --check .",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/ruff.txt"
+    },
+    {
+      "command": "mypy . (backend, 581 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/mypy.txt"
+    },
+    {
+      "command": "manage.py check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/django-check.txt"
+    },
+    {
+      "command": "manage.py makemigrations --check --dry-run (no database to compare the history with)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/makemigrations-check.txt"
+    },
+    {
+      "command": "python tools/secret_scan.py",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/secret_scan.txt"
+    },
+    {
+      "command": "openapi_spec_validator on phase-11.yaml",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/openapi-validate.txt"
+    },
+    {
+      "command": "full CI (DEC-083), Playwright (no UI), tests with private sources, migrations up/down (none changed)",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "No permission key and no grant added: every new operation answers 403 as delivered",
+    "Per permission two people: only it (passes), all others (403)",
+    "BOLA: conversation, question, note, form value and rule revision of another owner or parent are 404, equal to an unknown id",
+    "SEC-02 over HTTP: never 2xx, every attempt audited, also without the permission",
+    "AI-01 and AI-02 over HTTP with the scripted provider",
+    "No question, answer, title or note text in a log, audit row, event or idempotency record; the stored hash is keyed"
+  ],
+  "decisions": [
+    "DEC-137 APPROVED: gate open; DEC-144 (N11-12) OPEN: closed",
+    "DEC-134 stays closed; the answer of 06:31 UTC (only people the owner names) settles only the users of the assistant and is not in the log yet",
+    "DEC-023 is OPEN in the log, so the contract no longer names it as decided",
+    "Still closed: DEC-134, 135, 136, 138, 139, 140, 141, 142, 144, 024"
+  ],
+  "risks": [
+    "Golden cases cannot be read back; the effective layout has no labels, types or options (needed by 11.5)",
+    "No timers for the runners",
+    "Rate limits are technical defaults and count per cache",
+    "scope_entity_id tells a reader of rules whether an id exists",
+    "The contract must be merged at the formal start"
+  ],
+  "evidence_paths": [
+    "reports/phase-11/step-4/REPORT.md",
+    "reports/phase-11/step-4/logs/",
+    "docs/api/PHASE_11_RUNTIME.md",
+    "docs/api/planned/phase-11.yaml"
+  ],
+  "rollback": "Revert the commit. No migration, no data.",
+  "review_request": "PASS"
+}

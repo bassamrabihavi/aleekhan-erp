@@ -131,7 +131,8 @@ def test_there_is_no_provider_and_none_can_be_named() -> None:
     assert dict(provider.PROVIDERS) == {}
     for key in ("syn_provider", "openai", "", None):
         assert provider.resolve(key) is None
-    assert policy.RETENTION_DAYS == 90 and not gates.is_open("N11-6")  # the value opens nothing
+    assert policy.RETENTION_DAYS == 90 and gates.is_open("N11-6")  # DEC-137 (a)
+    assert not gates.is_open("N11-9")  # DEC-140: provider, account, ceiling: nothing can be asked or sent
 
 
 @pytest.mark.parametrize("env", ["development", "staging", "production", ""])

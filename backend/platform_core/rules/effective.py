@@ -7,7 +7,7 @@ permission check; the read operation of page 47 is ``registry.effective_rule``.
   consumer stores them.
 * **Missing = stop.** No revision in force, or a decision that is not (or no longer) in the reviewed registry:
   ``RULE_NOT_APPROVED``. There is no default value.
-* **Scope.** One fitting scope: it applies. Two or more: which one wins is N11-12 (open), so the lookup stops
+* **Scope.** One fitting scope: it applies. Two or more: which one wins is DEC-144 (open), so the lookup stops
   at the gate ``scope_precedence``; behind it the more specific scope wins. A unit fits only itself, not the
   units below it.
 * **Rules inside rules.** An input that carries the key of a registry rule is the result of that rule, looked

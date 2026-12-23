@@ -29,7 +29,7 @@ from platform_core.rules import gates, registry
 from platform_core.rules.models import RuleDefinition, RuleRevision
 
 RULE_DECISION = "DEC-999"  # invented; the decision the synthetic rules name
-PROPOSALS = {"N11-12": "DEC-992", "PHASE_06_GATE": "DEC-982"}  # invented; the others have their real number
+PROPOSALS = {"PHASE_06_GATE": "DEC-982"}  # invented; the others have their real number
 AUTHOR, CHECKER, OWNER = "product_data_steward", "code_rule_approver", "owner_admin"
 _PLAIN = (
     "platform.rule.read",

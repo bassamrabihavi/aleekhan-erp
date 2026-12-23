@@ -31,7 +31,8 @@ Part A: rules, dynamic fields, form layouts (sections 4 to 6). Part B: monitorin
 | `ai/texts.py`, `ai/retention.py` | encryption and deletion of texts |
 | `*/reads.py` in commercial, product_identity, planning, material | small read functions for the tools |
 
-No HTTP view exists. A view wraps a write in `run_idempotent`, like in every other module.
+The HTTP views are in `api/phase11/` (`docs/api/PHASE_11_RUNTIME.md`). A view wraps a write in `run_idempotent`, like in
+every other module.
 
 ## 2. Order of the checks in a write
 
@@ -50,12 +51,12 @@ decides on the committed result of the winner.
 | approve, reject, publish a rule | DEC-111: approved, gate open |
 | publish a rule, use its result | also the decision the rule names (`decision_id`) |
 | roll a rule back | DEC-111 and DEC-135 (N11-3, the open rest) |
-| two scopes of one rule fit one record | N11-12: which scope wins; not asked yet, no number |
+| two scopes of one rule fit one record | DEC-144 (N11-12): which scope wins |
 | publish or retire a field; approve, reject, publish, roll back a layout; write values | DEC-136 (N11-4) |
 | write values of a serial | DEC-136 (N11-4) and DEC-134 (N11-1) |
 | repeat a job; replay or discard a dead letter | DEC-139 (N11-8) |
 | store health samples | DEC-142 (N11-11), a retention period |
-| start a conversation, ask, confirm | DEC-137 (N11-6) and DEC-140 (N11-9) |
+| start a conversation, ask, confirm | DEC-137 (N11-6, open since 11.4) and DEC-140 (N11-9) |
 | turn the assistant on | DEC-140 (N11-9) and DEC-137 (N11-6), then provider, retention days, ceiling, data key |
 | set the ceiling and tariff | DEC-140 (N11-9) |
 | approve a tool for a role | DEC-110: approved, gate open |
@@ -64,16 +65,17 @@ decides on the committed result of the winner.
 | keep a suggestion as a note | DEC-138 (N11-7) |
 
 Without a gate: stop of the assistant, cancel, archive, dismiss, reject, revoke. They only take something away.
+Stopping an assistant that is not on changes nothing; the attempt is audited without an event (11.4).
 Force stop (DEC-024) has no gate either: there is no code behind it.
 
 **Naming.** A closed gate answers `RULE_NOT_APPROVED` with the reason `GOVERNANCE_NOT_OPEN` and the number in `decision_id`.
-`PROPOSAL_DECISION` in `rules/gates.py` maps each N11 item to its number; a test compares it with the decision log. An
-item without a number (N11-12) has no `decision_id`: the reason is `PROPOSAL_NOT_DECIDED`, and `errors[]` names it:
-`{"field": "pending_proposal", "code": "N11-12"}`. No number is invented.
+`PROPOSAL_DECISION` in `rules/gates.py` maps each N11 item to its number; a test compares it with the decision log. A
+condition without a number (`PHASE_06_GATE`) has no `decision_id`: the reason is `PROPOSAL_NOT_DECIDED`, and `errors[]`
+names it: `{"field": "pending_proposal", "code": "PHASE_06_GATE"}`. No number is invented.
 
-**Opening a gate** takes one reviewed line in `engine/rules.APPROVED_RULE_DECISIONS`. DEC-110, DEC-111 and DEC-133
-are there. DEC-137 is answered (90 days), but its line waits until the decision log shows it APPROVED. Every other gate is closed. The planned permissions do not exist either,
-so every call ends with `ACCESS_DENIED`.
+**Opening a gate** takes one reviewed line in `engine/rules.APPROVED_RULE_DECISIONS`. DEC-110, DEC-111, DEC-133
+and DEC-137 (11.4) are there. Every other gate is closed. The planned permissions do not exist either,
+so every call ends with `ACCESS_DENIED`. (Exception: health, queues and the options of a field use permissions of PHASE_01.)
 
 ## 4. Rules
 

@@ -334,7 +334,8 @@ def test_contract_markers_equal_the_engine_rule_gates() -> None:
     an operation is closed and named by ``x-aleekhan-blocked-by``."""
     assert gates.DECISION_STATE["DEC-015"] == "PROVISIONAL"
     assert gates.DECISION_STATE["DEC-095"] == "APPROVED"
-    assert set(rules.APPROVED_RULE_DECISIONS) == {"DEC-015", "DEC-095", "DEC-110", "DEC-111", "DEC-133"}
+    phase11 = {"DEC-110", "DEC-111", "DEC-133", "DEC-137"}
+    assert set(rules.APPROVED_RULE_DECISIONS) == {"DEC-015", "DEC-095"} | phase11
     assert _decision_status()["DEC-095"] == "APPROVED"
     assert _decision_status()["DEC-015"] == "PROVISIONAL"
     ops = _ops()

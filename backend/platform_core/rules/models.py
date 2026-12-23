@@ -3,7 +3,8 @@
 * ``RuleDefinition``   a rule that has no home in another module (P11-C-01); always names its decision.
 * ``RuleRevision``     content of a rule: scope, inputs, a **closed expression tree** (jsonb, checked node
   by node in trigger ``phase11_rule_revision_guard``; no SQL, script, template or function name can be
-  stored), result type and unit. A published revision never changes. Which scope wins is N11-12 (open).
+  stored), result type and unit. A published revision never changes. Which scope wins is
+  DEC-144 (N11-12, open).
 * ``RuleGoldenCase``   expected results; editable only while the revision is DRAFT.
 * ``RuleSimulation``   result of an impact run; final once finished; pins the revision version it looked at.
 """

@@ -17,12 +17,12 @@ import re
 import uuid
 from collections import Counter
 from dataclasses import dataclass
-from datetime import datetime, time
+from datetime import date, datetime, time
 from decimal import ROUND_UP, Decimal
 from typing import Any, Final
 from zoneinfo import ZoneInfo
 
-from django.db import connection
+from django.db import connection, models
 from django.db.models import F, Q
 
 from platform_core.authz.policy import Caller, require_owner_admin
@@ -249,10 +249,16 @@ def _text(value: Decimal) -> str:
 
 def get_budget(caller: Caller) -> dict[str, Any]:
     authorize(caller, READ)
+    return view()
+
+
+def view() -> dict[str, Any]:
+    """The newest version and its use in the running period. The caller has checked the right."""
     b = newest()
-    view: dict[str, Any] = dict.fromkeys(
+    out: dict[str, Any] = dict.fromkeys(
         (
             "period",
+            "month_calendar",
             "ceiling_amount",
             "currency",
             "input_price",
@@ -265,16 +271,17 @@ def get_budget(caller: Caller) -> dict[str, Any]:
             "set_at",
         )
     )
-    view |= {"state": state(), "row_version": row_version(b)}
+    out |= {"state": state(), "row_version": row_version(b)}
     if b is None:
-        return view
+        return out
     _today, first, used = _period(b)
     rows = AiUsage.objects.filter(currency=b.currency, day__gte=first).values_list(
         "reserved_amount", flat=True
     )
     reserved = sum(rows, Decimal(0))
-    return view | {
+    return out | {
         "period": b.period,
+        "month_calendar": b.month_calendar,
         "ceiling_amount": _text(b.ceiling_amount),
         "currency": b.currency,
         "input_price": _text(b.input_price),
@@ -288,13 +295,26 @@ def get_budget(caller: Caller) -> dict[str, Any]:
     }
 
 
-def usage_rows(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
-    """Newest day first. ``refused_count`` counts questions that had started; a question the filter refused
-    never had a cost row."""
+def usage_query(
+    caller: Caller, *, day_from: date | None = None, day_to: date | None = None
+) -> models.QuerySet[AiUsage]:
+    """Newest day first, both days included; the view pages through it."""
     authorize(caller, READ)
-    rows = list(
-        AiUsage.objects.order_by("-day", "provider_key", "currency")[offset : offset + min(limit, 100)]
-    )
+    rows = AiUsage.objects.order_by("-day", "provider_key", "currency")
+    if day_from is not None:
+        rows = rows.filter(day__gte=day_from)
+    if day_to is not None:
+        rows = rows.filter(day__lte=day_to)
+    return rows
+
+
+def usage_rows(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
+    return usage_views(list(usage_query(caller)[offset : offset + min(limit, 100)]))
+
+
+def usage_views(rows: list[AiUsage]) -> list[dict[str, Any]]:
+    """``refused_count`` counts questions that had started; a question the filter refused never had a cost
+    row."""
     excess = _excess(rows)
     return [
         {

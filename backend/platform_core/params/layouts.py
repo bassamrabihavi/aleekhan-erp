@@ -21,6 +21,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final
 
+from django.db import models
+
 from platform_core.authz import policy
 from platform_core.authz.policy import Caller, RecordScope
 from platform_core.engine.context import db_now
@@ -106,9 +108,14 @@ def _content(rev: FormLayoutRevision) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------------------------------------ reads
-def list_layouts(caller: Caller, *, entity_scope: str | None = None) -> list[dict[str, Any]]:
+def layout_rows(caller: Caller) -> models.QuerySet[FormLayout]:
+    """In the order of the forms; the view pages through it."""
     authorize(caller, READ)
-    rows = FormLayout.objects.order_by("entity_scope")
+    return FormLayout.objects.order_by("entity_scope")
+
+
+def list_layouts(caller: Caller, *, entity_scope: str | None = None) -> list[dict[str, Any]]:
+    rows = layout_rows(caller)
     return [
         layout_view(r) for r in (rows if entity_scope is None else rows.filter(entity_scope=entity_scope))
     ]
@@ -128,9 +135,14 @@ def _layout(layout_id: uuid.UUID) -> FormLayout:
     return lay
 
 
-def list_revisions(caller: Caller, layout_id: uuid.UUID) -> list[dict[str, Any]]:
+def revision_rows(caller: Caller, layout_id: uuid.UUID) -> models.QuerySet[FormLayoutRevision]:
+    """Newest first; the view pages through it."""
     authorize(caller, READ)
-    return [revision_view(r) for r in KIND.rows.filter(layout=_layout(layout_id)).order_by("-revision_no")]
+    return FormLayoutRevision.objects.filter(layout=_layout(layout_id)).order_by("-revision_no")
+
+
+def list_revisions(caller: Caller, layout_id: uuid.UUID) -> list[dict[str, Any]]:
+    return [revision_view(r) for r in revision_rows(caller, layout_id)]
 
 
 def get_revision(caller: Caller, layout_id: uuid.UUID, revision_id: uuid.UUID) -> dict[str, Any]:
@@ -250,7 +262,7 @@ def _require_valid(own: Form, entries: Sequence[Entry]) -> None:
 def create_layout(
     caller: Caller, *, entity_scope: str, label_fa: str, reason: str, request_id: uuid.UUID | None = None
 ) -> FormLayout:
-    """The empty layout of a form, once per form. The planned contract has no operation for it (REPORT_A)."""
+    """The empty layout of a form, once per form."""
     authorize(caller, DRAFT)
     own = form(entity_scope)
     label = clean(label_fa, field="label_fa", max_len=200)
@@ -530,7 +542,7 @@ def preview(
     caller: Caller, layout_id: uuid.UUID, revision_id: uuid.UUID, *, values: Mapping[str, str | None]
 ) -> dict[str, Any]:
     """How the form of any revision would look for the caller with trial values: what is shown and what is
-    demanded. Saves nothing. No operation in the planned contract yet (REPORT_A)."""
+    demanded. Saves nothing."""
     authorize(caller, READ)
     rev = lifecycle.load(KIND, layout_id, revision_id)
     own = form(rev.layout.entity_scope)

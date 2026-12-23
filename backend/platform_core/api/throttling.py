@@ -90,3 +90,30 @@ class LoginUsernameThrottle(_ConfiguredRateThrottle):
             return None
         digest = hashlib.sha256(raw.strip().lower()[:150].encode("utf-8")).hexdigest()
         return self.cache_format % {"scope": self.scope, "ident": digest}
+
+
+class _PerPersonThrottle(_ConfiguredRateThrottle):
+    def get_cache_key(self, request: Request, view: APIView) -> str | None:
+        principal = principal_of(request)
+        if principal is None:
+            return None  # refused with 401; the anonymous limit counts it
+        return self.cache_format % {"scope": self.scope, "ident": principal.actor_id.hex}
+
+
+class AssistantThrottle(_PerPersonThrottle):
+    """11.4: every operation of the assistant, reading included (a page polls a running question)."""
+
+    scope = "assistant"
+
+
+class AssistantAskThrottle(_PerPersonThrottle):
+    """11.4: text that is brought to the assistant or sent. The engine's own quota counts questions per hour;
+    this one also limits refused ones, so nobody can probe the filter quickly."""
+
+    scope = "assistant_ask"
+
+
+class CostlyThrottle(_PerPersonThrottle):
+    """11.4: operations that measure or compute much, or write an audit row at every attempt."""
+
+    scope = "costly"

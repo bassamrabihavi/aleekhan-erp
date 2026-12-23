@@ -30,6 +30,7 @@ APPROVED_BY_EMPLOYER = {
     "DEC-110": "APPROVED orders, serials, plan and stock without customer names",  # 11.3: 2026-12-22 16:47
     "DEC-111": "APPROVED second person or owner, never the author",  # 11.3: card 2026-12-22 17:29 UTC
     "DEC-133": "APPROVED option (a)",  # 11.3: card 2026-12-23 04:34 UTC
+    "DEC-137": "APPROVED option (a) 90 days",  # 11.4: card 2026-12-23 06:07 UTC
 }
 
 
@@ -37,7 +38,8 @@ def test_no_business_rule_approved_in_phase_00() -> None:
     """PHASE_00 Gate: code/die/stock and every other business rule stay locked; 06.4 opens only the
     PROVISIONAL (DEC-068 default) DEC-015, labelled as such (not APPROVED), and DEC-095 approved by the
     employer (option (c)), labelled APPROVED; 11.3 opens DEC-110 (what the
-    assistant may send), DEC-111 (who approves a rule) and DEC-133 (what page 47 covers)."""
+    assistant may send), DEC-111 (who approves a rule) and DEC-133 (what page 47 covers); 11.4 opens
+    DEC-137 (how long the texts of the assistant are kept)."""
     assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | set(APPROVED_BY_EMPLOYER)
     for decision in PROVISIONAL_DEC068:
         assert rules.APPROVED_RULE_DECISIONS[decision].startswith("PROVISIONAL (DEC-068 default)"), decision

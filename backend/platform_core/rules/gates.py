@@ -8,12 +8,13 @@ environment or database toggle. Two kinds of reference:
   it to its number of the decision log; a closed gate then answers ``RULE_NOT_APPROVED`` with that
   ``decision_id``.
   A proposal without a number answers without ``decision_id`` and with
-  ``errors[] = {"field": "pending_proposal", "code": "N11-x"}``. Opening = one reviewed line in the registry.
+  ``errors[] = {"field": "pending_proposal", "code": ...}`` (today only
+  ``PHASE_06_GATE``). Opening = one reviewed line in the registry.
 
 What is behind the gates is the *recommended* option of each proposal (:data:`IMPLEMENTED_OPTION`); nothing
 here is a decision. DEC-111 (employer, 2026-12-22: a rule is approved and published by a second person or the
 owner, never by an author) and DEC-110 (which data the assistant may send) are in the registry since the
-reviews of 11.3. DEC-137 (90 days, employer, 2026-12-23) waits until ``control/`` shows it APPROVED.
+reviews of 11.3, DEC-137 (texts are kept 90 days, read by their user only) since 11.4.
 DEC-024 (force stop) has no gate: there is nothing behind it that could be opened
 (``jobs.service.force_kill``).
 """
@@ -40,8 +41,8 @@ PROPOSAL_DECISION: Final[Mapping[str, str | None]] = MappingProxyType(
         "N11-9": "DEC-140",  # provider, account, terms and cost ceiling of the assistant
         "N11-10": "DEC-141",  # more data for the cloud service (capacity, downtime, GAP, production)
         "N11-11": "DEC-142",  # how long health samples are kept (they block the rollback of 1103)
-        # no number in the log yet, and none is invented
-        "N11-12": None,  # two scopes of one rule fit: does the more specific one win? Not asked yet
+        "N11-12": "DEC-144",  # two scopes of one rule fit: does the more specific one win? OPEN
+        # no number: a condition, not a decision of the log
         "PHASE_06_GATE": None,  # the stock tool of the assistant
     }
 )

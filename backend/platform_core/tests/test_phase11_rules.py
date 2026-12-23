@@ -527,9 +527,9 @@ def test_two_fitting_scopes_stop_until_the_order_is_decided(
     err = refused(
         lambda: evaluate_rule(rule.rule_key, {"syn_input": "1"}, place=here, at=at),
         "RULE_NOT_APPROVED",
-        R11.PROPOSAL_NOT_DECIDED,
+        R11.GOVERNANCE_NOT_OPEN,
     )
-    assert err.errors[1].code == "N11-12" and not getattr(err, "decision_id", "")
+    assert getattr(err, "decision_id", "") == "DEC-144"
 
 
 def test_scope_must_exist(p: w.People) -> None:
@@ -721,7 +721,7 @@ def test_the_numbers_of_the_proposals_are_those_of_the_decision_log() -> None:
     with (folder / "DECISION_LOG.csv").open(encoding="utf-8", newline="") as fh:
         approved = {row[0] for row in csv.reader(fh) if len(row) > 1 and row[1] == "APPROVED"}
     numbers = {k: v for k, v in gates.PROPOSAL_DECISION.items() if v is not None}
-    assert set(gates.PROPOSAL_DECISION) - set(numbers) == {"N11-12", "PHASE_06_GATE"}
+    assert set(gates.PROPOSAL_DECISION) - set(numbers) == {"PHASE_06_GATE"}
     for proposal, number in numbers.items():
         assert re.search(rf"{proposal}(?![0-9])", topic[number]), (proposal, number)
         assert gates.is_open(proposal) is (number in approved), (proposal, number)

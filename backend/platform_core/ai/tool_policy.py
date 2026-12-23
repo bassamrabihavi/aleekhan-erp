@@ -9,6 +9,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, Final
 
+from django.db import models
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
@@ -51,9 +52,14 @@ def catalogue(caller: Caller) -> list[dict[str, Any]]:
     return [_tool_view(t, withheld_reason(t.key)) for t in TOOLS.values()]
 
 
-def permissions(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
+def permission_rows(caller: Caller) -> models.QuerySet[AiToolPermission]:
+    """Newest first; the view pages through it."""
     authorize(caller, READ)
-    rows = AiToolPermission.objects.select_related("role").order_by("-proposed_at", "id")
+    return AiToolPermission.objects.select_related("role").order_by("-proposed_at", "id")
+
+
+def permissions(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
+    rows = permission_rows(caller)
     return [view(p) for p in rows[offset : offset + min(limit, 100)]]
 
 

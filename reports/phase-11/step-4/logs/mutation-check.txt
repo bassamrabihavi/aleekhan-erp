@@ -1,0 +1,15 @@
+deliberate faults, each reverted; a FAILED line = caught
+== unchanged
+3 passed, 61 deselected in 91.44s (0:01:31)
+== question hashed without the key
+FAILED platform_core/tests/test_api_phase11_flows.py::test_the_assistant_answers_with_a_source_and_leaves_no_text_behind
+1 failed, 63 deselected in 11.55s
+== title in the stored answer
+FAILED platform_core/tests/test_api_phase11_flows.py::test_the_assistant_answers_with_a_source_and_leaves_no_text_behind
+1 failed, 63 deselected in 10.66s
+== refused caller of a force stop not audited
+FAILED platform_core/tests/test_api_phase11_flows.py::test_sec02_force_stop_is_refused_and_audited_over_http
+1 failed, 63 deselected in 8.50s
+== owner of a conversation and of a question not asked for
+FAILED platform_core/tests/test_api_phase11_flows.py::test_conversations_of_another_person_do_not_exist
+1 failed, 21 deselected in 5.33s

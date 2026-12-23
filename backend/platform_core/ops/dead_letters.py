@@ -25,7 +25,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Final
 
-from django.db import transaction
+from django.db import models, transaction
 
 from platform_core.authz.policy import OWNER_ROLE, Caller, holds_role
 from platform_core.engine import outbox
@@ -119,10 +119,18 @@ def _row(r: OutboxEvent) -> DeadLetterRow:
 
 
 # ----------------------------------------------------------------------------------- signed-in person (11.3)
-def dead_letters(caller: Caller, *, limit: int = 100) -> list[DeadLetter]:
+def dead_letter_rows(caller: Caller) -> models.QuerySet[OutboxEvent]:
+    """Oldest first; the view pages through it."""
     authorize(caller, READ)
-    rows = OutboxEvent.objects.filter(delivery_status=DeliveryStatus.DEAD_LETTER).order_by("id")[:limit]
-    return [DeadLetter(_row(r), r.row_version) for r in rows]
+    return OutboxEvent.objects.filter(delivery_status=DeliveryStatus.DEAD_LETTER).order_by("id")
+
+
+def dead_letter(r: OutboxEvent) -> DeadLetter:
+    return DeadLetter(_row(r), r.row_version)
+
+
+def dead_letters(caller: Caller, *, limit: int = 100) -> list[DeadLetter]:
+    return [dead_letter(r) for r in dead_letter_rows(caller)[:limit]]
 
 
 def replay(

@@ -8,6 +8,8 @@ from __future__ import annotations
 import uuid
 from typing import Any, Final
 
+from django.db import models
+
 from platform_core.authz.policy import Caller
 from platform_core.engine.errors import NotFound
 from platform_core.engine.uow import unit_of_work
@@ -62,10 +64,15 @@ def create(
     return p
 
 
-def list_mine(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
+def my_rows(caller: Caller) -> models.QuerySet[AiActionProposal]:
+    """Own notes, newest first; the view pages through it."""
     authorize(caller, CREATE)
     rows = AiActionProposal.objects.filter(request__conversation__owner_id=caller.user_id)
-    return [view(caller, p) for p in rows.order_by("-created_at", "id")[offset : offset + min(limit, 100)]]
+    return rows.order_by("-created_at", "id")
+
+
+def list_mine(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
+    return [view(caller, p) for p in my_rows(caller)[offset : offset + min(limit, 100)]]
 
 
 def view(caller: Caller, p: AiActionProposal) -> dict[str, Any]:

@@ -1,10 +1,9 @@
-"""Rules for the PHASE_11 operations PLANNED in docs/api/planned/phase-11.yaml (preparatory 11.1 draft).
+"""Rules for the PHASE_11 operations of docs/api/planned/phase-11.yaml (preparatory; implemented in 11.4).
 
-PHASE_11 is not formally started; the file is separate from ``openapi-draft.yaml`` and nothing in it is
-routed.
-The tests need no database. They pin what step 11.4 may not weaken:
+PHASE_11 is not formally started; the file is separate from ``openapi-draft.yaml`` and not merged into it.
+The tests need no database. They pin what a later step may not weaken:
 
-* the document is valid OpenAPI 3.1, every path and operation is ``planned``, and no operationId or path
+* the document is valid OpenAPI 3.1, every path says that it is not merged, and no operationId or path
   clashes with the main contract; paths below an existing resource are declared
   (``x-aleekhan-extends-resource``);
 * every operation needs the session and a permission; mutations carry ``Idempotency-Key``; PATCH and actions
@@ -13,10 +12,10 @@ The tests need no database. They pin what step 11.4 may not weaken:
   with that operation's own permission, and nothing executes a proposal;
 * AI-01: no AI tool or field covers payroll, price, contact data or credentials;
 * SEC-02: force cancel has no success response while DEC-024 is open;
-* DEC-023 was answered (external cloud service, 2026-12-22). It fixes the kind of provider only: every
-  operation that starts or sends a question stays refused by N11-6 (retention) and / or N11-9 (provider,
-  account, ceiling). The rules hold before and after DEC-023 is APPROVED in the decision log;
-* N11-5 was answered (2026-12-22): orders, serials, plan and stock without customer names may be sent. The
+* DEC-023 (external cloud service) fixes the kind of provider only and DEC-137 the period of the texts: every
+  operation that starts or sends a question stays refused by DEC-140 (provider, account, ceiling);
+* the decision markers are exactly the gates of ``rules/gates.py``;
+* DEC-110 was answered (2026-12-22): orders, serials, plan and stock without customer names may be sent. The
   outbound allow-list is pinned field by field; anything the card did not name is not sendable;
 * review REV-1101..1107: names only for readers of the customer, no history, local resolution of typed codes,
   owner-set cost ceiling, closed trace / audit fields, closed list of read functions;
@@ -31,45 +30,47 @@ import re
 from collections import Counter
 from typing import Any
 
-import pytest
 import yaml
 from openapi_spec_validator import validate
+
+from platform_core.rules import gates
+from platform_core.rules.refusals import REASON_CODE
 
 from . import openapi_contract as oc
 
 PLANNED_PATH = oc.REPO_ROOT / "docs" / "api" / "planned" / "phase-11.yaml"
 PERMISSION = re.compile(r"^(platform|ai)(\.[a-z][a-z0-9_]*){2,3}$")
-PROPOSAL = re.compile(r"^N11-[0-9]+$")
 MUTATING = {"post", "put", "patch", "delete"}
 AI_TAGS = {"ai-assistant", "ai-administration"}
 AI_TABLE = re.compile(r"^platform_ai_[a-z_]+$")
-REQUIRED_BLOCKS = {
+# what refuses the operation today (OPEN) and what already carries it (APPROVED)
+_LAYOUT = (
+    "approveFormLayoutRevision",
+    "rejectFormLayoutRevision",
+    "publishFormLayoutRevision",
+    "rollbackFormLayout",
+)
+_FIELD = ("publishDynamicField", "retireDynamicField", "updateDynamicFieldValues")
+_QUESTION = ("createAiConversation", "askAiQuestion", "confirmAiQuestion", "enableAiGateway")
+REQUIRED_BLOCKS: dict[str, set[str]] = {
     "requestJobForceCancel": {"DEC-024"},
+    "rollbackRule": {"DEC-135"},
+    **{k: {"DEC-136"} for k in (*_LAYOUT, *_FIELD)},
+    "createAiActionProposal": {"DEC-138"},
+    **{k: {"DEC-139"} for k in ("replayDeadLetter", "discardDeadLetter", "retryJob")},
+    **{k: {"DEC-140"} for k in (*_QUESTION, "setAiBudget")},
 }
-REQUIRED_PENDING = {
-    "createRule": {"N11-2"},
-    "approveRuleRevision": {"N11-3"},
-    "rejectRuleRevision": {"N11-3"},
-    "publishRuleRevision": {"N11-3"},
-    "rollbackRule": {"N11-3"},
-    "publishDynamicField": {"N11-4"},
-    "retireDynamicField": {"N11-4"},
-    "approveFormLayoutRevision": {"N11-4"},
-    "rejectFormLayoutRevision": {"N11-4"},
-    "publishFormLayoutRevision": {"N11-4"},
-    "rollbackFormLayout": {"N11-4"},
-    "updateDynamicFieldValues": {"N11-4"},
-    "createAiConversation": {"N11-6", "N11-9"},
-    "askAiQuestion": {"N11-6", "N11-9"},
-    "confirmAiQuestion": {"N11-6", "N11-9"},
-    "enableAiGateway": {"N11-9"},
-    "setAiBudget": {"N11-9"},
-    "createAiActionProposal": {"N11-7"},
-    "replayDeadLetter": {"N11-8"},
-    "discardDeadLetter": {"N11-8"},
-    "retryJob": {"N11-8"},
+DECIDED: dict[str, set[str]] = {
+    "createRule": {"DEC-133"},
+    **{
+        k: {"DEC-111"}
+        for k in ("approveRuleRevision", "rejectRuleRevision", "publishRuleRevision", "rollbackRule")
+    },
+    "approveAiToolPermission": {"DEC-110"},
+    **{k: {"DEC-137"} for k in _QUESTION},
 }
-# N11-5: exactly what may leave the company: tool -> (category, fields, fields sent only as a placeholder)
+IN_PART = {"getEffectiveRule": {"DEC-144"}, "updateDynamicFieldValues": {"DEC-134"}}
+# DEC-110: exactly what may leave the company: tool -> (category, fields, fields sent only as a placeholder)
 OUTBOUND: dict[str, tuple[str, set[str], set[str]]] = {
     "order_lookup": (
         "ORDERS",
@@ -129,7 +130,6 @@ IDENTITY_OR_TEXT = re.compile(
     r"|requirement|actor|supplier|audit)",
     re.IGNORECASE,
 )
-PROVIDER_DECIDED = {"createAiConversation", "askAiQuestion", "confirmAiQuestion", "enableAiGateway"}
 # Pinned word for word (REV-1105): a changed sentence is a changed promise and needs a review.
 OUTBOUND_RULE: dict[str, str] = {
     "egress": (
@@ -156,18 +156,20 @@ OUTBOUND_RULE: dict[str, str] = {
     ),
     "free_text": "No factory free-text field is sent.",
     "user_question": (
-        "Filtered locally; blocked when it contains contact, payroll or price data; confirmed by "
-        "the user when the filter changed it or is unsure."
+        "Filtered locally; blocked when it contains contact, payroll or price data; every question is "
+        "confirmed by its user, who sees the exact text and the flagged items."
     ),
     "offline": "The request fails with PROVIDER_UNREACHABLE; nothing is queued for later.",
     "budget": "No ceiling set or ceiling reached: refused before sending (ai_budget_rule).",
-    "open": "Nothing is sent until N11-6 and N11-9 are decided.",
+    "open": "Nothing is sent until DEC-140 is decided.",
 }
 BUDGET_RULE: dict[str, str] = {
     "set_by": "setAiBudget: owner only, MFA step-up, reason, audited with old and new values.",
     "measured_by": (
         "Token usage reported by the provider for each call, multiplied by the tariff the owner "
-        "entered. No usage reported: the reserved upper bound is charged."
+        "entered. No usage reported: the reserved upper bound is charged. A report above the possible "
+        "bound is charged at the bound, the question fails with COST_REPORT_ABOVE_BOUND and the assistant "
+        "stops itself."
     ),
     "before_sending": (
         "The upper bound of the call is reserved in one transaction with a row lock. Spent + "
@@ -176,7 +178,7 @@ BUDGET_RULE: dict[str, str] = {
     "at_the_ceiling": (
         "Every question is refused until the next period or a new budget by the owner. It does not only warn."
     ),
-    "values": "None proposed; the owner enters them (N11-9).",
+    "values": "None proposed; the owner enters them (DEC-140).",
 }
 # The only cost words allowed in AI schemas: the tariff of the AI provider (REV-1104), never a factory price.
 PROVIDER_TARIFF = {
@@ -265,15 +267,23 @@ def _decisions() -> tuple[set[str], dict[str, str]]:
 
 
 # ------------------------------------------------------------------------------------------- document
-def test_document_is_valid_and_everything_is_planned() -> None:
+def test_document_is_valid_and_says_that_it_is_not_merged() -> None:
     validate(doc())
-    assert doc()["openapi"].startswith("3.1")
+    assert doc()["openapi"].startswith("3.1") and doc()["info"]["version"] == "0.5.0-unmerged"
     for path, item in doc()["paths"].items():
-        assert item["x-aleekhan-status"] == "planned" and item["x-aleekhan-step"] == "11.4", path
+        assert item["x-aleekhan-merged-into-main-contract"] is False, path
+        assert not {"x-aleekhan-status", "x-aleekhan-step"} & set(item), (
+            path
+        )  # implemented: no planned marker
     for path, method, op in operations():
-        assert op["x-aleekhan-status"] == "planned", (method, path)
+        assert "x-aleekhan-status" not in op and "x-aleekhan-pending-proposal" not in op, (method, path)
         assert len(op["tags"]) == 1 and op["tags"][0] in _conv()["tags"], op["operationId"]
-    assert "not formally started" in _conv()["status"]
+    assert (
+        "not formally started" in _conv()["status"] and "not part of openapi-draft.yaml" in _conv()["status"]
+    )
+    done = _conv()["implemented_phase11"]
+    assert done["merged_into_main_contract"] is False and done["not_routed"] == []
+    assert "N11-" not in str(doc()["paths"]) + str(doc()["components"])  # the log has numbers now
 
 
 def test_no_clash_with_the_main_contract_except_declared_extensions() -> None:
@@ -315,7 +325,7 @@ def test_every_operation_needs_session_and_a_permission() -> None:
         op_id, perm = op["operationId"], op["x-aleekhan-permission"]
         assert "security" not in op, op_id  # nothing overrides the document-level session requirement
         assert PERMISSION.match(perm) and perm in op["description"], op_id
-        assert perm in existing or "PROPOSED, N11-1" in op["description"], op_id
+        assert perm in existing or "PROPOSED, DEC-134" in op["description"], op_id
         assert {"401", "403", "429"} <= set(op["responses"]), op_id
         if "{" in path:
             assert "404" in op["responses"], op_id  # out of scope = 404 (BOLA/IDOR)
@@ -331,6 +341,9 @@ def test_mutations_require_idempotency_and_if_match() -> None:
         if method not in MUTATING:
             assert not refs & {"IdempotencyKey", "IfMatch"} and "requestBody" not in op, op_id
             continue
+        if op_id in _conv()["side_effect_free_operations"]:
+            assert not refs & {"IdempotencyKey", "IfMatch"} and "Side-effect free" in op["description"], op_id
+            continue
         assert "IdempotencyKey" in refs and {"409", "422", "428"} <= set(op["responses"]), op_id
         last = path.rsplit("/", 1)[-1]
         action = method == "post" and "{" in path and last not in _conv()["sub_collections"]
@@ -339,54 +352,53 @@ def test_mutations_require_idempotency_and_if_match() -> None:
         assert ("412" in op["responses"]) is needs, op_id
 
 
-def _open_blockers(op: dict[str, Any], status: dict[str, str]) -> set[str]:
-    """What still refuses the operation. An N11 proposal is open until its marker is removed in review."""
-    decisions = {d for d in op.get("x-aleekhan-blocked-by", []) if status.get(d) != "APPROVED"}
-    return decisions | set(op.get("x-aleekhan-pending-proposal", []))
+def _marks(key: str) -> dict[str, set[str]]:
+    return {k: set(op[key]) for k, op in _ops().items() if key in op}
 
 
-@pytest.mark.parametrize("dec_023", ["as_logged", "not_recorded", "APPROVED"])
-def test_no_ai_call_can_succeed_while_its_blockers_are_open(dec_023: str) -> None:
+def test_blocked_operations_are_refused_and_decided_ones_are_logged() -> None:
     registered, status = _decisions()
-    assert "DEC-023" in registered
-    if dec_023 == "not_recorded":
-        status.pop("DEC-023", None)
-    elif dec_023 == "APPROVED":
-        status["DEC-023"] = "APPROVED"
-    assert status.get("DEC-023") not in ("REJECTED", "SUPERSEDED")  # the answer below would no longer hold
-    decided = {k for k, op in _ops().items() if "x-aleekhan-decided-by" in op}
-    assert decided == PROVIDER_DECIDED
-    for op_id in decided:
+    blocked, decided = _marks("x-aleekhan-blocked-by"), _marks("x-aleekhan-decided-by")
+    part = _marks("x-aleekhan-blocked-in-part-by")
+    assert blocked == REQUIRED_BLOCKS == {k: set(v) for k, v in _conv()["blocked_by_decisions"].items()}
+    assert part == IN_PART == {k: set(v) for k, v in _conv()["blocked_in_part_by_decisions"].items()}
+    assert decided == DECIDED
+    for op_id in blocked.keys() | part.keys():
         op = _ops()[op_id]
-        assert op["x-aleekhan-decided-by"] == ["DEC-023"], op_id
-        assert _open_blockers(op, status) == REQUIRED_PENDING[op_id], op_id  # DEC-023 alone opens nothing
         assert "409" in op["responses"] and "RULE_NOT_APPROVED" in op["description"], op_id
+        for decision in blocked.get(op_id, set()) | part.get(op_id, set()):
+            assert decision in op["description"], (op_id, decision)
+    for decision in set().union(*blocked.values(), *part.values()):
+        assert decision in registered and status.get(decision) != "APPROVED", decision
+    assert {status.get(d) for v in decided.values() for d in v} == {"APPROVED"}
+
+
+def test_decision_markers_are_the_gates_of_the_engine() -> None:
+    blocked, decided = _marks("x-aleekhan-blocked-by"), _marks("x-aleekhan-decided-by")
+    assert _conv()["proposal_decisions"] == {
+        **{k: v for k, v in gates.PROPOSAL_DECISION.items() if v is not None},
+        "N11-5": "DEC-110",
+    }
+    for name, refs in gates.OPERATION_GATES.items():
+        if name == "sampleHealth":  # a runner of the server, no operation
+            continue
+        numbers = {str(gates.decision_of(r)) for r in refs}
+        shut = {str(gates.decision_of(r)) for r in gates.closed(name)}
+        assert blocked.get(name, set()) == shut, name
+        assert decided.get(name, set()) == numbers - shut, name
+    assert set(blocked) - set(gates.OPERATION_GATES) == {"requestJobForceCancel"}
+    assert set(decided) <= set(gates.OPERATION_GATES)
+
+
+def test_no_ai_call_can_succeed_while_its_blockers_are_open() -> None:
     # no other operation accepts text for the provider or switches it on
     accepts = {k for k, op in _ops().items() if "AiRequestAccepted" in _reachable(op["responses"])}
-    assert accepts - PROVIDER_DECIDED == {"cancelAiRequest"}
+    assert accepts - set(_QUESTION) == {"cancelAiRequest"}
     answer = _conv()["provider_decision"]
     assert answer["decision_id"] == "DEC-023" and answer["answer"].startswith("(b) external cloud service")
-    assert set(answer["still_open"]) == {"N11-6", "N11-9"}
-
-
-def test_blocked_and_pending_operations_are_refused() -> None:
-    registered, status = _decisions()
-    blocked = {
-        k: set(op["x-aleekhan-blocked-by"]) for k, op in _ops().items() if "x-aleekhan-blocked-by" in op
-    }
-    pending = {
-        k: set(op["x-aleekhan-pending-proposal"])
-        for k, op in _ops().items()
-        if "x-aleekhan-pending-proposal" in op
-    }
-    assert blocked == REQUIRED_BLOCKS == {k: set(v) for k, v in _conv()["blocked_by_decisions"].items()}
-    assert pending == REQUIRED_PENDING == {k: set(v) for k, v in _conv()["pending_new_decisions"].items()}
-    for op_id in blocked.keys() | pending.keys():
-        op = _ops()[op_id]
-        assert "409" in op["responses"] and "RULE_NOT_APPROVED" in op["description"], op_id
-    for decision in set().union(*blocked.values()):
-        assert decision in registered and status.get(decision) != "APPROVED", decision
-    assert all(PROPOSAL.match(p) for v in pending.values() for p in v)
+    assert answer["still_open"] == ["DEC-140"]
+    if _decisions()[1].get("DEC-023") != "APPROVED":  # the log entry is missing: nothing may lean on it
+        assert "not in the decision log yet" in answer["note"]
 
 
 def test_operations_sharing_a_permission_share_the_mfa_flag() -> None:
@@ -401,6 +413,7 @@ def test_refusal_reasons_use_existing_top_level_codes() -> None:
     codes = set(oc.spec()["components"]["schemas"]["ErrorCode"]["enum"])
     reasons = _conv()["refusal_reasons"]
     assert set(reasons.values()) <= codes and not set(reasons) & codes
+    assert reasons == {k.value: v.value for k, v in REASON_CODE.items()}
 
 
 # ------------------------------------------------------------------------------------------- SEC-02
@@ -506,8 +519,7 @@ def test_outbound_allow_list_is_exactly_the_approved_one() -> None:
     assert tools["stock_availability"]["release_after"] == "PHASE_06 Gate"
     assert set(allow["event_kinds"]) == EVENT_KINDS
     decision = _conv()["outbound_data_decision"]
-    assert decision["proposal_id"] == "N11-5" and "without customer names" in decision["answer"]
-    assert "N11-5" not in {p for v in _conv()["pending_new_decisions"].values() for p in v}
+    assert decision["decision_id"] == "DEC-110" and "without customer names" in decision["answer"]
 
 
 def test_no_unapproved_category_or_customer_name_is_sendable() -> None:
@@ -540,6 +552,7 @@ def test_only_filtered_data_may_leave_the_company() -> None:
     assert "NEEDS_CONFIRMATION" in _schema("AiRequestState")["enum"]
     assert "outbound_question" in _schema("AiRequest")["properties"]  # the user sees what is sent
     assert {"PERSONAL_DATA_IN_QUESTION", "BUDGET_REACHED"} <= set(_schema("AiRefusalReason")["enum"])
+    assert "always waits in NEEDS_CONFIRMATION" in _ops()["askAiQuestion"]["description"]
     call = _schema("AiToolCall")["properties"]
     assert "never their values" in call["fields_sent"]["description"] and "pseudonym_count" in call
     budget = _schema("AiGatewayStatus")["properties"]["budget_state"]

@@ -1,0 +1,87 @@
+# API runtime of PHASE_11 (11.4)
+
+Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.5.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
+General behaviour (request id, errors, cursors, ETag, idempotency): [API_RUNTIME.md](API_RUNTIME.md). Engine:
+[../engine/PHASE_11_ENGINE.md](../engine/PHASE_11_ENGINE.md).
+
+**Status.** Preparatory work. The phase is not formally started. The operations are routed, but the contract is a separate
+file and is **not** merged into `openapi-draft.yaml`; its `CONTRACT_VERSION` is unchanged. Each path says so
+(`x-aleekhan-merged-into-main-contract: false`). The route parity test reads both files.
+
+## 1. What works today
+
+| Who | What |
+|---|---|
+| holder of `platform.ops.health.read` | `getSubsystemHealth`, `listHealthSamples` |
+| holder of `platform.ops.job.read` | `listQueues`, `getQueue` |
+| holder of `platform.config.field.read` / `.define` | read / set the options of an ENUM or REFERENCE field (DRAFT only) |
+| everybody else, every other operation | 403 `ACCESS_DENIED` |
+
+The other permissions are PROPOSED. DEC-134 (who may do what) is open, so no migration creates them. In the views they are only
+strings; an action that is not in the permission catalogue is denied by the policy. No row and no grant is needed to
+route an operation, and none was added. When the matrix is approved, a migration adds the keys, the MFA flags of the contract
+and the grants; the views do not change.
+
+The answer "only people the owner names" settles only who uses the assistant. How the owner names them is part of
+DEC-134, so nothing is built for it.
+
+## 2. Order of the checks
+
+1. rate limits; 2. session (401); 3. permission (403); 4. fresh MFA (401 `MFA_REQUIRED`); 5. `Idempotency-Key` (428, 400), `If-Match`
+(428, 400, weak 412), body (400); 6. engine: permission and MFA again, rule gate (409 `RULE_NOT_APPROVED` with
+`decision_id`), record (404), version (412), state (409).
+
+A few operations look up the record before the gate, for example `rollbackRule` (module rule or unknown rule first).
+Some ask for more than the permission: `setAiBudget` and `discardDeadLetter` the owner, `replayDeadLetter` owner or IT, layouts and
+values also the right of the module that owns the record.
+
+## 3. Closed gates
+
+| Decision | Operations |
+|---|---|
+| DEC-135 | `rollbackRule` |
+| DEC-136 | publish / retire a field; approve, reject, publish, roll back a layout; `updateDynamicFieldValues` |
+| DEC-138 | `createAiActionProposal` |
+| DEC-139 | `replayDeadLetter`, `discardDeadLetter`, `retryJob` |
+| DEC-140 | `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`, `enableAiGateway`, `setAiBudget` |
+| DEC-144 | `getEffectiveRule`, only when two scopes fit |
+| DEC-134 | `updateDynamicFieldValues` for a serial |
+| DEC-024 | `requestJobForceCancel`: always |
+
+A test compares these markers with `rules/gates.py` and with the decision log.
+
+## 4. Things a client must know
+
+- **Texts are not in the answer of a write.** `createAiConversation`, `archiveAiConversation`, `createAiActionProposal`,
+  `dismissAiActionProposal` and `updateDynamicFieldValues` answer ids, status and version. The stored answer of an
+  idempotent request lives outside the encrypted tables and would survive the 90 days. Read the text with GET. The hash of
+  these requests is keyed, so nobody can test a guessed text against it.
+- **Every question is confirmed.** `askAiQuestion` stores and filters; the state is `NEEDS_CONFIRMATION`. The page shows
+  `outbound_question` and `flagged_items`; `confirmAiQuestion` with the ETag of that text queues it. A runner of the server sends.
+- **`answer_withheld`**: the reader lost a right of the data behind the answer. Text and sources are empty.
+- **Force stop.** Never 2xx. Every attempt is audited, also without the permission. A repeated `Idempotency-Key` is a new
+  attempt. A request without a usable session is refused before (401), and one without the required headers too (428).
+- **`retryJob`** answers the new run, with another id.
+- **`changeRuleGoldenCases`** (PATCH) overwrites the numbers given and adds new ones. Cases are never deleted.
+- **`previewFormLayout`** stores nothing and takes no `Idempotency-Key`.
+- **A figure is text**: amounts, literals and golden cases as JSON numbers are 400.
+- Messages of a problem never repeat a submitted text. An unknown record and a foreign one give the same 404.
+
+## 5. Limits
+
+| Limit | Default | Variable | For |
+|---|---|---|---|
+| `principal` | 600/min | `ALEEKHAN_RATE_PRINCIPAL` | every request of a person |
+| `assistant` | 120/min | `ALEEKHAN_RATE_ASSISTANT` | every assistant path of a user |
+| `assistant_ask` | 10/min | `ALEEKHAN_RATE_ASSISTANT_ASK` | create a conversation, ask, confirm, keep a note |
+| `costly` | 30/min | `ALEEKHAN_RATE_COSTLY` | subsystem health, simulation, preview, force stop |
+
+These are TECHNICAL DEFAULTS. The counters live in the cache, per person. `disableAiGateway` has only the general limit. The engine
+also counts questions per hour and open questions; that 429 carries `Retry-After: 60`, a fixed value.
+Pages: `page_size` 1 to 100, else 400.
+
+## 6. Opening the operations later
+
+1. DEC-134: migration with the permission keys and grants. 2. One reviewed line per decision in `engine/rules.py`; move the
+marker in the contract from `x-aleekhan-blocked-by` to `x-aleekhan-decided-by`. 3. At the formal start: merge the paths into
+`openapi-draft.yaml`, raise `CONTRACT_VERSION`, and simplify `test_route_parity_with_openapi`.

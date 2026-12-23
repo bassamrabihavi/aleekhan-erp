@@ -26,6 +26,7 @@ from .form_fields import form
 from .models import DynamicFieldDefinition
 from .service import FIELD_DEFINE
 
+FIELD_READ: Final = "platform.config.field.read"
 FIELD_PUBLISH: Final = "platform.config.field.publish"
 MAX_OPTIONS: Final = 200  # = ck_dynamic_field_enum_list
 MAX_OPTION: Final = 100
@@ -35,6 +36,26 @@ def view(f: DynamicFieldDefinition) -> dict[str, Any]:
     """Contract ``PublishedDynamicField``."""
     keys = ("field_key", "entity_scope", "label_fa", "datatype", "security_class", "status", "row_version")
     return {k: getattr(f, k) for k in keys}
+
+
+def options_view(f: DynamicFieldDefinition) -> dict[str, Any]:
+    """Contract ``DynamicFieldOptions``."""
+    return {
+        "field_key": f.field_key,
+        "datatype": f.datatype,
+        "status": f.status,
+        "allowed_values": None if f.allowed_values is None else list(f.allowed_values),
+        "reference_scope": f.reference_scope or None,
+        "row_version": f.row_version,
+    }
+
+
+def field_options(caller: Caller, field_key: str) -> dict[str, Any]:
+    authorize(caller, FIELD_READ)
+    f = DynamicFieldDefinition.objects.filter(field_key=field_key).first()
+    if f is None:
+        raise NotFound()
+    return options_view(f)
 
 
 def _locked(field_key: str, expected_version: int | None) -> DynamicFieldDefinition:
@@ -86,8 +107,7 @@ def set_field_options(
     reference_scope: str | None = None,
     request_id: uuid.UUID | None = None,
 ) -> DynamicFieldDefinition:
-    """The list of an ENUM field or the form a REFERENCE field points to; DRAFT only. The planned contract has
-    no operation for it yet (REPORT_A)."""
+    """The list of an ENUM field or the form a REFERENCE field points to; DRAFT only."""
     authorize(caller, FIELD_DEFINE)
     why = reason_of(reason)
     with unit_of_work(caller.context(request_id)) as uow:
