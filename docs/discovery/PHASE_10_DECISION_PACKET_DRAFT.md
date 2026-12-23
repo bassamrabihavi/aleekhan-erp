@@ -74,14 +74,12 @@ every answer shows the time of calculation and of the sources.
 Asked by card 2026-12-22 20:13 UTC with the group size as options: fewer than 3 people (recommended), fewer than 5, or no
 hiding. **PROVISIONAL (DEC-068 default), applied 2026-12-23 00:33 UTC without an answer: fewer than 3 people hidden**
 (`SMALL_GROUP_BELOW = 3`). A later answer of the employer wins.
-**Still open, and it must be settled before labour rate runs are opened (`createLabourRateRun`, REV-1081).** The group size
-alone does not protect a person in a large group: from two rates that cost readers may see, the pay of one person can be
-calculated. This happens when somebody joins or leaves between two runs, when one member gets a pay rise, and when two skill
-groups share members. Asked by card 2026-12-23 05:31 UTC: way (i) (recommended), way (ii), or Finance sees all. DEC-068
-default from 07:31 UTC. The two ways of the reviewer, neither built yet:
-- (i) A rate is also hidden when its members or their pay records differ from another visible run by fewer people than the
-  threshold.
-- (ii) All labour rates stay visible only to people who may see pay.
+**Successive and overlapping runs (REV-1081), answered by employer card 2026-12-23 06:07 UTC: way (i), hide that rate from
+Finance.** The group size alone does not protect a person in a large group: from two rates that cost readers may see, the pay
+of one person can be calculated when somebody joins or leaves between two runs, when one member gets a pay rise, and when two
+skill groups share members. Therefore a rate, and every cost figure that depends on it, is also hidden from people without the
+pay permission when its members or their pay differ from another visible run by fewer people than the threshold.
+Rejected: hiding all labour rates; Finance sees all. Labour rate runs may now be built and opened with this rule.
 Follows from DEC-021 (c) together with DEC-022 (Finance sees no individual pay).
 - (a) The rate of a small group, and figures that reveal it, are visible only to people who may see pay. The smallest
   group size is given by the employer. **Recommended.**
@@ -94,7 +92,7 @@ Follows from DEC-021 (c) together with DEC-022 (Finance sees no individual pay).
 minutes times a productivity factor.
 - (a) The full cost to the employer: base pay, benefits, employer insurance and year-end provisions. **Recommended.**
 - (b) Base pay and benefits only. (c) Base pay only.
-Blocks: nothing more; runs stay closed until the question of successive runs (P10-D8, REV-1081) is answered.
+Blocks: nothing more; the question of successive runs (P10-D8, REV-1081) is answered too.
 
 ## P10-D10 (P1) — fresh prices after an offer has ended
 Not asked yet. **Our own choice until the employer answers: (a), built in 10.3.**

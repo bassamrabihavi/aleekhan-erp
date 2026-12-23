@@ -1,3 +1,55 @@
+VERDICT: PASS (R2, advisory: ahead of the formal start, DEC-036 open; no P0 / P1 / P2 left, five new P3)
+PHASE/STEP: PHASE_10 / 10.4 (API, matrix v10.0, merge of PHASE_06) COMMIT: c8088d9 (f588414, 9362034, c8088d9 after 1ca34d2), read in /tmp/wt102 and run on a clean export; reviewed 2026-12-23. Round 1 (REWORK) is kept below.
+
+CHECKS (R2, only what changed):
+- R01 ✔ PHASE_10 commits touch no `control/` or `handoff/` file; those changes come from PHASE_06 through the merge and equal c0fb9f4.
+- R02 ✔ Matrix v10.0 is marked PROVISIONAL, eight own choices and four reasons for withheld permissions are named. Wording: REV-1201.
+- R03 ✔ 1004 down and up restores catalogue, grants and schema (test re-run, own probe). Reviewer run `makemigrations --check`: no changes. Weak points of the reverse: REV-1202, 1203.
+- R04 ✔ An honest retry is replayed after every later step of the request, see below.
+- R05 n/a no change of a calculation. R06 ✔ route parity and contract tests re-run; MFA flags equal the contract.
+- R07 n/a no UI. R08 ✔ pay is reached only through `hr_officer`, `hr_manager`, `owner_admin`; `tools/secret_scan.py`: 0 findings.
+- R09 ✔ no new write to a table of another module. R10, R11 n/a.
+- R12 ✔ Reviewer runs: 134 passed in 252.77 s (matrix v10.0 and v6.0, known-and-empty, access, pay, HR services, events, main contract); ruff, format, mypy (556 files) clean. Read, not re-run: mx_07a..d (older migration files; run BEFORE the merge and before 0057), mx_10, mx_11, r1_05..08, 14_*. Full suite not run.
+- R13 ✘ minor: REV-1205. R14 n/a employer, at Gate time.
+
+R1 ISSUES (own probes over HTTP):
+- REV-1121 closed. A person without a record, and one with a draft only: 200, `records: []`, one access-log row, one audit row each. Two records: the first ends where the second starts.
+- REV-1122 closed. Rate card, training and pay request: a replay is given with the GLOBAL role; after the role is limited to one unit the old and a new key both give 404.
+- REV-1123 closed. For a person who does not know the request, a hidden one and a random id give the same body for three versions, no idempotency row and one DENIED row each. A missing `If-Match` or a wrong body gives the same answer for both.
+- The new order opens no leak and breaks no honest retry: create, submit and all three stage decisions are replayed with their first answer also after the request took effect; a rejection too. A replay with an old MFA gives 401, the same key with another body 422. A decision sent too early is not stored, so its key stays usable.
+- Consequence, not an error: an approver who sends after a colleague has decided gets 404 instead of 412, because the request has left the list. 10.5 needs a clear text for it.
+- REV-1124, 1125: recorded for the owner of the shared code, not repeated. REV-1126 closed.
+
+MATRIX (first review):
+- Pay: 34 roles, no pair without the three pay roles reaches an `hr.*` permission. One person with ALL 31 other roles (Finance, `it_ops`, production, ...): 403 on all seven pay operations, no cost fields on an estimate with a small-group rate, and that rate is hidden with its reason.
+- Administrator: `owner_admin` is the main administrator AND sees pay. This follows from DEC-022 as applied and is said openly in the document. `it_ops` and `security_auditor` see nothing and cannot assign a role.
+- Maker-checker: one person with both roles of each pair is refused as `APPROVER_IS_MAKER` for rate, material price, estimate, skill and the HR stage of pay; offers by the re-run role test.
+- Withheld: six permissions, no holder; a pay request stops at its first stage for everybody (test re-run).
+- No person is assigned. Existing holders keep their assignments; a commercial manager and an owner from before the migration had the new cells right after it. The six old versions come back on reverse.
+- Reverse is refused while one of the new roles has an assignment (each role tested).
+- The table of the document equals the database (test re-run, read).
+
+MERGE: conflicts were only the pin of the newest migration (events, golden file, five test files); each keeps 1004. 1001 now follows 0057. Warehouse code, PHASE_06 API and migrations 00* are identical to c0fb9f4.
+
+NEW ISSUES:
+- REV-1201 [P3] docs/security/PHASE_10_PERMISSION_MATRIX.md, "From a decision or the packet" — "DEC-022: HR and the owner see individual pay; Finance does not" is written as the decision. The packet says that the employer's words can also mean "Finance and the owner" and that the narrower reading was applied. Fix: say so here and list it with the points to confirm. No regression test (text).
+- REV-1202 [P3] backend/platform_core/migrations/1004_phase10_matrix_v100.py:208 (`unseed`) — the refusal tells the operator to revoke the roles, but a revoked assignment still blocks. Repro: assign `hr_officer`, revoke, migrate to 1003: refused with the same text. The refusal itself is right (history must stay); after the first assignment this migration can never be reversed in the normal way. 0054 has the same text. Fix: change the text and the document: once a role was used, correct with a new matrix version. Regression test: revoked assignment, text without the wrong advice.
+- REV-1203 [P3] same function, :216 — the reverse deletes the PHASE_10 permissions from ALL roles, also from one made by an administrator, without a word, and forward does not give them back. Repro: draft role with `costing.rate.read`; down and up: the role is empty. Such a role cannot be activated today. 0054 does the same. Fix: refuse, or name it as a limit. Regression test: foreign role with one of the 29 permissions.
+- REV-1204 [P3] backend/platform_core/identity/roles.py:311 with matrix v10.0 — `hr_officer` opens everybody's pay, but its assignment is active at once, without a second approval; `hr_manager` and `finance_manager` wait for one, because they hold an approval permission. Only `owner_admin` can assign, and it is audited. Fix: name it in the document and ask the employer, or require the second approval for a role with `hr.payroll.read`. Regression test: with the decision.
+- REV-1205 [P3] reports/phase-10/step-4/REPORT.md — still says commit 5d62f62, "MIGRATIONS: none", "roles are not seeded" and 403 for every operation, and names none of the logs mx_, 14_, r1_. The title of c8088d9 says that the minutes basis of the labour rate is answered; that commit records no answer, and the packet (P10-D9), the matrix document, the contract and `rates.py` still say it is open. Fix: update the report; record the answer with its time and source, or correct the claim. No regression test.
+
+Deadlines: REV-1201 and 1204 before a person gets an HR role; REV-1202 and 1203 with the renumbering of 1004; REV-1205 before the hand-over of this step.
+
+EMPLOYER ATTENTION:
+- نقش‌ها طبق پیش‌فرض موقت P10-D1 ساخته شده‌اند و هنوز کسی نقش جدید ندارد. هشت انتخاب ما در سند ماتریس نیاز به تأیید شما دارد.
+- لطفاً تأیید کنید: مالک حقوق افراد را ببیند، ولی مالی نبیند. جملهٔ شما دو معنا داشت و معنای محدودتر اجرا شده است. هر کسی که نقش owner_admin بگیرد نیز حقوق همه را می‌بیند.
+- آیا دادن نقش «کارشناس منابع انسانی» (که حقوق همه را می‌بیند) به تأیید نفر دوم نیاز دارد؟
+- تا نام تأییدکنندگان مرحلهٔ عملکرد و مدیریت مشخص نشود، هیچ تغییر حقوقی از مرحلهٔ اول جلوتر نمی‌رود.
+
+---
+
+# Round 1 (commit 5d62f62)
+
 VERDICT: REWORK (advisory: ahead of the formal start, DEC-036 open; one P1, no P0, no leak of a value found)
 PHASE/STEP: PHASE_10 / 10.4 (API) COMMIT: 5d62f62 (base 2ca90d3), read in the worktree /tmp/wt102 at 1ca34d2 and run on a clean export of it; also 72074e5 (fixes after 10.3); reviewed 2026-12-23
 

@@ -1,0 +1,103 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.5",
+ "commit_sha": "7b87dd5",
+ "status": "COMPLETE",
+ "scope": [
+  "UI pages 34 (estimate, quotes, rates, material prices), 35, 37, 38; menu and guards",
+  "unit, e2e, axe, screenshots at four widths, DEC-061 fidelity of all 34 pages"
+ ],
+ "changes": [
+  "frontend/src: api/phase10.ts, lib/{labels10,money10,action10,payReveal,payRequests,period10,pickers10,queries10}.ts, pages/{PricingPage,PricingQuotes,RatesPage,MaterialPricesPage,ManagementReportPage,PerformancePage,HrSkillsPage,HrPay,phase10Shared}.tsx, styles/phase10.css, styles/phase10-fit.css, phase10.test.tsx",
+  "shared: App.tsx, lib/nav.ts, main.tsx, components/ActionError.tsx",
+  "frontend/e2e: phase10.spec.ts, phase10-helpers.ts, phase10-seed.ts; fidelity config.ts, fidelity.spec.ts, README.md, specs page-34/35/37/38.json, tools/p10_fit_css.py",
+  "docs/ui/PHASE_10_UI.md"
+ ],
+ "migrations": [],
+ "decisions": [
+  "DEC-021 follow-ups open: every server estimate INCOMPLETE",
+  "DEC-022: approvers of two pay stages open",
+  "P10-D2, P10-D5, P10-D6, P10-D7 open: shown as such"
+ ],
+ "test_evidence": [
+  {
+   "command": "npm run lint",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5/logs/lint.log"
+  },
+  {
+   "command": "npm run typecheck",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5/logs/typecheck.log"
+  },
+  {
+   "command": "npm test: 17 files, 228 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5/logs/vitest.log"
+  },
+  {
+   "command": "npm run build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5/logs/build.log"
+  },
+  {
+   "command": "p10_fit_css.py --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5/logs/fit_css_check.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts): 16 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5/logs/e2e.log"
+  },
+  {
+   "command": "scripts/fidelity.sh: 34 pages x 4 widths >= 95",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5/logs/fidelity_all.log"
+  },
+  {
+   "command": "scripts/fidelity.sh page 34 INCOMPLETE",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5/logs/fidelity_p34_incomplete.log"
+  },
+  {
+   "command": "orchestrator: npm test, 17 files, 228 passed (after a race in one pay test was fixed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5/logs/orch_vitest.log"
+  },
+  {
+   "command": "orchestrator: npm run lint",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5/logs/orch_lint.log"
+  },
+  {
+   "command": "orchestrator: npm run build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5/logs/orch_build.log"
+  },
+  {
+   "command": "orchestrator: scripts/e2e.sh phase10.spec.ts, 16 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5/logs/orch_e2e.log"
+  }
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-5/logs",
+  "reports/phase-10/step-5/screenshots",
+  "reports/phase-10/step-5/fidelity",
+  "reports/phase-10/step-5/fidelity-p34-incomplete",
+  "docs/ui/PHASE_10_UI.md"
+ ],
+ "risks": [
+  "pick-list permissions missing for cost, supply manager and HR roles",
+  "page 34 INCOMPLETE margin is thin (95.1 at 1440)",
+  "owner_admin holds hr.payroll.read"
+ ],
+ "security_evidence": [
+  "e2e PAY-01 / PAY-03 in logs/e2e.log",
+  "unit tests of the pay view in logs/vitest.log",
+  "tools/secret_scan.py: 0 findings (console, not logged)"
+ ],
+ "rollback": "Revert the 10.5 commits (frontend, docs/ui, this folder only)",
+ "review_request": "PASS"
+}

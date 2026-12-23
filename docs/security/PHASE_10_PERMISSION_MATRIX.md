@@ -49,13 +49,14 @@ Nobody holds, on purpose:
 | Permission | Why |
 |---|---|
 | `hr.payroll_performance.decide`, `hr.payroll_management.decide` | the approvers are not named (DEC-022). **A pay request therefore stops at its first stage** |
-| `hr.labour_rate.run` | runs are closed (REV-1081; the minutes basis of P10-D9 is open) |
+| `hr.labour_rate.run` | labour rate runs are not built yet; minutes basis (P10-D9) and hiding rule (REV-1081) are answered |
 | `hr.performance.read` | P10-D5 is open and the operation waits for PHASE_07 |
 | `analytics.metric.manage`, `analytics.metric.approve` | nobody is named; the lists of sources and dimensions are empty (P10-D7) |
 
 ## From a decision or the packet
 - P10-D1 (a): who proposes and who approves rates, material prices, estimates, quotes, skills and the HR stage of pay.
-- DEC-022: HR and the owner see individual pay; Finance does not. `owner_admin` is the role of the owner, who is also the
+- DEC-022, the employer's words: «مالک بغیر از مالی هم بتواند ببیند». **Our narrower reading, not confirmed by him:** HR and the
+  owner see individual pay; Finance does not. `owner_admin` is the role of the owner, who is also the
   main administrator (DEC-003). The other technical roles, `it_ops` and `security_auditor`, see nothing. **Whoever is
   given `owner_admin` sees pay.** Seeing is not approving: the owner holds no approval of PHASE_10.
 - Rates and the cost breakdown are never shown to Commercial (discovery, P10-C21).
