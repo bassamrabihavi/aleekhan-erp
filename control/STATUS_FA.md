@@ -1,15 +1,15 @@
-# وضعیت پروژه عالیخان — ۱ دی ۱۴۰۵
+# وضعیت پروژه عالیخان — ۲ دی ۱۴۰۵
 
 > تاریخ‌ها برآورد برنامه‌ریزی‌اند، نه تعهد. با هر گام قبول‌شده، ضریب سرعت واقعی جایگزین فرض می‌شود.
 
 ## خلاصه
 
 - **فاز فعال:** PHASE_06 انبار مواد، راهکاران، تفکیک و GAP (فعال)
-- **گام جاری:** 06.4 Backend/API (در حال انجام)
-- **پیشرفت:** 51/120 گام قبول‌شده
+- **گام جاری:** 06.6 Integration (در حال انجام)
+- **پیشرفت:** 53/120 گام قبول‌شده
 - **آماده تست شما:** 2 مورد
-- **تصمیم P0 باز (کل پروژه):** 14
-- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۸ بهمن ۱۴۰۵ · مبنا **۲۲ بهمن ۱۴۰۵** · بدبینانه ۲۰ اسفند ۱۴۰۵
+- **تصمیم P0 باز (کل پروژه):** 13
+- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۷ بهمن ۱۴۰۵ · مبنا **۲۰ بهمن ۱۴۰۵** · بدبینانه ۱۶ اسفند ۱۴۰۵
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
 ## آماده تست
@@ -117,30 +117,30 @@ flowchart LR
 | PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۶ |
 | PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۲۶ | ۱۴۰۵/۰۹/۲۷ |
 | PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۲۸ | ۱۴۰۵/۱۰/۰۱ |
-| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | فعال | 3/8 | 4 | ۱۴۰۵/۱۰/۰۱ | ۱۴۰۵/۱۰/۰۸ |
-| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۰۸ | ۱۴۰۵/۱۰/۲۲ |
-| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۲۲ | ۱۴۰۵/۱۰/۳۰ |
-| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۰/۳۰ | ۱۴۰۵/۱۱/۰۶ |
-| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۰۶ | ۱۴۰۵/۱۱/۱۴ |
-| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۲۲ | ۱۴۰۵/۱۰/۳۰ |
-| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۴ | ۱۴۰۵/۱۱/۲۲ |
-| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۱/۲۲ | ۱۴۰۵/۱۲/۰۳ |
-| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۰۳ | ۱۴۰۵/۱۲/۱۴ |
+| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | فعال | 5/8 | 4 | ۱۴۰۵/۱۰/۰۱ | ۱۴۰۵/۱۰/۰۶ |
+| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۰۶ | ۱۴۰۵/۱۰/۲۰ |
+| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۲۰ | ۱۴۰۵/۱۰/۲۸ |
+| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۰/۲۸ | ۱۴۰۵/۱۱/۰۴ |
+| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۰۴ | ۱۴۰۵/۱۱/۱۲ |
+| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۲۰ | ۱۴۰۵/۱۰/۲۸ |
+| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۲ | ۱۴۰۵/۱۱/۲۰ |
+| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۱/۲۰ | ۱۴۰۵/۱۲/۰۱ |
+| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۰۱ | ۱۴۰۵/۱۲/۱۲ |
 
 ## آخرین رویدادها
 
-- `2026-12-22T17:34:11+00:00` decision id=DEC-107 status=APPROVED by=Bassam (employer) note=card in PHASE_09 thread 2026-12-22 17:30 UTC: option (a) only the sales issue (حواله) required before dispatch; missing Rahkaran product receipt = warning
-- `2026-12-22T17:34:11+00:00` decision_added id=DEC-107 status=OPEN
-- `2026-12-22T16:33:55+00:00` step phase=PHASE_06 step=06.4 state=IN_PROGRESS
-- `2026-12-22T16:33:55+00:00` step phase=PHASE_06 step=06.4 state=REWORK
-- `2026-12-22T16:23:50+00:00` step phase=PHASE_06 step=06.4 state=IN_REVIEW commit=b82ce5d
-- `2026-12-22T14:35:22+00:00` decision id=DEC-095 status=APPROVED by=Bassam (employer) note=card 2026-12-22 13:33 UTC: option (c) — start now from Rahkaran totals as one UNLOTTED lot per material (no grade, no place; only for orders without grade requirement), then replace group by group with approved physical counts
-- `2026-12-22T13:15:56+00:00` step phase=PHASE_06 step=06.4 state=IN_PROGRESS
-- `2026-12-22T13:15:56+00:00` step phase=PHASE_06 step=06.3 state=PASS
-- `2026-12-22T12:34:41+00:00` step phase=PHASE_06 step=06.3 state=IN_REVIEW commit=3afb13d
-- `2026-12-22T12:32:00+00:00` decision id=DEC-015 status=PROVISIONAL by=DEC-068 default note=option (a); card asked 2026-12-22 10:25 UTC, unanswered 2h; applied 12:31 UTC; packet control/decisions/DEC-094_PHASE06_PACKET.md; a later employer answer wins
-- `2026-12-22T11:42:07+00:00` step phase=PHASE_06 step=06.3 state=IN_PROGRESS
-- `2026-12-22T11:42:07+00:00` step phase=PHASE_06 step=06.3 state=REWORK
-- `2026-12-22T11:33:37+00:00` step phase=PHASE_06 step=06.3 state=IN_REVIEW commit=b309221
-- `2026-12-22T10:24:10+00:00` step phase=PHASE_06 step=06.3 state=IN_PROGRESS
-- `2026-12-22T10:24:10+00:00` step phase=PHASE_06 step=06.2 state=PASS
+- `2026-12-23T03:43:13+00:00` step phase=PHASE_06 step=06.6 state=IN_PROGRESS
+- `2026-12-23T03:43:12+00:00` step phase=PHASE_06 step=06.5 state=PASS
+- `2026-12-23T03:21:12+00:00` step phase=PHASE_06 step=06.5 state=IN_REVIEW commit=b19b437
+- `2026-12-23T03:19:35+00:00` decision id=DEC-129 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card asked 00:32 UTC 2026-12-23 unanswered 2h: (a)
+- `2026-12-23T03:19:35+00:00` decision_added id=DEC-129 status=OPEN
+- `2026-12-23T02:07:25+00:00` step phase=PHASE_06 step=06.5 state=IN_PROGRESS
+- `2026-12-23T02:07:25+00:00` step phase=PHASE_06 step=06.5 state=REWORK
+- `2026-12-23T01:47:26+00:00` step phase=PHASE_06 step=06.5 state=IN_REVIEW commit=b7b5cf2
+- `2026-12-23T00:32:44+00:00` decision id=DEC-128 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card asked 20:01 UTC unanswered 2h: (a); later answer wins
+- `2026-12-23T00:32:44+00:00` decision id=DEC-127 status=APPROVED by=Bassam (employer) note=PHASE_09 card 20:01 UTC (a)
+- `2026-12-23T00:32:44+00:00` decision id=DEC-126 status=APPROVED by=Bassam (employer) note=PHASE_09 card 19:59 UTC (a)
+- `2026-12-23T00:32:44+00:00` decision id=DEC-125 status=APPROVED by=Bassam (employer) note=PHASE_09 card 19:58 UTC (a)
+- `2026-12-23T00:32:44+00:00` decision_added id=DEC-128 status=OPEN
+- `2026-12-23T00:32:44+00:00` decision_added id=DEC-127 status=OPEN
+- `2026-12-23T00:32:44+00:00` decision_added id=DEC-126 status=OPEN
