@@ -129,6 +129,14 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-23T00:32:44+00:00` decision id=DEC-128 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card asked 20:01 UTC unanswered 2h: (a); later answer wins
+- `2026-12-23T00:32:44+00:00` decision id=DEC-127 status=APPROVED by=Bassam (employer) note=PHASE_09 card 20:01 UTC (a)
+- `2026-12-23T00:32:44+00:00` decision id=DEC-126 status=APPROVED by=Bassam (employer) note=PHASE_09 card 19:59 UTC (a)
+- `2026-12-23T00:32:44+00:00` decision id=DEC-125 status=APPROVED by=Bassam (employer) note=PHASE_09 card 19:58 UTC (a)
+- `2026-12-23T00:32:44+00:00` decision_added id=DEC-128 status=OPEN
+- `2026-12-23T00:32:44+00:00` decision_added id=DEC-127 status=OPEN
+- `2026-12-23T00:32:44+00:00` decision_added id=DEC-126 status=OPEN
+- `2026-12-23T00:32:44+00:00` decision_added id=DEC-125 status=OPEN
 - `2026-12-23T00:32:22+00:00` decision id=DEC-116 status=APPROVED by=Bassam (employer) note=PHASE_07 card 19:58 UTC option (a)
 - `2026-12-23T00:32:22+00:00` decision id=DEC-112 status=APPROVED by=Bassam (employer) note=PHASE_07 card 19:55 UTC option (a)
 - `2026-12-23T00:32:22+00:00` decision_added id=DEC-124 status=OPEN
@@ -136,11 +144,3 @@ flowchart LR
 - `2026-12-23T00:32:22+00:00` decision_added id=DEC-122 status=OPEN
 - `2026-12-23T00:32:22+00:00` decision_added id=DEC-121 status=OPEN
 - `2026-12-23T00:32:22+00:00` decision_added id=DEC-120 status=OPEN
-- `2026-12-23T00:32:22+00:00` decision_added id=DEC-119 status=OPEN
-- `2026-12-23T00:32:22+00:00` decision_added id=DEC-118 status=OPEN
-- `2026-12-23T00:32:22+00:00` decision_added id=DEC-117 status=OPEN
-- `2026-12-23T00:32:22+00:00` decision_added id=DEC-116 status=OPEN
-- `2026-12-23T00:32:22+00:00` decision_added id=DEC-115 status=OPEN
-- `2026-12-23T00:32:21+00:00` decision_added id=DEC-114 status=OPEN
-- `2026-12-23T00:32:21+00:00` decision_added id=DEC-113 status=OPEN
-- `2026-12-23T00:32:21+00:00` decision_added id=DEC-112 status=OPEN

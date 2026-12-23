@@ -88,3 +88,7 @@ DEC-121,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-10 (رزرو شم�
 DEC-122,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-11 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
 DEC-123,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-12 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
 DEC-124,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-13 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-125,P1,Phase-9,Dispatch,کالای برگشتی از مشتری به قرنطینه و فقط بعد از بازرسی دوباره QC قابل ارسال — N9-5,OPEN,PHASE_09 thread 2026-12-22,کارفرما,PHASE_09
+DEC-126,P1,Phase-9,Dispatch,شمارش انبار کمتر از تأیید QC: شمرده‌شده وارد و مغایرت باز؛ بیشتر: برگشت به QC — N9-10,OPEN,PHASE_09 thread 2026-12-22,کارفرما,PHASE_09
+DEC-127,P1,Phase-9,Dispatch,کالای گم‌شده در راه مشتری همچنان بدهی به مشتری است؛ سریال دوباره باز — N9-12,OPEN,PHASE_09 thread 2026-12-22,کارفرما,PHASE_09
+DEC-128,P1,Phase-9,Dispatch,هرگز بیش از سفارش ارسال نمی‌شود؛ کمتر: سریال باز می‌ماند — N9-3,OPEN,PHASE_09 thread 2026-12-22,کارفرما,PHASE_09

@@ -3296,6 +3296,62 @@
       "resolution": null,
       "decided_by": null,
       "decided_at": null
+    },
+    {
+      "id": "DEC-125",
+      "priority": "P1",
+      "gate": "Phase-9",
+      "domain": "Dispatch",
+      "issue": "کالای برگشتی از مشتری به قرنطینه و فقط بعد از بازرسی دوباره QC قابل ارسال — N9-5",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_09",
+      "source": "PHASE_09 thread 2026-12-22",
+      "resolution": "PHASE_09 card 19:58 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T00:32:44+00:00"
+    },
+    {
+      "id": "DEC-126",
+      "priority": "P1",
+      "gate": "Phase-9",
+      "domain": "Dispatch",
+      "issue": "شمارش انبار کمتر از تأیید QC: شمرده‌شده وارد و مغایرت باز؛ بیشتر: برگشت به QC — N9-10",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_09",
+      "source": "PHASE_09 thread 2026-12-22",
+      "resolution": "PHASE_09 card 19:59 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T00:32:44+00:00"
+    },
+    {
+      "id": "DEC-127",
+      "priority": "P1",
+      "gate": "Phase-9",
+      "domain": "Dispatch",
+      "issue": "کالای گم‌شده در راه مشتری همچنان بدهی به مشتری است؛ سریال دوباره باز — N9-12",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_09",
+      "source": "PHASE_09 thread 2026-12-22",
+      "resolution": "PHASE_09 card 20:01 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T00:32:44+00:00"
+    },
+    {
+      "id": "DEC-128",
+      "priority": "P1",
+      "gate": "Phase-9",
+      "domain": "Dispatch",
+      "issue": "هرگز بیش از سفارش ارسال نمی‌شود؛ کمتر: سریال باز می‌ماند — N9-3",
+      "status": "PROVISIONAL",
+      "owner": "کارفرما",
+      "phase": "PHASE_09",
+      "source": "PHASE_09 thread 2026-12-22",
+      "resolution": "PHASE_09 card asked 20:01 UTC unanswered 2h: (a); later answer wins",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-23T00:32:44+00:00"
     }
   ],
   "ready_for_test": [
@@ -6753,7 +6809,63 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "PHASE_07 card 19:58 UTC option (a)"
+    },
+    {
+      "at": "2026-12-23T00:32:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-125",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-126",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-127",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-128",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T00:32:44+00:00",
+      "kind": "decision",
+      "id": "DEC-125",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_09 card 19:58 UTC (a)"
+    },
+    {
+      "at": "2026-12-23T00:32:44+00:00",
+      "kind": "decision",
+      "id": "DEC-126",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_09 card 19:59 UTC (a)"
+    },
+    {
+      "at": "2026-12-23T00:32:44+00:00",
+      "kind": "decision",
+      "id": "DEC-127",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_09 card 20:01 UTC (a)"
+    },
+    {
+      "at": "2026-12-23T00:32:44+00:00",
+      "kind": "decision",
+      "id": "DEC-128",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_09 card asked 20:01 UTC unanswered 2h: (a); later answer wins"
     }
   ],
-  "updated_at": "2026-12-23T00:32:22+00:00"
+  "updated_at": "2026-12-23T00:32:44+00:00"
 }
