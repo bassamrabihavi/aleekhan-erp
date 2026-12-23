@@ -5,8 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { PERM5 } from "../api/phase05";
-import { g10, get10, K10, PERM10, read10, send10, type MemberPay, type PayRequestDetail, type PayRequestSummary, type PayStage } from "../api/phase10";
-import { ApiError } from "../api/client";
+import { g10, K10, PERM10, read10, send10, type MemberPay, type PayRequestDetail, type PayRequestSummary, type PayStage } from "../api/phase10";
 import { useAuth } from "../auth/context";
 import { Dialog } from "../components/Dialog";
 import { Field } from "../components/Form";
@@ -21,9 +20,9 @@ import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
 import { OPEN10, PAY_STAGE, RESTRICTED, UUID } from "../lib/labels10";
 import { moneyInput, rial } from "../lib/money10";
-import { fetchAllOptions } from "../lib/paging";
 import { liveRow } from "../lib/queries10";
 import { pickMember } from "../lib/pickers10";
+import type { PayRequestsState } from "../lib/payRequests";
 import { PAY_VISIBLE_MS, usePayReveal, type PayReveal } from "../lib/payReveal";
 import { Section } from "./phase05Shared";
 import { ActionError10, DecisionDialog, FormButtons, RefField } from "./phase10Shared";
@@ -45,7 +44,7 @@ function Boxed({ children }: { children: React.ReactNode }) {
 }
 
 /** Purpose + button + the notice that every view is logged. */
-function PurposeForm({ reveal, disabled, onShow, testId }: { reveal: PayReveal<unknown>; disabled: boolean; onShow: (purpose: string) => void; testId: string }) {
+function PurposeForm({ reveal, disabled, onShow, testId }: { reveal: Omit<PayReveal<unknown>, "show">; disabled: boolean; onShow: (purpose: string) => void; testId: string }) {
   const [purpose, setPurpose] = useState("");
   const p = purpose.trim();
   return (
@@ -53,7 +52,8 @@ function PurposeForm({ reveal, disabled, onShow, testId }: { reveal: PayReveal<u
       <Field label="هدف مشاهده" hint={`این مشاهده با نام شما، هدف و زمان ثبت می‌شود و کد دومرحله‌ای تازه می‌خواهد. مبلغ ${SECONDS} ثانیه دیده می‌شود.`}>
         {(id, h) => <input id={id} aria-describedby={h} className="input" autoComplete="off" maxLength={2000} value={purpose} onChange={(e) => { setPurpose(e.target.value); }} data-testid={`${testId}-purpose`} />}
       </Field>
-      <button type="submit" className="btn btn--outline btn--small" disabled={reveal.pending || disabled || p.length < 3} data-testid={`${testId}-show`}>{reveal.pending ? "در حال دریافت…" : "نمایش مبلغ (ثبت می‌شود)"}</button>
+      <button type="submit" className="btn btn--outline btn--small" disabled={reveal.pending || reveal.away || disabled || p.length < 3} data-testid={`${testId}-show`}>{reveal.pending ? "در حال دریافت…" : "نمایش مبلغ (ثبت می‌شود)"}</button>
+      {reveal.away ? <p className="p10hint" role="status" data-testid={`${testId}-away`}>مبلغ آماده است؛ با بازگشت به این پنجره دیده می‌شود.</p> : null}
       {reveal.hidden ? <p className="p10hint" role="status" data-testid={`${testId}-hidden`}>{HIDDEN[reveal.hidden]}</p> : null}
       <ActionError10 error={reveal.error} />
     </form>
@@ -79,6 +79,11 @@ export function PayBox({ memberId, memberLabel }: { memberId: string | null; mem
 function PayView({ memberId, memberLabel }: { memberId: string | null; memberLabel: string | null }) {
   const reveal = usePayReveal<MemberPay>();
   const [typed, setTyped] = useState("");
+  const [asking, setAsking] = useState(false);
+  const form = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (asking) form.current?.querySelector("input")?.focus(); // the button that opened the form is gone
+  }, [asking]);
   const id = memberId ?? (UUID.test(typed) ? typed : null);
   if (reveal.data) {
     const records = [...reveal.data.records].reverse();
@@ -92,8 +97,16 @@ function PayView({ memberId, memberLabel }: { memberId: string | null; memberLab
       </div>
     );
   }
+  if (!asking) {
+    return (
+      <div className="p10pay__closed" data-testid="pay-closed">
+        <span>مبلغ بدون هدف مشاهده نشان داده نمی‌شود.</span>
+        <button type="button" className="btn btn--outline btn--small" onClick={() => { setAsking(true); }} data-testid="pay-open">درخواست مشاهده</button>
+      </div>
+    );
+  }
   return (
-    <div className="p10pay__closed p10pay__closed--ask" data-testid="pay-ask">
+    <div ref={form} className="p10pay__closed p10pay__closed--ask" data-testid="pay-ask">
       {memberId ? <p>فرد: {memberLabel ?? <code dir="ltr">{shortId(memberId)}</code>}</p> : (
         <Field label="شناسه فرد">{(fid) => <input id={fid} className="input" dir="ltr" autoComplete="off" value={typed} aria-invalid={typed !== "" && !UUID.test(typed)} onChange={(e) => { setTyped(e.target.value.trim()); }} data-testid="pay-member-id" />}</Field>
       )}
@@ -113,53 +126,6 @@ function pathText(stage: PayStage): string {
 }
 
 type Dlg = { kind: "view" | "decide" | "submit" | "withdraw"; row: PayRequestSummary } | null;
-
-export interface PayRequestsState {
-  rows: PayRequestSummary[] | null;
-  pending: boolean;
-  error: unknown;
-  load: () => Promise<void>;
-}
-
-/** The list is read only after a click (each read is audited and needs MFA) and is kept in the page's state. */
-export function usePayRequests(): PayRequestsState {
-  const { requireStepUp } = useAuth();
-  const [rows, setRows] = useState<PayRequestSummary[] | null>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const busy = useRef(false);
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-  const load = async (): Promise<void> => {
-    if (busy.current) return;
-    busy.current = true;
-    setPending(true);
-    setError(null);
-    const read = () => fetchAllOptions(async (p) => (await get10("/hr/pay-change-requests", g10.payPage, p)).data, 20);
-    try {
-      let page;
-      try {
-        page = await read();
-      } catch (e) {
-        if (!(e instanceof ApiError && e.code === "MFA_REQUIRED")) throw e;
-        await requireStepUp();
-        page = await read();
-      }
-      if (alive.current) setRows([...page.items].sort((a, b) => b.request_no.localeCompare(a.request_no)));
-    } catch (e) {
-      if (alive.current) setError(e);
-    } finally {
-      busy.current = false;
-      if (alive.current) setPending(false);
-    }
-  };
-  return { rows, pending, error, load };
-}
 
 export function PayRequests({ state, memberLabel }: { state: PayRequestsState; memberLabel: (id: string) => string | null }) {
   const { can } = useAuth();
@@ -181,7 +147,7 @@ export function PayRequests({ state, memberLabel }: { state: PayRequestsState; m
           <thead><tr><th scope="col">کد درخواست</th><th scope="col">کارمند</th><th scope="col">علت</th><th scope="col">وضعیت</th><th scope="col">مسیر تصمیم</th><th scope="col">اثر از</th><th scope="col">اقدام</th></tr></thead>
           <tbody>
             {!may ? <tr><td colSpan={7} className="table__empty" data-testid="pay-requests-restricted">{RESTRICTED}</td></tr> : null}
-            {may && state.rows === null ? <tr><td colSpan={7} className="table__empty" data-testid="pay-requests-idle">فهرست درخواست‌ها خودکار خوانده نمی‌شود؛ خواندن آن ثبت می‌شود و کد دومرحله‌ای می‌خواهد. مبلغ در فهرست نیست.</td></tr> : null}
+            {may && state.rows === null ? <tr><td colSpan={7} className="table__empty" data-testid="pay-requests-idle">فهرست با دکمه بالا خوانده می‌شود (ثبت و کد دومرحله‌ای)؛ مبلغ در آن نیست.</td></tr> : null}
             {may && state.rows?.length === 0 ? <tr><td colSpan={7} className="table__empty">درخواستی که شما بتوانید ببینید ثبت نشده است.</td></tr> : null}
             {rows.map((r) => (
               <tr key={r.id} data-testid="pay-request-row" data-stage={r.stage}>
@@ -202,7 +168,7 @@ export function PayRequests({ state, memberLabel }: { state: PayRequestsState; m
         </table>
       </TableWrap>
       {may ? <ActionError10 error={state.error} /> : null}
-      {may ? <p className="p10hint" data-testid="pay-approvers">تأییدکنندگان مرحله «عملکرد» و «مدیریت» هنوز تعیین نشده‌اند ({OPEN10.payApprovers.id})؛ درخواست ارسال‌شده تا تعیین آن‌ها در همان مرحله می‌ماند.</p> : null}
+      {may ? <p className="p10hint" data-testid="pay-approvers">تأییدکننده مرحله «عملکرد» و «مدیریت» تعیین نشده است ({OPEN10.payApprovers.id})؛ درخواست در همان مرحله می‌ماند.</p> : null}
       {dlg?.kind === "view" ? <RequestView row={dlg.row} memberLabel={memberLabel(dlg.row.member_id)} onClose={close} /> : null}
       {dlg?.kind === "submit" || dlg?.kind === "withdraw" ? <MoveDialog row={liveRow(state.rows, dlg.row)} move={dlg.kind} onClose={close} onDone={() => void state.load()} onConflict={() => void state.load()} /> : null}
       {dlg?.kind === "decide" ? <DecisionDialog title={`تصمیم درخواست ${dlg.row.request_no}`} summary={<p>مرحله: {PAY_STAGE[dlg.row.stage].label}. مبلغ اینجا نشان داده نمی‌شود؛ برای دیدن آن، «نمایش» را با هدف مشاهده بزنید.</p>} send={(body, key) => send10(`/hr/pay-change-requests/${dlg.row.id}/decide`, g10.paySummary, body, key, liveRow(state.rows, dlg.row).row_version)} invalidate={[]} onConflict={() => void state.load()} onClose={close} onDone={() => void state.load()} testId="pay-decision-dialog" /> : null}

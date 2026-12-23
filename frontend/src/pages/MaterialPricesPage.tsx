@@ -72,7 +72,7 @@ export function MaterialPricesPage() {
                       <td>{label(p.material_id) ?? <code dir="ltr" title={p.material_id}>{shortId(p.material_id)}</code>}</td>
                       <td><Money value={p.amount_rial} /></td>
                       <td><bdi dir="ltr">{p.uom_id}</bdi></td>
-                      <td>{PRICE_BASIS[p.basis]}</td>
+                      <td>{PRICE_BASIS[p.basis]}<small className="cell-sub">{p.reason}</small></td>
                       <td>{formatJalaliDate(p.effective_from)} — {p.effective_to ? formatJalaliDate(p.effective_to) : "ادامه دارد"}</td>
                       <td>{p.valid_until ? <>{formatJalaliDate(p.valid_until)}{p.valid_until < today ? <span className="chip chip--danger chip--inline">منقضی</span> : null}</> : "بدون پایان"}</td>
                       <td><StatusChip {...toneLabel(PERIOD_STATUS, p.status)} testId="price-status" /></td>
@@ -88,7 +88,7 @@ export function MaterialPricesPage() {
       </Section>
       {dlg?.kind === "propose" ? <PriceDialog known={known} units={[...new Set(all.map((p) => p.uom_id))]} onClose={() => { setDlg(null); }} /> : null}
       {dlg?.kind === "decide" ? (
-        <DecisionDialog title="تصمیم قیمت ماده" summary={<p>{label(dlg.price.material_id) ?? shortId(dlg.price.material_id)} · {rial(dlg.price.amount_rial)} برای هر <bdi dir="ltr">{dlg.price.uom_id}</bdi> · {PRICE_BASIS[dlg.price.basis]} · از {formatJalaliDate(dlg.price.effective_from)}</p>} send={(body, key) => send10(`/costing/material-prices/${dlg.price.id}/decide`, g10.materialPrice, body, key, liveRow(all, dlg.price).row_version)} invalidate={[K10.prices]} onClose={() => { setDlg(null); }} />
+        <DecisionDialog title="تصمیم قیمت ماده" summary={<p>{label(dlg.price.material_id) ?? shortId(dlg.price.material_id)} · {rial(dlg.price.amount_rial)} برای هر <bdi dir="ltr">{dlg.price.uom_id}</bdi> · {PRICE_BASIS[dlg.price.basis]} · از {formatJalaliDate(dlg.price.effective_from)}<br />دلیل: {dlg.price.reason}</p>} send={(body, key) => send10(`/costing/material-prices/${dlg.price.id}/decide`, g10.materialPrice, body, key, liveRow(all, dlg.price).row_version)} invalidate={[K10.prices]} onClose={() => { setDlg(null); }} />
       ) : null}
     </div>
   );

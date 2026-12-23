@@ -1,0 +1,636 @@
+// PHASE_10 / 10.5 E2E against the real stack (scripts/e2e.sh: Django runserver + throw-away PostgreSQL + Vite proxy).
+// Serial; one synthetic person per matrix v10.0 role (phase10-helpers.ts), a synthetic world (phase10-seed.ts).
+//   PRICE-01 (page 34): an estimate made through the UI is INCOMPLETE under the open cost policy: every reason is named
+//          in Persian, no total, no zero; the comparison shows only calculated quantities; a finished estimate is not
+//          reviewable while incomplete
+//   RATE-01: a machine rate proposed by the cost officer, approved by the finance manager (MFA); labour rates closed
+//   MAT-01: a material price proposed by supply, approved by the supply manager who has no material list (403 texts)
+//   QUOTE-01: draft -> review and issue by ANOTHER person (MFA) -> read-only -> withdrawn; no margin for the officer
+//   SKILL-01 (page 38): the level scale is refused 409 (P10-D6); certificate; training started and completed
+//   PAY-01: a value needs a purpose and a fresh MFA, one logged view, and leaves on hide, route change, page hidden,
+//          time and logout; it is never in storage, cookies, URL, title, console or another response
+//   PAY-02: a pay change request: draft, list on demand without a value, submit; the HR stage decided by the manager
+//   PAY-03: Finance and the administrator never see pay: UI, every network answer, direct API calls (403)
+//   REP-01 (page 35): honest empty state; [simulated] OK / STALE / lineage on a rewritten answer (no metric can exist)
+//   PERF-01 (page 37): «PHASE_07», no figure, no request to a performance source
+//   ERR-01 [simulated]: 409 / 412 / 422 / 429 texts, the key kept over a retry, double click makes one request
+//   denied roles, menu, keyboard, axe, screenshots at 1440 / 1180 / 768 / 390.
+import { expect, test, type Page, type Response } from "@playwright/test";
+
+import { answerStepUp, expectNoAxeViolations, SYN_LABEL } from "./phase01-helpers";
+import { login, type Session } from "./phase02-helpers";
+import { seedPhase10, shots10, type Seed10, type Who10 } from "./phase10-helpers";
+
+test.describe.configure({ mode: "serial" });
+test.setTimeout(300_000);
+
+const RUN = Date.now().toString(36).slice(-5);
+let seed: Seed10;
+const s: Partial<Record<Who10, Session>> = {};
+/** Every /api answer and console line of every session: scanned for the invented pay markers. */
+const seen: { who: Who10; url: string; method: string; body: string }[] = [];
+const consoleLines: string[] = [];
+const reading: Promise<void>[] = [];
+/** Answers whose text could not be read (a page that moved on): they must not hide a leak of a role without pay. */
+const unread = new Map<string, Who10>();
+let nth = 0;
+
+async function who(k: Who10, browser: Parameters<typeof login>[0]): Promise<Session> {
+  const have = s[k];
+  if (have) return have;
+  const x = await login(browser, seed.people[k]);
+  x.page.on("response", (r: Response) => {
+    if (!r.url().includes("/api/")) return;
+    const id = `${String(++nth)} ${r.url()}`;
+    unread.set(id, k);
+    reading.push(r.text().then((body) => { unread.delete(id); seen.push({ who: k, url: r.url(), method: r.request().method(), body }); }).catch(() => undefined));
+  });
+  x.page.on("console", (m) => { consoleLines.push(m.text()); });
+  s[k] = x;
+  return x;
+}
+
+async function go(page: Page, hash: string, testId: string): Promise<void> {
+  await page.goto(`/#${hash}`);
+  await page.reload();
+  await expect(page.getByTestId(testId).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".state--loading")).toHaveCount(0, { timeout: 30_000 });
+}
+
+/** A Jalali date (Latin digits, yyyy/mm/dd) `days` from today, as a user types it. */
+function jalali(days: number): string {
+  const p = new Intl.DateTimeFormat("en-u-ca-persian-nu-latn", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(Date.now() + days * 86_400_000));
+  const of = (t: string) => p.find((x) => x.type === t)?.value ?? "";
+  return `${of("year")}/${of("month")}/${of("day")}`;
+}
+
+const grouped = (digits: string): string => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+/** A figure can be written in several ways: Latin, Persian, with separators. */
+function forms(digits: string): string[] {
+  const g = grouped(digits);
+  const fa = (x: string) => x.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹".charAt(Number(d))).replace(/,/g, "٬");
+  return [digits, g, fa(digits), fa(g)];
+}
+const markers = (): string[] => [...forms(seed.w.pay_marker), ...forms(seed.w.pay_request_marker)];
+const holds = (text: string): boolean => markers().some((m) => text.includes(m));
+
+/** Everything a browser could keep or show, except the answer of the view itself. */
+async function whereItCouldStay(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const dbs = await indexedDB.databases();
+    const c = await caches.keys();
+    return JSON.stringify([document.documentElement.outerHTML, document.title, location.href, Object.entries(localStorage), Object.entries(sessionStorage), document.cookie, history.state, dbs, c]);
+  });
+}
+
+test.beforeAll(() => {
+  seed = seedPhase10(RUN);
+});
+
+test.afterAll(async () => {
+  for (const x of Object.values(s)) await x.ctx.close();
+});
+
+test("PRICE-01 (page 34): an estimate made in the UI is INCOMPLETE, says why in Persian and never shows a zero or a total", async ({ browser }) => {
+  const { page: p } = await who("cost", browser);
+  await go(p, `/pricing/estimates/${seed.w.estimate_id}`, "page-pricing");
+  await expect(p.getByTestId("env-banner")).toContainText(SYN_LABEL);
+  await expect(p.getByTestId("estimate-completeness")).toContainText("کامل");
+  await expect(p.getByTestId("estimate-status")).toContainText("بازبینی");
+  // only the five calculated quantities, each with its own figure
+  await expect(p.getByTestId("curve-bar")).toHaveCount(5);
+  await expect(p.getByTestId("curve-chart")).toContainText("۵۰۰ عدد");
+  await expect(p.getByTestId("curve-chart")).not.toContainText("۷۵۰");
+  await shots10(p, "pricing-complete-test-only", async () => { await expect(p.getByTestId("breakdown-table")).toBeVisible(); });
+
+  // the running server has the open policy: the same basis at another quantity
+  await p.getByTestId("calc-quantity").fill("0");
+  await expect(p.getByTestId("calc-submit")).toBeDisabled();
+  await p.getByTestId("calc-quantity").fill("۷۵۰");
+  const made = p.waitForResponse((r) => r.url().endsWith("/costing/estimates") && r.request().method() === "POST");
+  await p.getByTestId("calc-submit").dblclick();
+  const answer = await made;
+  expect(answer.status()).toBe(201);
+  await expect(p.getByTestId("why-incomplete")).toBeVisible();
+  await expect(p.getByTestId("estimate-completeness")).toContainText("ناقص");
+  await expect(p.getByTestId("kpi-total")).toContainText("ناقص");
+  await expect(p.getByTestId("kpi-unit")).toContainText("ناقص");
+  await expect(p.getByTestId("missing-input").first()).toBeVisible();
+  await expect(p.getByTestId("why-incomplete").locator("li").first()).toContainText(/DEC-|P10-/);
+  await expect(p.getByTestId("breakdown-table")).not.toContainText(/(^|\s)۰ ریال/);
+  await expect(p.getByTestId("why-incomplete")).not.toContainText(/[A-Z]{4,}_[A-Z]/); // no raw server code
+  await expect(p.getByTestId("curve-bar")).toHaveCount(6);
+  await expect(p.getByTestId("curve-bar").filter({ hasText: "۷۵۰ عدد: ناقص" })).toHaveAttribute("data-known", "false");
+  // the double click made one estimate
+  await expect(p.getByTestId("estimate-row").filter({ hasText: "۷۵۰" })).toHaveCount(1);
+  await expectNoAxeViolations(p);
+  await shots10(p, "pricing-incomplete", async () => { await expect(p.getByTestId("why-incomplete")).toBeVisible(); });
+
+  // another basis: this role may not read BOM and OPC, the ids can be typed
+  await p.getByTestId("calc-basis").selectOption("other");
+  await expect(p.getByTestId("basis-bom-fallback")).toContainText("engineering.bom.read");
+  await expect(p.getByTestId("basis-opc-fallback")).toContainText("engineering.opc.read");
+  await p.getByTestId("basis-bom-id").fill("not-an-id");
+  await expect(p.getByTestId("basis-use")).toBeDisabled();
+  await p.getByTestId("basis-bom-id").fill(seed.w.bom_revision_id);
+  await p.getByTestId("basis-style-id").fill(seed.w.style_revision_id);
+  await p.getByTestId("basis-opc-id").fill(seed.w.opc_revision_id);
+  await p.getByTestId("basis-use").click();
+  await expect(p.getByTestId("basis-dialog")).toBeHidden();
+
+  // finance sees the incomplete estimate but cannot review it
+  const fin = await who("fin", browser);
+  await go(fin.page, p.url().split("#")[1] ?? "", "page-pricing");
+  await expect(fin.page.getByTestId("why-incomplete")).toBeVisible();
+  await expect(fin.page.getByTestId("estimate-review-disabled")).toBeVisible();
+  await expect(fin.page.getByTestId("estimate-review")).toHaveCount(0);
+});
+
+test("PRICE-02: finance reviews a complete synthetic estimate (four eyes)", async ({ browser }) => {
+  const { page: p, totp } = await who("fin", browser);
+  await go(p, "/pricing", "page-pricing");
+  const row = p.getByTestId("estimate-row").filter({ hasText: "۲٬۰۰۰" });
+  await row.getByTestId("estimate-open").or(row.getByText("نمایش داده شده")).first().click();
+  await expect(p.getByTestId("kpi-quantity")).toContainText("۲٬۰۰۰");
+  await p.getByTestId("estimate-review").click();
+  await p.getByTestId("estimate-review-dialog-text").fill(`بازبینی ساختگی ${RUN}`);
+  await p.getByTestId("estimate-review-dialog-submit").click();
+  await answerStepUp(p, totp, 2000);
+  await expect(p.getByTestId("estimate-review-dialog")).toBeHidden();
+  await expect(p.getByTestId("estimate-status")).toContainText("بازبینی");
+});
+
+test("RATE-01: a machine rate proposed by the cost officer and approved by finance with MFA; labour rates stay closed", async ({ browser }) => {
+  const cost = await who("cost", browser);
+  await go(cost.page, "/pricing/rates", "page-rates");
+  await cost.page.getByTestId("rate-card").filter({ hasText: "ماشین" }).first().getByRole("link").first().click();
+  await cost.page.getByTestId("rate-propose").click();
+  await cost.page.getByTestId("rate-amount").fill("61000");
+  await cost.page.getByTestId("rate-from").fill(jalali(30));
+  await cost.page.getByTestId("rate-reason").fill(`نرخ ساختگی ${RUN}`);
+  await cost.page.getByTestId("rate-submit").click();
+  await expect(cost.page.getByTestId("rate-dialog")).toBeHidden();
+  const mine = cost.page.getByTestId("rate-row").filter({ hasText: RUN });
+  await expect(mine).toContainText("۶۱٬۰۰۰ ریال");
+  await expect(mine.getByTestId("rate-decide")).toHaveCount(0);
+  const cardHash = cost.page.url().split("#")[1] ?? "";
+  await expectNoAxeViolations(cost.page);
+  await shots10(cost.page, "rates", async () => { await expect(cost.page.getByTestId("rate-table")).toBeVisible(); });
+
+  const fin = await who("fin", browser);
+  await go(fin.page, cardHash, "page-rates");
+  await fin.page.getByTestId("rate-row").filter({ hasText: RUN }).getByTestId("rate-decide").click();
+  await fin.page.getByTestId("decision-note").fill(`تأیید ساختگی ${RUN}`);
+  await fin.page.getByTestId("decision-submit").click();
+  await answerStepUp(fin.page, fin.totp);
+  await expect(fin.page.getByTestId("decision-dialog")).toBeHidden();
+  await expect(fin.page.getByTestId("rate-row").filter({ hasText: RUN }).getByTestId("rate-status")).toContainText("تأیید");
+
+  await cost.page.getByTestId("rate-card").filter({ hasText: "دستمزد" }).first().getByRole("link").first().click();
+  await expect(cost.page.getByTestId("rate-closed")).toContainText("محاسبه نرخ دستمزد هنوز فعال نشده است");
+  await expect(cost.page.getByTestId("rate-propose")).toHaveCount(0);
+});
+
+test("MAT-01: a material price proposed by supply; the supply manager approves it without the material list (MFA)", async ({ browser }) => {
+  const sup = await who("sup", browser);
+  await go(sup.page, "/pricing/material-prices", "page-prices");
+  await sup.page.getByTestId("price-new").click();
+  await sup.page.getByTestId("price-material").locator("option").nth(1).waitFor({ state: "attached" }).catch(() => undefined);
+  await sup.page.getByTestId("price-material").selectOption(seed.w.material_id);
+  await sup.page.getByTestId("price-uom").selectOption(seed.w.uom);
+  await sup.page.getByTestId("price-amount").fill("29500");
+  await sup.page.getByTestId("price-from").fill(jalali(20));
+  await sup.page.getByTestId("price-reason").fill(`قیمت ساختگی ${RUN}`);
+  await sup.page.getByTestId("price-submit").click();
+  await expect(sup.page.getByTestId("price-dialog")).toBeHidden();
+  await expect(sup.page.getByTestId("price-row").filter({ hasText: RUN })).toContainText("۲۹٬۵۰۰ ریال");
+  await expectNoAxeViolations(sup.page);
+  await shots10(sup.page, "material-prices", async () => { await expect(sup.page.getByTestId("price-table")).toBeVisible(); });
+
+  const supm = await who("supm", browser);
+  await go(supm.page, "/pricing", "page-prices"); // the first page of the group this role may read
+  const row = supm.page.getByTestId("price-row").filter({ hasText: RUN });
+  await expect(row).toContainText(seed.w.material_id.slice(0, 8));
+  await row.getByTestId("price-decide").click();
+  await supm.page.getByTestId("decision-note").fill(`تأیید ساختگی ${RUN}`);
+  await supm.page.getByTestId("decision-submit").click();
+  await answerStepUp(supm.page, supm.totp);
+  await expect(supm.page.getByTestId("decision-dialog")).toBeHidden();
+  await expect(row.getByTestId("price-status")).toContainText("تأیید");
+});
+
+test("QUOTE-01: draft by the officer, reviewed and issued by the manager (MFA), read-only, withdrawn", async ({ browser }) => {
+  const com = await who("com", browser);
+  await go(com.page, "/pricing", "page-pricing");
+  await com.page.getByTestId("quote-new").click();
+  await com.page.getByTestId("quote-customer").selectOption(seed.w.customer_id);
+  await com.page.getByTestId("offer-estimate").selectOption(seed.w.estimate_id);
+  await com.page.getByTestId("offer-price").fill("210000");
+  await com.page.getByTestId("offer-margin-basis").fill(`مبنای ساختگی ${RUN}`);
+  await com.page.getByTestId("quote-create").click();
+  await expect(com.page.getByTestId("quote-dialog")).toBeVisible();
+  await expect(com.page.getByTestId("quote-status")).toContainText("پیش‌نویس");
+  await expect(com.page.getByTestId("quote-margin")).toHaveText("دسترسی محدود"); // no costing.margin.read
+  await expect(com.page.getByTestId("quote-review")).toHaveCount(0); // four eyes
+  const title = (await com.page.getByTestId("quote-dialog").getByRole("heading").first().textContent()) ?? "";
+  const quoteNo = /QT-[A-Z0-9-]+/.exec(title)?.[0] ?? title.replace("پیشنهاد قیمت ", "").trim();
+  await com.page.keyboard.press("Escape");
+
+  const cm = await who("cm", browser);
+  await go(cm.page, "/pricing", "page-pricing");
+  await cm.page.getByTestId("quote-row").filter({ hasText: quoteNo }).getByTestId("quote-open").click();
+  await expect(cm.page.getByTestId("quote-margin")).toContainText("ریال");
+  await cm.page.getByTestId("quote-review").click();
+  await cm.page.getByTestId("quote-action-text").fill(`بازبینی ساختگی ${RUN}`);
+  await cm.page.getByTestId("quote-action-submit").click();
+  await expect(cm.page.getByTestId("quote-status")).toContainText("بازبینی");
+  await cm.page.getByTestId("quote-issue").click();
+  await cm.page.getByTestId("issue-valid-until").fill(jalali(40));
+  await cm.page.getByTestId("quote-action-text").fill(`صدور ساختگی ${RUN}`);
+  await cm.page.getByTestId("quote-action-submit").click();
+  await answerStepUp(cm.page, cm.totp);
+  await expect(cm.page.getByTestId("quote-status")).toContainText("صادر");
+  await expect(cm.page.getByTestId("quote-readonly")).toContainText("ویرایش نمی‌شود");
+  await expect(cm.page.getByTestId("quote-revision").locator("input, textarea")).toHaveCount(0);
+  await expectNoAxeViolations(cm.page);
+  await shots10(cm.page, "quote-issued", async () => { await expect(cm.page.getByTestId("quote-readonly")).toBeVisible(); });
+  await cm.page.getByTestId("quote-withdraw").click();
+  await cm.page.getByTestId("quote-action-text").fill(`پس‌گرفتن ساختگی ${RUN}`);
+  await cm.page.getByTestId("quote-action-submit").click();
+  await answerStepUp(cm.page, cm.totp, 1500);
+  await expect(cm.page.getByTestId("quote-status")).toContainText("پس‌گرفته");
+});
+
+test("SKILL-01 (page 38): the level scale is refused with its decision; certificate and training", async ({ browser }) => {
+  const { page: p } = await who("hr", browser);
+  await go(p, "/hr/skills", "page-hr-skills");
+  await expect(p.getByTestId("members-closed")).toContainText("resource.workforce.read");
+  await p.getByTestId("skill-new").click();
+  await expect(p.getByTestId("skill-gate")).toContainText("P10-D6");
+  await p.getByTestId("skill-id").fill(seed.w.skill_validity_id);
+  await p.getByTestId("skill-level").selectOption("3");
+  await p.getByTestId("skill-submit").click();
+  await expect(p.getByTestId("skill-dialog").getByTestId("rule-blocked")).toBeVisible();
+  await p.keyboard.press("Escape");
+
+  await p.getByTestId("member-select").selectOption(seed.w.member_id);
+  await p.getByTestId("cert-new").click();
+  await expect(p.getByTestId("cert-class-fallback")).toContainText("engineering.opc.read");
+  await p.getByTestId("cert-class-id").fill(seed.w.machine_class_id);
+  await p.getByTestId("cert-title").fill(`گواهی آزمایشی ${RUN}`);
+  await p.getByTestId("cert-on").fill(jalali(-10));
+  await p.getByTestId("cert-until").fill(jalali(100));
+  await p.getByTestId("cert-submit").click();
+  await expect(p.getByTestId("cert-dialog")).toBeHidden();
+  await expect(p.getByTestId("cert-row").filter({ hasText: RUN }).getByTestId("cert-status")).toContainText("معتبر");
+  await expect(p.getByTestId("cert-row").filter({ hasText: "گذشته" }).getByTestId("cert-status")).toContainText("منقضی");
+
+  await p.getByTestId("training-new").click();
+  await p.getByTestId("training-title").fill(`آموزش آزمایشی ${RUN}`);
+  await p.getByTestId("training-submit").click();
+  await expect(p.getByTestId("training-dialog")).toBeHidden();
+  const row = p.getByTestId("training-row").filter({ hasText: RUN });
+  await row.getByTestId("training-complete").click();
+  await p.getByTestId("training-result-select").selectOption("PASSED");
+  await p.getByTestId("training-complete-submit").click();
+  await expect(row.getByTestId("training-result")).toContainText("گذرانده");
+  await expectNoAxeViolations(p);
+  await shots10(p, "hr-skills", async () => { await expect(p.getByTestId("skills-table")).toBeVisible(); });
+});
+
+test("PAY-01: one logged view with purpose and fresh MFA; the value leaves on hide, route change, hidden page, time and logout", async ({ browser }) => {
+  const { page: p, totp } = await who("hr", browser);
+  const views: string[] = [];
+  p.on("request", (r) => { if (r.url().includes("/pay/view")) views.push(r.url()); });
+  await go(p, "/hr/skills", "page-hr-skills");
+  await p.getByTestId("member-select").selectOption(seed.w.member_id);
+  expect(views).toEqual([]); // choosing a person asks for nothing
+  const value = p.getByTestId("pay-value").first();
+  const view = async (): Promise<void> => {
+    if (await p.getByTestId("pay-open").isVisible()) await p.getByTestId("pay-open").click();
+    await p.getByTestId("pay-purpose").fill(`هدف ساختگی ${RUN}`);
+    await p.getByTestId("pay-show").click();
+    await answerStepUp(p, totp, 2500);
+    await expect(value).toBeVisible();
+  };
+  await p.getByTestId("pay-open").click();
+  await expect(p.getByTestId("pay-ask")).toContainText("ثبت می‌شود");
+  await expect(p.getByTestId("pay-show")).toBeDisabled(); // no purpose, no view
+  await expectNoAxeViolations(p);
+
+  await view();
+  expect(views).toHaveLength(1);
+  await expect(value).toContainText("۹۱۸٬۲۷۳٬۶۴۵");
+  await expect(value).toContainText("ریال");
+  // no screenshot is taken while a pay value is on the screen, even an invented one
+  const kept = await p.evaluate(() => JSON.stringify([document.title, location.href, Object.entries(localStorage), Object.entries(sessionStorage), document.cookie, history.state]));
+  expect(holds(kept)).toBe(false);
+  await p.getByTestId("pay-hide").click();
+  await expect(p.getByTestId("pay-hidden")).toBeVisible();
+  expect(holds(await whereItCouldStay(p))).toBe(false);
+
+  await view();
+  await p.evaluate(() => { location.hash = "#/hr/performance"; });
+  await expect(p.getByTestId("page-performance")).toBeVisible();
+  expect(holds(await whereItCouldStay(p))).toBe(false);
+  await p.goBack();
+  await expect(p.getByTestId("page-hr-skills")).toBeVisible();
+  await expect(value).toHaveCount(0);
+  expect(holds(await whereItCouldStay(p))).toBe(false);
+
+  await p.getByTestId("member-select").selectOption(seed.w.member_id);
+  await view();
+  await p.evaluate(() => { // the page is hidden (another tab, a locked screen)
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    Reflect.deleteProperty(document, "visibilityState");
+  });
+  await expect(value).toHaveCount(0);
+  await expect(p.getByTestId("pay-hidden")).toContainText("ترک یا قفل");
+
+  // another window in front: masked, and back again without a second logged view
+  await view();
+  const before = views.length;
+  await p.evaluate(() => { window.dispatchEvent(new Event("blur")); });
+  await expect(value).toHaveCount(0);
+  expect(holds(await whereItCouldStay(p))).toBe(false);
+  await p.evaluate(() => { window.dispatchEvent(new Event("focus")); });
+  await expect(value).toBeVisible();
+  expect(views).toHaveLength(before);
+  await expect(value).toHaveCount(0, { timeout: 40_000 }); // by itself, after the short time
+  await expect(p.getByTestId("pay-hidden")).toContainText("ثانیه");
+
+  // a person without a pay record: a clear text, not a zero
+  await p.getByTestId("member-select").selectOption("typed");
+  await p.getByTestId("member-id").fill(seed.w.bare_member_id);
+  if (await p.getByTestId("pay-open").isVisible()) await p.getByTestId("pay-open").click();
+  await p.getByTestId("pay-purpose").fill(`هدف ساختگی ${RUN}`);
+  await p.getByTestId("pay-show").click();
+  await answerStepUp(p, totp, 2500);
+  await expect(p.getByTestId("pay-values")).toContainText("ثبت نشده است");
+  await p.getByTestId("pay-hide").click();
+
+  await p.getByTestId("member-select").selectOption(seed.w.member_id);
+  await view();
+  await p.locator('[aria-controls="user-menu"]').click();
+  await p.getByTestId("logout").click();
+  await expect(p.getByTestId("page-hr-skills")).toHaveCount(0);
+  expect(holds(await whereItCouldStay(p))).toBe(false);
+  await p.goBack().catch(() => null);
+  expect(holds(await whereItCouldStay(p))).toBe(false);
+  await s.hr?.ctx.close();
+  delete s.hr;
+});
+
+test("PAY-02: a pay change request without a value in any list; the HR stage is decided by the HR manager", async ({ browser }) => {
+  const { page: p, totp } = await who("hr", browser);
+  await go(p, "/hr/skills", "page-hr-skills");
+  await expect(p.getByTestId("pay-requests-idle")).toBeVisible(); // nothing is loaded by itself
+  await p.getByTestId("pay-new").click();
+  await p.getByTestId("pay-new-member-known").selectOption(seed.w.member_id);
+  await p.getByTestId("pay-new-value").fill(seed.w.pay_request_marker);
+  await p.getByTestId("pay-new-from").fill(jalali(60));
+  await p.getByTestId("pay-new-reason").fill(`علت ساختگی ${RUN}`);
+  await expectNoAxeViolations(p);
+  await p.getByTestId("pay-new-submit").click();
+  await answerStepUp(p, totp, 2500);
+  await expect(p.getByTestId("pay-new-dialog")).toBeHidden();
+  await answerStepUp(p, totp, 2500);
+  const draft = p.locator('[data-testid="pay-request-row"][data-stage="DRAFT"]').first();
+  await expect(draft).toBeVisible();
+  expect(holds(await whereItCouldStay(p))).toBe(false);
+  await shots10(p, "pay-requests", async () => { await expect(draft).toBeVisible(); });
+  await draft.getByTestId("pay-request-submit").click();
+  await p.getByTestId("pay-move-submit").click();
+  await answerStepUp(p, totp, 1500);
+  await expect(p.getByTestId("pay-move-dialog")).toBeHidden();
+  await expect(p.locator('[data-testid="pay-request-row"][data-stage="PERFORMANCE_REVIEW"]').first()).toBeVisible();
+
+  const hrm = await who("hrm", browser);
+  await go(hrm.page, "/hr/skills", "page-hr-skills");
+  await hrm.page.getByTestId("pay-list-load").click();
+  await answerStepUp(hrm.page, hrm.totp);
+  const row = hrm.page.getByTestId("pay-request-row").filter({ hasText: seed.w.hr_stage_request_no });
+  await expect(row).toBeVisible();
+  await row.getByTestId("pay-request-view").click();
+  await hrm.page.getByTestId("pay-request-purpose").fill(`هدف ساختگی ${RUN}`);
+  await hrm.page.getByTestId("pay-request-show").click();
+  await answerStepUp(hrm.page, hrm.totp, 2500);
+  await expect(hrm.page.getByTestId("pay-request-value")).toContainText("۹۲۷٬۳۶۴٬۵۱۸");
+  await hrm.page.keyboard.press("Escape");
+  expect(holds(await whereItCouldStay(hrm.page))).toBe(false);
+  await row.getByTestId("pay-request-decide").click();
+  await hrm.page.getByTestId("decision-note").fill(`تأیید ساختگی ${RUN}`);
+  await hrm.page.getByTestId("decision-submit").click();
+  await answerStepUp(hrm.page, hrm.totp, 2500);
+  await expect(hrm.page.getByTestId("pay-decision-dialog")).toBeHidden();
+  await expect(row).toHaveAttribute("data-stage", "MANAGEMENT_APPROVAL");
+  await expect(row.getByTestId("pay-request-decide")).toHaveCount(0); // nobody holds the management stage yet
+});
+
+test("PAY-03: Finance and the administrator never see pay (UI, every answer, direct API calls)", async ({ browser }) => {
+  for (const k of ["fin", "cost", "it"] as const) {
+    const { page: p } = await who(k, browser);
+    await go(p, "/hr/skills", "page-hr-skills");
+    await expect(p.getByTestId("page-hr-skills-denied")).toBeVisible();
+    await expect(p.locator("main")).not.toContainText(/حقوق فعلی|بسیار محرمانه/);
+    await expect(p.locator('nav a[href="#/hr/skills"]')).toHaveCount(0);
+    if (k === "it") {
+      await go(p, "/pricing", "page-pricing");
+      await expect(p.getByTestId("page-pricing-denied")).toBeVisible();
+    } else {
+      for (const [h, t] of [["/pricing", "page-pricing"], ["/pricing/rates", "page-rates"], ["/pricing/material-prices", "page-prices"]] as const) await go(p, h, t);
+    }
+    // the server refuses as well, whatever the page does
+    const codes = await p.evaluate(async ({ member, request }) => {
+      const csrf = document.cookie.split("; ").find((c) => c.toLowerCase().includes("csrf"))?.split("=")[1] ?? "";
+      const call = async (path: string, method: string, body?: unknown) => {
+        const r = await fetch(`/api/v1${path}`, { method, headers: { "Content-Type": "application/json", "X-CSRFToken": csrf }, ...(body ? { body: JSON.stringify(body) } : {}) });
+        await r.text(); // read to the end, so that the scan below has it
+        return r.status;
+      };
+      return [await call(`/hr/members/${member}/pay/view`, "POST", { purpose: "synthetic check" }), await call("/hr/pay-change-requests", "GET"), await call(`/hr/pay-change-requests/${request}/view`, "POST", { purpose: "synthetic check" })];
+    }, { member: seed.w.member_id, request: seed.w.hr_stage_request_id });
+    expect(codes, `${k}: pay endpoints`).toEqual([403, 403, 403]);
+  }
+  // a role with skills would see only «دسترسی محدود» in the box; the pay permission removed from the real answer of /me/permissions
+  const { page: h } = await who("hr", browser);
+  await h.route("**/api/v1/me/permissions", async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, body: (await r.text()).replace(/"hr\.payroll/g, '"hr.no_payroll') });
+  });
+  await go(h, "/hr/skills", "page-hr-skills");
+  await expect(h.getByTestId("pay-restricted")).toHaveText("دسترسی محدود");
+  await expect(h.getByTestId("pay-open")).toHaveCount(0);
+  await expect(h.getByTestId("pay-requests-restricted")).toHaveText("دسترسی محدود");
+  await shots10(h, "pay-restricted", async () => { await expect(h.getByTestId("pay-restricted")).toBeVisible(); });
+  await h.unroute("**/api/v1/me/permissions");
+
+  await Promise.race([Promise.all(reading), new Promise((ok) => setTimeout(ok, 5000))]); // a closed page never answers
+  expect([...unread].filter(([, k]) => !["hr", "hrm"].includes(k)).map(([u]) => u).filter((u) => /\/(hr|costing)\//.test(u)), "unread answers").toEqual([]);
+  const leaks = seen.filter((x) => holds(x.body));
+  expect(leaks.filter((x) => !["hr", "hrm"].includes(x.who)).map((x) => `${x.who} ${x.url}`)).toEqual([]);
+  // even for HR a value comes only in the logged views, never in a list or another answer
+  expect(leaks.filter((x) => !/\/(pay\/view|view)$/.test(x.url)).map((x) => `${x.method} ${x.url}`)).toEqual([]);
+  expect(leaks.length).toBeGreaterThan(0); // the scan does see the marker
+  expect(seen.filter((x) => holds(x.url))).toEqual([]);
+  expect(consoleLines.filter(holds)).toEqual([]);
+});
+
+test("REP-01 (page 35): honest empty state; cards without a source; axe; screenshots", async ({ browser }) => {
+  const { page: p } = await who("viewer", browser);
+  await go(p, "/reports/management", "page-report");
+  await expect(p.getByTestId("kpi-sales")).toContainText("UNAVAILABLE");
+  for (const k of ["kpi-serials", "kpi-output", "kpi-commitments", "kpi-sales"]) await expect(p.getByTestId(k)).not.toContainText(/[0-9۰-۹]/);
+  await expect(p.getByTestId("trend-empty")).toContainText("هنوز شاخصی منتشر نشده است");
+  await expect(p.getByTestId("metric-dictionary")).toContainText("P10-D7");
+  await p.getByRole("button", { name: "هفتگی" }).click();
+  await expect(p.getByRole("button", { name: "هفتگی" })).toHaveAttribute("aria-pressed", "true");
+  await expectNoAxeViolations(p);
+  await shots10(p, "management-report", async () => { await expect(p.getByTestId("metric-dictionary")).toBeVisible(); });
+});
+
+test("[simulated] REP-02 (page 35): OK, STALE, UNAVAILABLE and the lineage of a value (no metric can be defined yet)", async ({ browser }) => {
+  const { page: p } = await who("viewer", browser);
+  const metric = { id: "00000000-0000-4000-8000-000000000001", metric_id: "00000000-0000-4000-8000-000000000002", metric_code: "syn_metric", revision_no: 1, name_fa: "شاخص ساختگی", formula_key: "syn", formula_text: "فرمول ساختگی", unit: "عدد", required_sources: ["syn_source"], allowed_dimensions: [], owner_unit: "واحد ساختگی", status: "PUBLISHED", row_version: 1, proposed_by: seed.people.viewer.user_id, decided_by: null, decided_at: null, published_at: null };
+  const value = (state: string, n: number, v: string | null) => ({ snapshot_id: `00000000-0000-4000-8000-00000000001${String(n)}`, metric_code: "syn_metric", metric_revision_no: 1, state, period_from: "2026-01-01", period_to: "2026-01-01", computed_at: "2026-01-02T08:00:00Z", coverage_known: 8, coverage_total: 10, source_watermarks: [{ source: "syn_source", as_of: "2026-01-02T07:00:00Z", stale: state === "STALE" }], points: [{ dimension_values: [], value: v }], lineage_count: 2 });
+  await p.route("**/api/v1/analytics/metrics?**", (r) => r.fulfill({ json: { items: [metric], page: { next_cursor: null, page_size: 100 } } }));
+  await p.route("**/api/v1/analytics/query", (r) => r.fulfill({ json: { items: [value("OK", 1, "42"), value("STALE", 2, "40"), value("UNAVAILABLE", 3, null)] } }));
+  await p.route("**/api/v1/analytics/snapshots/*/lineage?**", (r) => r.fulfill({ json: { snapshot_id: value("OK", 1, "42").snapshot_id, rows: [{ source_type: "syn_source", source_id: "00000000-0000-4000-8000-0000000000aa", contribution: "42" }], hidden_row_count: 1, page: { next_cursor: null, page_size: 50 } } }));
+  await go(p, "/reports/management", "page-report");
+  const values = p.getByTestId("metric-value");
+  await expect(values).toHaveCount(3);
+  await expect(values.nth(0)).toContainText("۴۲");
+  await expect(values.nth(0)).toContainText("پوشش: ۸ از ۱۰");
+  await expect(values.nth(0)).toContainText("syn_source");
+  await expect(values.nth(0)).toContainText("محاسبه:");
+  await expect(values.nth(1)).toContainText("کهنه");
+  await expect(values.nth(2)).toContainText("بدون مقدار");
+  await values.nth(0).getByTestId("metric-lineage").click();
+  await expect(p.getByTestId("lineage-row")).toHaveCount(1);
+  await expect(p.getByTestId("lineage-hidden")).toContainText("۱ رکورد");
+  await expectNoAxeViolations(p);
+  await p.keyboard.press("Escape");
+  await p.unrouteAll();
+});
+
+test("PERF-01 (page 37): the data comes with PHASE_07; no figure and no request for one", async ({ browser }) => {
+  const { page: p } = await who("hr", browser);
+  const asked: string[] = [];
+  const note = (r: { url: () => string }): void => { if (/\/api\/v1\/(hr|analytics)\//.test(r.url())) asked.push(r.url()); };
+  await p.goto("/#/");
+  await p.reload();
+  await expect(p.getByTestId("page-home")).toBeVisible();
+  p.on("request", note);
+  await p.goto("/#/hr/performance");
+  await expect(p.getByTestId("page-performance")).toBeVisible();
+  await expect(p.getByTestId("later-note").first()).toContainText("PHASE_07");
+  await p.waitForLoadState("networkidle");
+  p.off("request", note);
+  expect(asked).toEqual([]);
+  const text = await p.locator('[data-fid="kpis"], [data-testid="performance-table"] tbody, .p10donut, .p10rails').allInnerTexts();
+  expect(text.join(" ").replace(/PHASE_07|فاز ۷/g, "")).not.toMatch(/[0-9۰-۹]/);
+  await expectNoAxeViolations(p);
+  await shots10(p, "performance", async () => { await expect(p.getByTestId("performance-table")).toBeVisible(); });
+});
+
+test("[simulated] ERR-01: 409 / 412 / 422 / 429 with a next step, the key kept over a retry, one request for a double click", async ({ browser }) => {
+  const { page: p } = await who("cost", browser);
+  await go(p, "/pricing", "page-pricing");
+  const keys: string[] = [];
+  const answers: { status: number; code: string }[] = [
+    { status: 429, code: "RATE_LIMITED" },
+    { status: 503, code: "UNAVAILABLE" },
+    { status: 422, code: "VALIDATION_FAILED" },
+    { status: 409, code: "CONFLICT" },
+    { status: 412, code: "VERSION_CONFLICT" },
+  ];
+  await p.route("**/api/v1/costing/estimates", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    keys.push(route.request().headers()["idempotency-key"] ?? "");
+    const a = answers[keys.length - 1];
+    if (!a) return route.fallback();
+    await new Promise((ok) => setTimeout(ok, 250));
+    return route.fulfill({ status: a.status, contentType: "application/problem+json", json: { code: a.code, title: "simulated", status: a.status, detail: "simulated", message: "simulated", request_id: "sim" } });
+  });
+  await p.getByTestId("calc-quantity").fill("333");
+  const hints = new Set<string>();
+  for (let i = 0; i < answers.length; i++) {
+    await p.getByTestId("calc-submit").dblclick();
+    await expect.poll(() => keys.length).toBe(i + 1);
+    await expect(p.getByTestId("calc-submit")).toBeEnabled();
+    const next = p.getByTestId("calculator").getByTestId("action-next").or(p.getByTestId("calculator").getByTestId("version-conflict"));
+    await expect(next.first()).toBeVisible();
+    hints.add((await p.getByTestId("calculator").locator(".p10error").innerText()).trim());
+  }
+  expect(keys).toHaveLength(answers.length); // a double click never made a second request
+  expect(hints.size).toBe(answers.length);
+  expect(keys[1]).toBe(keys[0]); // 429: outcome unknown, the same request
+  expect(keys[2]).toBe(keys[1]); // 503: the same
+  expect(keys[3]).not.toBe(keys[2]); // 422 is a definite answer
+  await p.unrouteAll();
+});
+
+test("[simulated failure] loading, error, stale and refused states; pick list 403", async ({ browser }) => {
+  const { page: p } = await who("cost", browser);
+  await p.route("**/api/v1/costing/estimates?**", async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.fallback(); });
+  await p.goto("/#/pricing");
+  await p.reload();
+  await expect(p.locator(".state--loading").first()).toBeVisible({ timeout: 15_000 });
+  await p.unrouteAll();
+  await p.route("**/api/v1/costing/estimates?**", (r) => r.fulfill({ status: 503, contentType: "application/problem+json", json: { code: "UNAVAILABLE", title: "simulated", status: 503 } }));
+  await p.reload();
+  await expect(p.getByTestId("state-error").first()).toBeVisible({ timeout: 30_000 });
+  await p.unrouteAll();
+  // a list the session believed to be open answers 403: text with the permission and the typed id
+  const { page: c } = await who("com", browser);
+  await c.route("**/api/v1/identity/customers**", (r) => r.fulfill({ status: 403, contentType: "application/problem+json", json: { code: "PERMISSION_DENIED", title: "simulated", status: 403 } }));
+  await go(c, "/pricing", "page-pricing");
+  await c.getByTestId("quote-new").click();
+  await expect(c.getByTestId("quote-customer-fallback")).toContainText("identity.customer.read", { timeout: 15_000 });
+  await expect(c.getByTestId("quote-customer-id")).toBeVisible();
+  await c.keyboard.press("Escape");
+  await c.unrouteAll();
+});
+
+test("roles: the menu and the pages follow the permissions; the direct address is refused", async ({ browser }) => {
+  const { page: v } = await who("viewer", browser);
+  for (const [h, t] of [["/pricing", "page-pricing"], ["/pricing/rates", "page-rates"], ["/hr/skills", "page-hr-skills"], ["/hr/performance", "page-performance"]] as const) {
+    await go(v, h, t);
+    await expect(v.getByTestId(`${t}-denied`)).toBeVisible();
+  }
+  await expect(v.locator('nav a[href^="#/pricing"], nav a[href^="#/hr"]')).toHaveCount(0);
+  await expect(v.locator('nav a[href="#/reports/management"]').first()).toBeAttached();
+  const { page: sup } = await who("sup", browser);
+  await go(sup, "/reports/management", "page-report");
+  await expect(sup.getByTestId("page-report-denied")).toBeVisible();
+  const { page: com } = await who("com", browser);
+  await go(com, "/pricing", "page-pricing");
+  await expect(com.getByTestId("kpi-total")).toContainText("دسترسی محدود"); // no costing.breakdown.read
+  await expect(com.getByTestId("breakdown-restricted")).toBeVisible();
+  await expect(com.getByTestId("breakdown-table")).not.toContainText(/[۰-۹]+ ریال/);
+  await shots10(com, "pricing-commercial", async () => { await expect(com.getByTestId("breakdown-restricted")).toBeVisible(); });
+});
+
+test("keyboard: tabs, dialog with focus inside, Escape gives the focus back", async ({ browser }) => {
+  const { page: p } = await who("com", browser);
+  await go(p, "/pricing", "page-pricing");
+  const open = p.getByTestId("quote-new");
+  await open.focus();
+  await p.keyboard.press("Enter");
+  const dialog = p.getByTestId("quote-new-dialog");
+  await expect(dialog).toBeVisible();
+  for (let i = 0; i < 14; i++) {
+    await p.keyboard.press("Tab");
+    expect(await dialog.evaluate((d) => d.contains(document.activeElement) || document.activeElement === document.body)).toBe(true);
+  }
+  await expectNoAxeViolations(p);
+  await p.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+  const { page: c } = await who("cost", browser);
+  await go(c, "/pricing", "page-pricing");
+  await c.getByTestId("p10-tabs").getByRole("link", { name: "نرخ‌ها" }).focus();
+  await c.keyboard.press("Enter");
+  await expect(c.getByTestId("page-rates")).toBeVisible();
+});

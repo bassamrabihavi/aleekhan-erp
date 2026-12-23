@@ -48,6 +48,10 @@
 .p10calc.formgrid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+/* the entry format stays the accessible description of the field (aria-describedby); the default value shows it */
+.p10calc .field__hint {
+  display: none;
+}
 .p10why {
   margin-block-start: 6px;
   padding: 7px 10px;
@@ -66,6 +70,78 @@
 }
 .p10fit .form {
   gap: 4px;
+}
+/* compact parts, so that a panel with its extra honest texts keeps the height of the prototype panel */
+.p10fit .formgrid {
+  gap: 6px 10px;
+}
+.p10fit .formgrid .field__error:empty {
+  display: none;
+}
+.p10fit .togglebar5 .btn {
+  min-height: 30px;
+  padding: 3px 10px;
+  font-size: var(--font-size-xs);
+}
+.p10fit > .page__head,
+.p10fit .panel__head {
+  margin-block-end: 6px;
+}
+.p10fit .p6details {
+  margin-block: 4px;
+}
+.p10fit .p6details summary {
+  padding-block: 2px;
+}
+.p10fit .rowbuttons {
+  margin-block-start: 2px;
+}
+.p10fit .bullets--tight {
+  gap: 5px;
+}
+.p10fit .bullets--tight .bullet {
+  padding: 4px 10px;
+}
+.p10fit .bullets--tight .bullet p {
+  margin: 0;
+  line-height: 1.5;
+}
+.p10fit .p3later {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 10px;
+  margin: 5px 0 0;
+  padding: 5px 10px;
+}
+.p10fit .p3later p {
+  margin: 0;
+  font-size: 11px;
+}
+.p10fit .p3later .p3later__meta,
+.p10fit .p3later .p3later__meta bdi,
+.p10fit .p3later .p3later__detail {
+  color: var(--color-ink);
+}
+.p10fit .p3tablewrap + .btn--link {
+  min-height: 26px;
+  margin-block: 2px 0;
+  padding-block: 0;
+  font-size: var(--font-size-xs);
+}
+.p10fit .grid-half {
+  margin-block-start: 12px;
+}
+.p10fit .grid-half .table td {
+  white-space: normal;
+}
+.p10state {
+  margin: 0 0 9px;
+  padding: 5px 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
 }
 .p10fit .table td,
 .p10fit .table th {
@@ -284,10 +360,15 @@
   background: var(--color-surface);
   color: var(--color-neutral);
   font-weight: var(--font-weight-medium);
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  text-align: center;
 }
 .p10pay__closed--ask {
+  text-align: start;
   display: block;
   font-weight: var(--font-weight-regular);
 }
@@ -334,19 +415,21 @@
   }
 }
 
-@media (max-width: 1390px) {
-  .p10calc.formgrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 @media (max-width: 1100px) {
-  .p10calc.formgrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .p10donut {
+    width: 108px;
+    height: 108px;
+    margin: 2px auto 6px;
+    border-width: 14px;
   }
-}
-@media (max-width: 900px) {
-  .p10reports {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .p10chart {
+    height: 136px;
+  }
+  .p10part {
+    margin: 6px 0 4px;
+  }
+  .p10rails li {
+    margin-block: 4px;
   }
 }
 @media (max-width: 640px) {
@@ -355,8 +438,19 @@
   }
   .p10reports {
     grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  .p10report {
+    padding: 5px 10px;
   }
   .p10chart {
-    height: 145px;
+    height: 128px;
+  }
+  .p10wide {
+    display: none;
+  }
+  .p10fit .kpi__value {
+    font-size: 17px;
+    line-height: 1.5;
   }
 }

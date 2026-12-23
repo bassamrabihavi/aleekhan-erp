@@ -23,9 +23,12 @@ import { capturePlan, clampToView, gridFor, structureSimilarity, type CapturePla
 import { login, SYN_PW_P2, type Person, type Session } from "../phase02-helpers";
 import { worldPy, type World5 } from "../phase05-seed";
 import { world6Py, type World6 } from "../phase06-seed";
+import { seedFidelity10 } from "../phase10-helpers";
 
 test.describe.configure({ mode: "serial" });
-test.setTimeout(1_800_000); // 06.5: 30 pages x 4 widths take ~20 min (23 pages fitted 15 min); a run-time limit, not a scoring parameter
+test.setTimeout(2_700_000); // 10.5: 34 pages x 4 widths (30 pages took ~20 min); a run-time limit, not a scoring parameter
+/** 10.5: these pages are opened by their own synthetic viewer (seedFidelity10), the earlier pages by the viewer of SEED. */
+const P10_PAGES = ["34", "35", "37", "38"];
 
 const RUN = Date.now().toString(36).slice(-5);
 const specPath = (page: string) => path.join(SPEC_DIR, `page-${page}.json`);
@@ -540,12 +543,24 @@ test("@fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against
 });
 
 test("@fidelity built pages: score per page per width, baseline + side-by-side screenshots", async ({ browser }) => {
+  const only = (process.env.FIDELITY_PAGES ?? "").split(",").filter(Boolean);
   const sd = seed();
-  const s = await login(browser, sd.person);
+  const main = await login(browser, sd.person);
+  const p10 = only.length === 0 || only.some((p) => P10_PAGES.includes(p)) ? await login(browser, seedFidelity10(RUN).people.viewer) : null;
   // REV-0481: score the settled layout. The shell animates its content padding (230 ms) when the width class changes
   // (setViewportSize 768 -> 390); a measurement taken inside that transition gave run-to-run score differences.
   // prefers-reduced-motion is the app's own switch that sets every transition duration to 0 (tokens.css).
-  await s.page.emulateMedia({ reducedMotion: "reduce" });
+  for (const x of [main, p10]) await x?.page.emulateMedia({ reducedMotion: "reduce" });
+  // FIDELITY_P34_INCOMPLETE=1 (10.5, a second measurement beside the gate run): page 34 with an estimate made through the
+  // UI, INCOMPLETE under the server's open cost policy, i.e. the state every real estimate has until DEC-021 is closed
+  let p34: string | null = null;
+  if (process.env.FIDELITY_P34_INCOMPLETE === "1" && p10) {
+    await p10.page.goto("/#/pricing");
+    await p10.page.getByTestId("calc-quantity").fill("750");
+    await p10.page.getByTestId("calc-submit").click();
+    await expect(p10.page.getByTestId("why-incomplete")).toBeVisible();
+    p34 = new URL(p10.page.url()).hash.slice(1);
+  }
   const vars: Record<string, string> = {
     product_id: sd.product_id,
     style_id: sd.style_id,
@@ -570,11 +585,11 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   const results: PageResult[] = [];
   const helper = await browser.newPage();
   await helper.setContent("<!doctype html><html><body></body></html>");
-  const only = (process.env.FIDELITY_PAGES ?? "").split(",").filter(Boolean);
-  const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17", "05", "06", "15", "16", "03", "30", "31", "32", "51", "49", "18", "19", "20", "24", "43", "44"].filter((p) => only.length === 0 || only.includes(p));
+  const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17", "05", "06", "15", "16", "03", "30", "31", "32", "51", "49", "18", "19", "20", "24", "43", "44", ...P10_PAGES].filter((p) => only.length === 0 || only.includes(p));
   for (const page of pages) {
     const spec = readSpec(page);
-    const route = spec.route.replace(/\{(\w+)\}/g, (_m, k: string) => vars[k] ?? `{${k}}`);
+    const s = P10_PAGES.includes(page) && p10 ? p10 : main;
+    const route = page === "34" && p34 ? p34 : spec.route.replace(/\{(\w+)\}/g, (_m, k: string) => vars[k] ?? `{${k}}`);
     const per: WidthResult[] = [];
     for (const w of WIDTHS) {
       await openBuilt(s, spec, route, w);
@@ -590,7 +605,7 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
     results.push(pageResult(spec, per));
   }
   await helper.close();
-  await s.ctx.close();
+  for (const x of [main, p10]) await x?.ctx.close();
   const commit = process.env.ALEEKHAN_BUILD_COMMIT ?? "unknown";
   // REV-0481: record whether the measured tree is the commit (reports/ excluded: the run writes there) and the runtime
   const st = spawnSync("git", ["status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)reports"], { cwd: REPO, encoding: "utf8" });
@@ -605,6 +620,6 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   );
   fs.writeFileSync(path.join(OUT_DIR, "BASELINE.md"), renderMarkdown(results, meta), "utf8");
   for (const r of results) expect(r.widths).toHaveLength(WIDTHS.length);
-  if (only.length === 0) expect(results).toHaveLength(30); // the gate run scores every page
+  if (only.length === 0) expect(results).toHaveLength(34); // the gate run scores every page
   if (process.env.FIDELITY_ENFORCE === "1") for (const r of results) expect(r.min, `page ${r.page}`).toBeGreaterThanOrEqual(THRESHOLD);
 });

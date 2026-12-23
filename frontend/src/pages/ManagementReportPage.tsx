@@ -14,11 +14,12 @@ import { DisabledAction, JalaliDateField, Kpi, PageHead, PageInfoButtons } from 
 import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
-import { formatJalaliDate, isoToJalali, jalaliMonthLength, toGregorian, todayTehranIso } from "../lib/jalali";
+import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
 import { METRIC_STATE, METRIC_STATUS, OPEN10 } from "../lib/labels10";
 import { faNumber } from "../lib/money10";
+import { periodOf, type Span } from "../lib/period10";
 import { useMetrics } from "../lib/queries10";
 import { Section, ToggleBar } from "./phase05Shared";
 import { ActionError10, DeniedPage } from "./phase10Shared";
@@ -26,25 +27,6 @@ import { ActionError10, DeniedPage } from "./phase10Shared";
 const PAGE = "گزارش‌ها و تحلیل · صفحه ۳۵";
 const TITLE = "گزارش‌ها و داشبورد مدیریتی";
 const NOT_DEFINED = "تعریف مصوب ندارد";
-
-export type Span = "day" | "week" | "month";
-const iso = (d: Date): string => d.toISOString().slice(0, 10);
-
-/** The period of a toggle that contains `day` (Tehran calendar day): the day, the week from Saturday, the Jalali month. */
-export function periodOf(span: Span, day: string): { from: string; to: string } {
-  const d = new Date(`${day}T00:00:00Z`);
-  if (span === "day") return { from: day, to: day };
-  if (span === "week") {
-    const from = new Date(d.getTime() - ((d.getUTCDay() + 1) % 7) * 86_400_000);
-    return { from: iso(from), to: iso(new Date(from.getTime() + 6 * 86_400_000)) };
-  }
-  const j = isoToJalali(day) ?? [1, 1, 1];
-  const at = (n: number): string => {
-    const [y, m, dd] = toGregorian(j[0], j[1], n);
-    return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
-  };
-  return { from: at(1), to: at(jalaliMonthLength(j[0], j[1])) };
-}
 
 export function ManagementReportPage() {
   const { can } = useAuth();
@@ -85,11 +67,12 @@ function Report() {
           </>
         }
       />
+      <p className="p10state" role="status" data-testid="report-state">{metrics.isLoading ? "در حال دریافت شاخص‌ها…" : metrics.isError ? "شاخص‌ها دریافت نشد؛ عددی نمایش داده نمی‌شود." : published.length === 0 ? "هنوز شاخصی منتشر نشده است؛ کارت‌ها عدد ندارند." : `${toFaDigits(published.length)} شاخص منتشر شده است.`}</p>
       <ul className="kpis" data-fid="kpis" aria-label="شاخص‌های مدیریتی">
         <Kpi label="سریال فعال" value="—" note={NOT_DEFINED} testId="kpi-serials" />
         <Kpi label="تحقق خروجی استاندارد" value="—" note={NOT_DEFINED} testId="kpi-output" />
         <Kpi label="تعهدهای در خطر" value="—" note={NOT_DEFINED} testId="kpi-commitments" />
-        <Kpi label="فروش/وصول" value="— در دسترس نیست" note="منبع مالی ندارد (UNAVAILABLE)" tone="critical" testId="kpi-sales" />
+        <Kpi label="فروش/وصول" value="—" note="در دسترس نیست (UNAVAILABLE)؛ بدون منبع" tone="critical" testId="kpi-sales" />
       </ul>
       <div className="grid-main grid-main--p51">
         <Trend published={published} loading={metrics.isLoading} failed={metrics.isError} onLineage={setLineage} />
@@ -178,7 +161,7 @@ function Trend({ published, loading, failed, onLineage }: { published: MetricRev
 }
 
 /** One stored value with everything that says how far it can be trusted. */
-export function Value({ v, unit, onLineage }: { v: MetricValue; unit: string; onLineage: (v: MetricValue) => void }) {
+function Value({ v, unit, onLineage }: { v: MetricValue; unit: string; onLineage: (v: MetricValue) => void }) {
   const usable = v.state === "OK" || v.state === "STALE";
   return (
     <li className="p10value" data-testid="metric-value" data-state={v.state}>

@@ -21,8 +21,9 @@ import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
 import { CERTIFICATE_STATUS, faCount, OPEN10, PERIOD_STATUS, RESTRICTED, TRAINING_RESULT, UUID } from "../lib/labels10";
 import { pickMember, pickResourceClass } from "../lib/pickers10";
+import { usePayRequests } from "../lib/payRequests";
 import { liveRow, useAll10, useClassNames, useMemberNames, useMemberSkills } from "../lib/queries10";
-import { NewPayRequest, NewPayRequestButton, PayBox, PayRequests, usePayRequests } from "./HrPay";
+import { NewPayRequest, NewPayRequestButton, PayBox, PayRequests } from "./HrPay";
 import { Section } from "./phase05Shared";
 import { ActionError10, DecideCell, DecisionDialog, DeniedPage, FormButtons, P10Tabs, RefField, TextDialog } from "./phase10Shared";
 
@@ -121,7 +122,7 @@ function Workspace() {
             <Field label="شیفت">{(id) => <select id={id} className="input" disabled title="شیفت افراد در داده این صفحه نیست."><option>در این صفحه داده ندارد</option></select>}</Field>
             {typing ? <Field label="شناسه فرد">{(id) => <input id={id} className="input" dir="ltr" autoComplete="off" value={typed} aria-invalid={typed !== "" && !UUID.test(typed)} onChange={(e) => { setTyped(e.target.value.trim()); }} data-testid="member-id" />}</Field> : null}
           </div>
-          {may && !members.readable ? <p className="p10hint" data-testid="members-closed">نام افراد برای نقش شما باز نیست ({PERM5.workforceRead})؛ افراد این فهرست با شناسه کوتاه نشان داده می‌شوند.</p> : null}
+          {may && !members.readable ? <p className="p10hint" data-testid="members-closed">نام افراد برای نقش شما باز نیست ({PERM5.workforceRead})؛ شناسه کوتاه نشان داده می‌شود.</p> : null}
           <h3 className="p10part">مهارت‌های ثبت‌شده</h3>
           {may ? (
             <DataView query={skills} loading="در حال دریافت مهارت‌ها…" errorTitle="مهارت‌ها دریافت نشد">
@@ -152,7 +153,7 @@ function Workspace() {
         <Section fid="pay-effect" title="عملکرد، آموزش و تأثیر بر حقوق" titleId="p38-pay" testId="pay-effect">
           <ul className="bullets bullets--tight">
             <li className="bullet"><strong>خلاصه عملکرد ۳/۶/۱۲ ماه</strong><p>داده آن با فاز ۷ می‌آید؛ اکنون خلاصه‌ای نیست.</p></li>
-            <li className="bullet"><strong>مقایسه منصفانه</strong><p>پیچیدگی OPC و توقف خارج از کنترل باید لحاظ شود؛ بدون آن مقایسه‌ای نشان داده نمی‌شود.</p></li>
+            <li className="bullet"><strong>مقایسه منصفانه</strong><p>پیچیدگی OPC و توقف باید لحاظ شود؛ مقایسه‌ای نیست.</p></li>
             <li className="bullet"><strong>تصمیم انسانی</strong><p>سامانه تغییر حقوق را پیشنهاد یا خودکار اجرا نمی‌کند.</p></li>
           </ul>
           <PayBox memberId={memberId} memberLabel={memberId ? label(memberId) : null} />

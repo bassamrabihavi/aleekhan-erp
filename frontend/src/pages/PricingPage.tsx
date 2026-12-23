@@ -3,7 +3,7 @@
 // the server; a missing input is a named text (never zero, never a partial sum), a figure the reader may not see is
 // «دسترسی محدود». Not built because rejected: «تخمین بدون OPC», a copied similar sample, a drawn curve between
 // quantities. The currency is rial only (P10-D2 open).
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { g10, get10, K10, PERM10, send10, type Estimate, type Quote, type QuoteRevision } from "../api/phase10";
@@ -68,7 +68,7 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
   const priceProblems = (e?.lines ?? []).filter((l) => l.problem === "MATERIAL_PRICE_MISSING" || l.problem === "MATERIAL_PRICE_EXPIRED").length;
   const stateText = !e ? (loading ? "…" : "—") : e.lines ? (priceProblems > 0 ? "نیازمند تکمیل" : e.lines.some((l) => l.component === "MATERIAL") ? "معتبر" : "—") : RESTRICTED;
   const figure = (v: string | null | undefined): string => (!e ? (loading ? "…" : "—") : v === undefined ? RESTRICTED : v === null ? "ناقص" : rial(v));
-  const versionsNote = e ? `${e.estimate_no} · ${formatJalaliDate(e.as_of)}` : "برآوردی انتخاب نشده است";
+  const versionsNote = e ? `\u2066${e.estimate_no}\u2069 · ${formatJalaliDate(e.as_of)}` : "برآوردی انتخاب نشده است";
 
   return (
     <>
@@ -182,7 +182,7 @@ function Calculator({ list, selected, query, listQuery, mayRead, onReview }: Cal
               </select>
             )}
           </Field>
-          <JalaliDateField label="تاریخ مبنای قیمت و نرخ" hint="قیمت و نرخ همین روز به کار می‌رود." value={asOf} onChange={setAsOf} testId="calc-asof" />
+          <JalaliDateField label="تاریخ مبنای قیمت و نرخ" value={asOf} onChange={setAsOf} testId="calc-asof" />
         </div>
         <h3 className="p10part">جزئیات هزینه بر واحد</h3>
         {!mayRead ? <p className="state" role="status">برآوردها برای نقش شما قابل مشاهده نیست (costing.estimate.read).</p> : selected || query.isError ? (
@@ -194,7 +194,7 @@ function Calculator({ list, selected, query, listQuery, mayRead, onReview }: Cal
         )}
         <ActionError10 error={action.error} />
         <div className="rowbuttons">
-          <span className="p10hint">{why ?? "برای محاسبه دوباره، تعداد یا مبنا را تغییر دهید؛ برآورد قبلی می‌ماند."}</span>
+          {why ? <span className="p10hint" data-testid="calc-why">{why}</span> : <span className="p10hint p10wide">برای محاسبه دوباره، تعداد یا مبنا را تغییر دهید؛ برآورد قبلی می‌ماند.</span>}
           <span className="actions6">
             {selected ? <ReviewButton e={selected} onReview={onReview} /> : null}
             <button type="submit" className="btn btn--outline btn--compact" disabled={why !== null || action.pending} data-testid="calc-submit">{action.pending ? "در حال محاسبه…" : "محاسبه"}</button>
@@ -286,7 +286,7 @@ function LineDetails({ e }: { e: Estimate }) {
           <tbody>
             {(e.lines ?? []).map((l, i) => (
               <tr key={`${l.component}-${l.source_id ?? ""}-${l.opc_operation_id ?? ""}-${String(i)}`}>
-                <td>{COMPONENT_FA[l.component]?.label ?? l.component}</td>
+                <td>{COMPONENT_FA[l.component].label}</td>
                 <td>{l.input_qty === null ? "نامعلوم" : faNumber(l.input_qty)} <bdi dir="ltr">{l.input_unit}</bdi></td>
                 <td><Money value={l.amount_rial} problem={l.problem} /></td>
                 <td>{l.source_id ? <code dir="ltr" title={l.source_id}>{shortId(l.source_id)}</code> : "—"}{l.source_revision_no ? ` · نسخه ${toFaDigits(l.source_revision_no)}` : ""}</td>
@@ -359,7 +359,7 @@ function Curve({ list, selected, loading }: { list: Estimate[]; selected: Estima
 // ------------------------------------------------------------------------------------------------ versions
 type View = "all" | "estimates" | "quotes";
 
-function Versions({ estimates, quotes, selectedId, listQuery, quotesFailed, onQuote }: { estimates: Estimate[]; quotes: Quote[]; selectedId: string | null; listQuery: ReturnType<typeof useEstimates> | ReturnType<typeof useQuotes>; quotesFailed: boolean; onQuote: (id: string) => void }) {
+function Versions({ estimates, quotes, selectedId, listQuery, quotesFailed, onQuote }: { estimates: Estimate[]; quotes: Quote[]; selectedId: string | null; listQuery: UseQueryResult; quotesFailed: boolean; onQuote: (id: string) => void }) {
   const [view, setView] = useState<View>("all");
   const [limit, setLimit] = useState(ROWS);
   const names = useCustomerNames();
@@ -368,7 +368,7 @@ function Versions({ estimates, quotes, selectedId, listQuery, quotesFailed, onQu
   quoteRows.sort((a, b) => b.q.quote_no.localeCompare(a.q.quote_no) || b.r.revision_no - a.r.revision_no);
   const rows = [
     ...(view === "estimates" ? [] : quoteRows.map((x) => ({ kind: "quote" as const, ...x }))),
-    ...(view === "quotes" ? [] : estimates.map((e) => ({ kind: "estimate" as const, e }))),
+    ...(view === "quotes" ? [] : [...estimates.filter((e) => e.id === selectedId), ...estimates.filter((e) => e.id !== selectedId)].map((e) => ({ kind: "estimate" as const, e }))), // the shown one first: the answers have no creation time to sort by
   ];
   return (
     <Section

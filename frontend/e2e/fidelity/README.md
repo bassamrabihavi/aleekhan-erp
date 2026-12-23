@@ -1,4 +1,4 @@
-# DEC-061 UI fidelity harness (PHASE_02 pages 1, 2, 4, 29, 33; PHASE_03 pages 7–14, 17; PHASE_04 pages 5, 6, 15, 16; PHASE_05 pages 3, 30, 31, 32, 51; PHASE_06 pages 18, 19, 20, 24, 43, 44, 49)
+# DEC-061 UI fidelity harness (PHASE_02 pages 1, 2, 4, 29, 33; PHASE_03 pages 7–14, 17; PHASE_04 pages 5, 6, 15, 16; PHASE_05 pages 3, 30, 31, 32, 51; PHASE_06 pages 18, 19, 20, 24, 43, 44, 49; PHASE_10 pages 34, 35, 37, 38)
 
 DEC-061 is the employer's rule of 2026-11-17. A page is accepted only when this test shows **at least 95 %**
 match with its design-catalogue mockup at **every** width: 1440, 1180, 768 and 390. The threshold is
@@ -406,6 +406,21 @@ issue and revisions) only **below all mockup content**, or in a separate tab or 
 4. **Report.** Per width: `layout` (after the penalty), `in place` (before it), `extra_above` (count) and the labels
    of the offending sections (`tag.class[testid] «heading»`) in `BASELINE.md` / `baseline.json`. The free extra
    sections (below all mockup regions) are listed too (`extra_free`), so that a reader can see the scan found them.
+
+## PHASE_10 pages (10.5)
+
+Pages 34, 35 (sheet `29_36_commercial_planning_admin`) and 37, 38 (`37_44_hr_workflow_docs_data`) have HTML mockups;
+their specs are extracted (`MOCKUPS_P10` in `config.ts`). Weights, threshold and tolerances are unchanged. The full run
+has 34 pages; its run-time limit is 2700 s.
+
+- **Own viewer.** The PHASE_10 pages are opened by a separate synthetic person (`seedFidelity10`: cost officer,
+  commercial manager, HR officer, management viewer), so the menu of the earlier pages' viewer does not change.
+- **Page 34 state.** The seed closes the open cost policy in the SEED process only (TEST-ONLY) to get complete estimates
+  at 100 / 250 / 500 / 1000 / 2000 pieces: the form of the prototype. The server keeps the policy open, so a real
+  estimate is INCOMPLETE and has one more notice. `FIDELITY_P34_INCOMPLETE=1 FIDELITY_PAGES=34` measures that state.
+- **Page 37** is `later_phase: PHASE_07` in its four panels: an honest note, no figure.
+- **Pages 35 and 37** show «—» where the prototype has demo figures (`excluded` in the specs).
+- `tools/p10_fit_css.py` writes `src/styles/phase10-fit.css` (`--check` compares it).
 
 ## Reproducibility (04.8 rework, REV-0481)
 

@@ -28,7 +28,7 @@ const PAGE = "بازرگانی و مالی · صفحه ۳۴";
 const TITLE = "نرخ دستمزد، ماشین و سربار";
 const CLOSED_KIND: Record<RateKind, string | null> = {
   MACHINE: null,
-  LABOUR: `نرخ دستمزد دستی وارد نمی‌شود؛ از پرداخت واقعی گروه مهارت محاسبه می‌شود و این محاسبه تا تکمیل ${OPEN10.costing.id} بسته است.`,
+  LABOUR: `نرخ دستمزد دستی وارد نمی‌شود؛ از پرداخت واقعی گروه مهارت محاسبه می‌شود. محاسبه نرخ دستمزد هنوز فعال نشده است.`,
   OVERHEAD: `هنوز محرک سربار مصوبی نیست (${OPEN10.costing.id})؛ نسخه نرخ پذیرفته نمی‌شود.`,
 };
 
@@ -51,7 +51,7 @@ export function RatesPage({ cardId }: { cardId: string | null }) {
             <PageInfoButtons
               help={<p>برای هر گروه نفر یا ماشین یک کارت نرخ هست و هر تغییر، نسخه تازه‌ای با تاریخ شروع است. نرخ تأییدشده ویرایش نمی‌شود. نرخ دستمزد دستی وارد نمی‌شود.</p>}
               owner="مالی"
-              sources={[{ label: "نرخ ماشین", detail: "ورود کارشناس بها و تأیید مدیر مالی (MFA)" }, { label: "نرخ دستمزد", detail: "پرداخت واقعی گروه مهارت؛ محاسبه بسته است (DEC-021)" }]}
+              sources={[{ label: "نرخ ماشین", detail: "ورود کارشناس بها و تأیید مدیر مالی (MFA)" }, { label: "نرخ دستمزد", detail: "پرداخت واقعی گروه مهارت؛ محاسبه هنوز فعال نشده است" }]}
             />
             {can(PERM10.ratePropose) ? <button type="button" className="btn btn--primary btn--compact" onClick={() => { setCreating(true); }} data-testid="card-new">کارت نرخ جدید</button> : <DisabledAction primary label="کارت نرخ جدید" reason="ساخت کارت نقش کارشناس بهای تمام‌شده می‌خواهد (costing.rate.propose)." />}
           </>

@@ -11,7 +11,7 @@
     min-height: 33.0cqw;
   }
   .p10fit--p34 [data-fid="calculator"] .p3tablewrap {
-    max-height: max(150px, calc(33.0cqw - 215px));
+    max-height: max(128px, calc(33.0cqw - 255px));
     overflow: auto;
   }
   .p10fit--p34 [data-fid="curve"] {
@@ -21,7 +21,7 @@
     min-height: 16.9cqw;
   }
   .p10fit--p34 [data-fid="versions"] .p3tablewrap {
-    max-height: max(150px, calc(16.9cqw - 65px));
+    max-height: max(128px, calc(16.9cqw - 65px));
     overflow: auto;
   }
   .p10fit--p35 [data-fid="kpis"] {
@@ -61,7 +61,7 @@
     min-height: 29.8cqw;
   }
   .p10fit--p38 [data-fid="skill-file"] .p3tablewrap {
-    max-height: max(150px, calc(29.8cqw - 215px));
+    max-height: max(128px, calc(29.8cqw - 215px));
     overflow: auto;
   }
   .p10fit--p38 [data-fid="pay-effect"] {
@@ -71,7 +71,7 @@
     min-height: 13.6cqw;
   }
   .p10fit--p38 [data-fid="requests"] .p3tablewrap {
-    max-height: max(150px, calc(13.6cqw - 95px));
+    max-height: max(128px, calc(13.6cqw - 95px));
     overflow: auto;
   }
 }
@@ -83,7 +83,7 @@
     min-height: 46.4cqw;
   }
   .p10fit--p34 [data-fid="calculator"] .p3tablewrap {
-    max-height: max(150px, calc(46.4cqw - 215px));
+    max-height: max(128px, calc(46.4cqw - 255px));
     overflow: auto;
   }
   .p10fit--p34 [data-fid="curve"] {
@@ -93,7 +93,7 @@
     min-height: 20.9cqw;
   }
   .p10fit--p34 [data-fid="versions"] .p3tablewrap {
-    max-height: max(150px, calc(20.9cqw - 65px));
+    max-height: max(128px, calc(20.9cqw - 65px));
     overflow: auto;
   }
   .p10fit--p35 [data-fid="kpis"] {
@@ -133,7 +133,7 @@
     min-height: 38.7cqw;
   }
   .p10fit--p38 [data-fid="skill-file"] .p3tablewrap {
-    max-height: max(150px, calc(38.7cqw - 215px));
+    max-height: max(128px, calc(38.7cqw - 215px));
     overflow: auto;
   }
   .p10fit--p38 [data-fid="pay-effect"] {
@@ -143,7 +143,7 @@
     min-height: 16.8cqw;
   }
   .p10fit--p38 [data-fid="requests"] .p3tablewrap {
-    max-height: max(150px, calc(16.8cqw - 95px));
+    max-height: max(128px, calc(16.8cqw - 95px));
     overflow: auto;
   }
 }
@@ -155,7 +155,7 @@
     min-height: 67.8cqw;
   }
   .p10fit--p34 [data-fid="calculator"] .p3tablewrap {
-    max-height: max(150px, calc(67.8cqw - 215px));
+    max-height: max(128px, calc(67.8cqw - 255px));
     overflow: auto;
   }
   .p10fit--p34 [data-fid="curve"] {
@@ -165,7 +165,7 @@
     min-height: 30.5cqw;
   }
   .p10fit--p34 [data-fid="versions"] .p3tablewrap {
-    max-height: max(150px, calc(30.5cqw - 65px));
+    max-height: max(128px, calc(30.5cqw - 65px));
     overflow: auto;
   }
   .p10fit--p35 [data-fid="kpis"] {
@@ -205,7 +205,7 @@
     min-height: 52.8cqw;
   }
   .p10fit--p38 [data-fid="skill-file"] .p3tablewrap {
-    max-height: max(150px, calc(52.8cqw - 215px));
+    max-height: max(128px, calc(52.8cqw - 215px));
     overflow: auto;
   }
   .p10fit--p38 [data-fid="pay-effect"] {
@@ -215,7 +215,7 @@
     min-height: 24.5cqw;
   }
   .p10fit--p38 [data-fid="requests"] .p3tablewrap {
-    max-height: max(150px, calc(24.5cqw - 95px));
+    max-height: max(128px, calc(24.5cqw - 95px));
     overflow: auto;
   }
 }
@@ -227,7 +227,7 @@
     min-height: 133.5cqw;
   }
   .p10fit--p34 [data-fid="calculator"] .p3tablewrap {
-    max-height: max(150px, calc(133.5cqw - 215px));
+    max-height: max(128px, calc(133.5cqw - 315px));
     overflow: auto;
   }
   .p10fit--p34 [data-fid="curve"] {
@@ -237,7 +237,7 @@
     min-height: 58.0cqw;
   }
   .p10fit--p34 [data-fid="versions"] .p3tablewrap {
-    max-height: max(150px, calc(58.0cqw - 65px));
+    max-height: max(128px, calc(58.0cqw - 65px));
     overflow: auto;
   }
   .p10fit--p35 [data-fid="kpis"] {
@@ -277,7 +277,7 @@
     min-height: 107.0cqw;
   }
   .p10fit--p38 [data-fid="skill-file"] .p3tablewrap {
-    max-height: max(150px, calc(107.0cqw - 215px));
+    max-height: max(128px, calc(107.0cqw - 215px));
     overflow: auto;
   }
   .p10fit--p38 [data-fid="pay-effect"] {
@@ -287,7 +287,7 @@
     min-height: 46.5cqw;
   }
   .p10fit--p38 [data-fid="requests"] .p3tablewrap {
-    max-height: max(150px, calc(46.5cqw - 95px));
+    max-height: max(128px, calc(46.5cqw - 95px));
     overflow: auto;
   }
 }
