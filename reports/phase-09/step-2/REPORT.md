@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_09 (NOT formally started)
 STEP: 09.2, part A only
-COMMIT SHA: PENDING (base 5640843)
+COMMIT SHA: dbc940b (base 5640843)
 BRANCH/PR: claude/project-thread-3syo2e
 STATUS: PARTIAL by design - the five tables that need PHASE_02 only
 TIME OF REPORT (UTC): 2026-12-23
@@ -101,3 +101,13 @@ Points 2 and 3 are **not** fixed: they are rights of PHASE_06, whose security st
 
 ## 9. Rollback
 `python manage.py migrate platform_core 0059_phase06_profile_revision_decision_guard` (refused while a row exists), then revert the commit.
+
+## 10. Verification by the orchestrator (2026-12-23, after the partial UNIQUE)
+| Command | Outcome | Log |
+|---|---|---|
+| ruff, mypy (514 files), `makemigrations --check`, secret scan | PASS | terminal only, no log kept |
+| new tests + PHASE_09 pure / contract | 96 passed | `20_orch_phase09.log` |
+| `test_schema`, integration events, PHASE_06 matrix | 30 passed | `21_orch_related.log` |
+| PHASE_03 – 06 migration tests | see log | `22_orch_…`, `23_orch_…` |
+| `db_roundtrip.sh` | see log | `24_orch_db_roundtrip.log` |
+| `roles_check.sh` | 287 passed, 2 failed: the two PHASE_06 tables of migration 0058, fixed by PHASE_06 in its 06.7 | `25_orch_roles_check.log` |
