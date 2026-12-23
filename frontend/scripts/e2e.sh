@@ -115,8 +115,10 @@ if [ "${E2E_FIDELITY:-0}" = "1" ]; then
   echo "== results: fidelity rc=$rc"
   exit "$rc"
 fi
-echo "== playwright: real backend (build commit $E2E_EXPECT_COMMIT)"
-npx playwright test
+echo "== playwright: real backend (build commit $E2E_EXPECT_COMMIT)${E2E_SPECS:+ specs: $E2E_SPECS}"
+# E2E_SPECS (optional, 06.5): a space-separated list of spec files for a step's related-only run (DEC-083)
+# shellcheck disable=SC2086
+npx playwright test ${E2E_SPECS:-}
 rc1=$?
 
 echo "== playwright: backend stopped (E2E_MODE=backend-down)"
