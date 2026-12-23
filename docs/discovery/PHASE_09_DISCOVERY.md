@@ -109,7 +109,7 @@ nothing to receive for them.
 | PHASE_05 | firm demand of the outstanding quantity of a partly delivered order | C9-14 |
 
 If either phase answers differently, §5 and the fragment change before 09.2. Nothing in 09.2 with a foreign key to
-those tables is written until their schemas are committed.
+those tables is written until their schemas are committed (parts A and B: §5).
 
 ## 5. Data table (for 09.2)
 Conventions of the repository: UUID key, `created/updated_at/by`, `row_version` except append-only tables, audit row and
@@ -133,8 +133,13 @@ shoe of a pair is not representable and is refused as a unit).
 | `dispatch_return`, `dispatch_return_outcome` | return_no, shipment_line FK, receipt FK or graded qc_release FK (exactly one), origin (REFUSED / AFTER_ACCEPTANCE / DISPATCH_ENTRY_ERROR / RECEIPT_ENTRY_ERROR / GRADE_ERROR), qty > 0, counted_qty, reason, state, received_by/at; lines after re-inspection: disposition, qty, new qc_release FK NULL | counted ≤ qty; per line and origin: counted (or authorised, before the count) ≤ refused, ≤ received, or ≤ in transit (`return_refusals`); Σ dispositions = counted |
 | `dispatch_serial_closeout` | serial FK, seq, action (CLOSE / REOPEN), cause, quantities at that moment, triggered_by | append-only; UNIQUE(serial, seq) |
 
-Provisional migration order: M9-1 schema without foreign keys to PHASE_07/08 is **not** useful (every receipt needs a QC
-release), so 09.2 waits for their tables.
+**Build order (2026-12-23 07:45 UTC).** PHASE_07 has committed and reviewed its batch and receipt tables; PHASE_08 has reviewed its
+quality core, but not the QC release record. So 09.2 is built in two parts:
+- **Part A, now:** `fg_location`, `dispatch_sales_document`, `dispatch_sales_document_line`, `dispatch_shipment`,
+  `dispatch_shipment_line`. They need PHASE_02 only. The database refuses every shipment state after DOCUMENT_MATCHED,
+  because nothing can prove a pick or a departure yet (fails closed).
+- **Part B, after the QC release record is committed and reviewed:** receipt, discrepancy, ledger, balance, count, pick, delivery proof, return, closeout,
+  and the opening of the later shipment states with their guards.
 
 ## 6. Invariants and quantity rules
 ### 6.1 Invariants (engine and database)
