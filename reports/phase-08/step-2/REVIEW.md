@@ -1,3 +1,45 @@
+# R2 — rework in bf895c9
+
+VERDICT: PASS (R2; advisory: work-ahead, PHASE_08 not formally started, DEC-036 open; partial scope of 08.2)
+PHASE/STEP: PHASE_08 / 08.2 — Database, independent part, rework of REV-1220 – REV-1226    COMMIT: bf895c9 (report sha b7bbea4, base b5bf1a5)
+REVIEWER: aleekhan-reviewer (independent, no source change), 2026-12-23, detached worktree at b7bbea4; probes in a scratch copy, databases `test_rev*`
+
+No P0 / P1 / P2 open in this step. REV-1220 – REV-1226 are fixed. REV-1227 stays open with the orchestrator.
+
+EARLIER ISSUES (R1):
+- REV-1220 FIXED. `content_editors` is written by the database. My four R1 probes (grade, standard rows, permit, action plan) are refused now. Rejecting or revoking a permit by an editor is refused by the engine only; the database accepts the rejection (probed; declared in REPORT §11).
+- REV-1221 FIXED. VERIFIED needs a file added after the last plan approval, and the database sets the time (`phase08_ncr_guard`, `phase08_ncr_evidence_guard`; test passes). A file added after that approval but before the effectiveness check still counts at database level; the engine adds its files in the verify command itself.
+- REV-1222 FIXED as written: approved revision of the customer, package of the serial, open window. Two cases remain: REV-1240 in `step-3/REVIEW.md`.
+- REV-1223 FIXED. The insert is refused (`ck_quality_grade_approved`, probed; `ck_quality_defect_approved`, test).
+- REV-1224 FIXED. The mix is refused in both directions (exclusion constraint, test).
+- REV-1225 FIXED. Subject of the defect code compared (test); an approval without a start is refused (probed).
+- REV-1226 FIXED. Tests added; log 11 shows both triggers detected. I did not repeat that mutation run.
+- REV-1227 OPEN (orchestrator). `grep "DEC-019" control/decisions/DECISION_LOG.md` still ends at Q2 on this branch.
+
+CHECKS:
+- R01 ✔ Rework touches the quality models, migrations a and b, factories, tests and documents only.
+- R02 ✔ Nothing seeded; new guards on proposed rules are listed in INTEGRATION_NOTES §7.
+- R03 ✔ Reviewer runs: `db_roundtrip.sh` ROUNDTRIP OK, schema diff empty (41282 lines); `makemigrations --check` no changes. Periods of one standard never overlap (`ex_quality_spec_revision_in_force`). The migrations were edited in place, which is acceptable only while they are applied to no lasting database; I did not check other machines.
+- R04 ✔ Race tests pass, including two approvals of one standard and a retirement against a permit approval.
+- R05 ✔ Life cycles equal the engine state machines (test).
+- R06 ✔ Contract valid; `effective_to` and the refusal reasons added.
+- R07 n/a No UI.
+- R08 ✔ `secret_scan.py`: findings=0. `roles_check.sh`: passed=307, failed=0 (reviewer run).
+- R09 ✔ No write to a table of another module.
+- R10 n/a No integration code.
+- R11 ✔ Rollback guard tests pass.
+- R12 ✔ Reproduced: schema and race tests 53 passed; contract files plus 08.2 migration tests 1233 passed; ruff 826 files; mypy 525 files. Not repeated: PHASE_03 – 06 migration tests (log 07 is from before the rework, declared; the migration names did not change), related tests of log 06.
+- R13 ✔ Discovery §5 / §6.1, contract, report and integration notes updated and in agreement.
+- R14 n/a Left to the employer at Gate time.
+
+ISSUES: none new in this step. Engine and permit points: REV-1240 – REV-1245 in `reports/phase-08/step-3/REVIEW.md`.
+
+EMPLOYER ATTENTION: مورد تازه‌ای نسبت به نوبت اول نیست.
+
+---
+
+# R1 — first review
+
 VERDICT: PASS (R1; advisory: work-ahead, PHASE_08 not formally started, DEC-036 open; partial scope of 08.2)
 PHASE/STEP: PHASE_08 / 08.2 — Database, independent part    COMMIT: df5bbc5 (follow-ups 797a000, d8695f0; base 57ab5f8)
 REVIEWER: aleekhan-reviewer (independent, no source change), 2026-12-23, detached worktree at d8695f0 (ALEEKHAN_PRIVATE_DIR not set)
