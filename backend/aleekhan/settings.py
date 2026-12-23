@@ -224,6 +224,10 @@ ALEEKHAN_THROTTLE_RATES: dict[str, str] = {
     # rule is the DEC-051 lockout 5 failures / 15 min). Per client IP and per attempted username (hashed key).
     "login_ip": _env_rate("ALEEKHAN_RATE_LOGIN_IP", "20/min"),
     "login_user": _env_rate("ALEEKHAN_RATE_LOGIN_USER", "10/min"),
+    # 10.4 pay writes and reads of a pay value, per person (TECHNICAL DEFAULTS, no business rule: they slow
+    # down guessing and mass reading; every attempt is logged or audited besides).
+    "pay_write": _env_rate("ALEEKHAN_RATE_PAY_WRITE", "30/min"),
+    "pay_view": _env_rate("ALEEKHAN_RATE_PAY_VIEW", "30/min"),
 }
 
 # REV-0015: behind the DEC-042 reverse proxy every client would share the proxy's IP bucket if NUM_PROXIES

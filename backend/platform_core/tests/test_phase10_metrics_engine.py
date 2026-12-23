@@ -202,11 +202,11 @@ def decide(who: Who, rev: MetricRevision, decision: str = "APPROVE") -> MetricRe
 
 
 def publish(who: Who, rev: MetricRevision) -> MetricRevision:
-    return metrics.publish_metric(who.caller, rev.pk, reason="synthetic", expected_version=rev.row_version)
+    return metrics.publish_metric(who.caller, rev.pk, expected_version=rev.row_version)
 
 
 def retire(who: Who, rev: MetricRevision) -> MetricRevision:
-    return metrics.retire_metric(who.caller, rev.pk, reason="synthetic", expected_version=rev.row_version)
+    return metrics.retire_metric(who.caller, rev.pk, expected_version=rev.row_version)
 
 
 @pytest.fixture
@@ -225,8 +225,8 @@ def test_nothing_is_shipped_and_nothing_works_without_a_permission() -> None:
     calls: list[Callable[[], Any]] = [
         lambda: metrics.propose_metric(nobody, **BODY),
         lambda: metrics.decide_metric(nobody, pk, decision="APPROVE", note="x", **v),
-        lambda: metrics.publish_metric(nobody, pk, reason="x", **v),
-        lambda: metrics.retire_metric(nobody, pk, reason="x", **v),
+        lambda: metrics.publish_metric(nobody, pk, **v),
+        lambda: metrics.retire_metric(nobody, pk, **v),
         lambda: metrics.list_metrics(nobody),
         lambda: metrics.query_metric(nobody, metric_code="x", **PERIOD),
         lambda: metrics.get_lineage(nobody, pk),
@@ -456,7 +456,8 @@ def test_lineage_shows_only_rows_the_reader_may_see(
     seer = w.holder("analytics.metric.read", "commercial.order.read")
     first = metrics.get_lineage(seer.caller, snap.pk, limit=2)
     rest = metrics.get_lineage(seer.caller, snap.pk, limit=2, after=int(first["next_cursor"]))
-    matches("MetricLineage", first)
+    page = {"page_size": 2, "next_cursor": first["next_cursor"]}  # as the API puts it
+    matches("MetricLineage", {**{k: v for k, v in first.items() if k != "next_cursor"}, "page": page})
     parts = [r["contribution"] for page in (first, rest) for r in page["rows"]]
     assert sorted(parts) == ["1", "2", "3"] and rest["next_cursor"] is None
     assert first["hidden_row_count"] == rest["hidden_row_count"] == 1

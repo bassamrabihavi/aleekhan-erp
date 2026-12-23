@@ -1,10 +1,10 @@
 """Idempotent form of every HR write (PHASE_10 / 10.3), as ``costing/commands``. The names are the operation
-ids of ``docs/api/phase10-planned.yaml``; ``completeTrainingRecord`` is missing there (10.4).
+ids of ``docs/api/phase10-planned.yaml``.
 
 Pay operations differ in four ways: they emit no event, a refusal is audited, the permission of the operation
 is checked before anything is stored about the request, and the record hashes a keyed fingerprint of the
-request instead of the request (``vault.fingerprints``). The HTTP layer must therefore use
-:func:`run` for them and never hash or store the body itself. Stored answers hold no pay value.
+request instead of the request (``vault.fingerprints``). The HTTP layer (``api/phase10``) therefore uses
+:func:`run` for them and never hashes or stores the body itself. Stored answers hold no pay value.
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ _PAY_PERMISSION: Final[Mapping[str, str]] = MappingProxyType(
 )
 
 
-def _uuid_text(value: Any) -> str | None:
+def uuid_text(value: Any) -> str | None:
     try:
         return str(uuid.UUID(str(value)))
     except ValueError:
@@ -94,7 +94,7 @@ def run(
     def seal(typed: Mapping[str, Any]) -> Sequence[str]:
         return vault.fingerprints(typed, actor_id=caller.user_id, key=key)
 
-    about = _uuid_text(body.get("member_id"))
+    about = uuid_text(body.get("member_id"))
     with pay.refusal_audited(
         caller, f"{pay.REQUEST}.write", pay.REQUEST, target, request_id, member_id=about
     ):

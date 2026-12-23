@@ -77,6 +77,7 @@ bodies, headers or query strings. Rule for all code: no secrets or personal data
 | `DJANGO_DEBUG` | no | `0` | honoured only in dev/test |
 | `ALEEKHAN_RATE_ANON` / `_PRINCIPAL` / `_HEALTH` | no | `60/min` / `600/min` / `120/min` | `<n>/<s\|m\|h\|d>` |
 | `ALEEKHAN_RATE_LOGIN_IP` / `_LOGIN_USER` | no | `20/min` / `10/min` | 01.4: `POST /auth/login` per client IP / per attempted username (technical defaults; lockout = DEC-051) |
+| `ALEEKHAN_RATE_PAY_WRITE` / `_PAY_VIEW` | no | `30/min` / `30/min` | 10.4: pay writes / reads of a pay value per person, on top of `_PRINCIPAL` (technical defaults, no business rule) |
 | `ALEEKHAN_NUM_PROXIES` | staging/prod behind the proxy: `1` | `0` | trusted reverse proxies for `X-Forwarded-For`; `0` = use `REMOTE_ADDR` only (XFF ignored). REV-0015 (00.7): staging/prod refuse to start with `ALEEKHAN_TRUST_PROXY_TLS_HEADER=1` and `NUM_PROXIES=0` (all clients would share the proxy's rate-limit bucket) |
 | `ALEEKHAN_REDIS_URL` | recommended staging/prod | unset → local memory | shared rate-limit counters (see §5) |
 | `ALEEKHAN_TRUST_PROXY_TLS_HEADER` | no | `0` | trust `X-Forwarded-Proto: https` from the proxy |
@@ -668,3 +669,21 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   seeded permissions and holders = matrix v6.0, Idempotency-Key / If-Match per write, unknown record 404, role x
   operation grid), `test_api_phase06_flows.py` (DB-backed flows); successor of
   `test_api_contract_planned_phase06.py`.
+
+## PHASE_10 / 10.4 (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.4.0-draft)
+
+Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 43 of 44 operations are routed;
+`GET /hr/performance-summary` waits for PHASE_07 and is not (404). The merge into `openapi-draft.yaml` is open.
+
+- **Nobody can use it yet.** P10-D1 is open, no PHASE_10 permission or role is seeded: every operation answers
+  403. `POST /hr/labour-rate-runs` is refused for everybody (409 `RULE_NOT_APPROVED`).
+- **Order**: rate limit, session, permission (+ fresh MFA), `Idempotency-Key`, `If-Match`, body, engine. A
+  permission held outside the GLOBAL scope gives an empty list and 404 elsewhere (also for the list of pay
+  requests, because that refusal is audited).
+- **Idempotency** is that of the engine (`commands.run`), not of `api/idempotent.py`. A replay has the status,
+  `ETag` and body of the first answer and `Idempotent-Replayed: true`.
+- **Pay**: a value leaves the server only in the two `POST .../view` operations (purpose in the body, fresh
+  MFA, one access-log row per answer). A refused attempt leaves one DENIED audit row, except above the rate
+  limit. The body is not logged, cached or hashed without a key; the frames that hold it are marked for error
+  reports.
+- Every answer is `no-store`. Fields that the caller may not see are absent.

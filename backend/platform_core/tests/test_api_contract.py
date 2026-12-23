@@ -96,7 +96,10 @@ def _as_template(route: str) -> str:
 def test_route_parity_with_openapi() -> None:
     routes = {_as_template(path) for path, _ in _production_routes()}
     spec_paths = {"api/v1" + p for p in oc.implemented_paths()}
-    assert routes == spec_paths
+    # named exception (10.4): the PHASE_10 paths of docs/api/phase10-planned.yaml, until they are merged
+    phase10 = {"api/v1" + p for p in oc.phase10_paths()}
+    assert not phase10 & spec_paths
+    assert routes == spec_paths | phase10
     # planned paths (0.5.0-draft) must not be served before their step implements them
     assert not routes & {"api/v1" + p for p in oc.planned_paths()}
 

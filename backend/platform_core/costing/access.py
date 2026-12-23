@@ -28,6 +28,7 @@ from platform_core.hr.models import LabourRateRun, LabourRateRunInput, PayAccess
 from platform_core.product_identity.usecase import GLOBAL_RECORD
 
 from .models import EstimateLine
+from .p10common import outermost
 from .policy import pay_restricted
 
 BREAKDOWN: Final = "costing.breakdown.read"
@@ -86,13 +87,10 @@ def log_restricted(
 ) -> None:
     """Call before a read returns figures that reveal the rates of ``run_ids``. Refused inside an outer
     transaction: its rollback would remove the log after the figure was shown (as REV-1068)."""
-    # not at the top: hr.pay imports costing.read, which imports this module
-    from platform_core.hr.pay import _outermost
-
     runs = sorted(set(run_ids))
     if not runs:
         return
-    _outermost()
+    outermost()
     with unit_of_work(caller.context(request_id), require_event=False) as uow:
         uow.audit(
             action="costing.restricted_rate.read",

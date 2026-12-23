@@ -6,7 +6,6 @@
 * Nobody writes or decides a record about oneself. A roster entry without a linked user cannot be compared.
 * What is said to have happened has happened: an assessment, the issue of a certificate and the end of a
   training are not of a day after today (Tehran). A level of the future would block the skill for good.
-* Completing a training has a table but no operation in the planned contract (10.4).
 """
 
 from __future__ import annotations
@@ -30,7 +29,7 @@ from platform_core.costing.p10common import (
     today,
     write,
 )
-from platform_core.costing.read import _page
+from platform_core.costing.read import Slice, _page
 from platform_core.costing.refusals import R10
 from platform_core.costing.refusals import refuse as refuse10
 from platform_core.documents.models import Document
@@ -358,31 +357,31 @@ def complete_training(
 # ---------------------------------------------------------------------------------------------- reads
 def list_assessments(
     caller: Caller, *, member_id: uuid.UUID | None = None, after: uuid.UUID | None = None, limit: int = 50
-) -> list[dict[str, Any]]:
+) -> Slice[dict[str, Any]]:
     authorize(caller, READ)
     qs = SkillAssessment.objects.select_related("skill_validity")
     if member_id is not None:
         qs = qs.filter(skill_validity__member_id=member_id)
     now = today()
-    return [views.assessment(a, now) for a in _page(qs, after, limit)]
+    return _page(qs, after, limit).map(lambda a: views.assessment(a, now))
 
 
 def list_certificates(
     caller: Caller, *, member_id: uuid.UUID | None = None, after: uuid.UUID | None = None, limit: int = 50
-) -> list[dict[str, Any]]:
+) -> Slice[dict[str, Any]]:
     authorize(caller, READ)
     qs = Certificate.objects.all()
     if member_id is not None:
         qs = qs.filter(member_id=member_id)
     now = today()
-    return [views.certificate(c, now) for c in _page(qs, after, limit)]
+    return _page(qs, after, limit).map(lambda c: views.certificate(c, now))
 
 
 def list_trainings(
     caller: Caller, *, member_id: uuid.UUID | None = None, after: uuid.UUID | None = None, limit: int = 50
-) -> list[dict[str, Any]]:
+) -> Slice[dict[str, Any]]:
     authorize(caller, READ)
     qs = TrainingRecord.objects.all()
     if member_id is not None:
         qs = qs.filter(member_id=member_id)
-    return [views.training(t) for t in _page(qs, after, limit)]
+    return _page(qs, after, limit).map(views.training)

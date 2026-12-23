@@ -1,0 +1,3 @@
+$ (backend/) ruff check .
+All checks passed!
+exit=0

@@ -27,6 +27,7 @@ from django.db import DatabaseError, models, transaction
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.context import db_now
+from platform_core.engine.errors import EngineContractError
 from platform_core.engine.state import StateMachine
 from platform_core.engine.uow import UnitOfWork
 from platform_core.engineering.common import authorize, check_version, lock, record
@@ -45,6 +46,7 @@ __all__ = [
     "lock",
     "not_maker",
     "one",
+    "outermost",
     "ref",
     "text",
     "today",
@@ -133,6 +135,18 @@ def not_maker(caller: Caller, *makers: uuid.UUID | None) -> None:
     refused."""
     if None in makers or caller.user_id in makers:
         refuse(R10.APPROVER_IS_MAKER, detail="the maker of a record never decides it (maker-checker)")
+
+
+def outermost() -> None:
+    """Call before a read or a refusal that must leave a log or audit row: inside an outer transaction the row
+    could still disappear after the answer was given (REV-1068)."""
+    try:
+        with transaction.atomic(durable=True):
+            pass
+    except RuntimeError:
+        raise EngineContractError(
+            "a logged read or refusal is not done inside an outer transaction"
+        ) from None
 
 
 def document_no(prefix: str) -> str:

@@ -54,6 +54,26 @@ class PrincipalThrottle(_ConfiguredRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": principal.actor_id.hex}
 
 
+class PayWriteThrottle(_ConfiguredRateThrottle):
+    """10.4: pay writes per principal, on top of ``principal``. A typed pay value could be found by sending
+    guesses with a known idempotency key (REV-1102): each guess is audited, and their number is limited here.
+    The key holds the person only, never anything of the request."""
+
+    scope = "pay_write"
+
+    def get_cache_key(self, request: Request, view: APIView) -> str | None:
+        principal = principal_of(request)
+        if principal is None or request.method in ("GET", "HEAD", "OPTIONS"):
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": principal.actor_id.hex}
+
+
+class PayViewThrottle(PayWriteThrottle):
+    """10.4: reads of a pay value (``POST .../view``) per principal, in a bucket of their own."""
+
+    scope = "pay_view"
+
+
 class HealthIpThrottle(_ConfiguredRateThrottle):
     """Probe endpoints, per client IP (separate bucket so probes and API calls do not starve each other)."""
 

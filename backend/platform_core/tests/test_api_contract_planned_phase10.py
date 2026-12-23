@@ -1,7 +1,7 @@
-"""Rules for the PHASE_10 operations PLANNED in docs/api/phase10-planned.yaml (step 10.1, ahead of the start).
+"""Rules for the PHASE_10 contract docs/api/phase10-planned.yaml (10.1, settled in 10.4, ahead of the start).
 
-The file is separate from ``openapi-draft.yaml`` while several phases are written in parallel; step 10.4
-merges it. Nothing here is routed. The tests pin what 10.4 may not weaken:
+The file is separate from ``openapi-draft.yaml`` until the merge with the PHASE_06 thread. All paths but one
+are routed; ``test_api_phase10_contract`` compares them with the code. The tests here pin the document:
 
 * every reference resolves, in this file or in ``openapi-draft.yaml``, and no path or operation id collides;
 * every operation needs the session and a PHASE_10 permission; mutations are idempotent, actions on an
@@ -21,7 +21,12 @@ from typing import Any
 import yaml
 from openapi_schema_validator import OAS31Validator
 
+from platform_core.analytics import metrics
+from platform_core.analytics import refusals as analytics
+from platform_core.costing import pure
+from platform_core.costing import refusals as costing
 from platform_core.engine.redaction import is_sensitive_key
+from platform_core.hr import refusals as hr
 
 from . import openapi_contract as oc
 
@@ -43,7 +48,7 @@ MFA_PERMISSIONS = {
 }
 # POST operations that only read: the purpose (or query) travels in the body, never in a URL or access log.
 READ_POSTS = {"getMemberPay", "getPayChangeRequest", "queryMetric"}
-ACTION = re.compile(r"/(decide|review|issue|withdraw|revoke|publish|submit|retire)$")
+ACTION = re.compile(r"/(decide|review|issue|withdraw|revoke|publish|submit|retire|complete)$")
 PAY_WORD = re.compile(r"(^|_)(pay|salary|wage|payroll|income|earnings|bonus|compensation)(_|$)", re.I)
 MONEY_WORD = re.compile(r"_rial$")
 
@@ -113,13 +118,17 @@ def test_every_reference_resolves_and_every_schema_is_valid_and_used() -> None:
     assert _reachable(planned()["paths"]) == set(_schemas())
 
 
-def test_paths_are_planned_for_10_4_and_do_not_collide_with_the_served_contract() -> None:
+def test_paths_do_not_collide_with_the_served_contract_and_one_waits_for_phase_07() -> None:
     ops = _operations()
     ids = [op["operationId"] for _p, _m, op in ops]
-    assert len(ids) == len(set(ids)) == 43
+    waiting = {p for p, item in planned()["paths"].items() if item.get("x-aleekhan-status") == "planned"}
+    assert waiting == {"/hr/performance-summary"}
+    assert planned()["paths"]["/hr/performance-summary"]["get"]["x-aleekhan-planned-reason"]
+    names = set(_schemas()) & set(oc.spec()["components"]["schemas"])
+    assert not names  # the merge renames nothing
+    assert len(ids) == len(set(ids)) == 44
     assert not set(ids) & {op["operationId"] for _p, _m, op in oc.operations()}
     for path, item in planned()["paths"].items():
-        assert item["x-aleekhan-status"] == "planned" and item["x-aleekhan-step"] == "10.4", path
         assert path.startswith(("/costing/", "/hr/", "/analytics/")) and path.isascii(), path
         assert path not in oc.spec()["paths"], path
         assert set(re.findall(r"{(\w+)}", path)) == {p["name"] for p in item.get("parameters", [])}, path
@@ -268,7 +277,40 @@ def test_metrics_carry_revision_state_and_source_times_and_no_free_expression() 
 def test_refusal_reasons_use_existing_top_level_codes() -> None:
     codes = set(oc.spec()["components"]["schemas"]["ErrorCode"]["enum"])
     discovery = (PACKET.parent / "PHASE_10_DISCOVERY.md").read_text(encoding="utf-8")
-    for code, reasons in planned()["x-aleekhan-planned-refusals"].items():
+    used: dict[str, set[str]] = {}
+    for table in (costing.REASON_CODE, hr.REASON_CODE, analytics.REASON_CODE):
+        for reason, code in table.items():
+            used.setdefault(code.value, set()).add(reason.value)
+    listed = planned()["x-aleekhan-refusal-reasons"]
+    assert {code: set(reasons) for code, reasons in listed.items()} == used
+    later = planned()["x-aleekhan-planned-refusals"]
+    assert later == {"RULE_NOT_APPROVED": ["SWU_SCALE_NOT_APPROVED"]}
+    for code, reasons in [*listed.items(), *later.items()]:
         assert code in codes, code
-        for reason in reasons:
-            assert reason in discovery, reason
+        for name in reasons:
+            assert f"`{name}`" in discovery, name
+
+
+def test_no_operation_asks_for_a_text_that_has_no_place() -> None:
+    """REV hand-over of 10.3: submitting, withdrawing, publishing and retiring store no reason."""
+    without = {op["operationId"] for _p, m, op in _operations() if m == "post" and "requestBody" not in op}
+    assert without == {
+        "submitPayChangeRequest",
+        "withdrawPayChangeRequest",
+        "publishMetricRevision",
+        "retireMetricRevision",
+    }
+
+
+def test_technical_limits_equal_the_engine() -> None:
+    def fits(schema: str, text: str) -> bool:
+        return bool(OAS31Validator(_schemas()[schema]).is_valid(text))
+
+    top, amount = int(pure.MAX_QUANTITY), int(pure.MAX_AMOUNT)
+    assert [fits("WholeQuantity", str(n)) for n in (0, 1, top, top + 1, top * 10)] == [
+        False, True, True, False, False,
+    ]  # fmt: skip
+    assert not fits("WholeQuantity", "1.0") and not fits("WholeQuantity", "01")
+    texts = ("0", "0.0001", str(amount), f"{amount}.0000", f"{amount}.0001", str(amount + 1), "1.00001")
+    assert [fits("LimitedMoneyRial", t) for t in texts] == [True, True, True, True, False, False, False]
+    assert _schemas()["MetricValueList"]["properties"]["items"]["maxItems"] == metrics.MAX_VALUES

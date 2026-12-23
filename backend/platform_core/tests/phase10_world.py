@@ -75,7 +75,7 @@ PERMISSIONS = {
     "hr.payroll_request.read": True,
     "hr.payroll_request.create": False,
     "hr.payroll_request.decide": True,
-    # one per stage, not in the contract yet (hr/pay.STAGE_PERMISSION)
+    # one per stage (hr/pay.STAGE_PERMISSION)
     "hr.payroll_performance.decide": True,
     "hr.payroll_hr.decide": True,
     "hr.payroll_management.decide": True,

@@ -955,10 +955,9 @@ def test_a_body_with_a_wrong_key_is_invalid_and_names_the_field(module: Any) -> 
             assert send(operation, {key: "987654"})[0] == key, operation
         for bad in ("987654", "a987654", "salary\x00", "\ud800", "x" * 5000, "", 987654, None):
             assert send(operation, {bad: "987654"})[0] == "body", operation
-        if operation not in asked:  # completeTrainingRecord is missing in the contract (10.4)
-            continue
-        ref = asked[operation]["requestBody"]["content"]["application/json"]["schema"]["$ref"]
-        schema = schemas[ref.rsplit("/", 1)[1]]
+        asks = asked[operation].get("requestBody")
+        ref = asks["content"]["application/json"]["schema"]["$ref"] if asks else None
+        schema = schemas[ref.rsplit("/", 1)[1]] if ref else {"properties": {}}
         required = schema.get("required", [])
         taken = {
             n: p.default is p.empty

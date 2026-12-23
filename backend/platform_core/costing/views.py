@@ -3,23 +3,26 @@ see is absent, never null (``access``). Money and quantities are decimal text.""
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from decimal import Decimal
+from types import MappingProxyType
 from typing import Any
 
 from platform_core.engine.redaction import REDACTED
 
 from .access import Access, run_restricted
 from .models import (
+    CostComponent,
     Estimate,
     EstimateLine,
+    LineSourceKind,
     MaterialPriceRevision,
     Quote,
     QuoteRevision,
     RateCard,
     RateRevision,
 )
-from .pure import exact, unit_cost
+from .pure import WAITING_UNIT, exact, unit_cost
 
 
 def dec(value: Decimal | None) -> str | None:
@@ -94,12 +97,17 @@ def material_price(p: MaterialPriceRevision) -> dict[str, Any]:
     }
 
 
-def _line(ln: EstimateLine) -> dict[str, Any]:
+def _line(ln: EstimateLine, operations: Mapping[Any, Any]) -> dict[str, Any]:
+    """Waiting time has no component of its own in the table: it is the OVERHEAD line with the unit that only
+    waiting has (``pure``)."""
+    waiting = ln.component == CostComponent.OVERHEAD and ln.input_unit == WAITING_UNIT
+    timed = ln.source_kind == LineSourceKind.TIME_STANDARD
     return {
-        "component": ln.component,
+        "component": "WAITING" if waiting else ln.component,
         "source_kind": ln.source_kind,
         "source_id": _id(ln.source_id),
         "source_revision_no": ln.source_revision_no,
+        "opc_operation_id": _id(operations.get(ln.source_id)) if timed else None,
         "input_qty": dec(ln.input_qty),
         "input_unit": ln.input_unit,
         "price_revision_id": _id(ln.price_revision_id),
@@ -114,8 +122,14 @@ def shows_cost(access: Access, restricted: bool) -> bool:
 
 
 def estimate(
-    e: Estimate, lines: Sequence[EstimateLine], access: Access, *, restricted: bool
+    e: Estimate,
+    lines: Sequence[EstimateLine],
+    access: Access,
+    *,
+    restricted: bool,
+    operations: Mapping[Any, Any] = MappingProxyType({}),
 ) -> dict[str, Any]:
+    """``operations`` = time standard -> operation, needed only when the lines are shown."""
     out = {
         **_head(e),
         "estimate_no": e.estimate_no,
@@ -135,7 +149,7 @@ def estimate(
         out["total_amount_rial"] = dec(total)
         out["unit_cost_rial"] = None if total is None else dec(unit_cost(total, e.quantity))
         if access.breakdown:
-            out["lines"] = [_line(ln) for ln in lines]
+            out["lines"] = [_line(ln, operations) for ln in lines]
     return out
 
 

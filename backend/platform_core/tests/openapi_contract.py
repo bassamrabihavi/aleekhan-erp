@@ -54,6 +54,20 @@ PLANNED_MARKER = "x-aleekhan-status"
 PLANNED_VALUE = "planned"
 
 
+# 10.4: PHASE_10 keeps its contract in a file of its own until the merge with the PHASE_06 thread. Only the
+# paths written there, under these prefixes and not planned, may be routed without being in OPENAPI_PATH.
+PHASE10_PATH = REPO_ROOT / "docs" / "api" / "phase10-planned.yaml"
+PHASE10_PREFIXES = ("/costing/", "/hr/", "/analytics/")
+
+
+def phase10_paths() -> set[str]:
+    with PHASE10_PATH.open(encoding="utf-8") as fh:
+        paths = yaml.safe_load(fh)["paths"]
+    served = {p for p, item in paths.items() if item.get(PLANNED_MARKER) != PLANNED_VALUE}
+    assert all(p.startswith(PHASE10_PREFIXES) for p in served)
+    return served
+
+
 def is_planned(path: str) -> bool:
     return bool(spec()["paths"][path].get(PLANNED_MARKER) == PLANNED_VALUE)
 

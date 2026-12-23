@@ -177,10 +177,13 @@ show its number.
 ## 8. Refusal reasons (under existing top-level codes; `ErrorCode` unchanged)
 | Reason | Top-level code |
 |---|---|
-| `RATE_PERIOD_OVERLAP`, `PRICE_PERIOD_OVERLAP`, `RATE_CLASS_MISMATCH`, `CERTIFICATE_DATES_INVALID`, `METRIC_DIMENSION_NOT_ALLOWED` | `VALIDATION_FAILED` |
-| `ESTIMATE_INCOMPLETE`, `ESTIMATE_NOT_REVIEWED`, `QUOTE_EXPIRED`, `QUOTE_ISSUED_IMMUTABLE`, `PAY_REQUEST_STAGE_ORDER` | `STATE_TRANSITION_NOT_ALLOWED` |
-| `SWU_SCALE_NOT_APPROVED`, `COSTING_METHOD_NOT_APPROVED`, `PAY_ACCESS_NOT_APPROVED` | `RULE_NOT_APPROVED` |
-| maker decides own proposal | `SELF_APPROVAL_FORBIDDEN` |
+| `REQUIRED`, `INVALID`, `RATE_PERIOD_OVERLAP`, `PRICE_PERIOD_OVERLAP`, `RATE_CLASS_MISMATCH`, `CERTIFICATE_DATES_INVALID`, `PAY_START_NOT_AFTER_LATEST`, `METRIC_DIMENSION_NOT_ALLOWED`, `METRIC_SOURCE_NOT_ALLOWED` | `VALIDATION_FAILED` |
+| `STATE_NOT_ALLOWED`, `CARD_ALREADY_EXISTS`, `PERIOD_ALREADY_USED`, `ESTIMATE_INCOMPLETE`, `ESTIMATE_NOT_REVIEWED`, `QUOTE_EXPIRED`, `QUOTE_ISSUED_IMMUTABLE`, `PAY_REQUEST_STAGE_ORDER`, `METRIC_NOT_PUBLISHED` | `STATE_TRANSITION_NOT_ALLOWED` |
+| `COSTING_METHOD_NOT_APPROVED`, `SKILL_LEVEL_NOT_APPROVED`, `METRIC_DIMENSION_NOT_LISTED`, `METRIC_SOURCE_NOT_LISTED`; later, with PHASE_07: `SWU_SCALE_NOT_APPROVED` | `RULE_NOT_APPROVED` |
+| `APPROVER_IS_MAKER`, `PAY_STAGE_ALREADY_DECIDED`, `OWN_RECORD` | `SELF_APPROVAL_FORBIDDEN` |
+
+The list is that of the code (10.4, tested). `PAY_ACCESS_NOT_APPROVED` was dropped: DEC-022 is answered, and without a role
+every operation answers `ACCESS_DENIED`.
 
 ## 9. UI binding (all DRAFT; sign-off needed before 10.5)
 | Page | Element | Binding | Note |
@@ -232,9 +235,9 @@ Prototype API names map as follows: `/costing/estimates`, `/costing/quotes` and 
 | `input_hash` of a run must not cover pay values, they could be guessed from it | 10.3 rule: hash ids, dates and minutes only |
 | A wrong approved rate cannot be replaced by one with the same start date | 10.3: a correction starts on a later date; ask Finance if that is enough |
 | An approved pay request starting on or before the newest record can never take effect; an INCOMPLETE estimate can never be superseded | 10.3: refuse the first at request time; allow the second |
-| A STALE metric keeps no value, but page 35 shows the old value with a warning | change the 10.2 guard before 10.4 |
+| A STALE metric keeps no value, but page 35 shows the old value with a warning | open after 10.4: needs a migration (guard of 10.2) before 10.5 shows it |
 | A person may request or decide their own pay or skill | 10.3: refuse (`SELF_APPROVAL_FORBIDDEN`) |
-| Completing a training has no operation; one metric snapshot is one dimension combination | contract fix in 10.4 |
+| Completing a training has no operation; one metric snapshot is one dimension combination | done in 10.4: `completeTrainingRecord`, list of values |
 | The read-only database role gets SELECT on pay tables (`ops/db/grants.sql` line 137) | revoke when the migrations are merged, at the latest in 10.7 |
 
 ## 12. Out of scope

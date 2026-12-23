@@ -31,6 +31,8 @@ Blocks: a complete estimate. Follow-up: overhead drivers; whether set-up and wai
 how tooling, packaging and the fixed cost of an order are charged (until then an estimate says it is incomplete).
 
 ## P10-D1 (P0) — roles
+Asked by card 2026-12-23 00:33 UTC. **PROVISIONAL (DEC-068 default), applied 2026-12-23 02:35 UTC without an answer:
+option (a)**, roles only. No person is assigned to a role; who holds each role is asked separately. A later answer wins.
 - (a) Four new roles: cost officer (proposes), finance manager (approves), HR officer (proposes), HR manager (approves).
   Supply proposes material prices and the supply manager approves them; Commercial drafts quotes and the commercial
   manager issues them. **Recommended.**

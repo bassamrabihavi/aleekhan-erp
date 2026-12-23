@@ -133,8 +133,11 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
   without evidence the snapshot is UNAVAILABLE, never zero.
 - That the contributions of a lineage add up to the value: engine; it stores the sum and takes no value from a caller.
 - The person who gave the last approval is the `created_by` of the pay record, also when the sweep writes it (10.3).
-- The `reason` of submitting or withdrawing a pay request and of publishing or retiring a metric: the planned contract asks
-  for it, but no column takes it. The engine checks it and does not store it (contract fix in 10.4).
+- A reason for submitting or withdrawing a pay request and for publishing or retiring a metric: no column takes one, so the
+  contract does not ask for it any more and a sent text is refused (10.4).
+- Waiting time is stored as an `OVERHEAD` line with the unit `waiting-minute`; the API names it `WAITING` (10.4).
+- The operation of an estimate line: read through its time standard. For a line WITHOUT a usable standard it is not stored, so
+  the API cannot name it. This needs a nullable column (`opc_operation`) and a decision when to migrate.
 - The request hash of the idempotency record: for pay operations it is made from a keyed fingerprint that includes the
   person and the idempotency key, because a pay value could be found by trying from a plain hash or by sending guesses
   (`hr/vault.py`). Key rotation: keep the old key configured (stored pay needs it anyway); without it a retry of a request

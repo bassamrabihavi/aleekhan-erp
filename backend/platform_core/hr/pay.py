@@ -23,7 +23,7 @@ import datetime as dt
 import logging
 import re
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any, Final
 
@@ -42,10 +42,11 @@ from platform_core.costing.p10common import (
     lock,
     not_maker,
     one,
+    outermost,
     text,
     today,
 )
-from platform_core.costing.read import _page
+from platform_core.costing.read import Slice, _page
 from platform_core.costing.refusals import R10
 from platform_core.costing.refusals import refuse as refuse10
 from platform_core.engine.context import Actor, RequestContext
@@ -96,16 +97,6 @@ RECORD: Final = "hr.pay_record"
 
 
 # ---------------------------------------------------------------------------------------------- helpers
-def _outermost() -> None:
-    """Inside an outer transaction the log or audit row could still disappear after the answer was given
-    (REV-1068)."""
-    try:
-        with transaction.atomic(durable=True):
-            pass
-    except RuntimeError:
-        raise EngineContractError("pay is not read or refused inside an outer transaction") from None
-
-
 def _to_audit(exc: AleekhanError) -> bool:
     """Every refusal for who the caller is, and the two that tell a pay fact: the start date of the newest pay
     of a person can be found by trying dates (REV-1070), and a typed value by trying values with a known
@@ -122,16 +113,17 @@ def refusal_audited(
     target: uuid.UUID | None,
     request_id: uuid.UUID | None,
     *,
-    member_id: str | None = None,
+    member_id: str | Callable[[], str | None] | None = None,
 ) -> Iterator[None]:
     """INV-10-08, TC20: a refused attempt on pay leaves an audit row of its own transaction. ``member_id`` =
-    the person named in the request."""
-    _outermost()
+    the person named in the request, or how to find it out once the attempt is refused."""
+    outermost()
     try:
         yield
     except AleekhanError as exc:
         if not _to_audit(exc):
             raise
+        about = member_id() if callable(member_id) else member_id
         with unit_of_work(caller.context(request_id), require_event=False) as uow:
             uow.audit(
                 action=action,
@@ -141,7 +133,7 @@ def refusal_audited(
                 after={
                     "code": exc.code.value,
                     "reasons": [e.code for e in exc.errors],
-                    **({"member_id": member_id} if member_id else {}),
+                    **({"member_id": about} if about else {}),
                 },
             )
         raise
@@ -230,12 +222,10 @@ def _leave_draft(
     target: PayStage,
     verb: str,
     *,
-    reason: Any,
     expected_version: int | None,
     request_id: uuid.UUID | None,
 ) -> PayChangeRequest:
     authorize(caller, CREATE)
-    text(reason, field="reason")
     with unit_of_work(caller.context(request_id), require_event=False) as uow:
         req = lock(PayChangeRequest, pay_request_id)
         if req.requested_by_id != caller.user_id:  # an own draft only; another one does not exist here
@@ -255,14 +245,13 @@ def submit_pay_request(
     caller: Caller,
     pay_request_id: uuid.UUID,
     *,
-    reason: Any,
     expected_version: int | None,
     request_id: uuid.UUID | None = None,
 ) -> PayChangeRequest:
-    """The contract asks for a ``reason`` but no column takes it: it is checked and NOT stored (10.4)."""
+    """Takes no reason: no column holds one, and a text is never accepted and lost."""
     return _leave_draft(
         caller, pay_request_id, PayStage.PERFORMANCE_REVIEW, "submit",
-        reason=reason, expected_version=expected_version, request_id=request_id,
+        expected_version=expected_version, request_id=request_id,
     )  # fmt: skip
 
 
@@ -270,14 +259,13 @@ def withdraw_pay_request(
     caller: Caller,
     pay_request_id: uuid.UUID,
     *,
-    reason: Any,
     expected_version: int | None,
     request_id: uuid.UUID | None = None,
 ) -> PayChangeRequest:
-    """``reason`` as in :func:`submit_pay_request`."""
+    """No reason, as in :func:`submit_pay_request`."""
     return _leave_draft(
         caller, pay_request_id, PayStage.WITHDRAWN, "withdraw",
-        reason=reason, expected_version=expected_version, request_id=request_id,
+        expected_version=expected_version, request_id=request_id,
     )  # fmt: skip
 
 
@@ -398,7 +386,7 @@ def list_pay_requests(
     after: uuid.UUID | None = None,
     limit: int = 50,
     request_id: uuid.UUID | None = None,
-) -> list[dict[str, Any]]:
+) -> Slice[dict[str, Any]]:
     """Without values. Own requests and those waiting at a stage the caller may decide; all of them for a
     reader of pay."""
     with refusal_audited(caller, f"{REQUEST}.list", REQUEST, None, request_id):
@@ -407,7 +395,7 @@ def list_pay_requests(
     if not _may(caller, PAY_READ):
         stages = [s for s, permission in STAGE_PERMISSION.items() if _may(caller, permission)]
         qs = qs.filter(Q(requested_by_id=caller.user_id) | Q(stage__in=stages))
-    return [views.pay_request_summary(r) for r in _page(qs, after, limit)]
+    return _page(qs, after, limit).map(views.pay_request_summary)
 
 
 def _may(caller: Caller, action: str) -> bool:

@@ -129,8 +129,8 @@ def test_without_the_permission_every_use_case_is_403() -> None:
         lambda: pay.create_pay_request(
             nobody, member_id=pk, proposed_salary_value="1", effective_from="2020-01-01", reason="x"
         ),
-        lambda: pay.submit_pay_request(nobody, pk, reason="x", **v),
-        lambda: pay.withdraw_pay_request(nobody, pk, reason="x", **v),
+        lambda: pay.submit_pay_request(nobody, pk, **v),
+        lambda: pay.withdraw_pay_request(nobody, pk, **v),
         lambda: pay.decide_pay_request(nobody, pk, decision="APPROVE", note="x", **v),
         lambda: pay.list_pay_requests(nobody),
         lambda: pay.get_member_pay(nobody, pk, purpose="x"),
@@ -148,18 +148,20 @@ def test_without_the_permission_every_use_case_is_403() -> None:
 
 def test_operations_and_permissions_are_those_of_the_contract() -> None:
     ids = {op["operationId"]: op for _p, _m, op in contract._operations()}
-    assert commands.OPERATIONS - set(ids) == {"completeTrainingRecord"}
+    assert commands.OPERATIONS <= set(ids)
     for name, action in {
         "proposeSkillAssessment": skills.MANAGE, "decideSkillAssessment": skills.APPROVE,
         "createCertificate": skills.MANAGE, "revokeCertificate": skills.APPROVE,
-        "createTrainingRecord": skills.MANAGE, "createPayChangeRequest": pay.CREATE,
+        "createTrainingRecord": skills.MANAGE, "completeTrainingRecord": skills.MANAGE,
+        "createPayChangeRequest": pay.CREATE,
         "submitPayChangeRequest": pay.CREATE, "withdrawPayChangeRequest": pay.CREATE,
         "decidePayChangeRequest": pay.DECIDE, "getMemberPay": pay.PAY_READ, "getPayChangeRequest": pay.READ,
         "listPayChangeRequests": pay.READ, "listSkillAssessments": skills.READ,
     }.items():  # fmt: skip
         assert ids[name]["x-aleekhan-permission"] == action, name
-    declared = {op["x-aleekhan-permission"] for op in ids.values()}
-    assert not declared & set(STAGES)  # still a gap of the contract; drop this line when 10.4 closes it
+    stages = ids["decidePayChangeRequest"]["x-aleekhan-stage-permissions"]
+    assert stages == {str(k): v for k, v in pay.STAGE_PERMISSION.items()}
+    assert ids["getPayChangeRequest"]["x-aleekhan-additional-permissions"] == [pay.PAY_READ]
 
 
 # ---------------------------------------------------------------------------------------------- skill levels
@@ -334,7 +336,7 @@ def propose_pay(
 
 
 def submit(who: Who, req: PayChangeRequest) -> PayChangeRequest:
-    return pay.submit_pay_request(who.caller, req.pk, reason=SECRET, expected_version=req.row_version)
+    return pay.submit_pay_request(who.caller, req.pk, expected_version=req.row_version)
 
 
 def judge(who: Who, req: PayChangeRequest, decision: str = "APPROVE") -> PayChangeRequest:
@@ -403,13 +405,13 @@ def test_requester_writer_and_the_person_concerned_never_decide(maker: Who) -> N
 
 def test_a_rejected_or_withdrawn_request_ends(maker: Who, deciders: list[Who]) -> None:
     req = submit(maker, propose_pay(maker))
-    end = functools.partial(pay.withdraw_pay_request, reason=SECRET)
+    end = pay.withdraw_pay_request
     refused(R10.STATE_NOT_ALLOWED, end, maker.caller, req.pk, expected_version=req.row_version)
     assert judge(deciders[0], req, "REJECT").stage == "REJECTED"
     refused(H10.PAY_REQUEST_STAGE_ORDER, judge, deciders[1], req)
     draft = propose_pay(maker)
     other = w.holder(*REQUEST)
-    for call in (end, functools.partial(pay.submit_pay_request, reason="x")):
+    for call in (end, pay.submit_pay_request):
         with pytest.raises(NotFound):  # not the own draft
             call(other.caller, draft.pk, expected_version=1)
     assert end(maker.caller, draft.pk, expected_version=1).stage == "WITHDRAWN"
@@ -653,7 +655,7 @@ def test_a_pay_value_leaves_no_trace_in_the_database_or_the_logs(
     pk = uuid.UUID(made.response.body["id"])
     step = functools.partial(commands.run, key=None, target=pk)
     steps: list[tuple[Who, str, dict[str, Any]]] = [
-        (maker, "submitPayChangeRequest", {"reason": "synthetic"}),
+        (maker, "submitPayChangeRequest", {}),
         *((p, "decidePayChangeRequest", {"decision": "APPROVE", "note": "synthetic"}) for p in people),
     ]
     for version, (who, operation, text) in enumerate(steps, 1):
@@ -727,7 +729,7 @@ def test_a_guess_of_somebody_else_cannot_be_compared(committed: None) -> None:
 def test_the_other_pay_writes_store_nothing_without_the_permission(committed: None) -> None:
     outsider = w.holder("hr.payroll.read")
     bodies = {
-        "submitPayChangeRequest": {"reason": "x"}, "withdrawPayChangeRequest": {"reason": "x"},
+        "submitPayChangeRequest": {}, "withdrawPayChangeRequest": {},
         "decidePayChangeRequest": {"decision": "APPROVE", "note": "x"},
     }  # fmt: skip
     for operation, body in bodies.items():

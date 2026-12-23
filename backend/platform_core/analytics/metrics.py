@@ -19,6 +19,7 @@ import datetime as dt
 import re
 import uuid
 from collections.abc import Iterable, Mapping
+from itertools import islice
 from types import MappingProxyType
 from typing import Any, Final
 
@@ -36,7 +37,7 @@ from platform_core.costing.p10common import (
     text,
     write,
 )
-from platform_core.costing.read import MAX_PAGE, _page
+from platform_core.costing.read import MAX_PAGE, Slice, _page
 from platform_core.costing.refusals import R10
 from platform_core.costing.refusals import refuse as refuse10
 from platform_core.engine.context import Actor, RequestContext, db_now
@@ -66,6 +67,7 @@ EDGES: Final = (
 MACHINE: Final[StateMachine] = _machine("analytics_metric_revision", EDGES)
 MAX_NAMES: Final = 32
 MAX_QUERY_DIMENSIONS: Final = 3  # contract MetricQueryRequest
+MAX_VALUES: Final = 1000  # of one query; technical limit, contract MetricValueList
 VALUE_MAX: Final = 128
 # source table -> permission that shows its rows to anybody who holds it without a scope. With one hidden row
 # its contribution is the value minus the visible rows: give the sources of one metric one permission, or
@@ -213,13 +215,11 @@ def publish_metric(
     caller: Caller,
     revision_id: uuid.UUID,
     *,
-    reason: Any,
     expected_version: int | None,
     request_id: uuid.UUID | None = None,
 ) -> MetricRevision:
-    """The contract asks for a ``reason`` but no column takes it: it is checked and NOT stored (10.4)."""
+    """Takes no reason: no column holds one, and a text is never accepted and lost."""
     authorize(caller, APPROVE)
-    text(reason, field="reason")
     with unit_of_work(caller.context(request_id)) as uow:
         rev = lock(MetricRevision, revision_id)
         check_version(rev, expected_version)
@@ -249,13 +249,11 @@ def retire_metric(
     caller: Caller,
     revision_id: uuid.UUID,
     *,
-    reason: Any,
     expected_version: int | None,
     request_id: uuid.UUID | None = None,
 ) -> MetricRevision:
-    """Retire without a successor. ``reason`` as in :func:`publish_metric`."""
+    """Retire without a successor; no reason, as in :func:`publish_metric`."""
     authorize(caller, APPROVE)
-    text(reason, field="reason")
     with unit_of_work(caller.context(request_id)) as uow:
         rev = lock(MetricRevision, revision_id)
         check_version(rev, expected_version)
@@ -264,11 +262,9 @@ def retire_metric(
     return rev
 
 
-def list_metrics(caller: Caller, *, after: uuid.UUID | None = None, limit: int = 50) -> list[dict[str, Any]]:
+def list_metrics(caller: Caller, *, after: uuid.UUID | None = None, limit: int = 50) -> Slice[dict[str, Any]]:
     authorize(caller, READ)
-    return [
-        views.metric_revision(r) for r in _page(MetricRevision.objects.select_related("metric"), after, limit)
-    ]
+    return _page(MetricRevision.objects.select_related("metric"), after, limit).map(views.metric_revision)
 
 
 # ---------------------------------------------------------------------------------------------- snapshots
@@ -345,10 +341,10 @@ def query_metric(
     caller: Caller, *, metric_code: Any, period_from: Any, period_to: Any, dimensions: Any = ()
 ) -> list[dict[str, Any]]:
     """The newest snapshot of the PUBLISHED revision for exactly this period, one ``MetricValue`` per
-    combination of values of ``dimensions``. The contract has room for one snapshot only (10.4). Nothing
-    stored gives an empty list, never a zero; nothing is added up over dimensions or periods."""
+    combination of values of ``dimensions``. Nothing stored gives an empty list, never a zero; nothing is
+    added up over dimensions or periods. More than :data:`MAX_VALUES` are refused, never cut off silently."""
     authorize(caller, READ)
-    code = text(metric_code, field="metric_code", max_len=128)
+    code = text(metric_code, field="metric_code", max_len=64)
     period = _period(period_from, period_to)
     if not isinstance(dimensions, (list, tuple)) or len(dimensions) > MAX_QUERY_DIMENSIONS:
         refuse10(R10.INVALID, field="dimensions", detail="a list of at most 3 names")
@@ -368,7 +364,11 @@ def query_metric(
         .order_by("dimensions", "-computed_at", "-pk")
         .distinct("dimensions")
     )
-    return [views.metric_value(rev, s, names) for s in newest if set(s.dimensions) == set(names)]
+    exact = (s for s in newest.filter(dimensions__has_keys=names) if set(s.dimensions) == set(names))
+    found = list(islice(exact, MAX_VALUES + 1))
+    if len(found) > MAX_VALUES:
+        refuse10(R10.INVALID, field="dimensions", detail="more values than one answer may hold")
+    return [views.metric_value(rev, s, names) for s in found]
 
 
 def _visible_tables(caller: Caller) -> list[str]:

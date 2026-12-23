@@ -1,0 +1,4 @@
+$ (backend/) python -m pytest platform_core/tests/test_settings_env.py
+........................                                                 [100%]
+24 passed in 74.15s (0:01:14)
+exit=0

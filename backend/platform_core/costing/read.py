@@ -5,19 +5,21 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable
 from typing import Any, Final
 
 from django.db import models
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.errors import NotFound
+from platform_core.engineering.time_models import TimeStandard
 
 from . import views
 from .access import Access, log_restricted, restricted_runs, run_restricted
 from .models import (
     Estimate,
     EstimateLine,
+    LineSourceKind,
     MaterialPriceRevision,
     Quote,
     QuoteRevision,
@@ -33,18 +35,32 @@ QUOTE_READ: Final = "costing.quote.read"
 MAX_PAGE: Final = 200
 
 
-def _page[M: models.Model](qs: models.QuerySet[M], after: uuid.UUID | None, limit: int) -> list[M]:
+class Slice[T](list[T]):
+    """One page; ``more`` = there are rows after it. The row that proves it is not part of the page, so it is
+    neither shown nor logged as read."""
+
+    def __init__(self, rows: Iterable[T], *, more: bool) -> None:
+        super().__init__(rows)
+        self.more = more
+
+    def map[U](self, view: Callable[[T], U]) -> Slice[U]:
+        return Slice((view(row) for row in self), more=self.more)
+
+
+def _page[M: models.Model](qs: models.QuerySet[M], after: uuid.UUID | None, limit: int) -> Slice[M]:
     rows = qs.order_by("pk")
     if after is not None:
         rows = rows.filter(pk__gt=after)
-    return list(rows[: max(1, min(limit, MAX_PAGE))])
+    size = max(1, min(limit, MAX_PAGE))
+    found = list(rows[: size + 1])
+    return Slice(found[:size], more=len(found) > size)
 
 
 def list_rate_cards(
     caller: Caller, *, after: uuid.UUID | None = None, limit: int = 50
-) -> list[dict[str, Any]]:
+) -> Slice[dict[str, Any]]:
     authorize(caller, RATE_READ)
-    return [views.rate_card(c) for c in _page(RateCard.objects.all(), after, limit)]
+    return _page(RateCard.objects.all(), after, limit).map(views.rate_card)
 
 
 def list_rate_revisions(
@@ -54,7 +70,7 @@ def list_rate_revisions(
     after: uuid.UUID | None = None,
     limit: int = 50,
     request_id: uuid.UUID | None = None,
-) -> list[dict[str, Any]]:
+) -> Slice[dict[str, Any]]:
     authorize(caller, RATE_READ)
     if not RateCard.objects.filter(pk=card_id).exists():
         raise NotFound()
@@ -64,22 +80,26 @@ def list_rate_revisions(
     if access.payroll:
         runs = [r.labour_rate_run_id for r in rows if run_restricted(r.labour_rate_run)]
         log_restricted(caller, "costing.rate_revision", [r for r in runs if r is not None], request_id)
-    return [views.rate_revision(r, access) for r in rows]
+    return rows.map(lambda r: views.rate_revision(r, access))
 
 
 def list_material_prices(
     caller: Caller, *, material_id: uuid.UUID | None = None, after: uuid.UUID | None = None, limit: int = 50
-) -> list[dict[str, Any]]:
+) -> Slice[dict[str, Any]]:
     authorize(caller, PRICE_READ)
     qs = MaterialPriceRevision.objects.all()
     if material_id is not None:
         qs = qs.filter(material_id=material_id)
-    return [views.material_price(p) for p in _page(qs, after, limit)]
+    return _page(qs, after, limit).map(views.material_price)
 
 
-def _estimates(
-    caller: Caller, rows: Sequence[Estimate], request_id: uuid.UUID | None
-) -> list[dict[str, Any]]:
+def _operations_of(lines: Iterable[EstimateLine]) -> dict[uuid.UUID, uuid.UUID]:
+    """Time standard -> its OPC operation, for the lines that name a standard."""
+    ids = {ln.source_id for ln in lines if ln.source_kind == LineSourceKind.TIME_STANDARD and ln.source_id}
+    return dict(TimeStandard.objects.filter(pk__in=ids).values_list("pk", "opc_operation_id"))
+
+
+def _estimates(caller: Caller, rows: Slice[Estimate], request_id: uuid.UUID | None) -> Slice[dict[str, Any]]:
     access = Access.of(caller)
     ids = [e.pk for e in rows]
     restricted = restricted_runs(ids)
@@ -90,7 +110,10 @@ def _estimates(
         log_restricted(
             caller, "costing.estimate", {r for runs in restricted.values() for r in runs}, request_id
         )
-    return [views.estimate(e, lines[e.pk], access, restricted=e.pk in restricted) for e in rows]
+    operations = _operations_of(ln for shown in lines.values() for ln in shown) if access.breakdown else {}
+    return rows.map(
+        lambda e: views.estimate(e, lines[e.pk], access, restricted=e.pk in restricted, operations=operations)
+    )
 
 
 def get_estimate(
@@ -100,7 +123,7 @@ def get_estimate(
     row = Estimate.objects.filter(pk=estimate_id).first()
     if row is None:
         raise NotFound()
-    return _estimates(caller, [row], request_id)[0]
+    return _estimates(caller, Slice([row], more=False), request_id)[0]
 
 
 def list_estimates(
@@ -110,7 +133,7 @@ def list_estimates(
     after: uuid.UUID | None = None,
     limit: int = 50,
     request_id: uuid.UUID | None = None,
-) -> list[dict[str, Any]]:
+) -> Slice[dict[str, Any]]:
     authorize(caller, ESTIMATE_READ)
     qs = Estimate.objects.all()
     if style_revision_id is not None:
@@ -118,7 +141,7 @@ def list_estimates(
     return _estimates(caller, _page(qs, after, limit), request_id)
 
 
-def _quotes(caller: Caller, rows: Sequence[Quote], request_id: uuid.UUID | None) -> list[dict[str, Any]]:
+def _quotes(caller: Caller, rows: Slice[Quote], request_id: uuid.UUID | None) -> Slice[dict[str, Any]]:
     access = Access.of(caller)
     revisions: dict[uuid.UUID, list[QuoteRevision]] = defaultdict(list)
     for r in QuoteRevision.objects.filter(quote__in=[q.pk for q in rows]).order_by("quote_id", "revision_no"):
@@ -126,7 +149,7 @@ def _quotes(caller: Caller, rows: Sequence[Quote], request_id: uuid.UUID | None)
     restricted = restricted_runs({r.estimate_id for rs in revisions.values() for r in rs})
     if views.shows_cost(access, True):
         log_restricted(caller, "costing.quote", {r for runs in restricted.values() for r in runs}, request_id)
-    return [views.quote(q, revisions[q.pk], access, restricted=restricted) for q in rows]
+    return rows.map(lambda q: views.quote(q, revisions[q.pk], access, restricted=restricted))
 
 
 def get_quote(caller: Caller, quote_id: uuid.UUID, *, request_id: uuid.UUID | None = None) -> dict[str, Any]:
@@ -134,7 +157,7 @@ def get_quote(caller: Caller, quote_id: uuid.UUID, *, request_id: uuid.UUID | No
     row = Quote.objects.filter(pk=quote_id).first()
     if row is None:
         raise NotFound()
-    return _quotes(caller, [row], request_id)[0]
+    return _quotes(caller, Slice([row], more=False), request_id)[0]
 
 
 def list_quotes(
@@ -144,7 +167,7 @@ def list_quotes(
     after: uuid.UUID | None = None,
     limit: int = 50,
     request_id: uuid.UUID | None = None,
-) -> list[dict[str, Any]]:
+) -> Slice[dict[str, Any]]:
     authorize(caller, QUOTE_READ)
     qs = Quote.objects.all()
     if customer_id is not None:
