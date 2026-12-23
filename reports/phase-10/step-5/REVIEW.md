@@ -1,4 +1,71 @@
-VERDICT: REWORK
+VERDICT: PASS
+
+(R2, second review. Advisory: work ahead of the formal start of PHASE_10. R1 follows below, unchanged except its first line.)
+
+PHASE/STEP: PHASE_10 / 10.5 (UI pages 34, 35, 37, 38) COMMIT: ca4d977 (rework, diff base 7b87dd5), checked in the tree 7cc8dd1, which also holds the backend of 10.3b (b950e0d, reviewed separately)
+REVIEWER: aleekhan-reviewer, worktree /tmp/wt102, own databases `test_rev105r2_*` (dropped by the runner)
+
+## Own runs at 7cc8dd1 (`git diff ca4d977 HEAD -- frontend` is empty)
+| Command | Result |
+|---|---|
+| lint, typecheck, `vite build`, `p10_fit_css.py --check` | all exit 0 |
+| `vitest run` | 17 files, 235 passed |
+| `scripts/e2e.sh`, `e2e/phase10.spec.ts --trace off` | 16 passed + backend-down 1 passed, rc 0. RATE-01 also passes |
+| `FIDELITY_ENFORCE=1 FIDELITY_PAGES=34`, committed harness | **rc 1**, no score: state `34-policy` expects 1 reason and gets 2 (REV-1228) |
+| the same, my worktree only: that expected count set to 2 (reverted) | rc 0, all six states, table below |
+| `FIDELITY_ENFORCE=1 FIDELITY_PAGES=35,37,38,16,05`, clean tree | rc 0; min 97.4 / 97.1 / 96.8 / 95.0 / 95.3 |
+| `tools/secret_scan.py` | findings=0 |
+
+| Page 34 | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| complete (TEST-ONLY policy) | 97.1 | 98.2 | 97.8 | 98.2 |
+| 34-policy (now also without an overhead rate) | 97.4 | 98.2 | 97.7 | 98.1 |
+| 34-labour | 97.2 | 98.1 | 97.5 | 98.0 |
+| 34-inputs (no labour rate, machine rate, material price) | 97.2 | 98.2 | 97.6 | 98.0 |
+| 34-one `[simulated]` | 97.4 | 98.3 | 97.8 | 98.2 |
+| 34-all `[simulated]`, seven reasons | 97.3 | 98.4 | 98.0 | 98.1 |
+
+The scoring file `score.ts` and the threshold are unchanged. Not re-run: the other 28 earlier pages; the committed run has them at or above 95.0. With the reasons opened by the user the page is not scored; the report says so.
+
+## R1 issues
+| Issue | State | Evidence |
+|---|---|---|
+| REV-1221 | closed | reasons in a native `<details>`, closed at first (`PricingPage.tsx`, `Breakdown`); at least 97.2 in the missing-rate states; six states in every fidelity run; Enter / Space in PRICE-01; report corrected |
+| REV-1222 | closed | `marginOf` in `PricingQuotes.tsx`; unit test of the three cases |
+| REV-1223 | closed | `RequestKind` in `labels10.ts`, `logged-read` in `HrPay.tsx`; unit test |
+| REV-1224 | closed | every material line needs an amount; unit test with BOM_INCOMPLETE |
+| REV-1225 | closed | `fromBom` in `BasisDialog`; unit test with the permission and a 403 |
+| REV-1226 | closed | the report names the measured tree; my clean-tree runs give the same scores |
+| REV-1227 | closed | new STALE text; REP-02 |
+
+## CHECKS
+- R01 ✔ rework touches frontend, docs/ui and this folder only (`git show --stat ca4d977`).
+- R02 ✔ no new rule in the UI. Texts that the 10.3b answers made outdated: REV-1229, REV-1230.
+- R03 n/a. R05 n/a. R10 n/a. R11 n/a (10.7).
+- R04 ✔ ERR-01, PRICE-01 (own run).
+- R06 ✔ `git diff e249e89 HEAD` of the costing and hr answers: `hidden_reason` is added and ignored by the pages; `amount_rial` still absent when hidden, shown as «دسترسی محدود».
+- R07 ✔ at least 96.8 in every measured cell of the four pages; axe, keyboard and four sizes in the own run.
+- R08 ✔ PAY-01, PAY-03 pass against the new backend; secret scan 0.
+- R09 ✔ unchanged.
+- R12 ✔ own runs above; the committed fidelity gate does not run at 7cc8dd1 (REV-1228).
+- R13 ✔ `docs/ui/PHASE_10_UI.md`, fidelity README. R14 n/a (employer, Gate).
+
+## NEW ISSUES
+None is a defect of ca4d977 except REV-1231. REV-1228 to REV-1230 come from the merge with 10.3b and belong to the next piece of work; **they must be closed before the 10.5 pages go to a Gate.**
+- REV-1228 [P2] `frontend/e2e/fidelity/fidelity.spec.ts` (`p34Variants`, `34-policy`, `reasons: 1`) — the enforced fidelity gate fails on 7cc8dd1. The new policy charges overhead per labour minute, and the seed has no overhead rate, so this state has a second reason (RATE_MISSING). Repro: `FIDELITY_ENFORCE=1 FIDELITY_PAGES=34 scripts/fidelity.sh`. Expected: seed an approved overhead rate for this state (then one reason), and a state without it; correct the README table. Regression test: the gate run itself, on a clean commit.
+- REV-1229 [P2] `frontend/src/pages/HrSkillsPage.tsx:35`, `frontend/src/lib/nav.ts:76` — page 38 and its menu entry open only with `hr.skill.read` or `hr.payroll.read`. Matrix v10.1 gives the production manager only `hr.payroll_request.read` and the performance stage, so the approver the employer named cannot reach the requests. `HrPay.tsx:171` still says that the approvers are not named. Read from code and matrix, not run. Expected: the request list opens with `hr.payroll_request.read`, without skills and pay records; new text. Regression test: e2e with a production manager who decides his stage, and the owner the last one.
+- REV-1230 [P2] `frontend/src/pages/RatesPage.tsx:31-32`, `:163`, `frontend/src/lib/labels10.ts:56`, `:64` — the pages say that the labour rate calculation is not active and that no overhead driver is approved, and block the proposal of an overhead rate; the server now accepts both. The driver is a free text, the contract allows only `LABOUR_MINUTE`. The reason text of RATE_MISSING speaks only of person and machine groups, also for a missing overhead rate. Expected: forms and texts of the new contract, including the plain notice before a decision on a hidden rate that the contract asks for. Regression test: RATE-01 for the three kinds.
+- REV-1231 [P3] `reports/phase-10/step-5/REPORT.md:7`, section 5 — the header still names 7b87dd5, and "No clean-commit run exists yet" stands beside "Committed as ca4d977". Expected: name ca4d977 and refer to the clean-tree runs of this review.
+
+## EMPLOYER ATTENTION
+- ایراد نمره صفحه ۳۴ رفع شد: در همه حالت‌های اندازه‌گیری‌شده و هر چهار اندازه، دست‌کم ۹۷٪.
+- صفحه حقوق هنوز برای مدیر تولید باز نمی‌شود و صفحه نرخ‌ها هنوز ثبت سربار را نمی‌پذیرد؛ در کار بعدی اصلاح می‌شود.
+- هنوز باز: راه‌اندازی، ابزار، بسته‌بندی، هزینه ثابت و انتظار (DEC-021)، نمایش تومان، مقیاس مهارت، شاخص‌های اول داشبورد.
+
+---
+
+# R1 (first review, 7b87dd5)
+R1 verdict: REWORK
 
 (Advisory: work ahead of the formal start of PHASE_10.)
 
