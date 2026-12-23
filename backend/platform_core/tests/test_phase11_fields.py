@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ from platform_core.params import field_values, fields, form_fields, layouts, ser
 from platform_core.params.layout_models import FormLayoutRevision
 from platform_core.params.models import DynamicFieldDefinition
 from platform_core.product_identity.models import Customer
+from platform_core.rules import gates
 from platform_core.rules.expression import CLASS_OF
 from platform_core.rules.refusals import R11
 
@@ -165,7 +167,7 @@ def test_what_a_field_needs_before_it_is_published(p: w.People) -> None:
     assert step(fields.publish_field, p.checker, d).status == "PUBLISHED"
 
 
-def test_field_and_layout_gates_are_closed_as_delivered(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_without_dec_136_fields_and_layouts_are_closed(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
     d = _define(p.author)
     lay = layout_of(p.author)
     rev = draft(p.author, lay)
@@ -560,3 +562,114 @@ def test_planned_views_match_the_contract(p: w.People) -> None:
         ("PublishedDynamicField", fields.view(f.dynamic_field())),
     ):
         assert set(view) == set(schemas[name]["properties"]), name
+
+
+# ------------------------------------------------------------------------ DEC-136 (employer, option (a))
+def test_dec_136_is_open_in_the_delivered_registry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only the permissions are test-made: a field and a layout go through with the real registry."""
+    w.world(monkeypatch)
+    w.grant(w.AUTHOR, "identity.customer.read", "identity.customer.manage", "platform.config.field.define")
+    people = w.people()
+    assert gates.is_open("N11-4") and not gates.is_open("N11-1")
+    d = step(fields.publish_field, people.checker, _define(people.author))
+    assert published(people, layout_of(people.author), f.entry(d.field_key, 2)).status == "PUBLISHED"
+
+
+def test_dec_136_only_the_five_forms(p: w.People) -> None:
+    five = {"customer", "product", "style", "order", "serial"}
+    assert set(form_fields.FORMS) == five
+    for scope in sorted(five):
+        assert layout_of(p.author, scope).entity_scope == scope
+        d = _define(p.author, entity_scope=scope)
+        assert step(fields.publish_field, p.checker, d).status == "PUBLISHED"
+    for scope in ("warehouse", "material", "machine", "Customer", ""):
+        refused(partial(layout_of, p.author, scope), INPUT, R11.FORM_NOT_SUPPORTED)
+
+
+def test_dec_136_nobody_who_worked_on_it_approves_not_even_the_owner(p: w.People) -> None:
+    """Creator, editor and submitter count; the owner has no exception, and decides on the work of others only
+    as a holder of the permission."""
+    w.grant(w.OWNER, "platform.config.field.define")
+    lay = layout_of(p.author)
+    rev = draft(p.author, lay)
+    rev = layouts.update_revision(
+        p.owner.caller,
+        lay.pk,
+        rev.pk,
+        expected_version=rev.row_version,
+        reason="synthetic",
+        fields=entries(f.entry("legal_name_fa", 2)),
+    )
+    rev = layouts.submit_revision(p.author.caller, lay.pk, rev.pk, expected_version=rev.row_version)
+    for decide in (layouts.approve_revision, layouts.reject_revision):
+        refused(partial(act, decide, p.owner, lay, rev), "SELF_APPROVAL_FORBIDDEN", R11.APPROVER_IS_AUTHOR)
+    assert act(layouts.approve_revision, p.checker, lay, rev).status == "APPROVED"
+
+    other = draft(p.author, lay)
+    refused(partial(act, layouts.publish_revision, p.checker, lay, other), STATE)  # nothing without approval
+    other = layouts.submit_revision(p.author.caller, lay.pk, other.pk, expected_version=other.row_version)
+    assert act(layouts.approve_revision, p.owner, lay, other).status == "APPROVED"
+
+    d = _define(p.author)
+    d = service.update_dynamic_field(
+        p.owner.caller, d.field_key, expected_version=d.row_version, label_fa="نام دیگر"
+    )
+    mine = partial(step, fields.publish_field, p.owner, d)
+    refused(mine, "SELF_APPROVAL_FORBIDDEN", R11.PUBLISHER_IS_AUTHOR)
+
+
+def test_dec_136_a_duty_counts_only_for_records_made_after_its_start(
+    p: w.People, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lay, d, own = layout_of(p.author), f.dynamic_field(), form_fields.form("customer")
+    free, must = f.entry(d.field_key, 2), f.entry(d.field_key, 2, required=True)
+    for hours, one in ((1, free), (2, must), (3, must), (4, free), (5, must)):
+        published(p, lay, one, hours=hours)
+    record = f2.customer()
+
+    def due(made: int, now: int) -> bool:
+        """Both in minutes after now."""
+        monkeypatch.setattr(layouts, "db_now", lambda: start + timedelta(minutes=now))
+        record.created_at = start + timedelta(minutes=made)
+        return d.field_key in layouts.demanded(own, record, {})
+
+    start = f.later(0)
+    assert not due(30, 45) and not due(90, 150)  # made before the first start
+    assert due(150, 160) and due(150, 200)  # made after it, also under the next layout that keeps the duty
+    assert not due(150, 250)  # the duty was dropped
+    assert not due(150, 310) and not due(270, 310)  # it came back: older records stay free
+    assert due(305, 310)
+
+
+def test_the_effective_layout_describes_its_fields(p: w.People) -> None:
+    choice = f.dynamic_field(datatype="ENUM", allowed_values=["الف", "ب"], label_fa="انتخاب ساختگی")
+    ref = f.dynamic_field(datatype="REFERENCE", reference_scope="style")
+    number, hidden = f.dynamic_field(datatype="DECIMAL"), f.dynamic_field(security_class="S2")
+    in_force(
+        p,
+        layout_of(p.author),
+        f.entry(ref.field_key, 5),
+        f.entry(choice.field_key, 3, required=True),
+        f.entry(number.field_key, 4),
+        f.entry(hidden.field_key, 6),
+        f.entry("legal_name_fa", 2, access="READ_ONLY"),
+    )
+    path = Path(__file__).resolve().parents[3] / "docs/api/planned/phase-11.yaml"
+    spec = yaml.safe_load(path.read_text(encoding="utf-8"))["components"]["schemas"]["EffectiveLayoutField"]
+    got = layouts.effective_layout(p.author.caller, "customer")["fields"]
+    assert all(set(e) == set(spec["properties"]) == set(spec["required"]) for e in got)
+    keys = ("field_key", "label_fa", "datatype", "allowed_values", "reference_scope", "required")
+    assert [tuple(e[k] for k in keys) for e in got] == [
+        (MUST, "نام نمایشی", "STRING", None, None, False),
+        ("legal_name_fa", "نام حقوقی", "STRING", None, None, False),
+        (choice.field_key, "انتخاب ساختگی", "ENUM", ["الف", "ب"], None, True),
+        (number.field_key, "فیلد ساختگی", "DECIMAL", None, None, False),
+        (ref.field_key, "فیلد ساختگی", "REFERENCE", None, "style", False),
+    ]  # the S2 field is absent, with its label
+
+
+def test_every_module_field_has_a_label_and_a_known_type() -> None:
+    for own in form_fields.FORMS.values():
+        labels = [x.label_fa for x in own.fields.values()]
+        assert all(labels) and len(set(labels)) == len(labels)
+        assert {str(x.kind) for x in own.fields.values()} <= {"TEXT", "DATE"}

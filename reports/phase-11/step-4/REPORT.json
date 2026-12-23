@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_11",
   "step": "11.4",
-  "commit_sha": "4a2b58d",
+  "commit_sha": "PENDING_COMMIT_SHA",
   "status": "COMPLETE",
   "scope": [
     "PREPARATORY work: PHASE_11 is not formally started. COMPLETE refers to the preparatory API only; no step status, PASS or Gate is claimed",
@@ -24,7 +24,8 @@
     "FOLLOW-UP ai/gateway.py, api/phase11/ai_views.py: enable and disable need the owner role, refusals are audited",
     "FOLLOW-UP ai/tool_policy.py: comment only",
     "FOLLOW-UP NEW tests test_api_phase11_hardening, test_phase11_ai_system_ids; CHANGED flows (REV-1164), contract, planned contract, stock test",
-    "FOLLOW-UP docs: discovery, decision inputs, packet draft, engine, runtime, phase-11.yaml"
+    "FOLLOW-UP docs: discovery, decision inputs, packet draft, engine, runtime, phase-11.yaml",
+    "FOLLOW-UP 2: ai/outbound.py (REV-1165, REV-1166), ai/owner_only.py (audited refusal of a revocation), engine/rules.py and params/* (DEC-136), effective layout with labels, types and options, phase-11.yaml 0.7.0-unmerged"
   ],
   "migrations": [],
   "test_evidence": [
@@ -166,6 +167,61 @@
       "command": "FOLLOW-UP: openapi_spec_validator on phase-11.yaml",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-4/logs/followup-openapi-validate.txt"
+    },
+    {
+      "command": "FOLLOW-UP 2: pytest PHASE_11 HTTP contract, flows, hardening (81 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup2-pytest-api-phase11.txt"
+    },
+    {
+      "command": "FOLLOW-UP 2: pytest assistant engine, filter, reviews, system ids (991 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup2-pytest-assistant.txt"
+    },
+    {
+      "command": "FOLLOW-UP 2: pytest contracts, route parity, rule state (5338 passed, 1 failed: DEC-136 is not in the decision log yet)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-4/logs/followup2-pytest-contracts.txt"
+    },
+    {
+      "command": "FOLLOW-UP 2: pytest fields, rules, monitoring, races, schema, jobs (311 passed, 1 failed: DEC-136 is not in the decision log yet)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-4/logs/followup2-pytest-engine.txt"
+    },
+    {
+      "command": "FOLLOW-UP 2: 9 deliberate faults: 7 caught, 2 covered by database constraints; both failing files pass in a copy with a log row for DEC-136",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup2-deliberate-faults.txt"
+    },
+    {
+      "command": "FOLLOW-UP 2: ruff check and format",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup2-ruff.txt"
+    },
+    {
+      "command": "FOLLOW-UP 2: mypy . (588 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup2-mypy.txt"
+    },
+    {
+      "command": "FOLLOW-UP 2: manage.py check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup2-django-check.txt"
+    },
+    {
+      "command": "FOLLOW-UP 2: makemigrations --check --dry-run (no database to compare with)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup2-makemigrations-check.txt"
+    },
+    {
+      "command": "FOLLOW-UP 2: python tools/secret_scan.py",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup2-secret-scan.txt"
+    },
+    {
+      "command": "FOLLOW-UP 2: openapi_spec_validator on phase-11.yaml",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-4/logs/followup2-openapi-validate.txt"
     }
   ],
   "security_evidence": [
@@ -182,17 +238,19 @@
     "DEC-137 APPROVED: gate open; DEC-144 (N11-12) OPEN: closed",
     "DEC-134 stays OPEN; answered in part: users of the assistant (06:31 UTC), rule editors (07:29 UTC), owner-only switch (08:14 UTC), automatic stop (10:41 UTC). The last two are not in the log yet",
     "DEC-023 is OPEN in the log, so the contract no longer names it as decided",
-    "Still closed: DEC-134, 135, 136, 138, 139, 140, 141, 142, 144, 024"
+    "Still closed: DEC-134, 135, 138, 139, 140, 141, 142, 144, 024",
+    "DEC-136 answered by the employer, option (a) (2026-12-23 11:30 UTC): gate open; the decision log still shows it OPEN"
   ],
   "risks": [
-    "Golden cases cannot be read back; the effective layout has no labels, types or options (needed by 11.5)",
+    "Golden cases cannot be read back; the preview of a layout has no labels (needed by 11.5)",
     "No timers for the runners",
     "Rate limits are technical defaults and count per cache",
     "scope_entity_id tells a reader of rules whether an id exists",
     "The contract must be merged at the formal start",
     "No channel tells the owner about an automatic stop",
     "A body with 20,000 nested lists is still 500 on older endpoints",
-    "How the owner is told about an automatic stop is unanswered"
+    "How the owner is told about an automatic stop is unanswered",
+    "Two tests fail until DEC-136 is in the decision log"
   ],
   "evidence_paths": [
     "reports/phase-11/step-4/REPORT.md",

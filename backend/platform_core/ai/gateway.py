@@ -24,16 +24,11 @@ from django.db.models.functions import Now
 
 from platform_core.authz.policy import (
     Caller,
-    RecordScope,
-    require_owner_admin,
-    require_record,
     require_step_up,
 )
 from platform_core.engine.context import Actor, RequestContext, db_now
-from platform_core.engine.errors import AccessDenied
-from platform_core.engine.uow import NothingToDo, inside_unit_of_work, unit_of_work, unit_of_work_or_nothing
+from platform_core.engine.uow import NothingToDo, unit_of_work, unit_of_work_or_nothing
 from platform_core.identity import crypto
-from platform_core.models import AuditOutcome
 from platform_core.ops.models import SubsystemState
 from platform_core.rules import gates
 from platform_core.rules.p11common import authorize, check_version, clean, db_guard, lock, reason_of, record11
@@ -41,6 +36,7 @@ from platform_core.rules.refusals import R11, refuse
 
 from . import budget, policy
 from .models import AiGateway, AiRequest, AiRequestState, GatewayState
+from .owner_only import require_owner
 from .provider import Provider, resolve
 
 READ: Final = "ai.gateway.read"
@@ -96,26 +92,18 @@ def _stopped_by(g: AiGateway) -> str | None:
 
 
 def require_switch(caller: Caller, action: str, *, request_id: uuid.UUID | None = None) -> None:
-    """The permission (``ENABLE`` or ``DISABLE``) **and** the owner. A refusal leaves an audit row of its own.
-
-    Inside a unit of work the row would be rolled back with the refusal, so there none is written: the API
-    asks before it opens one."""
-    try:
-        require_record(caller, action, RecordScope())
-        require_owner_admin(caller)
-    except AccessDenied as refusal:
-        if not inside_unit_of_work():
-            g = AiGateway.objects.get()
-            with unit_of_work(caller.context(request_id), require_event=False) as uow:
-                uow.audit(
-                    action=_AUDITED_AS[action],
-                    resource_type=RESOURCE,
-                    resource_id=str(g.pk),
-                    resource_version=g.row_version,
-                    outcome=AuditOutcome.DENIED,
-                    after={"refused_with": str(refusal.code), "state": g.state},
-                )
-        raise
+    """The permission (``ENABLE`` or ``DISABLE``) **and** the owner; a refusal is audited (``owner_only``)."""
+    g = AiGateway.objects.get()
+    require_owner(
+        caller,
+        action,
+        audited_as=_AUDITED_AS[action],
+        resource_type=RESOURCE,
+        resource_id=str(g.pk),
+        state=g.state,
+        version=g.row_version,
+        request_id=request_id,
+    )
 
 
 def enable(

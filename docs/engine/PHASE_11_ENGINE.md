@@ -52,8 +52,8 @@ decides on the committed result of the winner.
 | publish a rule, use its result | also the decision the rule names (`decision_id`) |
 | roll a rule back | DEC-111 and DEC-135 (N11-3, the open rest) |
 | two scopes of one rule fit one record | DEC-144 (N11-12): which scope wins |
-| publish or retire a field; approve, reject, publish, roll back a layout; write values | DEC-136 (N11-4) |
-| write values of a serial | DEC-136 (N11-4) and DEC-134 (N11-1) |
+| publish or retire a field; approve, reject, publish, roll back a layout; write values | DEC-136 (N11-4): approved (a), gate open |
+| write values of a serial | also DEC-134 (N11-1) |
 | repeat a job; replay or discard a dead letter | DEC-139 (N11-8) |
 | store health samples | DEC-142 (N11-11), a retention period |
 | start a conversation, ask, confirm | DEC-137 (N11-6, open since 11.4) and DEC-140 (N11-9) |
@@ -70,7 +70,7 @@ Stopping an assistant that is not on changes nothing; the attempt is audited wit
 **Who moves the switch.** `gateway.enable` and `gateway.disable` need their permission **and** the role `owner_admin` (employer,
 2026-12-23 08:14 UTC; `require_switch`). IT cannot stop it. A refusal for a missing permission or role is an audit row with outcome
 `DENIED`, written in its own unit of work; inside another one no row could survive, so the API asks first.
-`tool_policy.revoke` needs its permission **and** the role `owner_admin` as well (employer, 2026-12-23 11:04 UTC): revoking every
+A refused revocation is audited in the same way (`ai/owner_only.py`). `tool_policy.revoke` needs its permission **and** the role `owner_admin` as well (employer, 2026-12-23 11:04 UTC): revoking every
 tool would have the effect of a stop.
 
 Force stop (DEC-024) has no gate either: there is no code behind it.
@@ -127,8 +127,13 @@ Other codes of `NOT_AVAILABLE`: `INPUT_NOT_PROVIDED`, `UNIT_NOT_COMPARABLE`, `SC
 - **Security class.** S0 and S1 follow the value permission. S2 needs a grant whose cap names S2 or higher. S3 is
   not published. Audit rows hold values of S0 and S1 only.
 - **Same answer.** Unknown, hidden and read-only fields all give `FIELD_NOT_EDITABLE`.
-- **Old records.** A field is demanded only if the layout in force now and the one in force when the record was made
-  both demand it.
+- **Old records.** A field is demanded only if every layout in force since the record was made demands it (`demanded`). A duty that
+  was dropped and comes back later starts again.
+- **Who approves (DEC-136).** The approver of a layout and the publisher of a field are no author: creator, editors and submitter count.
+  The owner is no exception. A rollback puts back content that was approved before; one person does it. An S3 field is not
+  published (design limit).
+- **Effective layout.** Each field has label, type, options, required flag and order. The label of a module field is in
+  `form_fields.py`; its choices stay with the form of the module.
 - **`required_if`.** A BOOLEAN expression over other fields of the layout. Unknown means not demanded. A condition
   that names a field the person cannot see is not shown, but the server still checks it.
 - **Mandatory module fields** must be in the layout and editable. The engine enforces dynamic fields only; a layout
@@ -250,9 +255,11 @@ automatic stop stays and the owner is told). **Nothing tells him by itself yet.*
 the subsystem `ai_assistant`. No consumer turns the event into a message, `job_status` and `outbox_status` do not look at the
 gateway, and the program has no notification channel.
 
-**Ids and placeholders of the system.** Before the check for money words, the text loses the record ids that the system knows
-in this question (resolved codes, tool results, sources) and the placeholders (`without_system_ids`; REV-1162). Letters in them are no
-word. Any other id, and every word or number next to one, is judged as before.
+**Ids and placeholders of the system.** Letters in a record id that the system knows in this question (resolved codes, tool results,
+sources), or in a placeholder, are no money word (REV-1162). The text is judged twice: once without these ids, and once with a
+space in their place, so a name, an amount or a phone number that is glued to an id or split by it is found (REV-1165). An id with a
+Latin letter, a digit or «_» beside it is not left out in the first pass. In a note, a glued name is taken off the id and replaced like every name;
+the rest is refused. Any other id is judged as before.
 
 **Stop.** Waiting questions are refused at once, a running one before its next step. A late answer is thrown away.
 

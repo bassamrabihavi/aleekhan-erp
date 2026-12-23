@@ -1,9 +1,11 @@
 """Life of a dynamic field (PHASE_11 / 11.3 part A, D8): DRAFT -> PUBLISHED -> RETIRED.
 
 Create and edit label / help: ``params/service.py`` (01.4). Here: the options of an ENUM or REFERENCE field,
-publication and retirement. Publication and retirement wait for N11-4 (``rules/gates.py``). Key, type, scope
+publication and retirement. Publication and retirement have the gate of DEC-136 (N11-4; employer 2026-12-23
+11:30 UTC: five forms, a second person, never an author). Key, type, scope
 and security class never change after the creation; nothing is deleted, and the values of a retired field stay
-readable. A class S3 field is not published (N11-4 (a)): such data belongs into a module with its own rules.
+readable. A class S3 field is not published (a limit of the design, not part of
+the answer): such data belongs into a module with its own rules.
 """
 
 from __future__ import annotations

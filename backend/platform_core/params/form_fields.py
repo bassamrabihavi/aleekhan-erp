@@ -32,6 +32,7 @@ from platform_core.rules.refusals import R11, refuse
 @dataclass(frozen=True)
 class Own:
     attr: str
+    label_fa: str  # the wording of the existing pages
     kind: str = VT.TEXT
     editable: bool = False
     mandatory: bool = False
@@ -57,8 +58,8 @@ class Form:
         return Decimal(raw) if isinstance(raw, int) else str(raw)
 
 
-def _edit(attr: str, kind: str = VT.TEXT, *, must: bool = False) -> Own:
-    return Own(attr, kind, editable=True, mandatory=must)
+def _edit(attr: str, label_fa: str, kind: str = VT.TEXT, *, must: bool = False) -> Own:
+    return Own(attr, label_fa, kind, editable=True, mandatory=must)
 
 
 FORMS: Final[Mapping[str, Form]] = MappingProxyType(
@@ -69,11 +70,11 @@ FORMS: Final[Mapping[str, Form]] = MappingProxyType(
             "identity.customer.read",
             "identity.customer.manage",
             {
-                "customer_no": Own("customer_no"),
-                "display_name_fa": _edit("display_name_fa", must=True),
-                "legal_name_fa": _edit("legal_name_fa"),
-                "status": _edit("status"),
-                "default_required_quality_ref": _edit("default_required_quality_ref"),
+                "customer_no": Own("customer_no", "شماره مشتری"),
+                "display_name_fa": _edit("display_name_fa", "نام نمایشی", must=True),
+                "legal_name_fa": _edit("legal_name_fa", "نام حقوقی"),
+                "status": _edit("status", "وضعیت"),
+                "default_required_quality_ref": _edit("default_required_quality_ref", "گرید پیش‌فرض موردنیاز"),
             },
         ),
         "product": Form(
@@ -82,12 +83,12 @@ FORMS: Final[Mapping[str, Form]] = MappingProxyType(
             "identity.product.read",
             "identity.product.manage",
             {
-                "product_no": Own("product_no"),
-                "product_class_id": _edit("product_type_id", must=True),
-                "name_fa": _edit("name_fa", must=True),
-                "buckle_type_code": _edit("buckle_type_code"),
-                "belt_width_code": _edit("belt_width_code"),
-                "status": _edit("status"),
+                "product_no": Own("product_no", "شماره محصول"),
+                "product_class_id": _edit("product_type_id", "نوع محصول", must=True),
+                "name_fa": _edit("name_fa", "نام محصول", must=True),
+                "buckle_type_code": _edit("buckle_type_code", "کد نوع سگک"),
+                "belt_width_code": _edit("belt_width_code", "عرض کمربند"),
+                "status": _edit("status", "وضعیت"),
             },
         ),
         "style": Form(
@@ -96,11 +97,11 @@ FORMS: Final[Mapping[str, Form]] = MappingProxyType(
             "identity.product.read",
             "identity.product.manage",
             {
-                "style_no": Own("style_no"),
-                "product_id": Own("product_id"),
-                "category_id": _edit("category_id", must=True),
-                "name_fa": _edit("name_fa", must=True),
-                "status": _edit("status"),
+                "style_no": Own("style_no", "شماره استایل"),
+                "product_id": Own("product_id", "محصول"),
+                "category_id": _edit("category_id", "دسته", must=True),
+                "name_fa": _edit("name_fa", "نام استایل", must=True),
+                "status": _edit("status", "وضعیت"),
             },
         ),
         "order": Form(
@@ -109,17 +110,17 @@ FORMS: Final[Mapping[str, Form]] = MappingProxyType(
             "commercial.order.read",
             "commercial.order.manage",
             {
-                "order_no": Own("order_no"),
-                "status": Own("status"),
-                "customer_id": _edit("customer_id", must=True),
-                "order_type": _edit("order_type_id", must=True),
-                "order_date": _edit("order_date", VT.DATE, must=True),
-                "brand_id": _edit("brand_id"),
-                "external_po_number": _edit("external_po_number"),
-                "program_ref": _edit("program_ref"),
-                "requested_due_date": _edit("requested_due_date", VT.DATE),
-                "required_quality_requirement": _edit("required_quality_requirement"),
-                "customer_representative_name": _edit("customer_representative_name"),
+                "order_no": Own("order_no", "شماره سفارش"),
+                "status": Own("status", "وضعیت"),
+                "customer_id": _edit("customer_id", "مشتری", must=True),
+                "order_type": _edit("order_type_id", "نوع سفارش", must=True),
+                "order_date": _edit("order_date", "تاریخ سفارش", VT.DATE, must=True),
+                "brand_id": _edit("brand_id", "برند مشتری"),
+                "external_po_number": _edit("external_po_number", "PO مشتری"),
+                "program_ref": _edit("program_ref", "برنامه مشتری"),
+                "requested_due_date": _edit("requested_due_date", "تاریخ تحویل درخواستی", VT.DATE),
+                "required_quality_requirement": _edit("required_quality_requirement", "گرید موردنیاز"),
+                "customer_representative_name": _edit("customer_representative_name", "نماینده مشتری"),
             },
             editable_status="DRAFT",
         ),
@@ -129,11 +130,11 @@ FORMS: Final[Mapping[str, Form]] = MappingProxyType(
             "identity.serial.read",
             None,
             {
-                "serial_number": Own("serial_number"),
-                "status": Own("status"),
-                "customer_id": Own("customer_id"),
-                "style_id": Own("style_id"),
-                "style_revision_id": Own("style_revision_id"),
+                "serial_number": Own("serial_number", "شماره سریال"),
+                "status": Own("status", "وضعیت"),
+                "customer_id": Own("customer_id", "مشتری"),
+                "style_id": Own("style_id", "استایل"),
+                "style_revision_id": Own("style_revision_id", "نسخه استایل"),
             },
             created="allocated_at",
         ),

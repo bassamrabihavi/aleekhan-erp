@@ -62,6 +62,13 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # on: that also needs DEC-140, a provider, a ceiling and the permissions. Removing this line closes it.
     "DEC-137": "APPROVED option (a) 90 days (employer 2026-12-23 06:07 UTC); 11.4; "
     "reports/phase-11/step-3/REVIEW.md",
+    # PHASE_11 / 11.4: DEC-136 (N11-4) APPROVED option (a) by the employer (card 2026-12-23 11:30 UTC):
+    # dynamic fields and layouts first for customer, product, style, order and serial; a second person
+    # approves, never the author; a mandatory field counts only for records made after its start
+    # (params/fields.py, params/layouts.py, params/form_fields.py). No S3 field: a limit of the design, not
+    # of his answer. The values of a serial also wait for DEC-134. Removing this line closes it.
+    "DEC-136": "APPROVED option (a) five forms, second person approves (employer "
+    "2026-12-23 11:30 UTC); 11.4; reports/phase-11/step-3/REVIEW.md",
 }
 APPROVED_RULE_DECISIONS: Final[Mapping[str, str]] = MappingProxyType(_APPROVED_RULE_DECISIONS)
 

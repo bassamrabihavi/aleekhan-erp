@@ -20,6 +20,8 @@ them. The gate opens after the decision log shows it APPROVED.
 On 2026-12-23 he also answered parts of **N11-1 (DEC-134, stays OPEN)**: 08:14 UTC only the owner turns the assistant on and off, IT may
 not stop it; 10:41 UTC the automatic stop after an abnormal cost report stays, the owner is told, and only the owner turns it on
 again. Only the owner may revoke a tool of the assistant (11:04 UTC).
+At 11:30 UTC he answered **N11-4 (DEC-136) with option (a)**: five forms first, a second person approves layouts and new fields and
+never the author, a mandatory field counts only for records made after its start. No S3 field is our design limit. The gate is open.
 Reworked after the independent review (`reports/phase-11/step-1/REVIEW.md`, REV-1101 … REV-1107).
 
 Pages: 36, 42 (both shared with PHASE_01), 45, 47 (`handoff/08_UI_AND_UX/UI_PAGE_PHASE_MAP.csv` l.37, 43, 46, 48). All
@@ -269,7 +271,7 @@ The matrix version number is the coordinator's. No migration of 11.2 grants anyt
 | `platform.rule.approve`, `platform.rule.publish` | MFA, BA, SoD | CFGA **and OA** (DEC-111, 2026-12-22 17:29 UTC: a second person or the owner, never an author of the rule; checked by person in the database) |
 | `platform.config.layout.read` | | OA, IT, CFGA, RED |
 | `platform.config.layout.draft` | | RED |
-| `platform.config.layout.approve`, `.publish`, `platform.config.field.publish` | MFA, BA, SoD | CFGA; OA only if the employer says so (the answer above covers rules only) |
+| `platform.config.layout.approve`, `.publish`, `platform.config.field.publish` | MFA, BA, SoD | CFGA. DEC-136: a second person, never an author. Whether OA too was not asked; the program knows no exception for the owner |
 | `platform.config.layout.use`, `platform.config.field_value.read`, `.update` | | ALL, always together with the owning module's permission for the record |
 | `platform.ops.dead_letter.read` | | OA, IT |
 | `platform.ops.dead_letter.replay` | MFA | OA, IT (as REV-0133) |

@@ -55,7 +55,6 @@ _QUESTION = ("createAiConversation", "askAiQuestion", "confirmAiQuestion", "enab
 REQUIRED_BLOCKS: dict[str, set[str]] = {
     "requestJobForceCancel": {"DEC-024"},
     "rollbackRule": {"DEC-135"},
-    **{k: {"DEC-136"} for k in (*_LAYOUT, *_FIELD)},
     "createAiActionProposal": {"DEC-138"},
     **{k: {"DEC-139"} for k in ("replayDeadLetter", "discardDeadLetter", "retryJob")},
     **{k: {"DEC-140"} for k in (*_QUESTION, "setAiBudget")},
@@ -67,6 +66,7 @@ DECIDED: dict[str, set[str]] = {
         for k in ("approveRuleRevision", "rejectRuleRevision", "publishRuleRevision", "rollbackRule")
     },
     "approveAiToolPermission": {"DEC-110"},
+    **{k: {"DEC-136"} for k in (*_LAYOUT, *_FIELD)},
     **{k: {"DEC-137"} for k in _QUESTION},
 }
 IN_PART = {"getEffectiveRule": {"DEC-144"}, "updateDynamicFieldValues": {"DEC-134"}}
@@ -269,7 +269,7 @@ def _decisions() -> tuple[set[str], dict[str, str]]:
 # ------------------------------------------------------------------------------------------- document
 def test_document_is_valid_and_says_that_it_is_not_merged() -> None:
     validate(doc())
-    assert doc()["openapi"].startswith("3.1") and doc()["info"]["version"] == "0.6.0-unmerged"
+    assert doc()["openapi"].startswith("3.1") and doc()["info"]["version"] == "0.7.0-unmerged"
     for path, item in doc()["paths"].items():
         assert item["x-aleekhan-merged-into-main-contract"] is False, path
         assert not {"x-aleekhan-status", "x-aleekhan-step"} & set(item), (

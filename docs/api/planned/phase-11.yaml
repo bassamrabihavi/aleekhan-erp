@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan PHASE_11 API (preparatory, not merged into the main contract)
-  version: 0.6.0-unmerged
+  version: 0.7.0-unmerged
   description: ENGINE BUILT, NOT MERGED. The operations of this file are implemented (11.4) and routed, but the
     file is not part of openapi-draft.yaml and of its CONTRACT_VERSION. PHASE_11 is not formally started (depends
     on PHASE_06, in progress, and PHASE_07, not started); no step status, PASS or Gate is claimed. Permissions marked
@@ -1359,11 +1359,11 @@ paths:
       summary: DRAFT to PUBLISHED
       x-aleekhan-permission: platform.config.field.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-decided-by:
       - DEC-136
       description: 'Requires permission `platform.config.field.publish` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-136) until it is
-        approved.'
+        nobody holds it: 403). Fresh MFA step-up. Its rule gate DEC-136 is open: a second person,
+        never an author of the field, and only for the forms customer, product, style, order and serial.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1416,11 +1416,10 @@ paths:
       summary: PUBLISHED to RETIRED (values are kept)
       x-aleekhan-permission: platform.config.field.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-decided-by:
       - DEC-136
       description: 'Requires permission `platform.config.field.publish` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-136) until it is
-        approved.'
+        nobody holds it: 403). Fresh MFA step-up. Its rule gate DEC-136 is open.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1917,11 +1916,10 @@ paths:
       summary: IN_REVIEW to APPROVED
       x-aleekhan-permission: platform.config.layout.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-decided-by:
       - DEC-136
       description: 'Requires permission `platform.config.layout.approve` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-136) until it is
-        approved. The author never decides.'
+        nobody holds it: 403). Fresh MFA step-up. Its rule gate DEC-136 is open. The author never decides.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1974,11 +1972,10 @@ paths:
       summary: IN_REVIEW to REJECTED
       x-aleekhan-permission: platform.config.layout.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-decided-by:
       - DEC-136
       description: 'Requires permission `platform.config.layout.approve` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-136) until it is
-        approved. The author never decides.'
+        nobody holds it: 403). Fresh MFA step-up. Its rule gate DEC-136 is open. The author never decides.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2031,11 +2028,11 @@ paths:
       summary: APPROVED to PUBLISHED
       x-aleekhan-permission: platform.config.layout.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-decided-by:
       - DEC-136
       description: 'Requires permission `platform.config.layout.publish` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-136) until it is
-        approved.'
+        nobody holds it: 403). Fresh MFA step-up. Its rule gate DEC-136 is open. A field that
+        becomes mandatory is demanded only from records made after the start of the layout.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2087,11 +2084,10 @@ paths:
       summary: Republish an earlier published layout as a new revision
       x-aleekhan-permission: platform.config.layout.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-decided-by:
       - DEC-136
       description: 'Requires permission `platform.config.layout.publish` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-136) until it is
-        approved.'
+        nobody holds it: 403). Fresh MFA step-up. Its rule gate DEC-136 is open.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2142,7 +2138,8 @@ paths:
       x-aleekhan-permission: platform.config.layout.use
       description: 'Requires permission `platform.config.layout.use` (PROPOSED, DEC-134; not in the catalogue, nobody
         holds it: 403). Fields the user may not see are absent. revision_id null: no layout is in force and the
-        form of the module stays as it is.'
+        form of the module stays as it is. Each field also has label, type and options. Fields are sorted by zone_key,
+        then display_order.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/EntityScopeQuery'
@@ -2209,12 +2206,12 @@ paths:
       operationId: updateDynamicFieldValues
       summary: Change values on one record
       x-aleekhan-permission: platform.config.field_value.update
-      x-aleekhan-blocked-by:
+      x-aleekhan-decided-by:
       - DEC-136
       x-aleekhan-blocked-in-part-by:
         DEC-134: 'entity_scope serial: no permission to change a serial exists.'
       description: 'Requires permission `platform.config.field_value.update` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Answers 409 RULE_NOT_APPROVED (decision_id DEC-136) until it is approved. Also needs
+        nobody holds it: 403). Its rule gate DEC-136 is open. Also needs
         the update permission of the owning module for the record. The answer holds ids and the version only: values
         are not kept in the idempotency record. A serial answers 409 RULE_NOT_APPROVED (decision_id DEC-134).'
       parameters:
@@ -3326,7 +3323,7 @@ paths:
       x-aleekhan-permission: ai.tool_policy.revoke
       description: 'Requires permission `ai.tool_policy.revoke` (PROPOSED, DEC-134; not in the catalogue, nobody
         holds it: 403) and the role `owner_admin`: only the owner may revoke, not IT (employer,
-        2026-12-23 11:04 UTC).'
+        2026-12-23 11:04 UTC). Every refusal for a missing permission or role is audited.'
       x-aleekhan-writes:
       - platform_ai_tool_permission
       parameters:
@@ -5062,7 +5059,74 @@ components:
           type: array
           maxItems: 200
           items:
-            $ref: '#/components/schemas/LayoutField'
+            $ref: '#/components/schemas/EffectiveLayoutField'
+    EffectiveLayoutField:
+      type: object
+      additionalProperties: false
+      required:
+      - field_key
+      - zone_key
+      - display_order
+      - required
+      - required_if
+      - access
+      - label_fa
+      - datatype
+      - allowed_values
+      - reference_scope
+      properties:
+        field_key:
+          $ref: '#/components/schemas/SystemKey'
+        zone_key:
+          $ref: '#/components/schemas/SystemKey'
+        display_order:
+          type: integer
+          minimum: 1
+          maximum: 500
+        required:
+          type: boolean
+        required_if:
+          oneOf:
+          - $ref: '#/components/schemas/RuleExpression'
+          - type: 'null'
+        access:
+          type: string
+          enum:
+          - READ_ONLY
+          - EDITABLE
+          description: As the current user gets it. A hidden field is absent.
+        label_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        datatype:
+          type: string
+          enum:
+          - STRING
+          - INTEGER
+          - DECIMAL
+          - BOOLEAN
+          - DATE
+          - ENUM
+          - REFERENCE
+          description: A choice or a reference of the module (a status, a customer) is STRING here; the form of the module
+            keeps its control.
+        allowed_values:
+          type:
+          - array
+          - 'null'
+          maxItems: 200
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+          description: The options of a dynamic ENUM field; otherwise null.
+        reference_scope:
+          oneOf:
+          - $ref: '#/components/schemas/EntityScope'
+          - type: 'null'
+          description: 'Dynamic REFERENCE field: the form whose records may be named; otherwise null.'
+      description: A layout field with what a page needs to draw it.
     LayoutRollbackRequest:
       type: object
       additionalProperties: false
@@ -6506,20 +6570,6 @@ x-aleekhan-conventions:
     - DEC-139
     requestJobForceCancel:
     - DEC-024
-    publishDynamicField:
-    - DEC-136
-    retireDynamicField:
-    - DEC-136
-    approveFormLayoutRevision:
-    - DEC-136
-    rejectFormLayoutRevision:
-    - DEC-136
-    publishFormLayoutRevision:
-    - DEC-136
-    rollbackFormLayout:
-    - DEC-136
-    updateDynamicFieldValues:
-    - DEC-136
     createAiConversation:
     - DEC-140
     askAiQuestion:

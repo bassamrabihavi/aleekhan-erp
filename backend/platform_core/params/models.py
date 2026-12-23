@@ -290,8 +290,7 @@ class DynamicFieldDefinition(models.Model):
                 condition=in_values("security_class", Sensitivity.values),
                 name="ck_dynamic_field_security_class",
             ),
-            # PHASE_11 (1101) replaces ck_dynamic_field_draft_only; the engine still refuses every publication
-            # until N11-4 is decided
+            # PHASE_11 (1101) replaces ck_dynamic_field_draft_only; the gate of a publication is DEC-136
             CheckConstraint(
                 condition=in_values("status", DynamicFieldStatus.values), name="ck_dynamic_field_status"
             ),

@@ -12,7 +12,7 @@ from typing import Any, Final
 from django.db import models
 from django.db.models.functions import Now
 
-from platform_core.authz.policy import Caller, require_owner_admin
+from platform_core.authz.policy import Caller, require_step_up
 from platform_core.engine.errors import NotFound
 from platform_core.engine.uow import unit_of_work
 from platform_core.identity.models import Role
@@ -22,6 +22,7 @@ from platform_core.rules.refusals import R11, refuse
 
 from . import tools
 from .models import AiToolPermission, ToolPermissionStatus
+from .owner_only import require_owner
 from .policy import NOT_APPROVED, TOOLS, USE, Tool, withheld_reason
 
 READ: Final = "ai.tool_policy.read"
@@ -151,6 +152,21 @@ def reject(
     return _move(caller, permission_id, expected_version, reason, request_id, T.PROPOSED, T.REJECTED)
 
 
+def require_revoker(caller: Caller, permission_id: uuid.UUID, *, request_id: uuid.UUID | None = None) -> None:
+    """The permission **and** the owner; a refusal is audited like the one of the switch."""
+    p = AiToolPermission.objects.filter(pk=permission_id).first()
+    require_owner(
+        caller,
+        REVOKE,
+        audited_as=f"{RESOURCE}.revoke",
+        resource_type=RESOURCE,
+        resource_id=str(permission_id),
+        state=p.status if p else None,
+        version=p.row_version if p else None,
+        request_id=request_id,
+    )
+
+
 def revoke(
     caller: Caller,
     permission_id: uuid.UUID,
@@ -161,8 +177,8 @@ def revoke(
 ) -> AiToolPermission:
     """No gate and nobody else needed: it only takes access away. The owner alone (employer, 2026-12-23):
     revoking every tool would have the effect of stopping the assistant."""
-    authorize(caller, REVOKE)
-    require_owner_admin(caller)
+    require_revoker(caller, permission_id, request_id=request_id)
+    require_step_up(caller, REVOKE)
     return _move(caller, permission_id, expected_version, reason, request_id, T.ACTIVE, T.REVOKED)
 
 

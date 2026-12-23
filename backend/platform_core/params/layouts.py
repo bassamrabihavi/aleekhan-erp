@@ -4,13 +4,14 @@
 * **A layout only narrows.** It names fields that exist: those of the owning module (``form_fields.py``) or
   published dynamic fields of the form. What a person may read or change is decided by the module and by the
   security class of the field; the layout can hide a field or make it read-only, nothing more (P11-INV-12).
-* **Old records stay valid.** A field is demanded from a record only if the layout that was in force when the
-  record was made demanded it too (:func:`demanded`), so a new layout never makes an old record invalid.
+* **Old records stay valid** (DEC-136). A field is demanded from a record only if every layout in force since
+  the record was made demanded it too (:func:`demanded`), so a new layout never makes an old record invalid.
 * **Conditions** (``required_if``) are BOOLEAN expressions over other fields of the same layout. An unknown
   value makes the condition unknown, and an unknown condition demands nothing.
 
 Structure is checked when the draft is written; the content (:func:`problems`) at submission and publication,
-so an unfinished draft can be saved. Approval, publication and rollback wait for N11-4.
+so an unfinished draft can be saved. DEC-136 (N11-4, employer 2026-12-23 11:30 UTC) opens approval,
+publication and rollback: five forms, a second person approves, never an author; the owner is no exception.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from platform_core.engine.errors import AleekhanError, FieldError
 from platform_core.engine.uow import unit_of_work
 from platform_core.rules import diffs, gates, lifecycle
 from platform_core.rules import expression as X
+from platform_core.rules.common import RELEASED
 from platform_core.rules.common import ConfigRevisionStatus as S
 from platform_core.rules.p11common import (
     authorize,
@@ -68,7 +70,7 @@ KIND: Final = lifecycle.Kind(
     content=("fields",),
     scope=(),
     past_start=R11.LAYOUT_EFFECTIVE_IN_PAST,
-    publisher_is_checked=False,  # the second person is the approver (N11-4 (a)); DEC-111 is about rules
+    publisher_is_checked=False,  # the second person is the approver (DEC-136); DEC-111 is about rules
 )
 Entry = dict[str, Any]
 
@@ -531,10 +533,33 @@ def effective_layout(caller: Caller, entity_scope: str) -> dict[str, Any]:
     own = form(entity_scope)
     authorize(caller, own.read)
     rev = at_time(own.scope, db_now())
+    dynamic = _dynamic(own.scope)
+    shown = () if rev is None else shown_to(caller, own, rev.fields)
     return {
         "entity_scope": own.scope,
         "revision_id": None if rev is None else str(rev.pk),
-        "fields": [] if rev is None else list(shown_to(caller, own, rev.fields)),
+        "fields": [{**e, **_described(own, dynamic, e["field_key"])} for e in shown],
+    }
+
+
+def _described(own: Form, dynamic: Mapping[str, DynamicFieldDefinition], key: str) -> dict[str, Any]:
+    """What a page needs to draw the field. The list of a module field (a status, a customer) stays with the
+    form of the module."""
+    if key in own.fields:
+        kind = str(own.fields[key].kind)
+        datatype = "STRING" if kind == "TEXT" else kind
+        return {
+            "label_fa": own.fields[key].label_fa,
+            "datatype": datatype,
+            "allowed_values": None,
+            "reference_scope": None,
+        }
+    d = dynamic[key]
+    return {
+        "label_fa": d.label_fa,
+        "datatype": d.datatype,
+        "allowed_values": None if d.allowed_values is None else list(d.allowed_values),
+        "reference_scope": d.reference_scope or None,
     }
 
 
@@ -590,6 +615,15 @@ def demanded_by(own: Form, rev: FormLayoutRevision | None, values: Mapping[str, 
 
 
 def demanded(own: Form, record: Any, values: Mapping[str, X.Value | None]) -> set[str]:
-    """Demanded from this record: by the layout in force now **and** by the one in force when it was made."""
-    now = demanded_by(own, at_time(own.scope, db_now()), values)
-    return now & demanded_by(own, at_time(own.scope, own.created_at(record)), values) if now else now
+    """Demanded from this record: by the layout in force now **and** by every layout in force since the record
+    was made. So a field is mandatory only for records made after the start of its duty (DEC-136): a duty that
+    was dropped and came back later starts again."""
+    now, made = db_now(), own.created_at(record)
+    need = demanded_by(own, at_time(own.scope, now), values)
+    if not need:
+        return need
+    released = KIND.rows.filter(layout__entity_scope=own.scope, status__in=RELEASED)
+    starts = released.filter(effective_from__gt=made, effective_from__lte=now)
+    for at in (made, *starts.values_list("effective_from", flat=True)):
+        need &= demanded_by(own, at_time(own.scope, at), values)
+    return need

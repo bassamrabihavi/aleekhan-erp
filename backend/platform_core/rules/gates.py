@@ -14,7 +14,8 @@ environment or database toggle. Two kinds of reference:
 What is behind the gates is the *recommended* option of each proposal (:data:`IMPLEMENTED_OPTION`); nothing
 here is a decision. DEC-111 (employer, 2026-12-22: a rule is approved and published by a second person or the
 owner, never by an author) and DEC-110 (which data the assistant may send) are in the registry since the
-reviews of 11.3, DEC-137 (texts are kept 90 days, read by their user only) since 11.4.
+reviews of 11.3, DEC-137 (texts are kept 90 days, read by their user only) and DEC-136 (fields and layouts)
+since 11.4.
 DEC-024 (force stop) has no gate: there is nothing behind it that could be opened
 (``jobs.service.force_kill``).
 """
@@ -34,7 +35,7 @@ PROPOSAL_DECISION: Final[Mapping[str, str | None]] = MappingProxyType(
         "N11-1": "DEC-134",  # who may do what (the approver of rules is DEC-111)
         "N11-2": "DEC-133",  # what page 47 covers: APPROVED (a). Not which scope wins: that is N11-12
         "N11-3": "DEC-135",  # the open rest: is one person enough for a rollback
-        "N11-4": "DEC-136",  # dynamic fields and form layouts
+        "N11-4": "DEC-136",  # dynamic fields and form layouts: APPROVED (a)
         "N11-6": "DEC-137",  # how long questions and answers are kept, and who reads them
         "N11-7": "DEC-138",  # suggestions of the assistant
         "N11-8": "DEC-139",  # retry and dead letters on the web

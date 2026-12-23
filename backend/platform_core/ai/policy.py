@@ -19,7 +19,7 @@ from platform_core.rules import gates
 
 from .models import AiTool
 
-POLICY_VERSION: Final = "11.3-4"  # stored with every question; raise it when this file or the filter changes
+POLICY_VERSION: Final = "11.3-5"  # stored with every question; raise it when this file or the filter changes
 USE: Final = "ai.assistant.use"
 CUSTOMER_READ: Final = "identity.customer.read"
 

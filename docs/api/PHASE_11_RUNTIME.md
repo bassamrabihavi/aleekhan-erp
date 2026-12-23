@@ -1,6 +1,6 @@
 # API runtime of PHASE_11 (11.4)
 
-Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.6.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
+Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.7.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
 General behaviour (request id, errors, cursors, ETag, idempotency): [API_RUNTIME.md](API_RUNTIME.md). Engine:
 [../engine/PHASE_11_ENGINE.md](../engine/PHASE_11_ENGINE.md).
 
@@ -40,13 +40,14 @@ owner, `replayDeadLetter` owner or IT, layouts and values also the right of the 
 | Decision | Operations |
 |---|---|
 | DEC-135 | `rollbackRule` |
-| DEC-136 | publish / retire a field; approve, reject, publish, roll back a layout; `updateDynamicFieldValues` |
 | DEC-138 | `createAiActionProposal` |
 | DEC-139 | `replayDeadLetter`, `discardDeadLetter`, `retryJob` |
 | DEC-140 | `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`, `enableAiGateway`, `setAiBudget` |
 | DEC-144 | `getEffectiveRule`, only when two scopes fit |
 | DEC-134 | `updateDynamicFieldValues` for a serial |
 | DEC-024 | `requestJobForceCancel`: always |
+
+DEC-136 is open since 2026-12-23: fields, layouts and values wait only for the permissions (DEC-134).
 
 A test compares these markers with `rules/gates.py` and with the decision log.
 
@@ -68,6 +69,9 @@ A test compares these markers with `rules/gates.py` and with the decision log.
   that, without a row, as above. The stop needs no `If-Match` and no fresh MFA.
 - **After an automatic stop** the status says `SUSPENDED` with `stopped_by = COST_REPORT`. No message is sent to the owner; he
   sees it on the status page and in the health of `ai_assistant`.
+- **A refused `revokeAiToolPermission`** is audited like a refused switch (`platform.ai_tool_permission.revoke`, outcome `DENIED`).
+- **`getEffectiveFormLayout`** gives for each field `label_fa`, `datatype`, `allowed_values`, `reference_scope`, `required` and `display_order`, sorted by
+  zone and order. A status or a customer of the module has type `STRING` and no options; the form of the module keeps its control.
 - **`retryJob`** answers the new run, with another id.
 - **`changeRuleGoldenCases`** (PATCH) overwrites the numbers given and adds new ones. Cases are never deleted.
 - **`listRuleGoldenCases`** (11.5) gives the cases of a revision with `passed`, computed at the time of the request. A restored revision
