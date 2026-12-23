@@ -129,6 +129,14 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-23T06:36:18+00:00` decision id=DEC-117 status=APPROVED by=Bassam (employer) note=PHASE_07 card 06:06:02 UTC (a)
+- `2026-12-23T06:36:18+00:00` decision id=DEC-115 status=APPROVED by=Bassam (employer) note=PHASE_07 card 04:32:02 UTC (a)
+- `2026-12-23T06:36:18+00:00` decision id=DEC-114 status=APPROVED by=Bassam (employer) note=PHASE_07 card 04:32:15 UTC (a)
+- `2026-12-23T06:36:18+00:00` decision id=DEC-113 status=APPROVED by=Bassam (employer) note=PHASE_07 card 04:32:43 UTC (a): only first-pass good work earns SWU; SWU value still open
+- `2026-12-23T06:36:18+00:00` decision id=DEC-137 status=APPROVED by=Bassam (employer) note=PHASE_11 card 06:07 UTC (a): 90 days, then text deleted; only the user reads it
+- `2026-12-23T06:36:18+00:00` decision id=DEC-143 status=APPROVED by=Bassam (employer) note=PHASE_08 card 06:06 UTC 2026-12-23 (a)
+- `2026-12-23T06:36:18+00:00` decision_added id=DEC-144 status=OPEN
+- `2026-12-23T06:36:18+00:00` decision_added id=DEC-143 status=OPEN
 - `2026-12-23T05:32:29+00:00` decision id=DEC-133 status=APPROVED by=Bassam (employer) note=PHASE_11 card 04:34 UTC (a)
 - `2026-12-23T05:32:29+00:00` decision id=DEC-132 status=APPROVED by=Bassam (employer) note=PHASE_09 card 04:56 UTC (a)
 - `2026-12-23T05:32:29+00:00` decision id=DEC-131 status=APPROVED by=Bassam (employer) note=PHASE_09 card 04:49 UTC (a)
@@ -136,11 +144,3 @@ flowchart LR
 - `2026-12-23T05:32:29+00:00` decision id=DEC-129 status=APPROVED by=Bassam (employer) note=PHASE_09 card 04:33 UTC (b): wrong dispatch/receipt goes the return route via quarantine+QC; replaces PROVISIONAL (a)
 - `2026-12-23T05:32:29+00:00` decision id=DEC-128 status=APPROVED by=Bassam (employer) note=PHASE_09 card 04:31 UTC 2026-12-23 (a) never more than ordered; confirms the default
 - `2026-12-23T05:32:29+00:00` decision_added id=DEC-142 status=OPEN
-- `2026-12-23T05:32:29+00:00` decision_added id=DEC-141 status=OPEN
-- `2026-12-23T05:32:29+00:00` decision_added id=DEC-140 status=OPEN
-- `2026-12-23T05:32:29+00:00` decision_added id=DEC-139 status=OPEN
-- `2026-12-23T05:32:29+00:00` decision_added id=DEC-138 status=OPEN
-- `2026-12-23T05:32:29+00:00` decision_added id=DEC-137 status=OPEN
-- `2026-12-23T05:32:28+00:00` decision_added id=DEC-136 status=OPEN
-- `2026-12-23T05:32:28+00:00` decision_added id=DEC-135 status=OPEN
-- `2026-12-23T05:32:28+00:00` decision_added id=DEC-134 status=OPEN

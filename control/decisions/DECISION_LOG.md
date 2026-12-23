@@ -529,3 +529,9 @@ To go faster: each step runs the tests related to its change (plus lint/type and
   - DEC-130 (N9-8) APPROVED (a) 04:33; DEC-131 (N9-11) APPROVED (a) 04:49; DEC-132 (N9-9) APPROVED (a) 04:56.
   - DEC-133 (N11-2) APPROVED (a) 04:34 (employer answered; the earlier DEC-068 default is not needed).
   - DEC-134..142 reserved OPEN for N11-1, N11-3b, N11-4, N11-6, N11-7, N11-8, N11-9, N11-10, N11-11.
+- 2026-12-23 later batch:
+  - DEC-109 addition (PHASE_09 card 06:06 UTC, (a)): orders half-delivered before go-live are entered with the REMAINING quantity only; the delivered part stays outside. Add to the pilot data-entry checklist.
+  - DEC-143 (N8-1) APPROVED (a) 06:06 UTC: material and product inspectors inspect, the quality manager decides; nobody decides on their own inspection.
+  - DEC-137 (N11-6) APPROVED (a) 06:07 UTC: assistant Q&A kept 90 days, then text deleted; only the user can read it.
+  - DEC-144 reserved OPEN for N11-12 (which rule wins when several scopes fit one record).
+  - PHASE_07, all (a): DEC-115 (N7-4) 04:32:02 production manager approves scrap replacement, at most the scrapped qty; DEC-114 (N7-3) 04:32:15 one order on two lines asked by supervisor/planner, approved by planning manager; DEC-113 (N7-2) 04:32:43 only first-pass good work earns SWU (SWU value still OPEN); DEC-117 (N7-6) 06:06:02 operator corrects own entry until shift end if the next operation has not used the pieces, then line supervisor, after shift close the production manager, always with a reason.
