@@ -1,0 +1,4 @@
+$ pytest -q test_api_phase10_contract.py (after the rename, orchestrator run)
+............                                                             [100%]
+12 passed in 130.27s (0:02:10)
+exit=0

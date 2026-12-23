@@ -1,0 +1,51 @@
+{
+  "phase": "PHASE_10",
+  "step": "10.4",
+  "commit_sha": "5d62f62",
+  "status": "COMPLETE",
+  "scope": [
+    "API for costing, HR and pay, metrics; 43 of 44 operations"
+  ],
+  "changes": [
+    "NEW platform_core/api/phase10",
+    "MOD shared throttling, urls, settings",
+    "MOD phase10-planned.yaml 10.4.0-draft"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "pytest API (29 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-4/logs/12_orch_api.log"
+    },
+    {
+      "command": "pytest engine sets (55 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-4/logs/12_orch_engine.log"
+    },
+    {
+      "command": "pytest contract and settings (108 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-4/logs/12_orch_contract.log"
+    },
+    {
+      "command": "pytest settings env after fix (24 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-10/step-4/logs/11_pytest_settings_env_rerun.log"
+    }
+  ],
+  "security_evidence": [
+    "Pay writes only through the keyed command runner",
+    "Pay reads audited, rate limited, no-store",
+    "403 for every operation on a real database"
+  ],
+  "decisions": [
+    "P10-D1 (a) PROVISIONAL",
+    "P10-D8 (a) PROVISIONAL"
+  ],
+  "risks": [
+    "Named exception in the route-parity test until the contracts are merged"
+  ],
+  "rollback": "revert the commit; no migration",
+  "review_request": "PASS"
+}
