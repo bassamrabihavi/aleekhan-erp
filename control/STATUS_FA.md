@@ -129,6 +129,11 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-23T03:19:35+00:00` decision id=DEC-129 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card asked 00:32 UTC 2026-12-23 unanswered 2h: (a)
+- `2026-12-23T03:19:35+00:00` decision_added id=DEC-129 status=OPEN
+- `2026-12-23T02:07:25+00:00` step phase=PHASE_06 step=06.5 state=IN_PROGRESS
+- `2026-12-23T02:07:25+00:00` step phase=PHASE_06 step=06.5 state=REWORK
+- `2026-12-23T01:47:26+00:00` step phase=PHASE_06 step=06.5 state=IN_REVIEW commit=b7b5cf2
 - `2026-12-23T00:32:44+00:00` decision id=DEC-128 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card asked 20:01 UTC unanswered 2h: (a); later answer wins
 - `2026-12-23T00:32:44+00:00` decision id=DEC-127 status=APPROVED by=Bassam (employer) note=PHASE_09 card 20:01 UTC (a)
 - `2026-12-23T00:32:44+00:00` decision id=DEC-126 status=APPROVED by=Bassam (employer) note=PHASE_09 card 19:59 UTC (a)
@@ -139,8 +144,3 @@ flowchart LR
 - `2026-12-23T00:32:44+00:00` decision_added id=DEC-125 status=OPEN
 - `2026-12-23T00:32:22+00:00` decision id=DEC-116 status=APPROVED by=Bassam (employer) note=PHASE_07 card 19:58 UTC option (a)
 - `2026-12-23T00:32:22+00:00` decision id=DEC-112 status=APPROVED by=Bassam (employer) note=PHASE_07 card 19:55 UTC option (a)
-- `2026-12-23T00:32:22+00:00` decision_added id=DEC-124 status=OPEN
-- `2026-12-23T00:32:22+00:00` decision_added id=DEC-123 status=OPEN
-- `2026-12-23T00:32:22+00:00` decision_added id=DEC-122 status=OPEN
-- `2026-12-23T00:32:22+00:00` decision_added id=DEC-121 status=OPEN
-- `2026-12-23T00:32:22+00:00` decision_added id=DEC-120 status=OPEN
