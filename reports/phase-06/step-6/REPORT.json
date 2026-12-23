@@ -2,7 +2,7 @@
   "phase": "PHASE_06",
   "step": "06.6",
   "status": "COMPLETE",
-  "commit_sha": "pending-orchestrator",
+  "commit_sha": "53b24f7",
   "scope": [
     "warehouse input consumer (PHASE_02/04/05 events) -> warehouse staging signals + input-need conflict queue; never changes a separation, reservation, GAP case, requirement run or another module",
     "idempotency (inbox + UNIQUE), retries/backoff, dead letter + compensation (INPUT_UNKNOWN + INPUT_DELIVERY_FAILED need, never auto-repair)",
