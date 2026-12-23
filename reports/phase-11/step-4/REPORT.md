@@ -142,7 +142,7 @@ Open:
 
 ## 10. Second follow-up (preparatory)
 
-Commit: PENDING_COMMIT_SHA (base ea65dde). No migration, no permission key, no grant; the assistant stays OFF and nothing
+Commit: dc909ca (base ea65dde). No migration, no permission key, no grant; the assistant stays OFF and nothing
 calls a real provider. Contract `0.7.0-unmerged`, policy version 11.3-5.
 
 | Item | Change |
