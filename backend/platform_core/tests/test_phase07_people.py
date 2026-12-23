@@ -222,6 +222,19 @@ def test_the_minutes_of_a_machine_come_from_maintenance(plant: Plant) -> None:
     assert round(of(plant.sup, s)[0].excluded_min, 1) == 35  # to the end of his work, not one minute
 
 
+def test_two_works_at_once_count_each_minute_once(plant: Plant) -> None:
+    """REV-1018."""
+    s = open_shift(plant)
+    a, b = begin(plant), begin(plant)
+    stop(plant, 25, 15)
+    earlier(a, 30)
+    earlier(b, 20)
+    count(plant, a, 1)
+    count(plant, b, 2)
+    (r,) = of(plant.sup, s)
+    assert about(r.worked_min, 30) and about(r.excluded_min, 10) and r.good == 3
+
+
 def test_a_group_is_marked_and_its_count_not_divided(plant: Plant) -> None:
     a, s = begin(plant), open_shift(plant)
     caller, mate = plant.person(plant.line)

@@ -179,7 +179,7 @@ def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None
     assert dict(APPROVED.options) == dict.fromkeys(
         ("DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-119", "DEC-018"), "a"
     ) | {"DEC-120": "c"}
-    assert dict(IN_FORCE.options) == dict(APPROVED.options)  # nothing is PROVISIONAL now
+    assert dict(IN_FORCE.options) == {**APPROVED.options, "DEC-121": "a"}  # PROVISIONAL, not approved
     assert dict(RECOMMENDED.options) == dict(IN_FORCE.options)  # REV-0983: equal to the register
     g = Floor(CHAIN, policy=APPROVED)
     g.undo(g.out("cut", 2))  # DEC-117 (a): the engine reverses; who and until when is checked by the service
@@ -1236,6 +1236,7 @@ def test_machines_equal_the_states_of_the_contract() -> None:
 READY = start.StartFacts(
     order_state=OrderState.RELEASED,
     returned_goods=False,
+    serial_live=True,
     package_released=True,
     units_waiting=1,
     tools_ready=(True,),
@@ -1256,6 +1257,8 @@ READY = start.StartFacts(
         ({"order_state": OrderState.ON_HOLD}, R7.WORK_ORDER_ON_HOLD),
         ({"order_state": OrderState.CLOSED}, R7.WORK_ORDER_CLOSED),
         ({"order_state": OrderState.DRAFT}, R7.STATE_NOT_ALLOWED),
+        ({"serial_live": False}, R7.SERIAL_CANCELLED),
+        ({"serial_live": None}, R7.SERIAL_CANCELLED),
         ({"package_released": False}, R7.PACKAGE_NOT_RELEASED),
         ({"package_released": None}, R7.PACKAGE_NOT_RELEASED),
         ({"tools_ready": (True, False)}, R7.TOOL_NOT_READY),

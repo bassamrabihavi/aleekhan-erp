@@ -1,0 +1,4 @@
+$ pytest -q --reuse-db phase07_approvals phase07_floor_services
+...............................................                          [100%]
+47 passed in 76.57s (0:01:16)
+exit 0

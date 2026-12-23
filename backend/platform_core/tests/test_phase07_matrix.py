@@ -122,7 +122,7 @@ def test_the_database_has_these_rights_and_no_other() -> None:
     )
     assert grants == {(a, r, V70.grant_mode(a, r), "") for a, codes in V70.GRANTS.items() for r in codes}
     assert not {a for a, *_ in grants} & set(V70.WITHHELD)
-    assert (len({a for a, *_ in grants}), len(V70.WITHHELD)) == (36, 8)
+    assert (len({a for a, *_ in grants}), len(V70.WITHHELD)) == (37, 7)
     assert {(r, mode) for a, r, mode, _ in grants if a == "production.ledger.reverse"} == {  # DEC-117 (a)
         ("operator_terminal", "OWN"),
         ("line_supervisor", "SCOPE"),

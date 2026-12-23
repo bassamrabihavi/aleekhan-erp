@@ -1,0 +1,3 @@
+operations of the served part whose rule is decided: 84
+answered 2xx at least once in api07.log, the answer validated against the planned contract: 84
+without a 2xx: []

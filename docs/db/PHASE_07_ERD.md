@@ -122,6 +122,7 @@ Errors: SQLSTATE 23514 for a broken rule, 23001 for a change of history. Text: `
 | settled units: a reversed receipt of the source batch, not above it, its release in force and not received again | `..._work_batch_source_receipt`, `..._work_batch_settled_*` |
 | scrap on a branch names the place on the others | `..._ledger_withdrawn` |
 | a shift is opened on its own calendar day (Asia/Tehran), once per line, day and shift; a WITHDRAWN one does not count (partial unique) | `ck_..._shift_instance_today`, `uq_production_shift_instance` |
+| no order is released and no work on a STANDARD batch starts while the serial is CANCELLED (REV-1016) | `phase07_work_order_guard` (`ck_production_work_order_serial`), `phase07_activity_guard` (`ck_production_activity_serial`) |
 | a shift is withdrawn on its day, by who opened it, while no target, presence or handover hangs on it and no handover of the line was decided since (REV-1001) | `phase07_shift_withdraw_guard` |
 | one handover per line and shift; decided by the supervisor of the first shift opened on the line for a **later day**, never on the day of the shift itself; same person only with the marker | `uq_..._shift_handover_one`, `..._shift_handover_receiver`, `..._shift_handover_same_person` |
 | pins, lifecycles (`machines.EDGES`), closed and cancelled orders | `*_frozen`, `*_lifecycle`, `*_order_open` |

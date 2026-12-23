@@ -30,6 +30,7 @@ from platform_core.engine.uow import UnitOfWork
 
 from . import ports
 from .book import Line, Outcome, Source, SourceKind
+from .handed import keeps_handed
 from .models import (
     FgReceiptMirror,
     ProductionPosting,
@@ -42,7 +43,6 @@ from .models import (
 from .p7common import authorize, batch_scope, has_action, once, reason7, record7, text7, uuid7
 from .refusals import R7, refuse
 from .store import Info, Store
-from .transfers import keeps_handed
 
 READ = "production.batch.read"
 

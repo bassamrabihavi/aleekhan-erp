@@ -157,7 +157,11 @@ class LedgerView(Phase07View):
     def get(self, request: Request, work_batch_id: uuid.UUID) -> Response:
         b = one(m.WorkBatch.objects.filter(of_batch(self, "pk")), work_batch_id)
         qs = m.QuantityLedgerEntry.objects.filter(work_batch=b)
-        return paginate_batch(request, self, qs, S.ledger_entries, ordering=("-entry_no",))
+
+        def many(rows: Any) -> list[S.Row]:
+            return S.ledger_entries(self.caller(), rows)
+
+        return paginate_batch(request, self, qs, many, ordering=("-entry_no",))
 
 
 # =============================================================================================== rework

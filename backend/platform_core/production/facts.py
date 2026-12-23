@@ -29,12 +29,13 @@ from platform_core.workforce.models import SkillLevel, SkillStatus, SkillValidit
 
 from . import ports
 from .book import BatchKind, Bucket
+from .handed import handed_left
 from .models import BatchOperation
+from .p7common import serial_live
 from .refusals import R7, refuse
 from .start import Skill, StartFacts
 from .status import OrderState
 from .store import Store
-from .transfers import handed_left
 
 _WORST: Final = (Skill.REVOKED, Skill.EXPIRED, Skill.LEARNER, Skill.NO_RECORD, Skill.VALID)
 
@@ -142,6 +143,7 @@ def read_start_facts(
     return StartFacts(
         order_state=OrderState(s.order.status),
         returned_goods=b.kind == BatchKind.RETURNED_GOODS,
+        serial_live=serial_live(serial),
         package_released=package is not None
         and TechnicalPackage.objects.filter(pk=package, status=PackageStatus.RELEASED).exists(),
         units_waiting=waiting,

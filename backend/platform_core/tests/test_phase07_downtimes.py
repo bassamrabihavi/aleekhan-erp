@@ -19,19 +19,21 @@ from platform_core.devtools.phase01_factories import user
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import AccessDenied, MfaRequired, NotFound, VersionConflict
 from platform_core.maintenance.models import Downtime
+from platform_core.planning.calendar_windows import TEHRAN, local_day
 from platform_core.product_identity.models import Serial
 from platform_core.production import downtimes, floor, lists, reads
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
 
-from .phase07_floor import Doubles, doubles, new_line, refuses, supervisor
+from .phase07_floor import Doubles, as_owner, days_ago, doubles, new_line, refuses, supervisor
 from .phase07_plant import Plant
-from .test_phase07_floor_services import CHAIN, begin
+from .test_phase07_floor_services import CHAIN, begin, open_shift
 from .test_phase07_orders import WHY, logged, rows, sent, uid
 
 __all__ = ["doubles"]
 pytestmark = pytest.mark.django_db
 HOUR = dt.timedelta(hours=1)
+SECOND = dt.timedelta(seconds=1)
 
 
 @pytest.fixture
@@ -40,7 +42,7 @@ def plant(doubles: Doubles) -> Plant:
 
 
 def stop(p: Plant, **over: Any) -> m.ProductionDowntime:
-    given: dict[str, Any] = {"line_id": p.line.pk, "started_at": db_now() - HOUR}
+    given: dict[str, Any] = {"line_id": p.line.pk, "started_at": db_now() - SECOND}
     if "reason_code_id" not in over:
         given["reason_code_id"] = f7.reason("LINE_STOP").pk
     return downtimes.start_downtime(over.pop("caller", p.sup), **{**given, **over})
@@ -100,6 +102,10 @@ def test_what_a_stop_refuses(plant: Plant) -> None:
             stop(plant, reason_code_id=reason.pk)
     with refuses(R7.INVALID):
         stop(plant, started_at=db_now() + HOUR)
+    midnight = dt.datetime.combine(local_day(db_now()), dt.time.min, TEHRAN)
+    for long_ago in (dt.datetime(1, 1, 1, tzinfo=dt.UTC), midnight - SECOND):  # REV-1031, no shift: today
+        with refuses(R7.INVALID):
+            stop(plant, started_at=long_ago)
     with refuses(R7.INVALID):
         stop(plant, activity_id=uid())
     station = lists.create_station(plant.pm, line_id=new_line().pk, code="SYN-FAR", title_fa="ساختگی")
@@ -107,6 +113,21 @@ def test_what_a_stop_refuses(plant: Plant) -> None:
         stop(plant, station_id=station.pk)
     assert m.ProductionDowntime.objects.count() == before
     assert stop(plant, activity_id=begin(plant).pk).activity_id is not None
+
+
+def test_a_stop_begins_on_the_day_of_the_last_shift(plant: Plant) -> None:
+    """REV-1031: yesterday's stop can still be recorded while yesterday had the last shift, or it is open."""
+    old = days_ago(open_shift(plant), 3)
+    midnight = dt.datetime.combine(old.business_date, dt.time.min, TEHRAN)
+    with refuses(R7.INVALID):
+        stop(plant, started_at=midnight - SECOND)
+    assert stop(plant, started_at=midnight).started_at == midnight
+    open_shift(plant)
+    assert stop(plant, started_at=midnight).started_at == midnight  # the old one is still open
+    with as_owner():
+        m.ShiftInstance.objects.filter(pk=old.pk).update(status="CLOSED")
+    with refuses(R7.INVALID):
+        stop(plant, started_at=midnight)
 
 
 def test_the_stop_of_a_machine_stays_with_maintenance(plant: Plant) -> None:

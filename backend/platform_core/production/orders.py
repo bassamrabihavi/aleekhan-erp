@@ -35,6 +35,7 @@ from .p7common import (
     check_version,
     doc_number,
     edge7,
+    live_serial,
     lock,
     order_scope,
     reason7,
@@ -202,6 +203,7 @@ def release_work_order(
         order = WorkOrder.objects.get(pk=order.pk)
         check_version(order, expected_version)
         edge7(_TABLE, order.status, "RELEASED")
+        live_serial(order.serial_id)
         now = _package(order)
         pinned = ("pk", "released_bom_revision_id", "released_opc_revision_id")
         if any(getattr(now, f) != getattr(package, f) for f in pinned):

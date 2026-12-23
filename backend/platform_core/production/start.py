@@ -37,6 +37,7 @@ class StartFacts:
 
     order_state: OrderState
     returned_goods: bool  # RETURNED_GOODS batch: no material, no predecessor, its order may be CLOSED
+    serial_live: bool | None  # its customer order line was not cancelled
     package_released: bool | None
     units_waiting: int | None  # units the operation (or the rework order) may still take
     tools_ready: Collection[bool | None]
@@ -75,6 +76,7 @@ def start_check(f: StartFacts, policy: Policy) -> StartCheck:
     stop(R7.WORK_ORDER_CLOSED, f.order_state == OrderState.CLOSED and not f.returned_goods)
     known = (OrderState.ON_HOLD, OrderState.CLOSED)
     stop(R7.STATE_NOT_ALLOWED, not running and not f.returned_goods and f.order_state not in known)
+    stop(R7.SERIAL_CANCELLED, f.serial_live is not True and not f.returned_goods)
     stop(R7.PACKAGE_NOT_RELEASED, f.package_released is not True)
     stop(R7.TOOL_NOT_READY, any(t is not True for t in f.tools_ready))
     stop(R7.MACHINE_DOWN, f.machine_up is not True)

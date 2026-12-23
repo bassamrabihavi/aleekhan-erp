@@ -157,7 +157,7 @@ MATRIX: dict[str, tuple[str, ...]] = {
     "production.terminal_device.manage": (IT,),
     "production.offline_conflict.read": (OPT, LSUP, PM),
     "production.offline_conflict.resolve": (LSUP, PM),
-    "production.public_board.read": (PM, LSUP),  # the display account is part of DEC-121
+    "production.public_board.read": (PM, LSUP),  # DEC-121 (a), PROVISIONAL; no display account yet
     "maintenance.order.read": (MNT, PM, LSUP),
     "maintenance.order.manage": (MNT,),
     "maintenance.instrument.read": (MNT, QA, PM),
@@ -180,7 +180,6 @@ WITHHELD: dict[str, tuple[str, ...]] = {
     "production.material.consume": ("DEC-122",),
     "production.terminal_device.manage": ("DEC-018",),
     "production.offline_conflict.resolve": ("DEC-018",),
-    "production.public_board.read": ("DEC-121",),
     "maintenance.order.manage": ("DEC-124",),
     "maintenance.instrument.manage": ("DEC-124",),
 }

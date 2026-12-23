@@ -406,3 +406,20 @@ last set taken in once, receipt against scrap, one opening of a shift).
 All of it again on the final tree, together with step 4 (`reports/phase-07/step-4/logs/`): guards and schema 69 passed (`phase07_guards.log`), races
 and cross-phase 74 passed (`phase07_races.log`), equivalence and walk 92 passed (`phase07_equivalence.log`), static checks pass
 (`ruff.txt`, `mypy.txt`). Not run: UI, full CI (DEC-083).
+
+## 22. After round 6 (REV-1016 to REV-1020)
+Commit: not committed yet. Tests and logs: `reports/phase-07/step-4/REPORT.md`, section 11.
+
+| Issue | What was done | Test |
+|---|---|---|
+| REV-1016 P2 | Release, new batch and start read the serial under its lock and refuse a cancelled one (`SERIAL_CANCELLED`, also in `start_blockers`); the database refuses release and start too, a new batch only the service. **Correction to the review:** the normal way is closed today. Commercial and the guard of 0023 refuse a cancellation once the order is released to planning (`CANCEL_AFTER_RELEASE`), and a work order needs exactly that release. The rule stands for the day a decision opens it; the tests therefore write the cancelled line without the guards of PHASE_02 | `test_nothing_new_begins_for_a_cancelled_customer_order`, `test_the_cancelled_customer_order_and_the_first_start` (two sessions, both orders) |
+| REV-1017 P3 | After an accepted count neither end of a step between the two lines moves to another line (`UNITS_HANDED_OVER`). Stricter than needed after a split: the count belongs to all parts, so the part whose units were not handed over stays too | `test_steps_between_two_lines_stay_after_a_count` |
+| REV-1018 P3 | Every minute counts once per row: worked, rework and excluded | `test_two_works_at_once_count_each_minute_once` |
+| REV-1019 P3 | Packet, part 4: items 4 and 5 are questions with options; the introduction says that no answer is recorded. DEC-123 carries the question about a released order that was not started | none |
+| REV-1020 P3 | Solved with REV-1027 | step 4 |
+
+What one line accepted from another is now in `production/handed.py` (moved from `transfers.py`, no change of its rules).
+
+**Rights confirmed by PHASE_08 and PHASE_09** (discovery, section 15): both Quality rights for `quality_manager` only; `fg.receipt.post` for `warehouse_officer`, also for `closeReturn`;
+`fg.receipt.return` for `warehouse_manager`. Matrix 0703 grants `production.batch.read` to both warehouse roles (tested). `quality_manager` does not exist here:
+the migration of PHASE_08 that creates it must grant it `production.batch.read`, otherwise its dispositions are refused. The test doubles still use existing roles.

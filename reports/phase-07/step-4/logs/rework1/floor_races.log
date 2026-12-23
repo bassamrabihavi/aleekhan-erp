@@ -1,0 +1,4 @@
+$ pytest -q --reuse-db phase07_floor_races
+...............                                                          [100%]
+15 passed in 41.58s
+exit 0

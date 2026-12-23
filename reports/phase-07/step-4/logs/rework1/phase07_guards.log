@@ -1,0 +1,4 @@
+$ pytest -q --reuse-db phase07_guards phase07_guards_flows phase07_schema
+.....................................................................    [100%]
+69 passed in 30.18s
+exit 0

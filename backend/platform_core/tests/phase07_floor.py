@@ -17,14 +17,17 @@ from django.db import connection, transaction
 from django.db.models import F
 
 from platform_core.authz.policy import Caller
+from platform_core.commercial.models import CustomerOrderLine
 from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.engine_fixtures import with_role
 from platform_core.devtools.phase01_factories import org_unit
 from platform_core.engine.errors import AleekhanError
+from platform_core.engine.uow import unit_of_work
 from platform_core.engineering.bom_models import BomNode
 from platform_core.identity.models import Permission, Role, RolePermission
+from platform_core.product_identity.serials import cancel_serial
 from platform_core.production import models as m
 from platform_core.production import ports, store
 from platform_core.production.refusals import R7, REASON_CODE
@@ -293,3 +296,15 @@ def figures(book: Any, name: Callable[[Any], Any] = lambda o: o) -> Mapping[str,
         "reversals": sorted(str(d) for d in book.disposition_reversals),
         "credit": sorted((op(o), book.creditable_first_pass(o)) for o in counted),
     }
+
+
+def cancel_line(serial_id: uuid.UUID, caller: Caller) -> None:
+    """The order line and its serial cancelled together. After the release to planning the services and the
+    guards of PHASE_02 refuse that until a decision allows it (``CANCEL_AFTER_RELEASE``), so the line is
+    written without them; the serial goes through its own service and lock."""
+    with unit_of_work(caller.context(None)) as uow:
+        with as_owner():
+            CustomerOrderLine.objects.filter(serial_id=serial_id).update(
+                status="CANCELLED", cancel_reason="synthetic"
+            )
+        cancel_serial(uow, serial_id, reason="synthetic")

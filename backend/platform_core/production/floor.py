@@ -29,6 +29,7 @@ from platform_core.workforce.models import MemberStatus, WorkforceMember
 
 from .batches import batch_event, find_operation
 from .facts import read_start_facts
+from .handed import keeps_handed, within_handed
 from .interfaces import reversed_event, rework_opened
 from .models import (
     ActivityParticipant,
@@ -65,7 +66,7 @@ from .refusals import R7, refuse
 from .shiftread import shift_of
 from .start import StartCheck, start_check
 from .store import Info, Store
-from .transfers import keeps_handed, not_on_hold, within_handed
+from .transfers import not_on_hold
 
 RECORD: Final = "production.activity.record"
 SUBMIT: Final = "production.qc.submit"

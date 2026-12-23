@@ -14,8 +14,9 @@ from django.db.models import F
 
 from platform_core.devtools import phase03_factories as f3
 from platform_core.devtools.phase01_factories import user
+from platform_core.engine.context import db_now
 from platform_core.engine.errors import AleekhanError
-from platform_core.production import boards, preview, transfers
+from platform_core.production import boards, handed, preview
 from platform_core.production import figures as fig
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
@@ -176,7 +177,7 @@ def test_handed_over_units_are_those_of_the_transfer(doubles: Doubles) -> None:
         got, left = preview.handed_over(ops), {}
         for o in ops:
             i, _ = s.place(o.pk)
-            n = transfers.handed_left(s, i, o)
+            n = handed.handed_left(s, i, o)
             if n is not None:
                 left[o.pk] = n
         assert got == left
@@ -193,8 +194,6 @@ def test_handed_over_units_are_those_of_the_transfer(doubles: Doubles) -> None:
 
 
 def test_the_line_board_says_when_it_is_cut(doubles: Doubles, monkeypatch: pytest.MonkeyPatch) -> None:
-    from platform_core.engine.context import db_now
-
     p = Plant(CHAIN).running(4, 2)
     lines = [p.line, new_line()]
     rows, more = boards.line_board(lines, db_now())
@@ -204,3 +203,26 @@ def test_the_line_board_says_when_it_is_cut(doubles: Doubles, monkeypatch: pytes
     assert len(rows) == 2 and more
     _hold_order(p, doubles)
     assert len(boards.line_board(lines, db_now())[0]) == 2
+
+
+def test_boards_compute_only_what_they_show(doubles: Doubles, monkeypatch: pytest.MonkeyPatch) -> None:
+    """REV-1030: behind the end of a list no figure is read; the shown rows are the same."""
+    p = Plant(CHAIN, 8).running(*[1] * 8)
+    whole, mine = boards.line_board([p.line], db_now())[0], boards.my_work(p.operator)[0]
+    asked: list[Any] = []
+    real = fig.operation_figures
+
+    def reads(ids: Any) -> Any:
+        asked.extend(ids)
+        return real(ids)
+
+    monkeypatch.setattr(boards, "operation_figures", reads)
+    for name in ("MAX_ROWS", "MAX_WORK", "STEP"):
+        monkeypatch.setattr(boards, name, 2)
+    assert boards.line_board([p.line], db_now()) == (whole[:2], True)
+    assert len(asked) == len(set(asked)) == 4
+    asked.clear()
+    assert boards.my_work(p.operator) == (mine[:2], True)
+    assert len(asked) == len(set(asked)) == 4
+    monkeypatch.setattr(boards, "MAX_ROWS", 500)
+    assert boards.line_board([p.line, new_line()], db_now())[0][:8] == whole

@@ -23,8 +23,8 @@ GOLDEN_DIR = Path(__file__).parent / "golden"
 # ------------------------------------------------------------------------------------------- rule gate
 # PHASE_06 / 06.4: decisions applied as PROVISIONAL (DEC-068 default) in control/decisions/DECISION_LOG.md
 # whose implementation was reviewed; a reviewed commit adds a line here (removing it closes the gate again).
-# 06.8: none left - DEC-015 (a) was confirmed by the employer (APPROVED 2026-12-23 10:32 UTC)
-PROVISIONAL_DEC068: set[str] = set()
+# 06.8: none left of PHASE_06 - DEC-015 (a) was confirmed by the employer (APPROVED 2026-12-23 10:32 UTC)
+PROVISIONAL_DEC068: set[str] = {"DEC-121"}  # 07.4: N7-10 (a), applied 2026-12-23 20:55 UTC
 # decisions APPROVED by the employer (DECISION_LOG.csv) whose implementation is in the reviewed commit, with
 # the approved option: DEC-095 (c) 2026-12-22 13:33 UTC (06.4); DEC-015 (a) 10:32 UTC and DEC-016 (c)
 # 11:30 UTC and DEC-097 (a) 11:46 UTC on 2026-12-23 (06.8)
@@ -43,7 +43,7 @@ def test_no_business_rule_approved_in_phase_00() -> None:
     """PHASE_00 Gate: code/die/stock and every other business rule stay locked; from 06.4 the registry opens
     only decisions APPROVED by the employer (labelled APPROVED with their option) or applied PROVISIONAL
     (DEC-068 default, labelled as such): 06.8 = DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a); 07.3 =
-    DEC-113 to DEC-117 (a); 07.4 = DEC-119 (a), DEC-120 (c); all APPROVED."""
+    DEC-113 to DEC-117 (a); 07.4 = DEC-119 (a), DEC-120 (c); all APPROVED; DEC-121 (a) is PROVISIONAL."""
     assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | set(APPROVED_BY_EMPLOYER)
     for decision in PROVISIONAL_DEC068:
         assert rules.APPROVED_RULE_DECISIONS[decision].startswith("PROVISIONAL (DEC-068 default)"), decision

@@ -35,7 +35,7 @@ from platform_core.production.waiting import not_decided_yet
 
 from ..phase01.common import body_of, if_match, query_uuid
 from ..phase02.common import GLOBAL
-from ..phase03.common import http_key, stored, write
+from ..phase03.common import audit_noop, http_key, stored, write
 from ..phase04.common import uuids
 from ..phase05.common import Phase05View, line_filter, query_date
 from . import bodies as _bodies  # noqa: F401 - registers the PHASE_07 body specs
@@ -116,7 +116,11 @@ def command(
 ) -> Response:
     """One service call: the body (validated against the schema ``body``) becomes its keywords. ``keyed``: the
     ``Idempotency-Key`` goes on to the service; ``versioned``: ``If-Match`` does. ``lists``: id lists of the
-    body. ``show`` serialises what the service returns; its ``row_version`` becomes the ETag."""
+    body. ``show`` serialises what the service returns; its ``row_version`` becomes the ETag.
+
+    A service that finds nothing to do (the same content again, or a permanent key whose first call is older
+    than the stored answers) writes nothing; the existing record is answered with the same status, and one
+    audit row says that nothing changed (REV-1026)."""
     given = dict(fixed)
     if versioned:
         given["expected_version"] = if_match(view)
@@ -130,6 +134,12 @@ def command(
 
     def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
         out = dict(show(act(caller, *args, request_id=rid, **given)))
+        audit_noop(
+            uow,
+            action=f"production.{act.__name__.lstrip('_')}.no_change",
+            resource_type="production.command",
+            resource_id=next(iter(out.values())),  # the id of the record comes first
+        )
         return stored(status, out, out.get("row_version"))
 
     return write(view, run)

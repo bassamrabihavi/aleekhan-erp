@@ -1,0 +1,4 @@
+$ pytest -q --reuse-db api_contract_planned_phase07 engine_rules_state
+.....................................................                    [100%]
+53 passed in 6.35s
+exit 0

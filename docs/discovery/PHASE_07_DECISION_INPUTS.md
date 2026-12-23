@@ -149,7 +149,10 @@ PROPOSED and are not asked here.
   person signs the screen in every day. (c) Open page without sign-in.
 - **Consequences.** (a) needs a small identity extension; (b) a personal session stands open in the hall; (c) breaks
   "every operation needs a session".
-- **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes. **Blocks:** `getPublicLineBoard`.
+- **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes. **Blocks:** the display account of page 48.
+- **State.** No answer within two hours: (a) is PROVISIONAL since 2026-12-23 20:55 UTC, **not approved**. `getPublicLineBoard`
+  is built for the roles that hold its right. The account is not: a shared account contradicts DEC-052 (approved: no shared
+  terminal account) and changes the constraint on account kinds, so it needs its own answer.
 
 ## 11. DEC-122 (P1) — accepting and using material
 - **Question.** Is used material measured, or taken from the BOM?
@@ -215,7 +218,7 @@ PROPOSED and are not asked here.
 | DEC-122 | P1 | 07.4 | (a) | material trace |
 | DEC-119 | P1 | APPROVED (a) | — (list empty) | — |
 | DEC-120 | P1 | APPROVED (c); retention open | none for the retention | privacy |
-| DEC-121 | P1 | 07.5 | (a) | page 48 |
+| DEC-121 | P1 | PROVISIONAL (a), not approved; display account open | (a) | page 48 |
 | DEC-123 | P1 | pilot | (a) | — |
 | DEC-124 | P2 | 07.5 | (a) | page 51 |
 

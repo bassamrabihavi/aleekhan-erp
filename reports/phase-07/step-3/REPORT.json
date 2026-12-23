@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_07",
   "step": "07.3",
-  "commit_sha": "26f3c38",
+  "commit_sha": "not committed yet",
   "status": "PARTIAL",
   "scope": [
     "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
@@ -23,7 +23,8 @@
     "DEC-117 (section 18, 48d022b): policy, contract (reversal_rule, fg_settled_qty, source_receipt_id), discovery, decision documents, tests",
     "DEC-118 (section 19, not committed yet): contract (handover_rule), discovery, decision documents, contract test",
     "PART B (section 20, not committed yet): NEW services store, ports, p7common, interfaces, reads, orders, batches, facts, shiftread, floor, approvals, transfers, shifts, lists, waiting; events; DEC-146 in status.py; tests",
-    "REWORK 5 (section 21, not committed yet): REV-1001 to 1010 in shifts, transfers, floor, interfaces, ports, orders, approvals; withdrawShift; migrations 0700, 0701 edited in place; floor race tests; contract, discovery, packet"
+    "REWORK 5 (section 21, not committed yet): REV-1001 to 1010 in shifts, transfers, floor, interfaces, ports, orders, approvals; withdrawShift; migrations 0700, 0701 edited in place; floor race tests; contract, discovery, packet",
+    "After round 6: REV-1016 to REV-1020, report section 22; tests in reports/phase-07/step-4/REPORT.md, section 11"
   ],
   "migrations": [
     "0700_phase07_schema (edited in place)",

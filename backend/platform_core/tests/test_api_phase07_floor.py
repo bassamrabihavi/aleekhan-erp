@@ -102,7 +102,7 @@ def test_good_units_scrap_and_undo(doubles: Doubles) -> None:
     open_shift(h.p)
     assert h.op.do(back, REASON, v=op["row_version"] + 50, status=412)["code"] == "VERSION_CONFLICT"
     h.other.do(back, REASON, v=1, status=404)
-    out = h.op.do(back, REASON, v=r["batch_operation"])
+    out = h.op.whole(back, REASON, v=r["batch_operation"])
     assert out["entries"][0]["kind"] == "REVERSAL" and out["batch_operation"]["out_qty"] == 4
     h.op.refused(R7.ALREADY_REVERSED, back, REASON, v=out["batch_operation"])
     ledger = f"{h.batch()}/ledger-entries"
@@ -339,3 +339,43 @@ def test_a_route_with_a_section_asks_where_the_lost_unit_stood(doubles: Doubles)
     h.op.do(of(paint, "scraps"), {**lost, "passed_operation_ids": passed})
     rows = {x["batch_operation_id"]: x for x in h.sup.get(f"{h.batch()}/operations")["items"]}
     assert rows[str(h.p.op("close").pk)]["withdrawn_qty"] == 1
+
+
+def test_who_recorded_an_entry_is_not_shown_to_everybody(doubles: Doubles) -> None:
+    """REV-1027, DEC-120 (c): the ledger says who recorded only to him and to who may see his figures."""
+    h = Hall(CHAIN).running(6)
+    there = [str(h.p.op(x).pk) for x in ("gate", "pack")]
+    move = {"line_id": str(h.other_line.pk), "batch_operation_ids": there}
+    h.pm.do(f"{h.batch()}/assign-line", move, v=h.pm.get(h.batch()))
+    r = h.make(h.start("cut"), 3)
+    operator, taker = str(h.p.operator.user_id), str(h.other.caller.user_id)
+    assert [e["recorded_by"] for e in r["entries"]] == [operator]
+    t = h.sup.do(f"{h.batch()}/transfers", {"to_line_id": str(h.other_line.pk), "qty": 3})
+    h.other.do(f"/production/batch-transfers/{t['batch_transfer_id']}/receive", {"received_qty": 3}, v=t)
+    h.other.do(f"{h.operation('gate')}/qc-submissions", {"submitted_qty": 3})
+
+    def seen(who: Person) -> dict[str, set[Any]]:
+        out: dict[str, set[Any]] = {}
+        for e in who.get(f"{h.batch()}/ledger-entries")["items"]:
+            out.setdefault(e["kind"], set()).add(e["recorded_by"])
+        return out
+
+    assert seen(h.pm) == {"OUTPUT": {operator}, "QC_SUBMIT": {taker}}
+    assert seen(h.sup) == {"OUTPUT": {operator}, "QC_SUBMIT": {None}}
+    assert seen(h.other) == {"OUTPUT": {None}, "QC_SUBMIT": {taker}}
+    assert seen(h.person("qa_inspector")) == {"OUTPUT": {None}, "QC_SUBMIT": {None}}
+
+
+@pytest.mark.parametrize("bad", ["\x00", "\ud800", "x\udfffy"])
+def test_a_text_the_database_cannot_keep_is_refused(doubles: Doubles, bad: str) -> None:
+    """REV-1028."""
+    h = Hall(CHAIN).running(6)
+    a, broken = h.start("cut"), f"synthetic {bad} text"
+    lost = {"qty": 1, "reason_code_id": str(h.p.reasons["SCRAP"].pk)}
+    order = h.pm.get(h.order)
+    for who, path, data, v, field in (
+        (h.pm, f"{h.order}/hold", {"reason": broken}, order, "reason"),
+        (h.op, of(a, "scraps"), {**lost, "defect_code": broken}, None, "defect_code"),
+    ):
+        out = who.do(path, data, v=v, status=400)
+        assert [(e["field"], e["code"]) for e in out["errors"]] == [(field, "INVALID_CHARACTER")]

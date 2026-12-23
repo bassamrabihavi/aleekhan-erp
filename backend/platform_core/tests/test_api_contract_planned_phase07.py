@@ -35,7 +35,7 @@ INPUTS = oc.REPO_ROOT / "docs" / "discovery" / "PHASE_07_DECISION_INPUTS.md"
 STEP = "07.4"
 PREFIXES = ("/production/", "/maintenance/")
 PERMISSION = re.compile(r"^(production|maintenance)\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
-PROPOSAL = re.compile(r"^DEC-12[1-4]$")  # N7-k = DEC-(111+k)
+PROPOSAL = re.compile(r"^DEC-12[2-4]$")  # N7-k = DEC-(111+k)
 MUTATING = {"post", "put", "patch", "delete"}
 REQUIRED_BLOCKS = {
     "issueBundleLabel": {"DEC-018"},
@@ -47,7 +47,6 @@ REQUIRED_BLOCKS = {
 }
 REQUIRED_PENDING = {
     "cancelWorkOrder": {"DEC-123"},
-    "getPublicLineBoard": {"DEC-121"},
     "acceptIssuedMaterial": {"DEC-122"},
     "recordMaterialConsumption": {"DEC-122"},
     "openMaintenanceOrder": {"DEC-124"},
