@@ -140,7 +140,7 @@ class Migration(migrations.Migration):
                             models.Q(
                                 (
                                     "document_no__regex",
-                                    "[a-z\\s\\u001C-\\u001F\\u0085\\u00A0\\u1680\\u2000-\\u200F\\u2028-\\u202F\\u205F\\u2066-\\u2069\\u3000\\uFEFF\\u0660-\\u0669\\u06F0-\\u06F9]",
+                                    "[a-z\\s\\u001C-\\u001F\\u0085\\u00A0\\u1680\\u2000-\\u200F\\u2028-\\u202F\\u205F\\u2066-\\u2069\\u3000\\uFEFF\\u0660-\\u0669\\u06F0-\\u06F9\\u0643\\u0649\\u064A]",
                                 ),
                                 _negated=True,
                             ),
@@ -400,6 +400,10 @@ class Migration(migrations.Migration):
                 "constraints": [
                     models.UniqueConstraint(fields=("shipment_no",), name="uq_dispatch_shipment_no"),
                     models.CheckConstraint(
+                        condition=models.Q(("created_by__isnull", False)),
+                        name="ck_dispatch_shipment_creator_named",
+                    ),
+                    models.CheckConstraint(
                         condition=models.Q(
                             models.Q(("shipment_no", ""), _negated=True),
                             ("shipment_no", django.db.models.functions.text.Trim("shipment_no")),
@@ -609,6 +613,10 @@ class Migration(migrations.Migration):
                         fields=("shipment", "line_no"), name="uq_dispatch_shipment_line_no"
                     ),
                     models.CheckConstraint(
+                        condition=models.Q(("created_by__isnull", False)),
+                        name="ck_dispatch_shipment_line_creator_named",
+                    ),
+                    models.CheckConstraint(
                         condition=models.Q(("line_no__gte", 1)), name="ck_dispatch_shipment_line_no_pos"
                     ),
                     models.CheckConstraint(
@@ -706,6 +714,9 @@ class Migration(migrations.Migration):
                 "db_table": "fg_location",
                 "constraints": [
                     models.UniqueConstraint(fields=("code",), name="uq_fg_location_code"),
+                    models.CheckConstraint(
+                        condition=models.Q(("created_by__isnull", False)), name="ck_fg_location_creator_named"
+                    ),
                     models.CheckConstraint(
                         condition=models.Q(
                             models.Q(("code", ""), _negated=True),

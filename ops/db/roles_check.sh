@@ -442,9 +442,8 @@ n06="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOI
 expected06=$(( $(echo $P06_NO_DELETE | wc -w) + $(echo $P06_APPEND_ONLY | wc -w) ))
 if [ "$n06" = "$expected06" ]; then record "PHASE_06 guarded tables = the probed lists ($n06)" PASS; else record "PHASE_06 guarded tables = the probed lists" FAIL "triggers on $n06, probed $expected06"; fi
 echo "== app role: PHASE_09 tables (09.2 part A grants, work-ahead)"
-# grants.sql "PHASE_09 / 09.2": no hard delete of a location, sales document or shipment. The lines of an ENTERED
-# document and of a DRAFT shipment keep DELETE (triggers).
-P09_NO_DELETE="fg_location dispatch_sales_document dispatch_shipment"
+# grants.sql "PHASE_09 / 09.2": no hard delete except the lines of a DRAFT shipment (triggers).
+P09_NO_DELETE="fg_location dispatch_sales_document dispatch_sales_document_line dispatch_shipment"
 for t in $P09_NO_DELETE; do
   expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
 done

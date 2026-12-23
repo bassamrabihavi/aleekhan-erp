@@ -55,8 +55,8 @@ branch). They can stay side by side.
 ## 5. Text for the ops documents
 - `docs/ops/ROLLBACK.md`: "`<c>` refuses its reverse (`PHASE09_ROLLBACK_REFUSED`) while any `fg_location` or `dispatch_*` row exists.
   Without rows the reverse to the previous head is clean."
-- `docs/ops/DB_ROLES.md`: "PHASE_09: no DELETE on `fg_location`, `dispatch_sales_document`, `dispatch_shipment`. The lines of an ENTERED
-  document and of a DRAFT shipment keep DELETE; the triggers limit it."
+- `docs/ops/DB_ROLES.md`: "PHASE_09: no DELETE on the four tables of locations, sales documents, their lines and shipments. The lines
+  of a DRAFT shipment keep DELETE; the trigger limits it."
 
 ## 6. What part B must add
 1. **Open the later states.** `phase09_unproven_state_closed` is the only stop. Replace it (`CREATE OR REPLACE`) by the proof: picks = line
@@ -82,7 +82,8 @@ branch). They can stay side by side.
 - The match is one transaction: set `document_line_id` on every line, then one UPDATE of the shipment with `state`, `document_matched_by`,
   `document_matched_at` and `updated_by` = the same person. The database writes `drawn_qty` and the MATCHED state of the document.
 - Way back to DRAFT: `state`, `reopen_reason`, `updated_by`. The database clears the match and the links.
-- A line of an ENTERED document is removed only after the document was updated by its author in the same transaction.
+- A sales document line is never removed: its author corrects it, or the document is cancelled and entered again.
+- Dispatch commands run in READ COMMITTED (the project default); the database refuses any other level.
 - Store the person in every statement (`updated_by`); the database knows nobody else.
 - The database checks the form of `document_no`, not that it was made from `document_no_raw`. Always use `DocumentKey.of`.
 

@@ -1,5 +1,5 @@
 == server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
-== throw-away database aleekhan_roles_check, roles owner/app/ro with suffix 6b52c46e (NOLOGIN, no password)
+== throw-away database aleekhan_roles_check, roles owner/app/ro with suffix 83dff706 (NOLOGIN, no password)
 NOTICE:  database "aleekhan_roles_check" does not exist, skipping
 == migrate as the owner role
 PASS all tables owned by the owner role
@@ -271,13 +271,14 @@ FAIL PHASE_06 guarded tables = the probed lists  (triggers on 29, probed 27)
 == app role: PHASE_09 tables (09.2 part A grants, work-ahead)
 PASS app: DELETE fg_location  (ERROR:  permission denied for table fg_location)
 PASS app: DELETE dispatch_sales_document  (ERROR:  permission denied for table dispatch_sales_document)
+PASS app: DELETE dispatch_sales_document_line  (ERROR:  permission denied for table dispatch_sales_document_line)
 PASS app: DELETE dispatch_shipment  (ERROR:  permission denied for table dispatch_shipment)
 PASS app: DISABLE the shipment guards  (ERROR:  must be owner of table dispatch_shipment)
 PASS app: open the later shipment states  (ERROR:  permission denied for schema public)
 PASS app: DROP the drawn quantity limit  (ERROR:  must be owner of table dispatch_sales_document_line)
 PASS app: TRUNCATE sales documents  (ERROR:  permission denied for table dispatch_sales_document)
 PASS PHASE_09 guarded tables: DELETE revoked from the app role
-PASS PHASE_09 guarded tables = the probed lists (3)
+PASS PHASE_09 guarded tables = the probed lists (4)
 PASS app: PHASE_09 document, two matches, reopen and cancel as the app role
 PASS app: grant the withheld v6.0 receipt posting to warehouse_officer (ACTIVE role: new matrix version only)  (ck_role_permission_draft_only)
 PASS app: grant the v6.0 QA release to warehouse_manager (SoD, ACTIVE role)  (ck_role_permission_draft_only)
@@ -304,6 +305,6 @@ PASS ro: UPDATE user  (ERROR:  permission denied for table platform_user)
 PASS all platform triggers enabled
 PASS audit triggers enabled  (trg_audit_event_append_only=O,trg_audit_event_no_truncate=O)
 PASS audit rows written by app are intact (2)
-== roles check: passed=287 failed=2
-== cleanup: drop aleekhan_roles_check and roles *_6b52c46e
+== roles check: passed=288 failed=2
+== cleanup: drop aleekhan_roles_check and roles *_83dff706
 exit=1

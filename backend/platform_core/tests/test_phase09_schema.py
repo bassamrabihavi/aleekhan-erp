@@ -11,7 +11,7 @@ import re
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, date, datetime, timedelta
+from datetime import date
 from importlib import import_module
 from typing import Any
 
@@ -147,7 +147,7 @@ def test_names_follow_the_convention_and_no_name_was_truncated() -> None:
     }
     assert declared - live == set()
     funcs = _rows("SELECT proname, proconfig, prosecdef FROM pg_proc WHERE proname LIKE 'phase09%%'")
-    assert len(funcs) == 11 and all(r[1] == ["search_path=pg_catalog, pg_temp"] for r in funcs)
+    assert len(funcs) == 13 and all(r[1] == ["search_path=pg_catalog, pg_temp"] for r in funcs)
     assert not [r for r in funcs if r[2]]  # no SECURITY DEFINER
 
 
@@ -183,10 +183,25 @@ def test_nothing_is_seeded_and_no_dispatch_permission_exists() -> None:
         assert not Permission.objects.filter(action__startswith=prefix).exists()
 
 
+def test_every_row_and_every_change_name_a_person() -> None:
+    """REV-0946."""
+    (ln,) = f.order_lines()
+    dl, sh = f.document_for(ln), f.shipment_for(ln)
+    with refused("ck_fg_location_creator_named"):
+        f.location(created_by=None)
+    with refused("ck_dispatch_shipment_creator_named"):
+        f.shipment(ln.order.customer, created_by=None)
+    with refused("ck_dispatch_shipment_line_creator_named"):
+        f.shipment_line(sh, ln, no=2, created_by=None)
+    for row in (f.location(), dl.sales_document, dl, sh, f.sh_lines(sh)[0]):
+        with refused(f"ck_{row._meta.db_table}_actor_named"):
+            type(row).objects.filter(pk=row.pk).update(updated_by=None)
+
+
 def test_no_hard_delete_and_row_version_moves() -> None:
     (ln,) = f.order_lines()
     dl, sh = f.document_for(ln), f.shipment_for(ln)
-    for row in (f.location(), dl.sales_document, sh):
+    for row in (f.location(), dl.sales_document, dl, sh):
         table = row._meta.db_table
         with refused("append-only"), connection.cursor() as cur:
             cur.execute(f"DELETE FROM public.{table} WHERE id = %s", [row.pk])  # noqa: S608 - fixed table names
@@ -269,7 +284,20 @@ def test_document_key_is_unique_and_stored_normalised() -> None:
         f.document(document_no="AB-0012", document_no_raw="AB-0012")
     f.document(document_no="AB-12")  # leading zeros are reported, not guessed
     assert doc.state == "ENTERED"
-    for raw in ("ab 12", "۱۲", "١٢", "a\u200cb", "12\u00a0", "x\u202b1", "1\u20031", "1\u30001", "1\u001f2"):
+    for raw in (
+        "ab 12",
+        "۱۲",
+        "١٢",
+        "a\u200cb",
+        "12\u00a0",
+        "x\u202b1",
+        "\u064a1",
+        "\u06491",
+        "\u06431",
+        "1\u20031",
+        "1\u30001",
+        "1\u001f2",
+    ):
         with refused("ck_dispatch_sales_document_no_normalised"):
             f.document(document_no=raw, document_no_raw="syn")
         f.document(document_no=DocumentKey.of("1300", f"{raw}/{f._n()}").document_no, document_no_raw="syn")
@@ -343,21 +371,16 @@ def test_only_the_author_corrects_an_entered_document() -> None:
     (ln,) = f.order_lines()
     dl = f.document_for(ln)
     doc = dl.sales_document
-    for other in (user(), None):
-        with refused("ck_dispatch_sales_document_author_only"):
-            _set(doc, document_no="SYN-9", updated_by=other)
-        with refused("ck_dispatch_sales_document_line_author_only"):
-            _set(dl, qty=3, updated_by=other)
+    other = user()
+    with refused("ck_dispatch_sales_document_author_only"):
+        _set(doc, document_no="SYN-9", updated_by=other)
+    with refused("ck_dispatch_sales_document_line_author_only"):
+        _set(dl, qty=3, updated_by=other)
     _set(doc, document_no="SYN-9")
     _set(dl, qty=3)
-    # a DELETE names nobody: the author writes the document first in the same transaction
-    with refused("ck_dispatch_sales_document_line_delete_named"):
-        # as if the document had been written in an earlier transaction
-        _triggers_off("dispatch_sales_document")
-        _set(doc, updated_at=datetime(2030, 1, 1, tzinfo=UTC) - timedelta(days=36500))
+    # REV-0941: a DELETE names nobody, so a second person could remove a line and then match the rest
+    with refused("append-only"):
         DispatchSalesDocumentLine.objects.filter(pk=dl.pk).delete()
-    _set(doc, document_no_raw="syn-9")
-    DispatchSalesDocumentLine.objects.filter(pk=dl.pk).delete()
 
 
 # ======================================================================================== shipments
@@ -600,9 +623,9 @@ def test_lines_never_draw_more_than_the_document_has() -> None:
     a, b = f.shipment_for(other, 3), f.shipment_for(other, 3)
     shared = f.document_for(other, 5)
     with refused(too_much), transaction.atomic():  # two shipments in one statement
-        for sh2 in (a, b):
-            DispatchShipmentLine.objects.filter(shipment=sh2).update(document_line=shared)
         by = user()
+        for sh2 in (a, b):
+            DispatchShipmentLine.objects.filter(shipment=sh2).update(document_line=shared, updated_by=by)
         DispatchShipment.objects.filter(pk__in=[a.pk, b.pk]).update(
             state="DOCUMENT_MATCHED", updated_by=by, document_matched_by=by, document_matched_at=Now()
         )
@@ -664,8 +687,6 @@ def test_a_matched_document_and_a_matched_shipment_are_frozen() -> None:
             _set(dl, **edit)
     with refused("ck_dispatch_sales_document_line_frozen"):
         f.document_line(doc, ln, no=2)
-    with refused("ck_dispatch_sales_document_line_frozen"), connection.cursor() as cur:
-        cur.execute("DELETE FROM dispatch_sales_document_line WHERE id = %s", [dl.pk])
     with pytest.raises(ProtectedError):  # the ORM sees the reference first
         DispatchSalesDocumentLine.objects.filter(pk=dl.pk).delete()
     for value in (0, 2, 4):

@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from django.db import IntegrityError
+from django.db import IntegrityError, connection, transaction
 
 from platform_core.commercial.models import CustomerOrderLine
 from platform_core.devtools import phase09_factories as f
@@ -35,6 +35,25 @@ def test_two_matches_never_overdraw_one_document_line() -> None:
     result = _second_session_waits_for_first(lambda: f.match(b, [dl], by), lambda: f.match(a, [dl], other))
     _refused(result, "ck_dispatch_shipment_document_quantity")
     assert (_state(a), _state(b), f.drawn(dl)) == ("DOCUMENT_MATCHED", "DRAFT", 3)
+
+
+@pytest.mark.parametrize("level", ["REPEATABLE READ", "SERIALIZABLE"])
+def test_sums_are_refused_outside_read_committed(level: str) -> None:
+    """REV-0942: with an old snapshot a sum misses what was committed while the session waited."""
+    (ln,) = f.order_lines()
+    dl, sh, by = f.document_for(ln), f.shipment_for(ln), user()
+    empty = f.shipment(ln.order.customer)
+    for act in (
+        lambda: f.shipment_line(empty, ln, 1),
+        lambda: f.match(sh, [dl], by),
+        lambda: f.cancel(sh, by),
+    ):
+        with pytest.raises(IntegrityError, match="ck_phase09_read_committed"), transaction.atomic():
+            with connection.cursor() as cur:
+                cur.execute(f"SET TRANSACTION ISOLATION LEVEL {level}")
+            act()
+    f.match(sh, [dl], by)
+    assert f.drawn(dl) == 1
 
 
 def test_two_matches_that_fit_are_both_counted() -> None:

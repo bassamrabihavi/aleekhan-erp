@@ -1,5 +1,9 @@
 # pytest platform_core/tests/test_schema.py platform_core/tests/test_integration_events.py platform_core/tests/test_phase06_matrix.py
-# orchestrator run, 2026-12-23T08:33:15Z, partial UNIQUE included
+# orchestrator, after REV-0941..0946, 2026-12-23T10:54:05Z
 ..............................                                           [100%]
-30 passed in 117.17s (0:01:57)
+============================= slowest 3 durations ==============================
+70.27s setup    platform_core/tests/test_schema.py::test_seed_row_present_and_singleton
+17.53s call     platform_core/tests/test_phase06_matrix.py::test_0054_reverse_restores_matrix_v50_and_forward_restores_v60
+17.40s call     platform_core/tests/test_phase06_matrix.py::test_0054_reverse_is_refused_while_a_user_holds_a_v60_role
+30 passed in 124.52s (0:02:04)
 exit=0

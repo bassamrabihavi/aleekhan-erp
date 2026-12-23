@@ -8,6 +8,7 @@ inputs here, never answered here.
 from __future__ import annotations
 
 import re
+import string
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -232,12 +233,16 @@ def quantity_refusals(
     return tuple(out)
 
 
-_DIGITS: Final = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "0123456789" * 2)
+# Persian and Arabic digits, the Arabic forms of kaf and yeh, small Latin letters.
+_SAME: Final = str.maketrans(
+    "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩\u0643\u0649\u064a" + string.ascii_lowercase,
+    "0123456789" * 2 + "\u06a9\u06cc\u06cc" + string.ascii_uppercase,
+)
 _IGNORED: Final = re.compile(r"[\s\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]+")
 
 
 def _normal(text: str) -> str:
-    return _IGNORED.sub("", text).translate(_DIGITS).upper()
+    return _IGNORED.sub("", text).translate(_SAME)
 
 
 @dataclass(frozen=True)

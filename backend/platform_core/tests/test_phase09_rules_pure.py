@@ -167,6 +167,8 @@ def test_document_number_is_normalised_and_similar_numbers_are_reported() -> Non
     key = DocumentKey.of("1405", "0042")
     for year, number in [("۱۴۰۵", "۰۰۴۲"), ("1405", " 00 42 "), ("1405", "٠٠٤٢\u200f")]:
         assert DocumentKey.of(year, number) == key
+    persian = DocumentKey.of("1405", "\u06a9\u06cc-7a")  # one paper number, typed on two keyboards
+    assert persian == DocumentKey.of("1405", "\u0643\u064a-7A") == DocumentKey.of("1405", "\u0643\u0649-7A")
     for other in (DocumentKey.of("1405", "42"), DocumentKey.of("1406", "0042")):
         assert other != key and other.resembles(key)
     assert not DocumentKey.of("1405", "0043").resembles(key)

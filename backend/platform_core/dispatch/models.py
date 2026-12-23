@@ -30,10 +30,11 @@ DOC_NO_MAX = 32  # shipment_no (contract maxLength)
 SALES_DOC_NO_MAX = 64  # contract maxLength of document_no and document_no_raw
 REASON_MAX = 500
 # What ``dispatch.rules.DocumentKey`` removes or rewrites and may therefore never stand in a stored number:
-# white space and direction marks, Persian and Arabic digits, small Latin letters. PostgreSQL escapes.
+# white space and direction marks, Persian and Arabic digits, small Latin letters, Arabic kaf and yeh.
+# PostgreSQL escapes.
 NOT_NORMALISED = (
     r"[a-z\s\u001C-\u001F\u0085\u00A0\u1680\u2000-\u200F\u2028-\u202F\u205F\u2066-\u2069\u3000\uFEFF"
-    r"\u0660-\u0669\u06F0-\u06F9]"
+    r"\u0660-\u0669\u06F0-\u06F9\u0643\u0649\u064A]"
 )
 
 # plain texts: a migration must not import the application enum
@@ -94,6 +95,7 @@ class FgLocation(AuditColumns):
         db_table = "fg_location"
         constraints = [
             UniqueConstraint(fields=["code"], name="uq_fg_location_code"),
+            CheckConstraint(condition=_set("created_by"), name="ck_fg_location_creator_named"),
             CheckConstraint(condition=trimmed_nonempty("code"), name="ck_fg_location_code"),
             CheckConstraint(condition=trimmed_nonempty("name_fa"), name="ck_fg_location_name"),
             status_check("fg_location", "kind", FgLocationKind.values),
@@ -252,6 +254,7 @@ class DispatchShipment(AuditColumns):
         db_table = "dispatch_shipment"
         constraints = [
             UniqueConstraint(fields=["shipment_no"], name="uq_dispatch_shipment_no"),
+            CheckConstraint(condition=_set("created_by"), name="ck_dispatch_shipment_creator_named"),
             CheckConstraint(condition=trimmed_nonempty("shipment_no"), name="ck_dispatch_shipment_no"),
             status_check("dispatch_shipment", "state", STATES),
             CheckConstraint(
@@ -310,6 +313,7 @@ class DispatchShipmentLine(AuditColumns):
         db_table = "dispatch_shipment_line"
         constraints = [
             UniqueConstraint(fields=["shipment", "line_no"], name="uq_dispatch_shipment_line_no"),
+            CheckConstraint(condition=_set("created_by"), name="ck_dispatch_shipment_line_creator_named"),
             CheckConstraint(condition=Q(line_no__gte=1), name="ck_dispatch_shipment_line_no_pos"),
             CheckConstraint(condition=Q(qty__gt=0), name="ck_dispatch_shipment_line_qty_pos"),
             CheckConstraint(

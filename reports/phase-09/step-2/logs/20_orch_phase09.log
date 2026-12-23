@@ -1,6 +1,10 @@
 # pytest platform_core/tests/test_phase09_schema.py platform_core/tests/test_phase09_db_races.py platform_core/tests/test_phase09_migrations.py platform_core/tests/test_phase09_rules_pure.py platform_core/tests/test_api_contract_planned_phase09.py
-# orchestrator run, 2026-12-23T08:33:15Z, partial UNIQUE included
-........................................................................ [ 75%]
-........................                                                 [100%]
-96 passed in 117.83s (0:01:57)
+# orchestrator, after REV-0941..0946, 2026-12-23T10:54:05Z
+........................................................................ [ 72%]
+...........................                                              [100%]
+============================= slowest 3 durations ==============================
+66.67s setup    platform_core/tests/test_phase09_schema.py::test_tables_models_and_rollback_guard_agree
+12.75s call     platform_core/tests/test_api_contract_planned_phase09.py::test_fragment_merges_into_the_shared_contract
+6.88s call     platform_core/tests/test_phase09_migrations.py::test_reverse_to_the_phase06_head_and_forward_restore_the_same_schema
+99 passed in 134.22s (0:02:14)
 exit=0

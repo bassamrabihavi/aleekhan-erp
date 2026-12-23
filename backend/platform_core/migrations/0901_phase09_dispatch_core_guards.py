@@ -6,8 +6,9 @@ qualified with ``public.``, immutability -> SQLSTATE 23001, invariant -> 23514, 
 Reused: ``platform_touch_row``, ``platform_reject_mutation``, ``platform_reject_terminal_update``,
 ``platform_immutable_columns`` (0002 / 0008), ``phase03_state_guard`` (0031).
 
-1. Row version / ``updated_at`` on every table. No DELETE of a location, document or shipment. The lines of an ENTERED
-   document and of a DRAFT shipment can be removed.
+1. Row version / ``updated_at`` on every table; every UPDATE names its person (``updated_by``). No DELETE except the lines
+   of a DRAFT shipment. A document line is never removed, because a DELETE names nobody (REV-0941): its author corrects
+   it, or the document is cancelled and entered again.
 2. Life cycles. The shipment edges are those of ``dispatch.rules.SHIPMENT_MACHINE``. **Part A refuses every entry into
    PICKED or later** (``phase09_unproven_state_closed``), because no pick or departure can be proved yet. Part B
    replaces that one function by the proof.
@@ -20,13 +21,13 @@ Reused: ``platform_touch_row``, ``platform_reject_mutation``, ``platform_reject_
    of the live matched lines; any other value is refused. Back to DRAFT and CANCELLED give it back. The document
    becomes MATCHED with its first match and stays so.
 6. A document is corrected only while it is ENTERED and only by the person who entered it, so nobody matches content he
-   wrote. A DELETE carries no person: the document is written first in the same transaction. The database knows only the
-   person that a statement names (``updated_by``).
+   wrote. The database knows only the person that a statement names (``updated_by``).
 7. A document is not cancelled while a matched, not cancelled shipment line uses it.
 
 Lock order: shipment -> order lines -> documents -> document lines, rows of one kind in id order. A command that writes
 lines must lock their parent first, and all order lines in id order: PostgreSQL locks an updated line before its trigger
-runs. A wrong order ends in a deadlock error, never in a wrong sum. READ COMMITTED, the project default, is assumed.
+runs. A wrong order ends in a deadlock error, never in a wrong sum. The sums need READ
+COMMITTED, the project default; plans and transitions in any other isolation level are refused (REV-0942).
 
 Frozen data: this file must not import application code (only the frozen helpers of migration 0040).
 """
@@ -45,8 +46,8 @@ PHASE09_TABLES = (
     "dispatch_shipment",
     "dispatch_shipment_line",
 )
-LINES = ("dispatch_sales_document_line", "dispatch_shipment_line")  # DELETE is ruled by their guards
-NO_DELETE = tuple(t for t in PHASE09_TABLES if t not in LINES)
+# The lines of a DRAFT shipment can be removed (their guard rules it), nothing else.
+NO_DELETE = tuple(t for t in PHASE09_TABLES if t != "dispatch_shipment_line")
 LIFECYCLES: dict[tuple[str, str], tuple[str, ...]] = {
     ("fg_location", "status"): (">ACTIVE", "ACTIVE>RETIRED"),
     ("dispatch_sales_document", "state"): (
@@ -122,6 +123,7 @@ def _generic_sql() -> tuple[str, str]:
 
     for t in PHASE09_TABLES:
         add(f"trg_{t}_touch", t, "BEFORE UPDATE", "platform_touch_row()")
+        add(f"trg_{t}_a_actor", t, "BEFORE UPDATE", "phase09_actor_named()")
     for t in NO_DELETE:
         add(f"trg_{t}_no_delete", t, "BEFORE DELETE", "platform_reject_mutation()")
     for t, (col, *states) in TERMINAL.items():
@@ -164,7 +166,7 @@ END;
 $fn$;
 
 -- TG_ARGV[0] = state column, then pairs (column, comma list of target states): the column changes only in a
--- transition into one of these states. A transition names the person who takes it.
+-- transition into one of these states.
 CREATE FUNCTION phase09_set_on_transition() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
@@ -173,10 +175,6 @@ DECLARE
     moved boolean := (o ->> TG_ARGV[0]) IS DISTINCT FROM (n ->> TG_ARGV[0]);
     i int := 1;
 BEGIN
-    IF moved AND NEW.updated_by_id IS NULL THEN
-        RAISE EXCEPTION 'ck_%_actor_named: a transition names its person (updated_by)', TG_TABLE_NAME
-            USING ERRCODE = 'check_violation';
-    END IF;
     WHILE i < TG_NARGS LOOP
         IF (n -> TG_ARGV[i]) IS DISTINCT FROM (o -> TG_ARGV[i])
            AND NOT (moved AND (n ->> TG_ARGV[0]) = ANY (string_to_array(TG_ARGV[i + 1], ','))) THEN
@@ -186,6 +184,28 @@ BEGIN
         i := i + 2;
     END LOOP;
     RETURN NEW;
+END;
+$fn$;
+
+CREATE FUNCTION phase09_actor_named() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF NEW.updated_by_id IS NULL THEN
+        RAISE EXCEPTION 'ck_%_actor_named: a change names its person (updated_by)', TG_TABLE_NAME
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+
+-- A sum is right only if it sees what was committed while the statement waited for a lock.
+CREATE FUNCTION phase09_require_read_committed() RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF current_setting('transaction_isolation') <> 'read committed' THEN
+        RAISE EXCEPTION 'ck_phase09_read_committed: dispatch quantities are changed only in READ COMMITTED (it is %)',
+            current_setting('transaction_isolation') USING ERRCODE = 'check_violation';
+    END IF;
 END;
 $fn$;
 
@@ -266,35 +286,22 @@ CREATE TRIGGER trg_dispatch_sales_document_g_guard BEFORE UPDATE ON public.dispa
 CREATE FUNCTION phase09_sales_document_line_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
-    r record;
     who uuid;
     d record;
 BEGIN
-    IF TG_OP <> 'DELETE' AND NEW.drawn_qty <> public.phase09_document_line_drawn(NEW.id) THEN
+    IF NEW.drawn_qty <> public.phase09_document_line_drawn(NEW.id) THEN
         RAISE EXCEPTION 'ck_dispatch_sales_document_line_drawn_exact: drawn_qty is exactly what live matched shipment lines draw, written by the database'
             USING ERRCODE = 'check_violation';
     END IF;
     IF TG_OP = 'UPDATE' AND (NEW.line_no, NEW.serial_id, NEW.qty) = (OLD.line_no, OLD.serial_id, OLD.qty) THEN
         RETURN NEW;
     END IF;
-    IF TG_OP = 'DELETE' THEN
-        r := OLD;
-    ELSE
-        r := NEW;
-        who := CASE WHEN TG_OP = 'INSERT' THEN NEW.created_by_id ELSE NEW.updated_by_id END;
-    END IF;
-    SELECT state, entered_by_id, customer_id, updated_at INTO d
-      FROM public.dispatch_sales_document WHERE id = r.sales_document_id FOR NO KEY UPDATE;
+    who := CASE WHEN TG_OP = 'INSERT' THEN NEW.created_by_id ELSE NEW.updated_by_id END;
+    SELECT state, entered_by_id, customer_id INTO d
+      FROM public.dispatch_sales_document WHERE id = NEW.sales_document_id FOR NO KEY UPDATE;
     IF d.state IS DISTINCT FROM 'ENTERED' THEN
         RAISE EXCEPTION 'ck_dispatch_sales_document_line_frozen: the lines change only while the document is ENTERED (it is %)', d.state
             USING ERRCODE = 'restrict_violation';
-    END IF;
-    IF TG_OP = 'DELETE' THEN
-        IF d.updated_at < transaction_timestamp() THEN
-            RAISE EXCEPTION 'ck_dispatch_sales_document_line_delete_named: a line is removed after its document was written in the same transaction (updated_by = who removes)'
-                USING ERRCODE = 'check_violation';
-        END IF;
-        RETURN OLD;
     END IF;
     IF who IS DISTINCT FROM d.entered_by_id THEN
         RAISE EXCEPTION 'ck_dispatch_sales_document_line_author_only: only the person who entered a document writes its lines'
@@ -308,7 +315,7 @@ BEGIN
 END;
 $fn$;
 CREATE TRIGGER trg_dispatch_sales_document_line_g_guard
-    BEFORE INSERT OR UPDATE OR DELETE ON public.dispatch_sales_document_line
+    BEFORE INSERT OR UPDATE ON public.dispatch_sales_document_line
     FOR EACH ROW EXECUTE FUNCTION phase09_sales_document_line_guard();
 
 -- ------------------------------------------------------------------------------------------ shipment lines
@@ -335,6 +342,7 @@ BEGIN
     IF TG_OP = 'UPDATE' AND (NEW.serial_id, NEW.order_line_id, NEW.qty) = (OLD.serial_id, OLD.order_line_id, OLD.qty) THEN
         RETURN NEW;  -- line_no or the document line, which the match checks
     END IF;
+    PERFORM public.phase09_require_read_committed();
     SELECT l.serial_id, l.status, l.quantity, c.customer_id, i.customer_id AS serial_customer_id INTO o
       FROM public.commercial_customer_order_line l
       JOIN public.commercial_customer_order c ON c.id = l.order_id
@@ -386,6 +394,7 @@ BEGIN
     IF NEW.state = OLD.state THEN
         RETURN NEW;
     END IF;
+    PERFORM public.phase09_require_read_committed();
     IF NEW.state = 'DRAFT' THEN
         IF NEW.reopen_reason IS NULL THEN
             RAISE EXCEPTION 'ck_dispatch_shipment_reopen_needs_reason: the way back to DRAFT needs a reason'
@@ -522,6 +531,8 @@ DROP TRIGGER IF EXISTS trg_dispatch_shipment_a_closed ON public.dispatch_shipmen
 DROP FUNCTION IF EXISTS phase09_unproven_state_closed();
 DROP FUNCTION IF EXISTS phase09_serial_planned(uuid, uuid);
 DROP FUNCTION IF EXISTS phase09_document_line_drawn(uuid);
+DROP FUNCTION IF EXISTS phase09_require_read_committed();
+DROP FUNCTION IF EXISTS phase09_actor_named();
 DROP FUNCTION IF EXISTS phase09_set_on_transition();
 DROP FUNCTION IF EXISTS phase09_frozen_content();
 """

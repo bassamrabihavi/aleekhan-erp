@@ -130,9 +130,9 @@ REVOKE UPDATE, DELETE ON warehouse_stock_ledger, warehouse_receipt, integration_
     supply_requirement_row FROM :"app";
 
 -- PHASE_09 / 09.2 part A (work-ahead, dispatch core). Defence in depth on top of the phase09_* triggers.
--- no hard delete of a finished goods location, sales document or shipment (status ends instead). The lines of an
--- ENTERED document and of a DRAFT shipment keep DELETE: the triggers refuse every other change.
-REVOKE DELETE ON fg_location, dispatch_sales_document, dispatch_shipment FROM :"app";
+-- no hard delete (status ends instead). Only the lines of a DRAFT shipment keep DELETE: the triggers refuse every other
+-- change.
+REVOKE DELETE ON fg_location, dispatch_sales_document, dispatch_sales_document_line, dispatch_shipment FROM :"app";
 
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";
