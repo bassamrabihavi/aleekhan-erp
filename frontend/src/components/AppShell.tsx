@@ -453,6 +453,8 @@ function isTower(route: string): boolean {
 /** Top bar variant of the PHASE_03 catalogue sheets: a = 07/08 (DXF, die bank), b = 09/10 (die file, supply),
  *  c = 11/12 (cliches), t = 13/14/17 (jig, skiving, technical package). */
 function p3ShellGroup(route: string): "a" | "b" | "c" | "t" | "s" | null {
+  // PHASE_06 hand pages 18 / 19 / 20 (13_20 sheet) and 24 (21_28 sheet, same bar): the 13_20 top bar
+  if (route.startsWith("/supply/requirements") || route.startsWith("/warehouse/separations") || route.startsWith("/warehouse/gaps") || route.startsWith("/qa/")) return "t";
   if (route.startsWith("/supply/")) return "b";
   if (!route.startsWith("/engineering/")) return null;
   const [section, id] = route.slice("/engineering/".length).split("/");

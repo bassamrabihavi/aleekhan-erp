@@ -61,7 +61,7 @@ ROLLBACK = import_module("platform_core.migrations.1003_phase10_rollback_guard")
 MATRIX = import_module("platform_core.migrations.1004_phase10_matrix_v100")
 TABLES = list(GUARDS.PHASE10_TABLES)
 APP = "platform_core"
-BEFORE = (APP, "0056_phase06_unlotted_opening")
+BEFORE = (APP, "0057_phase06_count_entry_mark")
 D = Decimal
 D0 = f.D0
 DAY = timedelta(days=1)
@@ -1554,7 +1554,7 @@ def test_migrate_down_and_up_restores_the_same_schema_and_touches_nothing_else()
         _migrate(_leaf())
     assert _snapshot() == full  # empty schema diff
     assert _catalogue() == catalogue
-    # the only difference to 0056 is the PHASE_10 objects: no existing table, trigger or function changed
+    # the only difference to 0057 is the PHASE_10 objects: no existing table, trigger or function changed
     own = {*TABLES, "hr_pay_record_period_v"}
     for part, rows in full.items():
         mine = {r[0] for r in rows} - {r[0] for r in down[part]}

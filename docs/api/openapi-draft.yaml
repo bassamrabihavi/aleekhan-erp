@@ -25088,8 +25088,12 @@ paths:
         serves a line with a grade requirement. PHYSICAL_COUNT posts an APPROVED OPENING count, by a person other than its approver,
         once per count; a count naming its material group (scope_material_ids) and no single place replaces the group: the unlotted
         lot is closed out by COUNT_ADJUSTMENT_OUT and every lot of the group ends at exactly its counted quantity (never unlotted
-        + counted; reserved stock is never uncovered); any other opening count is refused (409 STATE_TRANSITION_NOT_ALLOWED) while
-        a counted material still holds unlotted stock. Accounting the snapshot stays gated by DEC-016. Rule gate: DEC-015 (a) is
+        + counted; reserved stock is never uncovered) - refused (409 STATE_TRANSITION_NOT_ALLOWED, reason COUNT_STALE, nothing
+        written; count again) when any stock entry of a group material was recorded after the count was submitted (REV-0641);
+        any other opening count is refused (409 STATE_TRANSITION_NOT_ALLOWED) while a counted material still holds unlotted
+        stock. Pending employer questions (engineering choices, not part of the approval): waves by material group only; the
+        group count also corrects received lots and zeroes uncounted lot/places of the group; the unlotted opening runs once
+        for the whole system. Accounting the snapshot stays gated by DEC-016. Rule gate: DEC-015 (a) is
         PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer answer wins.'
       x-aleekhan-permission: warehouse.opening.post
       x-aleekhan-mfa-step-up: true
@@ -48350,7 +48354,7 @@ components:
         grade_text:
           type: string
           minLength: 1
-          maxLength: 32
+          maxLength: 64
         note:
           type: string
           maxLength: 500

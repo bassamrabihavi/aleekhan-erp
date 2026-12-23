@@ -11,12 +11,12 @@ answered for the owner, the names of the approvers are open.
 ## 1. Migrations (temporary numbers, app `platform_core`)
 | Migration | Content | Reverse |
 |---|---|---|
-| `1001_phase10_schema` | 20 new tables; every CHECK / UNIQUE / FK / index inside `CreateModel`; depends on `0056` | tables dropped |
+| `1001_phase10_schema` | 20 new tables; every CHECK / UNIQUE / FK / index inside `CreateModel`; depends on `0057` | tables dropped |
 | `1002_phase10_db_guards` | exclusion constraints, ciphertext CHECKs, `phase10_*` trigger functions, generic triggers, view `hr_pay_record_period_v`, `fk_` renaming | all removed, names restored |
 | `1003_phase10_rollback_guard` | seeds nothing | **refused** (`PHASE10_ROLLBACK_REFUSED`) while any PHASE_10 row exists |
 | `1004_phase10_matrix_v100` | permission matrix v10.0: 29 permissions, 4 new roles, 40 grants; no person; no schema change | **refused** (`PHASE10_MATRIX_ROLLBACK_REFUSED`) while a person holds a new role |
 
-No existing table, trigger or function is changed (tested: the schema at `0056` is equal before and after).
+No existing table, trigger or function is changed (tested: the schema at `0057` is equal before and after).
 To renumber: rename the files, move the dependency of the first one, set `PREVIOUS_VERSIONS` of 1004 to the matrix
 before it, then change `SCHEMA_MIGRATION_HEAD`, the event
 golden file, the `HEAD` pins of the migration tests and the names in `test_schema.py` / `test_phase10_schema.py`.
