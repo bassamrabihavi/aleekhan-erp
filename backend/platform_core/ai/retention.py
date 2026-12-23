@@ -1,7 +1,8 @@
-"""Deletion of the texts of the assistant after the retention period (PHASE_11 / 11.3; N11-6).
+"""Deletion of the texts of the assistant after the retention period (PHASE_11 / 11.3; DEC-137).
 
-The period is the employer's answer (``policy.RETENTION_DAYS``); while it is open nothing can be asked, so
-there is nothing to delete. The row stays as evidence without text: state, reason, tools, counts and cost.
+The period is the one the owner entered when he turned the assistant on (90 days are approved,
+``policy.RETENTION_DAYS``). Before that nothing can be asked, so there is nothing to delete. The row
+stays as evidence without text: state, reason, tools, counts and cost.
 Placeholders and notes go with the text (database trigger). A question that was never confirmed is cancelled
 first."""
 
@@ -18,7 +19,6 @@ from platform_core.engine.uow import NothingToDo, unit_of_work_or_nothing
 from platform_core.rules import gates
 from platform_core.rules.p11common import record11
 
-from . import policy
 from .models import (
     AI_REQUEST_TERMINAL,
     AiConversation,
@@ -32,8 +32,12 @@ RESOURCE: Final = "platform.ai_retention"
 BATCH: Final = 500  # TECHNICAL DEFAULT: questions of one pass
 
 
+def entered_days() -> int | None:
+    return AiGateway.objects.values_list("text_retention_days", flat=True).get() or None
+
+
 def purge_texts() -> dict[str, int]:
-    days = policy.RETENTION_DAYS
+    days = entered_days()
     if days is None:
         gates.refuse_ref("N11-6")
     before = db_now() - timedelta(days=days)

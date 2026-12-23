@@ -16,12 +16,12 @@ class Command(BaseCommand):
     help = "Run the queued questions of the assistant and delete texts after the retention period."
 
     def handle(self, *args: Any, **opts: Any) -> None:
-        from platform_core.ai import policy, retention, runner
+        from platform_core.ai import retention, runner
         from platform_core.ops.heartbeat import heartbeat
 
         with heartbeat("run_ai_requests") as beat:
             stats = runner.run_queued(on_step=beat)
-            if policy.RETENTION_DAYS is not None:
+            if retention.entered_days() is not None:
                 stats["texts_deleted"] = retention.purge_texts()["questions"]
         self.stdout.write(json.dumps(stats, sort_keys=True))
         if stats["failed"]:

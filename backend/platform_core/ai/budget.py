@@ -39,6 +39,7 @@ SET: Final = "ai.budget.set"
 READ: Final = "ai.usage.read"
 RESOURCE: Final = "platform.ai_budget"
 UNIT: Final = Decimal("0.000001")
+COST_ABOVE_BOUND: Final = "COST_REPORT_ABOVE_BOUND"  # error code of a question with an impossible report
 _AMOUNT = re.compile(r"[0-9]{1,18}(\.[0-9]{1,6})?")
 
 
@@ -314,9 +315,11 @@ def usage_rows(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dic
 
 
 def _excess(rows: list[AiUsage]) -> Counter[uuid.UUID | None]:
-    """Questions booked in full although tokens were reported: only a report above the
-    reservation does that."""
+    """Questions with an impossible report. They are booked in full; without the error code (cancelled in
+    between) the reported tokens show it."""
     found = AiRequest.objects.filter(usage__in=rows, charged_amount=F("reserved_amount"))
     return Counter(
-        found.filter(Q(input_tokens__gt=0) | Q(output_tokens__gt=0)).values_list("usage_id", flat=True)
+        found.filter(
+            Q(error_code=COST_ABOVE_BOUND) | Q(input_tokens__gt=0) | Q(output_tokens__gt=0)
+        ).values_list("usage_id", flat=True)
     )

@@ -143,10 +143,11 @@ def grant_tools(aw: AiWorld, *keys: str, roles: tuple[str, ...] = (SEES, BLIND, 
             tool_policy.approve(aw.owner2.caller, p.pk, expected_version=p.row_version, reason="synthetic")
 
 
-def enable(who: Who, key: str = "syn_provider") -> dict[str, Any]:
+def enable(who: Who, key: str = "syn_provider", days: int = 90) -> dict[str, Any]:
     return gateway.enable(
         who.caller,
         provider_key=key,
+        retention_days=days,
         expected_version=AiGateway.objects.get().row_version,
         reason="synthetic",
     )
@@ -158,8 +159,7 @@ def running(
 ) -> Iterator[FakeProvider]:
     """Gateway ON with the scripted provider."""
     provider = FakeProvider(*steps, **kw)
-    with pytest.MonkeyPatch.context() as mp, use_test_provider(provider):
-        mp.setattr(policy, "RETENTION_DAYS", 30)
+    with use_test_provider(provider):
         if budget.newest() is None:
             set_budget(aw.owner, ceiling)
         if tools:

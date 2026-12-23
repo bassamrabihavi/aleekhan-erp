@@ -58,7 +58,7 @@ decides on the committed result of the winner.
 | start a conversation, ask, confirm | DEC-137 (N11-6) and DEC-140 (N11-9) |
 | turn the assistant on | DEC-140 (N11-9) and DEC-137 (N11-6), then provider, retention days, ceiling, data key |
 | set the ceiling and tariff | DEC-140 (N11-9) |
-| approve a tool for a role | DEC-110: answered, registry line after the review of the rework |
+| approve a tool for a role | DEC-110: approved, gate open |
 | use the stock tool | also `PHASE_06_GATE` |
 | capacity, downtime, GAP, production tools | DEC-141 (N11-10): cannot be proposed or used |
 | keep a suggestion as a note | DEC-138 (N11-7) |
@@ -71,8 +71,8 @@ Force stop (DEC-024) has no gate either: there is no code behind it.
 item without a number (N11-12) has no `decision_id`: the reason is `PROPOSAL_NOT_DECIDED`, and `errors[]` names it:
 `{"field": "pending_proposal", "code": "N11-12"}`. No number is invented.
 
-**Opening a gate** takes one reviewed line in `engine/rules.APPROVED_RULE_DECISIONS`. DEC-111 and DEC-133 are there. DEC-110
-waits until the rework of the filter is reviewed. Every other gate is closed. The planned permissions do not exist either,
+**Opening a gate** takes one reviewed line in `engine/rules.APPROVED_RULE_DECISIONS`. DEC-110, DEC-111 and DEC-133
+are there. DEC-137 is answered (90 days), but its line waits until the decision log shows it APPROVED. Every other gate is closed. The planned permissions do not exist either,
 so every call ends with `ACCESS_DENIED`.
 
 ## 4. Rules
@@ -182,6 +182,18 @@ request for a change. One spelling is made of all letter forms, digits and invis
 spelled. Resolved codes, real dates and years are left out first. A date needs a four-digit year from 1390 to 1449 or
 2010 to 2069.
 
+Ordinary lists are recognised before digits are joined. Every figure in them counts for itself:
+
+| Form | Example |
+|---|---|
+| clock times after "time", or two of them | «ساعت 14:30 تا 16:45» |
+| weeks, lines, days of one or two digits after their word | «هفته 12 و 13 و 14 و 15» |
+| quantities with a unit behind the last one; a range of two equally long ones | «2500 و 3600 متر», «80% و 95%» |
+| serials, materials, products after their word, each judged alone | «سریال 7731 و 7732» |
+
+The whole list must fit. A leading zero, a bare space, a slash or a dash between figures puts it back under the strict rule,
+and so do neighbours that make a mobile number («912 و 345 و 6789»). A mobile number spread over a sentence is still found.
+
 | The digits together | Result |
 |---|---|
 | phone, card or national number; 8 or more; 7 in several groups | refused, text not kept |
@@ -191,6 +203,10 @@ spelled. Resolved codes, real dates and years are left out first. A date needs a
 | 3 or more, other; a quantity with its unit (up to 5 digits) | stay, flagged |
 | 1 or 2 | stay |
 | 3 without a unit, for a person who may not see customers | marker: it can be the name of a customer |
+
+**Answers.** A figure that a tool of this question returned passes. It is compared by value: 480 is the returned `480.000000`,
+also rounded or with a thousands sign. It must stand for itself: one that is glued to other digits, or next to an unknown
+group with a leading zero, is judged like any other digits.
 
 Titles, notes and answers use the same number rule. A list such as "10, 20, 30, 40" looks like a phone number and is
 refused.
@@ -218,7 +234,8 @@ answer and sources are not shown (`answer_withheld`).
 **Cost.** Upper bound = calls x (largest message in bytes + longest answer) x tariff. A call without a believable report
 costs its upper bound. A report above the reservation cannot be true: the reservation is booked, the question fails with
 `COST_REPORT_ABOVE_BOUND`, the use list counts it (`excess_count`), and the system stops the gateway
-(`stopped_by = COST_REPORT`). The owner looks at it and turns it on again.
+(`stopped_by = COST_REPORT`). A negative number of tokens, or 10^12 and more, does the same; its
+figures are not booked and the audit says `IMPOSSIBLE`. The owner looks at it and turns it on again.
 
 **Stop.** Waiting questions are refused at once, a running one before its next step. A late answer is thrown away.
 
@@ -227,7 +244,8 @@ costs its upper bound. A report above the reservation cannot be true: the reserv
 - **Provider.** One reviewed entry in `provider.PROVIDERS`. The adapter must keep the time limit it gets, follow no
   redirect and call one configured address. The test that forbids network clients in the package must then name this one
   file.
-- **Retention.** `policy.RETENTION_DAYS` holds the answer to N11-6. The runner deletes older texts on each pass; state,
+- **Retention.** DEC-137: 90 days, read only by the user. The owner enters the days when he turns the assistant on
+  (`gateway.enable(retention_days=...)`); only the approved value of `policy.RETENTION_DAYS` is taken. The runner deletes older texts on each pass; state,
   tools, counts and cost stay.
 - **Fake provider.** It is in `devtools`, and both its creation and every use check `ALEEKHAN_ENV = test`.
 - **Known limits.** A misspelt name is not recognised: the person sees and confirms the text. For a person who may not see

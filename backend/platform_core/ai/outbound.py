@@ -10,7 +10,8 @@ what it warns of:
    code is replaced by its id; everything that is not found becomes :data:`MARKER`, with one answer for
    missing, ambiguous and not permitted.
 3. **Numbers** (:func:`number_problem`). Digits are read together over every separator. What is not a resolved
-   code, a real date or a year is refused when it can be a phone, card, account or national number or an
+   code, a real date, a year or an ordinary list (:func:`_ordinary`: clock times, quantities with a unit,
+   weeks or lines, serials) is refused when it can be a phone, card, account or national number or an
    amount; what stays and has three digits or more is a :class:`Flag`.
 4. **Names.** The name of a customer or brand becomes a random placeholder. Part of a name, an ambiguous name
    and a customer order number become the marker. If the person may not see customers, *every* word outside
@@ -33,13 +34,15 @@ from bisect import bisect_left
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal
+from itertools import pairwise
 from typing import Final
 
 from platform_core.engine.redaction import is_sensitive_key, normalize_key
 from platform_core.product_identity.models import Customer, CustomerBrand
 
 from .models import AiRefusalReason as Refusal
-from .vocabulary import DIGIT_WORDS, GRAMMAR, KNOWN_WORDS, PLURALS, SUFFIXES, UNITS
+from .vocabulary import DIGIT_WORDS, GRAMMAR, KNOWN_WORDS, LABELS, PLURALS, SUFFIXES, TIME_WORDS, UNITS
 
 MARKER: Final = "[نامشخص]"
 PLACEHOLDER_RE: Final = re.compile(r"\b(?:CUSTOMER|BRAND)_[A-Z0-9]{8,32}\b")
@@ -136,11 +139,23 @@ def _plain(text: str) -> str:
 
 # ------------------------------------------------------------------------------------------------ numbers
 BREAK: Final = "\x00"  # stands for a part that was already decided; no typed text holds it
-_NUMBER_TOKEN = re.compile(r"\d+|[^\W\d_]+|\x00")
+_NUMBER_TOKEN = re.compile(r"\d+|[^\W\d_]+|\x00|(?<=\d)[%\u066a](?!\d)")
 _YEAR = re.compile(r"1[34]\d\d|20\d\d")
 _PLAIN_DECIMAL = re.compile(r"(?:0|[1-9]\d{0,3})\.\d{1,3}")
 _CLOCK = re.compile(r"(?:[01]?\d|2[0-3]):[0-5]\d")
 _AMOUNT = re.compile(r"[1-9]\d{0,2}(?:[,\u066c\u060c']\d{3})+")
+# a day and time as the tools write it
+_ISO_TIME = re.compile(
+    r"(\d{4}-\d\d-\d\d)T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?"
+    r"(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)?(?![\w:+-]|\.\d)"
+)
+# --- ordinary lists: the separators and items a person writes between figures, never a bare space or dash
+_LIST_SEP = re.compile(r"[,;:\u060c\u061b]? (?:و|تا|الی|یا|از|and|or|to|of) | ?[,;:\u060c\u061b][ \n]", re.I)
+_RANGE_SEP = re.compile(r" ?[-\u2010\u2013\u2014] ?")
+_TIME = re.compile(r"(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?")
+_QUANTITY = re.compile(r"(?:0|[1-9]\d{0,4}|[1-9]\d{0,2}[,\u066c]\d{3})(?:[.\u066b]\d{1,3})?")
+_SMALL = re.compile(r"[1-9]\d?")
+_CODE_ITEM = re.compile(r"\d{3,14}")
 
 
 @dataclass
@@ -149,6 +164,7 @@ class _Chain:
     one short word («۰۹۱ و ۲۳۴»). A spelled digit counts as a digit."""
 
     digits: list[str]
+    at: list[int]  # where each group starts
     start: int
     end: int
     before: str  # the word before it: «سریال شماره 7731» -> «سریال»
@@ -188,8 +204,15 @@ def _real_date(m: re.Match[str]) -> bool:
 
 
 def _without_dates(text: str) -> str:
-    text = _CODE.sub(BREAK, _UUID.sub(BREAK, text))
-    return _DATE.sub(lambda m: BREAK * len(m.group()) if _real_date(m) else m.group(), text)
+    """Codes, dates and times of a day are blanked; the length stays."""
+    for pattern in (_UUID, _CODE):
+        text = pattern.sub(_blank, text)
+    text = _ISO_TIME.sub(lambda m: _blank(m) if _is_date(m.group(1)) else m.group(), text)
+    return _DATE.sub(lambda m: _blank(m) if _real_date(m) else m.group(), text)
+
+
+def _blank(m: re.Match[str]) -> str:
+    return BREAK * len(m.group())
 
 
 def _chains(text: str) -> list[_Chain]:
@@ -199,13 +222,14 @@ def _chains(text: str) -> list[_Chain]:
     before = ""
     for m in _NUMBER_TOKEN.finditer(text):
         token = m.group()
-        word = "" if token[0].isdigit() or token == BREAK else fold(token)
+        word = "" if token[0].isdigit() or token == BREAK else fold(_SIGNS.get(token, token))
         digit = token if token[0].isdigit() else _DIGITS.get(word)
         if digit is not None:
             if chain is None:
-                chain = _Chain([], m.start(), m.end(), before, typed=False)
+                chain = _Chain([], [], m.start(), m.end(), before, typed=False)
                 out.append(chain)
             chain.digits.append(digit)
+            chain.at.append(m.start())
             chain.end, chain.after = m.end(), ""
             chain.typed = chain.typed or not word
             linked = False
@@ -217,25 +241,102 @@ def _chains(text: str) -> list[_Chain]:
                 chain = None
             linked = True
         if word not in _LINKING_WORDS:
-            before = word
+            # «سریال‌های»: the ending after a half-space is not the word
+            if token == BREAK or m.start() == 0 or text[m.start() - 1] != _KEEP or not before:
+                before = BREAK if token == BREAK else word
     return out
 
 
-def number_problem(text: str) -> Refusal | None:
-    """Digits that can be a phone, card, account or national number, or an amount. ``text``: canonical;
-    codes that were resolved are :data:`BREAK`."""
-    text = _without_dates(text)
-    chains = _chains(text)
-    for c in chains:
-        problem = _chain_problem(c, text)
-        if problem is not None:
-            return problem
-    groups = [d for c in chains for d in c.digits]
-    for i, first in enumerate(groups):  # a mobile number spread over the sentence
-        joined = ""
-        if first[0] not in "09":
+def _ordinary(c: _Chain, text: str) -> str | None:
+    """Several figures as people write them, each a number of its own:
+
+    * ``FIGURES``: clock times after «ساعت» or two of them; weeks, lines or days of one or two digits after
+      their word; quantities with a unit behind the last one;
+    * ``CODES``: serials, materials or products after their word.
+
+    Only whole chains count: a digit group that fits no form, a leading zero or a bare space, dash or slash
+    between the figures (except one range) leaves the chain to the strict rule."""
+    if not c.typed or _plus(c, text):
+        return None
+    raw = text[c.start : c.end]
+    items = _LIST_SEP.split(raw)
+    if c.before in _CODE_WORDS:
+        alike = len({len(i) for i in items}) == 1 and len(items[0]) > 3
+        fits = len(items) > 1 and all(map(_CODE_ITEM.fullmatch, items))
+        personal = any(_personal_number(i, plus=False) for i in items) or (not alike and _phone(c.joined))
+        return "CODES" if fits and not personal else None
+    if len(items) == 1:
+        ends = _RANGE_SEP.split(raw)
+        if len(ends) == 2 and (all(map(_TIME.fullmatch, ends)) or _rising(ends)):
+            items = ends
+    times = next((n for n, i in enumerate(items) if not _TIME.fullmatch(i)), len(items))
+    if times and not (times == 2 or c.before in _TIME_WORDS):
+        return None
+    rest = items[times:]
+    if not times and not _LABELS.isdisjoint(_stems(c.before)):
+        rest = rest[next((n for n, i in enumerate(rest) if not _SMALL.fullmatch(i)), len(rest)) :]
+    if rest and not (c.after in _UNITS and all(map(_QUANTITY.fullmatch, rest))):
+        return None
+    return None if _mobile([(i, True) for i in items[times:]]) else "FIGURES"
+
+
+def _mobile(items: list[tuple[str, bool]]) -> bool:
+    """Neighbouring figures that make a mobile number without its zero: «912 و 345 و 6789». The flag says
+    whether a figure counts as unknown; a number of returned figures and one line number is none."""
+    for n, (first, _new) in enumerate(items):
+        if first[0] != "9":
             continue
-        for d in groups[i : i + 14]:
+        joined, unknown = "", 0
+        for text, new in items[n : n + 10]:
+            digits = re.sub(r"\D", "", text)
+            joined += digits
+            unknown += len(digits) if new else 0
+            if len(joined) >= 10:
+                break
+        if len(joined) == 10 and unknown > 2:
+            return True
+    return False
+
+
+def _rising(ends: list[str]) -> bool:
+    """«2500-3600»: a range of two quantities. Its unit is asked for by the caller."""
+    return (
+        all(re.fullmatch(r"[1-9]\d{0,4}", e) for e in ends)
+        and len(ends[0]) == len(ends[1])  # «123-4567» is written like a phone number
+        and int(ends[0]) < int(ends[1])
+    )
+
+
+def _plus(c: _Chain, text: str) -> bool:
+    return "+" in text[max(0, c.start - 3) : c.start]
+
+
+def number_problem(text: str, returned: KnownNumbers | None = None) -> Refusal | None:
+    """Digits that can be a phone, card, account or national number, or an amount. ``text``: canonical;
+    codes that were resolved are :data:`BREAK`. ``returned``: figures the tools of this question returned."""
+    text = _without_dates(text)
+    every, every_text = _chains(text), text
+    chains, figures = every, set[int]()  # figures: groups that are no beginning of a phone number
+    if returned is not None:
+        spans = returned.spans(text, every)
+        for start, end in spans:
+            text = text[:start] + BREAK * (end - start) + text[end:]
+        chains = _chains(text)
+        for start, end in spans:  # a code with a leading zero may still be the beginning
+            if not re.match(r"0\d", every_text[start:end]) or _TIME.fullmatch(every_text[start:end]):
+                figures.update(range(start, end))
+    for c in chains:
+        kind = _ordinary(c, text)
+        if kind == "FIGURES":
+            figures.update(c.at)
+        if kind is None and (problem := _chain_problem(c, text)) is not None:
+            return problem
+    groups = [(a, d) for c in every for a, d in zip(c.at, c.digits, strict=True)]
+    for i, (at, first) in enumerate(groups):  # a mobile number spread over the sentence
+        joined = ""
+        if first[0] not in "09" or at in figures:
+            continue
+        for _a, d in groups[i : i + 14]:
             joined += d
             if len(joined) > 14:
                 break
@@ -244,11 +345,73 @@ def number_problem(text: str) -> Refusal | None:
     return None
 
 
+class KnownNumbers:
+    """Figures that the tools returned in this question. They are compared by value: «480», «480.0» and a
+    rounded «480» are the returned ``480.000000``. A leading zero is never a value."""
+
+    _TOKEN = re.compile(rf"(?<![\w:.,\u066b\u066c])(?:{_TIME.pattern})(?![\w:])|\d(?:[\d.,\u066b\u066c]*\d)?")
+    _VALUE = re.compile(r"(?:0|[1-9]\d{0,17}|[1-9]\d{0,2}(?:[,\u066c]\d{3}){1,5})(?:[.\u066b](\d{1,6}))?")
+    _RETURNED = re.compile(r"-?\d{1,18}(?:\.\d{1,9})?")
+
+    def __init__(self, values: Iterable[str]) -> None:
+        self._texts = {v for v in values if self._RETURNED.fullmatch(v)}
+        self._rounded: dict[int, set[Decimal]] = {}
+
+    def holds(self, token: str) -> bool:
+        if token in self._texts:
+            return True
+        m = self._VALUE.fullmatch(token)
+        if m is None:
+            return False
+        places = len(m.group(1) or "")
+        if places not in self._rounded:
+            unit = Decimal(1).scaleb(-places)
+            self._rounded[places] = {
+                abs(Decimal(v)).quantize(unit, how)
+                for v in self._texts
+                if v == "0" or v[:2] == "0." or v.lstrip("-")[0] != "0"
+                for how in (ROUND_HALF_UP, ROUND_HALF_EVEN)
+            }
+        return Decimal(re.sub("[,\u066c]", "", token).replace("\u066b", ".")) in self._rounded[places]
+
+    def spans(self, text: str, chains: list[_Chain]) -> list[tuple[int, int]]:
+        """Returned figures that stand for themselves. One that is glued to other digits, or stands in a chain
+        with an unknown group with a leading zero («021 …»), is judged like any other digits."""
+        out: list[tuple[int, int]] = []
+        tokens = self._TOKEN.finditer(text)
+        m = next(tokens, None)
+        for c in chains:
+            found: list[tuple[int, int, bool]] = []
+            zero = False
+            while m is not None and m.start() < c.end:
+                if m.start() >= c.start:
+                    token, inside = m.group(), text[max(0, m.start() - 1) : m.end() + 1]
+                    ok = self.holds(token) and not re.search(r"[^\W\d]", inside)
+                    zero |= not ok and re.match(r"0\d", token) is not None and not _TIME.fullmatch(token)
+                    found.append((m.start(), m.end(), ok))
+                m = next(tokens, None)
+            if zero or _mobile([(text[s:e], not ok) for s, e, ok in found]):
+                continue
+            gaps = [text[a[1] : b[0]] for a, b in pairwise(found)]
+            whole = all(ok for _s, _e, ok in found) and all(g.strip() for g in gaps)
+            for n, (start, end, ok) in enumerate(found):
+                if ok and (whole or all(map(_apart, gaps[max(0, n - 1) : n + 1]))):
+                    out.append((start, end))
+        return out
+
+
+def _apart(gap: str) -> bool:
+    """Whether what stands between two figures separates them: a word, a new line, or a sign and a space."""
+    if re.search(r"[^\W\d_]|[\n\x00]", gap):
+        return True
+    return " " in gap and re.search(r"[|;:,=()\[\]%\u060c\u061b\u066a]", gap) is not None
+
+
 def _chain_problem(c: _Chain, text: str) -> Refusal | None:
     if c.only_years:
         return None
     digits = c.joined
-    if _personal_number(digits, plus="+" in text[max(0, c.start - 3) : c.start]):
+    if _personal_number(digits, plus=_plus(c, text)):
         return Refusal.PERSONAL_DATA_IN_QUESTION
     raw = text[c.start : c.end]
     if len(c.digits) == 1 and (len(digits) == 14 or c.before in _CODE_WORDS):
@@ -273,9 +436,9 @@ def _numbers_to_check(text: str) -> list[str]:
     ]
 
 
-def has_contact_data(text: str) -> bool:
+def has_contact_data(text: str, returned: KnownNumbers | None = None) -> bool:
     """A phone, card, account or national number, an e-mail address or a handle."""
-    return bool(_CONTACT.search(text)) or number_problem(text) == Refusal.PERSONAL_DATA_IN_QUESTION
+    return bool(_CONTACT.search(text)) or number_problem(text, returned) == Refusal.PERSONAL_DATA_IN_QUESTION
 
 
 def _phone(d: str) -> bool:
@@ -302,9 +465,9 @@ def _national_id(d: str) -> bool:
     return len(set(d)) > 1 and int(d[9]) == (rest if rest < 2 else 11 - rest)
 
 
-def has_confidential_topic(text: str) -> bool:
+def has_confidential_topic(text: str, returned: KnownNumbers | None = None) -> bool:
     """Payroll, price, credentials. Also when the word is split by spaces, half-spaces or punctuation."""
-    if _CURRENCY.search(text) or number_problem(text) == Refusal.DATA_CLASS_EXCLUDED:
+    if _CURRENCY.search(text) or number_problem(text, returned) == Refusal.DATA_CLASS_EXCLUDED:
         return True
     words = [normalize_key(w) for w in _LETTERS.findall(text)]
     if any(is_sensitive_key(w) for w in set(words) if w not in _NOT_CONFIDENTIAL and not known(w)):
@@ -413,6 +576,9 @@ _SUFFIXES: Final = tuple(sorted({fold(s) for s in SUFFIXES}, key=len, reverse=Tr
 _PLURALS: Final = tuple(fold(s) for s in PLURALS)
 _GRAMMAR: Final = frozenset(fold(w) for w in GRAMMAR)
 _UNITS: Final = frozenset(fold(w) for w in UNITS)
+_SIGNS: Final = {"%": "درصد", "\u066a": "درصد"}
+_LABELS: Final = frozenset(fold(w) for w in LABELS)
+_TIME_WORDS: Final = frozenset(fold(w) for w in TIME_WORDS) | {BREAK}  # BREAK: a date stands before it
 _DIGITS: Final = {fold(w): d for w, d in DIGIT_WORDS.items()}
 
 
@@ -491,6 +657,7 @@ class _Piece:
     kept: str = ""  # what is stored
     sent: str = ""  # what leaves
     done: bool = False
+    quantity: bool = False  # one of several quantities with a common unit
     _key: str | None = None
 
     @property
@@ -527,9 +694,23 @@ def _split(text: str) -> list[_Piece]:
     return out
 
 
+def _pieces(text: str) -> list[_Piece]:
+    out = _split(text)
+    chains = [
+        c for c in _chains(_without_dates(text)) if c.after in _UNITS and _ordinary(c, text) == "FIGURES"
+    ]
+    at = 0
+    for p in out:
+        while chains and chains[0].end <= at:
+            chains.pop(0)
+        p.quantity = p.kind == "code" and bool(chains) and chains[0].start <= at
+        at += len(p.text)
+    return out
+
+
 def screen_question(raw: str, *, sees_customers: bool, resolve: Resolve, names: NameBook) -> Screened:
     base = canonical(raw)
-    pieces = _split(base)
+    pieces = _pieces(base)
     references = _resolve_codes(pieces, resolve)
     # a resolved code is no phone number and no secret; everything else is judged as it was typed
     judged = "".join(BREAK if p.kind == "code" and p.done and p.sent != MARKER else p.text for p in pieces)
@@ -581,7 +762,7 @@ def screen_note(
     base = canonical(raw)
     if has_contact_data(base) or has_confidential_topic(base):
         return None
-    pieces = _split(base)
+    pieces = _pieces(base)
     if sees_customers:
         _replace_names(pieces, names, dict(known_names), create=False)
         _replace_parts(pieces, names)
@@ -612,7 +793,9 @@ def _before(pieces: list[_Piece], i: int) -> str:
 
 
 def _is_quantity(pieces: list[_Piece], i: int) -> bool:
-    """A short number with its unit: «۱۲۰ متر»."""
+    """A short number with its unit: «۱۲۰ متر», «2500 و 3600 متر»."""
+    if pieces[i].quantity:
+        return True
     after = pieces[i + 1 : i + 3]
     return (
         len(pieces[i].text) <= 5
@@ -631,6 +814,8 @@ def _resolve_codes(pieces: list[_Piece], resolve: Resolve) -> tuple[Reference, .
             p.become(MARKER, MARKER)  # a customer number may still become a placeholder
             continue
         context = _before(pieces, i)
+        if p.quantity:
+            continue
         kind = _kind_of(p.text, context)
         if kind == "SERIAL" and context not in _SERIAL_WORDS and _is_quantity(pieces, i):
             continue
@@ -785,17 +970,22 @@ def mentions_name(text: str, names: NameBook) -> bool:
 def answer_problem(text: str, sent_values: Iterable[str], names: NameBook, *, sources: int = 0) -> bool:
     """Contact data, an amount, a confidential topic, a link or a known name in an answer. Values that the
     tools returned in this question (codes, quantities, dates) and the numbers of its sources are no contact
-    data."""
-    rest = canonical(text)
+    data; figures are compared by value (:class:`KnownNumbers`)."""
+    rest = "\n".join(canonical(line) for line in text.splitlines())
     if _LINK.search(rest) or mentions_name(PLACEHOLDER_RE.sub(" ", rest), names):
         return True
-    known_values = {canonical(v) for v in sent_values}
+    returned = {canonical(v) for v in sent_values}
 
-    def known_value(m: re.Match[str]) -> str:
+    def known_code(m: re.Match[str]) -> str:
         token = m.group()
         bare = token.rstrip(".:/+-")
-        return BREAK + token[len(bare) :] if len(bare) > 3 and bare in known_values else token
+        code = len(bare) > 3 and (len(bare) > 9 or not _FIGURE.fullmatch(bare)) and bare in returned
+        return BREAK + token[len(bare) :] if code else token
 
-    rest = VALUE_TOKEN.sub(known_value, PLACEHOLDER_RE.sub(BREAK, rest))
+    rest = VALUE_TOKEN.sub(known_code, PLACEHOLDER_RE.sub(BREAK, rest))
     rest = re.sub(r"\[([1-9]\d?)\]", lambda m: BREAK if int(m.group(1)) <= sources else m.group(), rest)
-    return has_contact_data(rest) or has_confidential_topic(rest)
+    figures = KnownNumbers(returned)
+    return has_contact_data(rest, figures) or has_confidential_topic(rest, figures)
+
+
+_FIGURE = re.compile(r"\d+(?:\.\d+)?")

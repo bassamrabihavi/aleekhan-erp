@@ -115,7 +115,10 @@ never". Not chosen: the same with customer names; help about the program only.
 
 **Unblocks:** approving the tools of the four categories. The assistant itself still waits for N11-6 and N11-9.
 
-## N11-6 = DEC-137 (P1) — keeping questions and answers
+## N11-6 = DEC-137 (P1) — keeping questions and answers: ANSWERED (a), 90 days
+**Answer (employer, 2026-12-23 06:07 UTC).** Text is kept 90 days, then deleted, and only the user reads it. The owner enters the
+days when he turns the assistant on; 90 is the approved value. The gate stays closed until the decision log shows APPROVED.
+
 **Question.** How long, and who may read them?
 - (a) **Text encrypted and readable only by the user; the auditor sees who, when, which tool and the result; text is
   deleted after a period the employer states. Recommended.**
@@ -123,7 +126,7 @@ never". Not chosen: the same with customer names; help about the program only.
 - (c) Auditor or manager may read all text. Better investigation; users must be told.
 
 This covers the copy in the company. The provider's own retention is part of N11-9.
-**Default?** The access rule of (a) yes; the period no. Until it is stated no real question is accepted.
+**Default?** The access rule of (a) yes; the period no. It is stated now: 90 days.
 **Blocks:** `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`.
 
 ## N11-7 = DEC-138 (P1) — suggestions of the assistant
@@ -203,7 +206,7 @@ monitoring limits stay as they are in `docs/ops/JOB_MONITORING.md`. No value is 
 | N11-3 = DEC-135 | P0 | approver answered (DEC-111); rest (a) | rest yes | drafts, simulation |
 | N11-4 = DEC-136 | P1 | (a) | yes | drafts, preview |
 | N11-5 = DEC-110 | P0 | answered: option 1, without customer names | not applicable | gateway frame, filter, order / serial / plan tools |
-| N11-6 = DEC-137 | P1 | (a) | not the period | gateway frame |
+| N11-6 = DEC-137 | P1 | answered: (a), 90 days | not applicable | gateway frame |
 | N11-7 = DEC-138 | P1 | (a) | yes | all |
 | N11-8 = DEC-139 | P1 | (a) | yes | read views |
 | N11-9 = DEC-140 | P0 | none; employer input | **no** | gateway frame |

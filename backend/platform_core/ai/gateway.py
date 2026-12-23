@@ -40,7 +40,9 @@ _NUMBERED = re.compile(r"DEC-[0-9]{3}|N11-[0-9]+")
 def active_provider() -> Provider | None:
     """The provider that may be called now, or ``None``. Asked again before every call."""
     g = AiGateway.objects.get()
-    if g.state != GatewayState.ON or gates.closed("askAiQuestion") or policy.RETENTION_DAYS is None:
+    if g.state != GatewayState.ON or gates.closed("askAiQuestion"):
+        return None
+    if g.text_retention_days != policy.RETENTION_DAYS:  # turned on with a period that is not approved now
         return None
     return resolve(g.provider_key)
 
@@ -82,6 +84,7 @@ def enable(
     caller: Caller,
     *,
     provider_key: str,
+    retention_days: int,
     expected_version: int,
     reason: str,
     request_id: uuid.UUID | None = None,
@@ -93,9 +96,8 @@ def enable(
     provider = resolve(key)
     if provider is None:
         refuse(R11.AI_PROVIDER_UNKNOWN, field="provider_key", detail="not in the reviewed list of providers")
-    days = policy.RETENTION_DAYS
-    if days is None or days < 1:  # the decision is there, its value is not in the code yet
-        gates.refuse_ref("N11-6", "the retention period is not in the reviewed policy yet")
+    if type(retention_days) is not int or retention_days != policy.RETENTION_DAYS:
+        refuse(R11.INVALID, field="text_retention_days", detail=f"{policy.RETENTION_DAYS} days are approved")
     if budget.newest() is None:
         refuse(R11.AI_BUDGET_NOT_SET, detail="the owner sets the cost ceiling first")
     crypto.current_key_ref()  # no key, no texts
@@ -112,7 +114,7 @@ def enable(
                 provider_key=provider.key,
                 provider_decision_id=gates.decision_of("N11-9"),
                 retention_decision_id=gates.decision_of("N11-6"),
-                text_retention_days=days,
+                text_retention_days=retention_days,
                 enabled_by=caller.user_id,
                 enabled_at=Now(),
             )
@@ -133,7 +135,7 @@ def disable(caller: Caller, *, reason: str, request_id: uuid.UUID | None = None)
     return _view(AiGateway.objects.get())
 
 
-def suspend_for_cost(ai_request_id: uuid.UUID, *, reported: Decimal, bound: Decimal) -> None:
+def suspend_for_cost(ai_request_id: uuid.UUID, *, reported: Decimal | None, bound: Decimal) -> None:
     """The system stops the gateway: a provider reported more than a question can cost. The owner looks at it
     and turns it on again. The row has no person, because nobody asked for this stop."""
     with unit_of_work_or_nothing(RequestContext(Actor.system())) as uow:
@@ -146,7 +148,7 @@ def suspend_for_cost(ai_request_id: uuid.UUID, *, reported: Decimal, bound: Deci
             None,
             "cost report above the reservation",
             ai_request_id=str(ai_request_id),
-            reported=format(reported, "f"),
+            reported="IMPOSSIBLE" if reported is None else format(reported, "f"),
             reserved_bound=format(bound, "f"),
         )
 

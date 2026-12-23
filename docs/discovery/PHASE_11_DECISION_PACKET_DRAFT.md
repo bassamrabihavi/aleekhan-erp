@@ -7,7 +7,7 @@ time and the 2-hour deadline (DEC-068), translates, and asks **one question at a
 Asked: `<YYYY-MM-DD HH:MM UTC>`. Default after: `<asked + 2 h>`.
 Never by default: any further data for the cloud (N11-10), provider, account and cost ceiling (N11-9), a rule value, the period for keeping AI text, Gate acceptance.
 
-Order: N11-9, N11-1, N11-3, DEC-024, N11-4, N11-8, N11-6, N11-7, N11-12, N11-11; later N11-10.
+Order: N11-9, N11-1, N11-3, DEC-024, N11-4, N11-8, N11-7, N11-12, N11-11; later N11-10.
 
 ## DEC-023 (P0) — answered, do not ask again
 The employer chose (b), an external cloud service, on 2026-12-22 16:46 UTC. It covers the kind of service only.
@@ -83,13 +83,14 @@ Blocked while open: publishing fields and layouts.
 
 Blocked while open: repeat and discard buttons.
 
-## N11-6 = DEC-137 (P1) — keeping questions and answers
+## N11-6 = DEC-137 (P1) — keeping questions and answers — answered, do not ask again
+Answer 2026-12-23 06:07 UTC: (a), 90 days.
 - (a) Only the user reads his text; the auditor sees time, tool and result; text is deleted after the period you state.
   **Recommended.**
 - (b) Text is not kept.
 - (c) The auditor may read all text.
 
-Question: for how long? Blocked while open: real questions.
+The gate waits for the entry APPROVED in the decision log.
 
 ## N11-7 = DEC-138 (P1) — suggestions of the assistant
 - (a) A note with a link; the person does the work himself. **Recommended.**

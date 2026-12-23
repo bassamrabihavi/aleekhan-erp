@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_11 (NOT formally started; preparatory work)
 STEP: 11.3 (part A: rules, fields, layouts; part B: monitoring, jobs, assistant)
-COMMIT SHA: 4be3b1a (rework R1; part A is 49c4ece, part B is 2b3d4f8)
+COMMIT SHA: PENDING_COMMIT_SHA (follow-ups of review R2; rework R1 is 33bb2e7 and 4be3b1a; part A is 49c4ece, part B is 2b3d4f8)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: COMPLETE = the preparatory engine is written and tested. No step status, PASS or Gate is claimed.
 TIME OF REPORT (UTC): 2026-12-23
@@ -44,7 +44,7 @@ and digits are judged together, whatever stands between them.
 finding (`rework-regression-before-fix.txt`); the others are harmless variants. With the new code all pass.
 
 **Registry.** The DEC-111 line is added, so approve, reject and publish of a rule pass that gate. The planned permissions
-still do not exist, and a rule still needs its own decision. DEC-110 has no line yet.
+still do not exist, and a rule still needs its own decision.
 
 **Changed in place:** migration 1101 (two constraints of the assistant tables). A database of the earlier version must be
 recreated.
@@ -75,6 +75,24 @@ customer. This makes many flags; to be tried in the UAT.
   proves it.
 - The merge changed no file below `backend/` and no contract. Only the decision files, which the new test reads, matter here.
 
+## 1c. Follow-ups of review R2 (PASS)
+
+| Finding | Change |
+|---|---|
+| REV-1151 filter too strict | Clock times, quantities with a unit, weeks or lines, and serials in a list are recognised before digits are joined. In an answer, figures that the tools of this question returned are compared by value and pass. Every spelling of REV-1141, and 15 more, is still refused, also inside each of these forms. Allowed in such a form: a quantity up to six digits with its unit, and one group after "serial" (it becomes the marker) |
+| REV-1152 rights recheck | Two tests. Each fails when its half of the check is removed (`mutation-check-r2.txt`) |
+| REV-1153 impossible report | A negative number of tokens, or 10^12 and more, stops the gateway like a report above the bound. The reservation is booked, not the false figures |
+
+**DEC-110 is in the registry.** It opens the approval of a tool for a role. Sending is still closed (DEC-137, DEC-140, no
+provider, no ceiling, no permissions).
+
+**DEC-137 answered (employer, 2026-12-23 06:07 UTC):** text is kept 90 days, then deleted, and only the user reads it. The gate is still closed:
+the decision log on this branch shows OPEN.
+
+**Changed: the days are entered.** Before, the period was only a constant in the code. `gateway.enable` now takes the days from
+the owner and accepts only the approved 90. Deletion uses the entered value. The contract has no field for it (11.4:
+`text_retention_days` in `AiEnableRequest`).
+
 ## 2. Part B: what was built
 
 | Piece | Where |
@@ -100,10 +118,10 @@ PHASE_06 code was not touched.
 | every new operation | the planned permissions (DEC-134, N11-1) |
 | retry; replay and discard of dead letters | DEC-139 (N11-8) |
 | store health samples | DEC-142 (N11-11), a retention period |
-| start a conversation, ask, confirm | DEC-137 (N11-6) and N11-9 |
-| turn the assistant on | DEC-140 (N11-9) and N11-6; then a provider, the retention days, a ceiling and a data key |
+| start a conversation, ask, confirm | DEC-137 (N11-6; answered, not yet APPROVED in the log) and DEC-140 (N11-9) |
+| turn the assistant on | DEC-140 (N11-9) and DEC-137 (N11-6); then a provider, the retention days, a ceiling and a data key |
 | ceiling and tariff | DEC-140 (N11-9) |
-| approve a tool for a role | DEC-110: answered; its registry line waits for the review of the rework |
+| approve a tool for a role | nothing more: DEC-110 is open |
 | stock tool | also the PHASE_06 Gate |
 | capacity, downtime, GAP and production tools | DEC-141 (N11-10); they cannot even be proposed |
 | note from an answer | DEC-138 (N11-7) |
@@ -148,18 +166,19 @@ was not caught; a test was added and catches it.
 
 ## 6. Evidence (`logs/`)
 
-Run again after the rework:
+Run again after the follow-ups of R2 (`-r2` logs); the others are from rework R1, because no migration changed since:
 
 | Check | Result | Log |
 |---|---|---|
-| regression tests of R1, assistant races | 180 passed | `pytest-rework-ai-review.txt` |
-| assistant: engine, filter, static | 245 passed | `pytest-rework-ai.txt` |
-| rules, fields, expression, races, planned contract | 192 passed | `pytest-rework-phase11-a.txt` |
-| schema, monitoring; existing jobs, registry and PHASE_06 rule tests | 358 passed | `pytest-rework-phase11-b.txt` |
+| regression tests of R1 and R2, assistant races | 603 passed | `pytest-r2-ai-review.txt` |
+| assistant: engine, filter, static | 245 passed | `pytest-r2-ai.txt` |
+| rules, fields, expression, races, planned contract | 192 passed | `pytest-r2-phase11-a.txt` |
+| schema, monitoring; existing jobs, registry and PHASE_06 rule tests | 358 passed | `pytest-r2-phase11-b.txt` |
 | existing migrations and those of PHASE_11, three databases | 14 + 9 + 11 passed | `pytest-rework-migrations-a.txt`, `-b`, `-c` |
 | migration round trip | ROUNDTRIP OK, exit 0 | `db_roundtrip-rework.txt` |
 | rights of the database roles | 309 passed, 0 failed | `roles_check-rework.txt` |
-| ruff, format, mypy (561 files), makemigrations, secret scan | clean | one `-rework` log each |
+| ruff, format, mypy (562 files), makemigrations, secret scan | clean | one `-r2` log each |
+| three deliberate faults in the rights recheck and the cost report | all caught | `mutation-check-r2.txt` |
 | new tests with the old code | 141 of 173 fail, as expected | `rework-regression-before-fix.txt` |
 
 From part B, not repeated because the code they cover did not change: existing outbox, events and operations (117),
@@ -176,7 +195,9 @@ the console output of the dead letters had a new field; the code was corrected a
   name exists.
 - **Words.** The list of ordinary words is short. For a person without the customer right every other word becomes the
   marker, also an ordinary word with an unusual ending; that also makes his titles and notes hard to read. To be tried in the UAT.
-- **Lists of numbers.** "10, 20, 30, 40" has eight digits and is refused like a phone number.
+- **Lists of numbers.** "10, 20, 30, 40" without a unit or a word like "week" has eight digits and is refused like a phone
+  number. So is a list of quantities whose digits make a mobile number without its zero («900 و 1200 و 300 متر»).
+- **Figures the model works out itself** pass only in an ordinary form, for example with a unit.
 - **Numbers far apart.** A mobile number that starts with 0 or 98 is found across a whole sentence. Any other long number
   that is spread over several words is only flagged, if its pieces have three digits. Tens and hundreds in words are only
   unknown words.
@@ -197,9 +218,8 @@ the console output of the dead letters had a new field; the code was corrected a
 1. When two scopes of one rule fit, does the more specific one win (N11-12)?
 2. How long are health samples kept? (DEC-142)
 3. DEC-140 (N11-9): provider, account, ceiling, tariff, and Jalali or Gregorian month?
-4. DEC-137 (N11-6): how many days are questions and answers kept?
-5. DEC-134 (N11-1): who uses the assistant, who turns it on, who approves tools?
-6. Are the technical limits in `ai/policy.py` acceptable (30 questions an hour, 3 open, 6 calls, 60 s a call)?
+4. DEC-134 (N11-1): who uses the assistant, who turns it on, who approves tools?
+5. Are the technical limits in `ai/policy.py` acceptable (30 questions an hour, 3 open, 6 calls, 60 s a call)?
 
 ## 9. Rollback
 

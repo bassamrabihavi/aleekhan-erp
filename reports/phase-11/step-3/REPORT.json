@@ -1,13 +1,14 @@
 {
   "phase": "PHASE_11",
   "step": "11.3",
-  "commit_sha": "4be3b1a",
+  "commit_sha": "PENDING_COMMIT_SHA",
   "status": "COMPLETE",
   "scope": [
     "PREPARATORY work: PHASE_11 is not formally started. COMPLETE refers to the preparatory engine only; no step status, PASS or Gate is claimed",
     "Part A (49c4ece): rule engine, dynamic fields, form layouts (REPORT_A.md)",
     "Part B: monitoring and jobs (D2, D3, D4, D5, simulation runner) and the assistant frame (D15, D17, D17a)",
     "Rework after review R1 (715ae6d): REV-1141 to REV-1149 changed, each with a regression test",
+    "Follow-ups of review R2 (PASS, advisory): REV-1151, REV-1152, REV-1153",
     "Acceptance tested at engine level only: AI-01, AI-02, SEC-02"
   ],
   "changes": [
@@ -20,7 +21,8 @@
     "CHANGED existing test test_phase01_params_jobs_engine.py: force_kill without the right answers ACCESS_DENIED",
     "REWORK: ai/outbound.py and vocabulary.py (numbers judged together, flags), every question is confirmed by its user, ai/runner.py (rights asked again, impossible cost report), ai/budget.py, ai/gateway.py (stop by the system), ai/tools.py, ai/conversations.py, jobs/service.py",
     "REWORK: engine/rules.py registry line DEC-111",
-    "NEW test_phase11_ai_review_r1.py (173 cases)",
+    "R2: ai/outbound.py (ordinary lists of figures, returned figures compared by value), ai/runner.py and budget.py (negative or impossible token report), ai/gateway.py and retention.py (the owner enters the retention days, only 90 accepted), engine/rules.py registry line DEC-110",
+    "NEW test_phase11_ai_review_r1.py (173 cases), test_phase11_ai_review_r2.py (423 cases)",
     "NEW tests test_phase11_ai_static, _ai_filter, _ai, _ai_races, _monitoring; docs/engine/PHASE_11_ENGINE.md extended"
   ],
   "migrations": [
@@ -30,24 +32,24 @@
   ],
   "test_evidence": [
     {
-      "command": "pytest regression tests of review R1, assistant races (180 passed)",
+      "command": "pytest regression tests of reviews R1 and R2, assistant races (603 passed)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-3/logs/pytest-rework-ai-review.txt"
+      "log_path": "reports/phase-11/step-3/logs/pytest-r2-ai-review.txt"
     },
     {
       "command": "pytest assistant: engine, filter, static (245 passed)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-3/logs/pytest-rework-ai.txt"
+      "log_path": "reports/phase-11/step-3/logs/pytest-r2-ai.txt"
     },
     {
       "command": "pytest rules, fields, expression, races, planned contract (192 passed)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-3/logs/pytest-rework-phase11-a.txt"
+      "log_path": "reports/phase-11/step-3/logs/pytest-r2-phase11-a.txt"
     },
     {
       "command": "pytest schema, monitoring, existing jobs, registry and PHASE_06 rule tests (358 passed)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-3/logs/pytest-rework-phase11-b.txt"
+      "log_path": "reports/phase-11/step-3/logs/pytest-r2-phase11-b.txt"
     },
     {
       "command": "pytest migrations, database 1 of 3 (14 passed)",
@@ -77,22 +79,27 @@
     {
       "command": "ruff check . && ruff format --check .",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-3/logs/ruff-rework.txt"
+      "log_path": "reports/phase-11/step-3/logs/ruff-r2.txt"
     },
     {
-      "command": "mypy . (backend, 561 files)",
+      "command": "mypy . (backend, 562 files)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-3/logs/mypy-rework.txt"
+      "log_path": "reports/phase-11/step-3/logs/mypy-r2.txt"
     },
     {
       "command": "manage.py makemigrations --check --dry-run",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-3/logs/makemigrations-check-rework.txt"
+      "log_path": "reports/phase-11/step-3/logs/makemigrations-check-r2.txt"
     },
     {
       "command": "python tools/secret_scan.py",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-3/logs/secret_scan-rework.txt"
+      "log_path": "reports/phase-11/step-3/logs/secret_scan-r2.txt"
+    },
+    {
+      "command": "three deliberate faults: rights recheck (2), impossible cost report; all caught",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-3/logs/mutation-check-r2.txt"
     },
     {
       "command": "new regression tests with the code before the fix (141 of 173 fail, as expected)",
@@ -136,15 +143,16 @@
   ],
   "decisions": [
     "DEC-111: registry line added in the rework",
-    "DEC-110 is answered; its registry line waits for the review of the rework",
+    "DEC-110: registry line added after review R2; it opens the approval of a tool for a role only",
+    "DEC-137 (N11-6) answered by the employer 2026-12-23 06:07 UTC: 90 days, then deleted, readable only by the user; gate closed until the decision log shows it APPROVED",
     "DEC-023 answered in part (external cloud); the rest is N11-9",
     "DEC-133 (N11-2) APPROVED option (a), 2026-12-23 04:34 UTC: registry line added, opens the creation of a rule only",
-    "Open: DEC-134 (N11-1), DEC-135 (N11-3 rest), DEC-136 (N11-4), DEC-137 (N11-6), DEC-138 (N11-7), DEC-139 (N11-8), DEC-140 (N11-9), DEC-141 (N11-10), DEC-142 (N11-11, retention of health samples), DEC-024; without a number: N11-12 (which scope of a rule wins)",
+    "Open: DEC-134 (N11-1), DEC-135 (N11-3 rest), DEC-136 (N11-4), DEC-138 (N11-7), DEC-139 (N11-8), DEC-140 (N11-9), DEC-141 (N11-10), DEC-142 (N11-11, retention of health samples), DEC-024; without a number: N11-12 (which scope of a rule wins)",
     "A refusal names the DEC number; the numbers are compared with the decision log by a test"
   ],
   "risks": [
-    "The contract of 11.4 needs new wording: confirmAiQuestion is always required; new fields flagged_items, answer_withheld, stopped_by, excess_count; new error code COST_REPORT_ABOVE_BOUND",
-    "A list of short numbers with eight digits together is refused like a phone number",
+    "The contract of 11.4 needs new wording: confirmAiQuestion is always required; new fields flagged_items, answer_withheld, stopped_by, excess_count; AiEnableRequest needs text_retention_days; new error code COST_REPORT_ABOVE_BOUND",
+    "A list of short numbers with eight digits together, without a unit or a word like week, is refused like a phone number",
     "Tool results are not shown before they are sent; they hold only the allow-list",
     "A misspelt customer name is not recognised; the person confirms the text",
     "A name made only of ordinary words is replaced also without the customer right, which shows that it exists",

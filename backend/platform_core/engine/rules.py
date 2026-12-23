@@ -10,7 +10,8 @@ code/die/stock and all other business rules are locked (PHASE_00 Gate). From PHA
 applied as ``PROVISIONAL (DEC-068 default)`` in ``control/decisions/DECISION_LOG.md`` may be opened here
 as well (the employer's 2-hour default rule; listed in every report and Gate packet, reversible, a later
 answer wins): DEC-015 (PROVISIONAL) and DEC-095 (APPROVED option (c) by the employer). PHASE_11 / 11.3 adds
-DEC-111 (who approves and publishes a rule) and DEC-133 (what page 47 covers), both APPROVED by the employer.
+DEC-110 (what the assistant may send), DEC-111 (who approves and publishes a rule) and DEC-133 (what page 47
+covers), all APPROVED by the employer.
 Governance decisions approved in ``control/`` (e.g. DEC-045 about the backup drill) are not business
 rules and do not belong here.
 """
@@ -44,6 +45,12 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # published or used, and a rollback also waits for DEC-135. Removing this line closes them.
     "DEC-111": "APPROVED second person or owner, never the author (employer 2026-12-22 17:29 UTC); 11.3; "
     "reports/phase-11/step-3/REVIEW.md",
+    # PHASE_11 / 11.3: DEC-110 (N11-5) APPROVED by the employer (card 2026-12-22 16:47 UTC): orders, serials,
+    # plan and stock without customer names may be sent to the cloud service; price, payroll and contact never
+    # (ai/policy.py, ai/outbound.py). It opens only the approval of a tool for a role: sending also needs
+    # DEC-137, DEC-140, a provider, a ceiling and the permissions. Removing this line closes every tool.
+    "DEC-110": "APPROVED orders, serials, plan and stock without customer names (employer "
+    "2026-12-22 16:47 UTC); 11.3; reports/phase-11/step-3/REVIEW.md",
     # PHASE_11 / 11.3: DEC-133 (N11-2) APPROVED option (a) by the employer (card 2026-12-23 04:34 UTC): page
     # 47 shows all rules, existing rules are changed only in their modules, new ones in the registry
     # (rules/catalogue.py, rules/registry.py). It opens the creation of a rule and nothing else; which scope

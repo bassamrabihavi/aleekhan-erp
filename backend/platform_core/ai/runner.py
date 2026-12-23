@@ -79,7 +79,7 @@ from .provider import (
 
 logger = logging.getLogger(__name__)
 RESOURCE: Final = "platform.ai_request"
-COST_ABOVE_BOUND: Final = "COST_REPORT_ABOVE_BOUND"
+COST_ABOVE_BOUND: Final = budget.COST_ABOVE_BOUND
 Q_ = AiRequestState
 Reason = AiRefusalReason
 _TOOL_NAME = re.compile(r"[a-z][a-z0-9_]{0,40}")
@@ -298,8 +298,12 @@ def _send(run: _Run, offers: tuple[ToolOffer, ...]) -> ToolRequest | FinalAnswer
     except Exception:
         run.cost += most
         raise
-    run.cost += _cost(run.tariff, reply.usage, most)
     bound = run.request.reserved_amount or budget.Cost().amount
+    if _impossible(reply.usage):  # its figures are not booked, the reservation is
+        run.cost += budget.Cost(bound, unreported=1)
+        gateway.suspend_for_cost(run.request.pk, reported=None, bound=bound)
+        raise _End(error_code=COST_ABOVE_BOUND)
+    run.cost += _cost(run.tariff, reply.usage, most)
     if run.cost.amount > bound:
         gateway.suspend_for_cost(run.request.pk, reported=run.cost.amount, bound=bound)
         raise _End(error_code=COST_ABOVE_BOUND)
@@ -310,12 +314,20 @@ def _send(run: _Run, offers: tuple[ToolOffer, ...]) -> ToolRequest | FinalAnswer
     return reply.content
 
 
+def _impossible(usage: Usage | None) -> bool:
+    """A number of tokens that no answer can have: negative, or beyond every message."""
+    if usage is None:
+        return False
+    counts: tuple[Any, ...] = (usage.input_tokens, usage.output_tokens)
+    return any(isinstance(n, int | float) and not 0 <= n < 10**12 for n in counts)
+
+
 def _cost(tariff: AiBudget, usage: Usage | None, most: budget.Cost) -> budget.Cost:
-    """A report that is missing or no real count is charged at the upper bound."""
+    """A report that is missing or no count is charged at the upper bound."""
     if usage is None:
         return most
     counts = (usage.input_tokens, usage.output_tokens)
-    if any(type(n) is not int or not 0 <= n < 10**12 for n in counts):
+    if any(type(n) is not int for n in counts):
         return most
     return budget.Cost(budget.price_of(tariff, *counts), *counts)
 

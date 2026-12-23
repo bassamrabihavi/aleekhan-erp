@@ -125,17 +125,14 @@ def conversations_tools(aw: AiWorld) -> list[dict[str, Any]]:
     return tool_policy.my_tools(aw.seer.caller)
 
 
-def test_every_condition_of_the_switch(aw: AiWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_every_condition_of_the_switch(aw: AiWorld) -> None:
     from platform_core.ai.provider import use_test_provider
     from platform_core.devtools.ai_fake_provider import FakeProvider
 
     refused("VALIDATION_FAILED", "AI_PROVIDER_UNKNOWN", lambda: a.enable(aw.owner, "some_cloud"))
     with use_test_provider(FakeProvider()):
-        exc = refused("RULE_NOT_APPROVED", "GOVERNANCE_NOT_OPEN", lambda: a.enable(aw.owner))
-        assert getattr(exc, "decision_id", "") == "DEC-137"  # decided, but no period in the reviewed policy
-        monkeypatch.setattr(policy, "RETENTION_DAYS", 0)
-        refused("RULE_NOT_APPROVED", "GOVERNANCE_NOT_OPEN", lambda: a.enable(aw.owner))
-        monkeypatch.setattr(policy, "RETENTION_DAYS", 30)
+        for days in (0, -90, 30, 91, True, "90", None):  # the owner enters the approved period, no other
+            refused("VALIDATION_FAILED", "INVALID", partial(a.enable, aw.owner, days=days))  # type: ignore[arg-type]
         refused("STATE_TRANSITION_NOT_ALLOWED", "AI_BUDGET_NOT_SET", lambda: a.enable(aw.owner))
         a.set_budget(aw.owner)
         with pytest.raises(AleekhanError) as denied:
@@ -147,10 +144,16 @@ def test_every_condition_of_the_switch(aw: AiWorld, monkeypatch: pytest.MonkeyPa
         assert (g.provider_decision_id, g.retention_decision_id, g.text_retention_days) == (
             "DEC-140",
             "DEC-137",
-            30,
+            90,
         )
         with pytest.raises(AleekhanError) as stale:
-            gateway.enable(aw.owner.caller, provider_key="syn_provider", expected_version=1, reason="again")
+            gateway.enable(
+                aw.owner.caller,
+                provider_key="syn_provider",
+                retention_days=90,
+                expected_version=1,
+                reason="again",
+            )
         assert str(stale.value.code) == "VERSION_CONFLICT"
     # the fake provider is gone: an ON row in the database alone calls nothing
     refused("RULE_NOT_APPROVED", "AI_GATEWAY_OFF", lambda: ask(aw.seer, "وضعیت سفارش"))
@@ -834,12 +837,12 @@ def test_the_budget_is_versioned_audited_and_for_the_owner(aw: AiWorld) -> None:
 
 
 def test_a_false_report_costs_the_upper_bound(aw: AiWorld) -> None:
-    for bad in (None, Usage(-5, 1), Usage(True, 1), Usage(1.5, 1)):  # type: ignore[arg-type]
+    for bad in (None, Usage(True, 1), Usage(1.5, 1)):  # type: ignore[arg-type]
         with running(aw, use("order_lookup", order=aw.order.order_no), say("آماده [1]"), usage=bad):
             r = answered(aw.seer, f"وضعیت سفارش {aw.order.order_no}")
         assert r.state == "ANSWERED" and r.charged_amount and r.reserved_amount
         assert 2 < r.charged_amount < r.reserved_amount
-    assert AiUsage.objects.get().unreported_count == 8
+    assert AiUsage.objects.get().unreported_count == 6
 
 
 def test_the_reservation_bounds_what_a_question_can_cost(aw: AiWorld) -> None:
@@ -897,8 +900,10 @@ def test_texts_are_deleted_after_the_period_and_the_evidence_stays(
         r = answered(aw.seer, f"وضعیت سفارش {no} برای {a.CUSTOMER}")
         note = proposals.create(aw.seer.caller, r.pk, text="پیگیری")
         waiting = ask(aw.seer, f"سفارش‌های {a.CUSTOMER}", confirm=False)
-        assert retention.purge_texts() == {"questions": 0, "conversations": 0}
-        future = db_now() + timedelta(days=31)
+        for days in (0, 89):
+            monkeypatch.setattr(retention, "db_now", lambda d=days: db_now() + timedelta(days=d))
+            assert retention.purge_texts() == {"questions": 0, "conversations": 0}
+        future = db_now() + timedelta(days=91)
         monkeypatch.setattr(retention, "db_now", lambda: future)
         assert retention.purge_texts() == {"questions": 2, "conversations": 2}
         assert retention.purge_texts() == {"questions": 0, "conversations": 0}

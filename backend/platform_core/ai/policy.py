@@ -19,12 +19,13 @@ from platform_core.rules import gates
 
 from .models import AiTool
 
-POLICY_VERSION: Final = "11.3-2"  # stored with every question; raise it when this file or the filter changes
+POLICY_VERSION: Final = "11.3-3"  # stored with every question; raise it when this file or the filter changes
 USE: Final = "ai.assistant.use"
 CUSTOMER_READ: Final = "identity.customer.read"
 
-# Days a finished text is kept: the employer's answer to N11-6. None = not answered, the switch stays off.
-RETENTION_DAYS: Final[int | None] = None
+# Days a text is kept: the employer's answer to DEC-137 (N11-6), 2026-12-23 06:07 UTC. The owner enters
+# the days when he turns the assistant on; only this value is approved. It opens nothing (rules/gates.py).
+RETENTION_DAYS: Final[int] = 90
 
 
 @dataclass(frozen=True)

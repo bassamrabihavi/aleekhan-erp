@@ -307,9 +307,8 @@ def _project(
             return
         target[name] = clean
         sent.add(path)
-        for v in clean if isinstance(clean, list) else [clean]:
-            if isinstance(v, str):
-                result.values.append(v)
+        parts = clean if isinstance(clean, list) else clean.values() if isinstance(clean, dict) else [clean]
+        result.values.extend(str(v) for v in parts if isinstance(v, str | int) and not isinstance(v, bool))
 
     groups: dict[str, list[str]] = {}
     for path in tool.fields:

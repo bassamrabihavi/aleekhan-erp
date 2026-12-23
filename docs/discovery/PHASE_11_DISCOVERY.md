@@ -7,14 +7,16 @@ Gate. It contains no migration, model, service or UI code, and no business rule 
 Updated the same day: the employer answered **DEC-023 with (b), external cloud service** (2026-12-22 16:46 UTC). This fixes
 the kind of provider only. He then answered **N11-5 with option 1** (16:47 UTC): orders, serials, plan and stock without
 customer names may be sent; price, payroll and contact data never. It is read narrowly: what the card did not name is not
-approved (N11-10). Still open: retention (N11-6), provider, account and cost ceiling (N11-9). Nothing is sent until these
+approved (N11-10). Retention was answered later (below). Still open: provider, account and cost ceiling (N11-9). Nothing is sent until these
 are decided. The exact card text is in the decision inputs.
 At 17:29 UTC he answered who approves and publishes a **rule**: a second person or the owner, never its author (approver part of
 N11-1 and N11-3; not layouts). The decision log now has both answers: DEC-110 = N11-5, DEC-111 = N11-3.
 On 2026-12-23 04:34 UTC he answered **N11-2 with option (a)**: page 47 shows all rules, existing rules stay in their modules,
 new ones are changed on page 47. Logged as DEC-133. Which scope wins was not on the card: N11-12, open.
 The other numbers: N11-1 = DEC-134, N11-3 (rest) = DEC-135, N11-4 = DEC-136, N11-6 = DEC-137, N11-7 = DEC-138, N11-8 = DEC-139,
-N11-9 = DEC-140, N11-10 = DEC-141, N11-11 (retention of health samples) = DEC-142. All are open.
+N11-9 = DEC-140, N11-10 = DEC-141, N11-11 (retention of health samples) = DEC-142. All are open, except:
+On 2026-12-23 06:07 UTC he answered **N11-6 (DEC-137)**: questions and answers are kept 90 days, then deleted, and only the user reads
+them. The gate opens after the decision log shows it APPROVED.
 Reworked after the independent review (`reports/phase-11/step-1/REVIEW.md`, REV-1101 … REV-1107).
 
 Pages: 36, 42 (both shared with PHASE_01), 45, 47 (`handoff/08_UI_AND_UX/UI_PAGE_PHASE_MAP.csv` l.37, 43, 46, 48). All
@@ -55,7 +57,7 @@ These three are the only rows with minimum phase 11 in `GLOBAL_ACCEPTANCE_CASES.
 | D13 | Rules owned by warehouse or production | **yes** | **yes** | their rules are reviewed code behind DEC gates, not data (`warehouse/gates.py` OPERATION_GATES) | **no** |
 | D14 | Quality, price and cost rules shown on page 47 | no | no | they need **PHASE_08** (DEC-019) and **PHASE_10** (DEC-021) | **no** |
 | D15 | AI gateway frame: switch, tool policy, audit, limits, refusal, outbound filter, placeholders, fake provider for tests | no | no | nothing exists; it uses only authz, audit and jobs | **yes** |
-| D16 | Real AI answers | no | no | DEC-023 is answered (cloud). N11-5 is answered. Needs N11-6, N11-9, one permitted outbound connection from the server and a permanently running queue runner (existing pattern: `planning/runs.py`) | **no**: N11-6, N11-9 |
+| D16 | Real AI answers | no | no | DEC-023 is answered (cloud). N11-5 is answered. Needs N11-9, the gate of N11-6 (answered: 90 days), one permitted outbound connection from the server and a permanently running queue runner (existing pattern: `planning/runs.py`) | **no**: N11-6, N11-9 |
 | D17a | Local lookup: typed order number, serial number or material code → internal id | no | no | the tools below take a UUID, which nobody types. List operations are routed (`listCustomerOrders`, `listSerials`, `listMaterials`), but they match prefixes and other columns (customer order number, material name), so an exact lookup must be added (`api/phase02/commercial_views.py`, `api/phase02/identity_views.py` l.767, `api/phase04/material_views.py` l.63) | **yes**; must be built before D17 and D18 |
 | D17 | AI tools: order, serial, plan | no | no | GET operations are routed (`getCustomerOrder`, `getSerial`, `getSerialTracking`, `listCommitments`, `getPlanningControlTower`); sending approved by N11-5 | **yes, but only together with D17a** and three small read functions that today exist only inside views (P11-C-09); release after D16 |
 | D17b | AI tools: available capacity, machine downtime | no | no | GET operations are routed (`getAvailableCapacity`, `listDowntimes`), but the card did not name them; capacity is covered only inside the plan view | code **yes**; **not releasable to the cloud** before N11-10 |

@@ -18,6 +18,7 @@ from platform_core.api.phase02 import identity_views
 from platform_core.devtools.ai_fake_provider import FakeProvider
 from platform_core.planning import reads as plan_reads
 from platform_core.product_identity import reads as serial_reads
+from platform_core.rules import gates
 
 from .test_phase11_migrations import GUARDS
 
@@ -130,7 +131,7 @@ def test_there_is_no_provider_and_none_can_be_named() -> None:
     assert dict(provider.PROVIDERS) == {}
     for key in ("syn_provider", "openai", "", None):
         assert provider.resolve(key) is None
-    assert policy.RETENTION_DAYS is None  # N11-6 is open
+    assert policy.RETENTION_DAYS == 90 and not gates.is_open("N11-6")  # the value opens nothing
 
 
 @pytest.mark.parametrize("env", ["development", "staging", "production", ""])

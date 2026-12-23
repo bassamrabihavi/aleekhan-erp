@@ -75,6 +75,15 @@ UNITS: Final = _words(
     percent persons
     """
 )
+# Words before small numbers of a list («هفته 12 و 13 و 14») and before clock times.
+LABELS: Final = _words(
+    """
+    هفته ماه روز ساعت شیفت خط ردیف قلم مرحله نسخه
+    week weeks month months day days hour hours shift shifts line lines row rows item items step steps version
+    versions
+    """
+)
+TIME_WORDS: Final = _words("ساعت زمان شروع پایان شیفت صبح شب عصر time hour hours start end shift")
 DIGIT_WORDS: Final = {
     w: str(d)
     for d, group in enumerate(
