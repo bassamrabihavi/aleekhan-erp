@@ -321,7 +321,8 @@ REST_FRAMEWORK: dict[str, Any] = {
     ],
     # JSON only: no browsable API in any environment.
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
-    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    # 06.8 (REV-0956): DRF JSONParser + refusal of lone surrogates, NUL and over-deep nesting (400, not 500).
+    "DEFAULT_PARSER_CLASSES": ["platform_core.api.parsers.AleekhanJSONParser"],
     "DEFAULT_PAGINATION_CLASS": "platform_core.api.pagination.AleekhanCursorPagination",
     "PAGE_SIZE": 25,
     "EXCEPTION_HANDLER": "platform_core.api.problems.exception_handler",

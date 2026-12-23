@@ -134,7 +134,7 @@ consumer of the event, and a look at the gateway in the monitoring commands. Not
   has no database to compare with.
 
 Open:
-- A body with 20,000 nested lists is still 500 on the older endpoints (seen on `POST /admin/dynamic-fields`). The place would be the
+- (closed on 2026-12-23 by the shared parser of 06.8, REV-0956) A body with 20,000 nested lists is still 500 on the older endpoints (seen on `POST /admin/dynamic-fields`). The place would be the
   JSON parser of all endpoints, so it was not changed here.
 - Someone who loses the owner role between the check of the API and the write is refused, but without an audit row.
 - The answers of 08:14, 10:41 and 11:04 UTC were sent to the PHASE_06 thread and are not in the decision log yet.

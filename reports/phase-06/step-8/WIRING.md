@@ -286,3 +286,31 @@ and gained DEC-143. That text is shown only on a 409 refusal.
    APPROVER_IS_MAKER, which is shown inline.
 6. REASON6 `COUNT_EMPTY` reads "شمارش ردیف ندارد", which is misleading for the opening refusal ("no material can open").
    Proposal: a separate reason code or text.
+
+## Hardening (REV-0956)
+The PHASE_09 review (REV-0956) found three inputs that made the shared API answer 500. They are now fixed once, in
+shared code, so every phase gets the fix:
+
+| Input | Before | Now | Where |
+|---|---|---|---|
+| lone surrogate (`"\ud800"`) or NUL (`"\u0000"`) anywhere in a JSON body (values or keys) | 500 `INTERNAL_ERROR` | 400 `VALIDATION_FAILED`, `errors[] = {field: <top-level key or "body">, code: "INVALID"}` | `backend/platform_core/api/parsers.py` (`AleekhanJSONParser`, now `DEFAULT_PARSER_CLASSES`) |
+| JSON nested deeper than `MAX_JSON_DEPTH` = 64 (TECH default, not a business rule; 100,000 levels used to raise `RecursionError`) | 500 | 400 `VALIDATION_FAILED`, `{field: "body", code: "INVALID"}` | same parser (iterative depth walk + `RecursionError` caught) |
+| list cursor whose decoded position contains NUL | 500 | 400 `VALIDATION_FAILED`, `{field: "cursor", code: "INVALID_CURSOR"}` | `backend/platform_core/api/pagination.py` (`decode_cursor`) |
+
+No new error code was added. The parser keeps DRF's behaviour otherwise (STRICT_JSON, `ParseError` for broken JSON).
+The multipart upload view keeps its own `MultiPartParser`.
+
+Tests: `backend/platform_core/tests/test_api_hardening_rev0956.py` (30 tests). It has unit tests for the parser and the
+cursor decoder, and HTTP tests on PHASE_06 `createWarehouseLocation` (POST `/warehouse/locations`) and on the cursor of
+`listWarehouseLocations`. The HTTP tests check the problem+json envelope, the OpenAPI response, and that nothing is
+written to audit or outbox.
+
+| Check | Result | Log |
+|---|---|---|
+| new tests, fix in place (`--create-db`, DB `test_068h_d`) | 30 passed | `logs/hardening_new_tests.log` |
+| same HTTP tests with the settings/pagination change stashed (shows the bug) | 8 failed (5 answered 500) | `logs/hardening_before_fix.log` |
+| error-envelope + contract tests: test_api_platform, test_api_utilities, test_engine_errors, test_api_contract(_planned), test_api_phase01..06_contract, phase06 locations flow (DB `test_068h_c`) | 1314 passed | `logs/hardening_envelope_contract.log` |
+| `ruff check .`, `ruff format --check .`, `mypy platform_core` (backend/) | pass | `logs/hardening_ruff.log`, `logs/hardening_ruff_format.log`, `logs/hardening_mypy.log` |
+
+Not covered: NUL or lone surrogates in query parameters other than `cursor` (for example free-text filters), and the
+phase01 key cursor (`_decode_key_cursor`). The key cursor already refuses NUL through its UUID parse.

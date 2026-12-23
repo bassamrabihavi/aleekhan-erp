@@ -157,7 +157,7 @@ class RequestJobForceCancelView(CostlyView):
         limit, is an attempt too."""
         try:
             data = self.request.data
-        except (APIException, RequestDataTooBig, RecursionError):
+        except (APIException, ValidationFailed, RequestDataTooBig, RecursionError):
             return ""
         reason = data.get("reason") if isinstance(data, dict) else None
         return reason if isinstance(reason, str) else ""

@@ -1791,13 +1791,13 @@
       "gate": "Phase-6",
       "domain": "UOM",
       "issue": "جدول تبدیل واحدها فوت/متر/رول/جفت/عدد با owner",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "انبار + مهندسی",
       "phase": "PHASE_06",
       "source": "inventory includes mixed units",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card asked in PHASE_06 thread 20:46 UTC 2026-12-23, unanswered 2h; option (b); reversible, later answer wins",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-23T22:51:22+00:00"
     },
     {
       "id": "DEC-018",
@@ -3247,13 +3247,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-10 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_07 20:55 UTC (a); separate display account part stays OPEN (conflicts with DEC-052)",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-23T23:18:23+00:00"
     },
     {
       "id": "DEC-122",
@@ -3275,13 +3275,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-12 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_07 22:56 UTC (a): an order in production is only put on hold, not cancelled",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-23T23:18:23+00:00"
     },
     {
       "id": "DEC-124",
@@ -7581,7 +7581,31 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "PHASE_09 card 19:00 UTC unanswered 2h: (a)"
+    },
+    {
+      "at": "2026-12-23T22:51:22+00:00",
+      "kind": "decision",
+      "id": "DEC-017",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "card asked in PHASE_06 thread 20:46 UTC 2026-12-23, unanswered 2h; option (b); reversible, later answer wins"
+    },
+    {
+      "at": "2026-12-23T23:18:23+00:00",
+      "kind": "decision",
+      "id": "DEC-121",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_07 20:55 UTC (a); separate display account part stays OPEN (conflicts with DEC-052)"
+    },
+    {
+      "at": "2026-12-23T23:18:23+00:00",
+      "kind": "decision",
+      "id": "DEC-123",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_07 22:56 UTC (a): an order in production is only put on hold, not cancelled"
     }
   ],
-  "updated_at": "2026-12-23T21:13:55+00:00"
+  "updated_at": "2026-12-23T23:18:23+00:00"
 }

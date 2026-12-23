@@ -23,7 +23,7 @@
 
 | شناسه | اولویت | موضوع | مالک | وضعیت |
 |---|---|---|---|---|
-| DEC-017 | P0 | جدول تبدیل واحدها فوت/متر/رول/جفت/عدد با owner | انبار + مهندسی | OPEN |
+| DEC-017 | P0 | جدول تبدیل واحدها فوت/متر/رول/جفت/عدد با owner | انبار + مهندسی | PROVISIONAL |
 | DEC-033 | P1 | نحوه ثبت تأمین ساخت ابزار جدا از خرید ماده | تأمین + مهندسی | PROPOSED |
 | DEC-096 | P0 | شرایط مجاز بودن لات برای سفارش (گرید، مالک، ویژگی) پیش از DEC-019 — N6-3 | کارفرما | PROVISIONAL |
 | DEC-098 | P0 | چرخه عمر و بستن پرونده GAP (WH-04) — N6-5 | کارفرما | PROVISIONAL |
@@ -126,6 +126,9 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-23T23:18:23+00:00` decision id=DEC-123 status=PROVISIONAL by=DEC-068 default note=PHASE_07 22:56 UTC (a): an order in production is only put on hold, not cancelled
+- `2026-12-23T23:18:23+00:00` decision id=DEC-121 status=PROVISIONAL by=DEC-068 default note=PHASE_07 20:55 UTC (a); separate display account part stays OPEN (conflicts with DEC-052)
+- `2026-12-23T22:51:22+00:00` decision id=DEC-017 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 20:46 UTC 2026-12-23, unanswered 2h; option (b); reversible, later answer wins
 - `2026-12-23T21:13:55+00:00` decision id=DEC-148 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card 19:00 UTC unanswered 2h: (a)
 - `2026-12-23T21:13:55+00:00` decision_added id=DEC-148 status=OPEN
 - `2026-12-23T20:45:57+00:00` decision id=DEC-098 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 18:41 UTC 2026-12-23, unanswered 2h; option (a); reversible, later answer wins
@@ -138,6 +141,3 @@ flowchart LR
 - `2026-12-23T11:28:29+00:00` step phase=PHASE_06 step=06.7 state=PASS
 - `2026-12-23T11:28:29+00:00` decision id=DEC-119 status=APPROVED by=Bassam (employer) note=PHASE_07 card 10:34:20 UTC (a); reason list still open
 - `2026-12-23T11:28:29+00:00` decision id=DEC-146 status=APPROVED by=Bassam (employer) note=PHASE_07 card 08:14:08 UTC (a): order closes as short with a reason
-- `2026-12-23T11:28:29+00:00` decision id=DEC-147 status=APPROVED by=Bassam (employer) note=PHASE_08 card 10:32 UTC (a)
-- `2026-12-23T11:28:29+00:00` decision_added id=DEC-147 status=OPEN
-- `2026-12-23T11:28:29+00:00` decision id=DEC-015 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 10:32 UTC 2026-12-23 option (a): two separate figures, ledger is lots/places/holds/reservations, no negative stock (confirms PROVISIONAL)

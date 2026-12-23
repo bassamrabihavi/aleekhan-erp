@@ -71,12 +71,13 @@ def everything() -> Client:
 
 
 # ------------------------------------------------------------------------------------ REV-1161: SEC-02
-def test_rev1161_an_oversized_force_stop_attempt_is_recorded(everything: Client) -> None:
+@pytest.mark.parametrize("reason", ["x" * 2_000_000, "\ud800"], ids=["oversized", "refused by the parser"])
+def test_rev1161_a_force_stop_attempt_with_a_wrong_body_is_recorded(everything: Client, reason: str) -> None:
     rows = AuditEvent.objects.filter(action="platform.ops.job.force_cancel")
     safe = jobs.start(jobs.enqueue(SYS, job_type=PROTECTED, task_key="syn-backup").pk)
     plain = jobs.start(jobs.enqueue(SYS, job_type=SWEEP, task_key="syn-sweep").pk)
     nobody = session_client(role_with([]))
-    huge = {"reason": "x" * 2_000_000}
+    wrong = {"reason": reason}
     expected = [
         (everything, safe, 409, "JOB_PROTECTED"),
         (everything, plain, 400, "VALIDATION_FAILED"),  # no usable reason
@@ -84,7 +85,7 @@ def test_rev1161_an_oversized_force_stop_attempt_is_recorded(everything: Client)
         (nobody, plain, 403, "ACCESS_DENIED"),
     ]
     for n, (c, run, status, top) in enumerate(expected, start=1):
-        r = post(c, f"/admin/jobs/{run.pk}/request-force-cancel", huge, **if_match(run.row_version))
+        r = post(c, f"/admin/jobs/{run.pk}/request-force-cancel", wrong, **if_match(run.row_version))
         refused(r, FORCE, "post", status, top)
         assert rows.count() == n
         row = rows.latest("occurred_at")
